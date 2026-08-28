@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 33,
+  "change": "spike-expo-universal-sync",
+  "surfaces": ["documentation", "harness-tooling"],
+  "validations": [
+    {"id":"openspec-strict","status":"passed","evidence":"npm run openspec:validate: 3 items valid, 0 failed on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"critical-document-presence","status":"passed","evidence":"README.md points to the evidence and docs/residencia/README.md links E-004; the isolated spike has its own README.","justification":null,"profileCondition":null},
+    {"id":"relative-link-check","status":"passed","evidence":"Read-only Markdown relative-link checker passed 23 files across root README, docs/residencia, the active change and the spike README on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"findability-two-hop-check","status":"passed","evidence":"Verified root README -> docs/residencia/README.md -> E-004-expo-universal-sync-spike.md.","justification":null,"profileCondition":null},
+    {"id":"neutrality-check","status":"passed","evidence":"D-009 and E-004 call Expo a candidate supported by web evidence, explicitly preserving the pending physical tests, ADR, provider and production decision.","justification":null,"profileCondition":null},
+    {"id":"constructor-tests","status":"passed","evidence":"npm run project-os:check passed on 2026-08-28 after the debt assessment capture.","justification":null,"profileCondition":null},
+    {"id":"sync-check","status":"passed","evidence":"npm run project-os:sync:check returned IN_SYNC with create=0, update=0, delete=0 and conflict=0.","justification":null,"profileCondition":null},
+    {"id":"capability-matrix-check","status":"passed","evidence":"npm run project-os:opsx:check passed generated-files, transactions, ownership, local CLI and every managed block.","justification":null,"profileCondition":null},
+    {"id":"opsx-check","status":"passed","evidence":"npm run project-os:opsx:check passed on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"doctor-json-check","status":"passed","evidence":"npm run project-os:doctor:json: 12 PASS, 0 FAIL, 4 expected WARN and 13 inactive-profile SKIP. The spike intentionally leaves product profiles inactive.","justification":null,"profileCondition":null},
+    {"id":"second-run-idempotence","status":"passed","evidence":"A repeat npm run project-os:bootstrap returned IN_SYNC with mutation=no and no planned changes on 2026-08-28.","justification":null,"profileCondition":null}
+  ],
+  "evidence": [
+    {"id":"issue-link","kind":"manual","status":"verified","ref":"https://github.com/IgnacioBarEsp/maca-cotizador/issues/33","justification":null,"profileCondition":null},
+    {"id":"adversarial-review","kind":"manual","status":"verified","ref":"docs/residencia/evidence/E-004-expo-universal-sync-spike.md#revisión-adversarial","justification":null,"profileCondition":null},
+    {"id":"qualitative-review-for-clarity-and-current-ownership","kind":"manual","status":"verified","ref":"docs/residencia/07-technical-discovery.md and docs/residencia/evidence/E-004-expo-universal-sync-spike.md","justification":null,"profileCondition":null},
+    {"id":"recorded-drift-decisions","kind":"manual","status":"verified","ref":"docs/residencia/03-decisions.md (D-009 and D-010)","justification":null,"profileCondition":null},
+    {"id":"review-of-declared-degradations","kind":"manual","status":"verified","ref":"E-004 explicitly records unverified Android/iPhone/web mobile, alpha web hosting headers, web transaction limitation, simulated gateway and 19 dependency-audit findings.","justification":null,"profileCondition":null},
+    {"id":"recovery-rehearsal-for-one-transaction","kind":"manual","status":"verified","ref":"The change is confined to a new spikes/expo-universal-sync subtree plus documentation and generated Project OS state; no provider, migration or real data exists. E-004 records the rollback boundary and the spike UI clear action removes only its fictitious SQLite data.","justification":null,"profileCondition":null}
+  ],
+  "rollback": {
+    "strategy":"Revert the versioned spike subtree, OpenSpec archive and documentation change as one commit; if the issue has been closed, reopen #33 and restore its Project state. No production provider, account, migration, secret or MACA data exists to recover.",
+    "status":"verified",
+    "evidence":"All implementation files are contained in the newly added spikes/expo-universal-sync directory, use fictional data and do not call a remote service. E-004 documents the isolation and the SQLite clear action only targets fictitious spike data.",
+    "justification":null
+  },
+  "adversarialReview": {
+    "status":"passed",
+    "ref":"docs/residencia/evidence/E-004-expo-universal-sync-spike.md#revisión-adversarial",
+    "blockers":0,
+    "majors":0
+  },
+  "exceptions":[]
+}

@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **27 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **28 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -13,7 +13,8 @@ Actualizado: **27 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de dici
 5. [Historia verificable](04-history.md): hechos ya ocurridos, sin confundirlos con funcionalidades terminadas.
 6. [Backlog y horas](05-backlog-and-hours.md): 500 horas oficiales contadas una sola vez.
 7. [Sistema de evidencia para el reporte](06-report-evidence-system.md) y la carpeta [evidence](evidence/README.md).
-8. [Discovery técnico](07-technical-discovery.md): alternativas y gates antes de seleccionar arquitectura.
+8. [Discovery técnico](07-technical-discovery.md): alternativas, resultado del spike y gates antes de seleccionar arquitectura.
+9. [E-004 — spike Expo universal](evidence/E-004-expo-universal-sync-spike.md): evidencia web y protocolo pendiente para dispositivos físicos.
 
 ## Regla simple de alcance
 
