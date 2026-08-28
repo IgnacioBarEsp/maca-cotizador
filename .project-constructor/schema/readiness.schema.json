@@ -1,0 +1,427 @@
+{
+  "$defs": {
+    "adversarialReview": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "blockers": {
+                "const": 0
+              },
+              "majors": {
+                "const": 0
+              },
+              "ref": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "blockers": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "majors": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ref": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "passed",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "ref",
+        "blockers",
+        "majors"
+      ],
+      "type": "object"
+    },
+    "evidence": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "verified"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "ref": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not-applicable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "justification": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "profileCondition": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "justification": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "kind": {
+          "enum": [
+            "automatic",
+            "manual"
+          ]
+        },
+        "profileCondition": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "ref": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "verified",
+            "failed",
+            "not-applicable"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "status",
+        "ref",
+        "justification",
+        "profileCondition"
+      ],
+      "type": "object"
+    },
+    "exception": {
+      "additionalProperties": false,
+      "properties": {
+        "approvedBy": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "expiresOn": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "type": "string"
+        },
+        "field": {
+          "enum": [
+            "project-membership",
+            "manual-evidence"
+          ]
+        },
+        "owner": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "recovery": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "reason",
+        "owner",
+        "approvedBy",
+        "expiresOn",
+        "recovery"
+      ],
+      "type": "object"
+    },
+    "nullableText": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "minLength": 1,
+          "type": "string"
+        }
+      ]
+    },
+    "rollback": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "verified"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not-applicable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "justification": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "justification": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "verified",
+            "not-applicable"
+          ]
+        },
+        "strategy": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "strategy",
+        "status",
+        "evidence",
+        "justification"
+      ],
+      "type": "object"
+    },
+    "surfaces": {
+      "items": {
+        "enum": [
+          "ai",
+          "auth-security",
+          "backend-api",
+          "data-migration-sync",
+          "documentation",
+          "harness-tooling",
+          "infra-deploy",
+          "library-cli",
+          "ui"
+        ]
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "validation": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "passed"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "not-applicable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "justification": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "profileCondition": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "evidence": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "justification": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "profileCondition": {
+          "$ref": "#/$defs/nullableText"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "passed",
+            "failed",
+            "not-applicable"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "status",
+        "evidence",
+        "justification",
+        "profileCondition"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://project-os.local/schema/readiness.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "adversarialReview": {
+      "$ref": "#/$defs/adversarialReview"
+    },
+    "change": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "type": "string"
+    },
+    "evidence": {
+      "items": {
+        "$ref": "#/$defs/evidence"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "exceptions": {
+      "items": {
+        "$ref": "#/$defs/exception"
+      },
+      "type": "array"
+    },
+    "issue": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "rollback": {
+      "$ref": "#/$defs/rollback"
+    },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "surfaces": {
+      "$ref": "#/$defs/surfaces"
+    },
+    "validations": {
+      "items": {
+        "$ref": "#/$defs/validation"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "issue",
+    "change",
+    "surfaces",
+    "validations",
+    "evidence",
+    "rollback",
+    "adversarialReview",
+    "exceptions"
+  ],
+  "title": "Project OS change readiness metadata v1",
+  "type": "object"
+}

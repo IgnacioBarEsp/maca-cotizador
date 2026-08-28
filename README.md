@@ -1,48 +1,41 @@
-# MACA D'tallitos — Sistema de cotizaciones y pedidos
+# MACA D'tallitos — residencia profesional
 
-Residencia Profesional · Instituto Tecnológico de Estudios Superiores de Zamora (TecNM)
-**Ignacio Barboza Espinoza** · 22010068 · Ing. en Tecnologías de la Información y las Comunicaciones
-Periodo: 14 de julio – 18 de diciembre de 2026 · 500 horas
+Sistema de cotizaciones y pedidos para MACA D'tallitos. La documentación de alcance, decisiones y evidencia está en [docs/residencia](docs/residencia/README.md); no contiene recetas, costos ni datos privados de la florería.
 
-> **Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos**
+El producto está preparado para iniciar discovery. Aún no hay arquitectura ni aplicación seleccionada o implementada.
 
-## El problema
+# Repository environment
 
-MACA D'tallitos cotiza sus arreglos florales en una hoja de cálculo, capturando a mano cada flor
-e insumo mientras el cliente espera. El 80 % de los pedidos son modelos que ya tienen definidos
-y con nombre, pero aun así se recapturan desde cero cada vez.
+This repository contains the universal engineering environment only. Product discovery has not started,
+and no product stack or architecture has been selected.
 
-## La solución
+## Start here
 
-Sistema web interno donde cada modelo se guarda como una **receta** (el Ramo Cynthia lleva
-48 rosas, 2 surtidos, 5 pliegos de papel, sticker y listón), de modo que cotizar se vuelve
-seleccionar el modelo. Incluye catálogo de materiales con precios variables, motor de cálculo
-con márgenes y descuentos, nota compartible para el cliente y seguimiento de pedidos.
+- [Engineering operating guide](docs/engineering/README.md)
+- [Bootstrap runbook](docs/engineering/RUNBOOK_BOOTSTRAP.md)
+- [Manual intervention guide](docs/engineering/GUIA_MANUAL_USUARIO.md)
+- [Prompt router: classify and record the route](docs/engineering/PROMPT_ROUTER_INICIO.md)
+- [Prompt 00: prepare the environment](docs/engineering/PROMPT_00_BOOTSTRAP_ENTORNO.md)
+- [Prompt 01: start discovery only after approval](docs/engineering/PROMPT_01_DISCOVERY_PROYECTO.md)
+- [Agent instructions](AGENTS.md)
 
-**El sistema es interno.** Costos, precios de paquete y márgenes nunca salen de la florería;
-al cliente sólo le llega la nota con el total.
+## Current stage
 
-## Alcance
+The environment is ready for discovery only when:
 
-| | Estado |
-|---|---|
-| Catálogos, recetas, cotizador, nota al cliente | Núcleo — prioridad absoluta |
-| Seguimiento de pedidos, anticipos y agenda | Comprometido |
-| Catálogo público, resumen de materiales, reportes de temporada | Trabajo futuro, sin horas reservadas |
+1. the constructor tests and `sync --check` pass;
+2. the read-only doctor has no unexplained `FAIL`;
+3. OpenSpec is installed locally at the exact locked version;
+4. repository and GitHub manual gates have recorded evidence; and
+5. no product-specific profile is active.
 
-Fuera del alcance: facturación electrónica, procesamiento de pagos, punto de venta,
-inventario en tiempo real, control de merma, compras, proveedores, producción y app nativa.
+Run:
 
-## Seguimiento
+```bash
+npm ci
+npm run project-os:sync:check
+npm run project-os:doctor
+npm run debt:check
+```
 
-- **Tablero:** [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2) — 60 tareas, 500 horas estimadas, agrupadas en 10 épicas.
-- **Hitos:** los *milestones* de este repositorio corresponden al cronograma del reporte preliminar.
-- **Punto de control:** 8 de noviembre de 2026.
-
-Cada commit debe cerrar o referenciar su issue (`Closes #42`) para que el historial del
-repositorio sirva como evidencia de las horas y actividades ante el ITESZ.
-
-## Documentación
-
-El expediente del trámite, la investigación con la florería y los entregables de UX se
-mantienen fuera de este repositorio por contener datos personales y de costos del cliente.
+The doctor diagnoses. It never installs, repairs, authenticates, updates, reindexes, or starts services.

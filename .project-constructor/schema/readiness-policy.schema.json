@@ -1,0 +1,330 @@
+{
+  "$defs": {
+    "archive": {
+      "additionalProperties": false,
+      "properties": {
+        "changeRoot": {
+          "const": "openspec/changes"
+        },
+        "manualEvidenceIdsFromProfileCatalog": {
+          "const": true
+        },
+        "remoteUnverifiedStatus": {
+          "const": "FAIL"
+        },
+        "requireAdversarialReview": {
+          "const": true
+        },
+        "requiredEvidenceIds": {
+          "const": [
+            "issue-link",
+            "adversarial-review"
+          ]
+        },
+        "requiredFiles": {
+          "const": [
+            "proposal.md",
+            "design.md",
+            "tasks.md",
+            "TLDR.md",
+            "brownfield-baseline.md",
+            "readiness.json"
+          ]
+        },
+        "requiredMetadataFields": {
+          "const": [
+            "schemaVersion",
+            "issue",
+            "change",
+            "surfaces",
+            "validations",
+            "evidence",
+            "rollback",
+            "adversarialReview",
+            "exceptions"
+          ]
+        },
+        "requiredSpecPattern": {
+          "const": "specs/*/spec.md"
+        },
+        "requiredValidationIds": {
+          "const": [
+            "openspec-strict"
+          ]
+        },
+        "requireIssueTraceability": {
+          "const": true
+        },
+        "requireTasksComplete": {
+          "const": true
+        }
+      },
+      "required": [
+        "changeRoot",
+        "requiredFiles",
+        "requiredSpecPattern",
+        "requiredMetadataFields",
+        "requiredValidationIds",
+        "requiredEvidenceIds",
+        "manualEvidenceIdsFromProfileCatalog",
+        "requireTasksComplete",
+        "requireIssueTraceability",
+        "requireAdversarialReview",
+        "remoteUnverifiedStatus"
+      ],
+      "type": "object"
+    },
+    "exceptionPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "allowedFields": {
+          "const": [
+            "project-membership",
+            "manual-evidence"
+          ]
+        },
+        "exceptionCountsAsPass": {
+          "const": false
+        },
+        "expirationFormat": {
+          "const": "YYYY-MM-DD"
+        },
+        "nonWaivable": {
+          "const": [
+            "issue-identity",
+            "change-identity",
+            "artifact-integrity",
+            "tasks-complete",
+            "secrets",
+            "required-surface-evidence"
+          ]
+        },
+        "requiredFields": {
+          "const": [
+            "field",
+            "reason",
+            "owner",
+            "approvedBy",
+            "expiresOn",
+            "recovery"
+          ]
+        }
+      },
+      "required": [
+        "allowedFields",
+        "requiredFields",
+        "nonWaivable",
+        "expirationFormat",
+        "exceptionCountsAsPass"
+      ],
+      "type": "object"
+    },
+    "propose": {
+      "additionalProperties": false,
+      "properties": {
+        "remoteUnverifiedStatus": {
+          "const": "FAIL"
+        },
+        "requireDependenciesClosed": {
+          "const": true
+        },
+        "requiredIssueState": {
+          "const": "OPEN"
+        },
+        "requiredMetadataFields": {
+          "const": [
+            "schemaVersion",
+            "change",
+            "execution",
+            "dependencies",
+            "currentState",
+            "scope",
+            "observableCriteria",
+            "owner",
+            "risks",
+            "surfaces",
+            "manualInterventions",
+            "costLicenseReview",
+            "evidence",
+            "rollback",
+            "nonGoals",
+            "exceptions"
+          ]
+        },
+        "requiredSections": {
+          "const": [
+            "## Historia Original",
+            "## Enriquecida"
+          ]
+        }
+      },
+      "required": [
+        "requiredIssueState",
+        "requiredSections",
+        "requiredMetadataFields",
+        "requireDependenciesClosed",
+        "remoteUnverifiedStatus"
+      ],
+      "type": "object"
+    },
+    "validationCatalog": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/validationEntry"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "metadataMayDeclareCommands": {
+          "const": false
+        },
+        "profileSource": {
+          "const": ".project-os/profiles.json"
+        }
+      },
+      "required": [
+        "metadataMayDeclareCommands",
+        "profileSource",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "validationEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "profiles": {
+          "items": {
+            "enum": [
+              "ai",
+              "auth-security",
+              "backend-api",
+              "data-migration-sync",
+              "documentation",
+              "harness-tooling",
+              "infra-deploy",
+              "library-cli",
+              "ui"
+            ]
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "runner": {
+          "enum": [
+            null,
+            "openspec-strict",
+            "constructor-sync-check",
+            "constructor-opsx-check",
+            "constructor-doctor-json"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "profiles",
+        "runner"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://project-os.local/schema/readiness-policy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "exceptions": {
+      "$ref": "#/$defs/exceptionPolicy"
+    },
+    "issueMarker": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "const": "project-os-readiness:pre-propose -->"
+        },
+        "start": {
+          "const": "<!-- project-os-readiness:pre-propose"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "phases": {
+      "additionalProperties": false,
+      "properties": {
+        "archive": {
+          "$ref": "#/$defs/archive"
+        },
+        "propose": {
+          "$ref": "#/$defs/propose"
+        }
+      },
+      "required": [
+        "propose",
+        "archive"
+      ],
+      "type": "object"
+    },
+    "projectMembership": {
+      "additionalProperties": false,
+      "properties": {
+        "exceptionField": {
+          "const": "project-membership"
+        },
+        "projectManifest": {
+          "const": ".project-os/github/product-os.json"
+        },
+        "projectTitlePointer": {
+          "const": "/project/title"
+        },
+        "required": {
+          "const": true
+        },
+        "unverifiedStatus": {
+          "const": "FAIL"
+        }
+      },
+      "required": [
+        "required",
+        "projectManifest",
+        "projectTitlePointer",
+        "unverifiedStatus",
+        "exceptionField"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "statusVocabulary": {
+      "const": [
+        "PASS",
+        "FAIL",
+        "EXCEPTION"
+      ]
+    },
+    "validationCatalog": {
+      "$ref": "#/$defs/validationCatalog"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "statusVocabulary",
+    "issueMarker",
+    "projectMembership",
+    "phases",
+    "exceptions",
+    "validationCatalog"
+  ],
+  "title": "Project OS readiness policy v1",
+  "type": "object"
+}

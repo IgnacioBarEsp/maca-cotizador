@@ -1,0 +1,18 @@
+{
+  "allowFloatingInstall": false,
+  "allowGlobalFallback": false,
+  "approvedInstallScripts": [
+    "@fission-ai/openspec@1.6.0"
+  ],
+  "localOnly": true,
+  "nodeEngine": "^20.20.0 || >=22.22.0",
+  "package": "@fission-ai/openspec",
+  "schemaVersion": "1.0.0",
+  "version": "1.6.0",
+  "workflowAdapterCommand": "npm run project-os:opsx:adapt",
+  "workflowCheckCommand": "npm run project-os:opsx:check",
+  "workflowCheckContract": ".project-os/openspec-ownership.md",
+  "workflowInitCommand": "npm run openspec:init",
+  "workflowOwner": "external-openspec",
+  "workflowUpdateCommand": "npm run openspec:update"
+}

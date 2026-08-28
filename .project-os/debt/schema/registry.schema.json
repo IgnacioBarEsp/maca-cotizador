@@ -1,0 +1,158 @@
+{
+  "$id": "project-engineering-os/debt-control/registry",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Fuente canonica del estado actual. Los items nunca se eliminan: los cierres cambian status y registran resolution. La validacion ejecutable vive en src/schema.mjs.",
+  "properties": {
+    "items": {
+      "items": {
+        "properties": {
+          "artifact": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "defect",
+              "technical-debt",
+              "external-risk",
+              "decision-required",
+              "optional-improvement"
+            ]
+          },
+          "consequence": {
+            "type": "string"
+          },
+          "createdAt": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "critical": {
+            "description": "Con transversal=true pausa todos los planes.",
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "required": [
+                "type",
+                "ref",
+                "date"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "exception": {
+            "properties": {
+              "expiresOn": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "reason",
+              "owner",
+              "approvedBy",
+              "expiresOn",
+              "recovery"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Fingerprint estable de categoria+artefacto+titulo normalizados.",
+            "pattern": "^debt-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "issue": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "occurrences": {
+            "items": {
+              "required": [
+                "flow",
+                "date"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "planOwner": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "resolution": {
+            "required": [
+              "flow",
+              "evidence"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "blocker",
+              "major",
+              "minor"
+            ]
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "refuted",
+              "duplicate",
+              "accepted-exception"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "transversal": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "category",
+          "severity",
+          "status",
+          "planOwner",
+          "artifact",
+          "evidence",
+          "occurrences",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "items"
+  ],
+  "title": "Registro canonico de deuda (.project-os/debt/registry.json)",
+  "type": "object"
+}

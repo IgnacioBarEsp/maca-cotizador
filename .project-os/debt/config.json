@@ -1,0 +1,35 @@
+{
+  "allowlistLabels": [
+    "debt-remediation",
+    "security",
+    "incident",
+    "rollback"
+  ],
+  "budget": {
+    "escalatedMinorUnits": 2,
+    "minorUnits": 1,
+    "threshold": 5
+  },
+  "github": {
+    "issueTitlePrefix": "[Debt][Saneamiento]",
+    "mode": "auto",
+    "projectManifest": ".project-os/github/product-os.json",
+    "remediationLabel": "debt-remediation"
+  },
+  "planRouting": {
+    "default": "product-roadmap",
+    "labelMap": {}
+  },
+  "plans": [
+    {
+      "doc": "docs/plan-maestro.md",
+      "id": "product-roadmap",
+      "title": "Roadmap del producto"
+    }
+  ],
+  "schemaVersion": 1,
+  "triggers": {
+    "flowsWithResidualDebt": 5,
+    "recurrenceFlows": 3
+  }
+}

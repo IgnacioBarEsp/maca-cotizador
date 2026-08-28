@@ -1,0 +1,149 @@
+{
+  "$id": "project-engineering-os/debt-control/config",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Documentacion machine-readable del contrato. La validacion ejecutable vive en src/schema.mjs y es la fuente normativa.",
+  "properties": {
+    "allowlistLabels": {
+      "description": "Labels de issue que el pre-propose admite con el plan pausado (saneamiento, seguridad, incidentes, rollback).",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "branchHint": {
+      "type": "string"
+    },
+    "budget": {
+      "properties": {
+        "escalatedMinorUnits": {
+          "description": "Unidades de un Minor recurrente o transversal (politica aprobada: 2).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minorUnits": {
+          "description": "Unidades de un Minor normal (politica aprobada: 1).",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "threshold": {
+          "description": "Unidades que pausan el plan (politica aprobada: 5).",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "threshold",
+        "minorUnits",
+        "escalatedMinorUnits"
+      ],
+      "type": "object"
+    },
+    "github": {
+      "properties": {
+        "issueTitlePrefix": {
+          "type": "string"
+        },
+        "mode": {
+          "description": "auto resuelve a required si existe el manifest de Project OS de GitHub, si no a off.",
+          "enum": [
+            "required",
+            "advisory",
+            "off",
+            "auto"
+          ]
+        },
+        "projectManifest": {
+          "description": "Ruta relativa del manifest que activa auto->required (default .project-os/github/product-os.json).",
+          "type": "string"
+        },
+        "remediationLabel": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "mode"
+      ],
+      "type": "object"
+    },
+    "planRouting": {
+      "properties": {
+        "default": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "labelMap": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "labelMap",
+        "default"
+      ],
+      "type": "object"
+    },
+    "plans": {
+      "items": {
+        "properties": {
+          "doc": {
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "triggers": {
+      "properties": {
+        "flowsWithResidualDebt": {
+          "description": "Flujos SDD distintos con deuda residual que disparan saneamiento (5).",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "recurrenceFlows": {
+          "description": "Flujos distintos en los que un mismo hallazgo dispara recurrencia (3).",
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "flowsWithResidualDebt",
+        "recurrenceFlows"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "budget",
+    "triggers",
+    "github",
+    "plans",
+    "planRouting",
+    "allowlistLabels"
+  ],
+  "title": "Politica de control de deuda tecnica (.project-os/debt/config.json)",
+  "type": "object"
+}
