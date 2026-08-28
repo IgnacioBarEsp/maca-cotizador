@@ -13,6 +13,7 @@ Actualizado: **27 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de dici
 5. [Historia verificable](04-history.md): hechos ya ocurridos, sin confundirlos con funcionalidades terminadas.
 6. [Backlog y horas](05-backlog-and-hours.md): 500 horas oficiales contadas una sola vez.
 7. [Sistema de evidencia para el reporte](06-report-evidence-system.md) y la carpeta [evidence](evidence/README.md).
+8. [Discovery técnico](07-technical-discovery.md): alternativas y gates antes de seleccionar arquitectura.
 
 ## Regla simple de alcance
 
