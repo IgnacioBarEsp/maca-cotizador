@@ -1,4 +1,37 @@
 {
-  "items": [],
+  "items": [
+    {
+      "id": "debt-822796e64295",
+      "title": "Revalidar auditoría de dependencias Expo antes de arquitectura o despliegue",
+      "description": "Revalidar auditoría de dependencias Expo antes de arquitectura o despliegue",
+      "category": "external-risk",
+      "severity": "minor",
+      "transversal": true,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "spikes/expo-universal-sync/package-lock.json",
+      "consequence": "El lockfile del spike registra 19 vulnerabilidades transitivas (10 moderadas y 9 altas). No hay despliegue ni datos reales, pero adoptar la misma cadena sin una revisión de versión dejaría riesgo de desarrollo y hosting sin clasificar.",
+      "remediation": "En el ADR de arquitectura, elegir una versión de Expo compatible, revisar el audit actualizado y aplicar únicamente actualizaciones compatibles y verificadas antes de activar perfiles de producción.",
+      "evidence": [
+        {
+          "type": "command-output",
+          "ref": "npm audit --json resumido en docs/residencia/evidence/E-004-expo-universal-sync-spike.md",
+          "date": "2026-08-28"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "spike-expo-universal-sync",
+          "date": "2026-08-28"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-08-28",
+      "updatedAt": "2026-08-28",
+      "resolution": null
+    }
+  ],
   "schemaVersion": 1
 }

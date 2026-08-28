@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "spike-expo-universal-sync",
+  "date": "2026-08-28",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Revalidar auditoría de dependencias Expo antes de arquitectura o despliegue",
+      "artifact": "spikes/expo-universal-sync/package-lock.json",
+      "source": "npm audit y revisión adversarial del spike",
+      "category": "external-risk",
+      "severity": "minor",
+      "critical": false,
+      "transversal": true,
+      "planOwner": "product-roadmap",
+      "consequence": "El lockfile del spike registra 19 vulnerabilidades transitivas (10 moderadas y 9 altas). No hay despliegue ni datos reales, pero adoptar la misma cadena sin una revisión de versión dejaría riesgo de desarrollo y hosting sin clasificar.",
+      "remediation": "En el ADR de arquitectura, elegir una versión de Expo compatible, revisar el audit actualizado y aplicar únicamente actualizaciones compatibles y verificadas antes de activar perfiles de producción.",
+      "evidence": [
+        {
+          "type": "command-output",
+          "ref": "npm audit --json resumido en docs/residencia/evidence/E-004-expo-universal-sync-spike.md",
+          "date": "2026-08-28"
+        }
+      ],
+      "verification": {
+        "method": "Se ejecutó npm audit sobre el lockfile recién creado; no se aplicó npm audit fix automático.",
+        "result": "Confirmado: 19 hallazgos, 0 críticos. La evidencia y el alcance no desplegado descartan tratarlo como blocker del spike, pero justifican seguimiento antes de producto.",
+        "date": "2026-08-28"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Los gates de dispositivo físico, hosting COEP/COOP, proveedor, identidad y concurrencia entre cuentas reales permanecen como decisiones y pruebas del ADR posterior. No se registran como deuda independiente para no duplicar el backlog del producto."
+}

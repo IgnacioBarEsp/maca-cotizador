@@ -2,7 +2,7 @@
 
 Sistema de cotizaciones y pedidos para MACA D'tallitos. La documentación de alcance, decisiones y evidencia está en [docs/residencia](docs/residencia/README.md); no contiene recetas, costos ni datos privados de la florería.
 
-El producto está preparado para iniciar discovery. Aún no hay arquitectura ni aplicación seleccionada o implementada.
+El discovery técnico y un spike Expo aislado ya produjeron evidencia web. Aún no hay arquitectura, proveedor ni aplicación de producto seleccionados o implementados; el resultado del spike está en `docs/residencia/evidence/E-004-expo-universal-sync-spike.md`.
 
 # Repository environment
 
@@ -19,9 +19,11 @@ and no product stack or architecture has been selected.
 - [Prompt 01: start discovery only after approval](docs/engineering/PROMPT_01_DISCOVERY_PROYECTO.md)
 - [Agent instructions](AGENTS.md)
 
-## Current stage
+## Estado técnico actual
 
-The environment is ready for discovery only when:
+Hay un spike Expo aislado en `spikes/expo-universal-sync/`, con datos ficticios y sin integración externa. Su prueba web pasó; las comprobaciones físicas de Android, iPhone y navegador móvil continúan pendientes. No activa perfiles técnicos de producción ni decide proveedor, identidad, respaldo o despliegue.
+
+El entorno sigue listo para cambios SDD cuando:
 
 1. the constructor tests and `sync --check` pass;
 2. the read-only doctor has no unexplained `FAIL`;
