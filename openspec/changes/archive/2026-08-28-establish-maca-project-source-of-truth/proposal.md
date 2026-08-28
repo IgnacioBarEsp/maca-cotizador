@@ -1,6 +1,6 @@
 Originating issue: [#79](https://github.com/IgnacioBarEsp/maca-cotizador/issues/79)
 
-Affected master plan: [docs/residencia/05-backlog-and-hours.md](../../../docs/residencia/05-backlog-and-hours.md)
+Affected master plan: [docs/residencia/05-backlog-and-hours.md](../../../../docs/residencia/05-backlog-and-hours.md)
 
 ## Why
 

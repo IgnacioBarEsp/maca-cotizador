@@ -10,12 +10,14 @@
 | D-006 | Las 500 horas oficiales se estiman exclusivamente en tareas hoja del backlog. Las horas personales efectivamente invertidas se registran por separado como evidencia honesta. | Vigente | Evita duplicar las horas de épicas y conserva coherencia administrativa. |
 | D-007 | Los insumos originales de MACA permanecen privados; el repositorio solo tendrá resúmenes sanitizados y datos de prueba ficticios. | Vigente | Protege recetas, costos, contactos y material de la florería. |
 | D-008 | Cada cambio relevante seguirá SDD y antes de archivarse dejará evidencia útil para el reporte final. | Vigente | El reporte se construye con evidencia acumulada, no al final desde memoria. |
+| D-009 | Expo/React Native con almacenamiento local es el candidato de estudio, no una arquitectura aprobada. | Vigente; aprobación pendiente | La matriz de alternativas y sus riesgos está en `07-technical-discovery.md`; no se instala ni activa un perfil hasta una aprobación explícita. |
+| D-010 | La propuesta de sincronización usa último cambio aceptado por servidor para información editable y protección por revisión u operación para cotizaciones, pedidos y anotaciones de pago. | Propuesta; pendiente de spike | Conserva la intención de que gane la última sincronización confirmada, sin permitir que una cotización compartida, un estado de pedido o un anticipo se pierdan por una sobrescritura completa. |
 
 ## Decisiones por tomar durante discovery
 
 1. Regla de cálculo, redondeos, descuentos y excepciones a partir del Excel y validación con MACA.
 2. Arquitectura universal: evaluación comparativa de Expo/React Native y alternativas, datos locales, sincronización, autenticación, respaldo, costos y licencias.
-3. Estrategia de concurrencia y recuperación ante conflictos de sincronización.
+3. Implementación y prueba de la estrategia de concurrencia y recuperación ante conflictos de sincronización ya propuesta.
 4. Qué métricas, filtros y periodos incluirán el resumen de materiales y los reportes de temporada.
 5. Criterios concretos para decidir si queda tiempo suficiente para la página pública condicionada.
 
