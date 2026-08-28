@@ -1,0 +1,98 @@
+{
+  "$id": "https://project-os.local/schema/doctor-result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "counts": {
+      "additionalProperties": false,
+      "properties": {
+        "FAIL": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "PASS": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "SKIP": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "WARN": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "PASS",
+        "FAIL",
+        "WARN",
+        "SKIP"
+      ],
+      "type": "object"
+    },
+    "results": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "object"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "profile": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "WARN",
+              "SKIP"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "profile",
+          "status",
+          "summary",
+          "cause",
+          "remediation",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "verdict": {
+      "enum": [
+        "PASS",
+        "FAIL"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "verdict",
+    "counts",
+    "results"
+  ],
+  "title": "Project constructor doctor result",
+  "type": "object"
+}

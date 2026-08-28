@@ -1,0 +1,49 @@
+{
+  "evidenceReceipts": {
+    "authenticatedSmoke": ".project-constructor/evidence/mcp-smoke.json",
+    "startup": ".project-constructor/evidence/mcp-startup.json",
+    "toolListing": ".project-constructor/evidence/mcp-tools.json"
+  },
+  "optionalCatalog": [
+    {
+      "activationGate": "Approve scopes and complete authenticated smoke manually.",
+      "enabled": false,
+      "id": "github",
+      "purpose": "Read repository, issue, pull request, and Project state.",
+      "secretEnvRefs": [
+        "GITHUB_TOKEN"
+      ]
+    },
+    {
+      "activationGate": "Record the selected provider and license.",
+      "enabled": false,
+      "id": "documentation",
+      "purpose": "Read current official library and tool documentation.",
+      "secretEnvRefs": []
+    },
+    {
+      "activationGate": "Confirm the index is fresh and the tool is appropriate for the selected stack.",
+      "enabled": false,
+      "id": "structural-code-intelligence",
+      "purpose": "Map architecture, call paths, dependencies, and impact.",
+      "secretEnvRefs": []
+    },
+    {
+      "activationGate": "Use only as fallback or for exact editable source.",
+      "enabled": false,
+      "id": "line-source-intelligence",
+      "purpose": "Provide line-level source when structural intelligence is unavailable or incomplete.",
+      "secretEnvRefs": []
+    }
+  ],
+  "policy": {
+    "configurationIsNotStartupEvidence": true,
+    "doctorMayStartServers": false,
+    "overlaysMayReplaceUniversalIds": false,
+    "secrets": "environment-references-only",
+    "startupIsNotToolListingEvidence": true,
+    "toolListingIsNotAuthenticatedSmokeEvidence": true
+  },
+  "schemaVersion": "1.0.0",
+  "servers": []
+}

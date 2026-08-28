@@ -1,0 +1,151 @@
+{
+  "adversarialReview": {
+    "blockers": 0,
+    "majors": 0,
+    "ref": null,
+    "status": "pending"
+  },
+  "change": "replace-with-kebab-case",
+  "evidence": [
+    {
+      "id": "issue-link",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": null,
+      "status": "pending"
+    },
+    {
+      "id": "adversarial-review",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": null,
+      "status": "pending"
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": null,
+      "status": "pending"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": null,
+      "status": "pending"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": null,
+      "status": "pending"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": null,
+      "status": "pending"
+    }
+  ],
+  "exceptions": [],
+  "issue": 1,
+  "rollback": {
+    "evidence": null,
+    "justification": null,
+    "status": "pending",
+    "strategy": "Replace with a bounded rollback that preserves unrelated work and evidence."
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "evidence": null,
+      "id": "openspec-strict",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "critical-document-presence",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "relative-link-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "findability-two-hop-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "neutrality-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "constructor-tests",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "sync-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "capability-matrix-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "opsx-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "doctor-json-check",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    },
+    {
+      "evidence": null,
+      "id": "second-run-idempotence",
+      "justification": null,
+      "profileCondition": null,
+      "status": "pending"
+    }
+  ]
+}

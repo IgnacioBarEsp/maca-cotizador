@@ -1,0 +1,49 @@
+{
+  "change": "replace-with-kebab-case",
+  "costLicenseReview": {
+    "evidence": null,
+    "justification": "Complete the review or document why it is objectively not applicable before propose.",
+    "owner": "Replace with accountable owner",
+    "status": "pending"
+  },
+  "currentState": {
+    "sources": [
+      "Replace with a code, runtime, test, active spec, or operating-rule reference."
+    ],
+    "summary": "Replace with verified current behavior and known drift."
+  },
+  "dependencies": [],
+  "evidence": {
+    "automatic": [
+      "openspec-strict"
+    ],
+    "manual": [
+      "Replace with the expected manual evidence."
+    ]
+  },
+  "exceptions": [],
+  "execution": "versioned",
+  "manualInterventions": [],
+  "nonGoals": [
+    "Replace with an explicit non-goal."
+  ],
+  "observableCriteria": [
+    "Replace with one criterion that can pass or fail."
+  ],
+  "owner": "Replace with accountable owner",
+  "risks": [
+    "Replace with one risk and keep its mitigation in the enriched issue."
+  ],
+  "rollback": {
+    "recovery": "Replace with the recovery verification.",
+    "strategy": "Replace with a bounded reversal strategy.",
+    "trigger": "Replace with the observable rollback trigger."
+  },
+  "schemaVersion": "1.0.0",
+  "scope": [
+    "Replace with one observable in-scope outcome."
+  ],
+  "surfaces": [
+    "documentation"
+  ]
+}

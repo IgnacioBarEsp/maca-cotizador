@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 79,
+  "change": "establish-maca-project-source-of-truth",
+  "surfaces": ["documentation", "harness-tooling"],
+  "validations": [
+    {"id":"openspec-strict","status":"passed","evidence":"npm run openspec:validate: 1 change valid, 0 failed on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"critical-document-presence","status":"passed","evidence":"README.md links docs/residencia/README.md, which links scope, promises, requirements, decisions, history, backlog and evidence.","justification":null,"profileCondition":null},
+    {"id":"relative-link-check","status":"passed","evidence":"Manual review of Markdown links in README.md and docs/residencia/ verified all repository-relative targets exist on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"findability-two-hop-check","status":"passed","evidence":"Root README -> docs/residencia/README.md -> each current residence document; recorded in docs/residencia/evidence/E-001-source-of-truth-and-project-reconciliation.md.","justification":null,"profileCondition":null},
+    {"id":"neutrality-check","status":"passed","evidence":"docs/residencia/03-decisions.md explicitly leaves framework, provider, database, authentication and synchronization implementation to discovery.","justification":null,"profileCondition":null},
+    {"id":"constructor-tests","status":"passed","evidence":"npm run project-os:check passed on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"sync-check","status":"passed","evidence":"npm run project-os:sync:check returned IN_SYNC with create=0, update=0, delete=0, conflict=0.","justification":null,"profileCondition":null},
+    {"id":"capability-matrix-check","status":"passed","evidence":"npm run project-os:opsx:check passed every generated-files, ownership, local CLI and managed-block check.","justification":null,"profileCondition":null},
+    {"id":"opsx-check","status":"passed","evidence":"npm run project-os:opsx:check passed on 2026-08-28.","justification":null,"profileCondition":null},
+    {"id":"doctor-json-check","status":"passed","evidence":"npm run project-os:doctor:json: 12 PASS, 0 FAIL, 4 expected WARN and 13 inactive-profile SKIP.","justification":null,"profileCondition":null},
+    {"id":"second-run-idempotence","status":"passed","evidence":"A second npm run project-os:bootstrap completed with create=0, update=0, delete=0, conflict=0; subsequent sync check was IN_SYNC.","justification":null,"profileCondition":null}
+  ],
+  "evidence": [
+    {"id":"issue-link","kind":"manual","status":"verified","ref":"https://github.com/IgnacioBarEsp/maca-cotizador/issues/79","justification":null,"profileCondition":null},
+    {"id":"adversarial-review","kind":"manual","status":"verified","ref":"docs/residencia/evidence/E-002-adversarial-review-source-of-truth.md","justification":null,"profileCondition":null},
+    {"id":"qualitative-review-for-clarity-and-current-ownership","kind":"manual","status":"verified","ref":"docs/residencia/README.md and docs/residencia/evidence/E-002-adversarial-review-source-of-truth.md","justification":null,"profileCondition":null},
+    {"id":"recorded-drift-decisions","kind":"manual","status":"verified","ref":"docs/residencia/03-decisions.md and docs/residencia/04-history.md","justification":null,"profileCondition":null},
+    {"id":"review-of-declared-degradations","kind":"manual","status":"verified","ref":"Doctor warns only for unactioned optional remote/CI smoke evidence; inactive product profiles are explicitly SKIP in docs/engineering/EVIDENCE_PROFILES.md.","justification":null,"profileCondition":null},
+    {"id":"recovery-rehearsal-for-one-transaction","kind":"manual","status":"verified","ref":"Controlled temporary transaction tx-2026-08-28T03-57-27-263Z-ddf5b2e0: injected failure then exact rollback restored one created file; see docs/residencia/evidence/E-001-source-of-truth-and-project-reconciliation.md.","justification":null,"profileCondition":null}
+  ],
+  "rollback": {
+    "strategy":"Revert versioned documentation and restore changed Project fields or issue status from E-001 without deleting issues or original MACA files.",
+    "status":"verified",
+    "evidence":"Controlled temporary rollback transaction tx-2026-08-28T03-57-27-263Z-ddf5b2e0 restored the constructor-created file with exit code 0; Project before/after totals are recorded in E-001.",
+    "justification":null
+  },
+  "adversarialReview": {
+    "status":"passed",
+    "ref":"docs/residencia/evidence/E-002-adversarial-review-source-of-truth.md",
+    "blockers":0,
+    "majors":0
+  },
+  "exceptions":[]
+}

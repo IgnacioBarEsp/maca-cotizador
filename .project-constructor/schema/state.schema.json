@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "fileRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "hash": {
+          "$ref": "#/$defs/nullableHash"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "managedHash": {
+          "$ref": "#/$defs/hash"
+        },
+        "orphaned": {
+          "type": "boolean"
+        },
+        "owner": {
+          "enum": [
+            "constructor",
+            "human-overlay",
+            "external-openspec",
+            "project"
+          ]
+        },
+        "present": {
+          "type": "boolean"
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "source": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        },
+        "sourceHash": {
+          "$ref": "#/$defs/nullableHash"
+        }
+      },
+      "required": [
+        "hash",
+        "id",
+        "owner",
+        "source",
+        "sourceHash"
+      ],
+      "type": "object"
+    },
+    "hash": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "nullableHash": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/hash"
+        }
+      ]
+    },
+    "relativePath": {
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+      "type": "string"
+    },
+    "semver": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+      "type": "string"
+    },
+    "transactionId": {
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://project-os.local/schema/state.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "activeProfiles": {
+      "items": {
+        "pattern": "^[a-z0-9][a-z0-9-]*$",
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "blueprintHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "configurationHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "files": {
+      "additionalProperties": {
+        "$ref": "#/$defs/fileRecord"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/relativePath"
+      },
+      "type": "object"
+    },
+    "lastTransaction": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/transactionId"
+        }
+      ]
+    },
+    "packageHash": {
+      "$ref": "#/$defs/hash"
+    },
+    "packageHashAlgorithm": {
+      "const": "sha256-tree-v1"
+    },
+    "packageName": {
+      "const": "create-project-engineering-os"
+    },
+    "packageVersion": {
+      "$ref": "#/$defs/semver"
+    },
+    "schemaVersion": {
+      "$ref": "#/$defs/semver"
+    },
+    "stateFormatVersion": {
+      "const": 2
+    }
+  },
+  "required": [
+    "stateFormatVersion",
+    "schemaVersion",
+    "packageName",
+    "packageVersion",
+    "blueprintHash",
+    "configurationHash",
+    "packageHash",
+    "packageHashAlgorithm",
+    "activeProfiles",
+    "files",
+    "lastTransaction"
+  ],
+  "title": "Installed Project Engineering OS state v2",
+  "type": "object"
+}

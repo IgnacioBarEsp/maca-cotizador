@@ -1,0 +1,626 @@
+{
+  "$defs": {
+    "capabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "$ref": "#/$defs/capability"
+        },
+        "mcp": {
+          "$ref": "#/$defs/capability"
+        },
+        "pathRules": {
+          "$ref": "#/$defs/capability"
+        },
+        "permissions": {
+          "$ref": "#/$defs/capability"
+        },
+        "profiles": {
+          "$ref": "#/$defs/capability"
+        },
+        "skills": {
+          "$ref": "#/$defs/capability"
+        }
+      },
+      "required": [
+        "instructions",
+        "pathRules",
+        "skills",
+        "permissions",
+        "mcp",
+        "profiles"
+      ],
+      "type": "object"
+    },
+    "capability": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "support": {
+                "enum": [
+                  "native",
+                  "generated"
+                ]
+              },
+              "verification": true
+            },
+            "required": [
+              "support",
+              "verification"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "verification": {
+                "$ref": "#/$defs/renderedVerification"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "support": {
+                "const": "native"
+              },
+              "verification": true
+            },
+            "required": [
+              "support",
+              "verification"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "verification": {
+                "$ref": "#/$defs/nativeVerification"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "support": {
+                "enum": [
+                  "documented",
+                  "unsupported"
+                ]
+              },
+              "verification": true
+            },
+            "required": [
+              "support",
+              "verification"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "verification": {
+                "$ref": "#/$defs/degradedVerification"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ],
+      "properties": {
+        "owner": {
+          "enum": [
+            "constructor",
+            "human-overlay",
+            "external-openspec",
+            "project"
+          ]
+        },
+        "support": {
+          "enum": [
+            "native",
+            "generated",
+            "documented",
+            "unsupported"
+          ]
+        },
+        "target": {
+          "minLength": 1,
+          "pattern": "^(?!/)(?![A-Za-z]:)(?!.*\\\\)(?!.*(?:^|/)\\.\\.(?:/|$)).+$",
+          "type": "string"
+        },
+        "validation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "verification": {
+          "$ref": "#/$defs/verification"
+        }
+      },
+      "required": [
+        "support",
+        "target",
+        "owner",
+        "validation"
+      ],
+      "type": "object"
+    },
+    "degradedVerification": {
+      "additionalProperties": false,
+      "description": "A documented or unsupported cell keeps a visible fallback and never claims a fixture as its configuration proof.",
+      "properties": {
+        "configuration": {
+          "const": "not-applicable"
+        },
+        "degradation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "fallback": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "minimumVersion": {
+          "oneOf": [
+            {
+              "enum": [
+                "undetermined",
+                "unversioned-service"
+              ]
+            },
+            {
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+              "type": "string"
+            }
+          ]
+        },
+        "smoke": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "source": {
+          "pattern": "^https://[^\\s\"']+$",
+          "type": "string"
+        },
+        "sourceCheckedOn": {
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+          "type": "string"
+        },
+        "startup": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "surfaces": {
+          "$ref": "#/$defs/surfaceList"
+        },
+        "toolListing": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "unsupportedSurfaces": {
+          "$ref": "#/$defs/surfaceList"
+        }
+      },
+      "required": [
+        "fallback"
+      ],
+      "type": "object"
+    },
+    "harness": {
+      "additionalProperties": false,
+      "properties": {
+        "capabilities": {
+          "$ref": "#/$defs/capabilities"
+        },
+        "id": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "capabilities"
+      ],
+      "type": "object"
+    },
+    "nativeVerification": {
+      "additionalProperties": false,
+      "description": "A native cell cannot exclude official surfaces of its own harness; when surfaces diverge the cell drops to generated and names the excluded ones.",
+      "properties": {
+        "configuration": {
+          "pattern": "^fixture:[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "degradation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "fallback": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "minimumVersion": {
+          "oneOf": [
+            {
+              "enum": [
+                "undetermined",
+                "unversioned-service"
+              ]
+            },
+            {
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+              "type": "string"
+            }
+          ]
+        },
+        "smoke": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "source": {
+          "pattern": "^https://[^\\s\"']+$",
+          "type": "string"
+        },
+        "sourceCheckedOn": {
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+          "type": "string"
+        },
+        "startup": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "surfaces": {
+          "items": {
+            "$ref": "#/$defs/surfaceId"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "toolListing": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "unsupportedSurfaces": {
+          "items": {
+            "$ref": "#/$defs/surfaceId"
+          },
+          "maxItems": 0,
+          "type": "array"
+        }
+      },
+      "required": [
+        "minimumVersion",
+        "source",
+        "sourceCheckedOn",
+        "configuration",
+        "surfaces",
+        "fallback",
+        "degradation"
+      ],
+      "type": "object"
+    },
+    "renderedVerification": {
+      "additionalProperties": false,
+      "description": "A native or generated cell must cite a dated official source, a minimum version, an offline fixture, at least one consuming surface, a visible fallback and a declared degradation.",
+      "properties": {
+        "configuration": {
+          "pattern": "^fixture:[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "degradation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "fallback": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "minimumVersion": {
+          "oneOf": [
+            {
+              "enum": [
+                "undetermined",
+                "unversioned-service"
+              ]
+            },
+            {
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+              "type": "string"
+            }
+          ]
+        },
+        "smoke": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "source": {
+          "pattern": "^https://[^\\s\"']+$",
+          "type": "string"
+        },
+        "sourceCheckedOn": {
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+          "type": "string"
+        },
+        "startup": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "surfaces": {
+          "items": {
+            "$ref": "#/$defs/surfaceId"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "toolListing": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "unsupportedSurfaces": {
+          "$ref": "#/$defs/surfaceList"
+        }
+      },
+      "required": [
+        "minimumVersion",
+        "source",
+        "sourceCheckedOn",
+        "configuration",
+        "surfaces",
+        "fallback",
+        "degradation"
+      ],
+      "type": "object"
+    },
+    "runtimeSignal": {
+      "description": "A runtime consumption signal. Only not-verified or a redacted opt-in receipt is accepted; a generated configuration never satisfies it.",
+      "oneOf": [
+        {
+          "const": "not-verified"
+        },
+        {
+          "pattern": "^receipt:\\.project-constructor/evidence/[a-z0-9][a-z0-9-]*\\.json$",
+          "type": "string"
+        }
+      ]
+    },
+    "semver": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+      "type": "string"
+    },
+    "surfaceId": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "type": "string"
+    },
+    "surfaceList": {
+      "items": {
+        "$ref": "#/$defs/surfaceId"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "verification": {
+      "additionalProperties": false,
+      "dependentRequired": {
+        "source": [
+          "sourceCheckedOn"
+        ],
+        "sourceCheckedOn": [
+          "source"
+        ]
+      },
+      "description": "What has been proven about this capability, kept separate from what the constructor renders. Optional so an already seeded consumer copy stays readable; the published seed declares it on every cell.",
+      "properties": {
+        "configuration": {
+          "oneOf": [
+            {
+              "const": "not-applicable"
+            },
+            {
+              "pattern": "^fixture:[a-z0-9][a-z0-9-]*$",
+              "type": "string"
+            }
+          ]
+        },
+        "degradation": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "fallback": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "minimumVersion": {
+          "oneOf": [
+            {
+              "enum": [
+                "undetermined",
+                "unversioned-service"
+              ]
+            },
+            {
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+              "type": "string"
+            }
+          ]
+        },
+        "smoke": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "source": {
+          "pattern": "^https://[^\\s\"']+$",
+          "type": "string"
+        },
+        "sourceCheckedOn": {
+          "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$",
+          "type": "string"
+        },
+        "startup": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "surfaces": {
+          "$ref": "#/$defs/surfaceList"
+        },
+        "toolListing": {
+          "$ref": "#/$defs/runtimeSignal"
+        },
+        "unsupportedSurfaces": {
+          "$ref": "#/$defs/surfaceList"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://project-os.local/schema/harness-capabilities.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "definitions": {
+      "additionalProperties": false,
+      "properties": {
+        "documented": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "generated": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "native": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "unsupported": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "native",
+        "generated",
+        "documented",
+        "unsupported"
+      ],
+      "type": "object"
+    },
+    "harnesses": {
+      "items": false,
+      "maxItems": 5,
+      "minItems": 5,
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/harness"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "claude-code"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/harness"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "codex"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/harness"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "cursor"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/harness"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "github-copilot"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/harness"
+            },
+            {
+              "properties": {
+                "id": {
+                  "const": "opencode"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        }
+      ],
+      "type": "array"
+    },
+    "parityPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "configurationNeverProvesRuntime": {
+          "const": true
+        },
+        "missingDegradationIsFailure": {
+          "const": true
+        },
+        "unsupportedNeverCountsAsNative": {
+          "const": true
+        }
+      },
+      "required": [
+        "missingDegradationIsFailure",
+        "unsupportedNeverCountsAsNative",
+        "configurationNeverProvesRuntime"
+      ],
+      "type": "object"
+    },
+    "schemaVersion": {
+      "$ref": "#/$defs/semver"
+    },
+    "vocabulary": {
+      "const": [
+        "native",
+        "generated",
+        "documented",
+        "unsupported"
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "vocabulary",
+    "definitions",
+    "harnesses",
+    "parityPolicy"
+  ],
+  "title": "Project OS harness capability matrix",
+  "type": "object"
+}

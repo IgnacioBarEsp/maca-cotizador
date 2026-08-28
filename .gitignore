@@ -1,0 +1,11 @@
+node_modules/
+.project-constructor/transactions/
+.project-constructor/opsx-transactions/
+.project-constructor/**/*.tmp
+.project-constructor/evidence/private/
+docs/residencia/private/
+residencia-sources/
+.env
+.env.*
+!.env.example
+*.log

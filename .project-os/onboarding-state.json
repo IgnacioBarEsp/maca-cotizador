@@ -1,0 +1,79 @@
+{
+  "answers": {
+    "agent": "codex",
+    "guidance": "guided",
+    "project": "preserve",
+    "remoteSetup": "review-later",
+    "tracker": "existing"
+  },
+  "classifierVersion": "1.0.0",
+  "decisionStatus": "confirmed",
+  "deferredDecisions": [],
+  "evidence": [
+    {
+      "category": "automation",
+      "id": "automation.configuration",
+      "path": ".github/workflows/project-constructor.yml",
+      "preservation": true
+    },
+    {
+      "category": "content",
+      "id": "content.documentation",
+      "path": ".agents/skills/project-os/SKILL.md",
+      "preservation": true
+    },
+    {
+      "category": "content",
+      "id": "content.manifest",
+      "path": "package.json",
+      "preservation": true
+    },
+    {
+      "category": "git",
+      "id": "git.history",
+      "path": ".git",
+      "preservation": true
+    },
+    {
+      "category": "git",
+      "id": "git.repository",
+      "path": ".git",
+      "preservation": false
+    },
+    {
+      "category": "git",
+      "detail": "changes-present",
+      "id": "git.working-tree",
+      "preservation": true
+    },
+    {
+      "category": "harness",
+      "id": "harness.instructions",
+      "path": ".agents/skills/project-os/SKILL.md",
+      "preservation": true
+    },
+    {
+      "category": "remote",
+      "detail": "github",
+      "id": "remote.provider",
+      "preservation": false
+    },
+    {
+      "category": "tracker",
+      "id": "tracker.configuration",
+      "path": ".github/ISSUE_TEMPLATE/change.yml",
+      "preservation": true
+    }
+  ],
+  "inputHash": "1419780a8bd6e35ae896b3596eb1bce6bf98c848efb9fbaf3d64150a07090b28",
+  "nextSteps": [
+    "Inventariar y preservar archivos, herramientas, tracker y automatización existentes.",
+    "Proponer únicamente gaps confirmados mediante un diff reversible.",
+    "Continuar con discovery reutilizando hechos vigentes; no ejecutar rebootstrap ciego."
+  ],
+  "pendingQuestions": [],
+  "rebootstrapAllowed": false,
+  "route": "brownfield",
+  "schemaVersion": "1.0.0",
+  "stateFormatVersion": 1
+}

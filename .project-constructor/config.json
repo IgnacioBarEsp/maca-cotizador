@@ -1,0 +1,23 @@
+{
+  "activeProfiles": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "branchStrategy": {
+    "changeBranchPrefix": null,
+    "defaultBranch": null,
+    "protectedBranches": [],
+    "status": "manual-pending"
+  },
+  "codeIndexable": false,
+  "githubMode": "dry-run",
+  "harnesses": [
+    "codex",
+    "claude-code",
+    "cursor",
+    "opencode",
+    "github-copilot"
+  ],
+  "schemaVersion": "1.0.0",
+  "stage": "environment-bootstrap"
+}

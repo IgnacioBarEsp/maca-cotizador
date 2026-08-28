@@ -1,0 +1,321 @@
+{
+  "$defs": {
+    "conditionalSignal": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "tool": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool",
+        "condition"
+      ],
+      "type": "object"
+    },
+    "nonEmptyStringArray": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "profile": {
+      "additionalProperties": false,
+      "properties": {
+        "activationRequires": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "automaticValidations": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "closureGate": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "conditionalSignals": {
+          "items": {
+            "$ref": "#/$defs/conditionalSignal"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "manualEvidence": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "naConditions": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "negativeCases": {
+          "$ref": "#/$defs/nonEmptyStringArray"
+        },
+        "rollback": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "active",
+        "activationRequires",
+        "automaticValidations",
+        "manualEvidence",
+        "negativeCases",
+        "rollback",
+        "naConditions",
+        "closureGate"
+      ],
+      "type": "object"
+    },
+    "semver": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?$",
+      "type": "string"
+    }
+  },
+  "$id": "https://project-os.local/schema/profiles.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "activationPolicy": {
+      "additionalProperties": false,
+      "properties": {
+        "decisionArtifactRequiredForConditionalProfiles": {
+          "const": true
+        },
+        "implicitActivation": {
+          "const": false
+        },
+        "naRequiresDeclaredConditionAndJustification": {
+          "const": true
+        },
+        "toolPresenceDoesNotActivateProfile": {
+          "const": true
+        }
+      },
+      "required": [
+        "implicitActivation",
+        "toolPresenceDoesNotActivateProfile",
+        "decisionArtifactRequiredForConditionalProfiles",
+        "naRequiresDeclaredConditionAndJustification"
+      ],
+      "type": "object"
+    },
+    "active": {
+      "const": [
+        "documentation",
+        "harness-tooling"
+      ]
+    },
+    "profiles": {
+      "items": false,
+      "maxItems": 9,
+      "minItems": 9,
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "ai"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "auth-security"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "backend-api"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "data-migration-sync"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": true
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "documentation"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": true
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "harness-tooling"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "infra-deploy"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": false,
+                "id": {
+                  "const": "library-cli"
+                }
+              },
+              "type": "object"
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/profile"
+            },
+            {
+              "properties": {
+                "active": {
+                  "const": false
+                },
+                "conditionalSignals": {
+                  "type": "array"
+                },
+                "id": {
+                  "const": "ui"
+                }
+              },
+              "required": [
+                "conditionalSignals"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      ],
+      "type": "array"
+    },
+    "schemaVersion": {
+      "$ref": "#/$defs/semver"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "active",
+    "profiles",
+    "activationPolicy"
+  ],
+  "title": "Project OS evidence profiles",
+  "type": "object"
+}

@@ -1,0 +1,335 @@
+{
+  "$defs": {
+    "change": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "type": "string"
+    },
+    "costLicenseReview": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "evidence": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        },
+        "justification": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "owner": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "not-applicable"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "owner",
+        "evidence",
+        "justification"
+      ],
+      "type": "object"
+    },
+    "exception": {
+      "additionalProperties": false,
+      "properties": {
+        "approvedBy": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "expiresOn": {
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "type": "string"
+        },
+        "field": {
+          "enum": [
+            "project-membership",
+            "manual-evidence"
+          ]
+        },
+        "owner": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "recovery": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "reason",
+        "owner",
+        "approvedBy",
+        "expiresOn",
+        "recovery"
+      ],
+      "type": "object"
+    },
+    "manualIntervention": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "approved"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "evidence": {
+                "minLength": 1,
+                "type": "string"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "evidence": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "minLength": 1,
+              "type": "string"
+            }
+          ]
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "type": "string"
+        },
+        "owner": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "not-applicable"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "reason",
+        "owner",
+        "status",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "nonEmptyStrings": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "rollbackPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "recovery": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "strategy": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "trigger": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "strategy",
+        "trigger",
+        "recovery"
+      ],
+      "type": "object"
+    },
+    "surfaces": {
+      "items": {
+        "enum": [
+          "ai",
+          "auth-security",
+          "backend-api",
+          "data-migration-sync",
+          "documentation",
+          "harness-tooling",
+          "infra-deploy",
+          "library-cli",
+          "ui"
+        ]
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    }
+  },
+  "$id": "https://project-os.local/schema/pre-propose-readiness.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "change": {
+      "$ref": "#/$defs/change"
+    },
+    "costLicenseReview": {
+      "$ref": "#/$defs/costLicenseReview"
+    },
+    "currentState": {
+      "additionalProperties": false,
+      "properties": {
+        "sources": {
+          "$ref": "#/$defs/nonEmptyStrings"
+        },
+        "summary": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "dependencies": {
+      "items": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "automatic": {
+          "$ref": "#/$defs/nonEmptyStrings"
+        },
+        "manual": {
+          "$ref": "#/$defs/nonEmptyStrings"
+        }
+      },
+      "required": [
+        "automatic",
+        "manual"
+      ],
+      "type": "object"
+    },
+    "exceptions": {
+      "items": {
+        "$ref": "#/$defs/exception"
+      },
+      "type": "array"
+    },
+    "execution": {
+      "const": "versioned"
+    },
+    "manualInterventions": {
+      "items": {
+        "$ref": "#/$defs/manualIntervention"
+      },
+      "type": "array"
+    },
+    "nonGoals": {
+      "$ref": "#/$defs/nonEmptyStrings"
+    },
+    "observableCriteria": {
+      "$ref": "#/$defs/nonEmptyStrings"
+    },
+    "owner": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "risks": {
+      "$ref": "#/$defs/nonEmptyStrings"
+    },
+    "rollback": {
+      "$ref": "#/$defs/rollbackPlan"
+    },
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "scope": {
+      "$ref": "#/$defs/nonEmptyStrings"
+    },
+    "surfaces": {
+      "$ref": "#/$defs/surfaces"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "change",
+    "execution",
+    "dependencies",
+    "currentState",
+    "scope",
+    "observableCriteria",
+    "owner",
+    "risks",
+    "surfaces",
+    "manualInterventions",
+    "costLicenseReview",
+    "evidence",
+    "rollback",
+    "nonGoals",
+    "exceptions"
+  ],
+  "title": "Project OS pre-propose readiness metadata v1",
+  "type": "object"
+}

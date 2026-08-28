@@ -1,0 +1,79 @@
+{
+  "degradation": {
+    "fallback": "AGENTS.md",
+    "mustNotClaimTechnicalEnforcement": true,
+    "unsupportedEnforcement": "documented"
+  },
+  "rules": [
+    {
+      "commands": [
+        "read:workspace",
+        "git:status",
+        "validate:local",
+        "test:local"
+      ],
+      "effect": "allow",
+      "id": "allow-read-local",
+      "reason": "Read-only inspection and local evidence are normal work inside the approved repository scope."
+    },
+    {
+      "commands": [
+        "auth:consent",
+        "github:write",
+        "git:push",
+        "branch-protection:change",
+        "merge",
+        "release"
+      ],
+      "effect": "ask",
+      "id": "ask-external-authority",
+      "reason": "Authentication and remote mutations grant authority or change shared state."
+    },
+    {
+      "commands": [
+        "service:purchase",
+        "paid-feature:enable",
+        "license:accept",
+        "secret:create-or-rotate"
+      ],
+      "effect": "ask",
+      "id": "ask-cost-license",
+      "reason": "Cost, legal terms, and secret lifecycle need attributable owner approval."
+    },
+    {
+      "commands": [
+        "git:push-force",
+        "git:reset-hard",
+        "git:clean-force",
+        "unmerged-work:delete"
+      ],
+      "effect": "deny",
+      "id": "deny-destructive-history",
+      "reason": "Destructive history and filesystem operations can discard work or recovery evidence."
+    },
+    {
+      "commands": [
+        "doctor:install",
+        "doctor:repair",
+        "doctor:authenticate",
+        "doctor:update",
+        "doctor:reindex",
+        "doctor:start-process"
+      ],
+      "effect": "deny",
+      "id": "deny-doctor-mutation",
+      "reason": "The doctor contract is strictly read-only."
+    },
+    {
+      "commands": [
+        "secret:print-value",
+        "secret:commit",
+        "private-key:copy-to-evidence"
+      ],
+      "effect": "deny",
+      "id": "deny-secret-disclosure",
+      "reason": "Evidence and generated configuration may name environment variables but never reveal values."
+    }
+  ],
+  "schemaVersion": "1.0.0"
+}

@@ -1,0 +1,157 @@
+{
+  "$id": "project-engineering-os/debt-control/assessment",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Evidencia historica inmutable de un flujo. Todo cierre SDD produce uno, incluso clean. La validacion ejecutable vive en src/schema.mjs.",
+  "properties": {
+    "candidates": {
+      "items": {
+        "properties": {
+          "artifact": {
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "defect",
+              "technical-debt",
+              "external-risk",
+              "decision-required",
+              "optional-improvement",
+              "false-positive",
+              "duplicate"
+            ]
+          },
+          "consequence": {
+            "type": "string"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "duplicateOf": {
+            "pattern": "^debt-[0-9a-f]{12}$",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "required": [
+                "type",
+                "ref",
+                "date"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "planOwner": {
+            "type": "string"
+          },
+          "remediation": {
+            "type": "string"
+          },
+          "resolvedPreviously": {
+            "description": "Hallazgo historico verificado como ya corregido; no crea deuda.",
+            "type": "boolean"
+          },
+          "severity": {
+            "enum": [
+              "blocker",
+              "major",
+              "minor"
+            ]
+          },
+          "source": {
+            "description": "De donde salio el candidato: scanner, review, npm audit, log, nota historica.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "transversal": {
+            "type": "boolean"
+          },
+          "verification": {
+            "description": "Obligatoria: ningun candidato entra al registro sin reproducirse, verificarse o justificarse.",
+            "required": [
+              "method",
+              "result",
+              "date"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "title",
+          "artifact",
+          "source",
+          "category",
+          "evidence",
+          "verification"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "date": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "type": "string"
+    },
+    "exceptions": {
+      "items": {
+        "required": [
+          "id",
+          "reason",
+          "owner",
+          "approvedBy",
+          "expiresOn",
+          "recovery"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "flow": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "feature",
+        "remediation",
+        "baseline"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    },
+    "resolves": {
+      "items": {
+        "required": [
+          "id",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "result": {
+      "description": "debt exige al menos un candidato confirmado; clean exige cero.",
+      "enum": [
+        "clean",
+        "debt"
+      ]
+    },
+    "schemaVersion": {
+      "const": 1
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "flow",
+    "date",
+    "kind",
+    "result",
+    "candidates"
+  ],
+  "title": "Assessment de cierre SDD (.project-os/debt/assessments/<flujo>.json)",
+  "type": "object"
+}

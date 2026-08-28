@@ -1,0 +1,109 @@
+{
+  "$id": "https://project-os.local/schema/manifest.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "constructorVersion": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "type": "string"
+    },
+    "defaults": {
+      "additionalProperties": false,
+      "properties": {
+        "activeProfiles": {
+          "const": [
+            "documentation",
+            "harness-tooling"
+          ],
+          "type": "array"
+        },
+        "codeIndexable": {
+          "const": false
+        }
+      },
+      "required": [
+        "activeProfiles",
+        "codeIndexable"
+      ],
+      "type": "object"
+    },
+    "files": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]*$",
+            "type": "string"
+          },
+          "lineEndings": {
+            "const": "lf"
+          },
+          "managedSection": {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "start": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "mode": {
+            "enum": [
+              "text",
+              "json",
+              "copy"
+            ]
+          },
+          "owner": {
+            "enum": [
+              "constructor",
+              "human-overlay",
+              "external-openspec",
+              "project"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "source": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "target": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "target",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "schemaVersion": {
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "constructorVersion",
+    "files"
+  ],
+  "title": "Project constructor blueprint manifest",
+  "type": "object"
+}
