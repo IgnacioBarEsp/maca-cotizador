@@ -42,8 +42,8 @@ Por ello MACA debe reutilizar los principios de cola, push antes de pull, reconc
 | Duplicar anticipos/pagos por reintentos | Cubierto como requisito: cada anotación futura tendrá identificador único e idempotencia de servidor. |
 | Introducir información privada de MACA o un costo no autorizado | No ocurrió. Solo se documentó comportamiento y no se copió ningún insumo privado ni se contrató servicio. |
 
-Resultado: la recomendación puede pasar a aprobación del owner, pero no autoriza instalación ni implementación. Los riesgos pendientes son precisamente los que el ADR y el spike deberán medir.
+Resultado: la recomendación pasó la revisión y puede ser aprobada solo para un spike. Los riesgos pendientes son precisamente los que el ADR y el spike deberán medir.
 
 ## Próximo gate
 
-La información de dispositivos, uso web y preferencia de conflicto ya quedó incorporada en `07-technical-discovery.md`. El siguiente gate es que Ignacio apruebe o ajuste la recomendación; después se abrirá un cambio separado para el ADR, perfiles técnicos y el spike de persistencia/sincronización.
+La información de dispositivos, uso web y preferencia de conflicto quedó incorporada en `07-technical-discovery.md`. El 28 de agosto de 2026 Ignacio aprobó el spike aislado de Expo/React Native; el siguiente cambio SDD probará persistencia/sincronización con datos ficticios y preparará el ADR, sin seleccionar todavía un proveedor ni una arquitectura de producción.

@@ -1,6 +1,6 @@
 # Discovery técnico — arquitectura universal
 
-Estado: **recomendación preparada con consulta de PlanearIA; la decisión de arquitectura, proveedores e instalación sigue pendiente de aprobación explícita de Ignacio**.
+Estado: **discovery aprobado para cerrar; Ignacio autorizó un spike acotado de Expo/React Native. La arquitectura final, los proveedores y cualquier instalación de producción siguen pendientes de la evidencia del spike**.
 
 ## Hechos que la tecnología debe respetar
 
@@ -54,7 +54,8 @@ En términos sencillos, para los datos cotidianos se cumple la preferencia de �
 4. Validar la política propuesta: último cambio aceptado para información editable, revisiones para cotizaciones, transiciones protegidas para pedidos y operaciones anexas para anticipos/pagos.
 5. Definir propiedad de datos, identidad, respaldo, retención y exportación de datos antes de operar con datos reales.
 6. Comparar costos, límites, licencia y rollback de los proveedores candidatos antes de activar alguno.
-7. Aprobar un ADR y los perfiles de evidencia correspondientes; solo entonces instalar dependencias o iniciar código de producto.
+7. Con la aprobación de Ignacio, abrir un spike separado de Expo/React Native que pruebe estas condiciones sin datos privados ni proveedores contratados.
+8. Aprobar un ADR y los perfiles de evidencia correspondientes; solo entonces iniciar código de producto.
 
 ## Pruebas que debe exigir la decisión posterior
 
@@ -70,4 +71,8 @@ En términos sencillos, para los datos cotidianos se cumple la preferencia de �
 - Mayra y Stephanie usarán Android y iPhone.
 - La web se usará en computadora y celular.
 - La preferencia de conflicto es “última sincronización confirmada gana”; la política propuesta limita esa regla a información editable y protege cotizaciones, pedidos y anotaciones de pago como se describe arriba.
-- Falta acordar cuánto tiempo es aceptable que un cambio tarde en aparecer en la otra cuenta después de recuperar internet; el spike medirá el comportamiento real antes de prometer una cifra.
+- El tiempo aceptable para que un cambio aparezca en la otra cuenta se medirá en el spike antes de prometer una cifra.
+
+## Aprobación registrada
+
+El 28 de agosto de 2026 Ignacio aprobó abrir el spike acotado de Expo/React Native. Esta aprobación permite investigar y probar persistencia/sincronización multiplataforma con datos ficticios; no selecciona proveedor, no incorpora datos de MACA, no habilita cuentas reales ni autoriza una implementación de producción.

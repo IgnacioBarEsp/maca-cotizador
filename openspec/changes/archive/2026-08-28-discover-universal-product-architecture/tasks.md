@@ -9,5 +9,5 @@
 
 - [x] 2.1 Verify OpenSpec, documentation links, harness parity and the doctor after the documentation change.
 - [x] 2.2 Perform adversarial review for premature selection, unsupported offline claims, privacy and unrecorded cost/provider decisions.
-- [ ] 2.3 Prepare archive readiness and record evidence; archive only if the change still contains no unapproved implementation.
-- [ ] 2.4 Present the proposed architecture gate to Ignacio. Do not install or activate profiles until a separate explicit approval.
+- [x] 2.3 Prepare archive readiness and record evidence; archive only if the change still contains no unapproved implementation.
+- [x] 2.4 Present the proposed architecture gate to Ignacio. Ignacio approved a separate bounded Expo/React Native spike on 2026-08-28; this discovery itself still installs or activates nothing.
