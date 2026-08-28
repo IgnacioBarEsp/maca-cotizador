@@ -1,0 +1,2 @@
+# The constructor hashes generated text byte-for-byte. Keep every checkout deterministic across runners.
+* text=auto eol=lf
