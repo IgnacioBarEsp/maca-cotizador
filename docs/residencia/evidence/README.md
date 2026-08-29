@@ -4,4 +4,12 @@ Este directorio contendrá una nota Markdown por cambio o hito relevante. La nom
 
 No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas completas ni archivos originales de MACA. Cuando una evidencia dependa de un insumo privado, se describe la fuente de forma sanitizada y se registra dónde se resguarda fuera de Git.
 
+## Evidencias disponibles
+
+- [E-001 — fuente de verdad y conciliación del Project](E-001-source-of-truth-and-project-reconciliation.md)
+- [E-002 — revisión adversarial de la fuente de verdad](E-002-adversarial-review-source-of-truth.md)
+- [E-003 — discovery técnico](E-003-technical-discovery.md)
+- [E-004 — spike Expo universal](E-004-expo-universal-sync-spike.md)
+- [E-005 — guías vigentes y revisión documental pre-archive](E-005-residency-guides-and-prearchive-review.md)
+
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
