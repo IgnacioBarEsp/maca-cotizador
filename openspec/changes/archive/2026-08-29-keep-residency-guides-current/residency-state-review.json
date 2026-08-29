@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "keep-residency-guides-current",
+  "issue": 83,
+  "reviewedOn": "2026-08-28",
+  "evidenceRef": "docs/residencia/evidence/E-005-residency-guides-and-prearchive-review.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Se migró la entrada práctica con el estado posterior al discovery y spike, la validación focalizada y las acciones actuales.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/00-context-and-sources.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Se sustituyeron la clasificación y distribución históricas por las promesas internas reales, nueve fases y dirección universal vigentes.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "Se retiraron preguntas ya respondidas y se conservaron sólo los bloqueos de cálculo, pedidos y validaciones posteriores.",
+      "canonicalSources": [
+        "docs/residencia/00-context-and-sources.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Se ordenaron dispositivos, normalización y validación focalizada antes del ADR y la primera implementación de producto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agregaron la reconciliación documental, el discovery y el spike sin presentar evidencia técnica como producto terminado.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "Se alinearon alcance, experiencia universal, 500 horas, sistema de evidencia y pendientes institucionales con las decisiones actuales.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md"
+      ]
+    }
+  ]
+}

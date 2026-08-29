@@ -1,0 +1,291 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const REQUIRED_GUIDES = [
+  'docs/residencia/guia/00 EMPIEZA AQUI.md',
+  'docs/residencia/guia/01 PLAN DEL PROYECTO.md',
+  'docs/residencia/guia/02 PREGUNTAS PARA MACA.md',
+  'docs/residencia/guia/03 PLAN DE ACCION.md',
+  'docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md',
+  'docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md',
+];
+
+const ALLOWED_STATUSES = new Set([
+  'updated',
+  'reviewed-no-change',
+  'not-applicable',
+]);
+
+function isObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function resolveConfined(root, relativePath, label, errors) {
+  if (typeof relativePath !== 'string' || relativePath.trim() === '') {
+    errors.push(`${label} debe ser una ruta relativa no vacía.`);
+    return null;
+  }
+
+  if (path.isAbsolute(relativePath)) {
+    errors.push(`${label} debe permanecer dentro del repositorio: ${relativePath}`);
+    return null;
+  }
+
+  const absoluteRoot = path.resolve(root);
+  const absolutePath = path.resolve(absoluteRoot, relativePath.split('/').join(path.sep));
+  const prefix = `${absoluteRoot}${path.sep}`;
+  if (absolutePath !== absoluteRoot && !absolutePath.startsWith(prefix)) {
+    errors.push(`${label} sale del repositorio: ${relativePath}`);
+    return null;
+  }
+
+  return absolutePath;
+}
+
+function normalizedPath(filePath) {
+  const resolved = path.resolve(filePath);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function linkedLocalFiles(repositoryRoot, guidePath, errors) {
+  const content = fs.readFileSync(guidePath, 'utf8');
+  const links = new Set();
+  const markdownLink = /\[[^\]]+\]\((?:<([^>]+)>|([^\s)]+))\)/g;
+  let match;
+
+  while ((match = markdownLink.exec(content)) !== null) {
+    const target = (match[1] ?? match[2]).trim();
+    if (target.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(target)) {
+      continue;
+    }
+
+    let decoded;
+    try {
+      decoded = decodeURIComponent(target.split('#')[0]);
+    } catch {
+      errors.push(`La guía contiene un enlace con codificación inválida: ${target}`);
+      continue;
+    }
+
+    const absoluteTarget = path.resolve(path.dirname(guidePath), decoded.split('/').join(path.sep));
+    const relativeTarget = path.relative(repositoryRoot, absoluteTarget).split(path.sep).join('/');
+    const confinedTarget = resolveConfined(repositoryRoot, relativeTarget, 'enlace de guía', errors);
+    if (!confinedTarget) {
+      continue;
+    }
+    if (!fs.existsSync(confinedTarget)) {
+      errors.push(`La guía enlaza un archivo inexistente: ${relativeTarget}`);
+      continue;
+    }
+    links.add(normalizedPath(confinedTarget));
+  }
+
+  return links;
+}
+
+function discoverChange(root, requestedChange, errors) {
+  const changesRoot = path.join(root, 'openspec', 'changes');
+  if (requestedChange) {
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(requestedChange)) {
+      errors.push(`Nombre de change inválido: ${requestedChange}`);
+      return null;
+    }
+    return requestedChange;
+  }
+
+  if (!fs.existsSync(changesRoot)) {
+    errors.push('No existe openspec/changes.');
+    return null;
+  }
+
+  const active = fs.readdirSync(changesRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== 'archive')
+    .map((entry) => entry.name)
+    .sort();
+
+  if (active.length !== 1) {
+    errors.push(`Se esperaba un único change activo y se encontraron ${active.length}: ${active.join(', ') || 'ninguno'}.`);
+    return null;
+  }
+
+  return active[0];
+}
+
+export function validateResidencyState({ root = process.cwd(), change: requestedChange } = {}) {
+  const repositoryRoot = path.resolve(root);
+  const errors = [];
+  const change = discoverChange(repositoryRoot, requestedChange, errors);
+  if (!change) {
+    return { ok: false, change: null, errors };
+  }
+
+  const artifactPath = path.join(
+    repositoryRoot,
+    'openspec',
+    'changes',
+    change,
+    'residency-state-review.json',
+  );
+  if (!fs.existsSync(artifactPath)) {
+    errors.push(`Falta openspec/changes/${change}/residency-state-review.json.`);
+    return { ok: false, change, errors };
+  }
+
+  let artifact;
+  try {
+    artifact = JSON.parse(fs.readFileSync(artifactPath, 'utf8'));
+  } catch (error) {
+    errors.push(`residency-state-review.json no contiene JSON válido: ${error.message}`);
+    return { ok: false, change, errors };
+  }
+
+  if (!isObject(artifact)) {
+    errors.push('El artefacto debe ser un objeto JSON.');
+    return { ok: false, change, errors };
+  }
+
+  if (artifact.schemaVersion !== '1.0.0') {
+    errors.push('schemaVersion debe ser 1.0.0.');
+  }
+  if (artifact.change !== change) {
+    errors.push(`change debe ser ${change}.`);
+  }
+  if (!Number.isInteger(artifact.issue) || artifact.issue < 1) {
+    errors.push('issue debe ser un entero positivo.');
+  }
+  if (typeof artifact.reviewedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(artifact.reviewedOn)) {
+    errors.push('reviewedOn debe usar YYYY-MM-DD.');
+  }
+
+  const evidencePath = resolveConfined(repositoryRoot, artifact.evidenceRef, 'evidenceRef', errors);
+  if (evidencePath && !fs.existsSync(evidencePath.split('#')[0])) {
+    errors.push(`No existe la evidencia declarada: ${artifact.evidenceRef}`);
+  }
+
+  if (!Array.isArray(artifact.reviews)) {
+    errors.push('reviews debe ser un arreglo.');
+    return { ok: false, change, errors };
+  }
+
+  const byGuide = new Map();
+  for (const [index, review] of artifact.reviews.entries()) {
+    const prefix = `reviews[${index}]`;
+    if (!isObject(review)) {
+      errors.push(`${prefix} debe ser un objeto.`);
+      continue;
+    }
+
+    if (typeof review.guide !== 'string') {
+      errors.push(`${prefix}.guide debe ser una ruta.`);
+      continue;
+    }
+    if (byGuide.has(review.guide)) {
+      errors.push(`La guía está duplicada en reviews: ${review.guide}`);
+    } else {
+      byGuide.set(review.guide, review);
+    }
+
+    if (!ALLOWED_STATUSES.has(review.status)) {
+      errors.push(`${prefix}.status no es válido: ${review.status ?? 'ausente'}`);
+    }
+    if (typeof review.rationale !== 'string' || review.rationale.trim() === '') {
+      errors.push(`${prefix}.rationale debe explicar la revisión.`);
+    }
+    if (!Array.isArray(review.canonicalSources) || review.canonicalSources.length === 0) {
+      errors.push(`${prefix}.canonicalSources debe incluir al menos una fuente.`);
+    } else {
+      const uniqueSources = new Set();
+      const canonicalPaths = [];
+      for (const source of review.canonicalSources) {
+        if (uniqueSources.has(source)) {
+          errors.push(`${prefix}.canonicalSources contiene una ruta duplicada: ${source}`);
+          continue;
+        }
+        uniqueSources.add(source);
+        const sourcePath = resolveConfined(repositoryRoot, source, `${prefix}.canonicalSources`, errors);
+        if (sourcePath && !fs.existsSync(sourcePath)) {
+          errors.push(`No existe la fuente canónica declarada: ${source}`);
+        } else if (sourcePath) {
+          canonicalPaths.push({ source, sourcePath });
+        }
+      }
+
+      const guidePath = resolveConfined(repositoryRoot, review.guide, `${prefix}.guide`, errors);
+      if (guidePath && fs.existsSync(guidePath)) {
+        const links = linkedLocalFiles(repositoryRoot, guidePath, errors);
+        for (const { source, sourcePath } of canonicalPaths) {
+          if (!links.has(normalizedPath(sourcePath))) {
+            errors.push(`La guía ${review.guide} no enlaza su fuente canónica: ${source}`);
+          }
+        }
+      }
+    }
+  }
+
+  for (const guide of REQUIRED_GUIDES) {
+    if (!byGuide.has(guide)) {
+      errors.push(`Falta revisar la guía requerida: ${guide}`);
+    }
+    const guidePath = resolveConfined(repositoryRoot, guide, 'guide', errors);
+    if (guidePath && !fs.existsSync(guidePath)) {
+      errors.push(`No existe la guía requerida: ${guide}`);
+    }
+  }
+
+  for (const guide of byGuide.keys()) {
+    if (!REQUIRED_GUIDES.includes(guide)) {
+      errors.push(`reviews contiene una guía no reconocida: ${guide}`);
+    }
+  }
+
+  if (artifact.reviews.length !== REQUIRED_GUIDES.length) {
+    errors.push(`reviews debe contener exactamente ${REQUIRED_GUIDES.length} entradas.`);
+  }
+
+  const rootReadme = path.join(repositoryRoot, 'README.md');
+  const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');
+  if (!fs.existsSync(rootReadme)) {
+    errors.push('Falta README.md en la raíz del repositorio.');
+  }
+  if (!fs.existsSync(residenceReadme)) {
+    errors.push('Falta docs/residencia/README.md.');
+  }
+  if (fs.existsSync(rootReadme) && fs.existsSync(residenceReadme)) {
+    const rootLinks = linkedLocalFiles(repositoryRoot, rootReadme, errors);
+    if (!rootLinks.has(normalizedPath(residenceReadme))) {
+      errors.push('README.md no enlaza docs/residencia/README.md.');
+    }
+
+    const residenceLinks = linkedLocalFiles(repositoryRoot, residenceReadme, errors);
+    for (const guide of REQUIRED_GUIDES) {
+      const guidePath = path.join(repositoryRoot, ...guide.split('/'));
+      if (!residenceLinks.has(normalizedPath(guidePath))) {
+        errors.push(`docs/residencia/README.md no enlaza la guía requerida: ${guide}`);
+      }
+    }
+  }
+
+  return { ok: errors.length === 0, change, errors };
+}
+
+function parseChangeArgument(argv) {
+  const index = argv.indexOf('--change');
+  return index === -1 ? undefined : argv[index + 1];
+}
+
+const isMain = process.argv[1]
+  && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  const result = validateResidencyState({ change: parseChangeArgument(process.argv.slice(2)) });
+  if (result.ok) {
+    console.log(`PASS residency-state-review: ${result.change}`);
+  } else {
+    console.error(`FAIL residency-state-review: ${result.change ?? 'sin change'}`);
+    for (const error of result.errors) {
+      console.error(`- ${error}`);
+    }
+    process.exitCode = 1;
+  }
+}

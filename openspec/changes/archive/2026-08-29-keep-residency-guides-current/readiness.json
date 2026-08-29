@@ -1,0 +1,85 @@
+{
+  "adversarialReview": {
+    "blockers": 0,
+    "majors": 0,
+    "ref": "docs/residencia/evidence/E-005-residency-guides-and-prearchive-review.md",
+    "status": "passed"
+  },
+  "change": "keep-residency-guides-current",
+  "evidence": [
+    {
+      "id": "issue-link",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/83",
+      "status": "verified"
+    },
+    {
+      "id": "adversarial-review",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": "docs/residencia/evidence/E-005-residency-guides-and-prearchive-review.md",
+      "status": "verified"
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": "docs/residencia/README.md and docs/residencia/guia/",
+      "status": "verified"
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": "docs/residencia/03-decisions.md (D-011), docs/residencia/04-history.md and E-005",
+      "status": "verified"
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": "docs/residencia/evidence/E-005-residency-guides-and-prearchive-review.md#degradaciones-declaradas",
+      "status": "verified"
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "justification": null,
+      "kind": "manual",
+      "profileCondition": null,
+      "ref": "npm run residency:state:test recovery case and E-005 rollback section",
+      "status": "verified"
+    }
+  ],
+  "exceptions": [],
+  "issue": 83,
+  "rollback": {
+    "evidence": "The temporary recovery test removed the review artifact, observed FAIL, restored the same JSON and observed PASS; E-005 records the bounded Git rollback.",
+    "justification": "No real MACA files, service, provider or migration are involved; versioned files form the complete rollback boundary.",
+    "status": "verified",
+    "strategy": "Revertir guías, validador y comandos como una unidad sin modificar fuentes privadas o canónicas anteriores."
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {"evidence": "npm run openspec:validate: 4 passed, 0 failed on 2026-08-28.", "id": "openspec-strict", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "All six guides, canonical sources, E-005 and change artifacts exist; residency:state:check passed.", "id": "critical-document-presence", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "Read-only Markdown checker passed 29 files; the guide validator also verifies linked canonical sources.", "id": "relative-link-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "README.md links docs/residencia/README.md, which directly links each of the six guides; enforced by 11 Node tests.", "id": "findability-two-hop-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "Guides distinguish completed discovery/spike from pending production architecture and preserve the conditional public page.", "id": "neutrality-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "npm run project-os:check passed after the expected state synchronization.", "id": "constructor-tests", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "npm run project-os:sync:check returned IN_SYNC with state=stable and no planned changes.", "id": "sync-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "project-os opsx-check passed generated files, transactions, ownership, local CLI and managed blocks.", "id": "capability-matrix-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "npm run project-os:opsx:check passed on 2026-08-28.", "id": "opsx-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "npm run project-os:doctor:json: 12 PASS, 0 FAIL, 4 expected WARN and 13 inactive-profile SKIP.", "id": "doctor-json-check", "justification": null, "profileCondition": null, "status": "passed"},
+    {"evidence": "npm run project-os:bootstrap returned IN_SYNC with mutation=no; the following sync check remained IN_SYNC.", "id": "second-run-idempotence", "justification": null, "profileCondition": null, "status": "passed"}
+  ]
+}

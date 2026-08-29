@@ -12,6 +12,7 @@
 | D-008 | Cada cambio relevante seguirá SDD y antes de archivarse dejará evidencia útil para el reporte final. | Vigente | El reporte se construye con evidencia acumulada, no al final desde memoria. |
 | D-009 | Expo/React Native con almacenamiento local se aprobó como candidato para un spike aislado, no como arquitectura de producción. | Vigente; evidencia web obtenida | El spike comprobó web de escritorio con datos ficticios. Android, iPhone y web móvil requieren ejecución física antes de seleccionar proveedor, instalar capacidades de producción o activar perfiles técnicos. |
 | D-010 | La propuesta de sincronización usa último cambio aceptado por servidor para información editable y protección por revisión u operación para cotizaciones, pedidos y anotaciones de pago. | Vigente; probada sólo en simulación | El spike comprobó outbox durable, reintento idempotente y estas reglas con un gateway ficticio. Falta validarlas con dos dispositivos, identidad y servicio remoto reales; no se prometen todavía como comportamiento de producción. |
+| D-011 | Las seis guías de orientación viven versionadas en `docs/residencia/guia` y se revisan explícitamente antes de archivar cada cambio SDD. | Vigente | Los archivos homónimos del Desktop contienen estado histórico del 24 de agosto. Un artefacto por change registra actualización, revisión sin cambios o no aplicabilidad justificada; el validador comprueba integridad y trazabilidad, mientras la revisión adversarial conserva la responsabilidad semántica. |
 
 ## Decisiones pendientes después del discovery
 

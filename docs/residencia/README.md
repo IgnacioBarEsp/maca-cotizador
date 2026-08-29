@@ -16,6 +16,19 @@ Actualizado: **28 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de dici
 8. [Discovery técnico](07-technical-discovery.md): alternativas, resultado del spike y gates antes de seleccionar arquitectura.
 9. [E-004 — spike Expo universal](evidence/E-004-expo-universal-sync-spike.md): evidencia web y protocolo pendiente para dispositivos físicos.
 
+## Guías para Ignacio
+
+Los seis nombres de la carpeta anterior se conservan como vistas breves y vigentes. Cada una enlaza la fuente canónica que gobierna sus afirmaciones:
+
+1. [00 EMPIEZA AQUI](<guia/00 EMPIEZA AQUI.md>)
+2. [01 PLAN DEL PROYECTO](<guia/01 PLAN DEL PROYECTO.md>)
+3. [02 PREGUNTAS PARA MACA](<guia/02 PREGUNTAS PARA MACA.md>)
+4. [03 PLAN DE ACCION](<guia/03 PLAN DE ACCION.md>)
+5. [04 REGISTRO DE ACTUALIZACIONES](<guia/04 REGISTRO DE ACTUALIZACIONES.md>)
+6. [05 AUDITORIA DE ALCANCE Y TITULACION](<guia/05 AUDITORIA DE ALCANCE Y TITULACION.md>)
+
+Los homónimos en `Desktop\residencias` son antecedentes del 24 de agosto. El flujo SDD revisa estas versiones del repositorio antes de cada archivo mediante `residency-state-review.json`.
+
 ## Regla simple de alcance
 
 - Todo lo interno presentado en el deck final es una **promesa real**: catálogo, recetas, cotizador, cotizaciones, pedidos, seguimiento, registro de pagos, resumen de materiales y reportes de temporada.
@@ -28,4 +41,4 @@ Las recetas, costos, fotografías, contactos, audios y archivos originales perma
 
 ## Cómo se trabaja
 
-Cada cambio relevante sigue el flujo SDD del repositorio: issue → preparación → propuesta OpenSpec → implementación → pruebas y revisión adversarial → archivo/sincronización → PR/CI → cierre. Las decisiones de arquitectura, incluyendo la tecnología final, solo se tomarán durante discovery y quedarán registradas.
+Cada cambio relevante sigue el flujo SDD del repositorio: issue → preparación → propuesta OpenSpec → implementación → pruebas y revisión adversarial → revisión de las seis guías → archivo/sincronización → PR/CI → cierre. Las decisiones de arquitectura, incluyendo la tecnología final, solo se tomarán durante discovery y quedarán registradas.
