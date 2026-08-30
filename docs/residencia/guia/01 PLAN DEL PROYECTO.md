@@ -1,6 +1,6 @@
 # Plan vigente del proyecto
 
-Actualizado: **28 de agosto de 2026**.
+Actualizado: **30 de agosto de 2026**.
 
 ## Resultado
 
@@ -52,7 +52,7 @@ Cada resultado no trivial pasa por issue → DoR → OpenSpec → implementació
 
 ## Gates actuales
 
-- La selección de arquitectura espera pruebas físicas Android/iPhone/web móvil y un ADR.
+- La validación física #85 pasó en Android, iPhone y navegador móvil; la selección de arquitectura todavía espera el ADR y conservará la limitación menor de no haber registrado builds exactos de Expo Go/Chrome.
 - El motor de precios espera aclarar fórmulas contradictorias y reproducir cinco casos históricos.
 - Los datos reales deben permanecer privados y sólo producir derivados sanitizados.
 

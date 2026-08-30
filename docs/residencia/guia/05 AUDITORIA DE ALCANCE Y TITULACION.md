@@ -1,6 +1,6 @@
 # Auditoría vigente de alcance y titulación
 
-Actualizada: **28 de agosto de 2026**. Esta vista ayuda a defender coherencia; no sustituye la confirmación formal del ITESZ.
+Actualizada: **30 de agosto de 2026**. Esta vista ayuda a defender coherencia; no sustituye la confirmación formal del ITESZ.
 
 ## Dictamen de alcance
 
@@ -46,6 +46,7 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 |---|---|
 | Prometer una fórmula incorrecta | Cinco casos históricos y validación focalizada antes del motor. |
 | Confundir spike con producto | Evidencia distingue simulación, plataforma y proveedor. |
+| Declarar soporte móvil sin trazabilidad | #85 conserva resultado, dispositivo, sistema y fecha por superficie. Los builds exactos de Expo Go/Chrome no se capturaron y son una deuda menor explícita; no se afirma soporte definitivo. |
 | Perder material para el reporte | Evidencia Markdown por cambio y revisión previa al archivo. |
 | Alcance contradictorio | Registro único de promesas y revisión de estas seis guías. |
 | Exponer datos de MACA | Fuentes originales fuera de Git y resúmenes sanitizados. |

@@ -1,6 +1,6 @@
 # Discovery técnico — arquitectura universal
 
-Estado: **discovery cerrado y spike Expo/React Native web completado. La arquitectura final, los proveedores y cualquier instalación de producción siguen pendientes de las pruebas físicas Android/iPhone/web móvil y de un ADR posterior**.
+Estado: **discovery cerrado y validación física del spike Expo/React Native completada. #85 pasó el recorrido en Galaxy S21 con Android 15 (Expo Go/Chrome) e iPhone 16 Pro con iOS 26.6.1 (Expo Go/Safari), incluidos conflictos repetidos sin bloqueo. Expo Go y Chrome eran las últimas versiones de tienda descargadas para la prueba, sin números de compilación capturados; la deuda menor de reproducibilidad se conserva en E-006. La arquitectura final, los proveedores y cualquier instalación de producción siguen pendientes de un ADR posterior**.
 
 ## Hechos que la tecnología debe respetar
 
@@ -32,7 +32,7 @@ La recomendación no selecciona todavía una base de datos remota, proveedor de 
 
 El 28 de agosto de 2026 se creó `spikes/expo-universal-sync` con Expo SDK 54 y `expo-sqlite` 16.0.10, datos completamente ficticios y un gateway en memoria. En Chrome de escritorio se verificaron: guardar una receta sin conexión, conservar su operación local, reconectar, reintentar de forma idempotente, proteger una cotización desactualizada como conflicto visible, mantener anotaciones de pago independientes y recuperar los registros tras recargar la página. Las pruebas lógicas, TypeScript, lint y el export estático web también pasaron.
 
-El resultado es favorable para seguir evaluando Expo, pero no constituye una selección de arquitectura: el gateway no es HTTP ni proveedor real, no hay identidad, no se probó un conflicto entre dispositivos físicos y no se probaron Android, iPhone ni navegador móvil. En web, `expo-sqlite` funcionó en el entorno de desarrollo con Metro configurado para WASM; la respuesta local no emitió COEP/COOP y `crossOriginIsolated` fue `false`. La documentación oficial aún exige esas cabeceras en el servidor de hosting, por lo que esa configuración y prueba de despliegue siguen siendo un gate explícito. Véase [E-004](evidence/E-004-expo-universal-sync-spike.md).
+El resultado es favorable para seguir evaluando Expo, pero no constituye una selección de arquitectura: el gateway no es HTTP ni proveedor real, no hay identidad y no se probó un conflicto entre dispositivos físicos. El 30 de agosto Ignacio confirmó el flujo base en Expo Go Android/iPhone y Chrome Android/Safari iPhone. Al repetir operaciones incompatibles, los conflictos quedaron visibles sin congelar la app ni sobrescribir la cotización; E-006 identifica modelos y sistemas, y registra como deuda menor la ausencia del número de build de Expo Go/Chrome. En web, `expo-sqlite` funcionó en el entorno de desarrollo con Metro configurado para WASM; la respuesta local no emitió COEP/COOP y `crossOriginIsolated` fue `false`. La documentación oficial aún exige esas cabeceras en el servidor de hosting, por lo que esa configuración y prueba de despliegue siguen siendo un gate explícito. Véase también [E-004](evidence/E-004-expo-universal-sync-spike.md).
 
 ## Aprendizaje de PlanearIA y política propuesta para MACA
 
@@ -54,13 +54,13 @@ En términos sencillos, para los datos cotidianos se cumple la preferencia de �
 
 ## Gates antes de aprobar la arquitectura
 
-1. Ejecutar y registrar la prueba real pendiente en Android, iPhone y navegador móvil; web de escritorio ya tiene evidencia automatizada en E-004.
+1. Conservar #85 como evidencia física cerrada y capturar los builds exactos antes de una repetición futura; web de escritorio ya tiene evidencia automatizada en E-004.
 2. Definir con MACA cuáles acciones deben poder hacerse sin conexión y qué tan pronto necesitan ver el cambio de la otra usuaria.
 3. Repetir en Android y iPhone el spike de persistencia: crear, editar y recuperar datos locales después de cerrar la aplicación. Web de escritorio ya pasó la recarga con SQLite real.
 4. Validar la política propuesta con dos dispositivos y un servicio remoto real: el gateway ficticio ya cubrió último cambio aceptado para información editable, revisiones para cotizaciones, transiciones protegidas para pedidos y operaciones anexas para anticipos/pagos.
 5. Definir propiedad de datos, identidad, respaldo, retención y exportación de datos antes de operar con datos reales.
 6. Comparar costos, límites, licencia y rollback de los proveedores candidatos antes de activar alguno.
-7. El spike separado de Expo/React Native se realizó sin datos privados ni proveedores contratados; su resultado no elimina los gates físicos ni el ADR.
+7. El spike separado de Expo/React Native se realizó sin datos privados ni proveedores contratados; su resultado físico favorable no elimina el ADR ni los gates de producción.
 8. Aprobar un ADR y los perfiles de evidencia correspondientes; solo entonces iniciar código de producto.
 
 ## Pruebas que debe exigir la decisión posterior

@@ -31,6 +31,38 @@
       "createdAt": "2026-08-28",
       "updatedAt": "2026-08-28",
       "resolution": null
+    },
+    {
+      "id": "debt-a8ae49a63472",
+      "title": "Capturar builds exactos antes de futuras validaciones físicas",
+      "description": "Capturar builds exactos antes de futuras validaciones físicas",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": true,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "docs/residencia/evidence/E-006-physical-expo-platform-validation.md",
+      "consequence": "La validación física favorable puede ubicarse por dispositivo, sistema, fecha y última versión de tienda, pero no puede repetirse contra el build exacto de Expo Go o Chrome usado el 30 de agosto de 2026.",
+      "remediation": "Antes de ejecutar una futura validación física, registrar modelo, sistema operativo y número de compilación de cada runtime en E-<número>; si no se captura, declarar la limitación antes del cierre.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-006-physical-expo-platform-validation.md#matriz-de-resultados-físicos",
+          "date": "2026-08-30"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "validate-expo-physical-platforms",
+          "date": "2026-08-30"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-08-30",
+      "updatedAt": "2026-08-30",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

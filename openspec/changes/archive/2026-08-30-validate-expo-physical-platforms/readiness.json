@@ -1,0 +1,41 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 85,
+  "change": "validate-expo-physical-platforms",
+  "surfaces": ["documentation", "harness-tooling"],
+  "validations": [
+    {"id":"openspec-strict","status":"passed","evidence":"npm run openspec:validate: 5 passed, 0 failed el 30 de agosto de 2026.","justification":null,"profileCondition":null},
+    {"id":"critical-document-presence","status":"passed","evidence":"E-006, los artefactos del change y las seis guías existen; npm run residency:state:check pasó.","justification":null,"profileCondition":null},
+    {"id":"relative-link-check","status":"passed","evidence":"El comprobador Markdown de solo lectura revisó 30 archivos sin destinos relativos inexistentes.","justification":null,"profileCondition":null},
+    {"id":"findability-two-hop-check","status":"passed","evidence":"README.md enlaza docs/residencia/README.md; ese índice enlaza E-006 y las seis guías. El validador de residencia pasó.","justification":null,"profileCondition":null},
+    {"id":"neutrality-check","status":"passed","evidence":"Revisión manual de README, discovery, guías y E-006: separan un PASS del spike de una selección de arquitectura o soporte definitivo.","justification":null,"profileCondition":null},
+    {"id":"constructor-tests","status":"passed","evidence":"npm run project-os:check pasó: sync, opsx-check y debt check.","justification":null,"profileCondition":null},
+    {"id":"sync-check","status":"passed","evidence":"npm run project-os:sync:check devolvió IN_SYNC, state=stable y sin cambios planeados.","justification":null,"profileCondition":null},
+    {"id":"capability-matrix-check","status":"passed","evidence":"project-os opsx-check aprobó los archivos generados, transacciones, ownership, OpenSpec local y bloques administrados.","justification":null,"profileCondition":null},
+    {"id":"opsx-check","status":"passed","evidence":"npm run project-os:opsx:check pasó el 30 de agosto de 2026.","justification":null,"profileCondition":null},
+    {"id":"doctor-json-check","status":"passed","evidence":"npm run project-os:doctor:json: 12 PASS, 0 FAIL, 4 WARN esperados y 13 SKIP de perfiles inactivos.","justification":null,"profileCondition":null},
+    {"id":"second-run-idempotence","status":"passed","evidence":"Tras sincronizar el estado, npm run project-os:bootstrap devolvió IN_SYNC con mutación=no; el sync check posterior siguió IN_SYNC.","justification":null,"profileCondition":null}
+  ],
+  "evidence": [
+    {"id":"issue-link","kind":"manual","status":"verified","ref":"https://github.com/IgnacioBarEsp/maca-cotizador/issues/85","justification":null,"profileCondition":null},
+    {"id":"physical-platform-results","kind":"manual","status":"verified","ref":"docs/residencia/evidence/E-006-physical-expo-platform-validation.md","justification":"Galaxy S21 Android 15 e iPhone 16 Pro iOS 26.6.1 completaron el mismo flujo en Expo Go y Chrome/Safari; Expo Go y Chrome fueron descargados de la tienda el mismo día sin build exacto.","profileCondition":null},
+    {"id":"adversarial-review","kind":"manual","status":"verified","ref":"docs/residencia/evidence/E-006-physical-expo-platform-validation.md#revisión-adversarial","justification":"Checklist local aplicado porque la habilidad independiente no estaba activa; resultado 0 Blockers, 0 Majors, 1 Minor registrada como deuda y 1 Question para el ADR.","profileCondition":null},
+    {"id":"qualitative-review-for-clarity-and-current-ownership","kind":"manual","status":"verified","ref":"openspec/changes/validate-expo-physical-platforms/residency-state-review.json","justification":"Las seis guías y sus fuentes canónicas fueron revisadas, con cinco actualizaciones y una revisión sin cambio.","profileCondition":null},
+    {"id":"recorded-drift-decisions","kind":"manual","status":"verified","ref":"docs/residencia/03-decisions.md (D-009), docs/residencia/04-history.md y docs/residencia/evidence/E-006-physical-expo-platform-validation.md","justification":"El paso físico, sus límites y la no-selección técnica están alineados explícitamente.","profileCondition":null},
+    {"id":"review-of-declared-degradations","kind":"manual","status":"verified","ref":"docs/residencia/evidence/E-006-physical-expo-platform-validation.md#revisión-adversarial","justification":"La falta de builds exactos quedó registrada como deuda menor debt-a8ae49a63472; los proveedores, autenticación y sincronización real siguen fuera de alcance.","profileCondition":null},
+    {"id":"recovery-rehearsal-for-one-transaction","kind":"manual","status":"verified","ref":"docs/residencia/evidence/E-006-physical-expo-platform-validation.md#comportamiento-repetido-contraste-controlado-y-evidencia-física","justification":"El contraste mostró que los conflictos dejan de estar pendientes sin sobrescribir la cotización; Limpiar datos ficticios permaneció operable y las 11 pruebas del validador incluyen recuperación del artefacto.","profileCondition":null}
+  ],
+  "rollback": {
+    "strategy":"Revertir únicamente E-006, cambios documentales y artefactos del change; la limpieza del spike afecta sólo SQLite ficticio local.",
+    "status":"verified",
+    "evidence":"E-006 limita el rollback a documentación y SQLite ficticio; no hay datos MACA, proveedor, migración ni servicio afectados.",
+    "justification":"Revertir este change restaura el estado documental anterior y la limpieza local del spike no toca información privada o remota."
+  },
+  "adversarialReview": {
+    "status":"passed",
+    "ref":"docs/residencia/evidence/E-006-physical-expo-platform-validation.md#revisión-adversarial",
+    "blockers":0,
+    "majors":0
+  },
+  "exceptions": []
+}

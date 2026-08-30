@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "validate-expo-physical-platforms",
+  "date": "2026-08-30",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Capturar builds exactos antes de futuras validaciones físicas",
+      "artifact": "docs/residencia/evidence/E-006-physical-expo-platform-validation.md",
+      "source": "Revisión adversarial del change validate-expo-physical-platforms",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": true,
+      "planOwner": "product-roadmap",
+      "consequence": "La validación física favorable puede ubicarse por dispositivo, sistema, fecha y última versión de tienda, pero no puede repetirse contra el build exacto de Expo Go o Chrome usado el 30 de agosto de 2026.",
+      "remediation": "Antes de ejecutar una futura validación física, registrar modelo, sistema operativo y número de compilación de cada runtime en E-<número>; si no se captura, declarar la limitación antes del cierre.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-006-physical-expo-platform-validation.md#matriz-de-resultados-físicos",
+          "date": "2026-08-30"
+        }
+      ],
+      "verification": {
+        "method": "Se revisó E-006 contra la especificación de trazabilidad y se confirmó que las versiones numéricas no fueron capturadas; Ignacio confirmó instalación de las últimas versiones de tienda el mismo día.",
+        "result": "Confirmado como limitación menor de reproducibilidad, sin afectar el PASS observado por dispositivo y sistema ni introducir un riesgo de producción.",
+        "date": "2026-08-30"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "No se duplica la deuda existente de auditoría Expo ni se convierten los gates de ADR (proveedor, identidad, hosting, seguridad y concurrencia entre dispositivos reales) en deuda de este change documental."
+}

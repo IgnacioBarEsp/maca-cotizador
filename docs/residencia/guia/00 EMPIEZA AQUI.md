@@ -1,18 +1,18 @@
 # Residencia MACA: empieza aquí
 
-Actualizado: **28 de agosto de 2026**. Ésta es la entrada práctica para Ignacio. Si una afirmación aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
+Actualizado: **30 de agosto de 2026**. Ésta es la entrada práctica para Ignacio. Si una afirmación aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
 
 ## Estado actual
 
 - El trámite inicial, el deck para MACA y la preparación del repositorio ya terminaron.
 - MACA recibió positivamente el tour y proporcionó cotizador, listado, 22 fichas técnicas, fotografías, comentarios y audio. Los originales siguen fuera de Git.
-- El discovery y el spike Expo de web de escritorio terminaron; Android, iPhone y navegador móvil aún requieren ejecución física.
+- El discovery y el spike Expo terminaron. El change #85 recibió ejecuciones correctas en Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1, tanto en Expo Go como en Chrome/Safari, incluidos conflictos repetidos sin bloqueo. Expo Go y Chrome fueron descargados en su última versión de tienda, sin conservar el número de build; esa mejora queda registrada como deuda menor.
 - No existe todavía una aplicación de producto, proveedor, autenticación o arquitectura de producción aprobada.
 - La fase operativa abierta es investigación/normalización: ordenar fuentes, validar las reglas ambiguas de precios y preparar el diseño de producto.
 
 ## Qué hacer ahora
 
-1. Ejecutar el protocolo del spike en el Android y el iPhone disponibles.
+1. Cerrar el change #85 y conservar su evidencia física sin presentarla como arquitectura de producción.
 2. Normalizar nombres y relaciones entre listado, cotizador y 22 recetas sin modificar los originales.
 3. Resolver por mensaje, audio o sesión corta las reglas de precio que admiten varias interpretaciones.
 4. Conseguir cinco cotizaciones históricas anonimizadas antes de cerrar el motor de cálculo.
