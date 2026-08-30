@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "validate-expo-physical-platforms",
+  "issue": 85,
+  "reviewedOn": "2026-08-30",
+  "evidenceRef": "docs/residencia/evidence/E-006-physical-expo-platform-validation.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Se sustituyó el pendiente de dispositivos por el resultado físico trazable, la constancia de última versión de tienda y su límite de reproducibilidad.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Se actualizó el gate técnico: la validación física pasó, pero el ADR y la mejora de reproducibilidad siguen pendientes.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Las preguntas vigentes de precios y pedidos no cambian por una validación técnica del spike ficticio.",
+      "canonicalSources": [
+        "docs/residencia/00-context-and-sources.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "La acción inmediata cambia de capturar dispositivos a cerrar la evidencia #85 y continuar la normalización y validación de precios.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se registraron el resultado de las cuatro superficies, el comportamiento esperado de conflictos repetidos y el límite de build exacto.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "La auditoría distingue la evidencia física favorable de un soporte definitivo y mantiene explícita la deuda menor de reproducibilidad.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md"
+      ]
+    }
+  ]
+}

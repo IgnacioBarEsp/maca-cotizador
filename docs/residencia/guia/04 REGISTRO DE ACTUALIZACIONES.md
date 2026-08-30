@@ -2,11 +2,16 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 30 de agosto de 2026
+
+- Se completó la validación física #85. Ignacio reportó correcto el recorrido base del spike en Expo Go Android, Expo Go iPhone, Chrome Android y Safari iPhone, sobre Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1.
+- Al repetir ediciones antiguas o crear cotizaciones se observaron conflictos visibles, no un fallo: la captura Android muestra cero pendientes, siete conflictos y la cotización vigente conservada; no hubo congelamiento y la limpieza funcionó. Expo Go y Chrome eran la última versión descargada de tienda, pero no se anotó su build exacto; se registra como deuda menor de reproducibilidad.
+
 ## 28 de agosto de 2026
 
 - Se cerró el discovery técnico #39 y se conservó Expo/React Native como candidato, no como arquitectura aprobada.
 - Se implementó y cerró el spike #33. Web de escritorio pasó persistencia SQLite, trabajo offline, reconexión simulada, reintento idempotente y conflictos visibles con datos ficticios.
-- Android, iPhone y web móvil permanecen pendientes de ejecución física; no existe proveedor, autenticación o backend de producción.
+- La ejecución física inicial se registró después en #85; aún no existe proveedor, autenticación o backend de producción, ni una selección de arquitectura final.
 - Se acordó que la reunión general y una nueva grabación no bloquean arquitectura, normalización ni catálogo; la validación focalizada sí bloquea el motor definitivo de precios.
 - El issue #83 incorporó estas seis guías y el control documental obligatorio previo al archivo SDD; su change pasó 18/18 gates y quedó archivado para integrarse por PR.
 

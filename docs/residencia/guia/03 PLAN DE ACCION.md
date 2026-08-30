@@ -1,10 +1,10 @@
 # Plan de acción vigente
 
-Actualizado: **28 de agosto de 2026**. El tablero conserva tareas y estados; esta guía explica el orden.
+Actualizado: **30 de agosto de 2026**. El tablero conserva tareas y estados; esta guía explica el orden.
 
 ## Ahora
 
-1. **Probar dispositivos.** Ejecutar el spike ficticio en el Android y el iPhone disponibles y registrar persistencia, cierre/reapertura, modo sin conexión y reconexión.
+1. **Cerrar evidencia física.** El flujo base y los conflictos repetidos del spike ficticio pasaron en Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1, en Expo Go y Chrome/Safari. El número de build de Expo Go/Chrome no se registró; se conserva como deuda menor, no como soporte definitivo.
 2. **Normalizar fuentes.** Preparar equivalencias de nombres y relaciones de las 22 recetas sin alterar archivos originales ni publicar valores.
 3. **Validar precios.** Resolver las seis preguntas de cálculo y conseguir cinco cotizaciones históricas anonimizadas.
 4. **Registrar el trabajo.** Mantener horas reales, minutas y evidencia desde cada cambio, no al final del semestre.

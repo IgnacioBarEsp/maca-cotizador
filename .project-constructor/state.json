@@ -241,7 +241,7 @@
       "sourceHash": "9ac4c69193077e55b10cbc8a36523fb21dab1cd03a71fc2f0c08c28d345f49de"
     },
     ".project-os/debt/registry.json": {
-      "hash": "c8bd930280e5cba2c538102e3812fa34ee7f4759f927fb93d36a5a053c114fe3",
+      "hash": "0a6c97e1aa90f13b34d73cbaaf64dab925f42fd3d3a36d8c6c6abdda0cdb898e",
       "id": "debt-registry",
       "owner": "project",
       "seeded": true,
@@ -545,7 +545,7 @@
       "sourceHash": "f0db0f601e7f74f41c9c2463e5720cc2203bf25f56c0718fa43573e9b773751d"
     },
     "README.md": {
-      "hash": "cf8200db8fab94206639ac579b0a7a64dda6733f9f3d33d48ce5184e71074ce3",
+      "hash": "e141835255e3c2467bf90aa1321b3e386d95770d424b0d9c89a68042b0300963",
       "id": "readme",
       "owner": "project",
       "seeded": true,
@@ -553,7 +553,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-08-29T03-10-16-253Z-82d89ae6",
+  "lastTransaction": "tx-2026-08-30T16-40-03-848Z-284cae1e",
   "packageHash": "84deafac8beb738e26306ffec9578549a73f3ca60bd5f9fba91565b442185b4d",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

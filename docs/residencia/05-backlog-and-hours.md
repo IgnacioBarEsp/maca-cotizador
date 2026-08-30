@@ -39,7 +39,7 @@ Las horas reales son un registro separado de trabajo efectivamente invertido. Pu
 
 ## Próxima ola de trabajo
 
-1. Cerrar el cambio #79: fuente de verdad, depuración del Project, mecanismo de evidencia y archivo SDD.
+1. Cerrar el cambio #85: evidencia física del spike, revisión documental y archivo SDD, sin inflar las 500 horas oficiales.
 2. Iniciar discovery de reglas de cotización con los insumos existentes y MACA.
-3. Tomar la decisión técnica universal con criterios de conexión, datos, privacidad, costo, mantenimiento y pruebas en dispositivos.
+3. Tomar la decisión técnica universal mediante un ADR con criterios de conexión, datos, privacidad, costo, mantenimiento y evidencia física disponible.
 4. Convertir esa decisión en la primera especificación de producto antes de construir módulos.

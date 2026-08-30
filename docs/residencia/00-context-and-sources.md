@@ -36,7 +36,7 @@ Si una fuente histórica dice algo distinto a las decisiones actuales, se conser
 - Las personas usuarias principales son Mayra y Stephanie. Tendrán cuentas separadas, pero las mismas capacidades.
 - La información del cliente se guarda dentro de cada cotización o pedido; este alcance no crea un módulo independiente de clientes.
 - El sistema no es punto de venta, no procesa cobros y no sustituye la administración financiera de la florería. Sí registra anticipos, pagos, forma de pago y saldo de los pedidos.
-- El producto debe seguir funcionando cuando no haya conexión y sincronizar lo pendiente al reconectarse. El mecanismo y resolución de conflictos se decidirán después de discovery.
+- El producto debe seguir funcionando cuando no haya conexión y sincronizar lo pendiente al reconectarse. El mecanismo y resolución de conflictos se decidirán en el ADR posterior al discovery.
 - La dirección deseada es una experiencia universal, compatible con Android, iPhone y web. Esto no aprueba todavía Expo, React Native, base de datos, autenticación ni proveedor.
 
 ## Información pendiente que no se debe inventar
@@ -44,7 +44,7 @@ Si una fuente histórica dice algo distinto a las decisiones actuales, se conser
 1. La regla de cálculo definitiva y las diferencias entre las fórmulas históricas del Excel.
 2. Las reglas de redondeo, descuentos y excepciones que MACA confirme durante discovery.
 3. La estrategia técnica de identidad, almacenamiento local, sincronización, respaldo y conflictos de cambios simultáneos.
-4. Las pruebas reales en iPhone y el dispositivo o versiones objetivo.
+4. Los builds exactos de runtime que se deberán registrar en futuras pruebas físicas, además de los dispositivos y sistemas ya validados en E-006.
 5. El alcance exacto de los resúmenes de materiales y reportes de temporada.
 
 ## Regla para los archivos originales

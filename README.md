@@ -2,7 +2,7 @@
 
 Sistema de cotizaciones y pedidos para MACA D'tallitos. La documentación de alcance, decisiones, guías vigentes y evidencia está en [docs/residencia](docs/residencia/README.md); no contiene recetas, costos ni datos privados de la florería.
 
-El discovery técnico y un spike Expo aislado ya produjeron evidencia web. Aún no hay arquitectura, proveedor ni aplicación de producto seleccionados o implementados; el resultado del spike está en `docs/residencia/evidence/E-004-expo-universal-sync-spike.md`.
+El discovery técnico y un spike Expo aislado ya produjeron evidencia web y física acotada. Aún no hay arquitectura, proveedor ni aplicación de producto seleccionados o implementados; los resultados están en [E-004](docs/residencia/evidence/E-004-expo-universal-sync-spike.md) y [E-006](docs/residencia/evidence/E-006-physical-expo-platform-validation.md).
 
 # Project operating environment
 
@@ -22,7 +22,7 @@ architecture has been approved.
 
 ## Estado técnico actual
 
-Hay un spike Expo aislado en `spikes/expo-universal-sync/`, con datos ficticios y sin integración externa. Su prueba web pasó; las comprobaciones físicas de Android, iPhone y navegador móvil continúan pendientes. No activa perfiles técnicos de producción ni decide proveedor, identidad, respaldo o despliegue.
+Hay un spike Expo aislado en `spikes/expo-universal-sync/`, con datos ficticios y sin integración externa. La prueba web y el protocolo físico del 30 de agosto pasaron en Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1, tanto en Expo Go como en Chrome/Safari. Expo Go y Chrome eran la última versión de tienda descargada ese día, aunque no se conservó su número de compilación exacto; esa limitación de reproducibilidad está registrada en E-006. No activa perfiles técnicos de producción ni decide proveedor, identidad, respaldo o despliegue.
 
 El entorno sigue listo para cambios SDD cuando:
 

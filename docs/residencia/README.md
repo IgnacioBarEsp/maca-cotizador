@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **28 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **30 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -14,7 +14,8 @@ Actualizado: **28 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de dici
 6. [Backlog y horas](05-backlog-and-hours.md): 500 horas oficiales contadas una sola vez.
 7. [Sistema de evidencia para el reporte](06-report-evidence-system.md) y la carpeta [evidence](evidence/README.md).
 8. [Discovery técnico](07-technical-discovery.md): alternativas, resultado del spike y gates antes de seleccionar arquitectura.
-9. [E-004 — spike Expo universal](evidence/E-004-expo-universal-sync-spike.md): evidencia web y protocolo pendiente para dispositivos físicos.
+9. [E-004 — spike Expo universal](evidence/E-004-expo-universal-sync-spike.md): evidencia web y protocolo base para dispositivos físicos.
+10. [E-006 — validación física del spike Expo](evidence/E-006-physical-expo-platform-validation.md): recorrido aprobado en cuatro superficies físicas; la falta del build exacto de Expo Go/Chrome es una deuda menor de reproducibilidad.
 
 ## Guías para Ignacio
 

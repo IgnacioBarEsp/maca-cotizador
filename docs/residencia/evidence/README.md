@@ -11,5 +11,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-003 — discovery técnico](E-003-technical-discovery.md)
 - [E-004 — spike Expo universal](E-004-expo-universal-sync-spike.md)
 - [E-005 — guías vigentes y revisión documental pre-archive](E-005-residency-guides-and-prearchive-review.md)
+- [E-006 — validación física del spike Expo universal](E-006-physical-expo-platform-validation.md) — flujo aprobado en Expo Go Android/iPhone y Chrome/Safari móviles; el build exacto de Expo Go/Chrome no fue registrado y queda como deuda menor de reproducibilidad.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
