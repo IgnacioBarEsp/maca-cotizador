@@ -12,7 +12,7 @@ Actualizado: **30 de agosto de 2026**. Ésta es la entrada práctica para Ignaci
 
 ## Qué hacer ahora
 
-1. Cerrar el change #85 y conservar su evidencia física sin presentarla como arquitectura de producción.
+1. Usar la evidencia cerrada de #85 como entrada para el ADR de arquitectura, sin presentarla como arquitectura de producción.
 2. Normalizar nombres y relaciones entre listado, cotizador y 22 recetas sin modificar los originales.
 3. Resolver por mensaje, audio o sesión corta las reglas de precio que admiten varias interpretaciones.
 4. Conseguir cinco cotizaciones históricas anonimizadas antes de cerrar el motor de cálculo.

@@ -1,6 +1,6 @@
 # E-006 — Validación física del spike Expo universal
 
-- Estado: **validación física completada, pendiente sólo del cierre SDD**. El flujo base y el manejo de conflictos repetidos se reportaron correctos e iguales en las cuatro superficies el 30 de agosto de 2026: Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1, mediante Expo Go y sus navegadores recién actualizados desde sus tiendas. No se registró el número de compilación exacto de Expo Go/Chrome; esa limitación queda explícita.
+- Estado: **validación física y flujo SDD completados**. El change quedó archivado, el [PR #86](https://github.com/IgnacioBarEsp/maca-cotizador/pull/86) se integró y el issue #85 quedó cerrado en el Project. El flujo base y el manejo de conflictos repetidos se reportaron correctos e iguales en las cuatro superficies el 30 de agosto de 2026: Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1, mediante Expo Go y sus navegadores recién actualizados desde sus tiendas. No se registró el número de compilación exacto de Expo Go/Chrome; esa limitación queda explícita.
 - Issue / Project: [#85](https://github.com/IgnacioBarEsp/maca-cotizador/issues/85) / [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
 - Cambio OpenSpec: `validate-expo-physical-platforms`.
 - Antecedente: [E-004 — spike Expo universal](E-004-expo-universal-sync-spike.md) verificó sólo web de escritorio.
@@ -108,4 +108,4 @@ Resultado: **0 Blockers, 0 Majors, 1 Minor y 1 Question**. El Minor queda captur
 
 No hay proveedor, autenticación, backend, hosting de producción, sincronización entre teléfonos ni datos de MACA. Las horas oficiales adicionales son **0**; las horas reales no se han informado todavía.
 
-Siguiente paso: revisar las seis guías, completar readiness y ejecutar los gates de cierre. Si se repite el spike en el futuro, se capturarán los números de compilación antes de ejecutarlo; Safari queda identificado por iOS 26.6.1.
+Siguiente paso: usar esta evidencia como entrada del ADR de arquitectura universal. Si se repite el spike en el futuro, se capturarán los números de compilación antes de ejecutarlo; Safari queda identificado por iOS 26.6.1.
