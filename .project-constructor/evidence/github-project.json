@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.0",
+  "configHash": "a0b129532ad721a2d0417ec4ce742ffeed399b7cf208f0332128706e303af33d",
+  "status": "PASS",
+  "capturedAt": "2026-09-01T23:51:39.099Z",
+  "capturedBy": "opencode (auditoria de entorno local); smoke read-only, sin secretos",
+  "smoke": {
+    "command": "gh project list --owner IgnacioBarEsp --format json",
+    "readOnly": true,
+    "account": "IgnacioBarEsp",
+    "projectTitle": "Residencia MACA 2026",
+    "projectNumber": 2,
+    "visibility": "private",
+    "itemsTotal": 75,
+    "fieldsTotal": 18,
+    "manifest": ".project-os/github/product-os.json"
+  }
+}
