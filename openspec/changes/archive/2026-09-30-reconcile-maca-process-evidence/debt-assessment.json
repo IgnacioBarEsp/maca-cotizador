@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "reconcile-maca-process-evidence",
+  "date": "2026-09-29",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change documental y de gobierno. La revisión adversarial independiente encontró 0 Blockers, 4 Majors y 10 Minors. En la re-verificación, el mismo revisor confirmó resueltos los 4 Majors y encontró 1 Major y 6 Minors nuevos (N1 a N7). Todos se corrigieron dentro del change en vez de registrarse como deuda, cuidando el presupuesto del plan (4/5). No se introdujo deuda nueva: ni dependencias, proveedores, secretos, costos o licencias, ni datos privados versionados. Las preguntas que la revisión dejó al owner quedaron resueltas por Ignacio el 29 de septiembre de 2026. #91 a #97 llevan el milestone de su fase; está hecho y verificado. La hora estimada de #18 se deja como está. La aprobación de la reestructura quedó comentada en #90. Hay dos situaciones que no son deuda de este change. (1) La CI del constructor no ejecuta residency:state:*. Es un límite previo: el workflow pertenece al constructor y la comprobación corre en sdd:ready:archive. Queda declarado como límite conocido en E-007. (2) Hay 10 carpetas .agents/skills/* generadas por una herramienta externa el 29 de septiembre de 2026. Están fuera del alcance: no se borran ni se versionan."
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "reconcile-maca-process-evidence",
+  "issue": 90,
+  "reviewedOn": "2026-09-29",
+  "evidenceRef": "docs/residencia/evidence/E-007-maca-process-reconciliation.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "El estado actual y los próximos pasos cambian: el material de septiembre queda en E-007, hay decisiones D-012 a D-030 y el change #90 está en curso con el backlog reestructurado (#91 a #98). Por D-027 ya no se envía el Google Form: el siguiente paso es cerrar el change y luego el ADR #88, y MACA solo participa en la prueba del prototipo y en la capacitación. Se sustituyó la ruta de la laptop por la carpeta privada ignorada.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/07-technical-discovery.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Cambian el alcance real (promesas nuevas y dos posibilidades condicionadas), la distribución oficial de 500 horas redistribuida el 29 de septiembre, el orden de construcción (reconciliación → ADR → diseño → módulos) y los gates. El motor de precios se valida con cinco casos (D-030) y los datos reales esperan la confirmación de los plazos propuestos (D-019, D-029).",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "La guía deja de ser un cuestionario. Por D-027 no se envía el Google Form ni se pide acceso al Sheet: cada pregunta se resolvió con evidencia o por diseño (E-007). Solo quedan la confirmación de los plazos de retención en la capacitación, la revisión de lo precargado en la prueba del prototipo y la medición de la línea base. El borrador del Form se conserva como antecedente en el change.",
+      "canonicalSources": [
+        "docs/residencia/00-context-and-sources.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "El orden inmediato cambia a cerrar el change #90 y al ADR #88; la validación con MACA por Form se sustituye por D-027. Se agrega el orden modular con los issues nuevos, la prueba del prototipo incluye la revisión de lo precargado y la línea base, y \"No hacer todavía\" advierte no presentar supuestos como reglas confirmadas ni cargar datos reales antes de confirmar los plazos (D-029).",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agregan los hitos del 1 al 28 de septiembre (material de MACA) y del 29 de septiembre (decisiones, change #90, reestructura verificada, entregables UX, validador de fuentes privadas y preguntas mínimas a MACA con D-027 a D-030).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/README.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "El dictamen de alcance incorpora las promesas nuevas y las dos posibilidades condicionadas; la coherencia de horas refleja la redistribución; los riesgos agregan el calendario aceptado (D-024), el precio validado con cinco casos (D-027, D-030) y los datos personales sin aviso de privacidad (D-019, D-020, D-029).",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md",
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}
