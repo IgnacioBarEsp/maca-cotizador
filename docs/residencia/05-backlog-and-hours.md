@@ -66,7 +66,7 @@ El detalle y los motivos están en `backlog-restructure.md`, dentro del change `
 
 ## Próxima ola de trabajo
 
-1. **Cerrar el change #90:** archivo y PR. Al integrarse se cierran #22, #29 y #30.
+1. **Change #90 integrado** el 30 de septiembre de 2026 (PR #99). Se cerraron #22, #29 y #30. Después se sanitizó el README histórico (#100, D-031).
 2. **Preguntas mínimas a MACA (D-027):** no se envía el Google Form ni se pide acceso al Sheet. #25, #26 y #27 quedan resueltos con evidencia o por diseño, y #24 y #46 dejan de estar bloqueados. Los cinco casos de validación salen del video, del libro exportado y de las fichas, y la pestaña copia queda como caso de diagnóstico (D-030).
 3. **ADR #88 (change 2):** con los insumos nuevos de [discovery](07-technical-discovery.md).
 4. **Change 3:** modelo de datos, criterios de aceptación, prototipo y congelamiento del alcance (#32, #34 a #37). La prueba del prototipo (#35) incluye la revisión de lo precargado y la línea base (#23).

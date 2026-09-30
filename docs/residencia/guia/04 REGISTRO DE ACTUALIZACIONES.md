@@ -2,6 +2,11 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 30 de septiembre de 2026
+
+- **Change #90 integrado.** El [PR #99](https://github.com/IgnacioBarEsp/maca-cotizador/pull/99) pasó el CI (9/9) y se integró a `main`. Se cerraron #90, #22, #29 y #30.
+- **Sanitización del README histórico (#100, D-031).** Un pasaje del README anterior al bootstrap usaba como ejemplo la receta real de un modelo de MACA. Se sustituyó por una descripción genérica con nota, sin reescribir el historial de Git ([E-008](../evidence/E-008-historical-recipe-sanitization.md)).
+
 ## 29 de septiembre de 2026
 
 - **Decisiones.** Una entrevista estructurada con red team aprobó 33 decisiones sobre el material nuevo, versionadas como D-012 a D-026 ([E-007](../evidence/E-007-maca-process-reconciliation.md)):

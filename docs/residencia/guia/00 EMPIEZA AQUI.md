@@ -22,15 +22,15 @@ Actualizado: **29 de septiembre de 2026**. Esta es la entrada práctica para Ign
   - evidencia de entrega con nombre, parentesco, fecha y hora;
   - plazos de retención propuestos;
   - validación del cálculo con cinco casos.
-- **Change #90 en curso.** Ya tiene evidencia, decisiones y entregables de UX (incluidos los clientes). El backlog está reestructurado: issues nuevos #91 a #98 y 500 horas redistribuidas.
+- **Change #90 integrado** el 30 de septiembre de 2026 ([PR #99](https://github.com/IgnacioBarEsp/maca-cotizador/pull/99)). Dejó evidencia, decisiones y entregables de UX, incluidos los clientes. El backlog quedó reestructurado, con los issues nuevos #91 a #98 y 500 horas redistribuidas. Se cerraron #22, #29 y #30.
+- **Sanitización del README histórico (#100, D-031).** Un pasaje con la receta real de un modelo se sustituyó por una descripción genérica ([E-008](../evidence/E-008-historical-recipe-sanitization.md)).
 - **Pendiente:** no existe todavía aplicación de producto, proveedor, autenticación ni arquitectura de producción. El siguiente paso técnico es el ADR #88.
 - **Calendario:** se mantienen todas las promesas y el riesgo queda aceptado, sin revisión formal (D-024).
 
 ## Qué hacer ahora
 
-1. **Cerrar el change #90:** archivo, PR e integración. Ya no hay nada que enviar a MACA. Por la decisión D-027 no se envía el Google Form: las preguntas se resolvieron con su propio material o por diseño (guía [02](<02 PREGUNTAS PARA MACA.md>)).
-2. **Preparar el ADR #88** con los insumos nuevos del [discovery](../07-technical-discovery.md).
-3. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales.
+1. **Preparar el ADR #88** con los insumos nuevos del [discovery](../07-technical-discovery.md). A MACA no hay nada que enviarle: por la decisión D-027, las preguntas se resolvieron con su propio material o por diseño (guía [02](<02 PREGUNTAS PARA MACA.md>)).
+2. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales.
 
 A MACA solo le tocan sesiones que ya estaban planeadas:
 - la prueba del prototipo (#35), donde revisan lo precargado y se mide la línea base;

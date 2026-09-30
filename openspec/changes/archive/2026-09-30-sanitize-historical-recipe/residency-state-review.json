@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "sanitize-historical-recipe",
+  "issue": 100,
+  "reviewedOn": "2026-09-30",
+  "evidenceRef": "docs/residencia/evidence/E-008-historical-recipe-sanitization.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "El estado actual cambia: el change #90 se integró por el PR #99 y cerró #22, #29 y #30, y el README histórico se sanitizó (D-031, E-008). El primer paso ahora es el ADR #88.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/07-technical-discovery.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md",
+        "docs/residencia/evidence/E-008-historical-recipe-sanitization.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía se comparó con sus fuentes y sigue vigente. Este change solo sanitiza un archivo histórico y agrega D-031; no cambia el alcance, la distribución de 500 horas, el orden de construcción ni los gates.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía se comparó con sus fuentes y sigue vigente. La sanitización no agrega preguntas para MACA ni cambia lo que se valida en la prueba del prototipo o en la capacitación.",
+      "canonicalSources": [
+        "docs/residencia/00-context-and-sources.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Tras la integración del change #90, el orden inmediato pasa al ADR #88. La sección posterior se renombró a \"Después del ADR\" y se quitó el paso duplicado.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md",
+        "docs/residencia/07-technical-discovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agregan los hitos del 30 de septiembre: la integración del change #90 por el PR #99 y la sanitización del README histórico (D-031, E-008).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/README.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md",
+        "docs/residencia/evidence/E-008-historical-recipe-sanitization.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "El riesgo \"Exponer datos de MACA\" agrega la mitigación de D-031: los archivos históricos con valores privados se sanitizan con nota, sin reescribir el historial de Git.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/06-report-evidence-system.md",
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # E-007 — Proceso real de MACA incorporado como evidencia y decisiones
 
-- **Estado:** archivado. El change `reconcile-maca-process-evidence` quedó en `openspec/changes/archive/2026-09-30-reconcile-maca-process-evidence/`; la CLI usa la fecha UTC, que en hora local seguía siendo 29 de septiembre. Tiene registrados los hallazgos, el mapa de decisiones, la reestructura del backlog y las revisiones adversariales. Por la decisión D-027 no se envió el Google Form: las preguntas se resolvieron con evidencia y por diseño. Falta integrarlo por PR.
+- **Estado:** archivado. El change `reconcile-maca-process-evidence` quedó en `openspec/changes/archive/2026-09-30-reconcile-maca-process-evidence/`; la CLI usa la fecha UTC, que en hora local seguía siendo 29 de septiembre. Tiene registrados los hallazgos, el mapa de decisiones, la reestructura del backlog y las revisiones adversariales. Por la decisión D-027 no se envió el Google Form: las preguntas se resolvieron con evidencia y por diseño. Se integró a `main` con el [PR #99](https://github.com/IgnacioBarEsp/maca-cotizador/pull/99) el 30 de septiembre de 2026.
 - **Fecha de inicio:** 29 de septiembre de 2026.
 - **Issue / Project:** [#90](https://github.com/IgnacioBarEsp/maca-cotizador/issues/90) / [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
 - **Cambio OpenSpec:** `reconcile-maca-process-evidence`.

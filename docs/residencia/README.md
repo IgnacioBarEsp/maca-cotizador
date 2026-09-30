@@ -17,7 +17,8 @@ Actualizado: **29 de septiembre de 2026**. Alcance oficial: 14 de julio a 18 de 
 9. [E-004 — spike Expo universal](evidence/E-004-expo-universal-sync-spike.md): evidencia web y protocolo base para dispositivos físicos.
 10. [E-006 — validación física del spike Expo](evidence/E-006-physical-expo-platform-validation.md): recorrido aprobado en cuatro superficies físicas; la falta del build exacto de Expo Go/Chrome es una deuda menor de reproducibilidad.
 11. [E-007 — proceso real de MACA](evidence/E-007-maca-process-reconciliation.md): hallazgos sanitizados del proceso de cotización y pedido, precios, políticas, el mapa de decisiones D-012 a D-030 y la resolución de preguntas sin MACA.
-12. [Experiencia de usuario](ux/README.md): entregables basados en evidencia.
+12. [E-008 — sanitización de la receta del README histórico](evidence/E-008-historical-recipe-sanitization.md): primera aplicación de D-031, sin reproducir valores privados.
+13. [Experiencia de usuario](ux/README.md): entregables basados en evidencia.
     - [Protopersonas](ux/01-protopersonas.md), incluidos los clientes de la florería.
     - [Mapas de empatía](ux/02-mapas-de-empatia.md).
     - [Journeys](ux/03-journeys.md).
