@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 
-import { REQUIRED_GUIDES, validateResidencyState } from './check-residency-state.mjs';
+import {
+  PRIVATE_SOURCE_DIRS,
+  REQUIRED_GUIDES,
+  validatePrivateSources,
+  validateResidencyState,
+} from './check-residency-state.mjs';
 
 function writeJson(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -145,3 +151,86 @@ for (const invalidCase of invalidCases) {
     });
   });
 }
+
+const emptyGitConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'maca-gitconfig-'));
+const emptyGitConfig = path.join(emptyGitConfigDir, 'config');
+fs.writeFileSync(emptyGitConfig, '');
+after(() => {
+  fs.rmSync(emptyGitConfigDir, { recursive: true, force: true });
+});
+
+function isolatedGit(root, args) {
+  return spawnSync('git', ['-C', root, ...args], {
+    encoding: 'utf8',
+    windowsHide: true,
+    env: {
+      ...process.env,
+      GIT_CEILING_DIRECTORIES: path.dirname(root),
+      GIT_CONFIG_GLOBAL: emptyGitConfig,
+      GIT_CONFIG_NOSYSTEM: '1',
+    },
+  });
+}
+
+function withGitFixture(ignoredDirectories, run) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'maca-private-sources-'));
+  try {
+    const init = isolatedGit(root, ['init', '--quiet']);
+    assert.equal(init.status, 0, init.stderr);
+    writeText(root, '.gitignore', `${ignoredDirectories.map((directory) => `${directory}/`).join('\n')}\n`);
+    run(root);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('acepta carpetas privadas ignoradas aunque no existan', () => {
+  withGitFixture(PRIVATE_SOURCE_DIRS, (root) => {
+    assert.deepEqual(validatePrivateSources({ root, git: isolatedGit }), { ok: true, errors: [] });
+  });
+});
+
+test('rechaza una carpeta privada sin regla de ignorado', () => {
+  const [missing, ...rest] = PRIVATE_SOURCE_DIRS;
+  withGitFixture(rest, (root) => {
+    const result = validatePrivateSources({ root, git: isolatedGit });
+    assert.equal(result.ok, false);
+    assert.ok(result.errors.some((error) => error.includes(`no está ignorada por Git: ${missing}/`)), result.errors.join('\n'));
+  });
+});
+
+test('rechaza un archivo privado rastreado a pesar de la regla', () => {
+  withGitFixture(PRIVATE_SOURCE_DIRS, (root) => {
+    const privateFile = `${PRIVATE_SOURCE_DIRS[0]}/fuente-ficticia.txt`;
+    writeText(root, privateFile, 'contenido ficticio\n');
+    const added = isolatedGit(root, ['add', '--force', '--', privateFile]);
+    assert.equal(added.status, 0, added.stderr);
+    const result = validatePrivateSources({ root, git: isolatedGit });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /archivo\(s\) privado\(s\) rastreado\(s\)/);
+    assert.match(result.errors.join('\n'), /fuente-ficticia\.txt/);
+  });
+});
+
+test('rechaza un archivo privado rastreado con otra combinación de mayúsculas', () => {
+  withGitFixture(PRIVATE_SOURCE_DIRS, (root) => {
+    const variant = `${PRIVATE_SOURCE_DIRS[0].toLowerCase()}/variante-ficticia.txt`;
+    writeText(root, variant, 'contenido ficticio\n');
+    const added = isolatedGit(root, ['add', '--force', '--', variant]);
+    assert.equal(added.status, 0, added.stderr);
+    const result = validatePrivateSources({ root, git: isolatedGit });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /variante-ficticia\.txt/);
+  });
+});
+
+test('no declara éxito si la raíz no es un repositorio Git', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'maca-sin-git-'));
+  try {
+    const result = validatePrivateSources({ root, git: isolatedGit });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /no es un repositorio Git accesible/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
