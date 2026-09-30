@@ -4,15 +4,14 @@ Actualizado: **29 de septiembre de 2026**. El tablero conserva tareas, estados y
 
 ## Ahora
 
-1. **Cerrar el change #90.** Archivar e integrar por PR. Al integrarse se cierran #22, #29 y #30. Por la decisión D-027 ya no se envía el Google Form ni se pide acceso al Sheet; las preguntas se resolvieron con evidencia o por diseño (guía [02](<02 PREGUNTAS PARA MACA.md>)).
+1. **ADR #88** de arquitectura universal, con los insumos y gates del [discovery](../07-technical-discovery.md). Puede requerir micro-spikes con datos ficticios. El change #90 ya se integró (PR #99) y cerró #22, #29 y #30. Por la decisión D-027 no se envía el Google Form ni se pide acceso al Sheet.
 2. **Registrar el trabajo.** Mantener la bitácora privada de horas reales, las minutas y la evidencia desde cada cambio, no al final del semestre.
 
-## Después del change #90
+## Después del ADR
 
-1. **ADR #88** de arquitectura universal, con los insumos y gates nuevos del [discovery](../07-technical-discovery.md). Es posible que requiera micro-spikes con datos ficticios.
-2. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario.
-3. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (estados, turnos y alcance) y se mide la línea base de cinco cotizaciones (#23).
-4. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
+1. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario.
+2. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23).
+3. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
 
 ## Inicio de producto
 

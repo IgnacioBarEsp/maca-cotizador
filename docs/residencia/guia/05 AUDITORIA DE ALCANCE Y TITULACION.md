@@ -63,7 +63,7 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 | Datos personales sin aviso de privacidad | Controles D-019 y D-020, recomendación escrita a MACA y ningún dato real hasta que confirme los plazos propuestos (D-029). |
 | Perder material para el reporte | Evidencia Markdown por cambio y revisión previa al archivo. |
 | Alcance contradictorio | Registro único de promesas, decisiones numeradas y revisión de estas seis guías. |
-| Exponer datos de MACA | Fuentes originales en carpetas privadas ignoradas y verificadas por el validador; solo resúmenes sanitizados. |
+| Exponer datos de MACA | Fuentes originales en carpetas privadas ignoradas y verificadas por el validador; solo resúmenes sanitizados. Si un archivo histórico contiene un valor privado, se sanitiza con nota sin reescribir el historial de Git (D-031). |
 
 ## Fuentes canónicas
 

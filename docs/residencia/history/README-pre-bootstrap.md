@@ -14,10 +14,12 @@ y con nombre, pero aun así se recapturan desde cero cada vez.
 
 ## La solución
 
-Sistema web interno donde cada modelo se guarda como una **receta** (el Ramo Cynthia lleva
-48 rosas, 2 surtidos, 5 pliegos de papel, sticker y listón), de modo que cotizar se vuelve
+Sistema web interno donde cada modelo se guarda como una **receta** (por ejemplo, un modelo con
+sus flores, insumos y cantidades), de modo que cotizar se vuelve
 seleccionar el modelo. Incluye catálogo de materiales con precios variables, motor de cálculo
 con márgenes y descuentos, nota compartible para el cliente y seguimiento de pedidos.
+
+> **Nota de sanitización (30 de septiembre de 2026, D-031):** este pasaje usaba como ejemplo la receta real de un modelo de MACA, con sus cantidades. Se sustituyó por una descripción genérica; las cantidades viven solo en las fuentes privadas. El resto del documento no se modificó.
 
 **El sistema es interno.** Costos, precios de paquete y márgenes nunca salen de la florería;
 al cliente sólo le llega la nota con el total.
