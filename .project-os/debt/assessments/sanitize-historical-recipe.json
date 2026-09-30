@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "sanitize-historical-recipe",
+  "date": "2026-09-30",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change documental y de privacidad. Sustituye en el README histórico el pasaje con la receta real de un modelo de MACA y registra D-031. No agrega dependencias, proveedores, secretos, costos ni licencias, ni versiona datos privados. El texto anterior sigue en commits previos del historial de Git. Eso no se registra como deuda: es un riesgo aceptado en D-031, porque el repositorio es privado y reescribir el historial requiere force-push, que los permisos del proyecto prohíben. El barrido de firmas de receta vive fuera del repositorio porque sus firmas se derivan de fuentes privadas. Queda declarado en E-008 como método de verificación manual, no como deuda de tooling."
+}

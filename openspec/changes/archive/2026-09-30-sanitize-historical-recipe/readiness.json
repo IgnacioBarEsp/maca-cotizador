@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 100,
+  "change": "sanitize-historical-recipe",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 7 passed, 0 failed (30 sep 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-008, el README histórico sanitizado, D-031 en 03-decisions, 04-history y los artefactos del change existen; residency:state:check dio PASS en residency-state-review y en private-sources.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los archivos modificados y nuevos: 93 enlaces relativos, 0 rotos; anclas de E-008 y 03-decisions verificadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza docs/residencia/README.md, que enlaza directamente E-008 (punto 12).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión manual: E-008 y D-031 describen la sustitución sin reproducir valores ni presentar el historial de Git como corregido; el riesgo residual queda declarado como aceptado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:check: IN_SYNC, state=stable; deuda PASS. Doctor: 14 PASS, 0 FAIL, 2 WARN esperados.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/100",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness; gate de propose 13/13 PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "recipe-signature-sweep",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-008-historical-recipe-sanitization.md#verificación",
+      "justification": "Barrido privado con controles positivo y negativo: antes, 3 ventanas en el pasaje; después, 0 coincidencias en 264 archivos rastreados y nuevos. El script vive fuera del repositorio porque sus firmas son privadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "private-data-scan",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-008-historical-recipe-sanitization.md#validaciones-30-de-septiembre-de-2026",
+      "justification": "Búsqueda por patrones (nombres de las fuentes, términos de salud, teléfonos, montos, correos y códigos postales): 0 coincidencias en los archivos del change, 53 issues y #100.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-008-historical-recipe-sanitization.md#revisión-adversarial-independiente-30-de-septiembre-de-2026",
+      "justification": "Revisor independiente con contexto limpio, en solo lectura. Su propio barrido dio 0 coincidencias en 265 archivos, 85 issues, PRs y mensajes de commit. Resultado: 0 Blockers, 0 Majors, 4 Minors y 1 Question, todos resueltos en la documentación; lo de #100 se aplica al cerrar, con aprobación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/sanitize-historical-recipe/residency-state-review.json",
+      "justification": "Seis guías revisadas: 00, 03, 04 y 05 actualizadas (integración de #90 y D-031); 01 y 02 sin cambios, con justificación.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-031 registra la excepción a conservar el texto histórico, con su disparador para un repositorio público. La deriva que dejó la integración de #90 se corrigió en las guías 00, 03, 04 y 05, en 00-context, en 05-backlog y en E-007, incluida la lista completa de lo que se revisa en #35.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir las demás ediciones documentales del PR sin deshacer la sustitución del pasaje, porque revertirla restauraría la receta (D-007, D-031). Si la redacción genérica o la nota tuvieran un problema, se corrigen en un change nuevo.",
+    "status": "verified",
+    "evidence": "El change modifica documentación versionada y artefactos del change. El procedimiento de rollback excluye explícitamente la sustitución del pasaje, como exige D-031.",
+    "justification": "No hay mutaciones remotas salvo el issue #100, que se cierra por PR; no hay datos ni servicios que restaurar."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-008-historical-recipe-sanitization.md#revisión-adversarial-independiente-30-de-septiembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
