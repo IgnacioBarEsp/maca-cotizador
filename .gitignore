@@ -5,6 +5,7 @@ node_modules/
 .project-constructor/evidence/private/
 docs/residencia/private/
 residencia-sources/
+docs/Residencia documentos tal cual/
 .env
 .env.*
 !.env.example

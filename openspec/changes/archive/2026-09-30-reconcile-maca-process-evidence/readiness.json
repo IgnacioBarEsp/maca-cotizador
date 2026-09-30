@@ -1,0 +1,207 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 90,
+  "change": "reconcile-maca-process-evidence",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 6 passed, 0 failed (29 sep 2026, repetido tras corregir la revisión adversarial).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-007, docs/residencia/ux/01-04, los artefactos del change y las seis guías existen; npm run residency:state:check dio PASS residency-state-review y PASS private-sources.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre docs/residencia, el change y README: 0 enlaces relativos rotos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza docs/residencia/README.md, que enlaza directamente E-007, promesas, las seis guías y ux/01 a ux/04.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión manual: E-007, decisiones, promesas, requisitos, historia, UX y guías distinguen decisión de implementación; ninguna función se declara terminada; lo condicionado y lo pendiente con MACA están marcados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx sin FAIL y debt check PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC, state=stable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "project-os opsx-check aprobó archivos generados, transacciones, ownership, OpenSpec local fijado y bloques administrados (21 PASS, 0 FAIL).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 21 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: 14 PASS, 0 FAIL, 13 SKIP de perfiles inactivos y 2 WARN esperados (árbol de trabajo con el change en curso; el doctor no sincroniza GitHub).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "npm run project-os:bootstrap: IN_SYNC, mutación no, state=stable; el sync check posterior siguió estable.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/90",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness (13/13 PASS), incluida la ampliación UX.",
+      "profileCondition": null
+    },
+    {
+      "id": "sanitised-process-evidence",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md",
+      "justification": "Hallazgos H1 a H9 sanitizados, con estado y fuente. La búsqueda de datos privados se repitió con un escáner ampliado que pasó 17 controles: 0 coincidencias en 37 archivos del change, .gitignore, state.json, las 10 carpetas .agents ajenas y 53 issues con títulos, cuerpos y comentarios.",
+      "profileCondition": null
+    },
+    {
+      "id": "private-sources-negative-test",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "scripts/check-residency-state.test.mjs",
+      "justification": "16/16 pruebas; fallan como se espera la regla ausente, el archivo forzado, la ruta con otra combinación de mayúsculas y la raíz sin Git.",
+      "profileCondition": null
+    },
+    {
+      "id": "ux-deliverables",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/ux/README.md",
+      "justification": "Protopersonas (primaria, cuatro arquetipos de clientes y persona de tienda), mapas de empatía, journeys e historias con citas a E-007 o supuestos marcados.",
+      "profileCondition": null
+    },
+    {
+      "id": "backlog-restructure-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#reestructura-del-backlog",
+      "justification": "158 operaciones aprobadas y ejecutadas; tareas hoja 500 h y épicas 0 h; Historia Original preservada en 43/43.",
+      "profileCondition": null
+    },
+    {
+      "id": "maca-questions-resolved",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#resolución-de-las-preguntas-sin-maca",
+      "justification": "Por D-027 no se envía el Google Form. Las 20 preguntas y los pendientes de MACA tienen una resolución registrada (evidencia, diseño o solo MACA) con su base y sus issues. Se versionaron D-027 a D-030, la guía 02 y el borrador del Form en maca-form-draft.md.",
+      "profileCondition": null
+    },
+    {
+      "id": "d027-backlog-adjustments",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#validación-con-maca-d-027",
+      "justification": "Sección H aprobada por Ignacio y ejecutada: 27 operaciones con gh, todas correctas. Contra el snapshot privado: Historia Original intacta en 11 issues; títulos, etiquetas, estados y campos correctos; tareas hoja 500 h y épicas 0 h. Registrado en #90.",
+      "profileCondition": null
+    },
+    {
+      "id": "d027-review-corrections",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#revisión-adversarial-del-cambio-de-rumbo-d-027",
+      "justification": "Los hallazgos MD1 y md1 a md8 de la revisión adversarial de D-027 se corrigieron en la documentación. La sección H6 se aprobó y se ejecutó en GitHub: 9 llamadas a la API, verificadas contra un snapshot privado, con la Historia Original intacta, 500 h y 0 coincidencias de datos privados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#revisión-adversarial-del-cambio-de-rumbo-d-027",
+      "justification": "Revisor independiente con contexto limpio. Primera pasada: 0 Blockers, 4 Majors, 10 Minors y 3 Questions. Re-verificación: los 4 Majors resueltos, más 1 Major y 6 Minors nuevos (N1 a N7), todos corregidos y confirmados. Revisión del cambio de rumbo D-027: 1 Major y 8 Minors (MD1, md1 a md8), corregidos en documentación y en GitHub (H6). La verificación final del 29 sep 2026 los confirma resueltos, sin Blockers ni Majors nuevos; dos detalles de redacción se corrigieron.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/reconcile-maca-process-evidence/residency-state-review.json",
+      "justification": "Las seis guías se revisaron y actualizaron, cada una con sus fuentes canónicas enlazadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-004 queda sustituida sin borrar su texto, y la parte de D-025 sobre el Google Form queda sustituida por D-027, también sin borrarla. D-012 a D-030 citan evidencia. Se corrigió la deriva de la ruta de la laptop y de la fecha F7.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#límite-conocido-de-la-validación",
+      "justification": "Declarados: CI sin residency:state (previo), web sin conexión acotada, límites de avisos, respuestas pendientes de MACA y riesgo de calendario aceptado.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#reestructura-del-backlog",
+      "justification": "Ensayo de rollback en dry-run desde el snapshot privado: 43 cuerpos, reapertura de #9, 4 estados, 12 horas, 42 fechas y cierre de #91 a #98, idéntico a lo ejecutado.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change (documentos, UX, validación, .gitignore y state.json). Para GitHub, restaurar desde el snapshot privado previo a la ejecución: cuerpos, estados, horas y fechas; reabrir #9 y cerrar como not planned #91 a #98. Para la sección H (D-027), restaurar desde el segundo snapshot privado: reabrir #21, #25, #26 y #27, y restaurar cuerpos, títulos, etiquetas, estados, horas y fechas. El historial de ediciones de GitHub queda como respaldo de los cuerpos. Las fuentes privadas no se tocan.",
+    "status": "verified",
+    "evidence": "Ensayo de restauración en dry-run registrado en E-007; revertir el PR restaura el estado documental anterior.",
+    "justification": "El change solo afecta documentación, un validador, metadatos del constructor y el backlog en GitHub, y cada una de esas partes tiene un camino de restauración ensayado."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-007-maca-process-reconciliation.md#revisión-adversarial-del-cambio-de-rumbo-d-027",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -1,6 +1,6 @@
 # Auditoría vigente de alcance y titulación
 
-Actualizada: **30 de agosto de 2026**. Esta vista ayuda a defender coherencia; no sustituye la confirmación formal del ITESZ.
+Actualizada: **29 de septiembre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
 
 ## Dictamen de alcance
 
@@ -8,35 +8,47 @@ El proyecto es un sistema de información para cotizaciones y pedidos de una flo
 
 > Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos
 
-El alcance interno prometido incluye catálogo, recetas, tres formas de cotizar, ajustes, compartir, historial, pedidos, seguimiento, pagos informativos, resumen de materiales y reportes de temporada. La página pública para clientes permanece condicionada a terminar bien lo interno.
+**Alcance interno prometido:**
+- catálogo, recetas y adicionales;
+- tres formas de cotizar, con precios de referencia y precio final humano;
+- ajustes, compartir e historial;
+- ficha mínima de cliente;
+- pedidos con folio y comprobante, incluidos los de canal externo;
+- seguimiento con agenda y avisos;
+- reglas operativas como avisos;
+- pagos informativos;
+- protección de datos;
+- resumen de materiales y reportes de temporada.
 
-No es ERP, punto de venta, procesador de pagos, facturación, contabilidad, inventario exacto ni CRM. La dirección universal Android/iPhone/web amplía las superficies del mismo producto; no crea tres proyectos distintos ni modifica el título sellado.
+Hay **dos posibilidades condicionadas** a terminar bien lo interno: la página pública de catálogo y el enlace público de seguimiento del pedido ([promesas](../01-promise-registry.md)).
+
+**No es** ERP, punto de venta, procesador de pagos ni de reembolsos, facturación, contabilidad, inventario exacto ni un CRM con campañas o puntos. La ficha mínima de cliente (D-013) es un registro operativo, no un CRM. La dirección universal (Android, iPhone, tablet y web) amplía las superficies del mismo producto; no crea proyectos distintos ni modifica el título sellado.
 
 ## Coherencia de las 500 horas
 
-La única distribución operativa vigente es la de [Backlog y horas](../05-backlog-and-hours.md): nueve fases y exactamente 500 horas en tareas hoja. Las épicas valen 0; los cambios de gobierno como #79 y #83 no agregan horas oficiales; las horas reales se documentan honestamente por separado.
+La única distribución operativa vigente es la de [Backlog y horas](../05-backlog-and-hours.md): nueve fases y exactamente 500 horas en tareas hoja, redistribuidas el 29 de septiembre de 2026 para el alcance aprobado. Las épicas valen 0. Los cambios de gobierno (#79, #83, #85 y #90) no agregan horas oficiales. Las horas reales se documentan honestamente por separado, desde la bitácora privada.
 
-Las tablas anteriores de siete fases se conservan sólo como historia y no deben copiarse al reporte final como plan vigente.
+Las tablas anteriores (de siete fases y la distribución previa al 29 de septiembre) se conservan solo como historia y no deben copiarse al reporte final como plan vigente.
 
 ## Evidencia para el reporte y titulación
 
-Cada resultado relevante debe enlazar necesidad → issue → especificación → implementación → prueba/revisión → evidencia → PR. Con esas capas se podrán justificar análisis, diseño, desarrollo, seguridad, pruebas, resultados y capacitación sin reconstruir el semestre de memoria.
+Cada resultado relevante debe enlazar necesidad → issue → especificación → implementación → prueba o revisión → evidencia → PR. Los entregables de UX ([ux](../ux/README.md)) documentan la necesidad desde la perspectiva de las usuarias y de los clientes. Con esas capas se podrán justificar análisis, diseño, desarrollo, seguridad, pruebas, resultados y capacitación sin reconstruir el semestre de memoria.
 
 Antes del Word final se comprobará:
 
-- que ninguna promesa aparezca como terminada sin evidencia;
+- que ninguna promesa ni decisión aparezca como terminada sin evidencia;
 - que las horas no se dupliquen entre épicas y tareas;
-- que las fórmulas de precio reproduzcan casos reales;
+- que el costo y los precios de referencia reproduzcan casos reales;
 - que las pruebas con usuarias y dispositivos estén identificadas por plataforma;
-- que no se expongan costos, recetas, clientes o audios privados;
+- que no se expongan costos, recetas, clientes, audios ni datos de salud;
 - que el título y los objetivos coincidan con los formatos oficiales.
 
 ## Pendientes institucionales que el software no resuelve
 
-- Confirmación de cómo acreditar horas remotas y si ciertas gestiones cuentan.
-- Asignación del asesor interno.
-- Ruta y requisitos exactos para usar la residencia como proyecto de Titulación Integral.
-- Escaneo del convenio firmado y acuses correspondientes.
+- Confirmación de cómo acreditar las horas remotas y si ciertas gestiones cuentan (#11, #14).
+- Asignación del asesor interno (#12).
+- Ruta y requisitos exactos para usar la residencia como proyecto de Titulación Integral (#13).
+- Escaneo del convenio firmado y acuses correspondientes (#78).
 
 Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el análisis técnico, pero sí pueden bloquear el cierre administrativo o la defensa de titulación.
 
@@ -44,12 +56,14 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 
 | Riesgo | Control vigente |
 |---|---|
-| Prometer una fórmula incorrecta | Cinco casos históricos y validación focalizada antes del motor. |
-| Confundir spike con producto | Evidencia distingue simulación, plataforma y proveedor. |
-| Declarar soporte móvil sin trazabilidad | #85 conserva resultado, dispositivo, sistema y fecha por superficie. Los builds exactos de Expo Go/Chrome no se capturaron y son una deuda menor explícita; no se afirma soporte definitivo. |
+| Fijar un precio incorrecto | El comportamiento está decidido (D-012). Los valores salen de su propia hoja como supuestos editables (D-027), y el motor debe reproducir al centavo cinco casos de validación (D-030). |
+| Confundir decisión, spike o prototipo con producto | La evidencia distingue decisión, simulación, plataforma e implementación. |
+| Declarar soporte móvil sin trazabilidad | #85 conserva el resultado por superficie. Los builds exactos no se capturaron y son una deuda menor explícita. |
+| Calendario | Riesgo aceptado por Ignacio: se mantienen todas las promesas sin revisión formal (D-024). La perspectiva contraria queda registrada. |
+| Datos personales sin aviso de privacidad | Controles D-019 y D-020, recomendación escrita a MACA y ningún dato real hasta que confirme los plazos propuestos (D-029). |
 | Perder material para el reporte | Evidencia Markdown por cambio y revisión previa al archivo. |
-| Alcance contradictorio | Registro único de promesas y revisión de estas seis guías. |
-| Exponer datos de MACA | Fuentes originales fuera de Git y resúmenes sanitizados. |
+| Alcance contradictorio | Registro único de promesas, decisiones numeradas y revisión de estas seis guías. |
+| Exponer datos de MACA | Fuentes originales en carpetas privadas ignoradas y verificadas por el validador; solo resúmenes sanitizados. |
 
 ## Fuentes canónicas
 

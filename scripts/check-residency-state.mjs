@@ -1,6 +1,15 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+export const PRIVATE_SOURCE_DIRS = [
+  'docs/Residencia documentos tal cual',
+  'docs/residencia/private',
+  'residencia-sources',
+];
+
+const PRIVACY_SENTINEL = '.privacy-sentinel';
 
 export const REQUIRED_GUIDES = [
   'docs/residencia/guia/00 EMPIEZA AQUI.md',
@@ -269,6 +278,47 @@ export function validateResidencyState({ root = process.cwd(), change: requested
   return { ok: errors.length === 0, change, errors };
 }
 
+function runGit(root, args) {
+  return spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', windowsHide: true });
+}
+
+export function validatePrivateSources({
+  root = process.cwd(),
+  directories = PRIVATE_SOURCE_DIRS,
+  git = runGit,
+} = {}) {
+  const repositoryRoot = path.resolve(root);
+  const errors = [];
+
+  const probe = git(repositoryRoot, ['rev-parse', '--is-inside-work-tree']);
+  if (probe.error || probe.status !== 0 || probe.stdout.trim() !== 'true') {
+    errors.push('No se pudieron verificar las carpetas privadas: la raíz no es un repositorio Git accesible.');
+    return { ok: false, errors };
+  }
+
+  for (const directory of directories) {
+    const ignored = git(repositoryRoot, ['check-ignore', '--quiet', '--no-index', '--', `${directory}/${PRIVACY_SENTINEL}`]);
+    if (ignored.status === 1) {
+      errors.push(`La carpeta privada no está ignorada por Git: ${directory}/`);
+    } else if (ignored.status !== 0) {
+      errors.push(`No se pudo verificar el ignorado de ${directory}/: ${ignored.stderr?.trim() || 'error de git'}`);
+    }
+
+    const tracked = git(repositoryRoot, ['ls-files', '-z', '--', `:(icase)${directory}`]);
+    if (tracked.status !== 0) {
+      errors.push(`No se pudieron listar los archivos rastreados de ${directory}/.`);
+      continue;
+    }
+    const files = tracked.stdout.split('\0').filter(Boolean);
+    if (files.length > 0) {
+      const sample = files.slice(0, 5).join(', ');
+      errors.push(`Hay ${files.length} archivo(s) privado(s) rastreado(s) en ${directory}/: ${sample}${files.length > 5 ? ', …' : ''}`);
+    }
+  }
+
+  return { ok: errors.length === 0, errors };
+}
+
 function parseChangeArgument(argv) {
   const index = argv.indexOf('--change');
   return index === -1 ? undefined : argv[index + 1];
@@ -284,6 +334,17 @@ if (isMain) {
   } else {
     console.error(`FAIL residency-state-review: ${result.change ?? 'sin change'}`);
     for (const error of result.errors) {
+      console.error(`- ${error}`);
+    }
+    process.exitCode = 1;
+  }
+
+  const privacy = validatePrivateSources();
+  if (privacy.ok) {
+    console.log(`PASS private-sources: ${PRIVATE_SOURCE_DIRS.length} carpetas privadas ignoradas y sin archivos rastreados`);
+  } else {
+    console.error('FAIL private-sources');
+    for (const error of privacy.errors) {
       console.error(`- ${error}`);
     }
     process.exitCode = 1;

@@ -57,15 +57,20 @@ Cada archivo de evidencia debe incluir:
 - Datos privados: ninguno / descripción sanitizada de la autorización:
 ```
 
+## Horas reales
+
+Las horas reales se registran a diario en una **bitácora privada** fuera de Git: fecha, actividad, horas e issue relacionado. Cada evidencia consigna solo el **total** del change, con el número que proporciona Ignacio (D-025). El asistente no estima ni inventa horas; si falta el dato, la evidencia lo declara pendiente. Las horas de julio a septiembre se reconstruirán desde la bitácora, apoyándose en commits, issues y calendario.
+
 ## Paquete para el reporte final
 
-Al terminar cada hito, el reporte se compone desde cuatro capas:
+Al terminar cada hito, el reporte se compone desde cinco capas:
 
 | Capa | Fuente |
 |---|---|
 | Necesidad y alcance | Contexto, promesas, requisitos y decisiones vigentes. |
+| Experiencia de usuario | Protopersonas, mapas de empatía, journeys e historias en [ux](ux/README.md). |
 | Método de trabajo | Cambios OpenSpec, issues y PRs. |
 | Resultados | Evidencia por cambio, pruebas y demostraciones autorizadas. |
-| Administración | Backlog de 500 horas, horas reales, manuales, capacitación y actas. |
+| Administración | Backlog de 500 horas, totales de horas reales, manuales, capacitación y actas. |
 
 Antes de elaborar el Word final se ejecutará una revisión adversarial documental: verificar que cada afirmación de funcionalidad tenga evidencia, que ninguna promesa quede marcada como entregada sin prueba, que las horas no estén duplicadas y que no haya datos privados. El Word será una exportación del expediente revisado, no una segunda fuente de verdad.

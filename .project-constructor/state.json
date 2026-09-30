@@ -112,7 +112,7 @@
       "sourceHash": "1d4bcf57abac7c1093fa025d8493bf53ef86b98b4cdeaf5a38fce0023003f4de"
     },
     ".gitignore": {
-      "hash": "3568804d4e8c4e53fd7023f1678c8dd56fc57fa542a34e40b84212a0d20d235e",
+      "hash": "3f19565c5f847b81d964ec57712cea36134713bac0f561652d9457ab93e1deaf",
       "id": "gitignore",
       "owner": "project",
       "seeded": true,
@@ -553,7 +553,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-08-30T16-40-03-848Z-284cae1e",
+  "lastTransaction": "tx-2026-09-29T04-35-53-391Z-f41aa423",
   "packageHash": "84deafac8beb738e26306ffec9578549a73f3ca60bd5f9fba91565b442185b4d",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",
