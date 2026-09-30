@@ -2,6 +2,39 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 29 de septiembre de 2026
+
+- **Decisiones.** Una entrevista estructurada con red team aprobó 33 decisiones sobre el material nuevo, versionadas como D-012 a D-026 ([E-007](../evidence/E-007-maca-process-reconciliation.md)):
+  - precio con referencias y precio final humano;
+  - ficha mínima de cliente, que sustituye D-004;
+  - agenda con avisos locales;
+  - folio y comprobante;
+  - pedidos de canal externo;
+  - reglas como avisos;
+  - privacidad, retención y seguridad del dispositivo.
+
+  El enlace público de seguimiento queda condicionado.
+- **Change #90.** Se abrió `reconcile-maca-process-evidence` (readiness 13/13).
+- **Reestructura del backlog.** 158 operaciones verificadas:
+  - #9 cerrado como *not planned*;
+  - 34 issues y 9 épicas reescritos conservando su Historia Original;
+  - issues nuevos #91 a #98;
+  - 46 horas redistribuidas (el total sigue en 500);
+  - fechas objetivo según el orden de dependencias.
+- **Entregables de UX.** Protopersonas (incluidos cuatro arquetipos de clientes), mapas de empatía, journeys e historias de usuario, en [ux](../ux/README.md).
+- **Protección de datos.** El validador de residencia ahora falla si una carpeta privada se vuelve rastreable.
+- **Preguntas mínimas a MACA (D-027 a D-030).** Ignacio decidió no enviar el Google Form ni pedir acceso al Sheet. De las 20 preguntas, 17 se resolvieron con su propio material o por diseño:
+  - la evidencia de entrega queda en nombre, parentesco, fecha y hora (D-028);
+  - la validación del cálculo usa cinco casos al centavo (la cotización del video, la cargada en el libro y tres armadas con fichas) y un caso de diagnóstico (D-030).
+
+  Solo queda que MACA confirme, en la capacitación, los plazos de retención propuestos: 24 meses y 30 días (D-029).
+
+## 1 a 28 de septiembre de 2026
+
+- MACA envió videos y audios de su proceso de cotización, apartado, pago y seguimiento, y se capturaron sus políticas publicadas y una hoja de pedido de la plataforma de afiliación.
+- Ignacio transcribió el material y la carpeta privada quedó ignorada por Git.
+- El material confirma la dirección del producto y aclara la regla de precios: las etiquetas son margen sobre el costo y el precio final lo deciden ellas. También revela nuevas necesidades y contradicciones en las políticas publicadas.
+
 ## 30 de agosto de 2026
 
 - Se completó la validación física #85. Ignacio reportó correcto el recorrido base del spike en Expo Go Android, Expo Go iPhone, Chrome Android y Safari iPhone, sobre Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1.

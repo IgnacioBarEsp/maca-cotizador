@@ -1,48 +1,49 @@
 # Preguntas vigentes para MACA
 
-Actualizado: **28 de agosto de 2026**. No enviar esta guía completa. Usar WhatsApp para una duda corta y reservar una sesión únicamente si las respuestas necesitan ejemplos.
+Actualizado: **29 de septiembre de 2026**.
 
-## Lo que ya no hace falta preguntar
+Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet**. Según Ignacio, MACA confía en que él resuelva y proponga lo óptimo, así que solo se le pregunta lo que únicamente ella puede decidir. Cada duda se resolvió con su propio material o por diseño; el detalle está en [E-007](../evidence/E-007-maca-process-reconciliation.md#resolución-de-las-preguntas-sin-maca).
 
-- El recorrido general del sistema: ya fue presentado y recibido positivamente.
-- Que envíen las recetas en una plantilla específica: ya proporcionaron 22 fichas y pueden enviar material adicional como lo tengan.
-- Fracciones y categorías generales: el sistema debe aceptar decimales como `0.3`/`0.5` y conceptos como `Follaje` o `Surtido`.
-- Cuentas: Mayra y Stephanie tendrán identidades separadas con las mismas capacidades.
-- Pagos: se anotan anticipo, abonos, forma y saldo; el sistema no procesa cobros.
+## Lo único que se le pide a MACA
 
-## Preguntas que bloquean el motor de precios
+| Qué | Cuándo | Cómo |
+|---|---|---|
+| Confirmar los plazos de retención propuestos: clientes sin compras en 24 meses, y destinatarios y quien recibe 30 días después de la entrega (D-029) | Capacitación (#70), antes de cargar datos reales | Un "sí", o el ajuste que prefieran, en la pantalla de ajustes |
+| Recibir la recomendación escrita sobre el aviso de privacidad (D-019) | Capacitación (#70) | Se les entrega; no requiere respuesta |
+| Revisar lo precargado: supuestos de precio, estados del pedido, turnos y reglas, envío y cancelación, alcance con lo que no incluye, y qué acciones necesitan sin conexión | Prueba del prototipo (#35) | Usan el prototipo con tareas reales; no es un cuestionario |
+| Medir el tiempo de cinco cotizaciones como línea base (#23) | La misma sesión de la prueba del prototipo | Cotizan como siempre mientras Ignacio mide el tiempo. La medición posterior usa el mismo protocolo |
 
-1. ¿Cuándo usan el factor 2.5 y cuándo el 2.6 para el precio al 100 %?
-2. ¿Qué significan 75 %, 80 % y 100 %, y quién elige uno?
-3. ¿Sigue vigente el cálculo de flores ×3 más IVA e insumos ×2? ¿Para qué casos?
-4. Cuando capturan una fracción, ¿cómo cambia el cálculo si compraron suelto o por paquete?
-5. ¿Cuándo entra el precio del 14 de febrero y cómo manejan otras temporadas?
-6. ¿Cómo incorporan mano de obra, merma, envío, descuento y redondeo?
+## Lo que ya no se pregunta
 
-Estas respuestas deben contrastarse con **cinco cotizaciones históricas anonimizadas**. Los dos ejemplos del libro actual no bastan para declarar definitiva una fórmula.
+- **Recorrido general:** ya se presentó y se recibió positivamente.
+- **Proceso de cotización y pedido:** lo explicaron en videos y audios (E-007 H1).
+- **Precios:**
+  - "80/100/75 %" son margen sobre el costo (×1.8, ×2.6 y ×1.75) y el precio final lo deciden ellas (D-012).
+  - ×2.6 es el factor vigente y los factores son editables.
+  - Sin redondeo, mano de obra ni merma, igual que su hoja.
+  - Los adicionales indican si se multiplican por el factor, y la temporada es un precio opcional.
+- **Cantidades:** el sistema acepta decimales como `0.3` o `0.5` y conceptos como `Follaje` o `Surtido`.
+- **Pedidos:**
+  - Estados: pendiente de anticipo, confirmado, en producción, listo (para recoger o en espera de envío), en camino, entregado y cancelado.
+  - El envío se cobra en cada pedido.
+  - Al cancelar se registra el resultado.
+  - Como evidencia de entrega quedan el nombre y el parentesco de quien recibe, y la fecha y hora (D-028).
+- **Políticas:** están publicadas y se precargan como avisos editables (D-018).
+- **Cuentas:** Mayra y Stephanie tendrán identidades separadas con las mismas capacidades.
+- **Pagos:** se anotan anticipo, abonos, forma, fecha efectiva y saldo; el sistema no procesa cobros.
+- **Validación del cálculo:** se hace con cinco casos al centavo, más un caso de diagnóstico (D-030). Los cinco son la cotización del video, la cargada en el libro y tres armadas con fichas; el de diagnóstico es la pestaña copia. No hace falta pedir cotizaciones pasadas ni acceso al Sheet.
 
-## Preguntas necesarias antes de aceptar pedidos
+El borrador del Form que no se envió queda como antecedente en el change `reconcile-maca-process-evidence` (`maca-form-draft.md`).
 
-- ¿Qué dato convierte una confirmación del cliente en pedido?
-- ¿Qué estados usan realmente y qué cambios deben pedir confirmación?
-- ¿Qué información requieren para entrega/recolección, fecha y turno?
-- ¿Cómo corrigen un anticipo o abono anotado por error sin borrar la historia?
-- ¿Qué filtros necesitan para próximos pedidos y resumen de materiales confirmados?
+## Si más adelante surge una duda
 
-## Validación que puede esperar
-
-- Tiempos de armado faltantes en la mayoría de las fichas.
-- Correspondencia de las dos recetas sin fotografía propia.
-- Métricas y periodos exactos de reportes de temporada.
-- Valor de la página pública, que sigue condicionada al éxito interno.
-
-## Canal recomendado
-
-Primero enviar las seis preguntas de precio por mensaje o audio. Hacer una sesión de 30–45 minutos sólo para respuestas ambiguas y revisión de ejemplos. Una grabación nueva es opcional y requiere permiso; una minuta clara es evidencia suficiente.
+1. Buscar la respuesta en el material de MACA (carpeta privada) y en E-007.
+2. Si no está, ver si se resuelve por diseño: un ajuste editable con un valor precargado.
+3. Solo si depende de una decisión que únicamente MACA puede tomar, preguntarla en la siguiente sesión planeada, todo junto y sin pedir datos de clientes.
 
 ## Fuentes canónicas
 
-- [Contexto y fuentes pendientes](../00-context-and-sources.md)
+- [Contexto y fuentes](../00-context-and-sources.md)
 - [Requisitos](../02-requirements.md)
-- [Decisiones pendientes](../03-decisions.md)
-- Inventario privado `Informacion proporcionada por la floreria/LEEME.md` fuera de Git
+- [Decisiones](../03-decisions.md)
+- [E-007 — proceso real de MACA](../evidence/E-007-maca-process-reconciliation.md)

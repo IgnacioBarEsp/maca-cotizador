@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **30 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **29 de septiembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -16,6 +16,12 @@ Actualizado: **30 de agosto de 2026**. Alcance oficial: 14 de julio a 18 de dici
 8. [Discovery técnico](07-technical-discovery.md): alternativas, resultado del spike y gates antes de seleccionar arquitectura.
 9. [E-004 — spike Expo universal](evidence/E-004-expo-universal-sync-spike.md): evidencia web y protocolo base para dispositivos físicos.
 10. [E-006 — validación física del spike Expo](evidence/E-006-physical-expo-platform-validation.md): recorrido aprobado en cuatro superficies físicas; la falta del build exacto de Expo Go/Chrome es una deuda menor de reproducibilidad.
+11. [E-007 — proceso real de MACA](evidence/E-007-maca-process-reconciliation.md): hallazgos sanitizados del proceso de cotización y pedido, precios, políticas, el mapa de decisiones D-012 a D-030 y la resolución de preguntas sin MACA.
+12. [Experiencia de usuario](ux/README.md): entregables basados en evidencia.
+    - [Protopersonas](ux/01-protopersonas.md), incluidos los clientes de la florería.
+    - [Mapas de empatía](ux/02-mapas-de-empatia.md).
+    - [Journeys](ux/03-journeys.md).
+    - [Historias de usuario](ux/04-historias-de-usuario.md).
 
 ## Guías para Ignacio
 
@@ -28,17 +34,17 @@ Los seis nombres de la carpeta anterior se conservan como vistas breves y vigent
 5. [04 REGISTRO DE ACTUALIZACIONES](<guia/04 REGISTRO DE ACTUALIZACIONES.md>)
 6. [05 AUDITORIA DE ALCANCE Y TITULACION](<guia/05 AUDITORIA DE ALCANCE Y TITULACION.md>)
 
-Los homónimos en `Desktop\residencias` son antecedentes del 24 de agosto. El flujo SDD revisa estas versiones del repositorio antes de cada archivo mediante `residency-state-review.json`.
+Los homónimos de la carpeta anterior del escritorio son antecedentes del 24 de agosto. Hoy se conservan en la carpeta privada del repositorio, que Git ignora. El flujo SDD revisa estas versiones del repositorio antes de cada archivo mediante `residency-state-review.json`.
 
 ## Regla simple de alcance
 
-- Todo lo interno presentado en el deck final es una **promesa real**: catálogo, recetas, cotizador, cotizaciones, pedidos, seguimiento, registro de pagos, resumen de materiales y reportes de temporada.
-- La página pública para clientes es un **intento condicionado**, no una promesa: solo se intentará si la parte interna queda bien terminada.
+- Todo lo interno presentado en el deck final es una **promesa real**: catálogo, recetas, cotizador, cotizaciones, pedidos, seguimiento, registro de pagos, resumen de materiales y reportes de temporada. Desde el 29 de septiembre de 2026 también lo son el precio con referencias y precio final humano, la ficha mínima de cliente, la agenda con avisos, el folio con comprobante, los pedidos de canal externo, las reglas configurables, la imagen de referencia y la protección de datos ([promesas](01-promise-registry.md)).
+- Hay dos **posibilidades condicionadas**, que no son promesas: el catálogo público y el enlace público de seguimiento del pedido. Solo se intentarán si la parte interna queda bien terminada.
 - No se manejan etiquetas intermedias como “demostrativo”, “por validar” o “comprometido” para maquillar el alcance. Si aparece una duda, se registra como decisión pendiente con su pregunta concreta.
 
 ## Privacidad y límites
 
-Las recetas, costos, fotografías, contactos, audios y archivos originales permanecen fuera de Git. Aquí se conserva únicamente una descripción sanitizada de su estructura, procedencia y uso autorizado. No se incluye información de clientes ni secretos en issues, commits, PRs o evidencia pública.
+Las recetas, costos, fotografías, contactos, audios y archivos originales permanecen fuera de Git. Viven en carpetas privadas del repositorio que Git ignora, y el validador de residencia lo comprueba (D-026). Aquí se conserva únicamente una descripción sanitizada de su estructura, procedencia y uso autorizado. No se incluye información de clientes ni secretos en issues, commits, PRs o evidencia pública.
 
 ## Cómo se trabaja
 

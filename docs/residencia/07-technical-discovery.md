@@ -1,6 +1,6 @@
 # Discovery técnico — arquitectura universal
 
-Estado: **discovery cerrado y validación física del spike Expo/React Native completada. #85 pasó el recorrido en Galaxy S21 con Android 15 (Expo Go/Chrome) e iPhone 16 Pro con iOS 26.6.1 (Expo Go/Safari), incluidos conflictos repetidos sin bloqueo. Expo Go y Chrome eran las últimas versiones de tienda descargadas para la prueba, sin números de compilación capturados; la deuda menor de reproducibilidad se conserva en E-006. La arquitectura final, los proveedores y cualquier instalación de producción siguen pendientes de un ADR posterior**.
+Estado: **discovery cerrado y validación física del spike Expo/React Native completada. #85 pasó el recorrido en Galaxy S21 con Android 15 (Expo Go/Chrome) e iPhone 16 Pro con iOS 26.6.1 (Expo Go/Safari), incluidos conflictos repetidos sin bloqueo. Expo Go y Chrome eran las últimas versiones de tienda descargadas para la prueba, sin números de compilación capturados; la deuda menor de reproducibilidad se conserva en E-006. La arquitectura final, los proveedores y cualquier instalación de producción siguen pendientes de un ADR posterior**. El 29 de septiembre de 2026 se agregaron insumos nuevos para ese ADR a partir del proceso real de MACA (ver la sección "Insumos nuevos para el ADR").
 
 ## Hechos que la tecnología debe respetar
 
@@ -52,16 +52,37 @@ La propuesta para MACA conserva ese patrón local-first y lo hace explícito:
 
 En términos sencillos, para los datos cotidianos se cumple la preferencia de “la última sincronización confirmada gana”. En los datos que afectan una entrega, un precio ya compartido o un saldo, el sistema no puede escoger silenciosamente entre dos cambios completos: conserva versiones o anotaciones y pide una decisión breve cuando verdaderamente hay choque.
 
+## Insumos nuevos para el ADR (29 de septiembre de 2026)
+
+El material de septiembre y las decisiones D-012 a D-030 ([E-007](evidence/E-007-maca-process-reconciliation.md)) agregan requisitos que el ADR #88 debe cubrir sin darlos por resueltos:
+
+1. **Avisos locales (D-015):** notificaciones programadas en el dispositivo y recalculadas en cada sincronización, con resumen diario. Hay que considerar el límite de 64 avisos programados en iOS, los permisos negados y las alarmas exactas en Android. La web solo muestra alertas dentro de la app.
+2. **Vinculación de dispositivos y folio (D-016):** el servidor asigna al vincular un código de dispositivo que nunca se reutiliza, y rechaza folios repetidos. El primer vínculo requiere conexión.
+3. **Primitivas de sincronización (D-013, D-019):**
+   - fusión de fichas de cliente por teléfono normalizado;
+   - borrado y anonimización propagados como tombstones que ninguna fusión revive;
+   - D-010 se conserva para cotizaciones, pedidos y pagos.
+4. **Imágenes (D-022):** fotos de catálogo e imágenes de referencia comprimidas, con límites y cuotas por dispositivo.
+5. **Web sin conexión (D-021):** solicitud de almacenamiento persistente, aviso permanente de pendientes y una prueba de desalojo. Por ejemplo, Safari borra el almacenamiento de un sitio no instalado tras 7 días sin visitarlo.
+6. **Seguridad del dispositivo y de la conexión (D-020):** cifrado en tránsito y local, bloqueo con PIN o biometría, caducidad de sesión y revocación con borrado local al reconectar.
+7. **Retención (D-019, D-029):** anonimización de clientes inactivos y de destinatarios, y borrado a petición. Los plazos propuestos son 24 meses sin compras para clientes y 30 días después de la entrega para destinatarios. No se cargan datos reales hasta que MACA los confirme.
+8. **Evidencia de entrega (D-028):** solo nombre, parentesco, fecha y hora de quien recibe; no se almacenan fotos ni firmas. El nombre y el parentesco se anonimizan con los datos del destinatario (D-029).
+9. **Operación (D-023):** cuentas y costos a nombre de MACA; prioridad a bajo costo y bajo mantenimiento; runbook de respaldo y restauración para la entrega.
+10. **Superficies:** además de teléfonos y web, MACA cotiza hoy en una tablet con una hoja de cálculo en la nube.
+
 ## Gates antes de aprobar la arquitectura
 
 1. Conservar #85 como evidencia física cerrada y capturar los builds exactos antes de una repetición futura; web de escritorio ya tiene evidencia automatizada en E-004.
-2. Definir con MACA cuáles acciones deben poder hacerse sin conexión y qué tan pronto necesitan ver el cambio de la otra usuaria.
+2. Definir por diseño (D-027) cuáles acciones deben poder hacerse sin conexión y qué tan pronto necesitan ver el cambio de la otra usuaria, a partir de la evidencia: cotizan desde la tienda y desde casa, y a veces entre las dos. Ellas lo revisan en la prueba del prototipo (#35). Como el ADR se aprueba antes de esa prueba, se toma el supuesto más exigente, todas las acciones esenciales sin conexión (D-002), para que la revisión solo pueda relajarlo.
 3. Repetir en Android y iPhone el spike de persistencia: crear, editar y recuperar datos locales después de cerrar la aplicación. Web de escritorio ya pasó la recarga con SQLite real.
 4. Validar la política propuesta con dos dispositivos y un servicio remoto real: el gateway ficticio ya cubrió último cambio aceptado para información editable, revisiones para cotizaciones, transiciones protegidas para pedidos y operaciones anexas para anticipos/pagos.
 5. Definir propiedad de datos, identidad, respaldo, retención y exportación de datos antes de operar con datos reales.
 6. Comparar costos, límites, licencia y rollback de los proveedores candidatos antes de activar alguno.
 7. El spike separado de Expo/React Native se realizó sin datos privados ni proveedores contratados; su resultado físico favorable no elimina el ADR ni los gates de producción.
-8. Aprobar un ADR y los perfiles de evidencia correspondientes; solo entonces iniciar código de producto.
+8. Probar con datos ficticios, en Android e iPhone, los avisos locales recalculados tras sincronizar (D-015), y en web la persistencia ante desalojo del navegador (D-021).
+9. Validar con dos dispositivos la fusión de clientes, los tombstones de borrado y anonimización, y la unicidad del folio tras reinstalar (D-013, D-016, D-019).
+10. Confirmar que las cuentas, costos y el runbook de operación pueden quedar a nombre de MACA (D-023), y que no se cargarán datos reales sin plazos de retención (D-019).
+11. Aprobar un ADR y los perfiles de evidencia correspondientes; solo entonces iniciar código de producto.
 
 ## Pruebas que debe exigir la decisión posterior
 

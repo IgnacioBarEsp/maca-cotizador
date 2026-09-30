@@ -2,44 +2,72 @@
 
 ## Regla de conteo
 
-El plan oficial conserva **500 horas estimadas**. La suma pertenece solo a las tareas hoja; las épicas son agrupadores y deben tener **0 horas**. Así se evita contar una vez la épica y otra vez sus tareas hijas.
+El plan oficial conserva **500 horas estimadas**. La suma pertenece solo a las tareas hoja. Las épicas son agrupadores y tienen **0 horas**, para no contar una vez la épica y otra vez sus tareas hijas.
 
-Las horas reales son un registro separado de trabajo efectivamente invertido. Pueden resultar mayores o menores a 500 y se documentan en evidencia; no alteran retrospectivamente la estimación oficial del reporte.
+Las horas reales son un registro separado del trabajo efectivamente invertido: se llevan en una bitácora privada y a la evidencia solo van sus totales (D-025). Pueden resultar mayores o menores a 500 y no alteran retrospectivamente la estimación oficial del reporte.
 
 ## Distribución oficial única
 
+Distribución vigente desde el 29 de septiembre de 2026, tras la redistribución aprobada en el change #90:
+
 | Fase / épica actual | Horas en tareas hoja | Objetivo resumido |
 |---|---:|---|
-| 0. Trámite | 33 | Revisiones, evidencias administrativas y tiempo formal de residencia. |
-| 1. Investigación | 48 | Contexto de MACA, observación, reglas y validación de necesidades. |
-| 2. Diseño | 53 | Flujos, experiencia, datos y criterios antes de construir. |
-| 3. Catálogos y recetas | 80 | Materiales, modelos, recetas y normalización de insumos. |
-| 4. Cotizador | 100 | Reglas, tres formas de cotizar, ajustes, historial y casos. |
-| 5. Nota al cliente | 30 | Información compartible sin costos internos. |
-| 6. Pedidos | 50 | Conversión, estados, entrega, pagos informativos y seguimiento. |
-| 7. Calidad y despliegue | 58 | Pruebas, usabilidad, seguridad, respaldo y liberación. |
+| 0. Trámite | 32 | Revisiones, evidencias administrativas y tiempo formal de residencia. |
+| 1. Investigación | 36 | Contexto de MACA, observación, reglas y validación de necesidades. |
+| 2. Diseño | 47 | Flujos, experiencia, datos y criterios antes de construir. |
+| 3. Catálogos y recetas | 77 | Materiales, adicionales, modelos, recetas y normalización de insumos. |
+| 4. Cotizador | 102 | Referencias y precio final, tres formas de cotizar, ficha de cliente, imagen de referencia, historial y casos. |
+| 5. Nota al cliente | 30 | Cotización y comprobante con folio, compartibles sin costos internos. |
+| 6. Pedidos | 64 | Conversión, canal externo, estados, entrega, reglas con aviso, pagos informativos, agenda y avisos. |
+| 7. Calidad y despliegue | 64 | Pruebas, usabilidad, seguridad, retención de datos, respaldo y liberación. |
 | 8. Documentación y entrega | 48 | Manuales, capacitación, reporte y actas. |
 | **Total** | **500** | **Estimación oficial de residencia.** |
+
+### Redistribución del 29 de septiembre de 2026 (46 horas)
+
+**Se agregaron** siete tareas hoja con 46 horas oficiales en total:
+
+| Issue | Tarea | Fase | Horas |
+|---|---|---|---:|
+| #91 | Ficha mínima de cliente, historial y fusión por teléfono | 4 | 10 |
+| #92 | Imagen de referencia en cotización y pedido | 4 | 4 |
+| #93 | Folio de pedido y comprobante compartible | 5 | 8 |
+| #94 | Pedidos de canal externo | 6 | 4 |
+| #95 | Reglas operativas configurables y avisos | 6 | 6 |
+| #96 | Avisos locales y resumen diario de la agenda | 6 | 8 |
+| #97 | Retención, anonimización y borrado de datos personales | 7 | 6 |
+
+**Se tomaron** de estas tareas:
+- #9: −1 (obsoleta, cerrada como *not planned*);
+- #29: −4 y #30: −8 (el material ya documenta el proceso);
+- #34: −4 y #36: −2;
+- #41: −3, #45: −4 y #46: −8 (las referencias y el precio humano simplifican el motor);
+- #53: −3 y #54: −5;
+- #57: −2 y #60: −2.
+
+El detalle y los motivos están en `backlog-restructure.md`, dentro del change `reconcile-maca-process-evidence` de OpenSpec, y en [E-007](evidence/E-007-maca-process-reconciliation.md). Es una redistribución de la estimación oficial, no un compromiso de esfuerzo real.
 
 ## Organización del tablero
 
 - El tablero operativo es [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
-- Las épicas históricas #8, #17, #31, #38, #44, #52, #55, #61 y #67 agrupan el plan anterior; tras la conciliación conservarán 0 horas.
-- Las tareas hoja asociadas conservan los 500 horas de la tabla. Las tareas ya terminadas se muestran como `Completado`; el material cerrado que ya no debe aparecer se archiva.
-- El cambio de preparación #79 tiene 0 horas oficiales y registra trabajo de gobierno, fuente de verdad y evidencia. No infla el plan de producto.
-- La página pública condicionada no tiene horas reservadas. Los reportes de materiales y de temporada sí son parte de las promesas internas y se planificarán dentro de las fases correspondientes, sin crear una segunda bolsa de horas.
+- Las épicas #8, #17, #31, #38, #44, #52, #55, #61 y #67 tienen 0 horas y listan sus hijos vigentes en su sección Enriquecida.
+- Las tareas ya terminadas se muestran como `Completado`; el material cerrado que ya no debe aparecer se archiva. Ningún issue se borra (D-025).
+- Los cambios de gobierno (#79, #83, #85 y #90) tienen 0 horas oficiales. No inflan el plan de producto.
+- Las posibilidades condicionadas (#74, #75 y #98) no tienen horas reservadas. Los reportes de materiales y de temporada sí son promesas internas y viven dentro de sus fases.
+- Las fechas objetivo siguen el orden de dependencias: change #90, ADR #88, diseño y después los módulos. D-024 mantiene todas las promesas y acepta el riesgo de calendario.
 
 ## Estado que debe mantenerse después de cada cambio
 
 1. Un issue representa un resultado observable, no una nota duplicada ni un recordatorio informal.
-2. El issue se enlaza al cambio OpenSpec, evidencia, pruebas y PR que lo cierran.
+2. El issue se enlaza al cambio OpenSpec, la evidencia, las pruebas y el PR que lo cierran.
 3. El Project muestra solo `Pendiente`, `Bloqueado`, `En progreso`, `Completado` o `Archivado` para el trabajo activo.
-4. Si una tarea se divide, se redistribuyen sus horas entre tareas hoja; nunca se vuelve a sumar la épica.
-5. Al cerrar una tarea, se agrega una evidencia breve y la hora real; el documento final toma esa información, no inventa una narrativa posterior.
+4. Si una tarea se divide o aparece alcance nuevo aprobado, se redistribuyen horas entre tareas hoja; nunca se vuelve a sumar la épica.
+5. Al cerrar una tarea se agrega una evidencia breve con el total de horas reales. El documento final toma esa información; no inventa una narrativa posterior.
 
 ## Próxima ola de trabajo
 
-1. Usar el cambio #85 ya cerrado como evidencia física del spike para el ADR, sin inflar las 500 horas oficiales.
-2. Iniciar discovery de reglas de cotización con los insumos existentes y MACA.
-3. Tomar la decisión técnica universal mediante un ADR con criterios de conexión, datos, privacidad, costo, mantenimiento y evidencia física disponible.
-4. Convertir esa decisión en la primera especificación de producto antes de construir módulos.
+1. **Cerrar el change #90:** archivo y PR. Al integrarse se cierran #22, #29 y #30.
+2. **Preguntas mínimas a MACA (D-027):** no se envía el Google Form ni se pide acceso al Sheet. #25, #26 y #27 quedan resueltos con evidencia o por diseño, y #24 y #46 dejan de estar bloqueados. Los cinco casos de validación salen del video, del libro exportado y de las fichas, y la pestaña copia queda como caso de diagnóstico (D-030).
+3. **ADR #88 (change 2):** con los insumos nuevos de [discovery](07-technical-discovery.md).
+4. **Change 3:** modelo de datos, criterios de aceptación, prototipo y congelamiento del alcance (#32, #34 a #37). La prueba del prototipo (#35) incluye la revisión de lo precargado y la línea base (#23).
+5. **Módulos en orden:** catálogo y recetas, cotizador, nota y comprobante, pedidos, calidad y despliegue, documentación y entrega. En la capacitación (#70), MACA confirma los plazos de retención (D-029).
