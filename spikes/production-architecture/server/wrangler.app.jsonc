@@ -1,0 +1,31 @@
+// Spike del ADR #88: el mismo Worker con la web estática en el mismo origen (/, /api/v1, /img).
+// Mantener los bindings alineados con wrangler.jsonc, que usan las pruebas sin la web.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maca-spike-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "send_metrics": false,
+  "assets": {
+    "directory": "../client/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maca-spike-sync",
+      "database_id": "local-only",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "local-only"
+    }
+  ],
+  "vars": {
+    "FIREBASE_PROJECT_ID": "maca-spike-ficticio"
+  }
+}
