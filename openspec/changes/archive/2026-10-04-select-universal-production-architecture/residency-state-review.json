@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "select-universal-production-architecture",
+  "issue": 88,
+  "reviewedOn": "2026-10-03",
+  "evidenceRef": "docs/residencia/evidence/E-009-production-architecture-spikes.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "El estado actual cambia. El ADR-001 está propuesto, con spikes (E-009) y ruta de escalamiento, y los gates no ejecutados no cuentan como aprobados. El siguiente paso es revisar y aprobar el ADR. Las sesiones con MACA reciben las decisiones de la sección 13 del ADR, y la retención pasa a #35 (D-039). Tras la revisión adversarial y su re-verificación (3 de octubre): aviso de que D-032 a D-041 son propuestas hasta la aprobación; resumen de las correcciones, con el cifrado web descrito como decisión con prototipo; y las dos pruebas pendientes de Ignacio.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/09-scaling-path.md",
+        "docs/residencia/evidence/E-009-production-architecture-spikes.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Cambian el gate de arquitectura y el de datos reales. La arquitectura queda propuesta en el ADR-001, con seis gates pendientes. Los datos personales esperan la confirmación de retención en #35, y los del negocio el ensayo de restauración (D-039). El orden de construcción agrega la migración de perfiles (D-038). El alcance y las 500 horas no cambian. Actualizada de nuevo el 3 de octubre tras la revisión adversarial: el gate de datos personales cita D-039 como propuesta en el ADR-001 (A2); los gates nuevos están en la sección 12 del ADR, que la guía ya enlaza.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "La confirmación de retención pasa a la sesión del prototipo (#35, D-039). Se agregan las decisiones que solo MACA puede tomar (ADR-001, sección 13): la explicación de privacidad, la cuenta Apple, la sesión de cuentas, el modelo de la tablet, quién renueva la instalación de iPhone y el registro de Android antes de 2027. Se siguen sin pedir datos de clientes (D-027). Tras la revisión adversarial (3 de octubre): la explicación de privacidad incluye el cifrado web con frase de acceso y las copias cifradas; la sesión de cuentas incluye el par de llaves de los respaldos; la tablet incluye si es personal o compartida, con la recomendación de personal y el costo de cada camino si la comparten (Q1, N8).",
+      "canonicalSources": [
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/evidence/E-007-maca-process-reconciliation.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Lo inmediato pasa a cerrar el ADR #88: falta la revisión adversarial, la aprobación y el PR. Después del ADR van la migración de perfiles (D-038) y el modelo de datos sobre el protocolo v1. La sesión #35 agrega las decisiones de MACA. \"No hacer todavía\" refleja el gate de datos por tipo (D-039) y la ruta de escalamiento (D-037). Tras la revisión adversarial (3 de octubre): lo inmediato refleja la revisión hecha y lo que falta (re-verificación, pruebas de Ignacio, aprobación y PR), y la migración de perfiles tendrá su propio issue como dependencia de #32.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/09-scaling-path.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 30 de septiembre y 1 de octubre: entrevista y red team, micro-spikes y hallazgos en dispositivos, la adopción parcial de PlanearIA, el ADR-001 propuesto y los gates pendientes. Una nota posterior indica que la confirmación de retención se movió a #35. Tras la revisión adversarial (3 de octubre): el hito cubre hasta el 3 de octubre, con las cifras corregidas (72 pruebas locales y 8 remotas), el resumen de la revisión y su re-verificación, y la retención en #35 descrita como propuesta.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/evidence/README.md",
+        "docs/residencia/evidence/E-009-production-architecture-spikes.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "En los riesgos, E-009 se agrega a la trazabilidad por superficie y el riesgo de datos personales usa el gate de D-039. Aparece un riesgo nuevo, que una cuota gratuita o un proveedor cambie, controlado por el ADR-001 y la ruta de escalamiento (D-037). El dictamen de alcance y las 500 horas no cambian. Revisada de nuevo el 3 de octubre: sigue vigente; el riesgo de cuotas cubre también el agotamiento por terceros, que el ADR declara como riesgo aceptado.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/09-scaling-path.md"
+      ]
+    }
+  ]
+}

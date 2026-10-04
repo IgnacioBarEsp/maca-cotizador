@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 88,
+  "change": "select-universal-production-architecture",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 7 passed, 0 failed (3 oct 2026, después de la última corrección).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "ADR-001, 09-scaling-path, E-009, D-032 a D-041 en 03-decisions, las seis guías y los artefactos del change existen. residency:state:check dio PASS en residency-state-review y private-sources; residency:state:test, 16 de 16.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura con anclas: 248 enlaces relativos en 165 archivos, 0 rotos (3 oct 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md enlaza ADR-001 y E-009 (1 salto) y docs/residencia/README.md, que enlaza 09-scaling-path y las seis guías (2 saltos). AGENTS.md, espejo generado, solo enlaza la documentación de ingeniería: condición previa registrada como deuda debt-bf0200baa373.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión manual y adversarial: ADR, decisiones, guías y E-009 separan lo propuesto de lo vigente, el spike del producto y lo probado de lo no ejecutado. Las afirmaciones corregidas por la revisión llevan nota, y los gates no cuentan como aprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx sin FAIL (21 PASS) y debt check PASS, con el plan product-roadmap activo en 4/5 unidades después de la excepción aprobada para debt-bf0200baa373 (3 oct 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC, state=stable, después de sincronizar los hashes de .gitignore y README.md.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "project-os opsx-check aprobó archivos generados, transacciones, ownership, OpenSpec local fijado y bloques administrados (21 PASS, 0 FAIL).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 21 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: veredicto PASS; 14 PASS, 0 FAIL, 13 SKIP de perfiles inactivos y 2 WARN esperados (árbol de trabajo con el change en curso; el doctor no sincroniza GitHub).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "npm run project-os:bootstrap: IN_SYNC, mutación no, state=stable; el sync check posterior siguió estable.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/88",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness; gate de propose 13/13 PASS el 30 de septiembre de 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "spike-results",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-009-production-architecture-spikes.md",
+      "justification": "Servidor 72 de 72 en workerd local y cliente 37 de 37 en Node. Contra el Worker de desarrollo redesplegado el 3 de octubre: 8 de 8, con la guarda y el presupuesto de D1 probados en D1 real. Pruebas físicas en Chrome de escritorio y Android y en el Galaxy S21 con un build de EAS. Lo no ejecutado queda como gate en la sección 12 del ADR. Las dos pruebas de Ignacio del 3 de octubre en el Galaxy S21 pasaron: reinicio en frío de la app con datos cifrados y arranque sin red de la web en Chrome Android.",
+      "profileCondition": null
+    },
+    {
+      "id": "private-data-scan",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-009-production-architecture-spikes.md#validaciones-del-change-3-de-octubre-de-2026",
+      "justification": "Barrido de secretos con los 12 valores reales de los archivos ignorados, sin imprimirlos: 0 coincidencias en 354 archivos. Barrido de datos personales: 114 archivos y 53 issues, solo falsos positivos clasificados; #88 sin coincidencias. app.json se publica sin owner ni projectId.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-009-production-architecture-spikes.md#revisión-adversarial-independiente-y-correcciones-1-al-3-de-octubre-de-2026",
+      "justification": "Revisor independiente con contexto limpio, en solo lectura. Primera pasada: 3 Blockers, 6 Majors, 14 Minors y 1 pregunta. Re-verificación: 2 Majors nuevos (regresiones de las correcciones) y 6 Minors. Tercera pasada: 0 Blockers y 0 Majors abiertos; 5 mutaciones hicieron fallar su prueba.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/select-universal-production-architecture/residency-state-review.json",
+      "justification": "Seis guías revisadas y actualizadas el 3 de octubre de 2026, cada una con sus fuentes canónicas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-038 registra la deriva del constructor 0.2.0 sobre los perfiles. D-039 precisa D-019, D-027 y D-029 como propuesta. La deuda debt-bf0200baa373 registra que AGENTS.md no llega en dos saltos. Las afirmaciones corregidas por la revisión llevan nota en E-009 y en el ADR.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/08-architecture-decision.md#12-implementación-y-gates-posteriores",
+      "justification": "Gates declarados y no aprobados: iPhone, cuenta fuera del allowlist y token de otro proyecto contra el despliegue, registro deshabilitado en Firebase, 16 KB, navegador que bloquea el service worker, desalojo real, suite de contrato en SQLCipher, fusión y anonimización con dos dispositivos y ensayo de restauración. Riesgos residuales aceptados: fuerza de la frase de acceso web y agotamiento de cuota por terceros.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-009-production-architecture-spikes.md#validaciones-del-change-3-de-octubre-de-2026",
+      "justification": "project-os rollback de la transacción que sincronizó el hash del README: 1 restauración; el sync detectó DRIFT; al reaplicar volvió a IN_SYNC con una transacción nueva.",
+      "profileCondition": null
+    },
+    {
+      "id": "adr-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683",
+      "justification": "Ignacio aprobó el ADR-001 (D-032 a D-041) el 3 de octubre de 2026; el registro está en #88 y el ADR quedó en estado Aprobado. En la misma aprobación autorizó la excepción de 90 días de debt-bf0200baa373 y los movimientos de GitHub del cierre.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change: retira la documentación, los spikes, el workflow y las reglas de ignorado, y restaura state.json, o se usa project-os rollback sobre las transacciones del change. En las cuentas de desarrollo, Ignacio borra el Worker, D1, KV y los proyectos de Firebase y Expo, o los deja con datos ficticios, y rota cualquier credencial expuesta. Los dispositivos de prueba sembrados ya se revocaron.",
+    "status": "verified",
+    "evidence": "Ensayo de rollback de una transacción del constructor (E-009). remote:teardown dejó 0 dispositivos de prueba activos. Los controles negativos restauraron sus archivos con hash idéntico.",
+    "justification": "No hay datos reales, proveedores de producción ni cobros; el Worker de desarrollo solo tiene datos ficticios."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-009-production-architecture-spikes.md#re-verificación-3-de-octubre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
