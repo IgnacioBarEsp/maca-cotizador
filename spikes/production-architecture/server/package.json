@@ -1,0 +1,29 @@
+{
+  "name": "production-architecture-server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Spike aislado del ADR #88: Worker de sincronización con datos ficticios. No es código de producto.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "simulate": "vitest run test/simulator.test.ts",
+    "dev:app": "wrangler d1 migrations apply maca-spike-sync --local -c wrangler.app.jsonc && wrangler dev -c wrangler.app.jsonc --port 8787",
+    "remote:seed": "node test-remote/seed.mjs",
+    "remote:test": "vitest run -c vitest.remote.config.mts",
+    "remote:teardown": "node test-remote/teardown.mjs",
+    "deploy:dev": "wrangler deploy -c wrangler.deploy.jsonc"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "0.22.0",
+    "@cloudflare/workers-types": "5.20261001.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11",
+    "wrangler": "4.145.0"
+  },
+  "dependencies": {
+    "jose": "6.2.12"
+  }
+}

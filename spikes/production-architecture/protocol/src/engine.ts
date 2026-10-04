@@ -1,0 +1,420 @@
+import {
+  fromRemote,
+  recordKey,
+  tombstoneKeys,
+  type Conflict,
+  type FailedOp,
+  type LocalRecord,
+  type PendingOp,
+  type RecordStore,
+} from './store';
+import {
+  PROTOCOL_VERSION,
+  PUSH_BATCH_LIMIT,
+  formatFolio,
+  isAppendOnly,
+  isProtected,
+  type EntityName,
+  type ErrorBody,
+  type Fields,
+  type OpResult,
+  type Operation,
+  type OperationKind,
+  type PullResponse,
+  type PushRequest,
+  type PushResponse,
+} from './types';
+
+export class NetworkError extends Error {
+  constructor(message = 'Sin conexión con el servidor.') {
+    super(message);
+    this.name = 'NetworkError';
+  }
+}
+
+export interface TransportResponse<T> {
+  status: number;
+  body: T | ErrorBody;
+}
+
+/** Sends protocol requests. Throws NetworkError when the server cannot be reached or the response is lost. */
+export interface Transport {
+  push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
+  pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>>;
+}
+
+export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
+
+export interface SyncReport {
+  state: SyncState;
+  pushed: number;
+  conflicts: number;
+  gone: number;
+  failed: number;
+  pulled: number;
+  pending: number;
+  epochChanged: boolean;
+}
+
+export interface EngineIdentity {
+  deviceId: string;
+  deviceCode: string;
+}
+
+export interface RecoveredRecord {
+  entity: EntityName;
+  id: string;
+  deleted: boolean;
+  fields: Fields;
+}
+
+function tombstone(entity: EntityName, id: string): LocalRecord {
+  return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
+}
+
+export const META = {
+  epoch: 'epoch',
+  cursor: 'cursor',
+  folioLocalHigh: 'folioLocalHigh',
+  folioServerHigh: 'folioServerHigh',
+  syncState: 'syncState',
+  recovered: 'recovered',
+} as const;
+
+/**
+ * Local-first engine: every mutation is durable in the store before any network call, sync pushes
+ * before it pulls, and each server outcome has one explicit handling path.
+ */
+export class SyncEngine {
+  private serialWork: Promise<unknown> = Promise.resolve();
+
+  constructor(
+    private readonly store: RecordStore,
+    private readonly transport: Transport,
+    private readonly identity: EngineIdentity,
+    private readonly newId: () => string,
+  ) {}
+
+  create(entity: EntityName, id: string, fields: Fields): Promise<Operation> {
+    return this.serialize(async () => {
+      if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
+      if (await this.store.getRecord(entity, id)) throw new Error(`El registro ${entity}:${id} ya existe.`);
+      const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
+      await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op);
+      return op;
+    });
+  }
+
+  /** Assigns the display folio in the same local transaction that creates the order. */
+  createOrder(id: string, fields: Fields): Promise<Operation> {
+    return this.serialize(async () => {
+      if (await this.store.getRecord('order', id)) throw new Error(`El pedido ${id} ya existe.`);
+      const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
+      const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
+      const next = Math.max(localHigh, serverHigh) + 1;
+      const withFolio = { ...fields, folio: formatFolio(this.identity.deviceCode, next) };
+      const op = this.op('order', id, 'create', withFolio, { baseRevision: 0, prevOpId: null });
+      await this.store.saveLocalMutation(this.localRecord('order', id, withFolio), op, {
+        [META.folioLocalHigh]: String(next),
+      });
+      return op;
+    });
+  }
+
+  update(entity: EntityName, id: string, patch: Fields): Promise<Operation> {
+    return this.serialize(async () => {
+      if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
+      const existing = await this.store.getRecord(entity, id);
+      if (!existing || existing.deleted) throw new Error(`El registro ${entity}:${id} no existe.`);
+      const chain = isProtected(entity)
+        ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
+        : {};
+      const op = this.op(entity, id, 'update', patch, chain);
+      await this.store.saveLocalMutation({ ...existing, fields: { ...existing.fields, ...patch } }, op);
+      return op;
+    });
+  }
+
+  remove(entity: EntityName, id: string): Promise<Operation> {
+    return this.serialize(async () => {
+      const existing = await this.store.getRecord(entity, id);
+      if (!existing || existing.deleted) throw new Error(`El registro ${entity}:${id} no existe.`);
+      const op = this.op(entity, id, 'delete', {});
+      // The copy kept in "recuperados" goes in the same transaction as the deletion (D-019).
+      const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+      const kept = recovered.filter((entry) => recordKey(entry.entity, entry.id) !== recordKey(entity, id));
+      const meta: Record<string, string> = kept.length !== recovered.length ? { [META.recovered]: JSON.stringify(kept) } : {};
+      await this.store.saveLocalMutation({ ...existing, deleted: true, fields: {} }, op, meta);
+      return op;
+    });
+  }
+
+  /** Payments are append-only; a correction is a new entry with `reverses` set to the original id. */
+  appendPayment(id: string, fields: Fields): Promise<Operation> {
+    return this.serialize(async () => {
+      if (await this.store.getRecord('payment', id)) throw new Error(`El pago ${id} ya existe.`);
+      const op = this.op('payment', id, 'append', fields);
+      await this.store.saveLocalMutation(this.localRecord('payment', id, fields), op);
+      return op;
+    });
+  }
+
+  /** The server keeps the older client record, aliases the other one and tombstones it. */
+  acceptMerge(clientId: string, otherClientId: string): Promise<Operation> {
+    return this.serialize(async () => {
+      const existing = await this.store.getRecord('client', clientId);
+      if (!existing || existing.deleted) throw new Error(`El cliente ${clientId} no existe.`);
+      const op = this.op('client', clientId, 'accept_merge', { otherClientId });
+      await this.store.saveLocalMutation(existing, op);
+      return op;
+    });
+  }
+
+  sync(): Promise<SyncReport> {
+    return this.serialize(() => this.syncInternal(false));
+  }
+
+  /**
+   * The user dismisses an op the server rejected as invalid. The local view already took the server
+   * state when the rejection arrived, and later pulls keep it current, so it is never restored from
+   * the rejection (an older copy; review N2). A record the server does not have becomes a local
+   * tombstone. When later ops of the record are still pending, their acknowledgements decide.
+   */
+  discardFailed(opId: string): Promise<void> {
+    return this.serialize(async () => {
+      const failed = (await this.store.listFailed()).find((entry) => entry.op.opId === opId);
+      if (!failed) return;
+      const { entity, entityId } = failed.op;
+      const key = recordKey(entity, entityId);
+      const laterPending = (await this.store.listPending()).some((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
+      const local = await this.store.getRecord(entity, entityId);
+      const missingOnServer = !failed.record && local !== null && (local.seq === 0 || failed.reason === 'unknown_record');
+      const replacement = !laterPending && missingOnServer ? tombstone(entity, entityId) : null;
+      await this.store.discardFailed(opId, replacement);
+    });
+  }
+
+  private async syncInternal(afterEpochChange: boolean): Promise<SyncReport> {
+    const report: SyncReport = {
+      state: 'synced',
+      pushed: 0,
+      conflicts: 0,
+      gone: 0,
+      failed: 0,
+      pulled: 0,
+      pending: 0,
+      epochChanged: afterEpochChange,
+    };
+    if ((await this.store.getMeta(META.syncState)) === 'revoked') return this.finish(report, 'revoked');
+    const epoch = (await this.store.getMeta(META.epoch)) ?? '';
+
+    // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
+    for (;;) {
+      const pending = await this.store.listPending();
+      const held = new Set((await this.store.listFailed()).map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+      const batch = pending.filter((entry) => !held.has(recordKey(entry.op.entity, entry.op.entityId))).slice(0, PUSH_BATCH_LIMIT);
+      if (batch.length === 0) break;
+      let response: TransportResponse<PushResponse>;
+      try {
+        response = await this.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
+      } catch (error) {
+        if (error instanceof NetworkError) return this.finish(report, 'offline');
+        throw error;
+      }
+      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
+      const body = response.body as PushResponse;
+      // The server answers a prefix when its per-request D1 budget runs out; the rest stays pending
+      // and goes in the next push of this same loop.
+      if (body.results.length === 0 || body.results.length > batch.length) return this.finish(report, 'backoff');
+      await this.applyPushResults(batch.slice(0, body.results.length), body.results, pending, report);
+    }
+
+    let cursor = Number((await this.store.getMeta(META.cursor)) ?? '0');
+    for (;;) {
+      let response: TransportResponse<PullResponse>;
+      try {
+        response = await this.transport.pull(cursor, epoch);
+      } catch (error) {
+        if (error instanceof NetworkError) return this.finish(report, 'offline');
+        throw error;
+      }
+      if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
+      const body = response.body as PullResponse;
+      // A record with pending local ops is not overwritten; its ack will carry the server state.
+      const pendingKeys = new Set((await this.store.listPending()).map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+      const records = body.records.filter((record) => !pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
+      const serverHigh = Math.max(Number((await this.store.getMeta(META.folioServerHigh)) ?? '0'), body.folioHighWater);
+      const meta: Record<string, string | null> = {
+        [META.cursor]: String(body.nextCursor),
+        [META.folioServerHigh]: String(serverHigh),
+      };
+      // A deletion also removes the copy kept in "recuperados" (D-019), in the same transaction.
+      const deleted = tombstoneKeys(records);
+      if (deleted.size > 0) {
+        const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+        const kept = recovered.filter((entry) => !deleted.has(recordKey(entry.entity, entry.id)));
+        if (kept.length !== recovered.length) meta[META.recovered] = JSON.stringify(kept);
+      }
+      await this.store.applyPullPage(records, meta);
+      report.pulled += records.length;
+      cursor = body.nextCursor;
+      if (!body.hasMore) break;
+    }
+    return this.finish(report, 'synced');
+  }
+
+  private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<void> {
+    const resolved = new Set(results.map((result) => result.opId));
+    const stillPending = new Set(
+      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).map((entry) => recordKey(entry.op.entity, entry.op.entityId)),
+    );
+    const removeOpIds: string[] = [];
+    const conflicts: Conflict[] = [];
+    const failed: FailedOp[] = [];
+    const latest = new Map<string, LocalRecord>();
+
+    results.forEach((result, index) => {
+      const entry = batch[index];
+      if (!entry || result.opId !== entry.op.opId) throw new Error('El servidor devolvió resultados fuera de orden.');
+      if (result.status === 'invalid') {
+        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: result.reason ?? 'invalid', record: result.record });
+        report.failed += 1;
+      } else {
+        removeOpIds.push(entry.op.opId);
+        if (result.status === 'conflict' && result.record) {
+          conflicts.push({ opId: entry.op.opId, op: entry.op, current: result.record });
+          report.conflicts += 1;
+        } else if (result.status === 'gone') {
+          report.gone += 1;
+        } else {
+          report.pushed += 1;
+        }
+      }
+      if (result.record) latest.set(recordKey(result.record.entity, result.record.id), fromRemote(result.record));
+      // A create the server never stored (the quote already has an order, the parent was deleted)
+      // leaves a local tombstone instead of an orphan record that would never synchronize.
+      const neverStored = (result.status === 'conflict' || result.status === 'gone') && result.record?.id !== entry.op.entityId;
+      if (neverStored && (entry.op.kind === 'create' || entry.op.kind === 'append' || !result.record)) {
+        latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+    });
+
+    const records: LocalRecord[] = [];
+    for (const [key, server] of latest) {
+      if (!stillPending.has(key) || server.deleted) {
+        records.push(server);
+        continue;
+      }
+      // Later local ops are still pending: keep the local view, record the confirmed server position.
+      const local = await this.store.getRecord(server.entity, server.id);
+      records.push(
+        local
+          ? { ...local, revision: server.revision, lastOpId: server.lastOpId, updatedBy: server.updatedBy, seq: server.seq }
+          : server,
+      );
+    }
+    await this.store.applyPushResults({ removeOpIds, records, conflicts, failed });
+  }
+
+  private async handleRequestError(body: ErrorBody, report: SyncReport, afterEpochChange: boolean): Promise<SyncReport> {
+    switch (body?.error) {
+      case 'device_expired':
+      case 'unauthenticated':
+        // Only the password is asked again; the outbox stays intact.
+        await this.store.setMeta({ [META.syncState]: 'needs_password' });
+        return this.finish(report, 'needs_password');
+      case 'device_revoked':
+        await this.store.wipe();
+        await this.store.setMeta({ [META.syncState]: 'revoked' });
+        return this.finish(report, 'revoked');
+      case 'epoch_changed':
+        if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
+        await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
+        return this.syncInternal(true);
+      case 'protocol_unsupported':
+        return this.finish(report, 'update_required');
+      default:
+        return this.finish(report, 'backoff');
+    }
+  }
+
+  /**
+   * The server was restored. Every record it confirmed after the restore point is gone from it, so it
+   * is saved locally as "recuperados" for manual re-entry, together with its pending edits, and those
+   * ops leave the outbox: the server would answer unknown_record (adversarial review A8). Records never
+   * confirmed are pushed again, the rest comes back with a pull from cursor 0.
+   */
+  private async changeEpoch(epoch: string, restoredAtSeq: number): Promise<void> {
+    const records = await this.store.listRecords();
+    const pending = await this.store.listPending();
+    const pendingKeys = new Set(pending.map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+    const lost = records.filter((record) => record.seq > restoredAtSeq);
+    const lostKeys = new Set(lost.map((record) => recordKey(record.entity, record.id)));
+    // Pending, failed and conflicting ops of a lost record would all point at a record the server no
+    // longer has (review N3), so they leave together with it.
+    const ofLost = (op: Operation) => lostKeys.has(recordKey(op.entity, op.entityId));
+    const dropOpIds = [
+      ...pending.filter((entry) => ofLost(entry.op)).map((entry) => entry.op.opId),
+      ...(await this.store.listFailed()).filter((entry) => ofLost(entry.op)).map((entry) => entry.op.opId),
+      ...(await this.store.listConflicts()).filter((conflict) => ofLost(conflict.op)).map((conflict) => conflict.opId),
+    ];
+    const previous = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+    const recovered = [
+      ...previous,
+      ...lost.map((record) => ({ entity: record.entity, id: record.id, deleted: record.deleted, fields: record.fields })),
+    ];
+    const keep = records.filter(
+      (record) => record.seq === 0 || (record.seq <= restoredAtSeq && pendingKeys.has(recordKey(record.entity, record.id))),
+    );
+    await this.store.replaceRecords(
+      keep,
+      {
+        [META.epoch]: epoch,
+        [META.cursor]: '0',
+        [META.recovered]: JSON.stringify(recovered),
+      },
+      dropOpIds,
+    );
+  }
+
+  private async finish(report: SyncReport, state: SyncState): Promise<SyncReport> {
+    report.state = state;
+    report.pending = (await this.store.listPending()).length;
+    return report;
+  }
+
+  private async lastPendingOpId(entity: EntityName, id: string): Promise<string | null> {
+    const key = recordKey(entity, id);
+    const pending = (await this.store.listPending()).filter((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
+    return pending.at(-1)?.op.opId ?? null;
+  }
+
+  private localRecord(entity: EntityName, id: string, fields: Fields): LocalRecord {
+    return { entity, id, revision: 0, lastOpId: null, updatedBy: this.identity.deviceCode, seq: 0, deleted: false, fields: { ...fields } };
+  }
+
+  private op(
+    entity: EntityName,
+    entityId: string,
+    kind: OperationKind,
+    fields: Fields,
+    chain: { baseRevision?: number; prevOpId?: string | null } = {},
+  ): Operation {
+    return {
+      opId: this.newId(),
+      deviceId: this.identity.deviceId,
+      entity,
+      entityId,
+      kind,
+      fields: { ...fields },
+      protocolVersion: PROTOCOL_VERSION,
+      ...chain,
+    };
+  }
+
+  private serialize<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.serialWork.then(work, work);
+    this.serialWork = next.catch(() => undefined);
+    return next;
+  }
+}

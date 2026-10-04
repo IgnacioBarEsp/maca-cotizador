@@ -1,0 +1,26 @@
+// Spike del ADR #88. Los identificadores de recursos reales viven solo en la copia local que se usa
+// para desplegar (wrangler.deploy.jsonc, ignorada por Git); aquí solo hay valores de desarrollo local.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maca-spike-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "send_metrics": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maca-spike-sync",
+      "database_id": "local-only",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "local-only"
+    }
+  ],
+  "vars": {
+    "FIREBASE_PROJECT_ID": "maca-spike-ficticio"
+  }
+}

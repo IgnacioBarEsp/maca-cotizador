@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "flow": "debt-exception-agents-findability",
+  "date": "2026-10-03",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [
+    {
+      "id": "debt-bf0200baa373",
+      "reason": "La corrección no está en este repositorio: AGENTS.md y cada documento que enlaza pertenecen al constructor, así que el enlace al índice de residencia solo se puede agregar en su plantilla. El README raíz sí llega a los documentos críticos en uno o dos saltos.",
+      "owner": "Ignacio",
+      "approvedBy": "Ignacio (aprobación del 3 de octubre de 2026 en https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683)",
+      "expiresOn": "2027-01-01",
+      "recovery": "Proponer al constructor una navegación del proyecto en AGENTS.md, por ejemplo un enlace configurable al índice del proyecto. Al actualizar el constructor, verificar los dos saltos desde AGENTS.md y resolver el item. Si vence sin corrección, renovar la excepción con una aprobación nueva o abrir el saneamiento."
+    }
+  ],
+  "resolves": [],
+  "notes": "Excepción aprobada por Ignacio el 3 de octubre de 2026 por 90 días. Este flujo no crea deuda nueva ni modifica código; solo registra la excepción para que el plan product-roadmap deje de estar pausado (presupuesto 4/5)."
+}

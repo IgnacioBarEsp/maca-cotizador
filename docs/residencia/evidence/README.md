@@ -14,5 +14,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-006 — validación física del spike Expo universal](E-006-physical-expo-platform-validation.md) — flujo aprobado en Expo Go Android/iPhone y Chrome/Safari móviles; el build exacto de Expo Go/Chrome no fue registrado y queda como deuda menor de reproducibilidad.
 - [E-007 — proceso real de MACA incorporado como evidencia y decisiones](E-007-maca-process-reconciliation.md) — hallazgos sanitizados del material de septiembre de 2026, decisiones D-012 a D-026, protección de fuentes privadas y entregables UX.
 - [E-008 — sanitización de la receta del README histórico](E-008-historical-recipe-sanitization.md) — sustitución de un ejemplo con la receta real de un modelo por una descripción genérica, con verificación por barrido privado (D-031).
+- [E-009 — micro-spikes de la arquitectura de producción](E-009-production-architecture-spikes.md) — evidencia del ADR #88: servidor y simulador de convergencia, despliegue remoto, web sin conexión y build de Android con SQLCipher, con sus hallazgos y los gates que no se ejecutaron.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

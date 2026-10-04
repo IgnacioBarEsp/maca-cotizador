@@ -79,14 +79,15 @@ Los requisitos describen el resultado observable y no seleccionan una tecnologí
 
 - Mayra y Stephanie deben tener identidad separada, con el mismo nivel de capacidades en esta primera versión. Cada registro guarda quién lo capturó (D-014).
 - Las acciones esenciales deben conservar la misma experiencia sin conexión. En web, el trabajo sin conexión es acotado: hay un aviso permanente mientras existan cambios pendientes (D-021).
-- Las modificaciones pendientes deben sincronizarse al reconectar, incluidas la fusión de clientes y los borrados. El diseño deberá establecer qué ocurre ante dos cambios sobre el mismo dato y cómo la usuaria lo ve o confirma.
+- Las modificaciones pendientes deben sincronizarse al reconectar, incluidas la fusión de clientes y los borrados. El ADR-001 propone qué ocurre ante dos cambios sobre el mismo dato y cómo la usuaria lo ve (protocolo v1, D-035).
+- Con conexión y la app abierta, un cambio debe verse en el otro dispositivo en unos 12 segundos como máximo (D-035).
 - Los datos viajan cifrados y se guardan cifrados en el dispositivo. La app se abre con PIN o biometría, las sesiones caducan y cualquiera de las dos cuentas puede revocar un dispositivo. El dispositivo revocado borra sus datos locales al reconectar (D-020).
 - Se anonimizan, conservando folio, fechas, montos, receta y origen:
   - los datos personales de clientes sin compras en el plazo que MACA confirme;
   - los de destinatarios y de quien recibe el pedido (nombre y parentesco), después de la entrega.
 
   La propuesta de D-029 es de 24 meses para clientes y de 30 días después de la entrega para destinatarios y quien recibe, como ajustes editables. Un borrado a petición es inmediato y ninguna fusión lo revive (D-019).
-- No se cargan datos reales hasta que MACA confirme los plazos de retención en la capacitación (D-019, D-029).
+- No se cargan datos personales reales hasta que MACA confirme los plazos de retención en la sesión del prototipo (D-019, D-029, D-039). El catálogo y las recetas reales se cargan solo en las cuentas de MACA y después del ensayo de restauración.
 
 ## Criterios de calidad a decidir y probar
 

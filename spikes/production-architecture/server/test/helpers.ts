@@ -1,0 +1,137 @@
+import { SELF, env } from 'cloudflare:test';
+import { SignJWT, generateKeyPair, importJWK, type JWK } from 'jose';
+import { MemoryRecordStore, NetworkError, SyncEngine, type Transport, type TransportResponse } from '../../protocol/src/index';
+import type { LinkResponse, PullResponse, PushRequest, PushResponse } from '../../protocol/src/types';
+
+export const BASE_URL = 'https://spike.test';
+
+export interface TokenOptions {
+  sub: string;
+  audience?: string;
+  issuer?: string;
+  authTimeOffsetSeconds?: number;
+  expiresInSeconds?: number;
+  foreignKey?: boolean;
+}
+
+/** Signs a Firebase-shaped ID token with the test key (or with an unknown key for negative cases). */
+export async function signToken(options: TokenOptions): Promise<string> {
+  const projectId = env.FIREBASE_PROJECT_ID;
+  const now = Math.floor(Date.now() / 1000);
+  const key = options.foreignKey
+    ? (await generateKeyPair('RS256')).privateKey
+    : await importJWK(JSON.parse(env.TEST_SIGNING_JWK) as JWK, 'RS256');
+  return new SignJWT({ auth_time: now + (options.authTimeOffsetSeconds ?? 0), firebase: { sign_in_provider: 'password' } })
+    .setProtectedHeader({ alg: 'RS256', kid: 'spike-test-key' })
+    .setSubject(options.sub)
+    .setIssuer(options.issuer ?? `https://securetoken.google.com/${projectId}`)
+    .setAudience(options.audience ?? projectId)
+    .setIssuedAt(now)
+    .setExpirationTime(now + (options.expiresInSeconds ?? 3600))
+    .sign(key);
+}
+
+export async function allow(uid: string): Promise<void> {
+  await env.DB.prepare('INSERT OR IGNORE INTO allowlist (uid) VALUES (?)').bind(uid).run();
+}
+
+export async function callLink(body: unknown): Promise<Response> {
+  return SELF.fetch(`${BASE_URL}/api/v1/link`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function linkDevice(uid = `uid-${crypto.randomUUID()}`): Promise<LinkResponse & { uid: string }> {
+  await allow(uid);
+  const response = await callLink({ idToken: await signToken({ sub: uid }) });
+  if (response.status !== 200) throw new Error(`link falló con ${response.status}: ${await response.text()}`);
+  return { ...((await response.json()) as LinkResponse), uid };
+}
+
+export interface FaultPlan {
+  /** Probability that a request never reaches the server. */
+  beforeSend: number;
+  /** Probability that the server applies the request but the response is lost. */
+  afterResponse: number;
+}
+
+export type Random = () => number;
+
+/** Deterministic PRNG so a failing simulator run can be replayed from its seed. */
+export function mulberry32(seed: number): Random {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class WorkerTransport implements Transport {
+  faults: FaultPlan = { beforeSend: 0, afterResponse: 0 };
+  /** Optional hook to tamper with outgoing push requests (negative cases). */
+  tamper?: (request: PushRequest) => PushRequest;
+  /** Optional buggy-client behaviour: sends a second request after the real one and ignores its answer. */
+  echo?: (request: PushRequest) => PushRequest | null;
+  /** Optional observer of every response (diagnostic headers in the budget checks). */
+  observe?: (path: string, response: Response) => void;
+
+  constructor(
+    public credential: string,
+    private readonly random: Random = Math.random,
+  ) {}
+
+  async push(request: PushRequest): Promise<TransportResponse<PushResponse>> {
+    const body = this.tamper ? this.tamper(request) : request;
+    const response = await this.call<PushResponse>('/api/v1/push', { method: 'POST', body: JSON.stringify(body) });
+    const echoed = this.echo?.(request);
+    if (echoed) await this.call('/api/v1/push', { method: 'POST', body: JSON.stringify(echoed) }).catch(() => undefined);
+    return response;
+  }
+
+  pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>> {
+    return this.call(`/api/v1/pull?cursor=${cursor}&epoch=${encodeURIComponent(epoch)}`, { method: 'GET' });
+  }
+
+  private async call<T>(path: string, init: RequestInit): Promise<TransportResponse<T>> {
+    if (this.random() < this.faults.beforeSend) throw new NetworkError();
+    const response = await SELF.fetch(`${BASE_URL}${path}`, {
+      ...init,
+      headers: { authorization: `Device ${this.credential}`, 'content-type': 'application/json', 'x-protocol-version': '1' },
+    });
+    this.observe?.(path, response);
+    const body = (await response.json()) as T;
+    if (this.random() < this.faults.afterResponse) throw new NetworkError();
+    return { status: response.status, body };
+  }
+}
+
+export interface TestClient {
+  link: LinkResponse & { uid: string };
+  store: MemoryRecordStore;
+  transport: WorkerTransport;
+  engine: SyncEngine;
+}
+
+export async function newClient(uid?: string, random?: Random): Promise<TestClient> {
+  const link = await linkDevice(uid);
+  const store = new MemoryRecordStore();
+  await store.setMeta({ epoch: link.epoch, folioServerHigh: String(link.folioHighWater) });
+  const transport = new WorkerTransport(link.credential, random);
+  const engine = new SyncEngine(store, transport, { deviceId: link.deviceId, deviceCode: link.deviceCode }, () => crypto.randomUUID());
+  return { link, store, transport, engine };
+}
+
+export function deviceOf(client: TestClient): { id: string; code: string; uid: string } {
+  return { id: client.link.deviceId, code: client.link.deviceCode, uid: client.link.uid };
+}
+
+export async function serverRecord(entity: string, id: string) {
+  return env.DB.prepare('SELECT revision, last_op_id, deleted_at, fields FROM records WHERE entity = ? AND id = ?')
+    .bind(entity, id)
+    .first<{ revision: number; last_op_id: string | null; deleted_at: string | null; fields: string }>();
+}

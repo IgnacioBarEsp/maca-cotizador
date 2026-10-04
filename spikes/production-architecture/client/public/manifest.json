@@ -1,0 +1,17 @@
+{
+  "name": "MACA spike",
+  "short_name": "MACA spike",
+  "description": "Spike del ADR #88 con datos ficticios.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7a3b5e",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

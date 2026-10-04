@@ -112,7 +112,7 @@
       "sourceHash": "1d4bcf57abac7c1093fa025d8493bf53ef86b98b4cdeaf5a38fce0023003f4de"
     },
     ".gitignore": {
-      "hash": "3f19565c5f847b81d964ec57712cea36134713bac0f561652d9457ab93e1deaf",
+      "hash": "42fdfd10b42566cb89a71b05fa63bbd77d9ec13b4f87c0bd90df810efccd8467",
       "id": "gitignore",
       "owner": "project",
       "seeded": true,
@@ -241,7 +241,7 @@
       "sourceHash": "9ac4c69193077e55b10cbc8a36523fb21dab1cd03a71fc2f0c08c28d345f49de"
     },
     ".project-os/debt/registry.json": {
-      "hash": "0a6c97e1aa90f13b34d73cbaaf64dab925f42fd3d3a36d8c6c6abdda0cdb898e",
+      "hash": "f2131351afa914c0d67f3555717856db2aa749ca409a89eabb0277d9823007c1",
       "id": "debt-registry",
       "owner": "project",
       "seeded": true,
@@ -521,7 +521,7 @@
       "sourceHash": "7e98bd215b72821f1e7bebe309fa1efa2b84ad23971adc66449e95934b0b00dc"
     },
     "openspec/config.yaml": {
-      "hash": "8d61b2b0455258aab84e83bca59a73aec7dd359c2ab7803ce264611ea8ff9a26",
+      "hash": "eb602c3a7cc97bf5e29a2d066a3c878e3c793d3939c79b6a0a45b7e9d0e06e80",
       "id": "openspec-config",
       "owner": "project",
       "seeded": true,
@@ -545,7 +545,7 @@
       "sourceHash": "f0db0f601e7f74f41c9c2463e5720cc2203bf25f56c0718fa43573e9b773751d"
     },
     "README.md": {
-      "hash": "e141835255e3c2467bf90aa1321b3e386d95770d424b0d9c89a68042b0300963",
+      "hash": "179abf919ce936408c1f41309f2f3fb53d791b393380748dd872b61b702b4874",
       "id": "readme",
       "owner": "project",
       "seeded": true,
@@ -553,7 +553,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-09-29T04-35-53-391Z-f41aa423",
+  "lastTransaction": "tx-2026-10-04T03-59-24-676Z-ec82ff0e",
   "packageHash": "84deafac8beb738e26306ffec9578549a73f3ca60bd5f9fba91565b442185b4d",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

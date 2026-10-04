@@ -1,0 +1,29 @@
+# EAS Build (spike del ADR #88): sube solo el cliente y el protocolo compartido del spike.
+# Nunca la documentación de la residencia, las fuentes privadas ni la configuración del repositorio.
+# Se verifica con `eas build:inspect` antes de cada primer build (tarea 7.1). Las reglas de carpetas van sin "/" final:
+# EAS evalúa las carpetas sin la barra y, con ella, la reinclusión no aplica y el paquete queda vacío.
+/*
+!/spikes
+/spikes/*
+!/spikes/production-architecture
+/spikes/production-architecture/*
+!/spikes/production-architecture/client
+!/spikes/production-architecture/protocol
+
+**/node_modules
+**/dist
+**/.expo
+**/android
+**/ios
+**/.wrangler
+**/.dev.vars
+**/.dev.vars.*
+**/.env*
+**/*.keystore
+**/*.jks
+**/*.p8
+**/*.p12
+**/*.mobileprovision
+**/credentials.json
+**/google-services.json
+**/GoogleService-Info.plist

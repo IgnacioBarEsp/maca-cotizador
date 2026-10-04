@@ -1,6 +1,6 @@
 # Auditoría vigente de alcance y titulación
 
-Actualizada: **29 de septiembre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
+Actualizada: **1 de octubre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
 
 ## Dictamen de alcance
 
@@ -58,9 +58,10 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 |---|---|
 | Fijar un precio incorrecto | El comportamiento está decidido (D-012). Los valores salen de su propia hoja como supuestos editables (D-027), y el motor debe reproducir al centavo cinco casos de validación (D-030). |
 | Confundir decisión, spike o prototipo con producto | La evidencia distingue decisión, simulación, plataforma e implementación. |
-| Declarar soporte móvil sin trazabilidad | #85 conserva el resultado por superficie. Los builds exactos no se capturaron y son una deuda menor explícita. |
+| Declarar soporte móvil sin trazabilidad | #85 conserva el resultado por superficie. Los builds exactos no se capturaron y son una deuda menor explícita. E-009 registra por superficie lo probado en el spike del ADR y lo que no se ejecutó, como el iPhone y los 16 KB, sin contarlo como aprobado. |
 | Calendario | Riesgo aceptado por Ignacio: se mantienen todas las promesas sin revisión formal (D-024). La perspectiva contraria queda registrada. |
-| Datos personales sin aviso de privacidad | Controles D-019 y D-020, recomendación escrita a MACA y ningún dato real hasta que confirme los plazos propuestos (D-029). |
+| Datos personales sin aviso de privacidad | Controles D-019 y D-020, recomendación escrita a MACA y ningún dato personal real hasta que confirme los plazos propuestos en la sesión del prototipo (D-029, D-039). |
+| Que una cuota gratuita o un proveedor cambie | Arquitectura de USD 0 sin tarjeta, con consumo medido contra los límites ([ADR-001](../08-architecture-decision.md)). Cualquier pago sigue la [ruta de escalamiento](../09-scaling-path.md), con disparador medible y aprobación escrita de MACA (D-037). |
 | Perder material para el reporte | Evidencia Markdown por cambio y revisión previa al archivo. |
 | Alcance contradictorio | Registro único de promesas, decisiones numeradas y revisión de estas seis guías. |
 | Exponer datos de MACA | Fuentes originales en carpetas privadas ignoradas y verificadas por el validador; solo resúmenes sanitizados. Si un archivo histórico contiene un valor privado, se sanitiza con nota sin reescribir el historial de Git (D-031). |
@@ -69,6 +70,7 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 
 - [Promesas del producto](../01-promise-registry.md)
 - [Decisiones vigentes](../03-decisions.md)
+- [ADR-001](../08-architecture-decision.md)
 - [Backlog y horas](../05-backlog-and-hours.md)
 - [Sistema de evidencia](../06-report-evidence-system.md)
 - [Historia verificable](../04-history.md)

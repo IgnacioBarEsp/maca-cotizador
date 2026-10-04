@@ -10,3 +10,21 @@ docs/Residencia documentos tal cual/
 .env.*
 !.env.example
 *.log
+
+# Spikes del ADR #88: secretos locales, identificadores de recursos y salidas generadas.
+.dev.vars
+.dev.vars.*
+.wrangler/
+wrangler.deploy.jsonc
+.expo/
+spikes/production-architecture/client/dist/
+spikes/production-architecture/client/android/
+spikes/production-architecture/client/ios/
+credentials.json
+google-services.json
+GoogleService-Info.plist
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision

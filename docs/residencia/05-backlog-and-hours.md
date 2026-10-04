@@ -68,6 +68,11 @@ El detalle y los motivos están en `backlog-restructure.md`, dentro del change `
 
 1. **Change #90 integrado** el 30 de septiembre de 2026 (PR #99). Se cerraron #22, #29 y #30. Después se sanitizó el README histórico (#100, D-031).
 2. **Preguntas mínimas a MACA (D-027):** no se envía el Google Form ni se pide acceso al Sheet. #25, #26 y #27 quedan resueltos con evidencia o por diseño, y #24 y #46 dejan de estar bloqueados. Los cinco casos de validación salen del video, del libro exportado y de las fichas, y la pestaña copia queda como caso de diagnóstico (D-030).
-3. **ADR #88 (change 2):** con los insumos nuevos de [discovery](07-technical-discovery.md).
+3. **ADR #88 (change 2), aprobado el 3 de octubre de 2026:**
+   - spikes de backend, web y Android hechos ([E-009](evidence/E-009-production-architecture-spikes.md));
+   - [ADR-001](08-architecture-decision.md) y [ruta de escalamiento](09-scaling-path.md) vigentes;
+   - se cierra por PR.
+
+   Antes del primer change de producto se hace la migración de perfiles de evidencia (D-038).
 4. **Change 3:** modelo de datos, criterios de aceptación, prototipo y congelamiento del alcance (#32, #34 a #37). La prueba del prototipo (#35) incluye la revisión de lo precargado y la línea base (#23).
-5. **Módulos en orden:** catálogo y recetas, cotizador, nota y comprobante, pedidos, calidad y despliegue, documentación y entrega. En la capacitación (#70), MACA confirma los plazos de retención (D-029).
+5. **Módulos en orden:** catálogo y recetas, cotizador, nota y comprobante, pedidos, calidad y despliegue, documentación y entrega. MACA confirma los plazos de retención en la sesión del prototipo (#35, D-039), y en la capacitación (#70) se decide quién renueva cada año la instalación de iPhone.

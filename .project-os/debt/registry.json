@@ -55,13 +55,55 @@
         {
           "flow": "validate-expo-physical-platforms",
           "date": "2026-08-30"
+        },
+        {
+          "flow": "select-universal-production-architecture",
+          "date": "2026-10-03"
         }
       ],
       "issue": null,
       "status": "open",
       "exception": null,
       "createdAt": "2026-08-30",
-      "updatedAt": "2026-08-30",
+      "updatedAt": "2026-10-03",
+      "resolution": null
+    },
+    {
+      "id": "debt-bf0200baa373",
+      "title": "Enlazar el índice de residencia desde el espejo AGENTS.md",
+      "description": "Enlazar el índice de residencia desde el espejo AGENTS.md",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": true,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "AGENTS.md",
+      "consequence": "Los documentos críticos de residencia (ADR-001, ruta de escalamiento, E-009 y las guías) están a uno o dos saltos del README raíz, pero no de AGENTS.md: el espejo generado solo enlaza la documentación de ingeniería. Un agente que entra por AGENTS.md no los encuentra en dos saltos, como pide el perfil documentation. Los changes anteriores midieron solo desde el README raíz.",
+      "remediation": "En un change de gobierno, agregar a la fuente canónica .project-os/instructions.md un enlace a docs/residencia/README.md, regenerar los espejos con project-os sync y verificar los dos saltos desde AGENTS.md y desde el README raíz.",
+      "evidence": [
+        {
+          "type": "command-output",
+          "ref": "Comprobador de enlaces de solo lectura (3 de octubre de 2026): README.md llega a ADR-001 y E-009 en 1 salto y a 09-scaling-path en 2; AGENTS.md no llega a ninguno en 2 saltos.",
+          "date": "2026-10-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "select-universal-production-architecture",
+          "date": "2026-10-03"
+        }
+      ],
+      "issue": null,
+      "status": "accepted-exception",
+      "exception": {
+        "reason": "La corrección no está en este repositorio: AGENTS.md y cada documento que enlaza pertenecen al constructor, así que el enlace al índice de residencia solo se puede agregar en su plantilla. El README raíz sí llega a los documentos críticos en uno o dos saltos.",
+        "owner": "Ignacio",
+        "approvedBy": "Ignacio (aprobación del 3 de octubre de 2026 en https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683)",
+        "expiresOn": "2027-01-01",
+        "recovery": "Proponer al constructor una navegación del proyecto en AGENTS.md, por ejemplo un enlace configurable al índice del proyecto. Al actualizar el constructor, verificar los dos saltos desde AGENTS.md y resolver el item. Si vence sin corrección, renovar la excepción con una aprobación nueva o abrir el saneamiento."
+      },
+      "createdAt": "2026-10-03",
+      "updatedAt": "2026-10-04",
       "resolution": null
     }
   ],

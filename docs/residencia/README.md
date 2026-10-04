@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **29 de septiembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **1 de octubre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -23,6 +23,9 @@ Actualizado: **29 de septiembre de 2026**. Alcance oficial: 14 de julio a 18 de 
     - [Mapas de empatía](ux/02-mapas-de-empatia.md).
     - [Journeys](ux/03-journeys.md).
     - [Historias de usuario](ux/04-historias-de-usuario.md).
+14. [ADR-001 — arquitectura universal de producción](08-architecture-decision.md): decisión aprobada el 3 de octubre de 2026 sobre plataforma, datos locales, servidor, identidad, sincronización, respaldos y costos, con sus gates pendientes.
+15. [Ruta de escalamiento](09-scaling-path.md): cuándo y cómo pagar, con disparadores medibles y aprobación de MACA.
+16. [E-009 — micro-spikes de la arquitectura](evidence/E-009-production-architecture-spikes.md): pruebas locales, remotas y en dispositivos que respaldan el ADR.
 
 ## Guías para Ignacio
 
@@ -49,4 +52,4 @@ Las recetas, costos, fotografías, contactos, audios y archivos originales perma
 
 ## Cómo se trabaja
 
-Cada cambio relevante sigue el flujo SDD del repositorio: issue → preparación → propuesta OpenSpec → implementación → pruebas y revisión adversarial → revisión de las seis guías → archivo/sincronización → PR/CI → cierre. Las decisiones de arquitectura, incluyendo la tecnología final, solo se tomarán durante discovery y quedarán registradas.
+Cada cambio relevante sigue el flujo SDD del repositorio: issue → preparación → propuesta OpenSpec → implementación → pruebas y revisión adversarial → revisión de las seis guías → archivo/sincronización → PR/CI → cierre. La arquitectura de producción está en el [ADR-001](08-architecture-decision.md), aprobado por Ignacio el 3 de octubre de 2026 (#88).
