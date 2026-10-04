@@ -2,7 +2,7 @@ Originating issue: [#103](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 Dependencias: [#88](https://github.com/IgnacioBarEsp/maca-cotizador/issues/88), cerrada por el PR #102. Este change desbloquea [#32](https://github.com/IgnacioBarEsp/maca-cotizador/issues/32), y la activación global diferida queda en [#104](https://github.com/IgnacioBarEsp/maca-cotizador/issues/104).
 
-Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../docs/residencia/05-backlog-and-hours.md) y [ADR-001](../../../docs/residencia/08-architecture-decision.md), sección 8).
+Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../../docs/residencia/05-backlog-and-hours.md) y [ADR-001](../../../../docs/residencia/08-architecture-decision.md), sección 8).
 
 ## Why
 

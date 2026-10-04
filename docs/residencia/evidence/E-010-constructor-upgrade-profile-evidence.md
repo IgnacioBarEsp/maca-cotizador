@@ -1,6 +1,6 @@
 # E-010 — Constructor 1.0.0 y evidencia de perfiles por change
 
-- **Estado:** change en curso; esta nota se completa antes del archivo.
+- **Estado:** archivado en `openspec/changes/archive/2026-10-04-upgrade-constructor-profile-evidence/`, con el gate de archivo en 20 PASS y 0 FAIL. Falta integrarlo por PR, y las ampliaciones de D-042 del 4 de octubre esperan la revisión de Ignacio en ese PR.
 - **Fecha:** 3 y 4 de octubre de 2026.
 - **Issue / Project:** [#103](https://github.com/IgnacioBarEsp/maca-cotizador/issues/103) / [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
   - #103 se retituló el 4 de octubre según su alcance real, y su cuerpo tiene una adenda con las ampliaciones del alcance.

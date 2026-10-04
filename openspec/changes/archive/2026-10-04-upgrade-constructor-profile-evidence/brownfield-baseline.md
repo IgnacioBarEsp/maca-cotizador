@@ -5,7 +5,7 @@
 - `package.json` fija `create-project-engineering-os` 0.2.0, con `engines` en `^20.20.0 || >=22.22.0`. El entorno local usa Node 24.18.0 y npm 11.16.0.
 - `.project-os/profiles.json` y `.project-constructor/config.json` tienen activos solo `documentation` y `harness-tooling`; la etapa es `environment-bootstrap`.
 - El readiness de 0.2.0 exige exactamente esos dos perfiles. `.project-os/readiness-policy.json` ya trae en su catálogo las validaciones de todos los perfiles, y exige las evidencias `issue-link` y `adversarial-review`.
-- [ADR-001](../../../docs/residencia/08-architecture-decision.md), sección 8, y [D-038](../../../docs/residencia/03-decisions.md) dicen que los perfiles técnicos se activan en una migración explícita antes del primer change de producto, y que hasta entonces no se propone ninguno.
+- [ADR-001](../../../../docs/residencia/08-architecture-decision.md), sección 8, y [D-038](../../../../docs/residencia/03-decisions.md) dicen que los perfiles técnicos se activan en una migración explícita antes del primer change de producto, y que hasta entonces no se propone ninguno.
 - El workflow advisory del constructor corre Node 20.20.0 y 22.22.0 en Ubuntu, Windows y macOS. El de los spikes usa Node 22.22.0.
 - El recibo `.project-constructor/evidence/ci-local.json` corresponde al workflow actual, con el veredicto de una ejecución del 1 de septiembre de 2026.
 - 6 de las 7 specs vigentes tienen el Purpose que siembra el archive. Con 0.2.0 no hay gate que lo detecte.

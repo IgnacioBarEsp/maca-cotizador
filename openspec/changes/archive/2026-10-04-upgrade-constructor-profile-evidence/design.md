@@ -16,7 +16,7 @@
   - su `manualEvidence`.
 
   Cada validación debe quedar `passed` con evidencia, o no aplicable con una condición que el propio perfil permita. Faltar, quedar pendiente u omitirse es FAIL. Cada perfil técnico tiene una sola condición de "no aplica", que niega todo el perfil.
-- **Pruebas en copias aisladas** (3 y 4 de octubre de 2026): la actualización, la secuencia, el rollback, el archive de prueba y los casos del gate están en [E-010](../../../docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md).
+- **Pruebas en copias aisladas** (3 y 4 de octubre de 2026): la actualización, la secuencia, el rollback, el archive de prueba y los casos del gate están en [E-010](../../../../docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md).
 
 **Restricciones:**
 - el doctor es de solo lectura;
