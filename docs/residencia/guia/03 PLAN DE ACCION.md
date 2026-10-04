@@ -1,17 +1,22 @@
 # Plan de acción vigente
 
-Actualizado: **29 de septiembre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
+Actualizado: **3 de octubre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
 
 ## Ahora
 
-1. **ADR #88** de arquitectura universal, con los insumos y gates del [discovery](../07-technical-discovery.md). Puede requerir micro-spikes con datos ficticios. El change #90 ya se integró (PR #99) y cerró #22, #29 y #30. Por la decisión D-027 no se envía el Google Form ni se pide acceso al Sheet.
+1. **Cerrar el ADR #88 por PR.** El [ADR-001](../08-architecture-decision.md) se aprobó el 3 de octubre de 2026, después de los micro-spikes ([E-009](../evidence/E-009-production-architecture-spikes.md)), de la revisión adversarial, que cerró sin Blockers ni Majors, y de las dos pruebas de Ignacio en el Galaxy S21.
 2. **Registrar el trabajo.** Mantener la bitácora privada de horas reales, las minutas y la evidencia desde cada cambio, no al final del semestre.
 
 ## Después del ADR
 
-1. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario.
-2. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23).
-3. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
+1. **Migrar los perfiles de evidencia (D-038)** en un change explícito, con su propio issue, porque el constructor actual solo acepta los perfiles de bootstrap. #32 depende de esa migración.
+2. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario y del protocolo v1 (D-035).
+3. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23). MACA también:
+   - confirma la retención (D-039);
+   - decide la cuenta Apple;
+   - hace la sesión de cuentas;
+   - da el modelo de la tablet (ADR-001, sección 13).
+4. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
 
 ## Inicio de producto
 
@@ -29,7 +34,7 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 
 - Proporcionar las horas reales; el sistema no las estima.
 - Tener disponibles teléfono y, si es posible, tablet para las pruebas manuales.
-- Preguntar a MACA solo lo que únicamente ella puede decidir, en las sesiones planeadas (D-027). Hoy solo quedan los plazos de retención, en la capacitación (#70).
+- Preguntar a MACA solo lo que únicamente ella puede decidir, en las sesiones planeadas (D-027). Hoy quedan las decisiones de la sesión del prototipo (#35): retención, cuenta Apple, cuentas y tablet (ADR-001, sección 13).
 
 ## Responsabilidad del flujo SDD
 
@@ -41,9 +46,9 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 ## No hacer todavía
 
 - Presentar como reglas confirmadas por MACA los valores resueltos sin ella: son supuestos reversibles y ajustes editables que ellas revisan en la prueba del prototipo (D-027).
-- Cargar datos reales de clientes antes de que MACA confirme los plazos de retención (D-029).
+- Cargar datos personales reales antes de que MACA confirme los plazos de retención (D-029, D-039), o datos reales del negocio antes del ensayo de restauración.
 - Copiar recetas, costos, contactos, fotos, audio o datos de salud a Git.
-- Contratar un proveedor o activar producción antes del ADR.
+- Contratar un proveedor, activar producción antes de aprobar el ADR o pagar algo fuera de la ruta de escalamiento (D-037).
 - Presentar una decisión, un spike o un prototipo como función terminada.
 
 ## Fuentes canónicas
@@ -52,4 +57,6 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 - [Backlog y horas](../05-backlog-and-hours.md)
 - [Sistema de evidencia](../06-report-evidence-system.md)
 - [Discovery y gates técnicos](../07-technical-discovery.md)
+- [ADR-001](../08-architecture-decision.md)
+- [Ruta de escalamiento](../09-scaling-path.md)
 - [GitHub Project](https://github.com/users/IgnacioBarEsp/projects/2)

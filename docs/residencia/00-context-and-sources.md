@@ -52,7 +52,7 @@ Si una fuente histórica dice algo distinto a las decisiones actuales, se conser
 
 Por la decisión D-027, las confirmaciones de precio, los valores de las reglas operativas, el volumen de la plataforma y el dispositivo se resolvieron sin preguntar a MACA. Quedaron como evidencia, supuestos reversibles o ajustes editables ([E-007](evidence/E-007-maca-process-reconciliation.md#resolución-de-las-preguntas-sin-maca)). Sigue pendiente:
 
-1. La confirmación de MACA de los plazos de retención propuestos (D-029), que es el gate de D-019 antes de cargar datos reales. Se pide en la capacitación (#70).
+1. La confirmación de MACA de los plazos de retención propuestos (D-029), que es el gate de D-019 antes de cargar datos personales reales. D-039 (ADR-001, aprobado el 3 de octubre de 2026) la adelanta a la sesión del prototipo (#35) en lugar de la capacitación (#70).
 2. La revisión de lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) en la prueba del prototipo (#35). Mientras no ocurra, esos valores son supuestos, no reglas confirmadas.
 3. La estrategia técnica de identidad, almacenamiento local, sincronización, respaldo y conflictos (ADR #88).
 4. Los builds exactos de runtime que deberán registrarse en futuras pruebas físicas, además de los dispositivos ya validados en E-006.

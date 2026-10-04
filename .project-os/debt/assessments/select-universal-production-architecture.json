@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "flow": "select-universal-production-architecture",
+  "date": "2026-10-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Enlazar el índice de residencia desde el espejo AGENTS.md",
+      "artifact": "AGENTS.md",
+      "source": "Validación de dos saltos del change select-universal-production-architecture",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": true,
+      "planOwner": "product-roadmap",
+      "consequence": "Los documentos críticos de residencia (ADR-001, ruta de escalamiento, E-009 y las guías) están a uno o dos saltos del README raíz, pero no de AGENTS.md: el espejo generado solo enlaza la documentación de ingeniería. Un agente que entra por AGENTS.md no los encuentra en dos saltos, como pide el perfil documentation. Los changes anteriores midieron solo desde el README raíz.",
+      "remediation": "En un change de gobierno, agregar a la fuente canónica .project-os/instructions.md un enlace a docs/residencia/README.md, regenerar los espejos con project-os sync y verificar los dos saltos desde AGENTS.md y desde el README raíz.",
+      "evidence": [
+        {
+          "type": "command-output",
+          "ref": "Comprobador de enlaces de solo lectura (3 de octubre de 2026): README.md llega a ADR-001 y E-009 en 1 salto y a 09-scaling-path en 2; AGENTS.md no llega a ninguno en 2 saltos.",
+          "date": "2026-10-03"
+        }
+      ],
+      "verification": {
+        "method": "Se recorrió el grafo de enlaces Markdown desde README.md y desde AGENTS.md, con anclas verificadas.",
+        "result": "Confirmado como condición previa y menor: no afecta la evidencia ni el producto, y el README raíz sí cumple los dos saltos.",
+        "date": "2026-10-03"
+      }
+    },
+    {
+      "title": "Capturar builds exactos antes de futuras validaciones físicas",
+      "artifact": "docs/residencia/evidence/E-009-production-architecture-spikes.md",
+      "source": "Revisión adversarial del change select-universal-production-architecture (A13)",
+      "category": "duplicate",
+      "duplicateOf": "debt-a8ae49a63472",
+      "severity": "minor",
+      "critical": false,
+      "transversal": true,
+      "planOwner": "product-roadmap",
+      "consequence": "Las pruebas físicas de este change tampoco registraron la versión de Android del Galaxy S21 ni la de Chrome; E-009 lo declara como limitación.",
+      "remediation": "La de debt-a8ae49a63472: registrar modelo, sistema y número de compilación de cada runtime antes de la siguiente validación física.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-009-production-architecture-spikes.md#build-de-desarrollo-de-android-primera-prueba-en-el-galaxy-s21-30-de-septiembre-de-2026",
+          "date": "2026-10-03"
+        }
+      ],
+      "verification": {
+        "method": "Se revisó E-009 contra la deuda abierta debt-a8ae49a63472.",
+        "result": "Es la misma deuda en otro flujo: se registra como nueva ocurrencia, no como deuda nueva.",
+        "date": "2026-10-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de decisión de arquitectura con micro-spikes aislados y datos ficticios. Avanza la deuda debt-822796e64295: eligió Expo SDK 57 con versiones exactas y clasificó en E-009 la auditoría del nuevo stack, pero sigue abierta hasta instalar las dependencias de producto antes de activar perfiles (D-038). La cadena de pruebas de Workers (5 vulnerabilidades altas, solo de desarrollo) queda clasificada en E-009 y se revisa al actualizar el pool. Los gates del ADR (sección 12), como el iPhone, la alineación de 16 KB o el ensayo de restauración, no se convierten en deuda: son condiciones con dueño y momento definidos. Los encabezados x-spike-* del Worker de desarrollo son diagnóstico del spike y no forman parte del producto."
+}

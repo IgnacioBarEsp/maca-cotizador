@@ -2,13 +2,13 @@
 
 Sistema de cotizaciones y pedidos para MACA D'tallitos. La documentación de alcance, decisiones, guías vigentes y evidencia está en [docs/residencia](docs/residencia/README.md); no contiene recetas, costos ni datos privados de la florería.
 
-El discovery técnico y un spike Expo aislado ya produjeron evidencia web y física acotada. Aún no hay arquitectura, proveedor ni aplicación de producto seleccionados o implementados; los resultados están en [E-004](docs/residencia/evidence/E-004-expo-universal-sync-spike.md) y [E-006](docs/residencia/evidence/E-006-physical-expo-platform-validation.md).
+El discovery técnico y un spike Expo aislado ya produjeron evidencia web y física acotada ([E-004](docs/residencia/evidence/E-004-expo-universal-sync-spike.md) y [E-006](docs/residencia/evidence/E-006-physical-expo-platform-validation.md)). La arquitectura de producción está **aprobada** en el [ADR-001](docs/residencia/08-architecture-decision.md) desde el 3 de octubre de 2026, con micro-spikes en [E-009](docs/residencia/evidence/E-009-production-architecture-spikes.md). Aún no hay aplicación de producto.
 
 # Project operating environment
 
-This repository contains the universal engineering environment plus completed product discovery and an
-isolated technical spike. Product implementation has not started, and no production stack, provider or
-architecture has been approved.
+This repository contains the universal engineering environment plus completed product discovery and
+isolated technical spikes. Product implementation has not started. The production architecture is approved
+in ADR-001 (2026-10-03); no production provider is active yet.
 
 ## Engineering environment
 

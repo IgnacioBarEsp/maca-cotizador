@@ -2,6 +2,29 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 30 de septiembre al 3 de octubre de 2026: ADR #88
+
+- **Entrevista y red team.** Ignacio aprobó una base de USD 0 sin tarjeta y pidió un documento de escalamiento. El red team encontró 28 hallazgos y se resolvieron todos.
+- **Micro-spikes con datos ficticios** ([E-009](../evidence/E-009-production-architecture-spikes.md)):
+  - servidor con 72 pruebas locales y 8 contra el despliegue;
+  - web sin conexión en Chrome de escritorio; en Chrome Android falta el arranque sin red;
+  - build de Android con SQLCipher, huella y avisos en el Galaxy S21.
+
+  Las pruebas en dispositivos encontraron y corrigieron una conexión de SQLCipher sin llave y un vínculo que dejaba dispositivos huérfanos.
+- **PlanearIA.** Del motor de sincronización de PlanearIA se adoptó la orquestación: subida inmediata y consulta cada 12 s. Su descarga completa por entidad superaría el límite gratuito de la base.
+- **Propuesta.** [ADR-001](../08-architecture-decision.md), [ruta de escalamiento](../09-scaling-path.md) y decisiones D-032 a D-041. La confirmación de retención pasa a la sesión del prototipo (D-039).
+- **Revisión adversarial independiente.** Encontró 3 Blockers, 6 Majors y 14 Minors, y su re-verificación, 2 Majors más (dos regresiones de las correcciones). Todo se corrigió:
+  - se decidió cifrar los datos de la web con una frase de acceso (D-020), con un prototipo probado;
+  - la atomicidad se probó en la base real, con controles negativos;
+  - el servidor respeta el límite de 50 consultas por petición;
+  - los respaldos se cifran para MACA;
+  - un borrado purga también las copias locales de conflictos y recuperados.
+- **Aprobación (3 de octubre).**
+  - Ignacio aprobó el ADR-001 y una excepción de deuda de 90 días.
+  - Sus dos pruebas en el Galaxy S21 pasaron: el reinicio de la app y el arranque de la web sin red.
+  - Las cotizaciones que aparecieron al sincronizar son datos ficticios de las pruebas automatizadas.
+- **Pendiente.** El iPhone y otros gates no se ejecutaron y no cuentan como aprobados (ADR, sección 12).
+
 ## 30 de septiembre de 2026
 
 - **Change #90 integrado.** El [PR #99](https://github.com/IgnacioBarEsp/maca-cotizador/pull/99) pasó el CI (9/9) y se integró a `main`. Se cerraron #90, #22, #29 y #30.
@@ -32,7 +55,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
   - la evidencia de entrega queda en nombre, parentesco, fecha y hora (D-028);
   - la validación del cálculo usa cinco casos al centavo (la cotización del video, la cargada en el libro y tres armadas con fichas) y un caso de diagnóstico (D-030).
 
-  Solo queda que MACA confirme, en la capacitación, los plazos de retención propuestos: 24 meses y 30 días (D-029).
+  Solo queda que MACA confirme los plazos de retención propuestos: 24 meses y 30 días (D-029). El 1 de octubre, D-039 propuso pasar esa confirmación a la sesión del prototipo (#35); se vuelve vigente cuando Ignacio apruebe el ADR.
 
 ## 1 a 28 de septiembre de 2026
 

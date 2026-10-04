@@ -1,6 +1,6 @@
 # Discovery técnico — arquitectura universal
 
-Estado: **discovery cerrado y validación física del spike Expo/React Native completada. #85 pasó el recorrido en Galaxy S21 con Android 15 (Expo Go/Chrome) e iPhone 16 Pro con iOS 26.6.1 (Expo Go/Safari), incluidos conflictos repetidos sin bloqueo. Expo Go y Chrome eran las últimas versiones de tienda descargadas para la prueba, sin números de compilación capturados; la deuda menor de reproducibilidad se conserva en E-006. La arquitectura final, los proveedores y cualquier instalación de producción siguen pendientes de un ADR posterior**. El 29 de septiembre de 2026 se agregaron insumos nuevos para ese ADR a partir del proceso real de MACA (ver la sección "Insumos nuevos para el ADR").
+Estado: **discovery cerrado. El 30 de septiembre de 2026 se propuso la arquitectura de producción en el [ADR-001](08-architecture-decision.md) (D-032 a D-041), actualizado del 1 al 3 de octubre, con evidencia de micro-spikes en [E-009](evidence/E-009-production-architecture-spikes.md); Ignacio lo aprobó el 3 de octubre de 2026 en #88. Antes de eso, la validación física del spike Expo/React Native se había completado. #85 pasó el recorrido en Galaxy S21 con Android 15 (Expo Go/Chrome) e iPhone 16 Pro con iOS 26.6.1 (Expo Go/Safari), incluidos conflictos repetidos sin bloqueo. Expo Go y Chrome eran las últimas versiones de tienda descargadas para la prueba, sin números de compilación capturados; la deuda menor de reproducibilidad se conserva en E-006. Los proveedores y cualquier instalación de producción esperan la aprobación del ADR-001**. El 29 de septiembre de 2026 se agregaron insumos nuevos para ese ADR a partir del proceso real de MACA (ver la sección "Insumos nuevos para el ADR").
 
 ## Hechos que la tecnología debe respetar
 
@@ -98,8 +98,12 @@ El material de septiembre y las decisiones D-012 a D-030 ([E-007](evidence/E-007
 - Mayra y Stephanie usarán Android y iPhone.
 - La web se usará en computadora y celular.
 - La preferencia de conflicto es “última sincronización confirmada gana”; la política propuesta limita esa regla a información editable y protege cotizaciones, pedidos y anotaciones de pago como se describe arriba.
-- El tiempo aceptable para que un cambio aparezca en la otra cuenta se medirá en el spike antes de prometer una cifra.
+- El tiempo para que un cambio aparezca en la otra cuenta quedó definido en el ADR-001: el cambio se sube de inmediato y la otra cuenta lo ve en su siguiente consulta, cada 12 segundos con la app abierta (cadencia adoptada de PlanearIA, E-009).
 
 ## Aprobación registrada
+
+El 3 de octubre de 2026 Ignacio aprobó el ADR-001 ([#88](https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683)). Los gates que siguen pendientes están en la sección 12 del ADR.
+
+El 30 de septiembre de 2026 Ignacio aprobó proponer el ADR #88 (Change 2) con base de USD 0, y el 1 de octubre se registraron los micro-spikes en E-009. Los gates que siguen pendientes están en la sección 12 del ADR.
 
 El 28 de agosto de 2026 Ignacio aprobó abrir el spike acotado de Expo/React Native. Esta aprobación permite investigar y probar persistencia/sincronización multiplataforma con datos ficticios; no selecciona proveedor, no incorpora datos de MACA, no habilita cuentas reales ni autoriza una implementación de producción.

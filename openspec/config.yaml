@@ -1,8 +1,12 @@
 schema: spec-driven
 
 context: |
-  The repository is in environment bootstrap until the manual readiness gate starts product discovery.
-  No product, framework, database, provider, deployment platform, or product architecture has been selected.
+  Environment bootstrap and product discovery are closed. The production architecture is approved in
+  docs/residencia/08-architecture-decision.md (ADR-001, 2026-10-03; decisions D-032 to D-041): Expo SDK 57,
+  SQLCipher on mobile and passphrase-encrypted IndexedDB on the web, one Cloudflare Worker with D1 and KV,
+  Firebase Auth only at device link time, and the own sync protocol v1. No product code exists yet, and the
+  gates in ADR-001 section 12 are still open. The conditional evidence profiles in ADR-001 section 8 activate
+  only through an explicit migration (D-038), before the first product change.
 
   Read AGENTS.md, docs/engineering/README.md, the active issue, the applicable master plan, and the bounded
   change context before creating artifacts. Current code/runtime/tests describe real state; active specs

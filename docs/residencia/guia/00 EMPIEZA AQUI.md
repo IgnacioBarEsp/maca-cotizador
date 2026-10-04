@@ -1,6 +1,6 @@
 # Residencia MACA: empieza aquí
 
-Actualizado: **29 de septiembre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
+Actualizado: **3 de octubre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
 
 ## Estado actual
 
@@ -24,17 +24,31 @@ Actualizado: **29 de septiembre de 2026**. Esta es la entrada práctica para Ign
   - validación del cálculo con cinco casos.
 - **Change #90 integrado** el 30 de septiembre de 2026 ([PR #99](https://github.com/IgnacioBarEsp/maca-cotizador/pull/99)). Dejó evidencia, decisiones y entregables de UX, incluidos los clientes. El backlog quedó reestructurado, con los issues nuevos #91 a #98 y 500 horas redistribuidas. Se cerraron #22, #29 y #30.
 - **Sanitización del README histórico (#100, D-031).** Un pasaje con la receta real de un modelo se sustituyó por una descripción genérica ([E-008](../evidence/E-008-historical-recipe-sanitization.md)).
-- **Pendiente:** no existe todavía aplicación de producto, proveedor, autenticación ni arquitectura de producción. El siguiente paso técnico es el ADR #88.
+- **ADR #88 (Change 2), aprobado el 3 de octubre de 2026:**
+  - el [ADR-001](../08-architecture-decision.md) define una arquitectura de USD 0, sin tarjeta (D-032 a D-041), con su [ruta de escalamiento](../09-scaling-path.md);
+  - lo respaldan micro-spikes de backend, web y Android, con datos ficticios ([E-009](../evidence/E-009-production-architecture-spikes.md));
+  - una revisión adversarial independiente encontró 3 Blockers y 6 Majors, y su re-verificación, 2 Majors más. Todos se corrigieron. Entre otros cambios:
+    - se decidió cifrar los datos de la web con una frase de acceso, con un prototipo probado que se integra en el código de producto;
+    - la atomicidad se probó en la base real;
+  - las dos pruebas de Ignacio en el Galaxy S21 pasaron: el reinicio de la app y el arranque de la web sin red;
+  - el iPhone y otros gates quedan pendientes y no cuentan como aprobados.
+- **Pendiente:**
+  - no existe todavía aplicación de producto;
+  - antes del primer change de producto se migran los perfiles de evidencia (D-038).
 - **Calendario:** se mantienen todas las promesas y el riesgo queda aceptado, sin revisión formal (D-024).
 
 ## Qué hacer ahora
 
-1. **Preparar el ADR #88** con los insumos nuevos del [discovery](../07-technical-discovery.md). A MACA no hay nada que enviarle: por la decisión D-027, las preguntas se resolvieron con su propio material o por diseño (guía [02](<02 PREGUNTAS PARA MACA.md>)).
-2. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales.
+1. **Migrar los perfiles de evidencia (D-038)**, en su propio issue, antes del modelo de datos (#32). A MACA no hay nada que enviarle ahora (D-027); lo que solo ella decide se trata en la sesión del prototipo (guía [02](<02 PREGUNTAS PARA MACA.md>)).
+2. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales, incluido el de los spikes.
 
 A MACA solo le tocan sesiones que ya estaban planeadas:
-- la prueba del prototipo (#35), donde revisan lo precargado y se mide la línea base;
-- la capacitación (#70), donde confirman los plazos de retención propuestos (D-029) antes de cargar datos reales.
+- **La prueba del prototipo (#35):** revisan lo precargado y se mide la línea base. En esa misma sesión:
+  - confirman los plazos de retención (D-029, D-039);
+  - deciden si pagan la cuenta Apple;
+  - hacen la sesión de cuentas;
+  - dan el modelo de la tablet.
+- **La capacitación (#70):** reciben la recomendación de privacidad y se decide quién renueva cada año la instalación de iPhone.
 
 ## Dónde mirar
 
@@ -55,6 +69,8 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 - [Decisiones vigentes](../03-decisions.md)
 - [Historia verificable](../04-history.md)
 - [Discovery técnico](../07-technical-discovery.md)
+- [ADR-001 — arquitectura universal de producción](../08-architecture-decision.md)
+- [E-009 — micro-spikes de la arquitectura](../evidence/E-009-production-architecture-spikes.md)
 - [E-007 — proceso real de MACA](../evidence/E-007-maca-process-reconciliation.md)
 
 Los seis documentos homónimos del escritorio anterior son antecedentes del 24 de agosto. Hoy se conservan en la carpeta privada del repositorio. No deben usarse para decidir el estado actual.

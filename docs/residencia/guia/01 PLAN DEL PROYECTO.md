@@ -1,6 +1,6 @@
 # Plan vigente del proyecto
 
-Actualizado: **29 de septiembre de 2026**.
+Actualizado: **1 de octubre de 2026**.
 
 ## Resultado
 
@@ -63,7 +63,7 @@ La distribución cambió el 29 de septiembre de 2026 para dar horas a los issues
 ## Orden de construcción
 
 1. Reconciliación del proceso real (#90).
-2. ADR de arquitectura universal (#88).
+2. ADR de arquitectura universal (#88), aprobado en el [ADR-001](../08-architecture-decision.md) el 3 de octubre de 2026, y la migración de perfiles de evidencia (D-038).
 3. Modelo de datos, criterios, prototipo (teléfono, tablet y web) y congelamiento del alcance.
 4. Catálogo, materiales, adicionales, modelos y recetas.
 5. Cotizador: referencias, tres formas de entrada, ficha de cliente e imagen de referencia.
@@ -76,9 +76,14 @@ Cada resultado no trivial pasa por issue → DoR → OpenSpec → implementació
 
 ## Gates actuales
 
-- **Arquitectura:** espera el ADR, que ahora debe cubrir avisos locales, vinculación de dispositivos y folio, fusión de clientes, retención y seguridad del dispositivo ([discovery](../07-technical-discovery.md)).
+- **Arquitectura:**
+  - **Aprobada** el 3 de octubre de 2026 en el [ADR-001](../08-architecture-decision.md) (D-032 a D-041), con evidencia en E-009.
+  - **Gates pendientes:** el iPhone sin conexión, la cuenta fuera del allowlist en producción, el registro deshabilitado en Firebase, la alineación de 16 KB, el navegador que guarda datos y el ensayo de restauración. Están en la sección 12 del ADR.
 - **Motor de precios:** su comportamiento ya está decidido (D-012) y sus valores se resolvieron sin preguntar a MACA (D-027). Se valida con cinco casos al centavo (la cotización del video, la cargada en el libro y tres armadas con fichas) y un caso de diagnóstico (D-030).
-- **Datos reales:** no se cargan hasta que MACA confirme los plazos de retención propuestos (D-019, D-029), en la capacitación. Mientras tanto se trabaja con datos ficticios y derivados sanitizados.
+- **Datos reales:**
+  - los datos personales no se cargan hasta que MACA confirme los plazos de retención, en la sesión del prototipo (D-019, D-029, D-039);
+  - el catálogo y las recetas reales se cargan solo en las cuentas de MACA y después del ensayo de restauración;
+  - mientras tanto se trabaja con datos ficticios y derivados sanitizados.
 - **Calendario:** se mantienen todas las promesas con riesgo aceptado (D-024).
 
 ## Fuentes canónicas
@@ -88,3 +93,4 @@ Cada resultado no trivial pasa por issue → DoR → OpenSpec → implementació
 - [Decisiones](../03-decisions.md)
 - [Backlog y horas](../05-backlog-and-hours.md)
 - [Discovery técnico](../07-technical-discovery.md)
+- [ADR-001](../08-architecture-decision.md)
