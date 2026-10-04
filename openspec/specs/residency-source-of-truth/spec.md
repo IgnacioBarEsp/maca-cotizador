@@ -1,7 +1,7 @@
 # residency-source-of-truth Specification
 
 ## Purpose
-TBD - created by archiving change establish-maca-project-source-of-truth. Update Purpose after archive.
+Mantener una fuente de verdad sanitizada de la residencia que se encuentre desde el README en dos saltos, con una sola contabilidad de horas oficiales, evidencia antes de cerrar cada trabajo y un Project que refleje solo el trabajo activo útil.
 ## Requirements
 ### Requirement: Findable sanitised residence context
 

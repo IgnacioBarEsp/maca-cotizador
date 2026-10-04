@@ -1,7 +1,7 @@
 # production-architecture-decision Specification
 
 ## Purpose
-TBD - created by archiving change select-universal-production-architecture. Update Purpose after archive.
+Gobernar la decisión versionada de la arquitectura de producción (ADR-001): su aprobación con evidencia de spikes aislados, ficticios y sin secretos; el costo, los límites, la licencia, la salida y el rollback de cada componente; la base de costo cero con ruta de escalamiento, y los gates de identidad, sincronización, perfiles de evidencia y datos reales que debe cumplir el trabajo de producto.
 ## Requirements
 ### Requirement: Owner-approved versioned architecture decision
 

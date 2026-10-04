@@ -3,11 +3,12 @@
 - **Estado:** **Aprobado** el 3 de octubre de 2026. Se propuso el 30 de septiembre y se actualizó del 1 al 3 de octubre con los micro-spikes y las correcciones de la revisión adversarial independiente (E-009). Se cumplieron sus dos condiciones:
   - la evidencia de los micro-spikes en [E-009](evidence/E-009-production-architecture-spikes.md);
   - la aprobación de Ignacio en [#88](https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683).
+- **Actualización posterior:** el 4 de octubre de 2026, D-042 sustituyó en parte la activación de los perfiles de evidencia (sección 8) en #103. La decisión de arquitectura no cambió.
 - **Fecha de verificación de los hechos externos:** 30 de septiembre y 1 de octubre de 2026 (sección 15). Si un proveedor cambia un límite, un precio o un término, la decisión afectada se revisa en un change nuevo.
 - **Decide:** plataforma, distribución, almacenamiento local, servidor, identidad, sincronización, imágenes, respaldos, costos, perfiles de evidencia y herramientas.
 - **Fuentes del repositorio:**
   - [discovery técnico](07-technical-discovery.md), con los insumos 1 a 10 y los gates 1 a 11;
-  - [decisiones](03-decisions.md) D-001 a D-031, más D-032 a D-041 de este ADR;
+  - [decisiones](03-decisions.md) D-001 a D-031, más D-032 a D-041 de este ADR y D-042, que sustituye en parte la activación de los perfiles de D-038 (sección 8);
   - [requisitos](02-requirements.md);
   - las evidencias [E-004](evidence/E-004-expo-universal-sync-spike.md), [E-006](evidence/E-006-physical-expo-platform-validation.md), [E-007](evidence/E-007-maca-process-reconciliation.md) y [E-009](evidence/E-009-production-architecture-spikes.md).
 - **Escalamiento:** [09-scaling-path.md](09-scaling-path.md).
@@ -288,7 +289,21 @@ Para el código de producto aplican estos perfiles, cada uno con su gate:
 
 - **`ai`:** no aplica, porque el alcance no tiene comportamiento generado por modelos.
 - **`library-cli`:** no aplica, porque no se publica una librería.
-- **Activación:** el gate de readiness del constructor 0.2.0 exige que los perfiles activos sean exactamente `documentation` y `harness-tooling`. Por eso se activan en una **migración explícita**, antes del primer change de producto, y no en este ADR. Mientras tanto, ningún change de producto se propone.
+- **Activación ([D-042](03-decisions.md#evidencia-de-perfiles-por-change-103-4-de-octubre-de-2026) sustituye en parte a D-038 desde el 4 de octubre de 2026, en #103):**
+  - **por qué no se activan globalmente:** el constructor se actualizó a 1.0.0. Su readiness acepta perfiles condicionales, pero su doctor marca FAIL en cada perfil técnico activo que no tiene probe, y la verificación de expedientes por perfil todavía no se publica;
+  - **qué es un change de producto:** uno que agrega o modifica algo que corre o se distribuye para MACA: código, dependencias o configuración de producto, esquemas o migraciones en código, contratos del servidor, builds o despliegues. Un change de diseño, como el diagrama y el diccionario de datos, no lo es;
+  - **superficies por change:** todo change declara `documentation`, que no admite "no aplica". Un change de producto declara además en `surfaces` de su readiness cada perfil cuya condición de exclusión completa en `.project-os/profiles.json` es falsa para el change. En la práctica:
+    - interfaz visible o interactiva: `ui`;
+    - identidad, autorización, datos sensibles o fronteras de confianza: `auth-security`;
+    - comportamiento del Worker o de la API: `backend-api`;
+    - datos persistidos, esquemas, migraciones, replicación o sincronización: `data-migration-sync`;
+    - entorno, despliegue, distribución, disponibilidad u observabilidad: `infra-deploy`;
+  - **gate:** el gate de archivo le exige las validaciones y la evidencia manual de esos perfiles. Solo admite "no aplica" con una condición del propio perfil; una condición más estrecha se agrega antes con un change gobernado;
+  - **revisión de superficies:** todo change registra la evidencia `product-surface-review`, que el gate exige: qué perfiles toca y por qué no aplican los demás. Un change de diseño registra los perfiles que declarará el change que lo implemente. La revisión adversarial trata como Blocker una superficie omitida o un "no aplica" que contradiga una superficie declarada, porque el gate verifica la estructura de la evidencia, no su veracidad;
+  - **activación global ([#104](https://github.com/IgnacioBarEsp/maca-cotizador/issues/104)):** un perfil se activa, en un change acotado, cuando una versión publicada del constructor verifique sus expedientes y el perfil tenga evidencia real del trabajo de producto;
+  - **etapa del constructor:** el valor `stage` sigue en `environment-bootstrap` porque 1.0.0 no admite otro. El texto de las instrucciones de los agentes (`.project-os/instructions.md`, del proyecto) ya dice que la arquitectura está aprobada y que el producto entra por changes SDD con sus superficies.
+
+  _Texto anterior a D-042: el gate de readiness del constructor 0.2.0 exigía que los perfiles activos fueran exactamente `documentation` y `harness-tooling`; por eso se activarían en una migración explícita antes del primer change de producto, y mientras tanto ningún change de producto se proponía. Esa migración es #103 ([E-010](evidence/E-010-constructor-upgrade-profile-evidence.md))._
 
 ## 9. Herramientas
 
@@ -325,7 +340,7 @@ CodeGraph, GitNexus y los servidores MCP de Cloudflare o Firebase **se posponen*
 ## 12. Implementación y gates posteriores
 
 1. ADR aprobado el 3 de octubre de 2026 ([#88](https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683)).
-2. Hacer la migración de perfiles de evidencia (sección 8).
+2. Migración de perfiles de evidencia: hecha en #103, con el constructor 1.0.0 y D-042 (sección 8). Desde ahí, cada change de producto declara sus superficies.
 3. Change 3: modelo de datos #32, criterios #36 y prototipo #34 sobre este núcleo. El 30 de octubre, prueba del prototipo y sesión con MACA (#35).
 4. Crear las cuentas de producción de MACA y hacer el ensayo de respaldo y restauración con dos dispositivos. Las pruebas remotas usan un Worker y una base D1 de pruebas aparte, nunca la de MACA. En el spike, los datos de las pruebas aparecieron en los dispositivos de Ignacio porque la base de desarrollo era compartida (E-009).
 5. Cargar el catálogo y las recetas reales (D-039), y luego los módulos en orden.

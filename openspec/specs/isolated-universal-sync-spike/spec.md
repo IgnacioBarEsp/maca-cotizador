@@ -1,7 +1,7 @@
 # isolated-universal-sync-spike Specification
 
 ## Purpose
-TBD - created by archiving change spike-expo-universal-sync. Update Purpose after archive.
+Definir el contrato del spike aislado de Expo en `spikes/expo-universal-sync`: con datos ficticios y sin cuentas ni secretos, demuestra que las mutaciones locales son durables antes de sincronizar, que la reconexión es idempotente y que los cambios concurrentes respetan las salvaguardas acordadas, con evidencia precisa por plataforma.
 ## Requirements
 ### Requirement: The Expo spike remains isolated and fictional
 

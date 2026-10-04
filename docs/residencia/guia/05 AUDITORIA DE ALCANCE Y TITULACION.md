@@ -1,6 +1,6 @@
 # Auditoría vigente de alcance y titulación
 
-Actualizada: **1 de octubre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
+Actualizada: **4 de octubre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
 
 ## Dictamen de alcance
 
@@ -26,7 +26,7 @@ Hay **dos posibilidades condicionadas** a terminar bien lo interno: la página p
 
 ## Coherencia de las 500 horas
 
-La única distribución operativa vigente es la de [Backlog y horas](../05-backlog-and-hours.md): nueve fases y exactamente 500 horas en tareas hoja, redistribuidas el 29 de septiembre de 2026 para el alcance aprobado. Las épicas valen 0. Los cambios de gobierno (#79, #83, #85 y #90) no agregan horas oficiales. Las horas reales se documentan honestamente por separado, desde la bitácora privada.
+La única distribución operativa vigente es la de [Backlog y horas](../05-backlog-and-hours.md): nueve fases y exactamente 500 horas en tareas hoja, redistribuidas el 29 de septiembre de 2026 para el alcance aprobado. Las épicas valen 0. Los cambios de gobierno (#79, #83, #85, #90, #100 y #103) y el ADR #88 no agregan horas oficiales. Las horas reales se documentan honestamente por separado, desde la bitácora privada.
 
 Las tablas anteriores (de siete fases y la distribución previa al 29 de septiembre) se conservan solo como historia y no deben copiarse al reporte final como plan vigente.
 
@@ -57,6 +57,7 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 | Riesgo | Control vigente |
 |---|---|
 | Fijar un precio incorrecto | El comportamiento está decidido (D-012). Los valores salen de su propia hoja como supuestos editables (D-027), y el motor debe reproducir al centavo cinco casos de validación (D-030). |
+| Cerrar trabajo de producto sin la evidencia que le corresponde | Cada change de producto declara las superficies de producto que toca, y el gate de archivo le exige la evidencia de esos perfiles y una revisión de superficies en todo change. Una superficie omitida es un Blocker de la revisión adversarial (D-042, [E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)). |
 | Confundir decisión, spike o prototipo con producto | La evidencia distingue decisión, simulación, plataforma e implementación. |
 | Declarar soporte móvil sin trazabilidad | #85 conserva el resultado por superficie. Los builds exactos no se capturaron y son una deuda menor explícita. E-009 registra por superficie lo probado en el spike del ADR y lo que no se ejecutó, como el iPhone y los 16 KB, sin contarlo como aprobado. |
 | Calendario | Riesgo aceptado por Ignacio: se mantienen todas las promesas sin revisión formal (D-024). La perspectiva contraria queda registrada. |

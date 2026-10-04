@@ -1,7 +1,7 @@
 # maca-process-reconciliation Specification
 
 ## Purpose
-TBD - created by archiving change reconcile-maca-process-evidence. Update Purpose after archive.
+Registrar el proceso real de cotización y pedidos de MACA como evidencia sanitizada, y exigir que las decisiones de alcance, los valores que dependen de MACA, los entregables de UX y la reestructuración del backlog se deriven de esa evidencia de forma trazable.
 ## Requirements
 ### Requirement: Sanitised evidence of the observed MACA process
 

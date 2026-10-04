@@ -2,12 +2,27 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 y 4 de octubre de 2026: integración del ADR y migración de perfiles (#103)
+
+- **ADR integrado.** El [PR #102](https://github.com/IgnacioBarEsp/maca-cotizador/pull/102) pasó el CI (11/11) y se integró el 3 de octubre. Se cerró #88.
+- **Constructor 1.0.0** ([E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)):
+  - el constructor del repositorio pasó de 0.2.0 a 1.0.0 en una transacción revisada, y su rollback se ensayó en una copia aislada;
+  - ahora pide Node 22 o 24.
+- **D-042.** Sustituye en parte a D-038:
+  - cada change de producto declara las superficies de producto que toca, y el gate le exige la evidencia de esos perfiles;
+  - cada perfil técnico se activa en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real; se rastrea en #104.
+- **Deudas resueltas:**
+  - el Purpose de seis specs;
+  - el recibo de CI local;
+  - dos defectos del cierre de #88: una fila de la historia y dos gates de D-041 que ya habían pasado.
+- **Siguiente.** El modelo de datos (#32), con su revisión de superficies.
+
 ## 30 de septiembre al 3 de octubre de 2026: ADR #88
 
 - **Entrevista y red team.** Ignacio aprobó una base de USD 0 sin tarjeta y pidió un documento de escalamiento. El red team encontró 28 hallazgos y se resolvieron todos.
 - **Micro-spikes con datos ficticios** ([E-009](../evidence/E-009-production-architecture-spikes.md)):
   - servidor con 72 pruebas locales y 8 contra el despliegue;
-  - web sin conexión en Chrome de escritorio; en Chrome Android falta el arranque sin red;
+  - web sin conexión en Chrome de escritorio; en Chrome Android faltaba el arranque sin red, que pasó el 3 de octubre;
   - build de Android con SQLCipher, huella y avisos en el Galaxy S21.
 
   Las pruebas en dispositivos encontraron y corrigieron una conexión de SQLCipher sin llave y un vínculo que dejaba dispositivos huérfanos.
