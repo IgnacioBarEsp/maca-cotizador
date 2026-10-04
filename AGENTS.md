@@ -15,9 +15,11 @@ bootstrap-closure gate is approved.
 
 # Universal Engineering Operating System
 
-This repository is in the environment-bootstrap stage. Prepare governance and evidence before asking what
-product will be built. Do not select a framework, database, cloud provider, architecture pattern, or
-product dependency during this stage.
+Environment bootstrap and technical discovery are closed, and the production architecture is approved in
+`docs/residencia/08-architecture-decision.md` (ADR-001). Product dependencies and product code enter only
+through complete SDD changes that declare their product surfaces (D-042); the residency context starts at
+`docs/residencia/README.md`. The constructor `stage` value stays `environment-bootstrap` only because the
+installed constructor supports no other stage.
 
 ## Required sequence
 
@@ -209,7 +211,7 @@ Perfiles activos: documentation, harness-tooling.
 | Harness | Capacidad | Estado | Destino | Validación | Versión mínima | Configuración | Startup | Tool listing | Smoke | Fallback |
 |---|---|---|---|---|---|---|---|---|---|---|
 | claude-code | instructions | native | CLAUDE.md | mirror-content | undetermined | fixture:claude-instructions | no verificado | no verificado | no verificado | AGENTS.md |
-| claude-code | pathRules | documented | AGENTS.md | fallback-visible | undetermined | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
+| claude-code | pathRules | generated | .claude/rules/project-os.md | path-rule-collection | undetermined | fixture:path-rule-collection | no verificado | no verificado | no verificado | AGENTS.md |
 | claude-code | skills | native | .claude/skills/project-os/SKILL.md | frontmatter-and-content | undetermined | fixture:agent-skill-frontmatter | no verificado | no verificado | no verificado | AGENTS.md |
 | claude-code | permissions | documented | AGENTS.md | fallback-visible | undetermined | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
 | claude-code | mcp | native | .mcp.json | mcp-structural-parity | undetermined | fixture:json-mcp-servers | no verificado | no verificado | no verificado | AGENTS.md |
@@ -221,13 +223,13 @@ Perfiles activos: documentation, harness-tooling.
 | codex | mcp | native | .codex/config.toml | toml-mcp-structural-parity | undetermined | fixture:codex-toml-mcp-servers | no verificado | no verificado | no verificado | AGENTS.md |
 | codex | profiles | documented | AGENTS.md | fallback-visible | undetermined | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
 | cursor | instructions | native | .cursor/rules/project-os.mdc | mirror-content | undetermined | fixture:cursor-rule-frontmatter | no verificado | no verificado | no verificado | AGENTS.md |
-| cursor | pathRules | documented | AGENTS.md | fallback-visible | undetermined | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
+| cursor | pathRules | generated | .cursor/rules/project-os.mdc | path-rule-collection | undetermined | fixture:path-rule-collection | no verificado | no verificado | no verificado | AGENTS.md |
 | cursor | skills | native | .agents/skills/project-os/SKILL.md | frontmatter-and-content | undetermined | fixture:agent-skill-frontmatter | no verificado | no verificado | no verificado | AGENTS.md |
 | cursor | permissions | documented | AGENTS.md | fallback-visible | undetermined | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
 | cursor | mcp | native | .cursor/mcp.json | json-mcp-structural-parity | undetermined | fixture:json-mcp-servers | no verificado | no verificado | no verificado | AGENTS.md |
 | cursor | profiles | documented | AGENTS.md | fallback-visible | undetermined | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
 | github-copilot | instructions | native | .github/copilot-instructions.md | mirror-content | unversioned-service | fixture:copilot-instructions | no verificado | no verificado | no verificado | AGENTS.md |
-| github-copilot | pathRules | documented | AGENTS.md | fallback-visible | unversioned-service | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
+| github-copilot | pathRules | generated | .github/instructions/project-os.instructions.md | path-rule-collection | unversioned-service | fixture:path-rule-collection | no verificado | no verificado | no verificado | AGENTS.md |
 | github-copilot | skills | native | .agents/skills/project-os/SKILL.md | frontmatter-and-content | unversioned-service | fixture:agent-skill-frontmatter | no verificado | no verificado | no verificado | AGENTS.md |
 | github-copilot | permissions | documented | AGENTS.md | fallback-visible | unversioned-service | not-applicable | no verificado | no verificado | no verificado | AGENTS.md |
 | github-copilot | mcp | generated | .mcp.json | json-mcp-structural-parity | unversioned-service | fixture:json-mcp-servers | no verificado | no verificado | no verificado | AGENTS.md |
@@ -248,7 +250,7 @@ no que un agente la haya cargado.
 
 | Harness | Capacidad | Superficies que consumen | Superficies sin archivo versionado |
 |---|---|---|---|
-| github-copilot | pathRules | copilot-chat, copilot-cloud-agent, copilot-code-review | copilot-visual-studio |
+| github-copilot | pathRules | copilot-cli, copilot-cloud-agent, copilot-code-review, copilot-jetbrains, copilot-visual-studio, copilot-vs-code, copilot-xcode | copilot-chat, copilot-eclipse-chat |
 | github-copilot | mcp | copilot-cli | copilot-chat, copilot-cloud-agent, copilot-code-review, copilot-jetbrains, copilot-vs-code |
 
 ### Fuentes oficiales consultadas
@@ -256,7 +258,7 @@ no que un agente la haya cargado.
 | Harness | Capacidad | Fuente | Consultada |
 |---|---|---|---|
 | claude-code | instructions | https://code.claude.com/docs/en/memory | 2026-08-19 |
-| claude-code | pathRules | https://code.claude.com/docs/en/memory | 2026-08-19 |
+| claude-code | pathRules | https://code.claude.com/docs/en/memory | 2026-09-05 |
 | claude-code | skills | https://code.claude.com/docs/en/skills | 2026-08-19 |
 | claude-code | permissions | https://code.claude.com/docs/en/settings | 2026-08-19 |
 | claude-code | mcp | https://code.claude.com/docs/en/mcp | 2026-08-19 |
@@ -268,13 +270,13 @@ no que un agente la haya cargado.
 | codex | mcp | https://learn.chatgpt.com/docs/extend/mcp?surface=cli | 2026-08-19 |
 | codex | profiles | https://learn.chatgpt.com/docs/build-skills | 2026-08-19 |
 | cursor | instructions | https://cursor.com/docs/rules | 2026-08-19 |
-| cursor | pathRules | https://cursor.com/docs/rules | 2026-08-19 |
+| cursor | pathRules | https://cursor.com/docs/context/rules | 2026-09-05 |
 | cursor | skills | https://cursor.com/docs/skills | 2026-08-19 |
 | cursor | permissions | https://cursor.com/docs/rules | 2026-08-19 |
 | cursor | mcp | https://cursor.com/docs/mcp | 2026-08-19 |
 | cursor | profiles | https://cursor.com/docs/rules | 2026-08-19 |
 | github-copilot | instructions | https://docs.github.com/en/copilot/reference/custom-instructions-support | 2026-08-19 |
-| github-copilot | pathRules | https://docs.github.com/en/copilot/reference/custom-instructions-support | 2026-08-19 |
+| github-copilot | pathRules | https://docs.github.com/en/copilot/reference/custom-instructions-support | 2026-10-04 |
 | github-copilot | skills | https://docs.github.com/en/copilot/concepts/agents/about-agent-skills | 2026-08-19 |
 | github-copilot | permissions | https://docs.github.com/en/copilot/reference/custom-instructions-support | 2026-08-19 |
 | github-copilot | mcp | https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers | 2026-08-19 |

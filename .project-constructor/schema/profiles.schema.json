@@ -30,6 +30,10 @@
     "profile": {
       "additionalProperties": false,
       "properties": {
+        "activationDecision": {
+          "minLength": 1,
+          "type": "string"
+        },
         "activationRequires": {
           "minLength": 1,
           "type": "string"
@@ -117,10 +121,13 @@
       "type": "object"
     },
     "active": {
-      "const": [
-        "documentation",
-        "harness-tooling"
-      ]
+      "items": {
+        "pattern": "^[a-z0-9][a-z0-9-]*$",
+        "type": "string"
+      },
+      "minItems": 2,
+      "type": "array",
+      "uniqueItems": true
     },
     "profiles": {
       "items": false,
@@ -135,7 +142,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -154,7 +161,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -173,7 +180,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -192,7 +199,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -211,7 +218,7 @@
             {
               "properties": {
                 "active": {
-                  "const": true
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -230,7 +237,7 @@
             {
               "properties": {
                 "active": {
-                  "const": true
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -249,7 +256,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -268,7 +275,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": false,
                 "id": {
@@ -287,7 +294,7 @@
             {
               "properties": {
                 "active": {
-                  "const": false
+                  "type": "boolean"
                 },
                 "conditionalSignals": {
                   "type": "array"

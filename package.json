@@ -4,10 +4,10 @@
   },
   "devDependencies": {
     "@fission-ai/openspec": "1.6.0",
-    "create-project-engineering-os": "0.2.0"
+    "create-project-engineering-os": "1.0.0"
   },
   "engines": {
-    "node": "^20.20.0 || >=22.22.0"
+    "node": "^22.22.0 || ^24.18.0"
   },
   "license": "UNLICENSED",
   "name": "governed-repository",

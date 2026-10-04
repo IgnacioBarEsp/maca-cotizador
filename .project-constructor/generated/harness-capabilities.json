@@ -52,17 +52,17 @@
         },
         "pathRules": {
           "owner": "constructor",
-          "support": "documented",
-          "target": "AGENTS.md",
-          "validation": "fallback-visible",
+          "support": "generated",
+          "target": ".claude/rules/project-os.md",
+          "validation": "path-rule-collection",
           "verification": {
-            "configuration": "not-applicable",
-            "degradation": "Claude Code soporta seleccion por ruta mediante frontmatter paths en .claude/rules, pero el constructor escribe un archivo agregado con alcance universal y no conserva la seleccion por glob. Promover la celda exige un renderer por regla. La documentacion oficial de esta capacidad no publica una version minima, asi que no se declara una: inventarla seria una afirmacion fechada sin fuente.",
+            "configuration": "fixture:path-rule-collection",
+            "degradation": "La colección conserva globs por regla; su índice es una superficie compartida. La fixture verifica selectores y cuerpos, no carga ni adherencia del modelo. Sin versión mínima publicada. Celda migrada de la semilla 1.0.0 en #103 (4 de octubre de 2026).",
             "fallback": "AGENTS.md",
             "minimumVersion": "undetermined",
             "smoke": "not-verified",
             "source": "https://code.claude.com/docs/en/memory",
-            "sourceCheckedOn": "2026-08-19",
+            "sourceCheckedOn": "2026-09-05",
             "startup": "not-verified",
             "surfaces": [
               "claude-code-cli"
@@ -326,17 +326,17 @@
         },
         "pathRules": {
           "owner": "constructor",
-          "support": "documented",
-          "target": "AGENTS.md",
-          "validation": "fallback-visible",
+          "support": "generated",
+          "target": ".cursor/rules/project-os.mdc",
+          "validation": "path-rule-collection",
           "verification": {
-            "configuration": "not-applicable",
-            "degradation": "Cursor soporta globs por regla, pero el constructor escribe un archivo agregado con alcance universal y no conserva la seleccion por glob. Promover la celda exige un renderer por regla. La documentacion oficial de esta capacidad no publica una version minima, asi que no se declara una: inventarla seria una afirmacion fechada sin fuente.",
+            "configuration": "fixture:path-rule-collection",
+            "degradation": "La colección conserva globs por regla; su índice es una superficie compartida. La fixture verifica selectores y cuerpos, no carga ni adherencia del modelo. Sin versión mínima publicada. Celda migrada de la semilla 1.0.0 en #103 (4 de octubre de 2026).",
             "fallback": "AGENTS.md",
             "minimumVersion": "undetermined",
             "smoke": "not-verified",
-            "source": "https://cursor.com/docs/rules",
-            "sourceCheckedOn": "2026-08-19",
+            "source": "https://cursor.com/docs/context/rules",
+            "sourceCheckedOn": "2026-09-05",
             "startup": "not-verified",
             "surfaces": [
               "cursor-ide"
@@ -468,26 +468,31 @@
         },
         "pathRules": {
           "owner": "constructor",
-          "support": "documented",
-          "target": "AGENTS.md",
-          "validation": "fallback-visible",
+          "support": "generated",
+          "target": ".github/instructions/project-os.instructions.md",
+          "validation": "path-rule-collection",
           "verification": {
-            "configuration": "not-applicable",
-            "degradation": "Copilot soporta applyTo por archivo en .github/instructions, pero el constructor escribe un archivo agregado con alcance universal y no conserva la seleccion por glob. Visual Studio ademas solo lee instrucciones por ruta en chat y revision. Promover la celda exige un renderer por regla. GitHub Copilot es un servicio sin version instalable por el repositorio, asi que no hay una version minima observable desde el arbol y la celda no declara una.",
+            "configuration": "fixture:path-rule-collection",
+            "degradation": "La colección conserva globs por regla con applyTo; su índice es una superficie compartida. La fixture verifica selectores y cuerpos, no carga ni adherencia del modelo. Según la tabla oficial de soporte, consultada el 4 de octubre de 2026, leen .github/instructions: en GitHub.com, el cloud agent y la revisión de código; la CLI; en VS Code, el Chat y el cloud agent; en Visual Studio, el Chat; y en JetBrains y Xcode, Chat, cloud agent y revisión de código. No las leen el Chat de GitHub.com, el Chat de Eclipse ni la revisión de código de VS Code y Visual Studio, que solo usan las instrucciones de todo el repositorio. GitHub Copilot es un servicio sin versión instalable, así que la celda no declara una versión mínima. Celda migrada de la semilla 1.0.0 en #103, con las superficies corregidas según la fuente oficial.",
             "fallback": "AGENTS.md",
             "minimumVersion": "unversioned-service",
             "smoke": "not-verified",
             "source": "https://docs.github.com/en/copilot/reference/custom-instructions-support",
-            "sourceCheckedOn": "2026-08-19",
+            "sourceCheckedOn": "2026-10-04",
             "startup": "not-verified",
             "surfaces": [
-              "copilot-chat",
+              "copilot-cli",
               "copilot-cloud-agent",
-              "copilot-code-review"
+              "copilot-code-review",
+              "copilot-jetbrains",
+              "copilot-visual-studio",
+              "copilot-vs-code",
+              "copilot-xcode"
             ],
             "toolListing": "not-verified",
             "unsupportedSurfaces": [
-              "copilot-visual-studio"
+              "copilot-chat",
+              "copilot-eclipse-chat"
             ]
           }
         },

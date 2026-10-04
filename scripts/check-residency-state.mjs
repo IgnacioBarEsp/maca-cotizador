@@ -121,6 +121,29 @@ function discoverChange(root, requestedChange, errors) {
   return active[0];
 }
 
+// D-042: every change declares the documentation surface, because that universal profile does not admit
+// "not applicable". Without it, the evidence the gate requires (issue-link, adversarial-review and
+// product-surface-review) could be marked not applicable with a product profile's condition.
+function validateDeclaredSurfaces(repositoryRoot, change, errors) {
+  const readinessPath = path.join(repositoryRoot, 'openspec', 'changes', change, 'readiness.json');
+  if (!fs.existsSync(readinessPath)) {
+    errors.push(`Falta openspec/changes/${change}/readiness.json.`);
+    return;
+  }
+
+  let readiness;
+  try {
+    readiness = JSON.parse(fs.readFileSync(readinessPath, 'utf8'));
+  } catch (error) {
+    errors.push(`readiness.json no contiene JSON válido: ${error.message}`);
+    return;
+  }
+
+  if (!isObject(readiness) || !Array.isArray(readiness.surfaces) || !readiness.surfaces.includes('documentation')) {
+    errors.push('readiness.json debe declarar la superficie documentation (D-042).');
+  }
+}
+
 export function validateResidencyState({ root = process.cwd(), change: requestedChange } = {}) {
   const repositoryRoot = path.resolve(root);
   const errors = [];
@@ -251,6 +274,8 @@ export function validateResidencyState({ root = process.cwd(), change: requested
   if (artifact.reviews.length !== REQUIRED_GUIDES.length) {
     errors.push(`reviews debe contener exactamente ${REQUIRED_GUIDES.length} entradas.`);
   }
+
+  validateDeclaredSurfaces(repositoryRoot, change, errors);
 
   const rootReadme = path.join(repositoryRoot, 'README.md');
   const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');

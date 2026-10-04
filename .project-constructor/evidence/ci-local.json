@@ -1,9 +1,9 @@
 {
   "schemaVersion": "1.0.0",
-  "configHash": "1d4bcf57abac7c1093fa025d8493bf53ef86b98b4cdeaf5a38fce0023003f4de",
+  "configHash": "cf4de34d46c3ef2b73bb0eb695636e0f21ab55dc2280bc725d7a3ce12436de0d",
   "status": "PASS",
-  "capturedAt": "2026-09-01T23:51:39.099Z",
-  "capturedBy": "opencode (auditoria de entorno local); smoke read-only, sin secretos",
+  "capturedAt": "2026-10-04T17:38:15.046Z",
+  "capturedBy": "Claude Code en la sesión de Ignacio (change upgrade-constructor-profile-evidence, #103); ejecución local de solo lectura sobre el repositorio, sin secretos",
   "smoke": {
     "workflow": ".github/workflows/project-constructor.yml",
     "readOnly": true,
@@ -28,7 +28,7 @@
       0,
       0
     ],
-    "doctorVerdict": "PASS (13 PASS, 0 FAIL, 3 WARN, 13 SKIP)",
-    "note": "Ejecucion local fuera de la matriz CI (Node 24); el workflow es advisory."
+    "doctorVerdict": "PASS (13 PASS, 0 FAIL, 3 WARN, 13 SKIP; WARN: git.working-tree, debt.github, ci.execution)",
+    "note": "Ejecución local con Node 24, una de las dos versiones de la matriz del workflow (22.22.0 y 24.x); el workflow es advisory. El recibo anterior, del 1 de septiembre de 2026, correspondía al workflow del constructor 0.2.0. El doctor corrió sin recibo, por eso ci.execution aparece como WARN en este veredicto."
   }
 }

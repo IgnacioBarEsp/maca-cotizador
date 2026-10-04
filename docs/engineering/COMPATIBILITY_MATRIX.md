@@ -21,10 +21,10 @@ file.
 
 | Harness | Instructions | Rules by path | Skills | Permissions | MCP | Profiles |
 |---|---|---|---|---|---|---|
-| Claude Code | native | documented | native | documented | native | documented |
+| Claude Code | native | generated | native | documented | native | documented |
 | Codex | native | documented | native | documented | native | documented |
-| Cursor | native | documented | native | documented | native | documented |
-| GitHub Copilot | native | documented | native | documented | generated | documented |
+| Cursor | native | generated | native | documented | native | documented |
+| GitHub Copilot | native | generated | native | documented | generated | documented |
 | OpenCode | generated | documented | native | documented | native | documented |
 
 The generated matrix inside `AGENTS.md` carries the full record for every cell: minimum version, the dated
@@ -48,10 +48,12 @@ that scan more than one directory.
 
 ### Declared degradations
 
-Rules by path stay `documented` in this version. Claude Code, Cursor, and GitHub Copilot all support
-per-path selection, but the constructor writes one aggregate file with a universal scope, so per-glob
-selection is not preserved. Promotion requires a per-rule renderer and fixtures proving equivalent
-selection; it is not part of this version.
+Rules by path are `generated` for Claude Code, Cursor and Copilot CLI: each canonical rule becomes a file
+with its selector, while the aggregate files are indexes. The offline fixture checks selectors and bodies;
+it does not prove model adherence. Codex and OpenCode retain `documented` textual fallbacks. Use portable
+lowercase IDs and relative slash-separated globs with `*`, `**` or `?`; list multiple patterns separately.
+Ambiguous selectors fail before writes. Existing consumers keep their seed-once matrix until an explicit
+migration, so their declared support can remain conservative even after new files are generated.
 
 Permissions stay `documented` on all five. The canonical vocabulary in `.project-os/permissions.json` is
 abstract capability tokens, not tool names or shell patterns, so deriving enforcement syntax from it would
@@ -74,11 +76,19 @@ the six capabilities. Resemblance to an already supported surface never promotes
 
 | Environment | Runtime configured in advisory CI | Contract |
 |---|---|---|
-| Ubuntu | Node 20.20.0 and 22.22.0 | Locked install, parity check, OPSX check, doctor JSON, and OpenSpec validation |
-| Windows | Node 20.20.0 and 22.22.0 | Same commands through npm and the Node runtime; no Bash dependency in the constructor |
-| macOS | Node 20.20.0 and 22.22.0 | Same commands through npm and the Node runtime |
+| Ubuntu | Node 22.22.0 and 24.x | Locked install, parity check, OPSX check, doctor JSON, and OpenSpec validation |
+| Windows | Node 22.22.0 and 24.x | Same commands through npm and the Node runtime; no Bash dependency in the constructor |
+| macOS | Node 22.22.0 and 24.x | Same commands through npm and the Node runtime |
 
-The supported Node range is `^20.20.0 || >=22.22.0`. Generated text uses LF and repository-relative paths.
+The supported Node range is `^22.22.0 || ^24.18.0`; Node 24 is recommended. Support follows upstream LTS
+lines, the minimum advances when a supported line reaches EOL, and Node 26 stays excluded until it becomes
+LTS and the policy is reviewed. The next review checkpoint is 2026-10-28; confirm the current
+[Node.js release schedule](https://github.com/nodejs/Release#release-schedule) before changing the range.
+Generated text uses LF and repository-relative paths.
+
+Consumers moving from Node 20 must switch their local and CI runtime to Node 22.22.0+ or Node 24.18.0+
+(recommended) before installing core 1.0.0; update `.nvmrc` and the consumer matrix. No data migration is
+required, and prior published package artifacts remain immutable.
 Filesystem preflight rejects unsafe traversal and symlink escape. The advisory matrix uses `fail-fast:
 false` to collect all results, but an individual failure remains a failure. A missing, skipped, or
 cancelled job is not success evidence.
