@@ -1,7 +1,7 @@
 # technical-discovery-architecture Specification
 
 ## Purpose
-TBD - created by archiving change discover-universal-product-architecture. Update Purpose after archive.
+Exigir que la selección técnica del producto se base en evidencia: ningún perfil técnico se activa sin una comparación documentada, un ADR aprobado y un change acotado, y la universalidad sin conexión se prueba en lugar de suponerse.
 ## Requirements
 ### Requirement: Technical selection remains evidence-gated
 

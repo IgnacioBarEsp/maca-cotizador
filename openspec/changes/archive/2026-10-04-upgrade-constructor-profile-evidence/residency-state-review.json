@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "upgrade-constructor-profile-evidence",
+  "issue": 103,
+  "reviewedOn": "2026-10-04",
+  "evidenceRef": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "El estado actual cambia: el PR #102 integró el ADR y cerró #88, y la migración de perfiles (#103) dejó el constructor en 1.0.0 con D-042. Los perfiles técnicos no se activan en todo el repositorio; cada uno se activará cuando una versión publicada del constructor verifique su evidencia y haya evidencia real (#104). Lo inmediato es #32, que, si solo produce el diagrama y el diccionario, es un change de diseño con su revisión de superficies y #103 como dependencia. Se agrega E-010 a las fuentes.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/04-history.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "El orden de construcción cita la migración de perfiles como #103 con D-042. Los gates actuales agregan la evidencia de los perfiles por change, la revisión de superficies y las dos condiciones de la activación global (#104). La lista de gates pendientes de la arquitectura aclara que es un resumen, porque omitía tres gates de la sección 12 del ADR (desalojo real, suite de contrato en SQLCipher y fusión con dos dispositivos). El alcance y las 500 horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La migración de perfiles es interna del repositorio y no cambia lo que solo MACA decide ni las sesiones planeadas (#35 y #70). No hay preguntas nuevas para MACA (D-027).",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/08-architecture-decision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Lo inmediato pasa de cerrar #88, ya integrado, a cerrar #103 por PR. La migración sale de la lista posterior. #32 y #36 quedan como siguientes pasos y, si solo producen diagramas, diccionario y criterios, son changes de diseño con su revisión de superficies; el readiness de #32 declara #103 como dependencia (D-042). La responsabilidad del flujo SDD agrega la declaración de superficies, la evidencia product-surface-review en todo change y el Purpose de las specs nuevas después del archivo. El inicio de producto exige también la migración.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 3 y 4 de octubre: la integración del ADR por el PR #102, el constructor 1.0.0, D-042 con las dos condiciones de la activación global (#104), las deudas resueltas y los dos defectos corregidos del cierre de #88. El hito del ADR aclara que el arranque sin red en Chrome Android pasó el 3 de octubre.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/README.md",
+        "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "Se agrega el riesgo de cerrar trabajo de producto sin su evidencia, controlado por D-042 con la evidencia de los perfiles declarados, la revisión de superficies y la revisión adversarial. La lista de cambios sin horas oficiales incluye #100, #103 y el ADR #88, igual que el backlog, y los tres tienen 0 horas estimadas en el Project. El dictamen de alcance y las 500 horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md",
+        "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md"
+      ]
+    }
+  ]
+}

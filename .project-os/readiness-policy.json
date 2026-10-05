@@ -35,7 +35,8 @@
       "requireAdversarialReview": true,
       "requiredEvidenceIds": [
         "issue-link",
-        "adversarial-review"
+        "adversarial-review",
+        "product-surface-review"
       ],
       "requiredFiles": [
         "proposal.md",

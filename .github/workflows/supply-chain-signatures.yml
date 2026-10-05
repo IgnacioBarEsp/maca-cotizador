@@ -1,0 +1,54 @@
+name: Supply chain signatures
+
+# Consultivo: verifica las firmas del registro y las atestaciones de las herramientas de la raíz, y compara
+# el constructor instalado con su tarball publicado. La entrada del constructor en package-lock.json no
+# lleva integrity, así que npm ci no la verifica por sí solo (E-010).
+# Un job fallido es un fallo; un job omitido, cancelado o ausente no es evidencia de éxito.
+
+on:
+  pull_request:
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/supply-chain-signatures.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  signatures:
+    name: Registry signatures of the root tooling (Node 24.18.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: "true"
+      DO_NOT_TRACK: "1"
+      OPENSPEC_TELEMETRY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.18.0"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Verifica la firma del registro sobre el integrity publicado de cada paquete, no los archivos instalados.
+      - run: npm audit signatures
+      # Compara los archivos instalados del constructor con su tarball publicado, cuyo sha512 debe ser el integrity firmado.
+      - name: Compare the installed constructor with its published tarball
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package-lock.json').packages['node_modules/create-project-engineering-os'].version")"
+          expected="$(npm view "create-project-engineering-os@${version}" dist.integrity)"
+          workdir="$(mktemp -d)"
+          npm pack "create-project-engineering-os@${version}" --pack-destination "$workdir" --silent > /dev/null
+          tarball="$(ls "$workdir"/*.tgz)"
+          actual="sha512-$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+          if [ "$actual" != "$expected" ]; then
+            echo "El tarball de create-project-engineering-os@${version} no coincide con el integrity publicado." >&2
+            exit 1
+          fi
+          mkdir "$workdir/content"
+          tar -xzf "$tarball" -C "$workdir/content"
+          diff -r "$workdir/content/package" node_modules/create-project-engineering-os

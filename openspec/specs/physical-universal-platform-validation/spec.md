@@ -1,7 +1,7 @@
 # physical-universal-platform-validation Specification
 
 ## Purpose
-TBD - created by archiving change validate-expo-physical-platforms. Update Purpose after archive.
+Registrar la validación física del spike de Expo por superficie (dispositivo, sistema, conexión, fecha y resultado), con el mismo flujo local-first mínimo en cada una y sin datos privados ni conclusiones que la evidencia no respalde.
 ## Requirements
 ### Requirement: Execution is traceable by physical surface
 The repository SHALL record each attempted physical execution of the isolated Expo spike as an independent surface in E-006, including device model, operating-system version, connection mode, execution date and outcome. E-006 SHALL include the numeric Expo Go or browser version when captured; when it is not captured, it SHALL instead record the test date, the owner's attestation that the latest official store release was installed and the resulting reproducibility limitation.

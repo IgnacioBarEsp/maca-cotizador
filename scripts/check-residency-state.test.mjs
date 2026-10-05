@@ -52,8 +52,10 @@ function createFixture() {
   };
   const artifactPath = path.join(root, 'openspec', 'changes', 'fixture-change', 'residency-state-review.json');
   writeJson(artifactPath, artifact);
+  const readinessPath = path.join(root, 'openspec', 'changes', 'fixture-change', 'readiness.json');
+  writeJson(readinessPath, { surfaces: ['documentation', 'harness-tooling'] });
 
-  return { root, artifact, artifactPath };
+  return { root, artifact, artifactPath, readinessPath };
 }
 
 function withFixture(run) {
@@ -151,6 +153,33 @@ for (const invalidCase of invalidCases) {
     });
   });
 }
+
+test('rechaza un readiness sin la superficie documentation (D-042)', () => {
+  withFixture(({ root, readinessPath }) => {
+    writeJson(readinessPath, { surfaces: ['ui'] });
+    const result = validateResidencyState({ root, change: 'fixture-change' });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /debe declarar la superficie documentation/);
+  });
+});
+
+test('rechaza la ausencia de readiness.json', () => {
+  withFixture(({ root, readinessPath }) => {
+    fs.rmSync(readinessPath);
+    const result = validateResidencyState({ root, change: 'fixture-change' });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /Falta .*readiness\.json/);
+  });
+});
+
+test('rechaza un readiness.json que no es JSON', () => {
+  withFixture(({ root, readinessPath }) => {
+    fs.writeFileSync(readinessPath, '{ surfaces: ');
+    const result = validateResidencyState({ root, change: 'fixture-change' });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join('\n'), /readiness\.json no contiene JSON válido/);
+  });
+});
 
 const emptyGitConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'maca-gitconfig-'));
 const emptyGitConfig = path.join(emptyGitConfigDir, 'config');

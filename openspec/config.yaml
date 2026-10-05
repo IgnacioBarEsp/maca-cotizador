@@ -1,12 +1,22 @@
 schema: spec-driven
 
 context: |
-  Environment bootstrap and product discovery are closed. The production architecture is approved in
+  Environment bootstrap and technical discovery are closed. The production architecture is approved in
   docs/residencia/08-architecture-decision.md (ADR-001, 2026-10-03; decisions D-032 to D-041): Expo SDK 57,
   SQLCipher on mobile and passphrase-encrypted IndexedDB on the web, one Cloudflare Worker with D1 and KV,
   Firebase Auth only at device link time, and the own sync protocol v1. No product code exists yet, and the
-  gates in ADR-001 section 12 are still open. The conditional evidence profiles in ADR-001 section 8 activate
-  only through an explicit migration (D-038), before the first product change.
+  gates in ADR-001 section 12 are still open. The repository uses create-project-engineering-os 1.0.0 (Node
+  ^22.22.0 || ^24.18.0). Per D-042 (which partly supersedes D-038), a product change adds or modifies product
+  code, dependencies, configuration, schemas or migrations in code, server contracts, builds or deployments;
+  design-only changes are not product changes. A product change lists in its readiness surfaces every ADR-001
+  section 8 profile (ui, auth-security, backend-api, data-migration-sync, infra-deploy) whose not-applicable
+  condition in .project-os/profiles.json is false for it, and the archive gate requires their validations and
+  manual evidence. Every change declares the documentation surface and records the product-surface-review
+  evidence. Those profiles stay globally
+  inactive until a published constructor version verifies their evidence receipts and they have real product
+  evidence (#104); ai and library-cli do not apply. The constructor stage value stays environment-bootstrap
+  because 1.0.0 supports no other stage; the agent instructions (.project-os/instructions.md) state that the
+  architecture is approved.
 
   Read AGENTS.md, docs/engineering/README.md, the active issue, the applicable master plan, and the bounded
   change context before creating artifacts. Current code/runtime/tests describe real state; active specs

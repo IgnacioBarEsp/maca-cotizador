@@ -2,7 +2,37 @@
   "$defs": {
     "fileRecord": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "adopted": {
+                "const": true
+              }
+            },
+            "required": [
+              "adopted"
+            ]
+          },
+          "then": {
+            "properties": {
+              "owner": {
+                "const": "project"
+              },
+              "seeded": {
+                "const": false
+              }
+            },
+            "required": [
+              "seeded"
+            ]
+          }
+        }
+      ],
       "properties": {
+        "adopted": {
+          "const": true
+        },
         "hash": {
           "$ref": "#/$defs/nullableHash"
         },

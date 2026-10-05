@@ -52,7 +52,7 @@ El detalle y los motivos están en `backlog-restructure.md`, dentro del change `
 - El tablero operativo es [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
 - Las épicas #8, #17, #31, #38, #44, #52, #55, #61 y #67 tienen 0 horas y listan sus hijos vigentes en su sección Enriquecida.
 - Las tareas ya terminadas se muestran como `Completado`; el material cerrado que ya no debe aparecer se archiva. Ningún issue se borra (D-025).
-- Los cambios de gobierno (#79, #83, #85 y #90) tienen 0 horas oficiales. No inflan el plan de producto.
+- Los cambios de gobierno (#79, #83, #85, #90, #100 y #103) y el ADR #88 tienen 0 horas oficiales. No inflan el plan de producto. #104, que rastrea la activación global de los perfiles, tampoco tiene horas.
 - Las posibilidades condicionadas (#74, #75 y #98) no tienen horas reservadas. Los reportes de materiales y de temporada sí son promesas internas y viven dentro de sus fases.
 - Las fechas objetivo siguen el orden de dependencias: change #90, ADR #88, diseño y después los módulos. D-024 mantiene todas las promesas y acepta el riesgo de calendario.
 
@@ -71,8 +71,8 @@ El detalle y los motivos están en `backlog-restructure.md`, dentro del change `
 3. **ADR #88 (change 2), aprobado el 3 de octubre de 2026:**
    - spikes de backend, web y Android hechos ([E-009](evidence/E-009-production-architecture-spikes.md));
    - [ADR-001](08-architecture-decision.md) y [ruta de escalamiento](09-scaling-path.md) vigentes;
-   - se cierra por PR.
+   - integrado el 3 de octubre de 2026 por el PR #102.
 
-   Antes del primer change de producto se hace la migración de perfiles de evidencia (D-038).
-4. **Change 3:** modelo de datos, criterios de aceptación, prototipo y congelamiento del alcance (#32, #34 a #37). La prueba del prototipo (#35) incluye la revisión de lo precargado y la línea base (#23).
+   **Migración de perfiles de evidencia (#103, D-042):** el constructor pasa a 1.0.0. Cada change de producto declara las superficies de producto que toca, y el gate de archivo le exige la evidencia de esos perfiles. Todo change registra además su revisión de superficies (`product-surface-review`) ([E-010](evidence/E-010-constructor-upgrade-profile-evidence.md)). La activación global de los perfiles se rastrea en #104. Ni #103 ni #104 tienen horas oficiales.
+4. **Change 3:** modelo de datos, criterios de aceptación, prototipo y congelamiento del alcance (#32, #34 a #37). Los changes de diseño no declaran perfiles técnicos, pero su revisión de superficies registra los que declarará su implementación. Si el prototipo (#34) es código de producto, declara `ui` (D-042). La prueba del prototipo (#35) incluye la revisión de lo precargado y la línea base (#23).
 5. **Módulos en orden:** catálogo y recetas, cotizador, nota y comprobante, pedidos, calidad y despliegue, documentación y entrega. MACA confirma los plazos de retención en la sesión del prototipo (#35, D-039), y en la capacitación (#70) se decide quién renueva cada año la instalación de iPhone.

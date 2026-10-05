@@ -1,6 +1,6 @@
 # Residencia MACA: empieza aquí
 
-Actualizado: **3 de octubre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
+Actualizado: **4 de octubre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
 
 ## Estado actual
 
@@ -31,15 +31,20 @@ Actualizado: **3 de octubre de 2026**. Esta es la entrada práctica para Ignacio
     - se decidió cifrar los datos de la web con una frase de acceso, con un prototipo probado que se integra en el código de producto;
     - la atomicidad se probó en la base real;
   - las dos pruebas de Ignacio en el Galaxy S21 pasaron: el reinicio de la app y el arranque de la web sin red;
-  - el iPhone y otros gates quedan pendientes y no cuentan como aprobados.
+  - el iPhone y otros gates quedan pendientes y no cuentan como aprobados;
+  - el [PR #102](https://github.com/IgnacioBarEsp/maca-cotizador/pull/102) lo integró el 3 de octubre y cerró #88.
+- **Migración de perfiles de evidencia (#103, D-042):**
+  - el constructor del repositorio pasó a la versión 1.0.0, que pide Node 22 o 24;
+  - los perfiles técnicos todavía no se activan en todo el repositorio, porque esa versión no puede verificar su evidencia;
+  - cada change de producto declara las superficies de producto que toca, y el gate le exige la evidencia de esos perfiles ([E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)).
 - **Pendiente:**
   - no existe todavía aplicación de producto;
-  - antes del primer change de producto se migran los perfiles de evidencia (D-038).
+  - cada perfil técnico se activará en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real del trabajo de producto (D-042, #104).
 - **Calendario:** se mantienen todas las promesas y el riesgo queda aceptado, sin revisión formal (D-024).
 
 ## Qué hacer ahora
 
-1. **Migrar los perfiles de evidencia (D-038)**, en su propio issue, antes del modelo de datos (#32). A MACA no hay nada que enviarle ahora (D-027); lo que solo ella decide se trata en la sesión del prototipo (guía [02](<02 PREGUNTAS PARA MACA.md>)).
+1. **Empezar el modelo de datos (#32).** Si solo produce el diagrama y el diccionario, es un change de diseño: no declara perfiles técnicos, pero su revisión de superficies registra los que declarará el change que lo implemente, según la sección 8 del [ADR-001](../08-architecture-decision.md) (D-042). Su readiness declara #103 como dependencia. A MACA no hay nada que enviarle ahora (D-027); lo que solo ella decide se trata en la sesión del prototipo (guía [02](<02 PREGUNTAS PARA MACA.md>)).
 2. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales, incluido el de los spikes.
 
 A MACA solo le tocan sesiones que ya estaban planeadas:
@@ -71,6 +76,7 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 - [Discovery técnico](../07-technical-discovery.md)
 - [ADR-001 — arquitectura universal de producción](../08-architecture-decision.md)
 - [E-009 — micro-spikes de la arquitectura](../evidence/E-009-production-architecture-spikes.md)
+- [E-010 — constructor 1.0.0 y evidencia de perfiles por change](../evidence/E-010-constructor-upgrade-profile-evidence.md)
 - [E-007 — proceso real de MACA](../evidence/E-007-maca-process-reconciliation.md)
 
 Los seis documentos homónimos del escritorio anterior son antecedentes del 24 de agosto. Hoy se conservan en la carpeta privada del repositorio. No deben usarse para decidir el estado actual.

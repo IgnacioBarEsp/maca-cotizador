@@ -1,26 +1,25 @@
 # Plan de acción vigente
 
-Actualizado: **3 de octubre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
+Actualizado: **4 de octubre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
 
 ## Ahora
 
-1. **Cerrar el ADR #88 por PR.** El [ADR-001](../08-architecture-decision.md) se aprobó el 3 de octubre de 2026, después de los micro-spikes ([E-009](../evidence/E-009-production-architecture-spikes.md)), de la revisión adversarial, que cerró sin Blockers ni Majors, y de las dos pruebas de Ignacio en el Galaxy S21.
+1. **Cerrar la migración de perfiles (#103) por PR.** El constructor pasó a 1.0.0, y D-042 define cómo se exige la evidencia de los perfiles del ADR-001 en cada change de producto ([E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)). El ADR #88 ya se integró el 3 de octubre de 2026 por el PR #102.
 2. **Registrar el trabajo.** Mantener la bitácora privada de horas reales, las minutas y la evidencia desde cada cambio, no al final del semestre.
 
-## Después del ADR
+## Después de la migración
 
-1. **Migrar los perfiles de evidencia (D-038)** en un change explícito, con su propio issue, porque el constructor actual solo acepta los perfiles de bootstrap. #32 depende de esa migración.
-2. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario y del protocolo v1 (D-035).
-3. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23). MACA también:
+1. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario y del protocolo v1 (D-035). Si solo producen diagramas, diccionario y criterios, son changes de diseño: no declaran perfiles técnicos, pero su revisión de superficies registra los que declarará su implementación (D-042). El readiness de #32 declara #103 como dependencia.
+2. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23). MACA también:
    - confirma la retención (D-039);
    - decide la cuenta Apple;
    - hace la sesión de cuentas;
    - da el modelo de la tablet (ADR-001, sección 13).
-4. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
+3. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
 
 ## Inicio de producto
 
-La primera implementación real comienza solo después del ADR y de una especificación SDD completa. El orden modular es:
+La primera implementación real comienza solo después del ADR, de la migración de perfiles (#103) y de una especificación SDD completa. El orden modular es:
 1. catálogo y recetas;
 2. cotizador, con ficha de cliente e imagen de referencia;
 3. nota y comprobante;
@@ -41,6 +40,8 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 - Mantener issue, Project, especificación, pruebas, evidencia e historial enlazados.
 - Revisar las seis guías antes de cada archivo mediante `residency-state-review.json`.
 - Detener el cierre ante inconsistencia, evidencia faltante o un Blocker o Major de la revisión adversarial.
+- En cada change de producto, declarar en el readiness las superficies de producto que toca y entregar la evidencia de esos perfiles. En todo change, declarar la superficie `documentation` y registrar la revisión de superficies (`product-surface-review`); el gate de archivo exige las dos. Una superficie omitida es un Blocker de la revisión adversarial (D-042).
+- Si un change crea una spec nueva, redactar su Purpose después del archivo, porque el constructor rechaza el texto que siembra OpenSpec.
 - Alimentar gradualmente el reporte final desde evidencia sanitizada.
 
 ## No hacer todavía
@@ -59,4 +60,5 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 - [Discovery y gates técnicos](../07-technical-discovery.md)
 - [ADR-001](../08-architecture-decision.md)
 - [Ruta de escalamiento](../09-scaling-path.md)
+- [E-010 — constructor 1.0.0 y evidencia de perfiles por change](../evidence/E-010-constructor-upgrade-profile-evidence.md)
 - [GitHub Project](https://github.com/users/IgnacioBarEsp/projects/2)

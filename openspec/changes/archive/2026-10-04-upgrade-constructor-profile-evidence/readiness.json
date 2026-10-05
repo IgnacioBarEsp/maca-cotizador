@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 103,
+  "change": "upgrade-constructor-profile-evidence",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 8 passed, 0 failed (4 oct 2026). Archive de prueba en dos copias del árbol: Specs updated successfully, Purpose conservado, OpenSpec 7 de 7.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "D-042, ADR-001 (secciones 8 y 12), E-010, backlog, historia, índices, las seis guías y los artefactos del change existen. residency:state:check dio PASS en residency-state-review y private-sources; residency:state:test, 19 de 19.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura con anclas: 286 enlaces relativos en 181 archivos, 0 rotos (4 oct 2026). Revisión de tablas: 144 tablas, 0 problemas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a E-010 y a las decisiones en 2 saltos (docs/residencia/README.md) y al ADR-001 en 1. AGENTS.md no llega en dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente; se probó que un enlace en .project-os/instructions.md se rompe en los espejos de otras carpetas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Revisión manual y tres pasadas adversariales: D-042 separa el camino aprobado por Ignacio de las ampliaciones del change; E-010 dice qué verifica cada gate y qué no (estructura, no veracidad); lo no ejecutado, como el CI del PR, no cuenta como aprobado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check 28 PASS y 0 FAIL, debt check PASS con el plan product-roadmap en 4/5 unidades y 7 ítems (4 oct 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC, state=stable, después de las diez transacciones del change (lista en E-010).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "Las celdas pathRules de Claude, Cursor y Copilot se migraron a la semilla 1.0.0, y las de Copilot se ajustaron a la tabla oficial de soporte de GitHub (4 oct 2026). Los espejos se regeneraron, y la paridad, el sync y opsx-check pasan sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 28 PASS, 0 FAIL, incluido el Purpose redactado de las siete specs.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: veredicto PASS; 14 PASS, 0 FAIL, 2 WARN esperados (árbol de trabajo con el change en curso; el doctor no sincroniza GitHub) y 13 SKIP (7 perfiles inactivos, 3 señales MCP y 3 de code-intelligence). ci.execution en PASS con el recibo regenerado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "npm run project-os:bootstrap: IN_SYNC, mutación no, state=stable; un segundo upgrade --check también dio IN_SYNC.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/103",
+      "justification": "Issue con Historia Original intacta, Enriquecida, plan aprobado, bloque de readiness y una adenda con las ampliaciones del 4 de octubre. Gate de propose: 13 PASS con 0.2.0 y con 1.0.0. La activación global se rastrea en #104.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md#revisión-adversarial-independiente-4-de-octubre-de-2026",
+      "justification": "Revisor independiente con contexto limpio, en solo lectura, con experimentos en clones propios. Primera pasada: 1 Blocker, 2 Majors, 10 Minors y 3 Questions. Re-verificación: 1 Major, 4 Minors y 1 Question, con tres regresiones. Verificación final: 0 Blockers, 0 Majors y 1 Minor, ya corregido.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/upgrade-constructor-profile-evidence/design.md",
+      "justification": "Change de herramientas y gobierno, no de producto: no toca interfaz, identidad ni datos sensibles, el Worker, datos persistidos ni despliegues, así que la condición que excluye por completo a ui, auth-security, backend-api, data-migration-sync e infra-deploy es verdadera. Declara documentation y harness-tooling. ai y library-cli no aplican.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/upgrade-constructor-profile-evidence/residency-state-review.json",
+      "justification": "Seis guías revisadas el 4 de octubre de 2026: cinco actualizadas y una sin cambios, cada una con sus fuentes canónicas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-042 sustituye en parte a D-038 y registra la deriva del constructor: el doctor de 1.0.0 rechaza perfiles técnicos activos y el valor stage no admite otra etapa. D-041 se corrigió con nota. Los defectos heredados y las degradaciones del constructor están en E-010.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md#observaciones-clasificadas",
+      "justification": "Clasificadas: lockfile sin integrity para el constructor, compensado en el CI con la comparación del tarball; Node 24.x flotante en el workflow del constructor; reglas por ruta en 3 de 5 harness; celda de Copilot corregida según la fuente oficial. Las mejoras del constructor quedaron como deuda opcional sin unidades.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md#ensayo-final-de-rollback-y-archive-4-de-octubre-de-2026",
+      "justification": "En una copia del árbol final se revirtieron las diez transacciones del change en orden inverso, todas ROLLED_BACK. Después de restaurar los archivos del proyecto, ejecutar npm ci y revertir la documentación, la copia quedó idéntica a main, con 0.2.0, sync IN_SYNC y doctor PASS.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Antes del merge, en esta copia: project-os rollback de todas las transacciones del change en orden inverso (lista en E-010); restaurar desde main package.json, package-lock.json, el recibo de CI, openspec/config.yaml, harness-capabilities.json, readiness-policy.json, instructions.md y el registro de deuda; ejecutar npm ci; y revertir con Git la documentación, las specs, el validador de residencia y el workflow nuevo. Después del merge: git revert -m 1 del PR.",
+    "status": "verified",
+    "evidence": "Ensayo completo en una copia del árbol final: diez transacciones revertidas y copia idéntica a main, con 0.2.0, sync IN_SYNC y doctor PASS. El revisor simuló el merge y el revert, con el mismo resultado.",
+    "justification": "No hay datos reales, servicios externos ni cobros: el change solo cambia herramientas, configuración del repositorio y documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md#verificación-final-4-de-octubre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

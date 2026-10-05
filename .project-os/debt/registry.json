@@ -105,6 +105,134 @@
       "createdAt": "2026-10-03",
       "updatedAt": "2026-10-04",
       "resolution": null
+    },
+    {
+      "id": "debt-1fd047d35b49",
+      "title": "Conservar integrity en la entrada del constructor del lockfile",
+      "description": "Conservar integrity en la entrada del constructor del lockfile",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "package-lock.json",
+      "consequence": "La normalización del lockfile que hace el constructor (exactPackageEntry) quita el integrity que npm graba para create-project-engineering-os, así que npm ci no compara su tarball con un hash fijado. El workflow supply-chain-signatures.yml lo compensa en cada PR que toca package.json o el lockfile: npm audit signatures verifica la firma del registro sobre el integrity publicado, y un paso descarga el tarball publicado, comprueba su sha512 y compara su contenido con la instalación.",
+      "remediation": "Proponer en el repositorio del constructor que su normalización conserve el integrity publicado. Si se adopta, retirar la compensación solo cuando el lockfile vuelva a tener integrity para todas las entradas.",
+      "evidence": [
+        {
+          "type": "command-output",
+          "ref": "npm audit signatures (4 de octubre de 2026): 81 firmas y 10 atestaciones verificadas, entre ellas la del constructor 1.0.0; 0 inválidas. La comparación con el tarball publicado coincidió y detectó una alteración de prueba en una copia. package-lock.json: 81 entradas resolved y 80 integrity.",
+          "date": "2026-10-04"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "upgrade-constructor-profile-evidence",
+          "date": "2026-10-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-10-04",
+      "updatedAt": "2026-10-04",
+      "resolution": null
+    },
+    {
+      "id": "debt-61f49cf703c0",
+      "title": "Fijar una versión exacta de Node 24 en el workflow advisory del constructor",
+      "description": "Fijar una versión exacta de Node 24 en el workflow advisory del constructor",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": ".github/workflows/project-constructor.yml",
+      "consequence": "La matriz del workflow, que pertenece al constructor, usa 24.x flotante, contra la regla de versiones exactas. Editarlo aquí produce deriva. Cada ejecución del CI registra la versión exacta que usó.",
+      "remediation": "Proponer en el repositorio del constructor una versión exacta de Node 24 en la matriz generada, o declarar en su política por qué la flotante es aceptable.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": ".github/workflows/project-constructor.yml (matriz con node 22.22.0 y 24.x)",
+          "date": "2026-10-04"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "upgrade-constructor-profile-evidence",
+          "date": "2026-10-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-10-04",
+      "updatedAt": "2026-10-04",
+      "resolution": null
+    },
+    {
+      "id": "debt-43b880ec91b2",
+      "title": "Comprobar automáticamente las superficies de producto por rutas",
+      "description": "Comprobar automáticamente las superficies de producto por rutas",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": true,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": ".project-os/readiness-policy.json",
+      "consequence": "El gate de archivo exige la evidencia de las superficies declaradas y la evidencia product-surface-review, pero no detecta por sí solo una superficie omitida ni un no aplica que contradiga una superficie declarada. Hoy lo cubre la revisión adversarial, que lo trata como Blocker (D-042).",
+      "remediation": "Cuando existan rutas de producto (después de #32), agregar al gate de archivo del proyecto una comprobación que relacione las rutas tocadas con los perfiles y rechace un no aplica sobre una superficie declarada.",
+      "evidence": [
+        {
+          "type": "command-output",
+          "ref": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md#mecanismo-de-d-042-probado-con-changes-ficticios",
+          "date": "2026-10-04"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "upgrade-constructor-profile-evidence",
+          "date": "2026-10-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-10-04",
+      "updatedAt": "2026-10-04",
+      "resolution": null
+    },
+    {
+      "id": "debt-43b753fcac7d",
+      "title": "Corregir en la semilla del constructor las superficies de Copilot para las reglas por ruta",
+      "description": "Corregir en la semilla del constructor las superficies de Copilot para las reglas por ruta",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": ".project-os/harness-capabilities.json",
+      "consequence": "La celda pathRules de Copilot en la semilla 1.0.0 dice que solo la CLI lee .github/instructions y excluye el cloud agent y la revisión de código. La tabla oficial de soporte dice que también los leen el cloud agent y la revisión de código de GitHub.com, VS Code, Visual Studio, JetBrains y Xcode, según la superficie. Aquí se corrigió; otros consumidores del constructor heredarían la celda equivocada.",
+      "remediation": "Proponer en el repositorio del constructor que su semilla use las superficies de la tabla oficial de soporte de GitHub.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "https://docs.github.com/en/copilot/reference/custom-instructions-support (consultada el 4 de octubre de 2026)",
+          "date": "2026-10-04"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "upgrade-constructor-profile-evidence",
+          "date": "2026-10-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-10-04",
+      "updatedAt": "2026-10-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

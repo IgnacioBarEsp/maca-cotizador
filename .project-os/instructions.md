@@ -1,8 +1,10 @@
 # Universal Engineering Operating System
 
-This repository is in the environment-bootstrap stage. Prepare governance and evidence before asking what
-product will be built. Do not select a framework, database, cloud provider, architecture pattern, or
-product dependency during this stage.
+Environment bootstrap and technical discovery are closed, and the production architecture is approved in
+`docs/residencia/08-architecture-decision.md` (ADR-001). Product dependencies and product code enter only
+through complete SDD changes that declare their product surfaces (D-042); the residency context starts at
+`docs/residencia/README.md`. The constructor `stage` value stays `environment-bootstrap` only because the
+installed constructor supports no other stage.
 
 ## Required sequence
 

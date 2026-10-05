@@ -15,5 +15,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-007 — proceso real de MACA incorporado como evidencia y decisiones](E-007-maca-process-reconciliation.md) — hallazgos sanitizados del material de septiembre de 2026, decisiones D-012 a D-026, protección de fuentes privadas y entregables UX.
 - [E-008 — sanitización de la receta del README histórico](E-008-historical-recipe-sanitization.md) — sustitución de un ejemplo con la receta real de un modelo por una descripción genérica, con verificación por barrido privado (D-031).
 - [E-009 — micro-spikes de la arquitectura de producción](E-009-production-architecture-spikes.md) — evidencia del ADR #88: servidor y simulador de convergencia, despliegue remoto, web sin conexión y build de Android con SQLCipher, con sus hallazgos y los gates que no se ejecutaron.
+- [E-010 — constructor 1.0.0 y evidencia de perfiles por change](E-010-constructor-upgrade-profile-evidence.md) — migración de perfiles de #103: pruebas en copias aisladas, transacción de actualización, rollback ensayado, Purpose de las specs, recibo de CI local y D-042.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

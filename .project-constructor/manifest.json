@@ -1,5 +1,5 @@
 {
-  "constructorVersion": "0.2.0",
+  "constructorVersion": "1.0.0",
   "defaults": {
     "activeProfiles": [
       "documentation",
@@ -8,6 +8,15 @@
     "codeIndexable": false
   },
   "files": [
+    {
+      "id": "local-toolchain-resolver",
+      "lineEndings": "lf",
+      "mode": "text",
+      "owner": "constructor",
+      "required": true,
+      "source": "core/project-constructor/toolchain.mjs",
+      "target": ".project-constructor/toolchain.mjs"
+    },
     {
       "id": "claude-rules",
       "lineEndings": "lf",
@@ -448,6 +457,15 @@
       "required": true,
       "source": "core/project-os/profiles.json",
       "target": ".project-os/profiles.json"
+    },
+    {
+      "id": "tool-catalog",
+      "lineEndings": "lf",
+      "mode": "json",
+      "owner": "project",
+      "required": true,
+      "source": "core/project-os/tool-catalog.json",
+      "target": ".project-os/tool-catalog.json"
     },
     {
       "id": "skills",
