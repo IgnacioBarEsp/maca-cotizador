@@ -1,6 +1,6 @@
 # E-010 — Constructor 1.0.0 y evidencia de perfiles por change
 
-- **Estado:** archivado en `openspec/changes/archive/2026-10-04-upgrade-constructor-profile-evidence/`, con el gate de archivo en 20 PASS y 0 FAIL. Falta integrarlo por PR, y las ampliaciones de D-042 del 4 de octubre esperan la revisión de Ignacio en ese PR.
+- **Estado:** archivado en `openspec/changes/archive/2026-10-04-upgrade-constructor-profile-evidence/`, con el gate de archivo en 20 PASS y 0 FAIL. Ignacio aprobó las ampliaciones de D-042 y el merge el 4 de octubre ([aprobación en #103](https://github.com/IgnacioBarEsp/maca-cotizador/issues/103#issuecomment-5986867782)). Se integra por el PR #105.
 - **Fecha:** 3 y 4 de octubre de 2026.
 - **Issue / Project:** [#103](https://github.com/IgnacioBarEsp/maca-cotizador/issues/103) / [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
   - #103 se retituló el 4 de octubre según su alcance real, y su cuerpo tiene una adenda con las ampliaciones del alcance.
@@ -226,7 +226,7 @@ El mismo revisor re-verificó las correcciones en clones propios, con un archive
 | m12 | Minor (regresión) | La celda de Copilot de la semilla excluía superficies que sí leen las reglas, y las tres celdas tenían una frase que ya no aplicaba. | Se corrigió según la tabla oficial de soporte (transacción `258e6f1e`). |
 | m13 | Minor (regresión) | Sin la superficie `documentation` obligatoria, un change podía marcar "no aplica" en `product-surface-review` con la condición de otro perfil y pasar el gate. Además, "toca" era ambiguo frente a condiciones más estrechas. | D-042, el ADR, la delta y el contexto de OpenSpec exigen `documentation` en todo change, y "toca" se refiere a la condición que excluye el perfil completo. El validador de residencia lo comprueba: 19 de 19 pruebas, con 3 negativas nuevas que fallan si se quita la comprobación. |
 | m14 | Minor | El ADR y la guía 04 decían "precisa", las instrucciones decían "product discovery" aunque #35 y #37 siguen abiertos, y había una errata en esta nota. | Se unificó a "sustituye en parte", y las instrucciones y el contexto dicen "technical discovery" (transacción `b74bca66`). |
-| Q4 | Question | Las ampliaciones del 4 de octubre cambian el gate de todos los changes futuros, pero Ignacio solo aprobó el camino el 3 de octubre. | D-042 distingue el camino aprobado de las ampliaciones del change, que quedan para la revisión de Ignacio en el PR. #103 tiene una adenda que las lista. |
+| Q4 | Question | Las ampliaciones del 4 de octubre cambian el gate de todos los changes futuros, pero Ignacio solo aprobó el camino el 3 de octubre. | D-042 distingue el camino aprobado de las ampliaciones del change. #103 tiene una adenda que las lista, e Ignacio las aprobó el 4 de octubre ([aprobación en #103](https://github.com/IgnacioBarEsp/maca-cotizador/issues/103#issuecomment-5986867782)). |
 
 ## Verificación final (4 de octubre de 2026)
 
