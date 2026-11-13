@@ -26,11 +26,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-08-28",
-      "updatedAt": "2026-08-28",
-      "resolution": null
+      "updatedAt": "2026-11-13",
+      "resolution": {
+        "flow": "build-product-base-and-catalog",
+        "evidence": "docs/residencia/evidence/E-012-product-base-and-catalog.md (Auditoría de dependencias, 13 nov 2026): npm audit por carpeta, vitest 4.1.12 aplicado y source maps de los bundles web y Android sin ningún paquete marcado."
+      }
     },
     {
       "id": "debt-a8ae49a63472",

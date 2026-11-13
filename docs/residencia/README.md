@@ -30,6 +30,7 @@ Actualizado: **13 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 18. [Modelo y diccionario de datos](10-data-model.md): entidades, campos, sincronización, estados y retención del producto (D-044).
 19. [Criterios de aceptación por módulo](11-acceptance-criteria.md): lo que cada change de producto debe probar antes de cerrar.
 20. [E-011 — modelo de datos y plan de cierre](evidence/E-011-data-model-and-closing-plan.md): retoma del 13 de noviembre, decisiones D-043 y D-044, y su revisión adversarial.
+21. [E-012 — base del producto y catálogo](evidence/E-012-product-base-and-catalog.md): primer código de producto (`product/`), pruebas, auditoría de dependencias, modelo de amenazas y ensayo de respaldo.
 
 ## Guías para Ignacio
 

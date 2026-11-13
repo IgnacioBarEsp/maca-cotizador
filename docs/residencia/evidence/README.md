@@ -17,5 +17,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-009 — micro-spikes de la arquitectura de producción](E-009-production-architecture-spikes.md) — evidencia del ADR #88: servidor y simulador de convergencia, despliegue remoto, web sin conexión y build de Android con SQLCipher, con sus hallazgos y los gates que no se ejecutaron.
 - [E-010 — constructor 1.0.0 y evidencia de perfiles por change](E-010-constructor-upgrade-profile-evidence.md) — migración de perfiles de #103: pruebas en copias aisladas, transacción de actualización, rollback ensayado, Purpose de las specs, recibo de CI local y D-042.
 - [E-011 — modelo de datos, criterios de aceptación y plan de cierre](E-011-data-model-and-closing-plan.md) — #32 y #36: diccionario de datos, 60 criterios por módulo, plan de cierre D-043 y revisión adversarial.
+- [E-012 — base del producto y catálogo](E-012-product-base-and-catalog.md) — #40 a #43: código compartido, Worker y app Expo con el catálogo y su importación; pruebas, auditoría de dependencias, prueba en el navegador, modelo de amenazas y ensayo de respaldo.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
