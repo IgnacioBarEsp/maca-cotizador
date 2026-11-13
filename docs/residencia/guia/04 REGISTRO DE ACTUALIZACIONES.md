@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 13 de noviembre de 2026: retoma y plan de cierre
+
+- **Pausa.** El trabajo estuvo detenido del 5 de octubre al 13 de noviembre.
+- **Plan de cierre (D-043).** Orden por valor sin quitar promesas: catálogo, cotizador, nota, pedidos, calidad y despliegue, y entrega. La app funcional sirve de prototipo, y la sesión con MACA del 2 o 3 de diciembre concentra lo que solo ella decide. Las fechas del Project se ajustaron hasta el 18 de diciembre.
+- **Modelo de datos y criterios (#32, #36, D-044).** [10-data-model](../10-data-model.md) y [11-acceptance-criteria](../11-acceptance-criteria.md).
+
 ## 3 y 4 de octubre de 2026: integración del ADR y migración de perfiles (#103)
 
 - **ADR integrado.** El [PR #102](https://github.com/IgnacioBarEsp/maca-cotizador/pull/102) pasó el CI (11/11) y se integró el 3 de octubre. Se cerró #88.

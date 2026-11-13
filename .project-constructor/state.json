@@ -620,7 +620,7 @@
       "sourceHash": "ab2df9f9ca3ba1d988862ae1dbb68f7123a1c43ade6ea48b0191cc07c7a0d008"
     },
     "openspec/config.yaml": {
-      "hash": "53400f42ffd4c1c57c21b014b082a46c5032f8cce65fc673796393c56a579dcb",
+      "hash": "247601c3104dd7e7d112835cb4979815a51475fbdf4efb31f210693ef5391315",
       "id": "openspec-config",
       "owner": "project",
       "seeded": true,
@@ -652,7 +652,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-10-04T22-45-18-154Z-2fc0f100",
+  "lastTransaction": "tx-2026-11-13T18-18-49-971Z-83983d97",
   "packageHash": "0e2827bcb999f8b696af5e4fc0fe87440d0a316d0afbbdbbe8a059aea9fa3f09",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

@@ -1,6 +1,6 @@
 # Preguntas vigentes para MACA
 
-Actualizado: **3 de octubre de 2026**.
+Actualizado: **13 de noviembre de 2026**. Por el plan de cierre (D-043), la "sesión del prototipo" (#35) es una sola sesión el 2 o 3 de diciembre, con el cotizador funcionando en lugar de un prototipo separado, y concentra todo lo de esta tabla que dice "Sesión del prototipo".
 
 Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet**. Según Ignacio, MACA confía en que él resuelva y proponga lo óptimo, así que solo se le pregunta lo que únicamente ella puede decidir. Cada duda se resolvió con su propio material o por diseño; el detalle está en [E-007](../evidence/E-007-maca-process-reconciliation.md#resolución-de-las-preguntas-sin-maca).
 
@@ -8,10 +8,10 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
 
 | Qué | Cuándo | Cómo |
 |---|---|---|
-| Confirmar los plazos de retención propuestos: clientes sin compras en 24 meses, y destinatarios y quien recibe 30 días después de la entrega (D-029) | Sesión del prototipo (#35), antes de cargar datos personales reales (D-039) | Un "sí", o el ajuste que prefieran, en la pantalla de ajustes |
+| Confirmar los plazos de retención propuestos: clientes sin compras en 24 meses, y destinatarios y quien recibe 30 días después de la entrega (D-029); además, 30 días después de cancelar un pedido o de cerrar una cotización sin pedido, y 90 días para una cotización enviada sin respuesta o un borrador, en las imágenes de referencia (D-044) | Sesión del prototipo (#35), antes de cargar datos personales reales (D-039) | Un "sí", o el ajuste que prefieran, en la pantalla de ajustes |
 | Conocer cómo se aplica la privacidad: el borrado es inmediato en el sistema; en las copias diarias, que van cifradas, los datos caducan a los 30 días; en la computadora, los datos se cifran con una frase de acceso de al menos 10 caracteres, y una frase corta o común se puede adivinar si alguien copia el navegador; los proveedores (Cloudflare, Google y Expo) están fuera de México | Sesión del prototipo (#35) | Se les explica; no es asesoría legal |
 | Decidir si pagan la cuenta Apple Developer (USD 99 al año). Sin ella, el iPhone usa la web, sin avisos programados | Sesión del prototipo (#35) | Un sí o un no; si es sí, quién de las dos es titular |
-| Sesión de cuentas: correo dedicado con verificación en dos pasos, gestor de contraseñas y el par de llaves de los respaldos (la privada se guarda en ese gestor) | Sesión del prototipo (#35) o la siguiente | Ignacio las acompaña; las cuentas quedan a nombre de MACA (D-023) |
+| Sesión de cuentas: correo dedicado con verificación en dos pasos, gestor de contraseñas y el par de llaves de los respaldos (la privada se guarda en ese gestor) | Sesión del prototipo (#35); si no alcanza, una llamada antes del 5 de diciembre, porque el despliegue depende de ella (D-043) | Ignacio las acompaña; las cuentas quedan a nombre de MACA (D-023) |
 | Modelo y sistema de su tablet, y si es personal o compartida | Sesión del prototipo (#35) | Para la matriz de pruebas. Se recomienda personal. Si la comparten, hay dos caminos con costo: una cuenta "tienda", que registraría "tienda" como quien capturó y cambia D-003 y D-014, o cambiar de cuenta en la tablet, que exige sincronizar antes |
 | Recibir la recomendación escrita sobre el aviso de privacidad (D-019) | Capacitación (#70) | Se les entrega; no requiere respuesta |
 | Quién renueva cada año la instalación de iPhone, si hay cuenta Apple | Capacitación (#70) | Una decisión; Ignacio deja el procedimiento |

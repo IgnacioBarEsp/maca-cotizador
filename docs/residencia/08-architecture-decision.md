@@ -341,7 +341,7 @@ CodeGraph, GitNexus y los servidores MCP de Cloudflare o Firebase **se posponen*
 
 1. ADR aprobado el 3 de octubre de 2026 ([#88](https://github.com/IgnacioBarEsp/maca-cotizador/issues/88#issuecomment-5976333683)).
 2. Migración de perfiles de evidencia: hecha en #103, con el constructor 1.0.0 y D-042 (sección 8). Desde ahí, cada change de producto declara sus superficies.
-3. Change 3: modelo de datos #32, criterios #36 y prototipo #34 sobre este núcleo. El 30 de octubre, prueba del prototipo y sesión con MACA (#35).
+3. Change 3: modelo de datos #32, criterios #36 y prototipo #34 sobre este núcleo. El 30 de octubre, prueba del prototipo y sesión con MACA (#35). _Nota del 13 de noviembre de 2026: los pasos 3 a 6 los reordena el plan de cierre ([D-043](03-decisions.md#plan-de-cierre-y-datos-del-producto-13-de-noviembre-de-2026)): los módulos se construyen antes de la carga real, la app funcional sustituye al prototipo, la sesión con MACA es el 2 o 3 de diciembre y el piloto dura alrededor de una semana. El modelo de datos está en [10-data-model](10-data-model.md)._
 4. Crear las cuentas de producción de MACA y hacer el ensayo de respaldo y restauración con dos dispositivos. Las pruebas remotas usan un Worker y una base D1 de pruebas aparte, nunca la de MACA. En el spike, los datos de las pruebas aparecieron en los dispositivos de Ignacio porque la base de desarrollo era compartida (E-009).
 5. Cargar el catálogo y las recetas reales (D-039), y luego los módulos en orden.
 6. Hacer un piloto de 2 a 3 semanas con datos reales.
@@ -361,10 +361,10 @@ CodeGraph, GitNexus y los servidores MCP de Cloudflare o Firebase **se posponen*
 | Suite de contrato de 10 casos en SQLCipher, en el dispositivo | El primer build de producción | Correr la suite en la pantalla de pruebas del build | La purga de datos personales y la atomicidad en el adaptador nativo. |
 | Fusión de clientes y anonimización con dos dispositivos físicos (gate 9 del discovery) | Cargar datos personales reales | Repetir con dos dispositivos las pruebas locales de fusión y la anonimización de producto | D-013 y D-019 en condiciones reales. |
 
-## 13. Lo que decide MACA (sesión del 30 de octubre, #35)
+## 13. Lo que decide MACA (sesión del 30 de octubre, #35; pasó al 2 o 3 de diciembre por D-043)
 
 1. **La cuenta Apple Developer (USD 99 al año).** Sin ella, el iPhone usa la web, **sin avisos programados**.
-2. **Confirmar los plazos de retención (D-029) y la redacción de privacidad**, que no es asesoría legal:
+2. **Confirmar los plazos de retención (D-029; además, 30 días después de cancelar un pedido o de cerrar una cotización sin pedido, y 90 días para una cotización enviada sin respuesta o un borrador, en las imágenes de referencia (D-044)) y la redacción de privacidad**, que no es asesoría legal:
    - el borrado es inmediato en el sistema;
    - en las copias diarias, que van cifradas, los datos caducan a los 30 días;
    - en la computadora, los datos se cifran con una frase de acceso de al menos 10 caracteres; si alguien copia el navegador, una frase corta o común se puede adivinar;

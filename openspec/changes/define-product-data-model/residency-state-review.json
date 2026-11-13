@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "define-product-data-model",
+  "issue": 32,
+  "reviewedOn": "2026-11-13",
+  "evidenceRef": "docs/residencia/evidence/E-011-data-model-and-closing-plan.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "El estado agrega la retoma del 13 de noviembre y el plan de cierre (D-043), con enlaces al modelo de datos y a los criterios. Qué hacer ahora pasa a seguir el plan, agendar la sesión con MACA del 2 o 3 de diciembre, resolver los trámites del ITESZ antes del 20 de noviembre y registrar horas reales. La sesión con MACA se describe con el cotizador funcionando.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "El orden de construcción enlaza el modelo de datos y los criterios, y dice que la app funcional sirve de prototipo y que el alcance se congela en la sesión con MACA (D-043). El alcance y las 500 horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "La sesión del prototipo (#35) pasa a ser una sola sesión el 2 o 3 de diciembre con el cotizador funcionando (D-043). La sesión de cuentas tiene un respaldo: una llamada antes del 5 de diciembre, porque el despliegue depende de ella. Lo que se pide a MACA no cambia.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/08-architecture-decision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Lo inmediato pasa a ser el plan de cierre con su calendario por semana hasta el 18 de diciembre (D-043). La sesión con MACA del 2 o 3 de diciembre sustituye al prototipo separado. La responsabilidad de Ignacio agrega agendar la sesión y la capacitación y resolver los trámites del ITESZ.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/08-architecture-decision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 13 de noviembre: la pausa desde el 5 de octubre, el plan de cierre, el ajuste de fechas y el modelo de datos con los criterios.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "El riesgo de calendario registra la pausa y el orden por valor de D-043, sin quitar promesas. El dictamen de alcance y las 500 horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Residencia MACA: empieza aquí
 
-Actualizado: **4 de octubre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
+Actualizado: **13 de noviembre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
 
 ## Estado actual
 
@@ -40,15 +40,18 @@ Actualizado: **4 de octubre de 2026**. Esta es la entrada práctica para Ignacio
 - **Pendiente:**
   - no existe todavía aplicación de producto;
   - cada perfil técnico se activará en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real del trabajo de producto (D-042, #104).
+- **Retoma (13 de noviembre de 2026):** el trabajo estuvo detenido desde el 5 de octubre. El plan de cierre (D-043) ordena los bloques por valor hasta el 18 de diciembre, con la app funcional como prototipo y una sola sesión con MACA. El modelo de datos y los criterios de aceptación están en [10-data-model](../10-data-model.md) y [11-acceptance-criteria](../11-acceptance-criteria.md).
 - **Calendario:** se mantienen todas las promesas y el riesgo queda aceptado, sin revisión formal (D-024).
 
 ## Qué hacer ahora
 
-1. **Empezar el modelo de datos (#32).** Si solo produce el diagrama y el diccionario, es un change de diseño: no declara perfiles técnicos, pero su revisión de superficies registra los que declarará el change que lo implemente, según la sección 8 del [ADR-001](../08-architecture-decision.md) (D-042). Su readiness declara #103 como dependencia. A MACA no hay nada que enviarle ahora (D-027); lo que solo ella decide se trata en la sesión del prototipo (guía [02](<02 PREGUNTAS PARA MACA.md>)).
-2. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales, incluido el de los spikes.
+1. **Seguir el plan de cierre** de la guía [03](<03 PLAN DE ACCION.md>): después del modelo de datos vienen el catálogo y el cotizador.
+2. **Agendar con MACA la sesión del 2 o 3 de diciembre** (unas 2 horas), con el cotizador funcionando. Lo que se trata está en la guía [02](<02 PREGUNTAS PARA MACA.md>).
+3. **Resolver los trámites del ITESZ** (#11 a #14 y #78) antes del 20 de noviembre.
+4. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales.
 
 A MACA solo le tocan sesiones que ya estaban planeadas:
-- **La prueba del prototipo (#35):** revisan lo precargado y se mide la línea base. En esa misma sesión:
+- **La sesión del 2 o 3 de diciembre (#35), con el cotizador funcionando:** revisan lo precargado y se mide la línea base. En esa misma sesión:
   - confirman los plazos de retención (D-029, D-039);
   - deciden si pagan la cuenta Apple;
   - hacen la sesión de cuentas;

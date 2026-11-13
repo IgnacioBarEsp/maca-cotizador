@@ -74,5 +74,22 @@ El detalle y los motivos están en `backlog-restructure.md`, dentro del change `
    - integrado el 3 de octubre de 2026 por el PR #102.
 
    **Migración de perfiles de evidencia (#103, D-042):** el constructor pasa a 1.0.0. Cada change de producto declara las superficies de producto que toca, y el gate de archivo le exige la evidencia de esos perfiles. Todo change registra además su revisión de superficies (`product-surface-review`) ([E-010](evidence/E-010-constructor-upgrade-profile-evidence.md)). La activación global de los perfiles se rastrea en #104. Ni #103 ni #104 tienen horas oficiales.
-4. **Change 3:** modelo de datos, criterios de aceptación, prototipo y congelamiento del alcance (#32, #34 a #37). Los changes de diseño no declaran perfiles técnicos, pero su revisión de superficies registra los que declarará su implementación. Si el prototipo (#34) es código de producto, declara `ui` (D-042). La prueba del prototipo (#35) incluye la revisión de lo precargado y la línea base (#23).
-5. **Módulos en orden:** catálogo y recetas, cotizador, nota y comprobante, pedidos, calidad y despliegue, documentación y entrega. MACA confirma los plazos de retención en la sesión del prototipo (#35, D-039), y en la capacitación (#70) se decide quién renueva cada año la instalación de iPhone.
+4. **Plan de cierre (D-043, 13 de noviembre de 2026):** ver la sección siguiente.
+
+## Plan de cierre (D-043)
+
+El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Se mantienen todas las promesas y las fechas objetivo del Project siguen este orden:
+
+| Semana | Bloque | Issues |
+|---|---|---|
+| 13 a 17 nov | Modelo de datos y criterios de aceptación (change de diseño) | #32, #36 |
+| 17 a 24 nov | Base de la app, catálogo y recetas, herramienta de importación y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
+| 24 nov a 1 dic | Cotizador, ficha de cliente, imagen de referencia y cotización compartida; entorno de prueba desplegado para la sesión | #45 a #51, #91, #92, #53, #54 |
+| 2 o 3 dic | Sesión con Mayra y Stephanie con el cotizador funcionando; si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
+| 3 a 8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56 a #60, #93 a #96 |
+| 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
+| 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
+
+- El modelo de datos ([10-data-model](10-data-model.md)) y los criterios ([11-acceptance-criteria](11-acceptance-criteria.md)) son el primer bloque.
+- La app funcional en incrementos sustituye al prototipo separado; #34 conserva sus horas y se cierra en la sesión con MACA.
+- El piloto con datos reales dura lo que quede después del ensayo de restauración, alrededor de una semana.

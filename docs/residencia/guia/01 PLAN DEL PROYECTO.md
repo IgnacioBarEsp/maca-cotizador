@@ -1,6 +1,6 @@
 # Plan vigente del proyecto
 
-Actualizado: **4 de octubre de 2026**.
+Actualizado: **13 de noviembre de 2026**.
 
 ## Resultado
 
@@ -64,7 +64,7 @@ La distribución cambió el 29 de septiembre de 2026 para dar horas a los issues
 
 1. Reconciliación del proceso real (#90).
 2. ADR de arquitectura universal (#88), aprobado en el [ADR-001](../08-architecture-decision.md) el 3 de octubre de 2026, y la migración de perfiles de evidencia (#103, D-042).
-3. Modelo de datos, criterios, prototipo (teléfono, tablet y web) y congelamiento del alcance.
+3. Modelo de datos y criterios ([10-data-model](../10-data-model.md), [11-acceptance-criteria](../11-acceptance-criteria.md)); la app funcional en incrementos sirve de prototipo para teléfono, tablet y web, y el alcance se congela en la sesión con MACA (D-043).
 4. Catálogo, materiales, adicionales, modelos y recetas.
 5. Cotizador: referencias, tres formas de entrada, ficha de cliente e imagen de referencia.
 6. Nota compartible y comprobante con folio.
