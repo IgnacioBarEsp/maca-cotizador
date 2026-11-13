@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 32,
+  "change": "define-product-data-model",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 8 passed, 0 failed (13 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "10-data-model, 11-acceptance-criteria, E-011, D-043 y D-044 existen; residency:state:check PASS en residency-state-review (incluida la superficie documentation) y private-sources.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura con anclas: 325 enlaces relativos en 191 archivos, 0 rotos. Revisión de tablas: 172 tablas, 0 problemas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a 10-data-model, 11-acceptance-criteria y E-011 en 2 saltos por docs/residencia/README.md. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Tres pasadas de revisión adversarial: el modelo separa lo decidido de los supuestos reversibles que MACA confirma en la sesión, y los plazos de retención nuevos quedan como propuestas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS (13 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC después de la transacción que registró el contexto de OpenSpec.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "El change no modifica la matriz de capacidades ni los espejos generados; opsx-check y la paridad pasan sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 28 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: veredicto PASS, 0 FAIL; los WARN son el árbol con el change en curso y la sincronización de GitHub que el doctor no hace.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "npm run project-os:bootstrap: IN_SYNC, sin mutación.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/32",
+      "justification": "Issue con Historia Original intacta, Enriquecida, plan de cierre y bloque de readiness; gate de propose 13 PASS. Resuelve también #36. La delegación de Ignacio está registrada en issuecomment-6861760487.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-011-data-model-and-closing-plan.md#revisión-adversarial-independiente-13-de-noviembre-de-2026",
+      "justification": "Revisor independiente en solo lectura, en cuatro pasadas: 1 Blocker, 10 Majors, 16 Minors y 5 Questions; luego 1 Blocker, 4 Majors y 6 Minors salidos de las correcciones; luego 1 Major; y la última, 0 Blockers y 0 Majors. Todo corregido (E-011).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/10-data-model.md",
+      "justification": "Change de diseño: no agrega código, configuración, esquemas ejecutables ni despliegues, así que no declara perfiles técnicos. El change que implemente el modelo declarará ui, auth-security (fichas de cliente, vínculo y cifrado), backend-api (contrato del Worker) y data-migration-sync (esquema y sincronización); el de despliegue, infra-deploy.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/define-product-data-model/residency-state-review.json",
+      "justification": "Seis guías revisadas y actualizadas el 13 de noviembre de 2026, cada una con sus fuentes canónicas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-043 registra el cambio de orden respecto del ADR-001 (sección 12) y el piloto más corto que D-039; D-044 precisa D-016 (formato del folio) y el ADR (sección 5.1, imágenes); la sección 8 del modelo lista las diferencias con el spike.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/10-data-model.md",
+      "justification": "Supuestos reversibles declarados: regla de redondeo (se confirma con los cinco casos de D-030), adicionales y motivo de descuento (sesión con MACA), hora de corte del turno y plazos de retención nuevos (pendientes de confirmar).",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md#ensayo-final-de-rollback-y-archive-4-de-octubre-de-2026",
+      "justification": "Este change solo agrega una transacción de sync del contexto de OpenSpec (tx-2026-11-13T18-18-49-971Z-83983d97), del mismo tipo que las revertidas en el ensayo completo de E-010. Su rollback es revertir el PR; las fechas anteriores del Project están respaldadas en la carpeta privada.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; no hay código, datos ni servicios que restaurar. Las fechas anteriores del Project están respaldadas en la carpeta privada.",
+    "status": "verified",
+    "evidence": "Change de documentación: revertir el PR restaura todos los archivos; las fechas anteriores del Project están en docs/residencia/private/project-snapshot-2026-11-13.json (ignorado).",
+    "justification": "No hay código, datos ni servicios que restaurar."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-011-data-model-and-closing-plan.md#confirmación-final-13-de-noviembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

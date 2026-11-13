@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "define-product-data-model",
+  "date": "2026-11-13",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de diseño: modelo de datos, criterios de aceptación y plan de cierre (D-043, D-044). Los 32 hallazgos de la revisión adversarial se corrigieron en el change; no queda deuda residual. Las diferencias del modelo con el protocolo v1 del spike (sección 8 del diccionario) no son deuda: las implementa y prueba el change de producto que las necesita. La deuda debt-822796e64295 sigue abierta y quedó programada en el bloque del 17 al 24 de noviembre."
+}

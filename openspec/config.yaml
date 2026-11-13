@@ -16,7 +16,8 @@ context: |
   inactive until a published constructor version verifies their evidence receipts and they have real product
   evidence (#104); ai and library-cli do not apply. The constructor stage value stays environment-bootstrap
   because 1.0.0 supports no other stage; the agent instructions (.project-os/instructions.md) state that the
-  architecture is approved.
+  architecture is approved. The product data dictionary is docs/residencia/10-data-model.md (D-044) and the
+  acceptance criteria per module are docs/residencia/11-acceptance-criteria.md; the closing plan is D-043.
 
   Read AGENTS.md, docs/engineering/README.md, the active issue, the applicable master plan, and the bounded
   change context before creating artifacts. Current code/runtime/tests describe real state; active specs

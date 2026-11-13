@@ -1,21 +1,32 @@
 # Plan de acción vigente
 
-Actualizado: **4 de octubre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
+Actualizado: **13 de noviembre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
 
-## Ahora
+## Ahora: plan de cierre (D-043)
 
-1. **Cerrar la migración de perfiles (#103) por PR.** El constructor pasó a 1.0.0, y D-042 define cómo se exige la evidencia de los perfiles del ADR-001 en cada change de producto ([E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)). El ADR #88 ya se integró el 3 de octubre de 2026 por el PR #102.
-2. **Registrar el trabajo.** Mantener la bitácora privada de horas reales, las minutas y la evidencia desde cada cambio, no al final del semestre.
+El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Quedan cinco semanas y se mantienen todas las promesas (D-024); el orden es por valor, para que lo que se termine primero ya le sirva a MACA:
 
-## Después de la migración
+| Semana | Bloque | Issues |
+|---|---|---|
+| 13 a 17 nov | Modelo de datos y criterios de aceptación (change de diseño) | #32, #36 |
+| 17 a 24 nov | Base de la app, catálogo y recetas, herramienta de importación y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
+| 24 nov a 1 dic | Cotizador, ficha de cliente, imagen de referencia y cotización compartida; entorno de prueba desplegado para la sesión | #45 a #51, #91, #92, #53, #54 |
+| 2 o 3 dic | Sesión con Mayra y Stephanie con el cotizador funcionando; si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
+| 3 a 8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56 a #60, #93 a #96 |
+| 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
+| 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
-1. **Modelo y diccionario de datos (#32)** y criterios de aceptación (#36), a partir de las historias de usuario y del protocolo v1 (D-035). Si solo producen diagramas, diccionario y criterios, son changes de diseño: no declaran perfiles técnicos, pero su revisión de superficies registra los que declarará su implementación (D-042). El readiness de #32 declara #103 como dependencia.
-2. **Prototipo** para teléfono, tablet y web (#34) y prueba de usabilidad con Mayra y Stephanie (#35). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23). MACA también:
+- Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)).
+- Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.
+
+## La sesión con MACA (2 o 3 de diciembre)
+
+1. **Prueba de usabilidad** con el cotizador funcionando (#35), que sustituye al prototipo separado (#34). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23). MACA también:
    - confirma la retención (D-039);
    - decide la cuenta Apple;
    - hace la sesión de cuentas;
    - da el modelo de la tablet (ADR-001, sección 13).
-3. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
+2. **Congelar el alcance (#37)** sin reducir ninguna promesa interna.
 
 ## Inicio de producto
 
@@ -33,7 +44,9 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 
 - Proporcionar las horas reales; el sistema no las estima.
 - Tener disponibles teléfono y, si es posible, tablet para las pruebas manuales.
-- Preguntar a MACA solo lo que únicamente ella puede decidir, en las sesiones planeadas (D-027). Hoy quedan las decisiones de la sesión del prototipo (#35): retención, cuenta Apple, cuentas y tablet (ADR-001, sección 13).
+- Agendar la sesión con MACA del 2 o 3 de diciembre y la capacitación (#70) hacia el 15 de diciembre.
+- Resolver los trámites del ITESZ (#11 a #14 y #78) antes del 20 de noviembre.
+- Preguntar a MACA solo lo que únicamente ella puede decidir, en las sesiones planeadas (D-027). Hoy quedan las decisiones de la sesión del 2 o 3 de diciembre (#35): retención, cuenta Apple, cuentas y tablet (ADR-001, sección 13).
 
 ## Responsabilidad del flujo SDD
 

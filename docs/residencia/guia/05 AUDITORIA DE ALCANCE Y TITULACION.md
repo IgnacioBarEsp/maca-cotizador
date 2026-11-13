@@ -1,6 +1,6 @@
 # Auditoría vigente de alcance y titulación
 
-Actualizada: **4 de octubre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
+Actualizada: **13 de noviembre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
 
 ## Dictamen de alcance
 
@@ -60,7 +60,7 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 | Cerrar trabajo de producto sin la evidencia que le corresponde | Cada change de producto declara las superficies de producto que toca, y el gate de archivo le exige la evidencia de esos perfiles y una revisión de superficies en todo change. Una superficie omitida es un Blocker de la revisión adversarial (D-042, [E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)). |
 | Confundir decisión, spike o prototipo con producto | La evidencia distingue decisión, simulación, plataforma e implementación. |
 | Declarar soporte móvil sin trazabilidad | #85 conserva el resultado por superficie. Los builds exactos no se capturaron y son una deuda menor explícita. E-009 registra por superficie lo probado en el spike del ADR y lo que no se ejecutó, como el iPhone y los 16 KB, sin contarlo como aprobado. |
-| Calendario | Riesgo aceptado por Ignacio: se mantienen todas las promesas sin revisión formal (D-024). La perspectiva contraria queda registrada. |
+| Calendario | Riesgo aceptado por Ignacio: se mantienen todas las promesas sin revisión formal (D-024). La perspectiva contraria queda registrada. Tras la pausa del 5 de octubre al 13 de noviembre, el plan de cierre (D-043) ordena los bloques por valor, para que lo terminado primero ya sea útil. |
 | Datos personales sin aviso de privacidad | Controles D-019 y D-020, recomendación escrita a MACA y ningún dato personal real hasta que confirme los plazos propuestos en la sesión del prototipo (D-029, D-039). |
 | Que una cuota gratuita o un proveedor cambie | Arquitectura de USD 0 sin tarjeta, con consumo medido contra los límites ([ADR-001](../08-architecture-decision.md)). Cualquier pago sigue la [ruta de escalamiento](../09-scaling-path.md), con disparador medible y aprobación escrita de MACA (D-037). |
 | Perder material para el reporte | Evidencia Markdown por cambio y revisión previa al archivo. |

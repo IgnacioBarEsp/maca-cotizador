@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **4 de octubre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **13 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -27,6 +27,9 @@ Actualizado: **4 de octubre de 2026**. Alcance oficial: 14 de julio a 18 de dici
 15. [Ruta de escalamiento](09-scaling-path.md): cuándo y cómo pagar, con disparadores medibles y aprobación de MACA.
 16. [E-009 — micro-spikes de la arquitectura](evidence/E-009-production-architecture-spikes.md): pruebas locales, remotas y en dispositivos que respaldan el ADR.
 17. [E-010 — constructor 1.0.0 y evidencia de perfiles por change](evidence/E-010-constructor-upgrade-profile-evidence.md): la migración de perfiles de D-038 y D-042, con sus transacciones, el ensayo de rollback y sus validaciones.
+18. [Modelo y diccionario de datos](10-data-model.md): entidades, campos, sincronización, estados y retención del producto (D-044).
+19. [Criterios de aceptación por módulo](11-acceptance-criteria.md): lo que cada change de producto debe probar antes de cerrar.
+20. [E-011 — modelo de datos y plan de cierre](evidence/E-011-data-model-and-closing-plan.md): retoma del 13 de noviembre, decisiones D-043 y D-044, y su revisión adversarial.
 
 ## Guías para Ignacio
 
