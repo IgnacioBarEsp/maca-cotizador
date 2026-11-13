@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 40,
+  "change": "build-product-base-and-catalog",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 10 passed, 0 failed (13 nov 2026), con las specs delta product-foundation y product-catalog corregidas tras la revisión.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-012, 10-data-model, 11-acceptance-criteria, el diseño del change y las seis guías existen; residency:state:check revisa las guías y la superficie documentation.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura: 342 enlaces relativos en 201 archivos, 0 rotos. Revisión de tablas: 180 tablas, 0 problemas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a E-012, 10-data-model y 11-acceptance-criteria en 2 saltos por docs/residencia/README.md. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "E-012 separa lo verificado en local de lo que pasa al bloque del cotizador (S21, CPU del pull) y declara los riesgos aceptados (autoría, herramientas auditadas). Los factores sembrados siguen como supuestos editables.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "app: 55/55 (repositorio del catálogo con edición concurrente, formato, almacenes, cifrado y frase olvidada); prueba de interacción en el navegador con la app exportada (E-012, tabla de la prueba en el navegador).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Revisión en el DOM exportado: 10 de 10 controles enfocables, con nombre accesible y de 44 px o más; estados aria-selected y aria-checked; Enter y Espacio activan los controles; el error de cada campo va en su nombre accesible y en una región que se anuncia (E-012, revisión de interfaz).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "No hay comparación visual automática configurada; revisión visual manual con capturas en 375 px y en escritorio el 13 nov 2026 (E-012).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Vista de 375 x 812: sin desborde horizontal (scrollWidth 375) y barra de pestañas visible (E-012).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "server link.test.ts: cuenta fuera del allowlist rechazada sin crear dispositivo; tokens vencidos, de otro proyecto, de otra llave o con contraseña vieja rechazados; una cuenta que sale del allowlist deja de sincronizar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "server session.test.ts: dispositivo revocado borra sus datos, revocar exige contraseña reciente, credencial anterior inválida tras volver a vincular; app web-crypto.test.ts: frase incorrecta rechazada y frase débil rechazada; store.test.ts: olvidar la frase con el almacén abierto deja abrir una base vacía con otra frase.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido de solo lectura sobre los 124 archivos nuevos o modificados: en el producto solo tokens de prueba falsos; sin llaves, JWT reales ni identificadores de cuenta. Barrido de datos privados: solo teléfonos 555 y montos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "npm audit por carpeta: shared 0; server 6 altos solo de desarrollo; app 17, de la CLI de Expo. Source maps: ninguno de los paquetes marcados está en el bundle web (18 paquetes) ni en el de Android (32). vitest 4.1.12 aplicado (E-012).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "server: 82/82, incluida la suite de protocolo v1 del spike contra el Worker y catalog.test.ts con las entidades setting y model; shared: suite de contrato del almacén.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "server catalog.test.ts: campo desconocido, enumeración inválida, registro resultante inválido, autor cambiado, setting creado o borrado, receta vacía o de 61 líneas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "La suite portada del spike pasa sin cambios de contrato salvo las deltas de la sección 8 del modelo; la versión de protocolo no soportada detiene la sincronización sin perder el outbox (session.test.ts). No hay clientes ni datos desplegados que mantener.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Las pruebas leen los encabezados de diagnóstico x-d1-statements por petición (budget.test.ts); el Worker local sirvió la app y aplicó las migraciones 0001 a 0003 (E-012).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "wrangler d1 migrations apply --local sobre una base vacía aplica 0001 a 0003; catalog.test.ts compara setting/global con la semilla del código.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Sin datos desplegados: revertir es revertir el PR y recrear la base local. Ensayo local de respaldo y restauración con wrangler d1 export: PASS, y la base restaurada no pide migraciones (E-012).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Ensayo de restauración: registros, bitácora y meta idénticos por hash; server catalog.test.ts: el pull acotado a 256 KB en bytes UTF-8 entrega todos los registros en varias páginas; app: un formulario abierto no pisa el cambio sincronizado de la otra cuenta.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "server sync.test.ts y guard.test.ts: fusión por campo de dos dispositivos, reintento tras respuesta perdida sin doble aplicación, carreras con otra escritura; simulador de convergencia.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/40",
+      "justification": "Issue con Historia Original intacta, Enriquecida y bloque de readiness; gate de propose 13 PASS. Resuelve también #41 y #42 y la importación de #43.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md#revisión-adversarial-independiente-13-de-noviembre-de-2026",
+      "justification": "Revisor independiente en solo lectura: 0 Blockers, 5 Majors, 8 Minors y 1 Question; todo corregido. La re-verificación confirmó los 5 Majors resueltos y 0 Blockers o Majors nuevos, y sus 4 Minors se corrigieron antes del archivo (E-012).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Change de producto: declara ui (pantallas), auth-security (vínculo, bloqueo y cifrado), backend-api (contrato del Worker) y data-migration-sync (migración de siembra y sincronización), además de documentation. No declara infra-deploy porque no despliega nada, ni harness-tooling porque no toca el constructor, los espejos ni la configuración de OpenSpec.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-product-base-and-catalog/residency-state-review.json",
+      "justification": "Seis guías revisadas el 13 de noviembre de 2026: tres actualizadas y tres sin cambios, cada una con sus fuentes canónicas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-product-base-and-catalog/design.md",
+      "justification": "El diseño registra lo que cambió respecto de la propuesta: navegación propia en lugar de Expo Router, la importación en la app en lugar de un script y la prueba en el S21 trasladada al bloque del cotizador. La sección 8 del modelo corrige la medición de CPU del pull.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Los importes de la prueba en el navegador coinciden con los valores esperados de CA-CAT-03 a CA-CAT-07 en 11-acceptance-criteria y con las pruebas del dominio.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Revisión en web: foco, nombres, tamaños, estados aria y teclas; se corrigieron los estados que no llegaban al DOM y se agregó Espacio. TalkBack en el S21 pasa al change del cotizador con la prueba en el teléfono.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Cargando, vacío, error y sin conexión revisados; con el servidor apagado la app abre desde el service worker y lee sus datos cifrados.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Nueve amenazas del vínculo, el bloqueo y el cifrado con su control y su evidencia, y un riesgo aceptado (autoría no comprobada en el Worker).",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Sin rutas sin credencial salvo el vínculo con token de una cuenta del allowlist; la app solo declara biometría en Android.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Frase olvidada, llave perdida y sesión caducada tienen su ruta; la de sesión caducada está probada en session.test.ts y la de frase olvidada en la pantalla de web.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/10-data-model.md",
+      "justification": "Las diferencias con el protocolo v1 del spike son las de la sección 8 del modelo; E-012 lista los motivos de rechazo nuevos.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "El Worker local sirvió la app en el mismo origen con wrangler.app.jsonc y aplicó las migraciones; el uso real se mide en el entorno de prueba del bloque del cotizador.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/10-data-model.md",
+      "justification": "Sin datos ni clientes desplegados no hay compatibilidad hacia atrás que mantener; el orden de despliegue (Worker antes que app) está en la sección 8 del modelo.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/32#issuecomment-6861760487",
+      "justification": "Ignacio aprobó el diccionario por delegación al cerrar #32 (D-044). Este change no carga datos reales; el catálogo real se carga en el bloque del despliegue.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "Ensayo local con datos ficticios: wrangler d1 export de la base A, restauración en una base B nueva y comparación por hash de registros, bitácora y meta: PASS. El ensayo con la base desplegada es el gate de D-041.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "El catálogo no tiene datos personales; los plazos de retención quedan sembrados como propuesta pendiente de MACA (D-044); solo datos ficticios en Git.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change: quita product/, el workflow y los documentos. No hay despliegue, cuentas ni datos que restaurar.",
+    "status": "verified",
+    "evidence": "Nada se desplegó: el Worker y la app solo corrieron en local con datos ficticios, y la base local se recrea con las migraciones.",
+    "justification": "Cambio sin estado remoto."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md#re-verificación-13-de-noviembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
