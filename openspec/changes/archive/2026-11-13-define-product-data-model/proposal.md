@@ -2,7 +2,7 @@ Originating issue: [#32](https://github.com/IgnacioBarEsp/maca-cotizador/issues/
 
 Dependencias: [#103](https://github.com/IgnacioBarEsp/maca-cotizador/issues/103), cerrada por el PR #105.
 
-Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../docs/residencia/05-backlog-and-hours.md)).
+Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../../docs/residencia/05-backlog-and-hours.md)).
 
 ## Why
 
@@ -10,8 +10,8 @@ No existe un modelo de datos del producto ni criterios medibles por módulo, y e
 
 ## What Changes
 
-- **Modelo y diccionario de datos** en [`10-data-model.md`](../../../docs/residencia/10-data-model.md): tipos, clases de sincronización del protocolo v1, campos de cada entidad (ajustes, material, modelo, cliente, cotización, pedido y pago), estados, retención y datos derivados.
-- **Criterios de aceptación por módulo** en [`11-acceptance-criteria.md`](../../../docs/residencia/11-acceptance-criteria.md), trazables a requisitos, historias e issues.
+- **Modelo y diccionario de datos** en [`10-data-model.md`](../../../../docs/residencia/10-data-model.md): tipos, clases de sincronización del protocolo v1, campos de cada entidad (ajustes, material, modelo, cliente, cotización, pedido y pago), estados, retención y datos derivados.
+- **Criterios de aceptación por módulo** en [`11-acceptance-criteria.md`](../../../../docs/residencia/11-acceptance-criteria.md), trazables a requisitos, historias e issues.
 - **D-043 (plan de cierre)** y **D-044 (representación de datos)** en las decisiones; D-039 queda anotada por el ajuste del piloto.
 - **Documentación:** backlog, historia, índices, las seis guías, notas en el ADR-001 (secciones 12 y 13) y la evidencia E-011. Las fechas objetivo del Project ya se ajustaron al plan.
 

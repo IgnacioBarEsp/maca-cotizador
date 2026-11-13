@@ -3,7 +3,7 @@
 ## 1. Estado actual
 
 - No existe código de producto. El spike del ADR (`spikes/production-architecture/`) guarda registros genéricos con el protocolo v1 y solo modela `material`, `client`, `quote`, `order` y `payment` con campos de prueba.
-- [02-requirements](../../../docs/residencia/02-requirements.md), las [historias de usuario](../../../docs/residencia/ux/04-historias-de-usuario.md) y las [decisiones](../../../docs/residencia/03-decisions.md) D-012 a D-030 describen los datos, sin diccionario ni criterios medibles por módulo.
+- [02-requirements](../../../../docs/residencia/02-requirements.md), las [historias de usuario](../../../../docs/residencia/ux/04-historias-de-usuario.md) y las [decisiones](../../../../docs/residencia/03-decisions.md) D-012 a D-030 describen los datos, sin diccionario ni criterios medibles por módulo.
 - El Project tenía fechas objetivo de octubre y principios de noviembre ya vencidas: el trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026.
 
 ## 2. Superficie tocada
