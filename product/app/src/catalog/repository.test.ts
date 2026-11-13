@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import { searchMaterials } from '../../../shared/src/domain/catalog';
+import { importCatalog } from '../../../shared/src/domain/catalog-import';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { UnlinkedTransport } from '../sync/http-transport';
+import {
+  ValidationError,
+  importMaterials,
+  loadCatalog,
+  materialInputOf,
+  modelInputOf,
+  modelCost,
+  readCatalog,
+  removeMaterial,
+  saveFactors,
+  saveMaterial,
+  saveModel,
+  setActive,
+  type CatalogDeps,
+  type MaterialInput,
+} from './repository';
+
+// Fictitious catalog only: no MACA prices or recipes (D-031).
+function deps(): CatalogDeps {
+  const store = new MemoryRecordStore();
+  let n = 0;
+  const newId = () => `id-${++n}`;
+  return {
+    store,
+    engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, newId),
+    author: 'uid-ficticio',
+    now: () => '2026-11-13T18:00:00.000Z',
+    newId,
+  };
+}
+
+const material = (patch: Partial<MaterialInput> = {}): MaterialInput => ({
+  name: 'Rosa ficticia',
+  kind: 'flor',
+  recipeUnit: 'tallo',
+  packagePriceCents: 25000,
+  unitsPerPackage: 10,
+  seasonPriceCents: null,
+  applyFactor: true,
+  synonyms: [],
+  notes: '',
+  active: true,
+  ...patch,
+});
+
+const line = (materialId: string, qty = '3', measure: 'unidad' | 'paquete' = 'unidad') => ({ materialId, measure, qty, alternatives: [] as string[] });
+
+describe('catálogo de la app', () => {
+  it('guarda el autor y el instante de creación y valida antes de escribir', async () => {
+    const d = deps();
+    const { id } = await saveMaterial(d, null, material());
+    const record = await d.store.getRecord('material', id);
+    expect(record?.fields).toMatchObject({ createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00.000Z', packagePriceCents: 25000 });
+    expect(record?.fields).not.toHaveProperty('seasonPriceCents');
+    await expect(saveMaterial(d, null, material({ unitsPerPackage: 0 }))).rejects.toThrow(ValidationError);
+    await expect(saveMaterial(d, null, material({ name: '  ' }))).rejects.toThrow('Revisa el nombre.');
+    expect(await d.store.listPending()).toHaveLength(1);
+  });
+
+  it('avisa de un nombre repetido sin bloquearlo (CA-CAT-01)', async () => {
+    const d = deps();
+    await saveMaterial(d, null, material({ name: 'Rosa Roja' }));
+    const second = await saveMaterial(d, null, material({ name: '  rosa   roja ' }));
+    expect(second.duplicates).toEqual(['Rosa Roja']);
+    expect((await loadCatalog(d.store)).materials).toHaveLength(2);
+  });
+
+  it('encuentra un material por sinónimo sin distinguir acentos', async () => {
+    const d = deps();
+    await saveMaterial(d, null, material({ name: 'Follaje ficticio', kind: 'follaje', synonyms: ['Eucalípto baby'] }));
+    const { materials } = await loadCatalog(d.store);
+    expect(searchMaterials(materials, 'eucalipto').map((entry) => entry.name)).toEqual(['Follaje ficticio']);
+  });
+
+  it('una edición envía solo los campos que cambiaron', async () => {
+    const d = deps();
+    const { id } = await saveMaterial(d, null, material({ notes: 'nota' }));
+    await saveMaterial(d, id, material({ packagePriceCents: 30000, notes: 'nota' }));
+    const pending = await d.store.listPending();
+    expect(pending.at(-1)?.op.fields).toEqual({ packagePriceCents: 30000 });
+    await saveMaterial(d, id, material({ packagePriceCents: 30000, notes: '' }));
+    expect((await d.store.listPending()).at(-1)?.op.fields).toEqual({ notes: null });
+  });
+
+  it('guardar un formulario abierto no pisa lo que la otra cuenta cambió mientras tanto (revisión M1)', async () => {
+    const d = deps();
+    const { id } = await saveMaterial(d, null, material());
+    const opened = (await loadCatalog(d.store)).materials[0];
+    if (!opened) throw new Error('material no guardado');
+    const base = materialInputOf(opened);
+    // A pull brings the other device's new price while the form is still open with the old one.
+    const record = await d.store.getRecord('material', id);
+    if (!record) throw new Error('registro no encontrado');
+    await d.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, packagePriceCents: 30000 } }], {});
+    await saveMaterial(d, id, { ...base, name: 'Rosa ficticia roja' }, base);
+    const pending = await d.store.listPending();
+    expect(pending.at(-1)?.op.fields).toEqual({ name: 'Rosa ficticia roja' });
+    expect((await d.store.getRecord('material', id))?.fields).toMatchObject({ name: 'Rosa ficticia roja', packagePriceCents: 30000 });
+  });
+
+  it('un formulario abierto de un registro que otra cuenta borró no crea uno nuevo', async () => {
+    const d = deps();
+    const { id } = await saveMaterial(d, null, material());
+    const record = await d.store.getRecord('material', id);
+    if (!record) throw new Error('registro no encontrado');
+    await d.store.applyPullPage([{ ...record, deleted: true, fields: {} }], {});
+    await expect(saveMaterial(d, id, material({ name: 'Otra' }), material())).rejects.toThrow('ya no existe');
+    expect((await loadCatalog(d.store)).materials).toHaveLength(0);
+  });
+
+  it('edita y desactiva un modelo enviando solo lo que cambió', async () => {
+    const d = deps();
+    const rose = (await saveMaterial(d, null, material())).id;
+    const { id } = await saveModel(d, null, { name: 'Ramo ficticio', description: '', recipe: [line(rose, '3')], variants: [], active: true });
+    const opened = (await loadCatalog(d.store)).models[0];
+    if (!opened) throw new Error('modelo no guardado');
+    const base = modelInputOf(opened);
+    await saveModel(d, id, { ...base, recipe: [line(rose, '5')] }, base);
+    expect(Object.keys((await d.store.listPending()).at(-1)?.op.fields ?? {})).toEqual(['recipe']);
+    await setActive(d, 'model', id, false);
+    const after = (await loadCatalog(d.store)).models[0];
+    expect(after).toMatchObject({ active: false, recipe: [expect.objectContaining({ qty: '5' })] });
+  });
+
+  it('un material en una receta solo se desactiva (CA-CAT-06)', async () => {
+    const d = deps();
+    const used = (await saveMaterial(d, null, material())).id;
+    const free = (await saveMaterial(d, null, material({ name: 'Listón ficticio', kind: 'insumo', recipeUnit: 'metro' }))).id;
+    await saveModel(d, null, { name: 'Ramo ficticio', description: '', recipe: [line(used)], variants: [], active: true });
+    expect(await removeMaterial(d, used)).toEqual({ status: 'in_use', models: ['Ramo ficticio'] });
+    expect((await d.store.getRecord('material', used))?.deleted).toBe(false);
+    await setActive(d, 'material', used, false);
+    expect((await d.store.getRecord('material', used))?.fields.active).toBe(false);
+    expect(await removeMaterial(d, free)).toEqual({ status: 'deleted' });
+    expect((await d.store.getRecord('material', free))?.deleted).toBe(true);
+  });
+
+  it('el costo de los modelos sigue al precio del material sin editarlos (CA-CAT-04)', async () => {
+    const d = deps();
+    const rose = (await saveMaterial(d, null, material())).id;
+    await saveModel(d, null, { name: 'Ramo A', description: '', recipe: [line(rose, '3')], variants: [], active: true });
+    await saveModel(d, null, { name: 'Ramo B', description: '', recipe: [line(rose, '0.5', 'paquete')], variants: [], active: true });
+    const cost = async () => {
+      const catalog = await loadCatalog(d.store);
+      return catalog.models.map((model) => {
+        const result = modelCost(model, catalog.materials, catalog.factors);
+        return result.ok ? result.totals.costCents : null;
+      });
+    };
+    expect(await cost()).toEqual([7500, 12500]);
+    await saveMaterial(d, rose, material({ packagePriceCents: 30000 }));
+    expect(await cost()).toEqual([9000, 15000]);
+  });
+
+  it('una variante jumbo ×2 duplica las cantidades y un adicional suma su precio (CA-CAT-03, CA-CAT-05)', async () => {
+    const d = deps();
+    const rose = (await saveMaterial(d, null, material({ packagePriceCents: 10000, unitsPerPackage: 1 }))).id;
+    const card = (await saveMaterial(d, null, material({ name: 'Tarjeta ficticia', kind: 'adicional', recipeUnit: 'pieza', packagePriceCents: 5000, unitsPerPackage: 1, applyFactor: false }))).id;
+    const { id } = await saveModel(d, null, {
+      name: 'Ramo con tarjeta',
+      description: '',
+      recipe: [line(rose, '1'), line(card, '1')],
+      variants: [{ id: 'jumbo', label: 'Jumbo', multiplier: '2' }],
+      active: true,
+    });
+    const catalog = await loadCatalog(d.store);
+    const model = catalog.models.find((entry) => entry.id === id);
+    if (!model) throw new Error('modelo no guardado');
+    const base = modelCost(model, catalog.materials, catalog.factors);
+    expect(base.ok && base.totals.references.map((reference) => reference.priceCents)).toEqual([31000, 23000, 22500]);
+    const jumbo = modelCost(model, catalog.materials, catalog.factors, 'jumbo');
+    expect(jumbo.ok && jumbo.totals.costCents).toBe(30000);
+  });
+
+  it('rechaza una receta con un material inexistente o vacía', async () => {
+    const d = deps();
+    await expect(saveModel(d, null, { name: 'Ramo', description: '', recipe: [line('no-existe')], variants: [], active: true })).rejects.toThrow('ya no existe');
+    await expect(saveModel(d, null, { name: 'Ramo', description: '', recipe: [], variants: [], active: true })).rejects.toThrow('de 1 a 60 líneas');
+    expect(await d.store.listPending()).toHaveLength(0);
+  });
+
+  it('sin ajustes sincronizados muestra los factores sembrados y no deja editarlos', async () => {
+    const d = deps();
+    const catalog = await loadCatalog(d.store);
+    expect(catalog.settingsEditable).toBe(false);
+    expect(catalog.factors.map((factor) => factor.multiplier)).toEqual(['2.6', '1.8', '1.75']);
+    await expect(saveFactors(d, catalog.factors)).rejects.toThrow('Vincula');
+  });
+
+  it('importa una lista pegada: crea los materiales válidos con su autor y reporta lo demás (CA-CAT-07)', async () => {
+    const d = deps();
+    await saveMaterial(d, null, material({ name: 'Tarjeta ficticia', kind: 'adicional', applyFactor: false }));
+    const pasted = 'nombre\ttipo\tunidad\tprecio_paquete\nTarjeta ficticia\tadicional\tpieza\t15\nGerbera ficticia\tflor\ttallo\t180\nSin precio\tflor\ttallo\t\n';
+    const report = importCatalog(pasted, (await loadCatalog(d.store)).materials.map((entry) => entry.name));
+    expect(report.invalid).toEqual([{ line: 4, reason: expect.stringContaining('precio') }]);
+    expect(report.duplicates).toEqual([{ line: 2, name: 'Tarjeta ficticia', firstLine: null }]);
+    expect(await importMaterials(d, report.drafts)).toBe(2);
+    const { materials } = await loadCatalog(d.store);
+    expect(materials.map((entry) => entry.name)).toEqual(['Gerbera ficticia', 'Tarjeta ficticia', 'Tarjeta ficticia']);
+    expect(materials.every((entry) => entry.createdBy === 'uid-ficticio')).toBe(true);
+  });
+
+  it('edita los factores y exige exactamente un factor base', async () => {
+    const d = deps();
+    await d.store.applyPullPage([{ entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields: { ...SEED_SETTINGS } }], {});
+    const { factors } = await loadCatalog(d.store);
+    await expect(saveFactors(d, factors.map((factor) => ({ ...factor, isBase: true })))).rejects.toThrow('exactamente uno base');
+    await saveFactors(d, factors.map((factor) => (factor.id === 'f100' ? { ...factor, multiplier: '2.7' } : factor)));
+    const after = readCatalog(await d.store.listRecords());
+    expect(after.factors.find((factor) => factor.isBase)?.multiplier).toBe('2.7');
+    expect(Object.keys((await d.store.listPending())[0]?.op.fields ?? {})).toEqual(['factors']);
+  });
+});

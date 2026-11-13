@@ -1,0 +1,8 @@
+nombre,tipo,unidad,precio_paquete,unidades_por_paquete,aplica_factor,sinonimos,precio_temporada,nota
+Rosa ficticia,flor,tallo,250.00,10,sí,rosa roja|rosa,320.00,
+Follaje ficticio,Follaje,manojo,"$1,200.50",12,,eucalipto|verde,,"Nota con coma, y ""comillas"""
+Tarjeta ficticia,adicional,pieza,15,1,,,,
+Planta ficticia,planta,pieza,90,1,,,,
+Listón ficticio,insumo,metro,abc,1,,,,
+ROSA  FICTICIA,flor,tallo,260,10,,,,
+Papel ficticio,insumo,pliego,40,,no,,,

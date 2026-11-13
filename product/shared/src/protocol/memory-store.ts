@@ -1,0 +1,160 @@
+import {
+  clone,
+  missingFailedOp,
+  opRecordKey,
+  recordKey,
+  tombstoneKeys,
+  type Conflict,
+  type FailedOp,
+  type LocalRecord,
+  type PendingOp,
+  type PushResultsCommit,
+  type RecordStore,
+} from './store';
+import type { EntityName, Operation } from './types';
+
+interface MemoryState {
+  records: Map<string, LocalRecord>;
+  outbox: PendingOp[];
+  failed: FailedOp[];
+  conflicts: Conflict[];
+  meta: Map<string, string>;
+  nextLocalSeq: number;
+}
+
+/** Reference adapter used by the simulator and as the baseline for the contract suite. */
+export class MemoryRecordStore implements RecordStore {
+  private state: MemoryState = MemoryRecordStore.empty();
+
+  private static empty(): MemoryState {
+    return { records: new Map(), outbox: [], failed: [], conflicts: [], meta: new Map(), nextLocalSeq: 1 };
+  }
+
+  // Each write works on a copy and swaps it in only at the end, so a thrown error leaves no partial state.
+  private transaction<T>(work: (draft: MemoryState) => T): T {
+    const draft: MemoryState = {
+      records: new Map([...this.state.records].map(([key, value]) => [key, clone(value)])),
+      outbox: clone(this.state.outbox),
+      failed: clone(this.state.failed),
+      conflicts: clone(this.state.conflicts),
+      meta: new Map(this.state.meta),
+      nextLocalSeq: this.state.nextLocalSeq,
+    };
+    const result = work(draft);
+    this.state = draft;
+    return result;
+  }
+
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}): Promise<number> {
+    return this.transaction((draft) => {
+      const known = [...draft.outbox, ...draft.failed].some((entry) => entry.op.opId === op.opId);
+      if (known) throw new Error(`Duplicate operation id ${op.opId}`);
+      draft.records.set(recordKey(record.entity, record.id), clone(record));
+      purgeTraces(draft, tombstoneKeys([record]));
+      const localSeq = draft.nextLocalSeq++;
+      draft.outbox.push({ localSeq, op: clone(op) });
+      for (const [key, value] of Object.entries(meta)) draft.meta.set(key, value);
+      return localSeq;
+    });
+  }
+
+  async getRecord(entity: EntityName, id: string): Promise<LocalRecord | null> {
+    const record = this.state.records.get(recordKey(entity, id));
+    return record ? clone(record) : null;
+  }
+
+  async listRecords(): Promise<LocalRecord[]> {
+    return [...this.state.records.values()].map(clone);
+  }
+
+  async listPending(limit?: number): Promise<PendingOp[]> {
+    const ordered = [...this.state.outbox].sort((a, b) => a.localSeq - b.localSeq);
+    return clone(limit === undefined ? ordered : ordered.slice(0, limit));
+  }
+
+  async listFailed(): Promise<FailedOp[]> {
+    return clone(this.state.failed);
+  }
+
+  async listConflicts(): Promise<Conflict[]> {
+    return clone(this.state.conflicts);
+  }
+
+  async getMeta(key: string): Promise<string | null> {
+    return this.state.meta.get(key) ?? null;
+  }
+
+  async setMeta(entries: Record<string, string | null>): Promise<void> {
+    this.transaction((draft) => applyMeta(draft, entries));
+  }
+
+  async applyPushResults(commit: PushResultsCommit): Promise<void> {
+    this.transaction((draft) => {
+      const inOutbox = new Set(draft.outbox.map((entry) => entry.op.opId));
+      const leaving = new Set([...commit.removeOpIds, ...commit.failed.map((entry) => entry.op.opId)]);
+      draft.outbox = draft.outbox.filter((entry) => !leaving.has(entry.op.opId));
+      for (const record of commit.records) draft.records.set(recordKey(record.entity, record.id), clone(record));
+      // Purge before adding: the commit's own conflicts and failed ops stay visible, for example the
+      // conflict of a create the server never stored, which arrives together with its local tombstone.
+      purgeTraces(draft, tombstoneKeys(commit.records));
+      draft.conflicts.push(...clone(commit.conflicts));
+      draft.failed.push(...clone(commit.failed));
+      // Checked after the writes on purpose: the draft is discarded, so nothing above persists.
+      const missing = missingFailedOp(commit, inOutbox);
+      if (missing) throw new Error(`La operación fallida ${missing} no está en el outbox.`);
+    });
+  }
+
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void> {
+    this.transaction((draft) => {
+      for (const record of records) draft.records.set(recordKey(record.entity, record.id), clone(record));
+      purgeTraces(draft, tombstoneKeys(records));
+      applyMeta(draft, meta);
+    });
+  }
+
+  async replaceRecords(records: LocalRecord[], meta: Record<string, string | null>, removeOpIds: string[] = []): Promise<void> {
+    this.transaction((draft) => {
+      draft.records = new Map(records.map((record) => [recordKey(record.entity, record.id), clone(record)]));
+      const dropped = new Set(removeOpIds);
+      draft.outbox = draft.outbox.filter((entry) => !dropped.has(entry.op.opId));
+      draft.failed = draft.failed.filter((entry) => !dropped.has(entry.op.opId));
+      draft.conflicts = draft.conflicts.filter((conflict) => !dropped.has(conflict.opId));
+      purgeTraces(draft, tombstoneKeys(records));
+      applyMeta(draft, meta);
+    });
+  }
+
+  async clearConflict(opId: string): Promise<void> {
+    this.transaction((draft) => {
+      draft.conflicts = draft.conflicts.filter((conflict) => conflict.opId !== opId);
+    });
+  }
+
+  async discardFailed(opId: string, record?: LocalRecord | null): Promise<void> {
+    this.transaction((draft) => {
+      draft.failed = draft.failed.filter((entry) => entry.op.opId !== opId);
+      if (record) {
+        draft.records.set(recordKey(record.entity, record.id), clone(record));
+        purgeTraces(draft, tombstoneKeys([record]));
+      }
+    });
+  }
+
+  async wipe(): Promise<void> {
+    this.state = MemoryRecordStore.empty();
+  }
+}
+
+function purgeTraces(draft: MemoryState, keys: Set<string>): void {
+  if (keys.size === 0) return;
+  draft.conflicts = draft.conflicts.filter((conflict) => !keys.has(opRecordKey(conflict.op)));
+  draft.failed = draft.failed.filter((entry) => !keys.has(opRecordKey(entry.op)));
+}
+
+function applyMeta(draft: MemoryState, entries: Record<string, string | null>): void {
+  for (const [key, value] of Object.entries(entries)) {
+    if (value === null) draft.meta.delete(key);
+    else draft.meta.set(key, value);
+  }
+}

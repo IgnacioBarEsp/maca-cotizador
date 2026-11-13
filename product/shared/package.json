@@ -1,0 +1,16 @@
+{
+  "name": "maca-product-shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Protocolo de sincronización v1 y dominio del producto MACA (catálogo, cálculo exacto y diccionario de datos).",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "4.1.12"
+  }
+}

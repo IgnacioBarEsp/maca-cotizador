@@ -1,0 +1,377 @@
+// Session of the app: one tab on the web, the encrypted store, the lock, the device link and the sync cadence.
+// The flow comes from the spike client (ADR-001 evidence) with the product additions: passphrase on the web,
+// inactivity lock on both platforms and the account `uid` kept for authorship (10-data-model §2).
+import * as Crypto from 'expo-crypto';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform } from 'react-native';
+import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
+import { loadCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { lockSupported, unlock } from '../platform/lock';
+import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
+import { clearCredential, readCredential, saveCredential } from '../platform/vault';
+import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
+import { linkDevice, signInWithPassword } from '../sync/identity';
+import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
+
+// On the web the Worker serves the app, so the API is on the same origin.
+const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
+const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
+const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
+export const LOCAL_AUTHOR = 'local';
+const UID_META = 'uid';
+const LOCK_AFTER_MS = 5 * 60 * 1000;
+// 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
+const POLL_INTERVAL_MS = 12_000;
+const CHANGE_DEBOUNCE_MS = 400;
+
+export interface Session {
+  store: RecordStore;
+  engine: SyncEngine;
+  linkedCode: string | null;
+  author: string;
+}
+
+export type Phase = 'cargando' | 'otra-pestaña' | 'frase' | 'bloqueada' | 'lista';
+
+export interface WebInfo {
+  persisted: boolean | null;
+  standalone: boolean;
+  ios: boolean;
+  serviceWorker: string;
+}
+
+async function startSession(store: RecordStore): Promise<Session> {
+  const deviceId = await store.getMeta('deviceId');
+  const deviceCode = await store.getMeta('deviceCode');
+  const credential = await readCredential(store);
+  const newId = () => Crypto.randomUUID();
+  if (deviceId && deviceCode && credential) {
+    const transport = new HttpTransport(API_BASE, () => credential);
+    const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
+    return { store, engine: new SyncEngine(store, transport, { deviceId, deviceCode }, newId), linkedCode: deviceCode, author };
+  }
+  return { store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR };
+}
+
+export function useSession() {
+  const [phase, setPhase] = useState<Phase>('cargando');
+  const [passphraseIsNew, setPassphraseIsNew] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [failed, setFailed] = useState<FailedOp[]>([]);
+  const [conflicts, setConflicts] = useState<Conflict[]>([]);
+  const [pending, setPending] = useState(0);
+  const [report, setReport] = useState<SyncReport | null>(null);
+  const [web, setWeb] = useState<WebInfo | null>(null);
+  const [message, setMessage] = useState('');
+  const [lockNote, setLockNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const sessionRef = useRef<Session | null>(null);
+  const lastActivity = useRef(Date.now());
+
+  const refresh = useCallback(async (current: Session) => {
+    setCatalog(await loadCatalog(current.store));
+    setPending((await current.store.listPending()).length);
+    setFailed(await current.store.listFailed());
+    setConflicts(await current.store.listConflicts());
+  }, []);
+
+  const adopt = useCallback(
+    async (next: Session) => {
+      sessionRef.current = next;
+      setSession(next);
+      await refresh(next);
+    },
+    [refresh],
+  );
+
+  const open = useCallback(
+    async (passphrase?: string) => {
+      const opened = await openPlatformStore(passphrase);
+      // A new database (fresh install, lost key or new passphrase) never reuses an old credential: link again.
+      if (opened.freshDatabase) await clearCredential(opened.store);
+      if (opened.notice) setMessage(opened.notice);
+      await adopt(await startSession(opened.store));
+    },
+    [adopt],
+  );
+
+  // System lock on the phone: at start and after five minutes in the background.
+  const requestUnlock = useCallback(async () => {
+    const result = await unlock();
+    if (result === 'cancelado') return;
+    setLockNote(result === 'sin-bloqueo-del-sistema' ? 'El teléfono no tiene PIN ni biometría: configura uno para proteger MACA.' : '');
+    lastActivity.current = Date.now();
+    setPhase('lista');
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const start = async () => {
+      if (usesPassphrase) {
+        setPassphraseIsNew(!(await passphraseExists()));
+        if (!cancelled) setPhase('frase');
+        return;
+      }
+      await open();
+      if (cancelled) return;
+      if (lockSupported) {
+        setPhase('bloqueada');
+        await requestUnlock();
+      } else {
+        setPhase('lista');
+      }
+    };
+    if (Platform.OS === 'web') {
+      acquireSingleTabLock((acquired) => {
+        if (!acquired) setPhase('otra-pestaña');
+        else void start().catch((error: unknown) => setMessage(String(error)));
+      });
+      void (async () => {
+        const [serviceWorker, persisted] = await Promise.all([registerServiceWorker(), requestPersistence()]);
+        if (!cancelled) setWeb({ serviceWorker, persisted, standalone: isStandalone(), ios: isIos() });
+      })();
+    } else {
+      void start().catch((error: unknown) => setMessage(String(error)));
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [open, requestUnlock]);
+
+  const submitPassphrase = useCallback(
+    async (passphrase: string) => {
+      setBusy(true);
+      setMessage('');
+      try {
+        if (sessionRef.current) await verifyPassphrase(passphrase);
+        else await open(passphrase);
+        lastActivity.current = Date.now();
+        setPassphraseIsNew(false);
+        setPhase('lista');
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [open],
+  );
+
+  const forgetPassphrase = useCallback(async () => {
+    const open = sessionRef.current;
+    sessionRef.current = null;
+    setSession(null);
+    setCatalog(null);
+    try {
+      await forgetLocalData(open?.store);
+      setPassphraseIsNew(true);
+      setMessage('Se borró la copia de este navegador. Elige una frase nueva y vuelve a vincular.');
+    } catch (error) {
+      setMessage(`${error instanceof Error ? error.message : String(error)} Cierra las otras ventanas de MACA y recarga la página.`);
+    }
+    setPhase('frase');
+  }, []);
+
+  // Lock after five minutes away from the app on both platforms; on the web also after five minutes without a click or
+  // a key, because a browser tab can stay open on a shared computer. The phone has its own screen timeout, so it does
+  // not count touches (review M2). The lock covers the screens without unmounting them: unsaved edits survive.
+  useEffect(() => {
+    if (phase !== 'lista') return;
+    const lock = () => setPhase(usesPassphrase ? 'frase' : 'bloqueada');
+    const touch = () => {
+      lastActivity.current = Date.now();
+    };
+    touch();
+    const idleTimer = Platform.OS === 'web'
+      ? setInterval(() => {
+          if (Date.now() - lastActivity.current > LOCK_AFTER_MS) lock();
+        }, 15_000)
+      : null;
+    let backgroundSince: number | null = null;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') backgroundSince = Date.now();
+      else if (backgroundSince !== null && Date.now() - backgroundSince > LOCK_AFTER_MS) {
+        lock();
+        if (!usesPassphrase) void requestUnlock();
+      } else touch();
+    });
+    if (Platform.OS === 'web') {
+      window.addEventListener('pointerdown', touch);
+      window.addEventListener('keydown', touch);
+    }
+    return () => {
+      if (idleTimer) clearInterval(idleTimer);
+      subscription.remove();
+      if (Platform.OS === 'web') {
+        window.removeEventListener('pointerdown', touch);
+        window.removeEventListener('keydown', touch);
+      }
+    };
+  }, [phase, requestUnlock]);
+
+  const run = useCallback(
+    async (work: (current: Session) => Promise<void>): Promise<boolean> => {
+      const current = sessionRef.current;
+      if (!current) return false;
+      try {
+        setMessage('');
+        await work(current);
+        return true;
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : String(error));
+        return false;
+      } finally {
+        await refresh(current);
+      }
+    },
+    [refresh],
+  );
+
+  const syncing = useRef(false);
+  const sync = useCallback(async () => {
+    // Concurrent triggers (timer, foreground, a fresh change) share one run.
+    if (syncing.current) return;
+    syncing.current = true;
+    try {
+      await run(async (current) => {
+        const result = await current.engine.sync();
+        setReport(result);
+        if (result.state === 'revoked') {
+          // The engine already wiped the local data; the credential goes too.
+          await clearCredential(current.store);
+          await adopt(await startSession(current.store));
+          setMessage('Este dispositivo fue revocado: se borraron sus datos locales.');
+          return;
+        }
+        if (result.state === 'needs_password') setMessage('La sesión caducó: vuelve a vincular con tu contraseña. Tus pendientes se conservan.');
+        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir sincronizando.');
+      });
+    } finally {
+      syncing.current = false;
+    }
+  }, [run, adopt]);
+
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncSoon = useCallback(() => {
+    if (!sessionRef.current?.linkedCode) return;
+    if (syncTimer.current) clearTimeout(syncTimer.current);
+    syncTimer.current = setTimeout(() => void sync(), CHANGE_DEBOUNCE_MS);
+  }, [sync]);
+
+  /** Runs a catalog write with the session dependencies, then refreshes and schedules a push. */
+  const change = useCallback(
+    async <T>(work: (deps: CatalogDeps) => Promise<T>): Promise<T | null> => {
+      let result: T | null = null;
+      const ok = await run(async (current) => {
+        result = await work({ store: current.store, engine: current.engine, author: current.author, now: () => new Date().toISOString(), newId: () => Crypto.randomUUID() });
+      });
+      if (ok) syncSoon();
+      return ok ? result : null;
+    },
+    [run, syncSoon],
+  );
+
+  useEffect(() => {
+    if (!session?.linkedCode || phase === 'otra-pestaña' || phase === 'cargando') return;
+    const visible = () => (Platform.OS === 'web' ? document.visibilityState === 'visible' : AppState.currentState === 'active');
+    void sync();
+    const timer = setInterval(() => {
+      if (visible()) void sync();
+    }, POLL_INTERVAL_MS);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void sync();
+    });
+    const online = () => void sync();
+    const onVisibility = () => {
+      if (visible()) void sync();
+    };
+    if (Platform.OS === 'web') {
+      window.addEventListener('online', online);
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+      if (Platform.OS === 'web') {
+        window.removeEventListener('online', online);
+        document.removeEventListener('visibilitychange', onVisibility);
+      }
+    };
+  }, [session, phase, sync]);
+
+  const linking = useRef(false);
+  const link = useCallback(
+    async (email: string, password: string): Promise<boolean> => {
+      // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
+      if (linking.current) return false;
+      linking.current = true;
+      setBusy(true);
+      try {
+        return await run(async (current) => {
+          if (!FIREBASE_API_KEY) throw new Error('Falta la configuración de la cuenta (EXPO_PUBLIC_FIREBASE_API_KEY) en esta compilación.');
+          const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
+          const deviceId = await current.store.getMeta('deviceId');
+          const expired = report?.state === 'needs_password' && deviceId !== null;
+          // One random id per installation, saved before the request: a retry after a lost response
+          // gets the same device back instead of leaving an orphan one on the server.
+          let installId = await current.store.getMeta('installId');
+          if (!installId) {
+            installId = Crypto.randomUUID();
+            await current.store.setMeta({ installId });
+          }
+          // An expired device keeps its outbox and its code: only the credential rotates.
+          const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: expired ? deviceId : undefined, installId });
+          // Local-mode data is fictitious and never synchronized: a first link starts from a clean store.
+          if (!expired) await current.store.wipe();
+          await saveCredential(current.store, linked.credential);
+          await current.store.setMeta({
+            installId,
+            deviceId: linked.deviceId,
+            deviceCode: linked.deviceCode,
+            [UID_META]: linked.uid,
+            syncState: null,
+            ...(expired ? {} : { [META.epoch]: linked.epoch, [META.folioServerHigh]: String(linked.folioHighWater) }),
+          });
+          const next = await startSession(current.store);
+          await adopt(next);
+          setReport(await next.engine.sync());
+        });
+      } finally {
+        linking.current = false;
+        setBusy(false);
+      }
+    },
+    [run, adopt, report],
+  );
+
+  const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
+  const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
+
+  return {
+    phase,
+    passphraseIsNew,
+    session,
+    catalog,
+    pending,
+    failed,
+    conflicts,
+    report,
+    web,
+    message,
+    lockNote,
+    busy,
+    setMessage,
+    submitPassphrase,
+    forgetPassphrase,
+    requestUnlock,
+    sync,
+    link,
+    change,
+    discardFailed,
+    dismissConflict,
+  };
+}
+
+export type SessionApi = ReturnType<typeof useSession>;

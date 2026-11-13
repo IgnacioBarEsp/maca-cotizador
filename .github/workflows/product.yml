@@ -1,0 +1,83 @@
+name: Product
+
+# Producto MACA (ADR-001): tipos y pruebas del código compartido, del Worker y de la app, y la exportación web.
+# Un pull request que toca product/ se fusiona solo con estos tres jobs en verde (D-043).
+# Un job fallido es un fallo; un job omitido, cancelado o ausente no es evidencia de éxito.
+
+on:
+  pull_request:
+    paths:
+      - "product/**"
+      - ".github/workflows/product.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shared:
+    name: Shared protocol and domain (Node 24.18.0)
+    runs-on: ubuntu-latest
+    # A hung job must not eat the free Actions minutes.
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: product/shared
+    env:
+      CI: "true"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: product/shared/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  server:
+    name: Sync Worker with D1 and KV (Node 24.18.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: product/server
+    env:
+      CI: "true"
+      DO_NOT_TRACK: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: product/server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  app:
+    name: Expo app, storage contract and web export (Node 24.18.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: product/app
+    env:
+      CI: "true"
+      DO_NOT_TRACK: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: product/app/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run export:web

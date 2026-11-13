@@ -1,0 +1,91 @@
+import { Rational } from './rational';
+
+// Cost and reference prices of a quote (10-data-model §4.2, §4.5; D-012, D-027, D-044).
+
+export interface MaterialLine {
+  type: 'material';
+  measure: 'unidad' | 'paquete';
+  qty: string;
+  packagePriceCents: number;
+  unitsPerPackage: number;
+  applyFactor: boolean;
+}
+
+export interface AdjustmentLine {
+  type: 'ajuste';
+  amountCents: number;
+  applyFactor: boolean;
+}
+
+export type QuoteLine = MaterialLine | AdjustmentLine;
+
+export interface Factor {
+  id: string;
+  label: string;
+  multiplier: string;
+  isBase: boolean;
+}
+
+export interface Totals {
+  /** Unrounded cost of the lines with factor (C_f) and without factor (C_p). */
+  factorCost: Rational;
+  plainCost: Rational;
+  costCents: number;
+  references: { factorId: string; label: string; multiplier: string; priceCents: number }[];
+}
+
+export function lineCost(line: QuoteLine): Rational {
+  if (line.type === 'ajuste') return Rational.of(line.amountCents);
+  const qty = Rational.fromDecimal(line.qty);
+  const packagePrice = Rational.of(line.packagePriceCents);
+  if (line.measure === 'paquete') return qty.mul(packagePrice);
+  if (!Number.isInteger(line.unitsPerPackage) || line.unitsPerPackage < 1) {
+    throw new RangeError('unitsPerPackage debe ser un entero mayor o igual a 1');
+  }
+  // Divide, never multiply (H3 records a sheet row that multiplied).
+  return qty.mul(packagePrice).div(Rational.of(line.unitsPerPackage));
+}
+
+export function totals(lines: QuoteLine[], factors: Factor[]): Totals {
+  let factorCost = Rational.of(0);
+  let plainCost = Rational.of(0);
+  for (const line of lines) {
+    const cost = lineCost(line);
+    if (line.applyFactor) factorCost = factorCost.add(cost);
+    else plainCost = plainCost.add(cost);
+  }
+  const references = factors.map((factor) => ({
+    factorId: factor.id,
+    label: factor.label,
+    multiplier: factor.multiplier,
+    priceCents: Number(factorCost.mul(Rational.fromDecimal(factor.multiplier)).add(plainCost).roundHalfUp()),
+  }));
+  return { factorCost, plainCost, costCents: Number(factorCost.add(plainCost).roundHalfUp()), references };
+}
+
+export interface FinalPriceCheck {
+  /** Stored with 4 decimals; null when there is no cost with factor. */
+  effectiveFactor: string | null;
+  /** Shown with 2 decimals. */
+  effectiveFactorShown: string | null;
+  reasonRequired: boolean;
+  belowPlainCost: boolean;
+}
+
+export function checkFinalPrice(result: Totals, finalPriceCents: number, factors: Factor[]): FinalPriceCheck {
+  const final = Rational.of(finalPriceCents);
+  const belowPlainCost = final.compare(result.plainCost) < 0;
+  // A price below the lowest reference is a discount and needs a reason (D-013); otherwise the reason is optional (D-012).
+  const lowest = result.references.reduce((min, reference) => Math.min(min, reference.priceCents), Number.POSITIVE_INFINITY);
+  const belowLowest = finalPriceCents < lowest;
+  if (result.factorCost.isZero()) {
+    return { effectiveFactor: null, effectiveFactorShown: null, reasonRequired: belowPlainCost, belowPlainCost };
+  }
+  const factor = final.sub(result.plainCost).div(result.factorCost);
+  return {
+    effectiveFactor: factor.toFixed(4),
+    effectiveFactorShown: factor.toFixed(2),
+    reasonRequired: belowPlainCost || belowLowest,
+    belowPlainCost,
+  };
+}

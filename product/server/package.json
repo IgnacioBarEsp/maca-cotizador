@@ -1,0 +1,25 @@
+{
+  "name": "maca-product-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Worker de sincronización del producto MACA (protocolo v1, D1 y KV).",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "simulate": "vitest run test/simulator.test.ts",
+    "dev:app": "wrangler d1 migrations apply maca-product-sync --local -c wrangler.app.jsonc && wrangler dev -c wrangler.app.jsonc --port 8788"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-pool-workers": "0.22.0",
+    "@cloudflare/workers-types": "5.20261001.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.145.0"
+  },
+  "dependencies": {
+    "jose": "6.2.12"
+  }
+}

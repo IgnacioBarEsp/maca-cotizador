@@ -1,0 +1,95 @@
+import { env } from 'cloudflare:test';
+import { describe, expect, it } from 'vitest';
+import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation, type OperationKind } from '../../shared/src/protocol/types';
+import { D1_QUERY_LIMIT, QueryBudget, countingDb } from '../src/db-budget';
+import type { Env } from '../src/env';
+import { RESERVED_PER_ATTEMPT, push } from '../src/sync';
+import { deviceOf, materialFields, newClient, type TestClient } from './helpers';
+
+const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
+
+function operation(client: TestClient, entity: EntityName, entityId: string, kind: OperationKind, fields: Fields, extra: Partial<Operation> = {}): Operation {
+  return { opId: crypto.randomUUID(), deviceId: client.link.deviceId, entity, entityId, kind, fields, protocolVersion: PROTOCOL_VERSION, ...extra };
+}
+
+/** D1 statements one op prepares when it is pushed alone, without contention. */
+async function statementsFor(client: TestClient, op: Operation): Promise<number> {
+  const budget = new QueryBudget(1000);
+  const scoped = { ...env, DB: countingDb(env.DB, budget) } as Env;
+  const outcome = await push(scoped, deviceOf(client), [op], budget);
+  expect(outcome.results).toHaveLength(1);
+  return budget.used;
+}
+
+// Review A4: Workers Free allows 50 D1 queries per invocation, counting each statement of a batch.
+describe('presupuesto de consultas de D1 por petición', () => {
+  it('ningún tipo de operación prepara más sentencias por intento que la reserva', async () => {
+    const a = await newClient();
+    const measured: Record<string, number> = {};
+    const run = async (label: string, op: Operation) => {
+      measured[label] = Math.max(measured[label] ?? 0, await statementsFor(a, op));
+    };
+
+    const material = id('mat');
+    await run('material: crear', operation(a, 'material', material, 'create', materialFields()));
+    await run('material: editar', operation(a, 'material', material, 'update', { packagePriceCents: 1700 }));
+    await run('material: rechazo por validación', operation(a, 'material', material, 'update', { notes: 'x'.repeat(501) }));
+    const repeated = operation(a, 'material', material, 'update', { recipeUnit: 'tallo' });
+    await run('material: editar', repeated);
+    await run('duplicado', repeated);
+
+    const older = id('cli');
+    const newer = id('cli');
+    await run('cliente: crear', operation(a, 'client', older, 'create', { name: 'Cliente ficticio A', phone: '555 000 0001' }));
+    await run('cliente: crear', operation(a, 'client', newer, 'create', { name: 'Cliente ficticio B', phone: '555-000-0001' }));
+    await run('cliente: fusionar', operation(a, 'client', older, 'accept_merge', { otherClientId: newer }));
+    await run('cliente: borrar', operation(a, 'client', older, 'delete', {}));
+
+    const quote1 = id('quo');
+    const quote2 = id('quo');
+    await run('cotización: crear', operation(a, 'quote', quote1, 'create', { totalCents: 1000 }, { baseRevision: 0, prevOpId: null }));
+    await run('cotización: crear', operation(a, 'quote', quote2, 'create', { totalCents: 2000 }, { baseRevision: 0, prevOpId: null }));
+    await run('cotización: editar', operation(a, 'quote', quote1, 'update', { totalCents: 1100 }, { baseRevision: 1, prevOpId: null }));
+
+    const folio = `${a.link.deviceCode}-0001`;
+    const order1 = id('ord');
+    const order2 = id('ord');
+    const orderFields = (quoteId: string) => ({ quoteId, state: 'nuevo', folio });
+    await run('pedido: crear', operation(a, 'order', order1, 'create', orderFields(quote1), { baseRevision: 0, prevOpId: null }));
+    await run('pedido: crear con folio repetido', operation(a, 'order', order2, 'create', orderFields(quote2), { baseRevision: 0, prevOpId: null }));
+    await run('pedido: editar', operation(a, 'order', order1, 'update', { state: 'confirmado' }, { baseRevision: 1, prevOpId: null }));
+
+    const payment = id('pay');
+    await run('pago: anexar', operation(a, 'payment', payment, 'append', { orderId: order1, amountCents: 30000 }));
+    await run('pago: reversa', operation(a, 'payment', id('rev'), 'append', { orderId: order1, amountCents: -30000, reverses: payment }));
+    await run('pedido: borrar', operation(a, 'order', order2, 'delete', {}));
+
+    const worst = Math.max(...Object.values(measured));
+    expect(worst, JSON.stringify(measured)).toBeLessThanOrEqual(RESERVED_PER_ATTEMPT);
+    // The reservation must stay tight enough to leave room for several ops per request.
+    expect(RESERVED_PER_ATTEMPT - worst, JSON.stringify(measured)).toBeLessThanOrEqual(2);
+  });
+
+  it('un push de 20 pedidos nunca pasa de 50 sentencias por petición y el outbox se vacía en varias', async () => {
+    const a = await newClient();
+    const quotes = Array.from({ length: 20 }, () => id('quo'));
+    for (const quote of quotes) await a.engine.create('quote', quote, { totalCents: 1000 });
+    expect((await a.engine.sync()).state).toBe('synced');
+
+    const statements: number[] = [];
+    a.transport.observe = (path, response) => {
+      if (path === '/api/v1/push') statements.push(Number(response.headers.get('x-d1-statements')));
+    };
+    const orders = quotes.map(() => id('ord'));
+    for (const [index, order] of orders.entries()) await a.engine.createOrder(order, { quoteId: quotes[index] ?? '', state: 'nuevo' });
+    const report = await a.engine.sync();
+
+    expect(report).toMatchObject({ state: 'synced', pending: 0, pushed: 20, failed: 0 });
+    expect(statements.length, JSON.stringify(statements)).toBeGreaterThan(1);
+    expect(Math.max(...statements), JSON.stringify(statements)).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    const stored = await env.DB.prepare(`SELECT COUNT(*) AS n FROM records WHERE entity = 'order' AND id IN (${orders.map(() => '?').join(',')})`)
+      .bind(...orders)
+      .first<{ n: number }>();
+    expect(stored?.n).toBe(20);
+  });
+});

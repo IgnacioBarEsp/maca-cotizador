@@ -1,0 +1,31 @@
+// The same Worker with the web app on the same origin (/, /api/v1). Keep the bindings aligned with wrangler.jsonc,
+// which the tests use without the web. Local values only; real identifiers live in the ignored deploy copy.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maca-product-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "send_metrics": false,
+  "assets": {
+    "directory": "../app/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maca-product-sync",
+      "database_id": "local-only",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "local-only"
+    }
+  ],
+  "vars": {
+    "FIREBASE_PROJECT_ID": "maca-producto-ficticio"
+  }
+}

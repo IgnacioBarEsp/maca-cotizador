@@ -1,0 +1,111 @@
+// Catalog rules: search, model cost and materials in use (10-data-model §4.2-§4.3, CA-CAT-01 to CA-CAT-06).
+
+import { Rational } from './rational';
+import { totals, type Factor, type MaterialLine, type Totals } from './pricing';
+
+export interface Material {
+  id: string;
+  name: string;
+  kind: string;
+  synonyms: string[];
+  recipeUnit: string;
+  packagePriceCents: number;
+  unitsPerPackage: number;
+  seasonPriceCents?: number | null;
+  applyFactor: boolean;
+  active: boolean;
+}
+
+export interface RecipeLine {
+  materialId: string;
+  measure: 'unidad' | 'paquete';
+  qty: string;
+  alternatives: string[];
+  note?: string | null;
+}
+
+export interface Variant {
+  id: string;
+  label: string;
+  multiplier: string;
+}
+
+export interface Model {
+  id: string;
+  name: string;
+  recipe: RecipeLine[];
+  variants: Variant[];
+  active: boolean;
+}
+
+/** Lowercase without accents, collapsed spaces: "Eucalipto  Baby" and "eucalipto baby" match. */
+export function normalizeName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Materials whose name or a synonym contains the query, ignoring case and accents. */
+export function searchMaterials<T extends Pick<Material, 'name' | 'synonyms'>>(materials: T[], query: string): T[] {
+  const needle = normalizeName(query);
+  if (!needle) return materials;
+  return materials.filter((material) =>
+    [material.name, ...material.synonyms].some((candidate) => normalizeName(candidate).includes(needle)));
+}
+
+/** Other active records with the same normalized name; used for the duplicate warning, never to block. */
+export function duplicateNames<T extends { id: string; name: string; active: boolean }>(records: T[], candidate: { id?: string; name: string }): T[] {
+  const name = normalizeName(candidate.name);
+  return records.filter((record) => record.active && record.id !== candidate.id && normalizeName(record.name) === name);
+}
+
+/** Models that use a material in a line or as an alternative: such a material can only be deactivated. */
+export function modelsUsingMaterial(models: Model[], materialId: string): Model[] {
+  return models.filter((model) =>
+    model.recipe.some((line) => line.materialId === materialId || line.alternatives.includes(materialId)));
+}
+
+/** "2.5000000" → "2.5", "10.0000000" → "10". */
+export function trimDecimal(value: string): string {
+  if (!value.includes('.')) return value;
+  let end = value.length;
+  while (value[end - 1] === '0') end -= 1;
+  if (value[end - 1] === '.') end -= 1;
+  return value.slice(0, end);
+}
+
+export class MissingMaterialError extends Error {
+  constructor(readonly materialId: string) {
+    super(`La receta usa un material que no existe: ${materialId}`);
+  }
+}
+
+/** Quote-style lines for a model recipe, with the variant multiplier applied to every quantity. */
+export function recipeLines(model: Model, materials: Map<string, Material>, variantId?: string | null, useSeasonPrices = false): MaterialLine[] {
+  const variant = variantId ? model.variants.find((entry) => entry.id === variantId) : undefined;
+  if (variantId && !variant) throw new RangeError(`Variante inexistente: ${variantId}`);
+  const multiplier = variant ? Rational.fromDecimal(variant.multiplier) : Rational.of(1);
+  return model.recipe.map((line) => {
+    const material = materials.get(line.materialId);
+    if (!material) throw new MissingMaterialError(line.materialId);
+    const qty = Rational.fromDecimal(line.qty).mul(multiplier);
+    const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
+    return {
+      type: 'material',
+      measure: line.measure,
+      // qty has up to 3 decimals and the multiplier up to 4, so 7 places keep the product exact.
+      qty: trimDecimal(qty.toFixed(7)),
+      packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
+      unitsPerPackage: material.unitsPerPackage,
+      applyFactor: material.applyFactor,
+    };
+  });
+}
+
+/** Current cost and reference prices of a model, always from the catalog prices (CA-CAT-04). */
+export function modelTotals(model: Model, materials: Map<string, Material>, factors: Factor[], variantId?: string | null): Totals {
+  return totals(recipeLines(model, materials, variantId), factors);
+}

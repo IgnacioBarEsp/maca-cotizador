@@ -1,0 +1,59 @@
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { describe, expect, it, vi } from 'vitest';
+import { contractCases } from '../../../shared/src/protocol/contract';
+
+// The adapter imports native Expo modules; this Node run only needs their shapes.
+vi.mock('expo-crypto', () => ({ getRandomBytes: (size: number) => crypto.getRandomValues(new Uint8Array(size)) }));
+vi.mock('expo-secure-store', () => ({ WHEN_UNLOCKED_THIS_DEVICE_ONLY: 0 }));
+vi.mock('expo-sqlite', () => ({}));
+
+const { SCHEMA, SqliteRecordStore } = await import('./sqlite-store');
+
+/**
+ * The subset of the expo-sqlite async API the adapter uses, over node:sqlite. It checks the SQL and the
+ * transactions of the adapter in CI; SQLCipher itself and the single keyed connection are only
+ * verified on the device (E-009).
+ */
+function expoLike(db: DatabaseSync) {
+  return {
+    execAsync: async (sql: string) => {
+      db.exec(sql);
+    },
+    getFirstAsync: async (sql: string, ...params: SQLInputValue[]) => db.prepare(sql).get(...params) ?? null,
+    getAllAsync: async (sql: string, ...params: SQLInputValue[]) => db.prepare(sql).all(...params),
+    runAsync: async (sql: string, ...params: SQLInputValue[]) => {
+      const result = db.prepare(sql).run(...params);
+      return { lastInsertRowId: Number(result.lastInsertRowid), changes: Number(result.changes) };
+    },
+    closeAsync: async () => db.close(),
+  };
+}
+
+function openStore() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(SCHEMA);
+  return new SqliteRecordStore(expoLike(db) as never);
+}
+
+describe('contrato de RecordStore: adaptador SQLite (lógica SQL en Node, sin SQLCipher)', () => {
+  for (const contractCase of contractCases) {
+    it(contractCase.name, async () => {
+      await contractCase.run(openStore());
+    });
+  }
+
+  it('una escritura que falla a la mitad deja la base como estaba (ROLLBACK)', async () => {
+    const store = openStore();
+    await store.setMeta({ cursor: '1' });
+    await expect(
+      store.applyPushResults({
+        removeOpIds: [],
+        records: [{ entity: 'material', id: 'm1', revision: 1, lastOpId: null, updatedBy: 'D1', seq: 3, deleted: false, fields: { name: 'Parcial' } }],
+        conflicts: [],
+        failed: [{ localSeq: 1, op: { opId: 'op-x', deviceId: 'dev', entity: 'material', entityId: 'm1', kind: 'update', fields: {}, protocolVersion: 1 }, reason: 'invalid', record: null }],
+      }),
+    ).rejects.toThrow('no está en el outbox');
+    expect(await store.getRecord('material', 'm1')).toBeNull();
+    expect(await store.getMeta('cursor')).toBe('1');
+  });
+});
