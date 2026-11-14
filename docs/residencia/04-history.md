@@ -30,6 +30,7 @@ Esta cronología registra hechos ocurridos. No convierte un deck, un prototipo o
 | 5 oct a 13 nov 2026 | El trabajo de la residencia estuvo detenido. | Project sin actividad entre esas fechas. | Las fechas objetivo de octubre y principios de noviembre vencieron. |
 | 13 nov 2026 | Se retomó el trabajo con un plan de cierre (D-043): orden por valor sin quitar promesas, la app como prototipo, una sola sesión con MACA y gobierno proporcional. Se redactaron el modelo de datos y los criterios de aceptación (#32, #36, D-044) y se ajustaron las fechas del Project. | #32, #36, [10-data-model](10-data-model.md), [11-acceptance-criteria](11-acceptance-criteria.md) y D-043. | Faltan cinco semanas para la entrega del 18 de diciembre. |
 | 13 nov 2026 | Entró el primer código de producto en `product/`: protocolo y dominio compartidos, Worker con el diccionario y app Expo con el catálogo, las recetas y la importación de la lista de insumos (#40 a #43). | [E-012](evidence/E-012-product-base-and-catalog.md) y el change `build-product-base-and-catalog`. | El cotizador se construye sobre esta base; la prueba en el S21 pasa a su bloque. |
+| 13 nov 2026 | El motor de precios reprodujo al centavo el costo y las referencias de los cinco casos de validación de D-030 y calculó bien el caso de diagnóstico (#24). | [E-013](evidence/E-013-calculation-validation-cases.md); datos en la carpeta privada. | La regla de redondeo de D-044 queda confirmada. |
 
 ## Artefactos históricos
 
