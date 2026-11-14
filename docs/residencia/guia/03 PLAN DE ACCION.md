@@ -9,8 +9,8 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Quedan c
 | Semana | Bloque | Issues |
 |---|---|---|
 | 13 a 17 nov | Modelo de datos y criterios de aceptación (change de diseño) | #32, #36 |
-| 17 a 24 nov | Base de la app, catálogo y recetas, herramienta de importación y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
-| 24 nov a 1 dic | Cotizador, ficha de cliente, imagen de referencia y cotización compartida; entorno de prueba desplegado para la sesión | #45 a #51, #91, #92, #53, #54 |
+| 17 a 24 nov | Base de la app, catálogo y recetas, importación de la lista de insumos y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
+| 24 nov a 1 dic | Cotizador, ficha de cliente, imagen de referencia y cotización compartida; entorno de prueba desplegado para la sesión y prueba en el Galaxy S21 con dos dispositivos | #45 a #51, #91, #92, #53, #54 |
 | 2 o 3 dic | Sesión con Mayra y Stephanie con el cotizador funcionando; si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
 | 3 a 8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56 a #60, #93 a #96 |
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
@@ -30,7 +30,7 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Quedan c
 
 ## Inicio de producto
 
-La primera implementación real comienza solo después del ADR, de la migración de perfiles (#103) y de una especificación SDD completa. El orden modular es:
+La implementación empezó el 13 de noviembre de 2026 con la base y el catálogo ([E-012](../evidence/E-012-product-base-and-catalog.md)), después del ADR, de la migración de perfiles (#103) y del modelo de datos. El orden modular es:
 1. catálogo y recetas;
 2. cotizador, con ficha de cliente e imagen de referencia;
 3. nota y comprobante;
@@ -43,7 +43,7 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 ## Responsabilidad de Ignacio
 
 - Proporcionar las horas reales; el sistema no las estima.
-- Tener disponibles teléfono y, si es posible, tablet para las pruebas manuales.
+- Tener disponibles teléfono y, si es posible, tablet para las pruebas manuales; el Galaxy S21 desde el 24 de noviembre.
 - Agendar la sesión con MACA del 2 o 3 de diciembre y la capacitación (#70) hacia el 15 de diciembre.
 - Resolver los trámites del ITESZ (#11 a #14 y #78) antes del 20 de noviembre.
 - Preguntar a MACA solo lo que únicamente ella puede decidir, en las sesiones planeadas (D-027). Hoy quedan las decisiones de la sesión del 2 o 3 de diciembre (#35): retención, cuenta Apple, cuentas y tablet (ADR-001, sección 13).

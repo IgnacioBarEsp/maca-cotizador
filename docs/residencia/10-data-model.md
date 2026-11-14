@@ -54,7 +54,7 @@ En cada tabla: **Ob.** = obligatorio; **PD** = dato personal que se anonimiza o 
 
 ### 4.1 `setting` — ajustes (un solo registro, id `global`)
 
-El servidor lo siembra en su primera migración, con `createdBy` igual a `sistema`, para que dos dispositivos no lo creen a la vez. Se precarga con las publicaciones de MACA (H6) y lo editan las dos usuarias (D-018, D-027).
+El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `createdBy` igual a `sistema`, para que dos dispositivos no lo creen a la vez. Se precarga con las publicaciones de MACA (H6) y lo editan las dos usuarias (D-018, D-027).
 
 | Campo | Tipo | Ob. | Regla |
 |---|---|---|---|
@@ -279,9 +279,9 @@ El modelo conserva las reglas de D-035 (clases de sincronización, idempotencia,
 | Tamaño de texto | 2000 caracteres por campo | Los límites de la sección 2 |
 | Teléfono | Últimos 10 dígitos | E.164 completo |
 | Fusión de clientes | Solo con el mismo teléfono; la ficha absorbida queda vacía | También manual; la absorbida conserva `mergedInto` |
-| `setting` | — | Lo siembra la migración inicial del servidor |
+| `setting` | — | Lo siembra una migración del servidor (`0003`) |
 | Imágenes | — | Subida al Worker, llave del servidor y URL firmadas |
-| Página de pull | Hasta 500 registros | Hasta 500 registros y 256 KB, lo que se alcance primero; los campos viajan como el texto guardado, sin volver a interpretarlos, y la prueba de presupuesto mide el CPU con registros de tamaño real |
+| Página de pull | Hasta 500 registros | Hasta 500 registros y 256 KB en bytes UTF-8, lo que se alcance primero; los campos viajan como el texto guardado, sin volver a interpretarlos, y una prueba con registros grandes comprueba que cada página queda bajo 256 KB y que llegan todos; el tiempo de CPU se mide en el entorno de prueba desplegado, porque Miniflare no lo mide |
 | Vínculo | Devuelve dispositivo, credencial y código | Devuelve también el `uid` de la usuaria, que el dispositivo usa en `createdBy` |
 
 **Orden de despliegue.** Como el servidor rechaza los campos que no conoce, un campo nuevo se despliega primero en el Worker y después en la app (build o EAS Update).

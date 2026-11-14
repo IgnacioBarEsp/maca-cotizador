@@ -1,0 +1,80 @@
+# product-catalog Specification
+
+## Purpose
+Gobernar el catálogo del producto: materiales, adicionales y modelos con búsqueda sin acentos y aviso de nombres repetidos, precio unitario y costo de recetas con aritmética exacta, variantes y alternativas, adicionales sumados a su precio, materiales en uso que solo se desactivan e importación de la lista de insumos sin perder filas.
+## Requirements
+### Requirement: Catalog of materials, add-ons and models
+
+The product SHALL let either user create, edit, search and deactivate materials, add-ons and models, searching by name or synonym without distinguishing case or accents, and SHALL warn about a repeated name without blocking it.
+
+#### Scenario: Searching a material by a synonym
+
+- **WHEN** a user searches "eucalipto" and a material has that synonym
+- **THEN** the material appears in the results.
+
+#### Scenario: A repeated name
+
+- **WHEN** a user saves a material with the same name as an active one
+- **THEN** the product shows a warning and keeps both.
+
+### Requirement: Exact unit prices and recipe costs
+
+The product SHALL compute the unit price of a material as its package price divided by its units per package, and the cost of a recipe line as the quantity times the unit price for units or times the package price for fractions of a package, with exact rational arithmetic.
+
+#### Scenario: Units and fractions of a package
+
+- **WHEN** a material costs 250.00 per package of 10 units
+- **THEN** half a package costs 125.00 and 3 units cost 75.00.
+
+#### Scenario: A package that does not divide evenly
+
+- **WHEN** a material costs 100.00 per package of 3 units and a recipe uses 3 units
+- **THEN** the line costs exactly 100.00.
+
+### Requirement: Recipes with alternatives and variants
+
+A model SHALL keep a recipe of 1 to 60 lines, each with its material, measure, quantity, alternatives and note, and optional variants that multiply every quantity. Changing a material price SHALL change the cost of every model that uses it without editing the models.
+
+#### Scenario: A jumbo variant
+
+- **WHEN** a model has a variant with multiplier 2
+- **THEN** the variant doubles every quantity of the recipe.
+
+#### Scenario: A material price changes
+
+- **WHEN** a user changes the package price of a material used by two models
+- **THEN** the cost of both models reflects the new price.
+
+### Requirement: Add-ons at their own price
+
+A material marked without factor SHALL add its own price to every reference price instead of being multiplied.
+
+#### Scenario: An add-on without factor
+
+- **WHEN** a model costs 100.00 with factor and includes an add-on of 50.00 without factor, and the factors are 2.6, 1.8 and 1.75
+- **THEN** the reference prices are 310.00, 230.00 and 225.00.
+
+### Requirement: Materials in use are only deactivated
+
+The product SHALL NOT delete a material that a model recipe uses; it SHALL only allow deactivating it.
+
+#### Scenario: Deleting a material in use
+
+- **WHEN** a user tries to delete a material that a recipe uses
+- **THEN** the product offers to deactivate it instead.
+
+### Requirement: Catalog import
+
+The product SHALL provide an import of a supply list, from a CSV file on the web or from the cells pasted from a spreadsheet, that normalizes names, shows how each price was read, and reports duplicates and invalid rows without losing any row. It SHALL accept a comma in a price only as a thousands separator or as the final decimal mark, and SHALL be tested only with fictitious files.
+
+#### Scenario: A file with an invalid row and a duplicate
+
+- **WHEN** the import reads a file with a valid row, an invalid row and a duplicated name
+- **THEN** it produces one material for each valid row
+- **AND** its report lists the invalid row and the duplicate with their line numbers.
+
+#### Scenario: An ambiguous price
+
+- **WHEN** a row has the price "1,2,3"
+- **THEN** the import lists that row as invalid instead of reading a different amount.
+

@@ -1,0 +1,77 @@
+import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
+import { authenticate, currentEpoch, link, revoke } from './auth';
+import { QueryBudget, countingDb } from './db-budget';
+import type { Env } from './env';
+import { HttpError, errorResponse, json, readJson } from './http';
+import { pullBody, push } from './sync';
+
+const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
+
+export default {
+  async fetch(request, rawEnv): Promise<Response> {
+    const url = new URL(request.url);
+    // Every D1 statement of this request is counted, authentication included.
+    const budget = new QueryBudget();
+    const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
+    // Diagnostics: lets the checks see the D1 statements and retried batches per request (no content).
+    const diagnostics = (retries = 0) => ({ 'x-d1-statements': String(budget.used), 'x-batch-retries': String(retries) });
+    try {
+      if (!url.pathname.startsWith('/api/v1/')) return new Response('No encontrado', { status: 404 });
+
+      if (request.method === 'POST' && url.pathname === '/api/v1/link') {
+        return json(await link(env, await readJson(request)));
+      }
+
+      // Authentication comes first, so an unauthenticated caller learns nothing about epochs or versions.
+      const device = await authenticate(env, request);
+
+      if (request.method === 'POST' && url.pathname === '/api/v1/push') {
+        const body = await readJson<PushRequest>(request);
+        requireProtocol(body.protocolVersion);
+        const { epoch, restoredAtSeq } = await currentEpoch(env);
+        if (body.epoch !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+        if (!Array.isArray(body.ops) || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {
+          throw new HttpError('bad_request', { message: `Se esperan de 1 a ${PUSH_BATCH_LIMIT} operaciones con opId.` });
+        }
+        const outcome = await push(env, device, body.ops, budget);
+        const response: PushResponse = { epoch, results: outcome.results };
+        return json(response, 200, diagnostics(outcome.retries));
+      }
+
+      if (request.method === 'GET' && url.pathname === '/api/v1/pull') {
+        requireProtocol(Number(request.headers.get('x-protocol-version')));
+        const { epoch, restoredAtSeq } = await currentEpoch(env);
+        if (url.searchParams.get('epoch') !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
+        const cursor = Number(url.searchParams.get('cursor') ?? '0');
+        if (!Number.isInteger(cursor) || cursor < 0) throw new HttpError('bad_request', { message: 'Cursor inválido.' });
+        const body = await pullBody(env, device, cursor, epoch);
+        return new Response(body, {
+          status: 200,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...diagnostics() },
+        });
+      }
+
+      const revokeMatch = REVOKE_PATH.exec(url.pathname);
+      if (request.method === 'POST' && revokeMatch?.[1]) {
+        const body = await readJson<{ idToken?: unknown }>(request);
+        await revoke(env, revokeMatch[1], body.idToken);
+        return json({ revoked: revokeMatch[1] });
+      }
+
+      return new Response('No encontrado', { status: 404 });
+    } catch (error) {
+      if (error instanceof HttpError) return errorResponse(error.code, error.extra);
+      // Never log request content: it may hold personal data.
+      console.error('server_error', error instanceof Error ? error.name : 'unknown');
+      return errorResponse('server_error');
+    }
+  },
+} satisfies ExportedHandler<Env>;
+
+function requireProtocol(version: unknown): void {
+  if (version !== PROTOCOL_VERSION) throw new HttpError('protocol_unsupported', { minProtocolVersion: PROTOCOL_VERSION });
+}
+
+function hasOpId(op: Operation): boolean {
+  return typeof op === 'object' && op !== null && typeof op.opId === 'string' && op.opId.length > 0 && op.opId.length <= 64;
+}

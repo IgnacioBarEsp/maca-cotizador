@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "build-product-base-and-catalog",
+  "issue": 40,
+  "reviewedOn": "2026-11-13",
+  "evidenceRef": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "El pendiente deja de decir que no existe aplicación de producto: la app tiene la base y el catálogo (E-012) y faltan el cotizador, los pedidos, la nota, los reportes y el despliegue. Qué hacer ahora dice que sigue el cotizador y pide tener el Galaxy S21 listo desde el 24 de noviembre.",
+      "canonicalSources": [
+        "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+        "docs/residencia/10-data-model.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance, las 500 horas, el orden de construcción y la regla de cargar el catálogo real solo en las cuentas de MACA siguen vigentes; este change no los cambia.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md",
+        "docs/residencia/08-architecture-decision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Lo que se pide a MACA y la sesión del 2 o 3 de diciembre no cambian. El catálogo se probó solo con datos ficticios, y los factores sembrados siguen siendo supuestos editables que ellas revisan (D-027).",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/08-architecture-decision.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "El bloque del 17 al 24 de noviembre habla de la importación de la lista de insumos, que ahora es una pantalla de la app, y el del 24 de noviembre al 1 de diciembre agrega la prueba en el Galaxy S21 con dos dispositivos, como el backlog. Inicio de producto registra que la implementación empezó el 13 de noviembre con la base y el catálogo. La responsabilidad de Ignacio agrega el S21 desde el 24 de noviembre.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-012-product-base-and-catalog.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "El hito del 13 de noviembre agrega la base del producto y el catálogo (#40 a #43) con su evidencia.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-012-product-base-and-catalog.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El dictamen de alcance, los riesgos y las 500 horas no cambian. La evidencia de los perfiles por change (D-042) se aplicó por primera vez en un change de producto, como la guía ya describe; el backlog registra el bloque.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    }
+  ]
+}

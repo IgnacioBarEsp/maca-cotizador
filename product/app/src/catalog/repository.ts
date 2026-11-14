@@ -1,0 +1,323 @@
+// Catalog reads and writes of the app. Every write is validated with the shared dictionary before it reaches the
+// outbox (10-data-model §1), carries its author and creation instant, and sends only the fields that changed so a
+// concurrent edit of another field on the other device is kept by the field merge.
+
+import { MissingMaterialError, duplicateNames, modelTotals, modelsUsingMaterial, normalizeName, type Material, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
+import { draftFields, type MaterialDraft } from '../../../shared/src/domain/catalog-import';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import type { Factor, Totals } from '../../../shared/src/domain/pricing';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import type { SyncEngine } from '../../../shared/src/protocol/engine';
+import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
+import type { FieldValue, Fields } from '../../../shared/src/protocol/types';
+
+export interface MaterialRecord extends Material {
+  notes: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface ModelRecord extends Model {
+  description: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface Catalog {
+  materials: MaterialRecord[];
+  models: ModelRecord[];
+  factors: Factor[];
+  /** False while the device has no `setting/global` (unlinked local mode): the seed factors are shown read-only. */
+  settingsEditable: boolean;
+}
+
+export interface CatalogDeps {
+  store: RecordStore;
+  engine: SyncEngine;
+  /** `uid` of the linked account, or "local" in the unlinked local mode. */
+  author: string;
+  now: () => string;
+  newId: () => string;
+}
+
+export class ValidationError extends Error {
+  constructor(readonly reason: string, message = describeProblem(reason)) {
+    super(message);
+  }
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'el nombre',
+  kind: 'el tipo',
+  recipeUnit: 'la unidad de receta',
+  packagePriceCents: 'el precio del paquete',
+  unitsPerPackage: 'las unidades por paquete',
+  seasonPriceCents: 'el precio de temporada',
+  synonyms: 'los sinónimos (hasta 20, de 120 caracteres)',
+  notes: 'la nota (hasta 500 caracteres)',
+  description: 'la descripción (hasta 500 caracteres)',
+  recipe: 'la receta',
+  variants: 'las variantes',
+  factors: 'los factores',
+};
+
+/** Spanish message for a dictionary reason such as `bad_fields:recipe:lista`. */
+export function describeProblem(reason: string): string {
+  const [, field = '', problem = ''] = reason.split(':');
+  if (field === 'registro') return 'El registro es demasiado grande para guardarse.';
+  if (field === 'recipe' && problem === 'lista') return 'La receta debe tener de 1 a 60 líneas.';
+  if (field === 'recipe') return 'Revisa la receta: cada línea necesita material, medida y una cantidad mayor que cero.';
+  if (field === 'factors' && problem === 'lista') return 'Debe haber de 1 a 10 factores, exactamente uno base y sin repetir.';
+  if (field === 'factors') return 'Revisa los factores: cada uno necesita nombre y un multiplicador mayor que cero.';
+  if (field === 'variants') return 'Revisa las variantes: cada una necesita nombre y un multiplicador mayor que cero.';
+  const label = FIELD_LABELS[field] ?? field;
+  return problem === 'obligatorio' ? `Falta ${label}.` : `Revisa ${label}.`;
+}
+
+function list<T>(value: FieldValue | undefined): T[] {
+  if (typeof value !== 'string') return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+const str = (value: FieldValue | undefined): string => (typeof value === 'string' ? value : '');
+const optionalStr = (value: FieldValue | undefined): string | null => (typeof value === 'string' && value !== '' ? value : null);
+const num = (value: FieldValue | undefined, fallback = 0): number => (typeof value === 'number' ? value : fallback);
+
+function toMaterial(record: LocalRecord): MaterialRecord {
+  const f = record.fields;
+  return {
+    id: record.id,
+    name: str(f.name),
+    kind: str(f.kind),
+    synonyms: list<string>(f.synonyms),
+    recipeUnit: str(f.recipeUnit),
+    packagePriceCents: num(f.packagePriceCents),
+    unitsPerPackage: num(f.unitsPerPackage, 1),
+    seasonPriceCents: typeof f.seasonPriceCents === 'number' ? f.seasonPriceCents : null,
+    applyFactor: f.applyFactor !== false,
+    active: f.active !== false,
+    notes: optionalStr(f.notes),
+    createdBy: str(f.createdBy),
+    createdAt: str(f.createdAt),
+  };
+}
+
+function toModel(record: LocalRecord): ModelRecord {
+  const f = record.fields;
+  return {
+    id: record.id,
+    name: str(f.name),
+    description: optionalStr(f.description),
+    recipe: list<RecipeLine>(f.recipe),
+    variants: list<Variant>(f.variants),
+    active: f.active !== false,
+    createdBy: str(f.createdBy),
+    createdAt: str(f.createdAt),
+  };
+}
+
+const byName = <T extends { name: string }>(a: T, b: T) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es');
+
+export function readCatalog(records: LocalRecord[]): Catalog {
+  const live = records.filter((record) => !record.deleted);
+  const setting = live.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
+  return {
+    materials: live.filter((record) => record.entity === 'material').map(toMaterial).sort(byName),
+    models: live.filter((record) => record.entity === 'model').map(toModel).sort(byName),
+    factors: list<Factor>(setting ? setting.fields.factors : SEED_SETTINGS.factors),
+    settingsEditable: setting !== undefined,
+  };
+}
+
+export async function loadCatalog(store: RecordStore): Promise<Catalog> {
+  return readCatalog(await store.listRecords());
+}
+
+export type CostResult = { ok: true; totals: Totals } | { ok: false; missingMaterialId: string };
+
+/** Current cost and references of a model or variant, always computed from today's catalog prices. */
+export function modelCost(model: Model, materials: Material[], factors: Factor[], variantId?: string | null): CostResult {
+  try {
+    return { ok: true, totals: modelTotals(model, new Map(materials.map((material) => [material.id, material])), factors, variantId) };
+  } catch (error) {
+    if (error instanceof MissingMaterialError) return { ok: false, missingMaterialId: error.materialId };
+    throw error;
+  }
+}
+
+export interface MaterialInput {
+  name: string;
+  kind: string;
+  recipeUnit: string;
+  packagePriceCents: number;
+  unitsPerPackage: number;
+  seasonPriceCents: number | null;
+  applyFactor: boolean;
+  synonyms: string[];
+  notes: string;
+  active: boolean;
+}
+
+/** The form values of a stored material; also the base its edit is compared against. */
+export function materialInputOf(material: MaterialRecord): MaterialInput {
+  return {
+    name: material.name,
+    kind: material.kind,
+    recipeUnit: material.recipeUnit,
+    packagePriceCents: material.packagePriceCents,
+    unitsPerPackage: material.unitsPerPackage,
+    seasonPriceCents: material.seasonPriceCents ?? null,
+    applyFactor: material.applyFactor,
+    synonyms: material.synonyms,
+    notes: material.notes ?? '',
+    active: material.active,
+  };
+}
+
+export function materialFields(input: MaterialInput): Fields {
+  const synonyms = [...new Set(input.synonyms.map((entry) => entry.trim()).filter(Boolean))];
+  return {
+    name: input.name.trim(),
+    kind: input.kind,
+    recipeUnit: input.recipeUnit,
+    packagePriceCents: input.packagePriceCents,
+    unitsPerPackage: input.unitsPerPackage,
+    seasonPriceCents: input.seasonPriceCents,
+    applyFactor: input.applyFactor,
+    synonyms: JSON.stringify(synonyms),
+    notes: input.notes.trim() || null,
+    active: input.active,
+  };
+}
+
+export interface ModelInput {
+  name: string;
+  description: string;
+  recipe: RecipeLine[];
+  variants: Variant[];
+  active: boolean;
+}
+
+/** The form values of a stored model; also the base its edit is compared against. */
+export function modelInputOf(model: ModelRecord): ModelInput {
+  return { name: model.name, description: model.description ?? '', recipe: model.recipe, variants: model.variants, active: model.active };
+}
+
+export function modelFields(input: ModelInput): Fields {
+  const recipe = input.recipe.map((line) => {
+    const note = line.note?.trim();
+    return { materialId: line.materialId, measure: line.measure, qty: line.qty, alternatives: [...new Set(line.alternatives)], ...(note ? { note } : {}) };
+  });
+  return {
+    name: input.name.trim(),
+    description: input.description.trim() || null,
+    recipe: JSON.stringify(recipe),
+    variants: JSON.stringify(input.variants.map((variant) => ({ id: variant.id, label: variant.label.trim(), multiplier: variant.multiplier }))),
+    active: input.active,
+  };
+}
+
+const withoutNulls = (fields: Fields): Fields => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
+
+const same = (a: FieldValue | undefined, b: FieldValue | undefined) => (a ?? null) === (b ?? null);
+
+/**
+ * Creates the record or updates only the fields the user changed, after validating the whole resulting record.
+ * `base` holds the fields as the form showed them when it opened: comparing against it, and not against the store,
+ * keeps an edit that the other device synced meanwhile on a field this user did not touch (review M1).
+ */
+async function write(deps: CatalogDeps, entity: 'material' | 'model', id: string | null, fields: Fields, base?: Fields): Promise<string> {
+  if (id === null) {
+    const created = { createdBy: deps.author, createdAt: deps.now(), ...withoutNulls(fields) };
+    const problem = validateRecord(entity, created);
+    if (problem) throw new ValidationError(problem);
+    const newId = deps.newId();
+    await deps.engine.create(entity, newId, created);
+    return newId;
+  }
+  const existing = await deps.store.getRecord(entity, id);
+  if (!existing || existing.deleted) throw new Error('Este registro ya no existe: otra persona lo borró.');
+  const reference = base ?? existing.fields;
+  const patch = Object.fromEntries(Object.entries(fields).filter(([key, value]) => !same(reference[key], value)));
+  if (Object.keys(patch).length === 0) return id;
+  const problem = validateRecord(entity, { ...existing.fields, ...patch });
+  if (problem) throw new ValidationError(problem);
+  await deps.engine.update(entity, id, patch);
+  return id;
+}
+
+/** Saves a material and returns the names of other active materials with the same name (a warning, never a block). */
+export async function saveMaterial(deps: CatalogDeps, id: string | null, input: MaterialInput, base?: MaterialInput): Promise<{ id: string; duplicates: string[] }> {
+  const { materials } = await loadCatalog(deps.store);
+  const duplicates = input.active ? duplicateNames(materials, { id: id ?? undefined, name: input.name }).map((material) => material.name) : [];
+  return { id: await write(deps, 'material', id, materialFields(input), base ? materialFields(base) : undefined), duplicates };
+}
+
+export async function saveModel(deps: CatalogDeps, id: string | null, input: ModelInput, base?: ModelInput): Promise<{ id: string; duplicates: string[] }> {
+  const { materials, models } = await loadCatalog(deps.store);
+  const known = new Set(materials.map((material) => material.id));
+  for (const line of input.recipe) {
+    if (!known.has(line.materialId) || line.alternatives.some((alternative) => !known.has(alternative))) {
+      throw new ValidationError('bad_fields:recipe:elemento', 'La receta usa un material que ya no existe en el catálogo.');
+    }
+    if (line.alternatives.includes(line.materialId)) {
+      throw new ValidationError('bad_fields:recipe:elemento', 'Una alternativa no puede ser el mismo material de la línea.');
+    }
+  }
+  const duplicates = input.active ? duplicateNames(models, { id: id ?? undefined, name: input.name }).map((model) => model.name) : [];
+  return { id: await write(deps, 'model', id, modelFields(input), base ? modelFields(base) : undefined), duplicates };
+}
+
+export async function setActive(deps: CatalogDeps, entity: 'material' | 'model', id: string, active: boolean): Promise<void> {
+  const existing = await deps.store.getRecord(entity, id);
+  if (!existing || existing.deleted) throw new Error('Este registro ya no existe: otra persona lo borró.');
+  if (existing.fields.active === active) return;
+  const problem = validateRecord(entity, { ...existing.fields, active });
+  if (problem) throw new ValidationError(problem);
+  await deps.engine.update(entity, id, { active });
+}
+
+/** A material used by a recipe is only deactivated (CA-CAT-06); the caller offers that instead. */
+export async function removeMaterial(deps: CatalogDeps, id: string): Promise<{ status: 'deleted' } | { status: 'in_use'; models: string[] }> {
+  const { models } = await loadCatalog(deps.store);
+  const users = modelsUsingMaterial(models, id);
+  if (users.length > 0) return { status: 'in_use', models: users.map((model) => model.name) };
+  await deps.engine.remove('material', id);
+  return { status: 'deleted' };
+}
+
+export async function removeModel(deps: CatalogDeps, id: string): Promise<void> {
+  await deps.engine.remove('model', id);
+}
+
+/**
+ * Creates one material per imported draft (CA-CAT-07). Every draft passed the dictionary in `importCatalog`; it is
+ * validated again with its author before it reaches the outbox. Returns how many were created.
+ */
+export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]): Promise<number> {
+  const createdAt = deps.now();
+  let created = 0;
+  for (const draft of drafts) {
+    const fields = { createdBy: deps.author, createdAt, ...draftFields(draft) };
+    const problem = validateRecord('material', fields);
+    if (problem) throw new ValidationError(problem, `La fila ${draft.line} no se pudo importar: ${describeProblem(problem)} Se importaron ${created} antes de ella.`);
+    await deps.engine.create('material', deps.newId(), fields);
+    created += 1;
+  }
+  return created;
+}
+
+export async function saveFactors(deps: CatalogDeps, factors: Factor[]): Promise<void> {
+  const existing = await deps.store.getRecord('setting', SETTING_ID);
+  if (!existing || existing.deleted) throw new Error('Vincula este dispositivo para editar los ajustes: se guardan en el servidor.');
+  const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
+  if (existing.fields.factors === value) return;
+  const problem = validateRecord('setting', { ...existing.fields, factors: value });
+  if (problem) throw new ValidationError(problem);
+  await deps.engine.update('setting', SETTING_ID, { factors: value });
+}

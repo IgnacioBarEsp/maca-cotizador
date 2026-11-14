@@ -1,0 +1,55 @@
+# product-foundation Specification
+
+## Purpose
+Gobernar la base común del producto: la misma validación del diccionario en la app y en el Worker, los ajustes sembrados por el servidor, las páginas de pull acotadas, la app cifrada, bloqueada y vinculada solo a cuentas autorizadas, y el CI de producto como condición para fusionar.
+## Requirements
+### Requirement: Shared dictionary validation
+
+The app and the Worker SHALL validate records with the same dictionary code. The Worker SHALL reject as invalid an operation whose resulting record breaks the dictionary, changes an immutable field, exceeds a size limit or targets an entity that a device cannot create or delete.
+
+#### Scenario: An immutable field changes
+
+- **WHEN** a device sends an update that changes the `createdBy` of a material
+- **THEN** the Worker rejects it as invalid and the record keeps its author.
+
+#### Scenario: A device tries to delete the settings
+
+- **WHEN** a device sends a delete of `setting/global`
+- **THEN** the Worker rejects it and the settings remain.
+
+### Requirement: Seeded settings
+
+A server database migration SHALL create `setting/global` with the factors and rules preloaded from the published policies of MACA, authored by `sistema`.
+
+#### Scenario: A fresh database
+
+- **WHEN** a device links to a fresh database and pulls
+- **THEN** it receives the global settings with the base factor 2.6.
+
+### Requirement: Bounded pull pages
+
+A pull page SHALL contain at most 500 records and at most 256 KB of record fields counted in UTF-8 bytes, whichever comes first, and SHALL pass the stored field text without parsing it again.
+
+#### Scenario: Large records
+
+- **WHEN** the server holds records of about 14 KB in UTF-8, with accented text, that add up to more than 256 KB
+- **THEN** each pull page stays under 256 KB in UTF-8 bytes and the device receives every record across pages.
+
+### Requirement: Encrypted, locked and linked app
+
+The app SHALL store its data encrypted (SQLCipher on Android, IndexedDB encrypted with a passphrase on the web), SHALL open only after PIN, biometrics or passphrase, SHALL lock again after five minutes away from the app (and on the web also after five minutes without input) without discarding the open screen, and SHALL link a device only for an allowlisted account, receiving the user's `uid` for authorship.
+
+#### Scenario: A non-allowlisted account
+
+- **WHEN** an account outside the allowlist tries to link a device
+- **THEN** the link is refused and no device is created.
+
+### Requirement: Product CI
+
+Every pull request that touches `product/` SHALL run the type check and the tests of the shared code, the server and the app, and the web export. The owner SHALL merge such a pull request only after its three product jobs pass in that pull request; a failing, skipped or missing job SHALL keep it open (D-043).
+
+#### Scenario: A failing test
+
+- **WHEN** a product test fails in a pull request
+- **THEN** the product workflow fails and the pull request stays open until a new run passes.
+

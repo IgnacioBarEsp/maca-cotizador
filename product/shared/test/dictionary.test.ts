@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { changedImmutableField, kindAllowed, LIST_MAX_ITEMS, validateRecord } from '../src/domain/dictionary';
+import { SEED_SETTINGS } from '../src/domain/seed';
+import type { Fields } from '../src/protocol/types';
+
+const author = { createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z' };
+
+const material = (patch: Fields = {}): Fields => ({
+  ...author,
+  name: 'Rosa ficticia',
+  kind: 'flor',
+  recipeUnit: 'tallo',
+  packagePriceCents: 25000,
+  unitsPerPackage: 10,
+  applyFactor: true,
+  active: true,
+  ...patch,
+});
+
+const line = { materialId: 'm-rosa', measure: 'unidad', qty: '3', alternatives: [] };
+const model = (patch: Fields = {}): Fields => ({ ...author, name: 'Ramo ficticio', recipe: JSON.stringify([line]), active: true, ...patch });
+
+describe('diccionario de datos (D-044)', () => {
+  it('acepta registros válidos y los ajustes sembrados', () => {
+    expect(validateRecord('material', material())).toBeNull();
+    expect(validateRecord('material', material({ synonyms: JSON.stringify(['roja']), seasonPriceCents: 30000, notes: 'nota' }))).toBeNull();
+    expect(validateRecord('model', model({ variants: JSON.stringify([{ id: 'jumbo', label: 'Jumbo', multiplier: '2' }]) }))).toBeNull();
+    expect(validateRecord('setting', SEED_SETTINGS)).toBeNull();
+  });
+
+  it('rechaza campos obligatorios ausentes, tipos y enumeraciones inválidas', () => {
+    const { name: _name, ...withoutName } = material();
+    expect(validateRecord('material', withoutName)).toBe('bad_fields:name:obligatorio');
+    expect(validateRecord('material', material({ kind: 'planta' }))).toBe('bad_fields:kind:enumeración');
+    expect(validateRecord('material', material({ packagePriceCents: 12.5 }))).toBe('bad_fields:packagePriceCents:entero');
+    expect(validateRecord('material', material({ unitsPerPackage: 0 }))).toBe('bad_fields:unitsPerPackage:entero');
+    expect(validateRecord('material', material({ createdAt: '13/11/2026' }))).toBe('bad_fields:createdAt:instante');
+  });
+
+  it('rechaza campos que el diccionario no conoce', () => {
+    expect(validateRecord('material', material({ costoInterno: 1 }))).toBe('bad_fields:costoInterno:desconocido');
+  });
+
+  it('no acepta como conocidos los nombres de Object.prototype', () => {
+    for (const key of ['constructor', 'toString', 'hasOwnProperty']) {
+      expect(validateRecord('material', material({ [key]: 'x' })), key).toBe(`bad_fields:${key}:desconocido`);
+    }
+    // JSON.parse creates an own "__proto__" key, as a request body would.
+    const withProto = { ...material(), ...(JSON.parse('{"__proto__":"x"}') as object) };
+    expect(validateRecord('material', withProto)).toBe('bad_fields:__proto__:desconocido');
+  });
+
+  it('valida recetas: entre 1 y 60 líneas, cantidades positivas y medidas conocidas', () => {
+    expect(validateRecord('model', model({ recipe: '[]' }))).toBe('bad_fields:recipe:lista');
+    expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, qty: '0' }]) }))).toBe('bad_fields:recipe:elemento');
+    expect(validateRecord('model', model({ recipe: JSON.stringify([{ ...line, measure: 'caja' }]) }))).toBe('bad_fields:recipe:elemento');
+    expect(validateRecord('model', model({ recipe: JSON.stringify(Array.from({ length: LIST_MAX_ITEMS + 1 }, () => line)) }))).toBe('bad_fields:recipe:lista');
+    expect(validateRecord('model', model({ recipe: 'no es json' }))).toBe('bad_fields:recipe:json');
+  });
+
+  it('exige exactamente un factor base con identificadores únicos', () => {
+    const twoBases = JSON.stringify([
+      { id: 'a', label: 'A', multiplier: '2', isBase: true },
+      { id: 'b', label: 'B', multiplier: '1.5', isBase: true },
+    ]);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, factors: twoBases })).toBe('bad_fields:factors:lista');
+    expect(validateRecord('setting', { ...SEED_SETTINGS, factors: JSON.stringify([{ id: 'a', label: 'A', multiplier: '0', isBase: true }]) })).toBe('bad_fields:factors:elemento');
+  });
+
+  it('rechaza un campo JSON de más de 16 KB y un registro de más de 32 KB', () => {
+    expect(validateRecord('material', material({ synonyms: JSON.stringify(Array.from({ length: 20 }, () => 'x'.repeat(120))) }))).toBeNull();
+    const longNote = { ...line, note: 'n'.repeat(120) };
+    const heavy = JSON.stringify(Array.from({ length: 60 }, (_, index) => ({ ...longNote, materialId: `m-${index}`, alternatives: Array.from({ length: 10 }, (_v, i) => `alt-${index}-${i}`) })));
+    expect(validateRecord('model', model({ recipe: heavy }))).toBe('bad_fields:recipe:tamaño');
+  });
+
+  it('no deja cambiar el autor ni la fecha de creación', () => {
+    expect(changedImmutableField('material', material(), { createdBy: 'otra' })).toBe('createdBy');
+    expect(changedImmutableField('material', material(), { createdAt: author.createdAt, name: 'Otro' })).toBeNull();
+  });
+
+  it('setting solo admite update; material y model admiten crear, editar y borrar', () => {
+    expect(kindAllowed('setting', 'update')).toBe(true);
+    expect(kindAllowed('setting', 'delete')).toBe(false);
+    expect(kindAllowed('setting', 'create')).toBe(false);
+    expect(kindAllowed('material', 'delete')).toBe(true);
+    expect(kindAllowed('model', 'append')).toBe(false);
+  });
+});

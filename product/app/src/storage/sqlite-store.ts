@@ -1,0 +1,316 @@
+import * as Crypto from 'expo-crypto';
+import * as SecureStore from 'expo-secure-store';
+import * as SQLite from 'expo-sqlite';
+import type {
+  Conflict,
+  FailedOp,
+  LocalRecord,
+  PendingOp,
+  PushResultsCommit,
+  RecordStore,
+} from '../../../shared/src/protocol/store';
+import { missingFailedOp, opRecordKey, recordKey, tombstoneKeys } from '../../../shared/src/protocol/store';
+import type { EntityName, Operation } from '../../../shared/src/protocol/types';
+
+// Native-only module (SQLCipher). The web build uses IndexedDB and never imports this file.
+const KEY_NAME = 'maca-db-key';
+export const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
+  // Readable only on this device while it is unlocked; no biometric requirement, so a fingerprint
+  // change never makes the key unreadable (red team finding: key loss wiped the outbox).
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
+
+/** Exported for the Node test of this adapter (node:sqlite stands in for SQLCipher there). */
+export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS records (key TEXT PRIMARY KEY, entity TEXT NOT NULL, id TEXT NOT NULL, revision INTEGER NOT NULL, last_op_id TEXT, updated_by TEXT, seq INTEGER NOT NULL, deleted INTEGER NOT NULL, fields TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS outbox (local_seq INTEGER PRIMARY KEY AUTOINCREMENT, op_id TEXT NOT NULL UNIQUE, op TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS failed (op_id TEXT PRIMARY KEY, local_seq INTEGER NOT NULL, op TEXT NOT NULL, reason TEXT NOT NULL, record TEXT);
+CREATE TABLE IF NOT EXISTS conflicts (op_id TEXT PRIMARY KEY, op TEXT NOT NULL, current TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+PRAGMA user_version = 1;
+`;
+
+interface RecordRow {
+  entity: EntityName;
+  id: string;
+  revision: number;
+  last_op_id: string | null;
+  updated_by: string | null;
+  seq: number;
+  deleted: number;
+  fields: string;
+}
+
+function toRecord(row: RecordRow): LocalRecord {
+  return {
+    entity: row.entity,
+    id: row.id,
+    revision: row.revision,
+    lastOpId: row.last_op_id,
+    updatedBy: row.updated_by,
+    seq: row.seq,
+    deleted: row.deleted === 1,
+    fields: JSON.parse(row.fields),
+  };
+}
+
+async function putRecord(db: SQLite.SQLiteDatabase, record: LocalRecord): Promise<void> {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO records (key, entity, id, revision, last_op_id, updated_by, seq, deleted, fields) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    recordKey(record.entity, record.id),
+    record.entity,
+    record.id,
+    record.revision,
+    record.lastOpId,
+    record.updatedBy,
+    record.seq,
+    record.deleted ? 1 : 0,
+    JSON.stringify(record.fields),
+  );
+}
+
+/** Deletes the conflicts and failed ops of the given records, in the caller's transaction. */
+async function purgeTraces(db: SQLite.SQLiteDatabase, keys: Set<string>): Promise<void> {
+  if (keys.size === 0) return;
+  for (const table of ['conflicts', 'failed']) {
+    const rows = await db.getAllAsync<{ op_id: string; op: string }>(`SELECT op_id, op FROM ${table}`);
+    for (const row of rows) {
+      if (keys.has(opRecordKey(JSON.parse(row.op) as Operation))) await db.runAsync(`DELETE FROM ${table} WHERE op_id = ?`, row.op_id);
+    }
+  }
+}
+
+async function writeMeta(db: SQLite.SQLiteDatabase, entries: Record<string, string | null>): Promise<void> {
+  for (const [key, value] of Object.entries(entries)) {
+    if (value === null) await db.runAsync('DELETE FROM meta WHERE key = ?', key);
+    else await db.runAsync('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value);
+  }
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** True when the file exists and holds an encrypted or non-empty database. */
+async function hasContent(name: string): Promise<boolean> {
+  const probe = await SQLite.openDatabaseAsync(name);
+  try {
+    const row = await probe.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM sqlite_master');
+    return (row?.n ?? 0) > 0;
+  } catch {
+    return true; // Unreadable without the key: an encrypted database is there.
+  } finally {
+    await probe.closeAsync();
+  }
+}
+
+export interface OpenedStore {
+  store: SqliteRecordStore;
+  /** Set when the database had to start over; the device must link again. */
+  notice: string | null;
+  freshDatabase: boolean;
+}
+
+/**
+ * Opens the SQLCipher database with a random 256-bit key kept in SecureStore. A missing key means the
+ * data cannot be read: the database is deleted and the device links again and pulls everything.
+ */
+export async function openEncryptedStore(name: string): Promise<OpenedStore> {
+  let key = await SecureStore.getItemAsync(KEY_NAME, SECURE_OPTIONS);
+  let notice: string | null = null;
+  if (!key) {
+    if (await hasContent(name)) notice = 'Se perdió la llave de cifrado: se borraron los datos locales y hay que volver a vincular.';
+    await SQLite.deleteDatabaseAsync(name).catch(() => undefined);
+    key = hex(Crypto.getRandomBytes(32));
+    await SecureStore.setItemAsync(KEY_NAME, key, SECURE_OPTIONS);
+  }
+  let db = await SQLite.openDatabaseAsync(name);
+  await db.execAsync(`PRAGMA key = "x'${key}'"`);
+  let tables: number;
+  try {
+    tables = (await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM sqlite_master'))?.n ?? 0;
+  } catch {
+    // The stored key does not open this file: start over with an empty database.
+    await db.closeAsync();
+    await SQLite.deleteDatabaseAsync(name);
+    notice = 'La base local no se pudo abrir con su llave: se borró y hay que volver a vincular.';
+    db = await SQLite.openDatabaseAsync(name);
+    await db.execAsync(`PRAGMA key = "x'${key}'"`);
+    tables = 0;
+  }
+  await db.execAsync(SCHEMA);
+  return { store: new SqliteRecordStore(db), notice, freshDatabase: tables === 0 };
+}
+
+/** Temporary encrypted database for the on-device contract suite; deleted by the caller. */
+export async function openScratchEncryptedStore(name: string): Promise<SqliteRecordStore> {
+  const db = await SQLite.openDatabaseAsync(name);
+  await db.execAsync(`PRAGMA key = "x'${hex(Crypto.getRandomBytes(32))}'"`);
+  await db.execAsync(SCHEMA);
+  return new SqliteRecordStore(db);
+}
+
+export class SqliteRecordStore implements RecordStore {
+  private queue: Promise<unknown> = Promise.resolve();
+
+  constructor(private readonly db: SQLite.SQLiteDatabase) {}
+
+  /**
+   * Every access goes through this queue on the one connection that received the SQLCipher key.
+   * withExclusiveTransactionAsync is not used: it opens a second connection without the key, and
+   * every statement on it fails with "file is not a database" (found on the Galaxy S21).
+   */
+  private serialized<T>(work: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(work, work);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+
+  private transaction<T>(work: () => Promise<T>): Promise<T> {
+    return this.serialized(async () => {
+      await this.db.execAsync('BEGIN IMMEDIATE');
+      try {
+        const result = await work();
+        await this.db.execAsync('COMMIT');
+        return result;
+      } catch (error) {
+        await this.db.execAsync('ROLLBACK').catch(() => undefined);
+        throw error;
+      }
+    });
+  }
+
+  close(): Promise<void> {
+    return this.serialized(() => this.db.closeAsync());
+  }
+
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}): Promise<number> {
+    let localSeq = 0;
+    // Serialized: no other statement can run on the connection while this transaction is open.
+    await this.transaction(async () => {
+      if (await this.db.getFirstAsync('SELECT op_id FROM failed WHERE op_id = ?', op.opId)) throw new Error(`Duplicate operation id ${op.opId}`);
+      const inserted = await this.db.runAsync('INSERT INTO outbox (op_id, op) VALUES (?, ?)', op.opId, JSON.stringify(op));
+      localSeq = inserted.lastInsertRowId;
+      await putRecord(this.db, record);
+      await purgeTraces(this.db, tombstoneKeys([record]));
+      await writeMeta(this.db, meta);
+    });
+    return localSeq;
+  }
+
+  async getRecord(entity: EntityName, id: string): Promise<LocalRecord | null> {
+    const row = await this.serialized(() => this.db.getFirstAsync<RecordRow>('SELECT * FROM records WHERE key = ?', recordKey(entity, id)));
+    return row ? toRecord(row) : null;
+  }
+
+  async listRecords(): Promise<LocalRecord[]> {
+    return (await this.serialized(() => this.db.getAllAsync<RecordRow>('SELECT * FROM records'))).map(toRecord);
+  }
+
+  async listPending(limit?: number): Promise<PendingOp[]> {
+    const rows = await this.serialized(() => this.db.getAllAsync<{ local_seq: number; op: string }>(
+      'SELECT local_seq, op FROM outbox ORDER BY local_seq LIMIT ?',
+      limit ?? -1,
+    ));
+    return rows.map((row) => ({ localSeq: row.local_seq, op: JSON.parse(row.op) as Operation }));
+  }
+
+  async listFailed(): Promise<FailedOp[]> {
+    const rows = await this.serialized(() => this.db.getAllAsync<{ local_seq: number; op: string; reason: string; record: string | null }>(
+      'SELECT local_seq, op, reason, record FROM failed ORDER BY local_seq',
+    ));
+    return rows.map((row) => ({
+      localSeq: row.local_seq,
+      op: JSON.parse(row.op) as Operation,
+      reason: row.reason,
+      record: row.record ? JSON.parse(row.record) : null,
+    }));
+  }
+
+  async listConflicts(): Promise<Conflict[]> {
+    const rows = await this.serialized(() => this.db.getAllAsync<{ op_id: string; op: string; current: string }>('SELECT op_id, op, current FROM conflicts'));
+    return rows.map((row) => ({ opId: row.op_id, op: JSON.parse(row.op) as Operation, current: JSON.parse(row.current) }));
+  }
+
+  async getMeta(key: string): Promise<string | null> {
+    return (await this.serialized(() => this.db.getFirstAsync<{ value: string }>('SELECT value FROM meta WHERE key = ?', key)))?.value ?? null;
+  }
+
+  async setMeta(entries: Record<string, string | null>): Promise<void> {
+    await this.transaction(() => writeMeta(this.db, entries));
+  }
+
+  async applyPushResults(commit: PushResultsCommit): Promise<void> {
+    await this.transaction(async () => {
+      const inOutbox = new Set<string>();
+      for (const opId of [...commit.removeOpIds, ...commit.failed.map((entry) => entry.op.opId)]) {
+        const deleted = await this.db.runAsync('DELETE FROM outbox WHERE op_id = ?', opId);
+        if (deleted.changes > 0) inOutbox.add(opId);
+      }
+      for (const record of commit.records) await putRecord(this.db, record);
+      // Purge before adding: the commit's own conflicts and failed ops stay visible.
+      await purgeTraces(this.db, tombstoneKeys(commit.records));
+      for (const conflict of commit.conflicts) {
+        await this.db.runAsync(
+          'INSERT OR REPLACE INTO conflicts (op_id, op, current) VALUES (?, ?, ?)',
+          conflict.opId,
+          JSON.stringify(conflict.op),
+          JSON.stringify(conflict.current),
+        );
+      }
+      for (const entry of commit.failed) {
+        await this.db.runAsync(
+          'INSERT OR REPLACE INTO failed (op_id, local_seq, op, reason, record) VALUES (?, ?, ?, ?, ?)',
+          entry.op.opId,
+          entry.localSeq,
+          JSON.stringify(entry.op),
+          entry.reason,
+          entry.record ? JSON.stringify(entry.record) : null,
+        );
+      }
+      // Checked after the writes on purpose: the ROLLBACK undoes them.
+      const missing = missingFailedOp(commit, inOutbox);
+      if (missing) throw new Error(`La operación fallida ${missing} no está en el outbox.`);
+    });
+  }
+
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void> {
+    await this.transaction(async () => {
+      for (const record of records) await putRecord(this.db, record);
+      await purgeTraces(this.db, tombstoneKeys(records));
+      await writeMeta(this.db, meta);
+    });
+  }
+
+  async replaceRecords(records: LocalRecord[], meta: Record<string, string | null>, removeOpIds: string[] = []): Promise<void> {
+    await this.transaction(async () => {
+      await this.db.runAsync('DELETE FROM records');
+      for (const record of records) await putRecord(this.db, record);
+      for (const opId of removeOpIds) {
+        for (const table of ['outbox', 'failed', 'conflicts']) await this.db.runAsync(`DELETE FROM ${table} WHERE op_id = ?`, opId);
+      }
+      await purgeTraces(this.db, tombstoneKeys(records));
+      await writeMeta(this.db, meta);
+    });
+  }
+
+  async clearConflict(opId: string): Promise<void> {
+    await this.serialized(() => this.db.runAsync('DELETE FROM conflicts WHERE op_id = ?', opId));
+  }
+
+  async discardFailed(opId: string, record?: LocalRecord | null): Promise<void> {
+    await this.transaction(async () => {
+      await this.db.runAsync('DELETE FROM failed WHERE op_id = ?', opId);
+      if (record) {
+        await putRecord(this.db, record);
+        await purgeTraces(this.db, tombstoneKeys([record]));
+      }
+    });
+  }
+
+  async wipe(): Promise<void> {
+    await this.transaction(async () => {
+      for (const table of ['records', 'outbox', 'failed', 'conflicts', 'meta']) await this.db.runAsync(`DELETE FROM ${table}`);
+    });
+  }
+}

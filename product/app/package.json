@@ -1,0 +1,38 @@
+{
+  "name": "maca-product-app",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "dependencies": {
+    "@expo/metro-runtime": "57.0.16",
+    "expo": "57.0.26",
+    "expo-crypto": "57.0.3",
+    "expo-dev-client": "57.0.19",
+    "expo-local-authentication": "57.0.3",
+    "expo-secure-store": "57.0.4",
+    "expo-sqlite": "57.0.3",
+    "expo-status-bar": "57.0.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-safe-area-context": "5.7.0",
+    "react-native-web": "0.21.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.18",
+    "fake-indexeddb": "6.2.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12",
+    "workbox-build": "7.4.1"
+  },
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web",
+    "android": "expo start --android",
+    "export:web": "expo export --platform web --clear && node scripts/build-service-worker.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "private": true,
+  "description": "App del producto MACA: Expo SDK 57 para Android, iPhone y web (ADR-001).",
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "flow": "build-product-base-and-catalog",
+  "date": "2026-11-13",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-822796e64295",
+      "evidence": "docs/residencia/evidence/E-012-product-base-and-catalog.md (Auditoría de dependencias, 13 nov 2026): npm audit por carpeta, vitest 4.1.12 aplicado y source maps de los bundles web y Android sin ningún paquete marcado."
+    }
+  ],
+  "notes": "Primer change de producto: código compartido, Worker y app Expo con el catálogo. Resuelve debt-822796e64295: el SDK 57 quedó con versiones exactas, la auditoría se revisó por carpeta, se aplicó la única actualización compatible (vitest 4.1.12) y los source maps prueban que ningún paquete marcado llega a los bundles web o de Android; las herramientas (CLI de Expo y wrangler) se vuelven a auditar en la puerta de seguridad previa al despliegue (#62). No se registra deuda nueva. La prueba en el Galaxy S21 con dos dispositivos reales y la medición de CPU del pull son condiciones con dueño y momento (bloque del cotizador, D-043), no deuda. Que el Worker no compruebe createdBy contra el uid es un riesgo aceptado y documentado en E-012: la bitácora del servidor registra el dispositivo real de cada cambio."
+}
