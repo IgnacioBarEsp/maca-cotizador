@@ -2,6 +2,11 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 14 a 18 de noviembre de 2026: tesis, capítulo I
+
+- **Plan de la tesis.** El reporte final se escribe como tesis, un capítulo por ciclo SDD, según el Anexo XXVIII, la rúbrica del Anexo XXX y la tesis de ejemplo del ITESZ ([tesis](../tesis/README.md)).
+- **Capítulo I aprobado (#108).** Antecedentes con fuentes verificadas, problemas priorizados, objetivos medibles y una hipótesis con regla de decisión. Ignacio confirmó que el título registrado se conserva.
+
 ## 13 de noviembre de 2026: retoma y plan de cierre
 
 - **Pausa.** El trabajo estuvo detenido del 5 de octubre al 13 de noviembre.
@@ -118,6 +123,7 @@ Una reacción positiva, prototipo o spike prueba comprensión o viabilidad, no f
 ## Fuentes canónicas
 
 - [Historia verificable](../04-history.md)
+- [Tesis de residencia](../tesis/README.md)
 - [Decisiones](../03-decisions.md)
 - [Evidencia](../evidence/README.md)
 - [GitHub Project](https://github.com/users/IgnacioBarEsp/projects/2)

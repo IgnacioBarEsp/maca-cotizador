@@ -55,7 +55,7 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 - Detener el cierre ante inconsistencia, evidencia faltante o un Blocker o Major de la revisión adversarial.
 - En cada change de producto, declarar en el readiness las superficies de producto que toca y entregar la evidencia de esos perfiles. En todo change, declarar la superficie `documentation` y registrar la revisión de superficies (`product-surface-review`); el gate de archivo exige las dos. Una superficie omitida es un Blocker de la revisión adversarial (D-042).
 - Si un change crea una spec nueva, redactar su Purpose después del archivo, porque el constructor rechaza el texto que siembra OpenSpec.
-- Alimentar gradualmente el reporte final desde evidencia sanitizada.
+- Escribir el reporte final como tesis, un capítulo por ciclo SDD, con el plan y el calendario de la [tesis](../tesis/README.md). Cada capítulo se aprueba antes de proponer el siguiente; el capítulo I quedó aprobado el 18 de noviembre (#108).
 
 ## No hacer todavía
 
@@ -70,6 +70,7 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 - [Decisiones](../03-decisions.md)
 - [Backlog y horas](../05-backlog-and-hours.md)
 - [Sistema de evidencia](../06-report-evidence-system.md)
+- [Tesis de residencia](../tesis/README.md)
 - [Discovery y gates técnicos](../07-technical-discovery.md)
 - [ADR-001](../08-architecture-decision.md)
 - [Ruta de escalamiento](../09-scaling-path.md)

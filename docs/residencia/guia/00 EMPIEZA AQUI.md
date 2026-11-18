@@ -68,6 +68,7 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 | Ver lo que cambió | [04 REGISTRO DE ACTUALIZACIONES](<04 REGISTRO DE ACTUALIZACIONES.md>) |
 | Revisar alcance y defensa académica | [05 AUDITORIA DE ALCANCE Y TITULACION](<05 AUDITORIA DE ALCANCE Y TITULACION.md>) |
 | Entender a las usuarias y a los clientes | [Experiencia de usuario](../ux/README.md) |
+| Escribir y revisar la tesis por capítulos | [Tesis de residencia](../tesis/README.md) |
 | Ver tareas y estado diario | [GitHub Project](https://github.com/users/IgnacioBarEsp/projects/2) |
 
 ## Fuentes canónicas
@@ -76,6 +77,7 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 - [Contexto y fuentes](../00-context-and-sources.md)
 - [Decisiones vigentes](../03-decisions.md)
 - [Historia verificable](../04-history.md)
+- [Tesis de residencia](../tesis/README.md)
 - [Discovery técnico](../07-technical-discovery.md)
 - [ADR-001 — arquitectura universal de producción](../08-architecture-decision.md)
 - [E-009 — micro-spikes de la arquitectura](../evidence/E-009-production-architecture-spikes.md)

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-chapter-1",
+  "date": "2026-11-18",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: plan de la tesis y capítulo I. Los 9 Majors y los Minors de la revisión adversarial se corrigieron en el change. Las referencias verificadas solo por su registro (Oldroyd et al.) o por su título (ISO 9241-210) se usan solo para lo que dicen esas fuentes, y la tabla de verificación lo declara; no es deuda. La exportación a Word o PDF depende de aprobar la instalación de Pandoc y está fuera de alcance."
+}

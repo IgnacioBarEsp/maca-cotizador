@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 108,
+  "change": "write-thesis-chapter-1",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 12 passed, 0 failed; validate write-thesis-chapter-1 --strict válido (18 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/tesis/README.md, capitulo-1-generalidades.md y referencias.md existen; residency:state:check PASS en residency-state-review y private-sources.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 12 archivos tocados: 129 enlaces relativos, 0 rotos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md y al capítulo I (2 saltos). AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Dos pasadas de revisión adversarial: cada afirmación se limita a lo que dice su fuente, la evidencia propia no se exagera y el cambio de alcance respecto al reporte preliminar se declara.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check sin mutación (state=stable), opsx-check 32 PASS y 0 FAIL, doctor PASS (18 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: Mutación no, plan create=0 adopt=0 update=0 delete=0 conflict=0, state=stable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 32 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: veredicto PASS.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/108",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness; gate de propose 13 PASS y 0 FAIL; sub-issue de #71.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/108#issuecomment-6983530539",
+      "justification": "Revisor independiente en solo lectura: primera pasada con 0 Blockers y 9 Majors, todos corregidos; re-verificación con M1 a M9 resueltos y sin Blockers ni Majors nuevos; sus 6 Minors también se corrigieron.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-1/proposal.md",
+      "justification": "Change de documentación: no toca código de producto, dependencias, servicios ni datos, así que no declara perfiles de producto (D-042).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-1/residency-state-review.json",
+      "justification": "Seis guías revisadas: 00, 03, 04 y 05 actualizadas; 01 y 02 sin cambio, con su motivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/108#issuecomment-6983530539",
+      "justification": "El cambio de alcance tecnológico respecto al reporte preliminar (D-032) se declara en la delimitación; Ignacio confirmó que el título registrado se conserva. No hay decisiones nuevas en 03-decisions.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura todos los archivos; no hay código, datos ni servicios.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/108#issuecomment-6983530539",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

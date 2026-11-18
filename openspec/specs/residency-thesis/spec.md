@@ -1,0 +1,81 @@
+# residency-thesis Specification
+
+## Purpose
+Escribir el reporte final de residencia como una tesis que cumpla el Anexo XXVIII del TecNM y su rúbrica, un capítulo por ciclo SDD aprobado por el residente, con fuentes verificadas, sin datos privados de MACA y con problemas, objetivos e hipótesis trazables a la evidencia del proyecto.
+## Requirements
+### Requirement: Thesis structure follows the official final report format
+
+The residency thesis SHALL cover every item of the TecNM final report structure (Anexo XXVIII) and SHALL map each item to a chapter and to its weight in the evaluation rubric (Anexo XXX) in the thesis plan.
+
+#### Scenario: A reviewer checks rubric coverage
+- **WHEN** a reviewer compares the thesis plan with Anexo XXVIII
+- **THEN** each of its items 1 to 18 appears in at least one chapter or section of the plan
+- **AND** the plan shows the rubric points of each graded item.
+
+#### Scenario: Chapter I is checked against its rubric items
+- **WHEN** chapter I is reviewed
+- **THEN** it contains the introduction, the problems to solve in priority order, the general and specific objectives, and the justification
+- **AND** it contains the background, research questions, problem definition, delimitation, hypotheses and limitations of the reference thesis.
+
+### Requirement: Chapters advance one approved SDD cycle at a time
+
+Each thesis chapter SHALL be written in its own SDD change. That change SHALL include source verification and an independent adversarial review, and the next chapter SHALL NOT be proposed until the owner approves the current one.
+
+#### Scenario: A chapter is ready to archive
+- **WHEN** the chapter change reaches the archive gate
+- **THEN** the issue records the owner's approval of the chapter text
+- **AND** every Blocker and Major found by the adversarial review is fixed.
+
+#### Scenario: The owner requests changes
+- **WHEN** the owner rejects or amends a chapter draft
+- **THEN** the change stays active
+- **AND** the next chapter is not proposed until the amended chapter is approved.
+
+### Requirement: Only verified sources are cited
+
+Every external claim in the thesis SHALL carry an APA 7 citation whose reference appears in the reference list. Each reference SHALL record what was read and where the cited data appears. Figures that come only from secondary summaries SHALL NOT be cited.
+
+#### Scenario: A statistic appears in the text
+- **WHEN** a chapter states a number taken from an external source
+- **THEN** the number matches the primary source at the page or section recorded in the verification table.
+
+#### Scenario: A reference was verified only by its bibliographic record
+- **WHEN** a source was confirmed by its record or abstract but not read in full
+- **THEN** the verification table marks it as pending full reading
+- **AND** the text uses it only for claims stated in its abstract or record.
+
+#### Scenario: A reference is unused
+- **WHEN** a reference in the list is not cited in any chapter
+- **THEN** the verification table names the chapter that will use it, or the reference is removed before the final document.
+
+### Requirement: Thesis text protects MACA's private data
+
+The versioned thesis SHALL NOT contain names of MACA's people, customer data, prices, recipes or account identifiers. It SHALL refer to people by role. Real names SHALL be inserted only into the delivered document, from a private file outside version control.
+
+#### Scenario: A chapter mentions the business owners
+- **WHEN** the text refers to the owner or the partner of the business
+- **THEN** it uses their role and not their name.
+
+#### Scenario: A chapter cites MACA's own material
+- **WHEN** the text relies on MACA's audios, videos, spreadsheet or interviews
+- **THEN** it cites them as personal communication or through the sanitized repository evidence
+- **AND** quotes no price, recipe quantity or customer detail.
+
+### Requirement: Problems, objectives and hypotheses trace to project evidence
+
+Chapter I SHALL prioritize the problems with an explicit criterion traced to the process evidence. It SHALL state measurable specific objectives, and hypotheses that name their variables and indicators.
+
+#### Scenario: A problem is listed
+- **WHEN** a problem appears in the prioritized table
+- **THEN** it shows its frequency, impact, priority and supporting evidence.
+
+#### Scenario: A hypothesis is evaluated at the end of the project
+- **WHEN** the results chapter evaluates the hypotheses
+- **THEN** exactly one of the research, null and alternative hypotheses holds under the decision rule defined in chapter I
+- **AND** the rule uses the measurements and the protocol named in chapter I.
+
+#### Scenario: An objective is checked for completion
+- **WHEN** a reviewer checks a specific objective
+- **THEN** the objective traces to at least one prioritized problem
+- **AND** has an indicator and the evidence that will show it.
+
