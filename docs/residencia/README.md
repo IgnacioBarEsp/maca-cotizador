@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **13 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **18 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -32,6 +32,7 @@ Actualizado: **13 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 20. [E-011 — modelo de datos y plan de cierre](evidence/E-011-data-model-and-closing-plan.md): retoma del 13 de noviembre, decisiones D-043 y D-044, y su revisión adversarial.
 21. [E-012 — base del producto y catálogo](evidence/E-012-product-base-and-catalog.md): primer código de producto (`product/`), pruebas, auditoría de dependencias, modelo de amenazas y ensayo de respaldo.
 22. [E-013 — casos de validación del cálculo](evidence/E-013-calculation-validation-cases.md): cinco casos al centavo y un caso de diagnóstico (#24, D-030), con los datos en la carpeta privada.
+23. [Tesis de residencia](tesis/README.md): el reporte final (Anexo XXVIII) redactado como tesis, capítulo por capítulo, con fuentes verificadas. Primero el [capítulo I](tesis/capitulo-1-generalidades.md).
 
 ## Guías para Ignacio
 

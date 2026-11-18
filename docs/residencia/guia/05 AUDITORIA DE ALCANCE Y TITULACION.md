@@ -34,7 +34,9 @@ Las tablas anteriores (de siete fases y la distribución previa al 29 de septiem
 
 Cada resultado relevante debe enlazar necesidad → issue → especificación → implementación → prueba o revisión → evidencia → PR. Los entregables de UX ([ux](../ux/README.md)) documentan la necesidad desde la perspectiva de las usuarias y de los clientes. Con esas capas se podrán justificar análisis, diseño, desarrollo, seguridad, pruebas, resultados y capacitación sin reconstruir el semestre de memoria.
 
-Antes del Word final se comprobará:
+El reporte final se escribe como tesis con el plan de la [tesis de residencia](../tesis/README.md): estructura del Anexo XXVIII, puntos de la rúbrica del Anexo XXX, un ciclo SDD por capítulo y solo fuentes verificadas. Los resultados (45 de 100 puntos) se alimentan con la evidencia de cada bloque. El capítulo I está aprobado (#108). Ignacio confirmó que el título registrado («sistema web») se conserva, aunque el sistema también se instala en Android (D-032).
+
+Antes del documento final se comprobará:
 
 - que ninguna promesa ni decisión aparezca como terminada sin evidencia;
 - que las horas no se dupliquen entre épicas y tareas;
@@ -75,3 +77,4 @@ Estos puntos deben obtenerse del ITESZ con responsable y fecha. No bloquean el a
 - [Backlog y horas](../05-backlog-and-hours.md)
 - [Sistema de evidencia](../06-report-evidence-system.md)
 - [Historia verificable](../04-history.md)
+- [Tesis de residencia](../tesis/README.md)
