@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "write-thesis-chapter-1",
+  "issue": 108,
+  "reviewedOn": "2026-11-18",
+  "evidenceRef": "docs/residencia/tesis/README.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "«Dónde mirar» agrega la tesis de residencia para escribir y revisar los capítulos, y la tesis entra en las fuentes canónicas. El estado del producto no cambia en este change.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md",
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan describe el alcance, las fases y las 500 horas del producto. La tesis es la forma del reporte final (#71), sus horas ya están en #71 y no cambia el alcance ni el orden de construcción.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "El capítulo I no agrega preguntas para MACA: se basa en la evidencia sanitizada E-007 y E-013, y la línea base sigue programada en la sesión del 2 o 3 de diciembre.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "La responsabilidad del flujo SDD pasa de «alimentar gradualmente el reporte final» a escribirlo como tesis, un capítulo por ciclo SDD con aprobación antes del siguiente; el capítulo I quedó aprobado (#108).",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md",
+        "docs/residencia/06-report-evidence-system.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 14 al 18 de noviembre: el plan de la tesis y la aprobación del capítulo I, con la confirmación de que el título registrado se conserva.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "La evidencia para el reporte enlaza el plan de la tesis (Anexo XXVIII, rúbrica del Anexo XXX, ciclo por capítulo y fuentes verificadas) y registra que el título registrado se conserva aunque el sistema también se instale en Android (D-032).",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    }
+  ]
+}
