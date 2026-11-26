@@ -1,33 +1,22 @@
-// Small UI kit of the app: one light theme, touch targets of at least 44 px and accessible names on every control.
-import { useEffect, useRef, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+// MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
+// icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  Text, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle,
+} from 'react-native';
+import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, type } from './theme';
 
-export const colors = {
-  background: '#fbf8f9',
-  surface: '#ffffff',
-  border: '#dccbd3',
-  text: '#2b1d24',
-  muted: '#6b5560',
-  primary: '#7a3b5e',
-  primaryText: '#ffffff',
-  danger: '#9b2c2c',
-  warnBg: '#fff4e5',
-  warnText: '#7a4100',
-  errorBg: '#fdecec',
-  infoBg: '#f1e9ee',
-};
+export const MIN_TARGET = TARGET;
+const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
 
-export const MIN_TARGET = 44;
-
-/**
- * Android Back closes the current edit view instead of sending the app to the background, as a router would.
- * react-native-web ships a no-op BackHandler, so the hook is harmless on the web.
- */
+/** Android Back closes the current view, as a router would; react-native-web ships a no-op BackHandler. */
 export function useBack(onBack: () => void, enabled = true): void {
   const latest = useRef(onBack);
   latest.current = onBack;
   useEffect(() => {
-    // Disabled under the lock screen: the edit view stays mounted there and Back must not discard it (review N1).
+    // Disabled under the lock screen: the view stays mounted there and Back must not discard it (review N1).
     if (!enabled) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       latest.current();
@@ -37,10 +26,21 @@ export function useBack(onBack: () => void, enabled = true): void {
   }, [enabled]);
 }
 
-/**
- * On the web keyboard Enter already presses any control; Space must also toggle switches and select radios (WAI-ARIA).
- * react-native-web forwards onKeyDown on Pressable, which the native typings do not declare.
- */
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => alive && setReduced(value)).catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
+  }, []);
+  return reduced;
+}
+
+/** On the web, Space must also toggle switches and select radios (WAI-ARIA); Enter already presses any control. */
 function spaceKey(action: () => void): object {
   if (Platform.OS !== 'web') return {};
   return {
@@ -53,17 +53,95 @@ function spaceKey(action: () => void): object {
   };
 }
 
-export function Screen({ children }: { children: ReactNode }) {
+interface TapProps {
+  onPress: () => void;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
+  accessibilityRole?: 'button' | 'tab' | 'link';
+  disabled?: boolean;
+  selected?: boolean;
+  /** Wide surfaces change their background instead of shrinking (motion rules). */
+  wide?: boolean;
+}
+
+/** Press feedback on the same frame: a 0.96 scale in 120 ms, or nothing when the phone asks for reduced motion. */
+export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide }: TapProps) {
+  const reduced = useReducedMotion();
+  const scale = useRef(new Animated.Value(1)).current;
+  const animate = (to: number) => {
+    if (reduced || wide) return;
+    Animated.timing(scale, { toValue: to, duration: motion.press, easing: motion.enter, useNativeDriver: Platform.OS !== 'web' }).start();
+  };
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
+    <Pressable
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      aria-disabled={!!disabled}
+      aria-selected={accessibilityRole === 'tab' ? !!selected : undefined}
+      disabled={disabled}
+      onPress={onPress}
+      onPressIn={() => animate(motion.pressScale)}
+      onPressOut={() => animate(1)}
+    >
+      {({ pressed }) => (
+        <Animated.View style={[style, { transform: [{ scale }] }, wide && pressed && styles.pressedWide, disabled && styles.disabled]}>{children}</Animated.View>
+      )}
+    </Pressable>
   );
 }
 
-export function Title({ children }: { children: ReactNode }) {
+export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <Text style={styles.title} accessibilityRole="header">
+    <View style={styles.flex}>
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+      {footer}
+    </View>
+  );
+}
+
+export type SaveState = 'guardado' | 'pendiente' | 'local';
+
+/** The brand bar of the main tabs: the logo on its own blue, the deck flowers and a calm saving state. */
+export function BrandBar({ saveState, pending }: { saveState: SaveState; pending: number }) {
+  const label = saveState === 'guardado' ? 'Todo guardado' : saveState === 'pendiente' ? `${pending} por enviar al tener internet` : 'Guardado en este teléfono';
+  return (
+    <View style={styles.brandBar}>
+      <View style={styles.brandClip} pointerEvents="none">
+        <View style={styles.brandFlowers}>
+          <BrandFlowers />
+        </View>
+      </View>
+      <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
+      <View style={styles.savedPill} accessibilityLiveRegion="polite">
+        <Icon name={saveState === 'guardado' ? 'check' : 'cloud'} size={14} tint={color.sageText} weight={2.4} />
+        <Text style={styles.savedText}>{label}</Text>
+      </View>
+    </View>
+  );
+}
+
+export function BackBar({ label, onPress, right }: { label: string; onPress: () => void; right?: ReactNode }) {
+  return (
+    <View style={styles.backBar}>
+      <Tap onPress={onPress} accessibilityLabel={`Regresar a ${label}`} style={styles.backTap}>
+        <Icon name="back" size={22} />
+        <Text style={type.strong}>{label}</Text>
+      </Tap>
+      {right}
+    </View>
+  );
+}
+
+export function Eyebrow({ children }: { children: ReactNode }) {
+  return <Text style={type.eyebrow}>{children}</Text>;
+}
+
+export function Title({ children, size = 'display' }: { children: ReactNode; size?: 'display' | 'title' }) {
+  return (
+    <Text style={size === 'display' ? type.display : type.title} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -71,78 +149,104 @@ export function Title({ children }: { children: ReactNode }) {
 
 export function Heading({ children }: { children: ReactNode }) {
   return (
-    <Text style={styles.heading} accessibilityRole="header">
+    <Text style={type.heading} accessibilityRole="header">
       {children}
     </Text>
   );
 }
 
-export function Body({ children, muted }: { children: ReactNode; muted?: boolean }) {
-  return <Text style={muted ? styles.muted : styles.body}>{children}</Text>;
+export function Body({ children, muted, center }: { children: ReactNode; muted?: boolean; center?: boolean }) {
+  return <Text style={[muted ? type.small : type.body, center && styles.center]}>{children}</Text>;
 }
 
-export function Card({ children }: { children: ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function Row({ children }: { children: ReactNode }) {
-  return <View style={styles.row}>{children}</View>;
+export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'error'; children: ReactNode }) {
-  const style = tone === 'error' ? styles.error : tone === 'warn' ? styles.warn : styles.info;
+const NOTICE_TONES = {
+  info: { backgroundColor: color.softBlue, text: color.ink },
+  ok: { backgroundColor: color.softSage, text: color.sageText },
+  warn: { backgroundColor: color.softGold, text: color.goldText },
+  error: { backgroundColor: color.softDanger, text: color.danger },
+} as const;
+
+export function Notice({ tone = 'info', children }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode }) {
+  const palette = NOTICE_TONES[tone];
   return (
-    <View style={[styles.notice, style]} accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
-      <Text style={tone === 'warn' ? styles.warnText : styles.body}>{children}</Text>
+    <View style={[styles.notice, { backgroundColor: palette.backgroundColor }]} accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
+      <Text style={[type.body, { color: palette.text, fontSize: 14 }]}>{children}</Text>
     </View>
   );
 }
 
 export function Loading({ label }: { label: string }) {
   return (
-    <View style={styles.centered} accessibilityLabel={label}>
-      <ActivityIndicator color={colors.primary} />
-      <Body muted>{label}</Body>
+    <View style={styles.splash} accessibilityLabel={label}>
+      <Image source={WORDMARK} style={styles.loadingMark} resizeMode="contain" accessibilityElementsHidden />
+      <ActivityIndicator color={color.paper} />
+      <Text style={styles.splashText}>{label}</Text>
     </View>
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
+export function Empty({ title, children, art = 'blush' }: { title: string; children?: ReactNode; art?: BouquetKind | null }) {
   return (
     <View style={styles.empty}>
-      <Text style={styles.heading}>{title}</Text>
+      {art && (
+        <View style={styles.emptyArt}>
+          <Bouquet kind={art} seed={11} width={120} height={100} />
+        </View>
+      )}
+      <Text style={[type.heading, styles.center]}>{title}</Text>
       {children}
     </View>
   );
 }
 
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet';
+
 interface ButtonProps {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'danger';
+  variant?: ButtonVariant;
   disabled?: boolean;
-  /** Spoken name when the visible label is not enough, e.g. "Quitar la línea 2". */
+  /** Spoken name when the visible label is not enough, e.g. "Quitar la rosa de la receta". */
   accessibilityLabel?: string;
   compact?: boolean;
+  icon?: IconName;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact }: ButtonProps) {
+const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
+  primary: { bg: color.ink, fg: color.paper },
+  secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
+  gold: { bg: color.gold, fg: color.goldInk },
+  danger: { bg: color.paper, fg: color.danger, border: 'rgba(155,44,44,0.4)' },
+  quiet: { bg: 'transparent', fg: color.blue },
+};
+
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
+  const palette = BUTTON_COLORS[variant];
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      aria-disabled={!!disabled}
-      disabled={disabled}
+    <Tap
       onPress={onPress}
-      style={({ pressed }) => [
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={[
         styles.button,
         compact && styles.compact,
-        variant === 'primary' ? styles.primary : variant === 'danger' ? styles.dangerButton : styles.secondary,
-        (pressed || disabled) && styles.dim,
+        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? 1 : 0 },
+        variant !== 'quiet' && variant !== 'secondary' && variant !== 'danger' && shadow,
+        style,
       ]}
     >
-      <Text style={variant === 'secondary' ? styles.secondaryText : styles.primaryText}>{label}</Text>
-    </Pressable>
+      {icon && <Icon name={icon} size={20} tint={palette.fg} />}
+      <Text style={[type.button, { color: palette.fg }, compact && styles.compactText]}>{label}</Text>
+    </Tap>
   );
 }
 
@@ -158,29 +262,33 @@ interface FieldProps {
   autoCapitalize?: 'none' | 'sentences' | 'words';
   multiline?: boolean;
   onSubmitEditing?: () => void;
+  prefix?: string;
 }
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, secureTextEntry, autoCapitalize, multiline, onSubmitEditing }: FieldProps) {
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <TextInput
-        // The error goes in the spoken name, so TalkBack and web screen readers read it with the field (review m8).
-        accessibilityLabel={error ? `${label}. ${error}` : label}
-        accessibilityHint={hint}
-        style={[styles.input, multiline && styles.multiline, error ? styles.inputError : null]}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.muted}
-        keyboardType={keyboardType}
-        secureTextEntry={secureTextEntry}
-        autoCapitalize={autoCapitalize}
-        autoCorrect={false}
-        multiline={multiline}
-        onSubmitEditing={onSubmitEditing}
-      />
-      {hint && !error ? <Text style={styles.hint}>{hint}</Text> : null}
+      <Text style={type.label}>{label}</Text>
+      <View style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}>
+        {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
+        <TextInput
+          // The error goes in the spoken name, so TalkBack and web screen readers read it with the field (review m8).
+          accessibilityLabel={error ? `${label}. ${error}` : label}
+          accessibilityHint={hint}
+          style={[styles.input, multiline && styles.inputMultiline]}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={color.muted}
+          keyboardType={keyboardType}
+          secureTextEntry={secureTextEntry}
+          autoCapitalize={autoCapitalize}
+          autoCorrect={false}
+          multiline={multiline}
+          onSubmitEditing={onSubmitEditing}
+        />
+      </View>
+      {hint && !error ? <Text style={type.small}>{hint}</Text> : null}
       {/* The live region exists before the error appears, so screen readers announce the change (review N4). */}
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {error ? <Text style={styles.fieldError}>{error}</Text> : null}
@@ -190,7 +298,7 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
 }
 
 interface ChipsProps<T extends string> {
-  label: string;
+  label?: string;
   options: readonly T[];
   value: T;
   onChange: (value: T) => void;
@@ -200,7 +308,7 @@ interface ChipsProps<T extends string> {
 export function Chips<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={type.label}>{label}</Text> : null}
       <View style={styles.wrap}>
         {options.map((option) => {
           const selected = option === value;
@@ -214,7 +322,7 @@ export function Chips<T extends string>({ label, options, value, onChange, names
               {...spaceKey(() => onChange(option))}
               style={[styles.chip, selected && styles.chipSelected]}
             >
-              <Text style={selected ? styles.primaryText : styles.body}>{names?.[option] ?? option}</Text>
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{names?.[option] ?? option}</Text>
             </Pressable>
           );
         })}
@@ -223,71 +331,245 @@ export function Chips<T extends string>({ label, options, value, onChange, names
   );
 }
 
+/** Two or three big choices side by side, such as «Matutino» and «Vespertino». */
+export function Choice<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
+  return (
+    <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {label ? <Text style={type.label}>{label}</Text> : null}
+      <View style={styles.choice}>
+        {options.map((option) => {
+          const selected = option === value;
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="radio"
+              aria-checked={selected}
+              accessibilityLabel={names?.[option] ?? option}
+              onPress={() => onChange(option)}
+              {...spaceKey(() => onChange(option))}
+              style={[styles.choiceItem, selected && styles.choiceSelected]}
+            >
+              <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{names?.[option] ?? option}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Two tabs inside a screen, such as «Ramos» and «Flores e insumos». */
+export function Segmented<T extends string>({ options, value, onChange, names }: { options: readonly T[]; value: T; onChange: (value: T) => void; names: Record<T, string> }) {
+  return (
+    <View style={styles.segmented} accessibilityRole="tablist">
+      {options.map((option) => {
+        const selected = option === value;
+        return (
+          <Pressable key={option} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={names[option]} onPress={() => onChange(option)} style={[styles.segment, selected && styles.segmentOn]}>
+            <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>{names[option]}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Toggle({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string }) {
   return (
     <Pressable style={styles.toggle} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))}>
-      <View style={styles.toggleText}>
-        <Text style={styles.body}>{label}</Text>
-        {hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      <View style={styles.flexText}>
+        <Text style={type.strong}>{label}</Text>
+        {hint ? <Text style={type.small}>{hint}</Text> : null}
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: colors.primary, false: colors.border }} />
+        <Switch value={value} trackColor={{ true: color.blue, false: '#D9D4CC' }} thumbColor={color.paper} />
       </View>
     </Pressable>
   );
 }
 
-export function ListItem({ title, detail, badge, onPress, accessibilityLabel }: { title: string; detail?: string; badge?: string; onPress: () => void; accessibilityLabel?: string }) {
+export function ListItem({ title, detail, badge, onPress, accessibilityLabel, icon }: { title: string; detail?: string; badge?: string; onPress: () => void; accessibilityLabel?: string; icon?: IconName }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? [title, detail, badge].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.item, pressed && styles.dim]}>
-      <View style={styles.itemText}>
-        <Text style={styles.itemTitle}>{title}</Text>
-        {detail ? <Text style={styles.muted}>{detail}</Text> : null}
+    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, detail, badge].filter(Boolean).join(', ')} style={styles.item}>
+      {icon ? <View style={styles.itemIcon}><Icon name={icon} size={22} /></View> : null}
+      <View style={styles.flexText}>
+        <Text style={type.strong}>{title}</Text>
+        {detail ? <Text style={type.small}>{detail}</Text> : null}
       </View>
-      {badge ? <Text style={styles.badge}>{badge}</Text> : null}
-    </Pressable>
+      {badge ? <Tag tone="neutral">{badge}</Tag> : <Icon name="chevron" size={18} tint={color.muted} />}
+    </Tap>
+  );
+}
+
+const TAG_TONES = {
+  blue: [color.softBlue, color.ink],
+  gold: [color.softGold, color.goldText],
+  sage: [color.softSage, color.sageText],
+  neutral: ['rgba(46,74,99,0.07)', color.muted],
+} as const;
+
+export function Tag({ tone = 'blue', children }: { tone?: keyof typeof TAG_TONES; children: ReactNode }) {
+  const [bg, fg] = TAG_TONES[tone];
+  return (
+    <View style={[styles.tag, { backgroundColor: bg }]}>
+      <Text style={[styles.tagText, { color: fg }]}>{children}</Text>
+    </View>
+  );
+}
+
+/**
+ * Quantity with − and +: the frequent action answers at once, without animation (motion rule 1). The number can also
+ * be typed, for amounts like 0.3 of a package.
+ */
+export function Stepper({ value, onChange, step, unit, name, invalid }: { value: string; onChange: (value: string) => void; step: number; unit: string; name: string; invalid?: boolean }) {
+  const numeric = Number(value);
+  const bump = (direction: 1 | -1) => {
+    const current = Number.isFinite(numeric) ? numeric : 0;
+    const next = Math.max(0, Math.round((current + direction * step) * 1000) / 1000);
+    if (next > 0) onChange(String(next));
+  };
+  return (
+    <View style={styles.stepper}>
+      <Tap onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepButton} disabled={!(numeric > step)}>
+        <Icon name="minus" size={18} weight={2.2} />
+      </Tap>
+      <TextInput
+        accessibilityLabel={`Cantidad de ${name} en ${unit}`}
+        value={value === '0.5' ? '½' : value}
+        onChangeText={(text) => onChange(text.replace('½', '0.5').replace(',', '.'))}
+        keyboardType="decimal-pad"
+        selectTextOnFocus
+        style={[styles.stepValue, invalid && styles.stepInvalid]}
+      />
+      <Tap onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={[styles.stepButton, styles.stepPlus]}>
+        <Icon name="plus" size={18} weight={2.2} />
+      </Tap>
+      <Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text>
+    </View>
+  );
+}
+
+/** A bouquet picture: the stored photo or, until there is one, its illustrated bouquet. */
+export function Photo({ uri, fallback, height, style }: { uri?: string | null; fallback: { kind: BouquetKind; seed: number }; height: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.photo, { height }, style]}>
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />}
+    </View>
+  );
+}
+
+export interface NavItem<T extends string> {
+  id: T;
+  label: string;
+  icon: IconName;
+}
+
+export function BottomNav<T extends string>({ items, active, onChange }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void }) {
+  return (
+    <View style={styles.nav} accessibilityRole="tablist">
+      {items.map((item) => {
+        const selected = item.id === active;
+        return (
+          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={styles.navItem}>
+            <View style={[styles.navMark, selected && styles.navMarkOn]} />
+            <Icon name={item.icon} size={23} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
+            <Text style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+export function Fab({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <View style={styles.fabWrap} pointerEvents="box-none">
+      <Button label={label} icon="plus" variant="gold" onPress={onPress} style={styles.fab} />
+    </View>
+  );
+}
+
+export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (text: string) => void; placeholder: string }) {
+  return (
+    <View style={styles.search}>
+      <Icon name="search" size={18} tint={color.muted} />
+      <TextInput accessibilityLabel={placeholder} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} />
+    </View>
   );
 }
 
 export const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: 16, gap: 12, maxWidth: 760, width: '100%', alignSelf: 'center', paddingBottom: 32 },
-  centered: { flex: 1, padding: 24, justifyContent: 'center', alignItems: 'center', gap: 12, backgroundColor: colors.background },
-  title: { fontSize: 22, fontWeight: '700', color: colors.text },
-  heading: { fontSize: 17, fontWeight: '600', color: colors.text },
-  body: { fontSize: 15, color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
-  card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  notice: { borderRadius: 8, padding: 10 },
-  info: { backgroundColor: colors.infoBg },
-  warn: { backgroundColor: colors.warnBg },
-  warnText: { fontSize: 15, color: colors.warnText },
-  error: { backgroundColor: colors.errorBg },
-  empty: { padding: 24, alignItems: 'center', gap: 8 },
-  button: { minHeight: MIN_TARGET, borderRadius: 8, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center' },
-  compact: { paddingHorizontal: 12, minWidth: MIN_TARGET },
-  primary: { backgroundColor: colors.primary },
-  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary },
-  dangerButton: { backgroundColor: colors.danger },
-  primaryText: { color: colors.primaryText, fontWeight: '600', fontSize: 15 },
-  secondaryText: { color: colors.primary, fontWeight: '600', fontSize: 15 },
-  dim: { opacity: 0.6 },
-  field: { gap: 4 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  hint: { fontSize: 13, color: colors.muted },
-  input: { minHeight: MIN_TARGET, borderWidth: 1, borderColor: colors.border, borderRadius: 8, paddingHorizontal: 10, fontSize: 16, color: colors.text, backgroundColor: colors.surface },
-  multiline: { minHeight: 80, paddingVertical: 8, textAlignVertical: 'top' },
-  inputError: { borderColor: colors.danger },
-  fieldError: { fontSize: 13, color: colors.danger },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: MIN_TARGET, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, justifyContent: 'center', backgroundColor: colors.surface },
-  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  toggle: { minHeight: MIN_TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  toggleText: { flex: 1, gap: 2 },
-  item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: 10 },
-  itemText: { flex: 1, gap: 2 },
-  itemTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  badge: { fontSize: 13, color: colors.muted, borderWidth: 1, borderColor: colors.border, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  flex: { flex: 1 },
+  flexText: { flex: 1, gap: 2 },
+  center: { textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: color.cream },
+  content: { padding: space.xl, gap: space.lg, paddingBottom: 110 },
+  brandBar: { backgroundColor: color.logo, paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: 24, zIndex: 2 },
+  brandClip: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
+  brandFlowers: { position: 'absolute', right: -10, bottom: -26, opacity: 0.95 },
+  wordmark: { width: 150, height: 65 },
+  savedPill: { position: 'absolute', left: space.xl, bottom: -14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, ...shadow },
+  savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
+  backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
+  backTap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, paddingRight: space.md },
+  card: { backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.md, ...shadow },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
+  notice: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },
+  loadingMark: { width: 200, height: 87 },
+  splash: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, padding: space.xxl, backgroundColor: color.logo },
+  splashText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.paper },
+  empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
+  emptyArt: { width: 120, height: 100, borderRadius: radius.md, overflow: 'hidden', marginBottom: space.sm },
+  button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.lg, paddingHorizontal: space.xl, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center' },
+  compact: { minHeight: TARGET - 2, paddingHorizontal: space.lg, borderRadius: radius.md },
+  compactText: { fontSize: 14 },
+  disabled: { opacity: 0.45 },
+  pressedWide: { backgroundColor: '#F2ECE2' },
+  field: { gap: 6 },
+  inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  input: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
+  prefix: { fontFamily: fontAssets.serif, fontSize: 17, color: color.muted, marginRight: 4 },
+  multiline: { minHeight: 92, alignItems: 'flex-start' },
+  inputMultiline: { textAlignVertical: 'top' },
+  inputError: { borderColor: color.danger },
+  fieldError: { fontFamily: fontAssets.sansSemibold, fontSize: 13, color: color.danger },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, justifyContent: 'center' },
+  chipSelected: { backgroundColor: color.ink, borderColor: color.ink },
+  chipText: { fontFamily: fontAssets.sansSemibold, fontSize: 13.5, color: color.text },
+  chipTextSelected: { color: color.paper },
+  choice: { flexDirection: 'row', gap: space.sm },
+  choiceItem: { flex: 1, minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.sm },
+  choiceSelected: { backgroundColor: color.ink, borderColor: color.ink },
+  choiceText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.ink, textAlign: 'center' },
+  choiceTextSelected: { color: color.paper },
+  segmented: { flexDirection: 'row', backgroundColor: 'rgba(46,74,99,0.07)', borderRadius: radius.md, padding: 4 },
+  segment: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segmentOn: { backgroundColor: color.paper, ...shadow },
+  segmentText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.muted },
+  segmentTextOn: { color: color.ink },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
+  item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
+  itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
+  tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
+  tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stepButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
+  stepPlus: { backgroundColor: color.softBlue, borderColor: 'transparent' },
+  stepValue: { width: 48, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 19, color: color.ink, paddingVertical: 4 },
+  stepInvalid: { color: color.danger },
+  stepUnit: { width: 64, fontFamily: fontAssets.sans, fontSize: 12.5, color: color.muted },
+  photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
+  nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
+  navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
+  navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
+  navMarkOn: { backgroundColor: color.gold },
+  navText: { fontFamily: fontAssets.sansSemibold, fontSize: 11, color: color.muted },
+  navTextOn: { color: color.ink },
+  fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
+  fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
+  search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
+  searchInput: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink },
 });

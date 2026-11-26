@@ -1,15 +1,18 @@
-// Settings: the reference factors (D-012). The other seeded rules are edited with their own changes.
+// «Mis precios»: the reference prices (D-012) named as MACA names them: al 100 %, al 80 %, al 75 %.
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import type { SessionApi } from '../shell/useSession';
 import { parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
-import { Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle } from './kit';
+import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle } from './kit';
+import { referenceName } from './labels';
+import { color } from './theme';
 
 const MAX_FACTORS = 10;
 let counter = 0;
 
-export function SettingsScreen({ api }: { api: SessionApi }) {
+export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
   const saved = api.catalog?.factors ?? [];
   const editable = api.catalog?.settingsEditable ?? false;
   const [factors, setFactors] = useState<Factor[]>(saved);
@@ -28,46 +31,49 @@ export function SettingsScreen({ api }: { api: SessionApi }) {
 
   const save = async () => {
     if (!valid) {
-      setNotice('Revisa los factores: cada uno necesita nombre y multiplicador, y uno debe ser el base.');
+      setNotice('Revisa: cada precio necesita nombre y un número mayor que cero, y uno debe ser el principal.');
       return;
     }
     setSaving(true);
     const ok = await api.change((deps) => saveFactors(deps, factors.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier }))).then(() => true));
     setSaving(false);
-    if (ok) setNotice('Se guardaron los factores. Los costos y referencias de los modelos ya los usan.');
+    if (ok) setNotice('Listo. Los precios de tus ramos ya se calculan así.');
   };
 
   return (
+    <View style={{ flex: 1, backgroundColor: color.cream }}>
+    <BackBar label="Más" onPress={onDone} />
     <Screen>
-      <Title>Ajustes</Title>
-      <Body muted>Los factores calculan los precios de referencia: costo de los materiales con factor × multiplicador + adicionales sin factor.</Body>
-      {!editable && <Notice tone="warn">Estos son los factores iniciales. Vincula el dispositivo para editarlos: se guardan en el servidor y los ve la otra cuenta.</Notice>}
+      <Title>Mis precios</Title>
+      <Body muted>Así se calcula el precio de cada ramo: lo que te cuesta × el número de cada precio. Los regalos y adicionales se suman a su precio.</Body>
+      {!editable && <Notice tone="warn">Estos son los precios de tu hoja. Para cambiarlos, primero entra con tu cuenta en «Este teléfono y tu cuenta»; así los ve también tu socia.</Notice>}
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
       {notice !== '' && <Notice>{notice}</Notice>}
       {factors.map((factor, index) => (
         <Card key={factor.id}>
           {editable ? (
             <>
-              <Field label={`Nombre del factor ${index + 1}`} value={factor.label} onChangeText={(label) => update(factor.id, { label })} error={factor.label.trim() === '' ? 'Escribe el nombre.' : null} />
-              <Field label="Multiplicador" value={factor.multiplier} onChangeText={(multiplier) => update(factor.id, { multiplier })} keyboardType="decimal-pad" error={parseMultiplier(factor.multiplier) === null ? 'Un número mayor que cero, con hasta 4 decimales.' : null} />
-              <Toggle label="Factor base" value={factor.isBase} onChange={(isBase) => setFactors((current) => current.map((entry) => ({ ...entry, isBase: entry.id === factor.id ? isBase : isBase ? false : entry.isBase })))} hint="El base es el precio de referencia principal; solo puede haber uno." />
-              {factors.length > 1 && <Button compact variant="danger" label="Quitar factor" onPress={() => setFactors((current) => current.filter((entry) => entry.id !== factor.id))} accessibilityLabel={`Quitar el factor ${factor.label || index + 1}`} />}
+              <Field label={`Nombre del precio ${index + 1}`} value={factor.label} onChangeText={(label) => update(factor.id, { label })} error={factor.label.trim() === '' ? 'Escribe el nombre.' : null} />
+              <Field label="Tu costo ×" value={factor.multiplier} onChangeText={(multiplier) => update(factor.id, { multiplier })} keyboardType="decimal-pad" error={parseMultiplier(factor.multiplier) === null ? 'Un número mayor que cero, como 2.6.' : null} />
+              <Toggle label="Es el precio principal" value={factor.isBase} onChange={(isBase) => setFactors((current) => current.map((entry) => ({ ...entry, isBase: entry.id === factor.id ? isBase : isBase ? false : entry.isBase })))} hint="El que ves en grande en cada ramo; solo puede haber uno." />
+              {factors.length > 1 && <Button compact variant="danger" label="Quitar este precio" onPress={() => setFactors((current) => current.filter((entry) => entry.id !== factor.id))} accessibilityLabel={`Quitar el precio ${factor.label || index + 1}`} />}
             </>
           ) : (
             <Body>
-              {factor.label}: ×{factor.multiplier}
-              {factor.isBase ? ' (base)' : ''}
+              Precio {referenceName(factor)}: tu costo ×{factor.multiplier}
+              {factor.isBase ? ' · el principal' : ''}
             </Body>
           )}
         </Card>
       ))}
       {editable && (
         <Row>
-          {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar factor" onPress={() => setFactors((current) => [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false }])} />}
-          <Button label={saving ? 'Guardando…' : 'Guardar factores'} onPress={() => void save()} disabled={saving} />
+          {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false }])} />}
+          <Button label={saving ? 'Guardando…' : 'Guardar mis precios'} onPress={() => void save()} disabled={saving} />
           <Button variant="secondary" label="Descartar cambios" onPress={() => { setFactors(saved); setNotice(''); }} />
         </Row>
       )}
     </Screen>
+    </View>
   );
 }

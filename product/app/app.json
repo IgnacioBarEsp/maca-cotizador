@@ -2,7 +2,7 @@
   "expo": {
     "name": "MACA",
     "slug": "maca",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,7 +13,7 @@
     "android": {
       "allowBackup": false,
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#7998B5",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,7 +30,9 @@
       "output": "single",
       "name": "MACA",
       "shortName": "MACA",
-      "lang": "es"
+      "lang": "es",
+      "themeColor": "#7998B5",
+      "backgroundColor": "#F5F1EA"
     },
     "plugins": [
       [
@@ -44,6 +46,14 @@
         "expo-local-authentication",
         {
           "faceIDPermission": "MACA usa Face ID para desbloquear la app."
+        }
+      ],
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MACA usa tus fotos para mostrar tus ramos.",
+          "cameraPermission": "MACA usa la cámara para tomar la foto de tus ramos."
         }
       ]
     ]

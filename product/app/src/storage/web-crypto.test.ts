@@ -70,7 +70,7 @@ describe('cifrado web', () => {
     await first.setMeta({ cursor: '7' });
     first.close();
 
-    await expect(unlockWithPassphrase(name, 'clavel-equivocado-1', factory, FAST)).rejects.toThrow('Frase de acceso incorrecta');
+    await expect(unlockWithPassphrase(name, 'clavel-equivocado-1', factory, FAST)).rejects.toThrow('Esa clave no es la correcta');
     const again = await encryptedStore(factory, name, 'rosa-ficticia-48');
     expect(await again.getMeta('cursor')).toBe('7');
     again.close();

@@ -97,6 +97,8 @@ export type ErrorCode =
   | 'epoch_changed'
   | 'protocol_unsupported'
   | 'rate_limited'
+  | 'not_found'
+  | 'payload_too_large'
   | 'server_error';
 
 export interface ErrorBody {

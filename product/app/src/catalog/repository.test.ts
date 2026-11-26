@@ -181,7 +181,7 @@ describe('catálogo de la app', () => {
 
   it('rechaza una receta con un material inexistente o vacía', async () => {
     const d = deps();
-    await expect(saveModel(d, null, { name: 'Ramo', description: '', recipe: [line('no-existe')], variants: [], active: true })).rejects.toThrow('ya no existe');
+    await expect(saveModel(d, null, { name: 'Ramo', description: '', recipe: [line('no-existe')], variants: [], active: true })).rejects.toThrow('ya no está en tu catálogo');
     await expect(saveModel(d, null, { name: 'Ramo', description: '', recipe: [], variants: [], active: true })).rejects.toThrow('de 1 a 60 líneas');
     expect(await d.store.listPending()).toHaveLength(0);
   });
@@ -191,7 +191,7 @@ describe('catálogo de la app', () => {
     const catalog = await loadCatalog(d.store);
     expect(catalog.settingsEditable).toBe(false);
     expect(catalog.factors.map((factor) => factor.multiplier)).toEqual(['2.6', '1.8', '1.75']);
-    await expect(saveFactors(d, catalog.factors)).rejects.toThrow('Vincula');
+    await expect(saveFactors(d, catalog.factors)).rejects.toThrow('Entra con tu cuenta');
   });
 
   it('importa una lista pegada: crea los materiales válidos con su autor y reporta lo demás (CA-CAT-07)', async () => {
@@ -211,7 +211,7 @@ describe('catálogo de la app', () => {
     const d = deps();
     await d.store.applyPullPage([{ entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields: { ...SEED_SETTINGS } }], {});
     const { factors } = await loadCatalog(d.store);
-    await expect(saveFactors(d, factors.map((factor) => ({ ...factor, isBase: true })))).rejects.toThrow('exactamente uno base');
+    await expect(saveFactors(d, factors.map((factor) => ({ ...factor, isBase: true })))).rejects.toThrow('uno de ellos el principal');
     await saveFactors(d, factors.map((factor) => (factor.id === 'f100' ? { ...factor, multiplier: '2.7' } : factor)));
     const after = readCatalog(await d.store.listRecords());
     expect(after.factors.find((factor) => factor.isBase)?.multiplier).toBe('2.7');

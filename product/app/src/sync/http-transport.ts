@@ -1,8 +1,9 @@
 import { NetworkError, type Transport, type TransportResponse } from '../../../shared/src/protocol/engine';
 import { PROTOCOL_VERSION, type PullResponse, type PushRequest, type PushResponse } from '../../../shared/src/protocol/types';
+import type { ImageTransport, StoredImage } from '../catalog/images';
 
 /** Same-origin transport: the Worker serves the web app, /api/v1 and /img from one origin. */
-export class HttpTransport implements Transport {
+export class HttpTransport implements Transport, ImageTransport {
   constructor(
     private readonly baseUrl: string,
     private readonly credential: () => string | null,
@@ -15,6 +16,40 @@ export class HttpTransport implements Transport {
 
   pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>> {
     return this.call(`/api/v1/pull?cursor=${cursor}&epoch=${encodeURIComponent(epoch)}`, { method: 'GET' });
+  }
+
+  /** Uploads one photo: 'ok' when stored, 'retry' when offline or the server failed, 'rejected' when refused. */
+  async putImage(key: string, type: string, bytes: Uint8Array): Promise<'ok' | 'retry' | 'rejected'> {
+    const credential = this.credential();
+    if (!credential) return 'retry';
+    try {
+      const response = await this.raw(`/api/v1/images/${key}`, { method: 'PUT', body: bytes as unknown as BodyInit, headers: { authorization: `Device ${credential}`, 'content-type': type } }, 30_000);
+      if (response.ok) return 'ok';
+      return response.status >= 500 || response.status === 401 || response.status === 429 ? 'retry' : 'rejected';
+    } catch {
+      return 'retry';
+    }
+  }
+
+  async getImage(key: string): Promise<StoredImage | null> {
+    const credential = this.credential();
+    if (!credential) return null;
+    const response = await this.raw(`/api/v1/images/${key}`, { method: 'GET', headers: { authorization: `Device ${credential}` } }, 30_000);
+    if (!response.ok) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = '';
+    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+    return { type: response.headers.get('content-type') ?? 'image/jpeg', base64: btoa(binary) };
+  }
+
+  private async raw(path: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(`${this.baseUrl}${path}`, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private async call<T>(path: string, init: RequestInit): Promise<TransportResponse<T>> {

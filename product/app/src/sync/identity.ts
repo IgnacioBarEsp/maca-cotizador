@@ -27,7 +27,7 @@ export async function linkDevice(
   });
   const body = (await response.json().catch(() => ({}))) as LinkResponse & { error?: string };
   if (!response.ok) {
-    throw new Error(body.error === 'not_allowed' ? 'Esta cuenta no está autorizada para MACA.' : 'No se pudo vincular el dispositivo.');
+    throw new Error(body.error === 'not_allowed' ? 'Esta cuenta no está autorizada para MACA.' : 'No se pudo entrar con tu cuenta. Revisa tu internet y vuelve a intentar.');
   }
   return body;
 }

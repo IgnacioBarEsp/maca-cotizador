@@ -1,0 +1,67 @@
+// Words of the florist for the catalog data (plan de experiencia §3): kinds, units in plural, prices per piece or per
+// package, and the reference prices named as MACA names them («al 100 %»).
+import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
+import type { Factor } from '../../../shared/src/domain/pricing';
+import { Rational } from '../../../shared/src/domain/rational';
+import { formatMoney } from '../catalog/format';
+import { modelCost, type MaterialRecord, type ModelRecord } from '../catalog/repository';
+
+export type Kind = (typeof MATERIAL_KINDS)[number];
+export type Unit = (typeof RECIPE_UNITS)[number];
+
+export const KIND_NAMES: Record<Kind, string> = { flor: 'Flor', surtido: 'Surtido', follaje: 'Follaje', insumo: 'Insumo', adicional: 'Regalo o adicional' };
+export const KIND_GROUPS: { title: string; kinds: Kind[] }[] = [
+  { title: 'Flores', kinds: ['flor'] },
+  { title: 'Surtido y follaje', kinds: ['surtido', 'follaje'] },
+  { title: 'Insumos', kinds: ['insumo'] },
+  { title: 'Regalos y adicionales', kinds: ['adicional'] },
+];
+
+const PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes' };
+
+export function unitWord(unit: string, qty: number): string {
+  return qty === 1 ? unit : (PLURAL[unit] ?? `${unit}s`);
+}
+
+export function unitPriceCents(material: Pick<MaterialRecord, 'packagePriceCents' | 'unitsPerPackage'>): number {
+  return Number(Rational.of(material.packagePriceCents, Math.max(1, material.unitsPerPackage)).roundHalfUp());
+}
+
+/** «$25 cada tallo», or «$120 el paquete de 12» for what is bought by package. */
+export function priceLine(material: MaterialRecord): string {
+  if (material.unitsPerPackage === 1) return `${formatMoney(material.packagePriceCents)} cada ${material.recipeUnit}`;
+  return `${formatMoney(material.packagePriceCents)} el paquete de ${material.unitsPerPackage}`;
+}
+
+export function describeInsumo(material: MaterialRecord): string {
+  return `${priceLine(material)}${material.applyFactor ? '' : ' · se cobra a su precio'}`;
+}
+
+export function baseFactor(factors: Factor[]): Factor | undefined {
+  return factors.find((factor) => factor.isBase) ?? factors[0];
+}
+
+/** «al 100 %» from the factor label «100 %», or the label as is when it has another form. */
+export function referenceName(factor: Factor): string {
+  return /^\d/.test(factor.label.trim()) ? `al ${factor.label.trim()}` : factor.label.trim();
+}
+
+export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], factors: Factor[]): number | null {
+  const result = modelCost(model, materials, factors);
+  if (!result.ok) return null;
+  const base = baseFactor(factors);
+  return result.totals.references.find((reference) => reference.factorId === base?.id)?.priceCents ?? null;
+}
+
+/** «24 rosas · follaje»: the first two lines of the recipe, as the deck showed them. */
+export function recipeSummary(model: ModelRecord, materials: MaterialRecord[]): string {
+  const byId = new Map(materials.map((material) => [material.id, material]));
+  return model.recipe.slice(0, 2).map((line) => {
+    const material = byId.get(line.materialId);
+    if (!material) return null;
+    const name = material.name.toLowerCase();
+    const qty = Number(line.qty);
+    if (line.measure === 'paquete') return qty === 1 ? name : qty === 0.5 ? `½ de ${name}` : `${line.qty} de ${name}`;
+    return Number.isInteger(qty) && qty > 1 ? `${qty} ${name}` : name;
+  }).filter(Boolean).join(' · ');
+}

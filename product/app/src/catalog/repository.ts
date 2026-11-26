@@ -19,6 +19,8 @@ export interface MaterialRecord extends Material {
 
 export interface ModelRecord extends Model {
   description: string | null;
+  /** Key of the bouquet photo (images.ts), or null while it has none. */
+  photoKey: string | null;
   createdBy: string;
   createdAt: string;
 }
@@ -49,7 +51,7 @@ export class ValidationError extends Error {
 const FIELD_LABELS: Record<string, string> = {
   name: 'el nombre',
   kind: 'el tipo',
-  recipeUnit: 'la unidad de receta',
+  recipeUnit: 'cómo se cuenta en la receta',
   packagePriceCents: 'el precio del paquete',
   unitsPerPackage: 'las unidades por paquete',
   seasonPriceCents: 'el precio de temporada',
@@ -57,19 +59,19 @@ const FIELD_LABELS: Record<string, string> = {
   notes: 'la nota (hasta 500 caracteres)',
   description: 'la descripción (hasta 500 caracteres)',
   recipe: 'la receta',
-  variants: 'las variantes',
-  factors: 'los factores',
+  variants: 'los tamaños',
+  factors: 'tus precios'
 };
 
 /** Spanish message for a dictionary reason such as `bad_fields:recipe:lista`. */
 export function describeProblem(reason: string): string {
   const [, field = '', problem = ''] = reason.split(':');
-  if (field === 'registro') return 'El registro es demasiado grande para guardarse.';
+  if (field === 'registro') return 'Es demasiado texto para guardarse; acorta las notas.';
   if (field === 'recipe' && problem === 'lista') return 'La receta debe tener de 1 a 60 líneas.';
-  if (field === 'recipe') return 'Revisa la receta: cada línea necesita material, medida y una cantidad mayor que cero.';
-  if (field === 'factors' && problem === 'lista') return 'Debe haber de 1 a 10 factores, exactamente uno base y sin repetir.';
-  if (field === 'factors') return 'Revisa los factores: cada uno necesita nombre y un multiplicador mayor que cero.';
-  if (field === 'variants') return 'Revisa las variantes: cada una necesita nombre y un multiplicador mayor que cero.';
+  if (field === 'recipe') return 'Revisa la receta: cada flor o insumo necesita una cantidad mayor que cero.';
+  if (field === 'factors' && problem === 'lista') return 'Debe haber de 1 a 10 precios, uno de ellos el principal, sin repetir.';
+  if (field === 'factors') return 'Revisa tus precios: cada uno necesita nombre y un número mayor que cero.';
+  if (field === 'variants') return 'Revisa los tamaños: cada uno necesita nombre y un número mayor que cero.';
   const label = FIELD_LABELS[field] ?? field;
   return problem === 'obligatorio' ? `Falta ${label}.` : `Revisa ${label}.`;
 }
@@ -113,6 +115,7 @@ function toModel(record: LocalRecord): ModelRecord {
     id: record.id,
     name: str(f.name),
     description: optionalStr(f.description),
+    photoKey: optionalStr(f.photoKey),
     recipe: list<RecipeLine>(f.recipe),
     variants: list<Variant>(f.variants),
     active: f.active !== false,
@@ -198,6 +201,7 @@ export function materialFields(input: MaterialInput): Fields {
 export interface ModelInput {
   name: string;
   description: string;
+  photoKey?: string | null;
   recipe: RecipeLine[];
   variants: Variant[];
   active: boolean;
@@ -205,7 +209,7 @@ export interface ModelInput {
 
 /** The form values of a stored model; also the base its edit is compared against. */
 export function modelInputOf(model: ModelRecord): ModelInput {
-  return { name: model.name, description: model.description ?? '', recipe: model.recipe, variants: model.variants, active: model.active };
+  return { name: model.name, description: model.description ?? '', photoKey: model.photoKey, recipe: model.recipe, variants: model.variants, active: model.active };
 }
 
 export function modelFields(input: ModelInput): Fields {
@@ -216,6 +220,7 @@ export function modelFields(input: ModelInput): Fields {
   return {
     name: input.name.trim(),
     description: input.description.trim() || null,
+    photoKey: input.photoKey ?? null,
     recipe: JSON.stringify(recipe),
     variants: JSON.stringify(input.variants.map((variant) => ({ id: variant.id, label: variant.label.trim(), multiplier: variant.multiplier }))),
     active: input.active,
@@ -241,7 +246,7 @@ async function write(deps: CatalogDeps, entity: 'material' | 'model', id: string
     return newId;
   }
   const existing = await deps.store.getRecord(entity, id);
-  if (!existing || existing.deleted) throw new Error('Este registro ya no existe: otra persona lo borró.');
+  if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
   const reference = base ?? existing.fields;
   const patch = Object.fromEntries(Object.entries(fields).filter(([key, value]) => !same(reference[key], value)));
   if (Object.keys(patch).length === 0) return id;
@@ -263,10 +268,10 @@ export async function saveModel(deps: CatalogDeps, id: string | null, input: Mod
   const known = new Set(materials.map((material) => material.id));
   for (const line of input.recipe) {
     if (!known.has(line.materialId) || line.alternatives.some((alternative) => !known.has(alternative))) {
-      throw new ValidationError('bad_fields:recipe:elemento', 'La receta usa un material que ya no existe en el catálogo.');
+      throw new ValidationError('bad_fields:recipe:elemento', 'La receta lleva algo que ya no está en tu catálogo.');
     }
     if (line.alternatives.includes(line.materialId)) {
-      throw new ValidationError('bad_fields:recipe:elemento', 'Una alternativa no puede ser el mismo material de la línea.');
+      throw new ValidationError('bad_fields:recipe:elemento', 'No se puede cambiar algo por sí mismo.');
     }
   }
   const duplicates = input.active ? duplicateNames(models, { id: id ?? undefined, name: input.name }).map((model) => model.name) : [];
@@ -275,7 +280,7 @@ export async function saveModel(deps: CatalogDeps, id: string | null, input: Mod
 
 export async function setActive(deps: CatalogDeps, entity: 'material' | 'model', id: string, active: boolean): Promise<void> {
   const existing = await deps.store.getRecord(entity, id);
-  if (!existing || existing.deleted) throw new Error('Este registro ya no existe: otra persona lo borró.');
+  if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
   if (existing.fields.active === active) return;
   const problem = validateRecord(entity, { ...existing.fields, active });
   if (problem) throw new ValidationError(problem);
@@ -314,7 +319,7 @@ export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]
 
 export async function saveFactors(deps: CatalogDeps, factors: Factor[]): Promise<void> {
   const existing = await deps.store.getRecord('setting', SETTING_ID);
-  if (!existing || existing.deleted) throw new Error('Vincula este dispositivo para editar los ajustes: se guardan en el servidor.');
+  if (!existing || existing.deleted) throw new Error('Entra con tu cuenta para cambiar tus precios; así también los ve tu socia.');
   const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
   if (existing.fields.factors === value) return;
   const problem = validateRecord('setting', { ...existing.fields, factors: value });

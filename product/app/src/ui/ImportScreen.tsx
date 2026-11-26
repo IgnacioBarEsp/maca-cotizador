@@ -1,12 +1,13 @@
 // Import of the supply list (CA-CAT-07): choose a CSV file (web) or paste the cells copied from a spreadsheet, review
 // the report (how each price was read, invalid rows and repeated names with their line numbers) and confirm.
 import { useMemo, useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, type ImportResult } from '../../../shared/src/domain/catalog-import';
 import type { SessionApi } from '../shell/useSession';
 import { formatMoney } from '../catalog/format';
 import { importMaterials } from '../catalog/repository';
-import { Body, Button, Card, Field, Heading, Notice, Row, Screen, Title, useBack } from './kit';
+import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title, useBack } from './kit';
+import { color } from './theme';
 
 export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice: string) => void }) {
   const [text, setText] = useState('');
@@ -44,21 +45,23 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
     setImporting(true);
     const created = await api.change((deps) => importMaterials(deps, result.drafts));
     setImporting(false);
-    if (created !== null) onDone(`Se importaron ${created} materiales.${result.invalid.length > 0 ? ` ${result.invalid.length} filas no se importaron; corrígelas e impórtalas aparte.` : ''}`);
+    if (created !== null) onDone(`Se cargaron ${created} flores e insumos.${result.invalid.length > 0 ? ` ${result.invalid.length} filas no se cargaron; corrígelas y cárgalas aparte.` : ''}`);
   };
 
   return (
+    <View style={{ flex: 1, backgroundColor: color.cream }}>
+    <BackBar label="Más" onPress={() => onDone('')} />
     <Screen>
-      <Title>Importar lista de insumos</Title>
+      <Title>Cargar mi lista de Excel</Title>
       <Body muted>
-        {Platform.OS === 'web' ? 'Elige un archivo CSV guardado como UTF-8, o copia las celdas desde la hoja de cálculo (con la fila de encabezados) y pégalas.' : 'Copia las celdas desde la hoja de cálculo (con la fila de encabezados) y pégalas aquí.'} Columnas: {IMPORT_COLUMNS.join(', ')}. Las cuatro primeras son obligatorias; los sinónimos se separan con comas, | o ;.
+        {Platform.OS === 'web' ? 'Elige el archivo de tu lista (guardado como CSV) o copia las celdas de tu hoja, con la fila de títulos, y pégalas aquí.' : 'Copia las celdas de tu hoja, con la fila de títulos, y pégalas aquí.'} Títulos que se leen: {IMPORT_COLUMNS.join(', ')}. Los cuatro primeros son obligatorios.
       </Body>
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      {Platform.OS === 'web' && <Button label="Elegir archivo" variant="secondary" onPress={pickFile} />}
+      {Platform.OS === 'web' && <Button label="Elegir archivo" icon="file" variant="secondary" onPress={pickFile} />}
       {fileNote !== '' && <Notice>{fileNote}</Notice>}
-      <Field label="Lista de insumos" value={text} onChangeText={(value) => { setText(value); setResult(null); }} multiline autoCapitalize="none" />
+      <Field label="Tu lista" value={text} onChangeText={(value) => { setText(value); setResult(null); }} multiline autoCapitalize="none" />
       <Row>
-        <Button label="Revisar" onPress={review} disabled={text.trim() === ''} />
+        <Button label="Revisar la lista" onPress={review} disabled={text.trim() === ''} />
         <Button label="Cancelar" variant="secondary" onPress={() => onDone('')} />
       </Row>
       {result?.fatal && <Notice tone="error">{result.fatal}</Notice>}
@@ -67,15 +70,15 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
           <Card>
             <Heading>Reporte</Heading>
             <Body>
-              {result.rows} filas leídas: {result.drafts.length} listas para importar y {result.invalid.length} con errores.
+              Se leyeron {result.rows} filas: {result.drafts.length} listas para cargar y {result.invalid.length} con algo por corregir.
             </Body>
             {result.duplicates.length > 0 && (
-              <Body>{result.duplicates.length} nombres repetidos: se importan igual y conviene revisarlos.</Body>
+              <Body>{result.duplicates.length === 1 ? 'Hay 1 nombre repetido' : `Hay ${result.duplicates.length} nombres repetidos`}: se cargan igual y conviene revisarlos.</Body>
             )}
           </Card>
           {result.invalid.length > 0 && (
             <Card>
-              <Heading>Filas con errores (no se importan)</Heading>
+              <Heading>Filas por corregir (no se cargan)</Heading>
               {result.invalid.map((problem) => (
                 <Body key={`i${problem.line}`}>Línea {problem.line}: {problem.reason}.</Body>
               ))}
@@ -86,26 +89,27 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
               <Heading>Nombres repetidos</Heading>
               {result.duplicates.map((duplicate) => (
                 <Body key={`d${duplicate.line}`}>
-                  Línea {duplicate.line}: “{duplicate.name}” {duplicate.firstLine === null ? 'ya está en el catálogo' : `repite la línea ${duplicate.firstLine}`}.
+                  Línea {duplicate.line}: “{duplicate.name}” {duplicate.firstLine === null ? 'ya está en tu catálogo' : `repite la línea ${duplicate.firstLine}`}.
                 </Body>
               ))}
             </Card>
           )}
           {result.drafts.length > 0 && (
             <Card>
-              <Heading>Así se van a importar</Heading>
+              <Heading>Así se van a cargar</Heading>
               {result.drafts.map((draft) => (
                 <Body key={`p${draft.line}`}>
-                  Línea {draft.line}: {draft.name} · {formatMoney(draft.packagePriceCents)} {draft.unitsPerPackage === 1 ? `por ${draft.recipeUnit}` : `el paquete de ${draft.unitsPerPackage}`}{draft.applyFactor ? '' : ' · sin factor'}
+                  Línea {draft.line}: {draft.name} · {formatMoney(draft.packagePriceCents)} {draft.unitsPerPackage === 1 ? `por ${draft.recipeUnit}` : `el paquete de ${draft.unitsPerPackage}`}{draft.applyFactor ? '' : ' · se cobra a su precio'}
                 </Body>
               ))}
             </Card>
           )}
           {result.drafts.length > 0 && (
-            <Button label={importing ? 'Importando…' : `Importar ${result.drafts.length} materiales`} onPress={() => void confirm()} disabled={importing} />
+            <Button label={importing ? 'Cargando…' : `Cargar ${result.drafts.length} flores e insumos`} onPress={() => void confirm()} disabled={importing} />
           )}
         </>
       )}
     </Screen>
+    </View>
   );
 }

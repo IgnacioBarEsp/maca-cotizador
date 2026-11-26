@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import type { RecordStore } from '../../../shared/src/protocol/store';
+import { IMAGE_MAX_BYTES, base64Bytes, keepImage, newImageKey, pendingImages, readImage, resolveImage, uploadQueued, type ImageTransport } from './images';
+
+function metaStore(): RecordStore {
+  const meta = new Map<string, string>();
+  return {
+    getMeta: async (key: string) => meta.get(key) ?? null,
+    setMeta: async (entries: Record<string, string | null>) => {
+      for (const [key, value] of Object.entries(entries)) {
+        if (value === null) meta.delete(key);
+        else meta.set(key, value);
+      }
+    },
+  } as unknown as RecordStore;
+}
+
+const tiny = { type: 'image/jpeg', base64: btoa('foto ficticia') };
+
+function transport(outcomes: ('ok' | 'retry' | 'rejected')[], remote: Record<string, { type: string; base64: string }> = {}): ImageTransport & { sent: string[] } {
+  const sent: string[] = [];
+  return {
+    sent,
+    putImage: async (key) => {
+      sent.push(key);
+      return outcomes.shift() ?? 'ok';
+    },
+    getImage: async (key) => remote[key] ?? null,
+  };
+}
+
+describe('fotos de los ramos en el dispositivo', () => {
+  it('la llave tiene 32 caracteres hexadecimales, como la exige el servidor', () => {
+    const key = newImageKey((count) => new Uint8Array(count).map((_, index) => index * 17));
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('guarda la foto en este dispositivo y la deja en la cola de subida', async () => {
+    const store = metaStore();
+    await keepImage(store, 'a'.repeat(32), tiny);
+    expect(await readImage(store, 'a'.repeat(32))).toEqual(tiny);
+    expect(await pendingImages(store)).toBe(1);
+  });
+
+  it('rechaza una foto que sigue pesando más de 400 KB', async () => {
+    const store = metaStore();
+    const big = { type: 'image/jpeg', base64: 'A'.repeat(Math.ceil(((IMAGE_MAX_BYTES + 10) * 4) / 3)) };
+    expect(base64Bytes(big.base64)).toBeGreaterThan(IMAGE_MAX_BYTES);
+    await expect(keepImage(store, 'b'.repeat(32), big)).rejects.toThrow('400 KB');
+    expect(await pendingImages(store)).toBe(0);
+  });
+
+  it('sin conexión la foto sigue en la cola; con conexión se sube y sale de la cola', async () => {
+    const store = metaStore();
+    await keepImage(store, 'c'.repeat(32), tiny);
+    expect(await uploadQueued(store, transport(['retry']))).toEqual({ uploaded: 0, rejected: 0 });
+    expect(await pendingImages(store)).toBe(1);
+    expect(await uploadQueued(store, transport(['ok']))).toEqual({ uploaded: 1, rejected: 0 });
+    expect(await pendingImages(store)).toBe(0);
+  });
+
+  it('una foto que el servidor rechaza sale de la cola pero se queda en el dispositivo', async () => {
+    const store = metaStore();
+    await keepImage(store, 'd'.repeat(32), tiny);
+    expect(await uploadQueued(store, transport(['rejected']))).toEqual({ uploaded: 0, rejected: 1 });
+    expect(await pendingImages(store)).toBe(0);
+    expect(await readImage(store, 'd'.repeat(32))).toEqual(tiny);
+  });
+
+  it('el otro dispositivo descarga la foto una vez y la conserva', async () => {
+    const store = metaStore();
+    const key = 'e'.repeat(32);
+    expect(await resolveImage(store, key, null)).toBeNull();
+    expect(await resolveImage(store, key, transport([], { [key]: tiny }))).toEqual(tiny);
+    expect(await resolveImage(store, key, transport([], {}))).toEqual(tiny);
+  });
+});

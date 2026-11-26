@@ -1,29 +1,31 @@
-// Device: link with the allowlisted account, sync state, rejected changes and conflicts, browser storage and the
-// on-device contract suite used by the manual tests (task 6.4).
+// «Este teléfono y tu cuenta»: entering with the account so the partner sees the same catalog, the saving state in
+// plain words, changes the server did not accept, and a technical help section for the manual tests (task 6.4).
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import type { SessionApi } from '../shell/useSession';
 import { describeProblem } from '../catalog/repository';
 import { openScratchStore, storageLabel } from '../platform/store';
-import { Body, Button, Card, Field, Heading, Notice, Row, Screen, Title } from './kit';
+import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title } from './kit';
+import { color } from './theme';
 
 const STATE_NAMES: Record<string, string> = {
-  synced: 'al día',
-  offline: 'sin conexión; se reintenta sola',
-  backoff: 'el servidor no respondió; se reintenta sola',
-  needs_password: 'hay que volver a vincular',
-  revoked: 'dispositivo revocado',
+  synced: 'todo está guardado y al día',
+  offline: 'sin internet; se envía solo cuando vuelva',
+  backoff: 'no hubo respuesta; se vuelve a intentar solo',
+  needs_password: 'escribe otra vez tu contraseña para seguir',
+  revoked: 'este teléfono se desconectó de la cuenta',
   update_required: 'hay que actualizar la app',
 };
 
-const ENTITY_NAMES: Record<string, string> = { material: 'material', model: 'modelo', setting: 'ajustes' };
+const ENTITY_NAMES: Record<string, string> = { material: 'Flor o insumo', model: 'Ramo', setting: 'Mis precios' };
 
-export function DeviceScreen({ api }: { api: SessionApi }) {
+export function DeviceScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [contract, setContract] = useState<ContractResult[] | null>(null);
   const [running, setRunning] = useState(false);
+  const [technical, setTechnical] = useState(false);
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
 
@@ -49,80 +51,82 @@ export function DeviceScreen({ api }: { api: SessionApi }) {
   };
 
   return (
-    <Screen>
-      <Title>Dispositivo</Title>
-      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      <Card>
-        <Heading>Vínculo</Heading>
-        {linked && <Body>Vinculado como {linked}.</Body>}
-        {!linked && <Notice tone="warn">Modo local sin vincular: lo que captures se queda solo aquí y se borra al vincular.</Notice>}
-        {needsLink ? (
-          <>
-            <Field label="Correo de la cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-            <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
-            <Button label={api.busy ? 'Vinculando…' : linked ? 'Volver a vincular' : 'Vincular'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
-          </>
-        ) : (
-          <Button label="Sincronizar ahora" onPress={() => void api.sync()} />
-        )}
-        <Body muted>
-          Pendientes por enviar: {api.pending}
-          {api.report ? ` · Última sincronización: ${STATE_NAMES[api.report.state] ?? api.report.state}` : ''}
-        </Body>
-        <Body muted>Datos guardados en el {storageLabel}.</Body>
-      </Card>
-
-      {api.failed.length > 0 && (
+    <View style={{ flex: 1, backgroundColor: color.cream }}>
+      <BackBar label="Más" onPress={onDone} />
+      <Screen>
+        <Title>Este teléfono y tu cuenta</Title>
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         <Card>
-          <Heading>Cambios que el servidor rechazó</Heading>
-          <Body muted>Se muestra lo que tiene el servidor. Corrige el registro y vuelve a guardarlo, y descarta el aviso.</Body>
-          {api.failed.map((entry) => (
-            <Row key={entry.op.opId}>
-              <Body>
-                {ENTITY_NAMES[entry.op.entity] ?? entry.op.entity} “{String(entry.record?.fields.name ?? entry.op.fields.name ?? entry.op.entityId)}”: {entry.reason.startsWith('bad_fields') ? describeProblem(entry.reason) : entry.reason}
-              </Body>
-              <Button compact variant="secondary" label="Descartar" onPress={() => void api.discardFailed(entry.op.opId)} />
-            </Row>
-          ))}
-        </Card>
-      )}
-
-      {api.conflicts.length > 0 && (
-        <Card>
-          <Heading>Conflictos</Heading>
-          {api.conflicts.map((entry) => (
-            <Row key={entry.opId}>
-              <Body>
-                {ENTITY_NAMES[entry.op.entity] ?? entry.op.entity}: la otra cuenta lo cambió antes; se conservó su versión.
-              </Body>
-              <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />
-            </Row>
-          ))}
-        </Card>
-      )}
-
-      {api.web && (
-        <Card>
-          <Heading>Navegador</Heading>
-          <Body>Funciona sin conexión: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`}</Body>
-          <Body>Almacenamiento persistente: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'concedido' : 'no concedido'}</Body>
-          {api.web.ios && !api.web.standalone && (
-            <Notice tone="warn">En iPhone, agrega esta página a la pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí: solo así se conserva lo que guardas sin conexión.</Notice>
+          <Heading>Tu cuenta</Heading>
+          {linked ? (
+            <Body>Entraste con tu cuenta. Lo que guardes aquí también lo ve tu socia.</Body>
+          ) : (
+            <Notice tone="warn">Todavía no entras con tu cuenta: lo que guardes se queda solo en este teléfono, y se reemplaza con lo de la cuenta cuando entres.</Notice>
           )}
-        </Card>
-      )}
-
-      <Card>
-        <Heading>Diagnóstico</Heading>
-        <Button variant="secondary" label={running ? 'Probando…' : 'Probar el almacenamiento'} onPress={() => void runContract()} disabled={running} />
-        {contract && (
-          <Body>
-            {contract.filter((result) => result.ok).length} de {contract.length} pruebas del almacenamiento pasan.
-            {contract.filter((result) => !result.ok).map((result) => `\n✗ ${result.name}: ${result.error}`).join('')}
+          {needsLink ? (
+            <>
+              <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+              <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
+              <Button label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+            </>
+          ) : (
+            <Button variant="secondary" icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
+          )}
+          <Body muted>
+            {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
+            {api.report ? ` Estado: ${STATE_NAMES[api.report.state] ?? api.report.state}.` : ''}
           </Body>
+        </Card>
+
+        {api.failed.length > 0 && (
+          <Card>
+            <Heading>Cambios que no se pudieron guardar</Heading>
+            <Body muted>Se quedó lo que ya estaba guardado. Corrige y guarda otra vez; luego quita el aviso.</Body>
+            {api.failed.map((entry) => (
+              <Row key={entry.op.opId}>
+                <Body>
+                  {ENTITY_NAMES[entry.op.entity] ?? 'Dato'} «{String(entry.record?.fields.name ?? entry.op.fields.name ?? '')}»: {entry.reason.startsWith('bad_fields') ? describeProblem(entry.reason) : 'no se aceptó el cambio.'}
+                </Body>
+                <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />
+              </Row>
+            ))}
+          </Card>
         )}
-        <Body muted>Versión 0.1.0 · {Platform.OS}</Body>
-      </Card>
-    </Screen>
+
+        {api.conflicts.length > 0 && (
+          <Card>
+            <Heading>Cambios al mismo tiempo</Heading>
+            {api.conflicts.map((entry) => (
+              <Row key={entry.opId}>
+                <Body>{ENTITY_NAMES[entry.op.entity] ?? 'Dato'}: tu socia lo cambió antes, y se quedó su versión.</Body>
+                <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />
+              </Row>
+            ))}
+          </Card>
+        )}
+
+        {api.web?.ios && !api.web.standalone && (
+          <Notice tone="warn">En iPhone, agrega esta página a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí: así se conserva lo que guardas sin internet.</Notice>
+        )}
+
+        <Button variant="quiet" label={technical ? 'Ocultar ayuda técnica' : 'Ayuda técnica'} onPress={() => setTechnical(!technical)} />
+        {technical && (
+          <Card>
+            <Body muted>Para revisar la app junto con quien la hizo.</Body>
+            {linked && <Body muted>Código de este teléfono: {linked}</Body>}
+            <Body muted>Datos guardados en el {storageLabel}.</Body>
+            {api.web && <Body muted>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
+            <Button variant="secondary" label={running ? 'Revisando…' : 'Revisar que todo guarde bien'} onPress={() => void runContract()} disabled={running} />
+            {contract && (
+              <Body>
+                {contract.filter((result) => result.ok).length} de {contract.length} revisiones pasan.
+                {contract.filter((result) => !result.ok).map((result) => `\n✗ ${result.name}: ${result.error}`).join('')}
+              </Body>
+            )}
+            <Body muted>Versión 0.2.0 · {Platform.OS}</Body>
+          </Card>
+        )}
+      </Screen>
+    </View>
   );
 }

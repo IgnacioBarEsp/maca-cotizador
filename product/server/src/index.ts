@@ -3,9 +3,11 @@ import { authenticate, currentEpoch, link, revoke } from './auth';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, errorResponse, json, readJson } from './http';
+import { getImage, putImage } from './images';
 import { pullBody, push } from './sync';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
+const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 
 export default {
   async fetch(request, rawEnv): Promise<Response> {
@@ -50,6 +52,10 @@ export default {
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...diagnostics() },
         });
       }
+
+      const imageMatch = IMAGE_PATH.exec(url.pathname);
+      if (imageMatch?.[1] && request.method === 'PUT') return json(await putImage(env, imageMatch[1], request), 201);
+      if (imageMatch?.[1] && request.method === 'GET') return await getImage(env, imageMatch[1]);
 
       const revokeMatch = REVOKE_PATH.exec(url.pathname);
       if (request.method === 'POST' && revokeMatch?.[1]) {
