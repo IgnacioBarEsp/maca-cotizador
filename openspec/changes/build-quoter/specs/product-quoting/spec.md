@@ -144,7 +144,8 @@ Everything shared with a client SHALL contain only:
 - the quote's title and the bouquet's description;
 - the final price;
 - the validity date;
-- the deposit percentage needed to reserve.
+- the deposit percentage needed to reserve;
+- the bouquet model's catalogue photo, when available, on the preview card and in its exported image.
 
 It SHALL NOT contain the cost, the reference prices, the effective factor, the reason, the recipe lines, the florist's notes, the client's phone or any reference image. «Lista para enviar» SHALL show exactly what the client receives. An automated test SHALL check the generated text with sentinel values.
 
@@ -157,6 +158,11 @@ It SHALL NOT contain the cost, the reference prices, the effective factor, the r
 - **WHEN** the florist opens «Lista para enviar»
 - **THEN** she sees the card exactly as the client will receive it
 - **AND** a note says «No incluye tus costos ni tus precios de referencia.»
+
+#### Scenario: A bouquet with a catalogue photo
+- **WHEN** the quote's bouquet model has a catalogue photo
+- **THEN** the card and exported image show that photo
+- **AND** generating or sharing the image leaves the client's reference-image consent unchanged.
 
 ### Requirement: Sharing without automatic messages
 

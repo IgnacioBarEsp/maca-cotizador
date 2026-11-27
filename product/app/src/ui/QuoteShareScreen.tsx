@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { successHaptic } from '../platform/haptics';
@@ -9,11 +9,13 @@ import { buildQuoteText, buildSharedQuote, type SharedQuote } from '../quote/sha
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Card, Notice, Row, Screen, Tag, Title, useBack } from './kit';
 import { color, fontAssets, radius, space, type } from './theme';
+import { useImageSource } from './useImage';
 
 interface Props {
   api: SessionApi;
   quote: QuoteRecord;
   description?: string | null;
+  photoKey?: string | null;
   backLabel: string;
   onBack: () => void;
   onUpdated: (quote: QuoteRecord) => void;
@@ -31,14 +33,18 @@ const STATUS: Record<QuoteStatus, string> = {
 type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 
-export function QuoteShareScreen({ api, quote, description, backLabel, onBack, onUpdated, onVersion }: Props) {
+export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const card = useRef<View>(null);
   const [cardLayout, setCardLayout] = useState('');
-  const [image, setImage] = useState<{ content: SharedQuote; layout: string; result: PreparedQuoteImage | ShareProblem } | null>(null);
+  const [image, setImage] = useState<{ content: SharedQuote; layout: string; photo: string | null; result: PreparedQuoteImage | ShareProblem } | null>(null);
+  const { uri: photoUri, pending: photoPending } = useImageSource(api, photoKey);
+  const [photoLoad, setPhotoLoad] = useState<{ uri: string; failed: boolean } | null>(null);
+  const photoSettled = !photoPending && (!photoUri || photoLoad?.uri === photoUri);
+  const cardPhoto = photoLoad?.uri === photoUri && photoLoad?.failed ? null : photoUri;
 
   const current = api.quoteData?.quotes.find((item) => item.id === quote.id) ?? quote;
   const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
@@ -54,23 +60,25 @@ export function QuoteShareScreen({ api, quote, description, backLabel, onBack, o
     ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent })
     : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent]);
   const shareable = Boolean(current.clientId && shared && (draft || waiting));
-  const prepared = image && image.content === shared && image.layout === cardLayout ? image.result : null;
+  const prepared = photoSettled && image && image.content === shared && image.layout === cardLayout && image.photo === cardPhoto
+    ? image.result
+    : null;
   const [brand, ...tagline] = shared?.shopName.split(' ') ?? [];
 
   useEffect(() => {
-    if (!shareable || !shared || !card.current || !cardLayout) return;
+    if (!shareable || !shared || !card.current || !cardLayout || !photoSettled) return;
     let disposed = false;
     let capture: PreparedQuoteImage | null = null;
     void prepareQuoteImage(card.current).then((result) => {
       if ('share' in result) capture = result;
       if (disposed) capture?.release();
-      else setImage({ content: shared, layout: cardLayout, result });
+      else setImage({ content: shared, layout: cardLayout, photo: cardPhoto, result });
     });
     return () => {
       disposed = true;
       capture?.release();
     };
-  }, [shareable, shared, cardLayout]);
+  }, [shareable, shared, cardLayout, cardPhoto, photoSettled]);
 
   const back = () => {
     if (!writing.current) onBack();
@@ -162,6 +170,17 @@ export function QuoteShareScreen({ api, quote, description, backLabel, onBack, o
               <Text style={styles.tagline}>{tagline.join(' ')}</Text>
             </View>
             <Text style={styles.title}>{shared.title}</Text>
+            {cardPhoto && (
+              <Image
+                key={cardPhoto}
+                source={{ uri: cardPhoto }}
+                accessibilityLabel="Foto del ramo del catálogo"
+                resizeMode="cover"
+                style={styles.photo}
+                onLoad={() => setPhotoLoad({ uri: cardPhoto, failed: false })}
+                onError={() => setPhotoLoad({ uri: cardPhoto, failed: true })}
+              />
+            )}
             {shared.description ? <Text style={styles.description}>{shared.description}</Text> : null}
             <View style={styles.total}>
               <View style={styles.amountLabel}>
@@ -207,6 +226,7 @@ const styles = StyleSheet.create({
   wordmark: { ...type.heading, letterSpacing: 3, textAlign: 'center' },
   tagline: { ...type.small, fontFamily: fontAssets.serifItalic, color: color.blue, textAlign: 'center' },
   title: { ...type.title, textAlign: 'center' },
+  photo: { width: '100%', height: 160, borderRadius: radius.md },
   description: { ...type.body, textAlign: 'center' },
   total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },

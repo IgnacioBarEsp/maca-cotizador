@@ -14,7 +14,9 @@ Estado al 27 de noviembre de 2026. Verificación local del cambio [#112](https:/
 | APK de prueba local | PASS en Android emulado | ADB reportó 16 384 bytes por página. Se probó arranque, edición sin conexión, persistencia, ficha, tarjeta y hoja de compartir de Android. El APK interno de EAS conserva su gate independiente. |
 | Hápticos y condiciones físicas del Galaxy S21 | Pendiente | Verificación en hardware para respuesta táctil y comportamiento específico de Samsung |
 
-La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo y una tarjeta de envío separada de los controles internos. La tarjeta no incorpora la foto de la referencia visual. Incluye el anticipo y la fecha exacta de vigencia, conforme al alcance compartido.
+La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo y una tarjeta de envío separada de los controles internos. Para B-4, «Lista para enviar» y su PNG incluyen la foto del modelo del catálogo cuando está disponible. La tarjeta también incluye el anticipo y la fecha exacta de vigencia. La exportación conserva el valor de `shareImage` y excluye la imagen de referencia del cliente.
+
+- PASS en Edge sin ventana bajo la política de contenido de QA. La tarjeta mostró la foto ficticia cargada desde el catálogo y el PNG de 370 × 444 incluyó 53 609 píxeles del color centinela. El destino de compartir se simuló. TypeScript, 137 tests de la app y OpenSpec en modo estricto pasaron.
 
 ## Revisión adversarial local
 

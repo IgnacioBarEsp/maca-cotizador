@@ -49,6 +49,7 @@ export function QuoteFlow({ api, initial, backLabel, onBack }: {
       api={api}
       quote={current}
       description={model?.description}
+      photoKey={model?.photoKey}
       backLabel={current.status === 'borrador' ? 'Editar cotización' : backLabel}
       onBack={edit}
       onUpdated={(quote) => setScreen({ kind: 'preview', quote })}
