@@ -4,14 +4,14 @@ Estado al 27 de noviembre de 2026. Verificación local del cambio [#112](https:/
 
 | Verificación | Resultado | Evidencia |
 |---|---|---|
-| Dominio compartido | PASS | 71 pruebas y TypeScript |
-| Worker | PASS | 97 pruebas de workerd, 12 semillas de convergencia y presupuesto D1 comprobado |
-| App | PASS | 134 pruebas y TypeScript después de los ajustes de autoguardado, vista previa y vigencia |
+| Dominio compartido | PASS | 72 pruebas y TypeScript |
+| Worker | PASS | 98 pruebas de workerd, 12 semillas de convergencia y presupuesto D1 comprobado |
+| App | PASS | 137 pruebas y TypeScript después de los ajustes de autoguardado, vista previa y vigencia |
 | Edge en perfil aislado | PASS | 16 escenarios y 0 errores de consola. Precio en dos toques, descuento con motivo, cliente obligatorio, teléfono repetido, aviso de precio, búsqueda, vencimiento derivado y reenvío congelado |
 | Tarjeta compartida en Edge | PASS | PNG real de 370 × 272. La prueba simuló el destino y el portapapeles. Los centinelas de costos, receta, nota y teléfono no aparecen |
 | Datos privados CA-COT-03 | PASS | Casos 1 a 5 coinciden en costo y referencias. El diagnóstico coincide con el costo correcto y confirma el desvío descrito en [E-013](E-013-calculation-validation-cases.md) |
 | Catálogo ficticio | Parcial | [Lista y recetas](catalogo-demo-cotizador.md). La importación y los ocho precios se comprobaron localmente. Quedan por cargar desde la interfaz y completar dos fotos |
-| APK, Android emulado y entorno desplegado | Pendiente | Android 15, API 35, arranca en x86_64 y ADB reporta 16 384 bytes por página. Gradle prepara el APK release local. El entorno desplegado tiene un gate separado. |
+| APK de prueba local | PASS en Android emulado | ADB reportó 16 384 bytes por página. Se probó arranque, edición sin conexión, persistencia, ficha, tarjeta y hoja de compartir de Android. El APK interno de EAS conserva su gate independiente. |
 | Hápticos y condiciones físicas del Galaxy S21 | Pendiente | Verificación en hardware para respuesta táctil y comportamiento específico de Samsung |
 
 La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo y una tarjeta de envío separada de los controles internos. La tarjeta no incorpora la foto de la referencia visual. Incluye el anticipo y la fecha exacta de vigencia, conforme al alcance compartido.
@@ -28,3 +28,17 @@ La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo 
 | El Worker podía aceptar fechas incoherentes o atribuir un alta a otra cuenta | Comprueba fechas de transición, congela el cliente al enviar y valida la autoría con la cuenta autenticada |
 
 En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al interrumpir el toque. Con movimiento reducido y en los controles de cantidad se observó respuesta inmediata sin escala. La revisión estática de movimiento se contrastó en Edge. La interacción física queda pendiente.
+
+## Android emulado y archivo de EAS
+
+- Android 15 API 35, imagen Google APIs de 16 KB, x86_64. El APK release local del código nativo de `1c6a7d5` se compiló con Gradle 9.3.1 desde una ruta corta de Windows después de que Ninja falló en la ruta larga. SHA-256 `cb85665b850f374e9e475498f2698b9412bd34be18ee5a3a77b4eb431878ee01`. El verificador reportó 20 bibliotecas compatibles, incluida SQLite. La instalación y el arranque pasaron. La suite de contrato de almacenamiento pasó 10 de 10 en SQLCipher, ejecutada desde «Ayuda técnica» del APK.
+- Con un ramo ficticio: precio disponible en dos toques, historial vacío si solo se consulta y borrador persistente al ajustar cantidad sin red, forzar el cierre y abrir de nuevo. Al preparar el envío, el precio bajo exigió motivo. Guardar la ficha abrió la tarjeta. Compartir como imagen abrió el selector real de Android. Se cerró el selector y se registró la aceptación. No hubo destinatario real.
+- EAS CLI 24.8.0, `build:inspect --platform android --profile preview --stage archive`. El verificador aceptó 111 archivos de `product/app` y `product/shared`. La configuración raíz omitía inicialmente el producto. Se corrigió en `53dbdf3`.
+- En Edge se verificó que el campo de precio conserva un único indicador de foco visible color tinta de 2 px. El recorrido adversarial de 16 escenarios pasó en la misma exportación, con 0 errores de consola.
+
+## Entorno ficticio desplegado
+
+- Web de QA en el subdominio de Workers de la cuenta de prueba de Ignacio (la URL está en la carpeta privada, no en el repositorio), versión Worker (id en la carpeta privada). D1 y KV de QA independientes. Las tres migraciones D1 pasaron.
+- La página, `manifest.json` y `sw.js` devolvieron HTTP 200. `/api/v1/pull` sin credencial devolvió HTTP 401.
+- Firebase se verificó en Spark, USD 0 al mes. Se crearon dos usuarias ficticias. Ambas obtuvieron `403 not_allowed` antes de agregar sus UIDs a D1. Las contraseñas de prueba quedan fuera del repositorio.
+- Quedan por registrar la verificación autenticada contra el despliegue, el ensayo de rollback de Worker y los resultados de hardware.
