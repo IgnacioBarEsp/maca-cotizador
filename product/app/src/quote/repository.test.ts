@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isExpired } from '../../../shared/src/domain/quote';
+import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
@@ -9,7 +9,7 @@ import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
   anotherVersion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, transitionQuote,
+  repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote,
   type ClientInput,
 } from './repository';
 
@@ -188,6 +188,20 @@ describe('cotizaciones y clientes de la app', () => {
     save.change(editDraft(discounted, { finalReason: 'Ramo sencillo' }));
     await expect(save.flush()).resolves.toMatchObject({ status: 'borrador', finalPriceCents: 17000, finalReason: 'Ramo sencillo' });
     await expect(transitionQuote(deps, saved.id, 'enviada')).resolves.toMatchObject({ status: 'enviada' });
+  });
+
+  it('CA-COT-08: la temporada solo cambia las flores que la tienen y no borra el aviso de precios', async () => {
+    const { draft } = await fixture();
+    const rosa = { id: 'm-rosa-t', name: 'Rosa ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo', packagePriceCents: 20000, unitsPerPackage: 10, seasonPriceCents: 26000, applyFactor: true, active: true };
+    const papel = { id: 'm-papel-t', name: 'Papel ficticio', kind: 'insumo', synonyms: [], recipeUnit: 'pliego', packagePriceCents: 1000, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true, active: true };
+    const quoted = editDraft(draft, { lines: [lineFromMaterial(rosa, 'unidad', '12', false), lineFromMaterial(papel, 'unidad', '2', false)] });
+    // The paper went up after it was quoted: the draft shows the price notice for that line.
+    const today = [rosa, { ...papel, packagePriceCents: 1500 }];
+    expect(draftStaleLines(quoted, today)).toEqual([1]);
+    const seasonal = toggleSeasonPrices(quoted, today, true);
+    expect(seasonal.lines[0]).toMatchObject({ packagePriceCents: 26000, seasonApplied: true });
+    expect(seasonal.lines[1]).toMatchObject({ packagePriceCents: 1000 });
+    expect(draftStaleLines(seasonal, today)).toEqual([1]);
   });
 
   it('CA-COT-06: avisa en borrador y conserva el precio final. Después de enviar congela la cotización', async () => {

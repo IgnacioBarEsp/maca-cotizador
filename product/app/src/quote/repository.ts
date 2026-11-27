@@ -2,7 +2,7 @@ import { normalizeName, trimDecimal, type Material, type Variant } from '../../.
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
-  DEFAULT_QUOTE_VALID_DAYS, factorsOf, linesFromModel,
+  DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
   refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
@@ -234,6 +234,21 @@ export function draftStaleLines(quote: Pick<QuoteRecord, 'status' | 'lines' | 'u
 
 export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices): QuoteDraft {
   const lines = refreshLines(draft.lines, new Map(materials.map((material) => [material.id, material])), useSeasonPrices);
+  return editDraft(draft, { lines, useSeasonPrices });
+}
+
+/**
+ * «Usar precios de temporada»: only the lines whose flower has a season price switch price; every other line keeps the
+ * price it was quoted with, so a pending price notice stays until the florist chooses «Usar los precios de hoy».
+ */
+export function toggleSeasonPrices(draft: QuoteDraft, materials: Material[], useSeasonPrices: boolean): QuoteDraft {
+  const byId = new Map(materials.map((material) => [material.id, material]));
+  const lines = draft.lines.map((line) => {
+    if (line.type !== 'material') return line;
+    const material = byId.get(line.materialId);
+    if (!material || !material.active || typeof material.seasonPriceCents !== 'number') return line;
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null);
+  });
   return editDraft(draft, { lines, useSeasonPrices });
 }
 

@@ -5,7 +5,7 @@ import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers
 import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import {
-  createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel,
+  createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -76,6 +76,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [pickingClient, setPickingClient] = useState(false);
+  // True when the client was asked for by «Lista para enviar»: choosing one continues to the preview.
+  const continueAfterClient = useRef(false);
   const [pickingMaterial, setPickingMaterial] = useState<number | 'new' | null>(null);
   const [copyName, setCopyName] = useState<string | null>(null);
   const [copyDone, setCopyDone] = useState(false);
@@ -135,9 +137,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     setShowChecks(true);
     if (invalidQty || invalidPrice || invalidReason || busyRef.current) return;
     if (!client) {
+      continueAfterClient.current = true;
       setPickingClient(true);
       return;
     }
+    await openPreview();
+  };
+
+  const openPreview = async () => {
+    if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -174,9 +182,13 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     setPickingMaterial(null);
   };
 
-  if (pickingClient) return <ClientPicker api={api} onBack={() => setPickingClient(false)} onPick={(clientId) => {
+  if (pickingClient) return <ClientPicker api={api} onBack={() => { continueAfterClient.current = false; setPickingClient(false); }} onPick={(clientId) => {
     update(editDraft(draftRef.current, { clientId }));
     setPickingClient(false);
+    if (continueAfterClient.current) {
+      continueAfterClient.current = false;
+      void openPreview();
+    }
   }} />;
   if (pickingMaterial !== null) {
     const old = typeof pickingMaterial === 'number' ? draft.lines[pickingMaterial] : undefined;
@@ -220,7 +232,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
               setProblem('Revisa las cantidades antes de cambiar de tamaño.');
             }
           }} />}
-        <Toggle label="Usar precios de temporada" value={draft.useSeasonPrices} onChange={(value) => update(repriceDraft(draftRef.current, materials, value))} />
+        <Toggle label="Usar precios de temporada" value={draft.useSeasonPrices} onChange={(value) => update(toggleSeasonPrices(draftRef.current, materials, value))} />
         <Card>
           {draft.lines.map((line, index) => line.type === 'material' ? (
             <View key={`${line.materialId}-${index}`} style={styles.line}>
