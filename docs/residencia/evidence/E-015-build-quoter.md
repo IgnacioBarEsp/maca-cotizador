@@ -38,9 +38,10 @@ En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al inte
 
 ## Entorno ficticio desplegado
 
-- Web de QA en el subdominio de Workers de la cuenta de prueba de Ignacio (la URL está en la carpeta privada, no en el repositorio), versión Worker (id en la carpeta privada). D1 y KV de QA independientes. Las tres migraciones D1 pasaron.
+- Web y Worker de QA con D1 y KV independientes. El acceso y las referencias de la versión desplegada se conservan en la carpeta privada. Las tres migraciones D1 pasaron.
 - La página, `manifest.json` y `sw.js` devolvieron HTTP 200. `/api/v1/pull` sin credencial devolvió HTTP 401.
 - Firebase se verificó en Spark, USD 0 al mes. Se crearon dos usuarias ficticias. Ambas obtuvieron `403 not_allowed` antes de agregar sus UIDs a D1. Las contraseñas de prueba quedan fuera del repositorio.
 - PASS en la API desplegada. Dos cuentas y dos instalaciones preservaron autoría y revisión. Del alta al pull inmediato se observaron 503 ms. Al editar en sentido inverso con pull programado a 12 s se observaron 12.250 s. D1 empleó 8 sentencias para alta, 10 para edición y 4 para cada pull. El Worker rechazó costo incoherente, cambio de origen y teléfono fuera de E.164 sin cambiar la revisión.
-- PASS en rollback. Se desplegó temporalmente la versión (id en la carpeta privada) y se restauró (id en la carpeta privada) al 100 %. Los probes de página, manifiesto y consulta sin sesión volvieron a dar 200, 200 y 401.
+- PASS en la API desplegada el 27 de noviembre de 2026. La cuenta B recibió el borrador creado por A en 12.230 s desde la confirmación del alta, con pull programado a los 12 s, autoría de A y revisión 1. A lo marcó como enviado y B recibió la revisión 2. El Worker rechazó el cambio de precio de B con `frozen_quote:finalPriceCents`. Otro pull confirmó el estado enviado, el precio original y la revisión 2.
+- PASS en rollback. Se desplegó temporalmente una segunda versión y se restauró la versión anterior al 100 %. Los probes de página, manifiesto y consulta sin sesión volvieron a dar 200, 200 y 401.
 - Quedan la medición de CPU desplegada, el negativo con un token auténtico de un proyecto Firebase distinto y las pruebas en hardware. Los tiempos anteriores corresponden a clientes de prueba de la API.
