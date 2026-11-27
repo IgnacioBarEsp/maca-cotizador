@@ -5,7 +5,7 @@ import {
   AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
-import Animated, { cubicBezier, Easing, FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
+import Animated, { cubicBezier, Easing, FadeOut, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
 import type { SaveStatus } from './saveStatus';
@@ -214,17 +214,26 @@ const NOTICE_TONES = {
   error: { backgroundColor: color.softDanger, text: color.danger },
 } as const;
 
-const noticeEnter = new Keyframe({
-  0: { opacity: 0, transform: [{ translateY: motion.noticeRise }] },
-  100: { opacity: 1, transform: [{ translateY: 0 }], easing: Easing.bezier(...motion.enter) },
-}).duration(motion.noticeEnter).reduceMotion(ReduceMotion.Never);
-const noticeFadeIn = FadeIn.duration(motion.noticeReducedEnter).easing(Easing.bezier(...motion.enter)).reduceMotion(ReduceMotion.Never);
 const noticeFadeOut = FadeOut.duration(motion.noticeExit).easing(Easing.bezier(...motion.exit)).reduceMotion(ReduceMotion.Never);
+
+// The entrance is a Reanimated 4 CSS animation, so the notice stays in the layout flow. On the web, layout animations
+// (`entering`/`exiting`) leave the view with `position: absolute`, and a second notice was drawn over the first one.
+// The exit keeps the layout animation only on the phone, where it does not take the view out of the flow.
+const noticeRiseIn = {
+  animationName: { from: { opacity: 0, transform: [{ translateY: motion.noticeRise }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
+  animationDuration: motion.noticeEnter,
+  animationTimingFunction: cubicBezier(...motion.enter),
+} as const;
+const noticeOpacityIn = {
+  animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
+  animationDuration: motion.noticeReducedEnter,
+  animationTimingFunction: cubicBezier(...motion.enter),
+} as const;
 
 function NoticeMotion({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   return (
-    <Animated.View collapsable={false} entering={reduced ? noticeFadeIn : noticeEnter} exiting={noticeFadeOut}>
+    <Animated.View collapsable={false} style={reduced ? noticeOpacityIn : noticeRiseIn} exiting={Platform.OS === 'web' ? undefined : noticeFadeOut}>
       {children}
     </Animated.View>
   );
