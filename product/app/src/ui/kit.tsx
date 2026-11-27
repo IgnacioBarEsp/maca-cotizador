@@ -343,7 +343,10 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
   return (
     <View style={styles.field}>
       <Text style={type.label}>{label}</Text>
-      <View style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}>
+      <View
+        {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
+        style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}
+      >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
           // The error goes in the spoken name, so TalkBack and web screen readers read it with the field (review m8).

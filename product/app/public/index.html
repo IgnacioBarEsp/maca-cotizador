@@ -28,6 +28,13 @@
       body {
         overflow: hidden;
       }
+      [data-maca-field]:focus-within {
+        outline: 2px solid #2E4A63;
+        outline-offset: 1px;
+      }
+      [data-maca-field] :is(input, textarea):focus {
+        outline: none;
+      }
       button,
       [role="button"],
       [role="tab"],
