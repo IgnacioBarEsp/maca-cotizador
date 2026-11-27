@@ -19,5 +19,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-011 — modelo de datos, criterios de aceptación y plan de cierre](E-011-data-model-and-closing-plan.md) — #32 y #36: diccionario de datos, 60 criterios por módulo, plan de cierre D-043 y revisión adversarial.
 - [E-012 — base del producto y catálogo](E-012-product-base-and-catalog.md) — #40 a #43: código compartido, Worker y app Expo con el catálogo y su importación; pruebas, auditoría de dependencias, prueba en el navegador, modelo de amenazas y ensayo de respaldo.
 - [E-013 — casos de validación del cálculo](E-013-calculation-validation-cases.md) — #24: el motor reproduce al centavo el costo y las referencias de cinco casos de MACA y corrige el caso de diagnóstico; los datos quedan en la carpeta privada.
+- [E-014 — experiencia MACA](E-014-maca-experience.md) — #110 y #42: sistema de diseño de la dirección B, lenguaje de florería con prueba automática, catálogo con fotos y receta con − y +, con capturas junto a la referencia.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

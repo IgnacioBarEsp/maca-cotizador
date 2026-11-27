@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "flow": "establish-maca-experience",
+  "date": "2026-11-26",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Borrar de KV las fotos reemplazadas o abandonadas del catálogo",
+      "artifact": "product/server/src/images.ts",
+      "source": "Revisión adversarial de #110 y diseño del change (riesgos)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Cada foto reemplazada o de un ramo borrado queda en Workers KV sin uso. Con 400 KB por foto, el plan gratuito de 1 GB alcanza para unas 2,500 fotos, muy por encima de un catálogo de decenas de ramos, pero el espacio crece sin límite si se cambian fotos con frecuencia.",
+      "remediation": "Antes de que el catálogo crezca, agregar una limpieza de llaves huérfanas: comparar las llaves en KV con los photoKey vigentes y borrar las que no estén referenciadas después de un periodo de gracia.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Seguridad de las fotos y Pendiente, sin bloquear) y openspec/changes/establish-maca-experience/design.md (Risks / Trade-offs)",
+          "date": "2026-11-26"
+        }
+      ],
+      "verification": {
+        "method": "Lectura del código de putImage y de la cola de fotos; ninguna ruta borra llaves de KV.",
+        "result": "Confirmado: no existe borrado de fotos. No bloquea porque el volumen esperado está muy por debajo del límite gratuito.",
+        "date": "2026-11-26"
+      }
+    },
+    {
+      "title": "Avisar a la florista cuando el servidor rechaza una foto",
+      "artifact": "product/app/src/catalog/images.ts",
+      "source": "Revisión adversarial de #110",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Si el servidor rechaza una foto (por ejemplo, un formato raro), la foto se queda solo en ese teléfono y el otro ve las flores ilustradas sin saber por qué.",
+      "remediation": "En el cotizador, mostrar un aviso en la barra o en el ramo cuando uploadQueued devuelve rejected mayor que cero, con la opción de tomar la foto otra vez.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Pendiente, sin bloquear)",
+          "date": "2026-11-26"
+        }
+      ],
+      "verification": {
+        "method": "Lectura de uploadQueued y useSession: el conteo rejected se calcula pero no se muestra.",
+        "result": "Confirmado. La app solo genera JPEG o WebP de 400 KB o menos, así que el rechazo es improbable.",
+        "date": "2026-11-26"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Rediseño completo con el sistema de diseño B y fotos del catálogo. TalkBack, la prueba de pasillo y el toque de la pastilla en el S21, y el formato JPEG en Safari de iPhone, son condiciones con dueño y momento (APK del cotizador), no deuda. El paso de Animated a Reanimated está planeado en el change del cotizador (D-047). La confirmación al cambiar de pestaña con un ramo sin guardar queda en el cotizador, que reorganiza la navegación."
+}

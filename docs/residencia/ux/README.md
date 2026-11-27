@@ -2,7 +2,7 @@
 
 Estos entregables resumen **quién usa el sistema, a quién afecta y qué necesita cada uno**, a partir de evidencia observada. Cada documento respalda decisiones de diseño concretas. No se crean documentos para llenar una lista.
 
-Actualizado: **29 de septiembre de 2026**, dentro del change `reconcile-maca-process-evidence` (issue [#90](https://github.com/IgnacioBarEsp/maca-cotizador/issues/90)). Cubre el issue #30.
+Actualizado: **26 de noviembre de 2026**: se agrega el plan de experiencia (change `establish-maca-experience`, #110). Los entregables 01 a 04 son del 29 de septiembre (#90) y cubren el issue #30.
 
 ## Entregables
 
@@ -12,6 +12,7 @@ Actualizado: **29 de septiembre de 2026**, dentro del change `reconcile-maca-pro
 | [02 Mapas de empatía](02-mapas-de-empatia.md) | Mapa general y uno por arquetipo: dice, piensa, hace, siente | D-013, D-015, D-016, D-018 |
 | [03 Journeys](03-journeys.md) | Recorridos AS-IS con emociones y oportunidades | D-012, D-015, D-016, D-017 |
 | [04 Historias de usuario](04-historias-de-usuario.md) | Historias con criterios de aceptación enlazados a requisitos y decisiones | Requisitos de [02](../02-requirements.md) |
+| [05 Plan de experiencia](05-plan-de-experiencia-maca.md) | Visión, problemáticas, filosofía y glosario de florería, sistema de diseño de la dirección B, movimiento, anti «AI slop», flujos y definición de terminado de experiencia | D-045, D-046 |
 
 ## Método
 
