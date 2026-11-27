@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import type { Material, Model } from '../src/domain/catalog';
+import { changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../src/domain/dictionary';
+import type { Factor } from '../src/domain/pricing';
+import {
+  addDays,
+  inconsistentNumbers,
+  isExpired,
+  lineFromMaterial,
+  linesFromModel,
+  localDate,
+  pricePosition,
+  quoteNumbers,
+  reasonRequired,
+  refreshLines,
+  staleLines,
+  storedNumbers,
+  transitionAllowed,
+  validUntilFor,
+  type QuoteSnapshotLine,
+} from '../src/domain/quote';
+import type { Fields } from '../src/protocol/types';
+
+// Fictitious catalog: no MACA price, recipe or client appears here.
+const factors: Factor[] = [
+  { id: 'f100', label: 'al 100 %', multiplier: '2.6', isBase: true },
+  { id: 'f80', label: 'al 80 %', multiplier: '1.8', isBase: false },
+  { id: 'f75', label: 'al 75 %', multiplier: '1.75', isBase: false },
+];
+
+const rosa: Material = { id: 'm-rosa', name: 'Rosa ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo', packagePriceCents: 25000, unitsPerPackage: 10, seasonPriceCents: 40000, applyFactor: true, active: true };
+const papel: Material = { id: 'm-papel', name: 'Papel ficticio', kind: 'insumo', synonyms: [], recipeUnit: 'pliego', packagePriceCents: 1000, unitsPerPackage: 1, applyFactor: true, active: true };
+const tarjeta: Material = { id: 'm-tarjeta', name: 'Tarjeta ficticia', kind: 'adicional', synonyms: [], recipeUnit: 'pieza', packagePriceCents: 5000, unitsPerPackage: 1, applyFactor: false, active: true };
+const catalog = new Map([rosa, papel, tarjeta].map((material) => [material.id, material]));
+
+const ramo: Model = {
+  id: 'r-primavera',
+  name: 'Ramo ficticio',
+  recipe: [{ materialId: 'm-rosa', measure: 'unidad', qty: '4', alternatives: [], note: 'rojas' }],
+  variants: [{ id: 'grande', label: 'Grande', multiplier: '2' }],
+  active: true,
+};
+
+const author = { createdBy: 'uid-ficticio', createdAt: '2026-11-27T18:00:00Z' };
+
+/** A valid quote record built from its own lines, as the app writes it. */
+function quoteRecord(lines: QuoteSnapshotLine[], patch: Fields = {}, finalPriceCents: number | null = null): Fields {
+  const numbers = storedNumbers(lines, factors, finalPriceCents);
+  return {
+    ...author,
+    entry: 'modelo',
+    modelId: 'r-primavera',
+    title: 'Ramo ficticio',
+    lines: JSON.stringify(lines),
+    useSeasonPrices: false,
+    costCents: numbers.costCents,
+    references: JSON.stringify(numbers.references),
+    ...(finalPriceCents === null ? {} : { finalPriceCents, effectiveFactor: numbers.effectiveFactor }),
+    status: 'borrador',
+    shareImage: false,
+    ...patch,
+  };
+}
+
+const hundredPesos: QuoteSnapshotLine[] = [lineFromMaterial({ ...papel, packagePriceCents: 10000 }, 'unidad', '1', false)];
+
+describe('cotización desde un ramo (build-quoter)', () => {
+  it('copia nombre, tipo, unidad y nota de cada línea y nunca cambia el ramo', () => {
+    const before = JSON.stringify(ramo);
+    const lines = linesFromModel(ramo, catalog, null, false);
+    expect(lines[0]).toMatchObject({ materialId: 'm-rosa', name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', qty: '4', note: 'rojas', seasonApplied: false });
+    expect(JSON.stringify(ramo)).toBe(before);
+  });
+
+  it('un tamaño multiplica las cantidades (×2)', () => {
+    expect(linesFromModel(ramo, catalog, 'grande', false)[0]?.qty).toBe('8');
+  });
+
+  it('CA-COT-01: referencias 260.00, 180.00 y 175.00, y ×2.1000 con 210.00', () => {
+    const { totals, check } = quoteNumbers(hundredPesos, factors, 21000);
+    expect(totals.costCents).toBe(10000);
+    expect(totals.references.map((reference) => reference.priceCents)).toEqual([26000, 18000, 17500]);
+    expect(check?.effectiveFactor).toBe('2.1000');
+    expect(check?.effectiveFactorShown).toBe('2.10');
+    expect(check?.reasonRequired).toBe(false);
+  });
+
+  it('CA-COT-02: un descuento debajo de la referencia más baja pide motivo', () => {
+    expect(reasonRequired(hundredPesos, storedNumbers(hundredPesos, factors, null).references, 17000)).toBe(true);
+    expect(reasonRequired(hundredPesos, storedNumbers(hundredPesos, factors, null).references, 17500)).toBe(false);
+  });
+
+  it('CA-COT-02: solo líneas a su propio precio no tienen factor; debajo de su costo pide motivo', () => {
+    const plain = [lineFromMaterial(tarjeta, 'unidad', '1', false)];
+    const references = storedNumbers(plain, factors, null).references;
+    const { check } = quoteNumbers(plain, factors, 5000);
+    expect(check?.effectiveFactor).toBeNull();
+    expect(reasonRequired(plain, references, 4000)).toBe(true);
+    expect(reasonRequired(plain, references, 5000)).toBe(false);
+  });
+
+  it('CA-COT-08: con precios de temporada, solo las flores que lo tienen cambian', () => {
+    const lines = linesFromModel({ ...ramo, recipe: [...ramo.recipe, { materialId: 'm-papel', measure: 'unidad', qty: '2', alternatives: [] }] }, catalog, null, true);
+    expect(lines[0]).toMatchObject({ packagePriceCents: 40000, seasonApplied: true });
+    expect(lines[1]).toMatchObject({ packagePriceCents: 1000, seasonApplied: false });
+  });
+
+  it('CA-COT-06: un borrador detecta precios viejos y «Usar los precios de hoy» no toca el precio final', () => {
+    const lines = linesFromModel(ramo, catalog, null, false);
+    const cheaper = new Map(catalog);
+    cheaper.set('m-rosa', { ...rosa, packagePriceCents: 30000 });
+    expect(staleLines(lines, cheaper)).toEqual([0]);
+    const refreshed = refreshLines(lines, cheaper, false);
+    expect(refreshed[0]).toMatchObject({ packagePriceCents: 30000, qty: '4', note: 'rojas' });
+    expect(staleLines(refreshed, cheaper)).toEqual([]);
+    const inactive = new Map(catalog);
+    inactive.set('m-rosa', { ...rosa, active: false });
+    expect(staleLines(lines, inactive)).toEqual([0]);
+  });
+
+  it('dice dónde queda el precio final entre las referencias', () => {
+    const references = storedNumbers(hundredPesos, factors, null).references;
+    expect(pricePosition(21000, references)).toEqual({ kind: 'between', lower: 'al 80 %', upper: 'al 100 %' });
+    expect(pricePosition(26000, references)).toEqual({ kind: 'equal', label: 'al 100 %' });
+    expect(pricePosition(30000, references)).toEqual({ kind: 'above', label: 'al 100 %' });
+    expect(pricePosition(10000, references)).toEqual({ kind: 'below', label: 'al 75 %' });
+  });
+});
+
+describe('estados y vigencia', () => {
+  it('acepta las transiciones del modelo de datos y rechaza las demás', () => {
+    expect(transitionAllowed('borrador', 'enviada', 'modelo')).toBe(true);
+    expect(transitionAllowed('enviada', 'aceptada', 'modelo')).toBe(true);
+    expect(transitionAllowed('enviada', 'rechazada', 'modelo')).toBe(true);
+    expect(transitionAllowed('borrador', 'cancelada', 'modelo')).toBe(true);
+    expect(transitionAllowed('borrador', 'aceptada', 'modelo')).toBe(false);
+    expect(transitionAllowed('borrador', 'aceptada', 'mostrador')).toBe(true);
+    expect(transitionAllowed('aceptada', 'borrador', 'modelo')).toBe(false);
+    expect(transitionAllowed('rechazada', 'enviada', 'modelo')).toBe(false);
+    expect(transitionAllowed('cancelada', 'enviada', 'modelo')).toBe(false);
+  });
+
+  it('la fecha local es la de la Ciudad de México, también cerca de la medianoche', () => {
+    expect(localDate(new Date('2026-11-28T05:30:00Z'))).toBe('2026-11-27');
+    expect(localDate(new Date('2026-11-28T06:30:00Z'))).toBe('2026-11-28');
+    expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+    expect(validUntilFor(new Date('2026-11-28T05:30:00Z'), 3)).toBe('2026-11-30');
+  });
+
+  it('«Vencida» se deriva solo para enviadas con vigencia pasada', () => {
+    const now = new Date('2026-12-04T18:00:00Z');
+    expect(isExpired({ status: 'enviada', validUntil: '2026-12-03' }, now)).toBe(true);
+    expect(isExpired({ status: 'enviada', validUntil: '2026-12-04' }, now)).toBe(false);
+    expect(isExpired({ status: 'aceptada', validUntil: '2026-12-01' }, now)).toBe(false);
+    expect(isExpired({ status: 'borrador' }, now)).toBe(false);
+  });
+});
+
+describe('diccionario de cotizaciones y clientes', () => {
+  it('acepta una cotización cuyos números salen de sus líneas', () => {
+    expect(validateRecord('quote', quoteRecord(hundredPesos))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, {}, 21000))).toBeNull();
+  });
+
+  it('rechaza costos, referencias o factor que no coinciden con las líneas', () => {
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { costCents: 9000 }))).toBe('bad_fields:costCents:calculo');
+    const references = storedNumbers(hundredPesos, factors, null).references.map((reference, index) => (index === 1 ? { ...reference, priceCents: 1 } : reference));
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { references: JSON.stringify(references) }))).toBe('bad_fields:references:calculo');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { effectiveFactor: '9.9999' }, 21000))).toBe('bad_fields:effectiveFactor:calculo');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { effectiveFactor: '2.1000' }))).toBe('bad_fields:effectiveFactor:calculo');
+  });
+
+  it('una enviada necesita precio final, cliente y fecha de envío', () => {
+    const sent = { status: 'enviada', sentAt: '2026-11-27T19:00:00Z', clientId: 'c-1', validUntil: '2026-11-30' };
+    expect(validateRecord('quote', quoteRecord(hundredPesos, sent, 21000))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, sent))).toBe('bad_fields:finalPriceCents:obligatorio');
+    const { clientId: _client, ...withoutClient } = sent;
+    expect(validateRecord('quote', quoteRecord(hundredPesos, withoutClient, 21000))).toBe('bad_fields:clientId:obligatorio');
+    const { sentAt: _sent, ...withoutSentAt } = sent;
+    expect(validateRecord('quote', quoteRecord(hundredPesos, withoutSentAt, 21000))).toBe('bad_fields:sentAt:obligatorio');
+  });
+
+  it('un descuento sin motivo se rechaza; con motivo pasa', () => {
+    expect(validateRecord('quote', quoteRecord(hundredPesos, {}, 17000))).toBe('bad_fields:finalReason:obligatorio');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { finalReason: 'Cliente recurrente' }, 17000))).toBeNull();
+  });
+
+  it('valida las líneas: tipo, unidad de la receta y cantidad positiva', () => {
+    const bad = [{ ...hundredPesos[0], recipeUnit: 'kilo' }] as QuoteSnapshotLine[];
+    expect(validateRecord('quote', { ...quoteRecord(hundredPesos), lines: JSON.stringify(bad) })).toBe('bad_fields:lines:elemento');
+    const zero = [{ ...hundredPesos[0], qty: '0' }] as QuoteSnapshotLine[];
+    expect(validateRecord('quote', { ...quoteRecord(hundredPesos), lines: JSON.stringify(zero) })).toBe('bad_fields:lines:elemento');
+    const adjustment: QuoteSnapshotLine[] = [...hundredPesos, { type: 'ajuste', label: 'Mano de obra', amountCents: 5000, applyFactor: false }];
+    expect(validateRecord('quote', quoteRecord(adjustment))).toBeNull();
+  });
+
+  it('entry no cambia y anonymizedAt solo lo escribe el servidor', () => {
+    expect(changedImmutableField('quote', quoteRecord(hundredPesos), { entry: 'cero' })).toBe('entry');
+    expect(serverOnlyField('quote', { anonymizedAt: '2026-11-27T19:00:00Z' })).toBe('anonymizedAt');
+    expect(serverOnlyField('client', { mergedInto: 'c-2' })).toBe('mergedInto');
+    expect(serverOnlyField('client', { name: 'Cliente ficticia' })).toBeNull();
+  });
+
+  it('un cliente necesita nombre y canal, y el teléfono ya en E.164', () => {
+    const client = { ...author, name: 'Cliente ficticia', channel: 'whatsapp' };
+    expect(validateRecord('client', client)).toBeNull();
+    expect(validateRecord('client', { ...client, phone: '+525512345678' })).toBeNull();
+    expect(validateRecord('client', { ...client, phone: '55 1234 5678' })).toBe('bad_fields:phone:telefono');
+    expect(validateRecord('client', { ...client, channel: 'correo' })).toBe('bad_fields:channel:enumeración');
+    const { name: _name, ...withoutName } = client;
+    expect(validateRecord('client', withoutName)).toBe('bad_fields:name:obligatorio');
+  });
+
+  it('una cotización se crea, edita y borra; un cliente también se fusiona', () => {
+    expect(kindAllowed('quote', 'update')).toBe(true);
+    expect(kindAllowed('quote', 'accept_merge')).toBe(false);
+    expect(kindAllowed('client', 'accept_merge')).toBe(true);
+  });
+
+  it('inconsistentNumbers detecta un factor sin precio final', () => {
+    const numbers = storedNumbers(hundredPesos, factors, null);
+    expect(inconsistentNumbers({ lines: hundredPesos, references: numbers.references, costCents: numbers.costCents, finalPriceCents: null, effectiveFactor: '2.1000' })).toBe('effectiveFactor');
+  });
+});
