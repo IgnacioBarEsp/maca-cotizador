@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
+import { isExpired } from '../../../shared/src/domain/quote';
 import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { Bouquet } from './art';
@@ -16,9 +17,11 @@ export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: 
   const [soon, setSoon] = useState(false);
   const hasRamos = (api.catalog?.models.filter((model) => model.active).length ?? 0) > 0;
   const quotes = api.quoteData?.quotes ?? [];
-  const waiting = quotes.filter((quote) => quote.status === 'enviada');
+  const sent = quotes.filter((quote) => quote.status === 'enviada');
   const drafts = quotes.filter((quote) => quote.status === 'borrador');
-  const now = useQuoteClock(waiting.length > 0);
+  const now = useQuoteClock(sent.length > 0);
+  const waiting = sent.filter((quote) => !isExpired(quote, now));
+  const expired = sent.filter((quote) => isExpired(quote, now));
   return (
     <View style={styles.flex}>
       {header}
@@ -54,6 +57,12 @@ export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: 
           <View style={styles.gap}>
             <Row style={styles.section}><Heading>Por responder</Heading><Text style={type.body}>{waiting.length}</Text></Row>
             <QuoteList quotes={waiting} api={api} onOpen={onOpenQuote} now={now} />
+          </View>
+        )}
+        {expired.length > 0 && (
+          <View style={styles.gap}>
+            <Row style={styles.section}><Heading>Vencidas</Heading><Text style={type.body}>{expired.length}</Text></Row>
+            <QuoteList quotes={expired} api={api} onOpen={onOpenQuote} now={now} />
           </View>
         )}
         {drafts.length > 0 && (

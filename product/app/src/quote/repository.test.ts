@@ -153,6 +153,18 @@ describe('cotizaciones y clientes de la app', () => {
     expect(resizeDraft(sized, null, model.variants).lines[0]).toMatchObject({ qty: '1.5' });
   });
 
+  it('un cambio de tamaño conserva tres decimales y se puede guardar como ramo nuevo', async () => {
+    const { deps, draft } = await fixture();
+    const sizes = [{ id: 'triple', label: 'Triple', multiplier: '3' }];
+    const tripled = editDraft(resizeDraft(draft, 'triple', sizes), {
+      lines: draft.lines.map((line) => line.type === 'material' ? { ...line, qty: '1' } : line),
+    });
+    const back = resizeDraft(tripled, null, sizes);
+    expect(back.lines[0]).toMatchObject({ qty: '0.333' });
+    const saved = await saveDraft(deps, back);
+    await expect(saveQuoteAsModel(deps, saved, 'Copia ficticia de tamaño')).resolves.toBeTruthy();
+  });
+
   it('avisa si la cantidad ajustada supera la precisión del catálogo y no la redondea', async () => {
     const { deps, draft } = await fixture();
     const exact = editDraft(draft, { lines: draft.lines.map((line) => line.type === 'material' ? { ...line, qty: '0.1234' } : line) });

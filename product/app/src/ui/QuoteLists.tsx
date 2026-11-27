@@ -77,7 +77,7 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
       {quotes.map((quote) => {
         const client = clients.get(quote.clientId ?? '') ?? 'Sin cliente';
         const date = localDate(new Date(quote.createdAt)).split('-').reverse().join('/');
-        const author = quote.createdBy === LOCAL_AUTHOR || quote.createdBy === api.session?.author ? 'La hiciste tú' : 'La hizo tu socia';
+        const author = quote.createdBy === api.session?.author ? 'La hiciste tú' : quote.createdBy === LOCAL_AUTHOR ? 'Hecha antes de entrar con tu cuenta' : 'La hizo tu socia';
         const price = quote.finalPriceCents === null ? 'Sin precio final' : formatMoney(quote.finalPriceCents);
         return (
           <ListItem

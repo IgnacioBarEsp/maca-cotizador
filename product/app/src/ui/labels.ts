@@ -33,6 +33,17 @@ export function priceLine(material: MaterialRecord): string {
   return `${formatMoney(material.packagePriceCents)} el paquete de ${material.unitsPerPackage}`;
 }
 
+/** «+525550000001» → «55 5000 0001»; other countries keep the stored E.164 number. */
+export function phoneForDisplay(phone: string): string {
+  const match = /^\+52(\d{10})$/.exec(phone);
+  if (!match?.[1]) return phone;
+  const digits = match[1];
+  // Mexico City, Guadalajara and Monterrey use 2-digit area codes; the rest use 3.
+  return /^(55|56|33|81)/.test(digits)
+    ? `${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`
+    : `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+}
+
 export function describeInsumo(material: MaterialRecord): string {
   return `${priceLine(material)}${material.applyFactor ? '' : ' · se cobra a su precio'}`;
 }

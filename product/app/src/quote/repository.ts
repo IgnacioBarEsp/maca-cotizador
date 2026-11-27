@@ -218,7 +218,7 @@ export function resizeDraft(draft: QuoteDraft, variantId: string | null, variant
   const after = variants.find((variant) => variant.id === variantId)?.multiplier ?? '1';
   const ratio = Rational.fromDecimal(after).div(Rational.fromDecimal(before));
   const lines = draft.lines.map((line) => line.type === 'material'
-    ? { ...line, qty: trimDecimal(Rational.fromDecimal(line.qty).mul(ratio).toFixed(7)) }
+    ? { ...line, qty: trimDecimal(Rational.fromDecimal(line.qty).mul(ratio).toFixed(3)) }
     : line);
   if (lines.some((line) => line.type === 'material' && line.qty === '0')) {
     throw new Error('Con ese tamaño, una cantidad quedaría en cero.');

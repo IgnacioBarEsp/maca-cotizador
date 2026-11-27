@@ -9,6 +9,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Card, Chips, Empty, Field, Heading, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
 import { color, space } from './theme';
+import { phoneForDisplay } from './labels';
 
 const channelNames: Record<ClientChannel, string> = {
   whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro',
@@ -36,7 +37,7 @@ function ClientList({ clients, query, onSearch, onOpen, onNew }: ClientListProps
       ) : (
         <View style={styles.list}>
           {found.map((client) => (
-            <ListItem key={client.id} title={client.name} detail={client.phone ?? channelNames[client.channel]} onPress={() => onOpen(client.id)} />
+            <ListItem key={client.id} title={client.name} detail={client.phone ? phoneForDisplay(client.phone) : channelNames[client.channel]} onPress={() => onOpen(client.id)} />
           ))}
         </View>
       )}
@@ -167,7 +168,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
               <Title size="title">{client.name}</Title>
               <Card>
                 <Heading>Contacto</Heading>
-                {client.phone && <Body>{client.phone}</Body>}
+                {client.phone && <Body>{phoneForDisplay(client.phone)}</Body>}
                 <Body muted>{channelNames[client.channel]}</Body>
                 {client.notes && <Body>{client.notes}</Body>}
                 <Button label="Editar ficha" variant="secondary" onPress={() => setView({ kind: 'edit', id: client.id })} />
