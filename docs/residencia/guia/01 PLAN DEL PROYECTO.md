@@ -74,7 +74,7 @@ La distribución cambió el 29 de septiembre de 2026 para dar horas a los issues
 
 Cada resultado no trivial pasa por issue → DoR → OpenSpec → implementación → QA → revisión adversarial → revisión de guías → archive readiness → archivo → PR/CI → cierre.
 
-Para la sesión del 2 o 3 de diciembre, la rama del cotizador tiene evidencia local. Quedan el ensayo y las verificaciones del entorno de prueba y del Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
+Para la sesión del 2 o 3 de diciembre, el cotizador tiene evidencia local y un Worker de prueba desplegado. Quedan por preparar dos cuentas ficticias, ensayar el recorrido autenticado y probar el Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
 
 ## Gates actuales
 

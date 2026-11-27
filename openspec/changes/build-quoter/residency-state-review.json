@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "build-quoter",
+  "issue": 112,
+  "reviewedOn": "2026-11-27",
+  "evidenceRef": "docs/residencia/evidence/E-015-build-quoter.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Describe el flujo disponible en la rama, el Worker de pruebas y los pendientes operativos de la sesión.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Describe la entrega por incrementos y la evidencia de #112 dentro de las mismas 500 horas oficiales.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "Lleva a la sesión los mismos cinco encargos por método y la revisión de vigencia, anticipo, motivo de descuento y cliente obligatorio.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Alinea calendario, alcance, entorno de prueba, APK y ensayo del Galaxy S21 con el plan de cierre.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Registra implementación, pruebas locales y desplegue de prueba. Mantiene pendiente el recorrido autenticado y físico.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "Identifica la evidencia que puede citar la tesis y qué comprobaciones requieren cuentas, el Galaxy S21 o la sesión con MACA.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    }
+  ]
+}

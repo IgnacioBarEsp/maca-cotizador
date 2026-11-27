@@ -17,7 +17,7 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
 | 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
-- #112 tiene un recorrido local comprobado. Preparar el catálogo, el APK y el entorno de prueba, y ensayar en el Galaxy S21. Consultar el estado de cada comprobación en [E-015](../evidence/E-015-build-quoter.md).
+- #112 tiene un recorrido local comprobado, un Worker desplegado en pruebas y un APK x86_64 que arrancó en el emulador. Completar el catálogo, preparar las dos cuentas ficticias y el APK para el S21, y ensayar el recorrido autenticado. [E-015](../evidence/E-015-build-quoter.md).
 - Por presupuesto, ramo especial e imagen de referencia quedan en el siguiente incremento del cotizador (#48, #49, #92). [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
 - Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas compara sus capturas con la referencia (D-045).
 - Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.

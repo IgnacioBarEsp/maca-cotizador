@@ -340,7 +340,7 @@ Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) quedan par
 | Silvestre de lavanda, con descuento y cliente ficticio | Escribe el precio acordado, agrega el motivo, elige el cliente y prepara la tarjeta para compartir. |
 
 1. Cronometrar los cinco encargos con su hoja como línea base (#23) y repetirlos con la app, sin indicaciones durante el recorrido (#35). Para comparar tiempos, usar el mismo inicio y final por encargo. En los primeros cuatro el final es tener el precio anotado. En el quinto es tener el mensaje listo para un destino de prueba.
-2. Registrar método, tiempo, errores y si se completó cada encargo. Contar también los toques de la app y anotar aparte las dudas y cualquier intervención. Registrar la diferencia entre los métodos. [CA-SES-01](../11-acceptance-criteria.md#sesión-con-maca).
+2. Registrar método, tiempo, errores y si se completó cada encargo. Contar también los toques de la app y anotar aparte las dudas y cualquier intervención. Registrar la diferencia entre los métodos. [CA-SES-01](../11-acceptance-criteria.md#sesión-con-mayra-y-stephanie-35-23-37).
 3. Después de medir, revisar la vigencia de 3 días, el anticipo que aparece en la tarjeta, cuándo pide un motivo de descuento y el cliente obligatorio. Preguntar «¿La usarían mañana?» y anotar su motivo. [Guía de preguntas](<../guia/02 PREGUNTAS PARA MACA.md>).
 4. Confirmar retención, cuenta Apple, cuentas del negocio y tablet. Registrar acuerdos, próximos pasos de la sesión de cuentas y el alcance acordado (#37). [ADR-001](../08-architecture-decision.md).
 

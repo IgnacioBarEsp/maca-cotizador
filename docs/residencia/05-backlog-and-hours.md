@@ -93,6 +93,6 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Se manti
 
 - El modelo de datos ([10-data-model](10-data-model.md)) y los criterios ([11-acceptance-criteria](11-acceptance-criteria.md)) son el primer bloque.
 - La app funcional en incrementos sustituye al prototipo separado; #34 conserva sus horas y se cierra en la sesión con MACA.
-- La base del producto permite importar la lista de insumos desde la app ([E-012](evidence/E-012-product-base-and-catalog.md)). #112 tiene verificación local del cotizador. El entorno de prueba y las comprobaciones físicas se recogen en [E-015](evidence/E-015-build-quoter.md).
+- La base del producto permite importar la lista de insumos desde la app ([E-012](evidence/E-012-product-base-and-catalog.md)). #112 tiene verificación local del cotizador y su Worker de prueba está desplegado. Siguen las dos cuentas ficticias, el recorrido autenticado y la prueba en el S21. [E-015](evidence/E-015-build-quoter.md).
 - Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) forman el siguiente incremento del cotizador. [El guion del plan de experiencia](ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca) usa las rutas disponibles en #112.
 - El piloto con datos reales dura lo que quede después del ensayo de restauración, alrededor de una semana.
