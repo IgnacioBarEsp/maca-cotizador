@@ -364,12 +364,14 @@ export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]
   return created;
 }
 
-export async function saveFactors(deps: CatalogDeps, factors: Factor[], quoteValidDays?: number): Promise<void> {
+export async function saveFactors(deps: CatalogDeps, factors?: Factor[], quoteValidDays?: number): Promise<void> {
   const existing = await deps.store.getRecord('setting', SETTING_ID);
   if (!existing || existing.deleted) throw new Error('Entra con tu cuenta para cambiar tus precios; así también los ve tu socia.');
-  const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
   const patch: Fields = {};
-  if (existing.fields.factors !== value) patch.factors = value;
+  if (factors !== undefined) {
+    const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
+    if (existing.fields.factors !== value) patch.factors = value;
+  }
   if (quoteValidDays !== undefined && existing.fields.quoteValidDays !== quoteValidDays) patch.quoteValidDays = quoteValidDays;
   if (Object.keys(patch).length === 0) return;
   await deps.engine.update('setting', SETTING_ID, patch, (current) => {

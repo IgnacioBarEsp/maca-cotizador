@@ -1,10 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { isExpired, localDate, QUOTE_STATUSES } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
 import type { ModelRecord } from '../catalog/repository';
 import type { QuoteRecord } from '../quote/repository';
+import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { RamoCard } from './CatalogScreen';
 import { BackBar, Body, Chips, Empty, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
@@ -97,11 +98,7 @@ export function QuoteHistoryScreen({ api, header, onOpen }: {
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('todas');
   const [query, setQuery] = useState('');
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useQuoteClock();
   const search = normalizeName(query);
   const clients = new Map(api.quoteData?.clients.map((client) => [client.id, client.name]));
   const quotes = (api.quoteData?.quotes ?? []).filter((quote) => {

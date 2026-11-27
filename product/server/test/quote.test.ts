@@ -6,11 +6,11 @@ const sentAt = '2026-11-26T23:00:00Z';
 const validUntil = '2026-11-29';
 const answeredAt = '2026-11-27T18:00:00Z';
 
-async function pushOne(client: TestClient, entity: EntityName, entityId: string, kind: OperationKind, fields: Fields, baseRevision = 0) {
+async function pushOne(client: TestClient, entity: EntityName, entityId: string, kind: OperationKind, fields: Fields, baseRevision = 0, prevOpId: string | null = null) {
   const response = await client.transport.push({
     protocolVersion: PROTOCOL_VERSION,
     epoch: client.link.epoch,
-    ops: [{ opId: crypto.randomUUID(), deviceId: client.link.deviceId, protocolVersion: PROTOCOL_VERSION, entity, entityId, kind, fields, baseRevision }],
+    ops: [{ opId: crypto.randomUUID(), deviceId: client.link.deviceId, protocolVersion: PROTOCOL_VERSION, entity, entityId, kind, fields, baseRevision, prevOpId }],
   });
   expect(response.status).toBe(200);
   if (!('results' in response.body)) throw new Error('El Worker no devolvió resultados de push.');
@@ -19,7 +19,7 @@ async function pushOne(client: TestClient, entity: EntityName, entityId: string,
 
 async function quoteDraft(client: TestClient, patch: Fields = {}) {
   const id = crypto.randomUUID();
-  const fields = quoteFields(1000, patch);
+  const fields = quoteFields(client, 1000, patch);
   expect(await pushOne(client, 'quote', id, 'create', fields)).toMatchObject({ status: 'applied' });
   return { id, fields };
 }
@@ -27,7 +27,7 @@ async function quoteDraft(client: TestClient, patch: Fields = {}) {
 describe('cotizaciones y clientes en el Worker', () => {
   it('exige comenzar como borrador y rechaza saltar a aceptada salvo en mostrador', async () => {
     const client = await newClient();
-    expect(await pushOne(client, 'quote', crypto.randomUUID(), 'create', quoteFields(1000, {
+    expect(await pushOne(client, 'quote', crypto.randomUUID(), 'create', quoteFields(client, 1000, {
       status: 'enviada', clientId: 'cliente-ficticio', sentAt, validUntil,
     }))).toMatchObject({ status: 'invalid', reason: 'bad_state_transition', record: null });
 
@@ -43,7 +43,7 @@ describe('cotizaciones y clientes en el Worker', () => {
   it('congela el precio y la vigencia de una cotización incluso después de su aceptación', async () => {
     const client = await newClient();
     const clientId = crypto.randomUUID();
-    expect(await pushOne(client, 'client', clientId, 'create', clientFields())).toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'client', clientId, 'create', clientFields(client))).toMatchObject({ status: 'applied' });
     const draft = await quoteDraft(client, { clientId });
 
     expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt }, 1))
@@ -55,6 +55,7 @@ describe('cotizaciones y clientes en el Worker', () => {
     for (const [key, patch] of [
       ['finalPriceCents', quotePriceFields(1200)],
       ['validUntil', { validUntil: '2026-11-30' }],
+      ['clientId', { clientId: 'otro-cliente-ficticio' }],
       ['title', { title: 'Otro ramo ficticio' }],
       ['shareDescription', { shareDescription: 'Otra descripción ficticia' }],
       ['shareDepositPercent', { shareDepositPercent: 40 }],
@@ -69,11 +70,78 @@ describe('cotizaciones y clientes en el Worker', () => {
       .toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
     expect(await pushOne(client, 'quote', draft.id, 'update', { sentAt: null }, 3))
       .toMatchObject({ status: 'invalid', reason: 'frozen_quote:sentAt' });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { acceptedAt: null }, 3))
+      .toMatchObject({ status: 'invalid', reason: 'immutable_field:acceptedAt' });
     expect(await pushOne(client, 'quote', draft.id, 'update', quotePriceFields(1200), 3))
       .toMatchObject({ status: 'invalid', reason: 'frozen_quote:finalPriceCents' });
     expect(JSON.parse((await serverRecord('quote', draft.id))?.fields ?? '{}')).toEqual({
       ...draft.fields, ...sent, status: 'aceptada', acceptedAt: answeredAt,
     });
+  });
+
+  it('requiere fechas reales de envío y de respuesta en su transición', async () => {
+    const device = await newClient();
+    expect(await pushOne(device, 'quote', crypto.randomUUID(), 'create', quoteFields(device, 1000, { sentAt })))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sentAt:estado' });
+    const draft = await quoteDraft(device, { clientId: 'cliente-ficticio' });
+    for (const [patch, reason] of [
+      [{ sentAt: '2026-11-31T23:00:00Z', validUntil: '2026-12-03' }, 'bad_fields:sentAt:instante'],
+      [{ sentAt, validUntil: '2026-12-99' }, 'bad_fields:validUntil:fecha'],
+      [{ sentAt, validUntil: '2026-11-26' }, 'bad_fields:validUntil:fecha'],
+      [{ sentAt, validUntil: '2027-01-26' }, 'bad_fields:validUntil:fecha'],
+    ] as const) {
+      expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'enviada', ...patch }, 1))
+        .toMatchObject({ status: 'invalid', reason, record: { revision: 1 } });
+    }
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'cancelada', closedAt: answeredAt, sentAt, validUntil }, 1))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sentAt:estado' });
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'enviada', sentAt, validUntil }, 1))
+      .toMatchObject({ status: 'applied', record: { revision: 2 } });
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'rechazada' }, 2))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:closedAt:instante' });
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'aceptada' }, 2))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:acceptedAt:instante' });
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'rechazada', closedAt: answeredAt }, 2))
+      .toMatchObject({ status: 'applied', record: { revision: 3, fields: { status: 'rechazada', closedAt: answeredAt } } });
+  });
+
+  it('protege la revisión de otra instalación de la misma cuenta aunque conozca el último identificador', async () => {
+    const first = await newClient();
+    const second = await newClient(first.link.uid);
+    const draft = await quoteDraft(first);
+    const saved = await pushOne(first, 'quote', draft.id, 'update', quotePriceFields(1100), 1);
+    expect(saved).toMatchObject({ status: 'applied', record: { revision: 2 } });
+    expect(await pushOne(second, 'quote', draft.id, 'update', quotePriceFields(1200), 1, saved?.opId))
+      .toMatchObject({ status: 'conflict', reason: 'stale_revision', record: { revision: 2, fields: { finalPriceCents: 1100 } } });
+    expect(await pushOne(first, 'quote', draft.id, 'update', quotePriceFields(1300), 1, saved?.opId))
+      .toMatchObject({ status: 'applied', record: { revision: 3, fields: { finalPriceCents: 1300 } } });
+  });
+
+  it('dos cuentas convergen después de que una envía el borrador que la otra editaba sin red', async () => {
+    const first = await newClient();
+    const second = await newClient();
+    const clientId = crypto.randomUUID();
+    await first.engine.create('client', clientId, clientFields(first));
+    const draft = await quoteDraft(first, { clientId });
+    await first.engine.sync();
+    await second.engine.sync();
+    await second.engine.update('quote', draft.id, quotePriceFields(1200));
+    second.transport.faults = { beforeSend: 1, afterResponse: 0 };
+    expect(await second.engine.sync()).toMatchObject({ state: 'offline', pending: 1 });
+
+    const shared = { status: 'enviada', sentAt, validUntil, shareDescription: 'Ramo de prueba', shareDepositPercent: 40 };
+    await first.engine.update('quote', draft.id, shared);
+    expect(await first.engine.sync()).toMatchObject({ state: 'synced', pushed: 1, failed: 0 });
+    second.transport.faults = { beforeSend: 0, afterResponse: 0 };
+    expect(await second.engine.sync()).toMatchObject({ state: 'synced', conflicts: 1, pending: 0 });
+    expect(await second.store.getRecord('quote', draft.id)).toMatchObject({ revision: 2, fields: { ...draft.fields, ...shared } });
+    expect(await second.store.listConflicts()).toHaveLength(1);
+
+    await second.engine.update('quote', draft.id, { status: 'rechazada', closedAt: answeredAt });
+    expect(await second.engine.sync()).toMatchObject({ state: 'synced', pushed: 1, failed: 0 });
+    expect(await first.engine.sync()).toMatchObject({ state: 'synced', failed: 0 });
+    expect(await first.store.getRecord('quote', draft.id)).toEqual(await second.store.getRecord('quote', draft.id));
+    expect(await first.store.getRecord('quote', draft.id)).toMatchObject({ revision: 3, fields: { ...draft.fields, ...shared, status: 'rechazada', closedAt: answeredAt } });
   });
 
   it('valida los importes de la cotización con sus propias líneas y devuelve el registro al teléfono', async () => {
@@ -97,10 +165,25 @@ describe('cotizaciones y clientes en el Worker', () => {
     }
   });
 
+  it('una ficha o cotización nueva pertenece a su creadora autenticada', async () => {
+    const first = await newClient();
+    const second = await newClient();
+    for (const [entity, anotherAuthor, correctAuthor] of [
+      ['quote', quoteFields(second), quoteFields(first)],
+      ['client', clientFields(second), clientFields(first)],
+    ] as const) {
+      const id = crypto.randomUUID();
+      expect(await pushOne(first, entity, id, 'create', anotherAuthor))
+        .toMatchObject({ status: 'invalid', reason: 'bad_fields:createdBy:autor', record: null });
+      expect(await pushOne(first, entity, id, 'create', correctAuthor))
+        .toMatchObject({ status: 'applied', record: { fields: { createdBy: first.link.uid } } });
+    }
+  });
+
   it('rechaza teléfonos sin formato E.164 y campos reservados al servidor al crear o editar una ficha', async () => {
     const client = await newClient();
     const id = crypto.randomUUID();
-    const valid = clientFields({ phone: '+525550000001' });
+    const valid = clientFields(client, { phone: '+525550000001' });
     for (const [patch, reason] of [
       [{ phone: '555-000-0001' }, 'bad_fields:phone:telefono'],
       [{ mergedInto: 'cliente-ficticio' }, 'server_only_field:mergedInto'],

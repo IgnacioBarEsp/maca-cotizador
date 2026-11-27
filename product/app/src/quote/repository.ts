@@ -299,16 +299,16 @@ export function createQuoteAutosave(
   const write = typeof source === 'function' ? source : (draft: QuoteDraft) => saveDraft(source, draft);
   let pending: QuoteDraft | null = null;
   let saved: QuoteRecord | null = null;
-  let active: Promise<QuoteRecord> | null = null;
+  let active: { input: QuoteDraft; result: Promise<QuoteRecord> } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function savePending(): Promise<QuoteRecord | null> {
+  function savePending() {
     if (active) return active;
-    if (!pending) return Promise.resolve(saved);
+    if (!pending) return null;
     const next = pending;
     pending = null;
     const draft = saved ? { ...next, id: saved.id, base: editableFields(saved) } : next;
-    active = write(draft).then((record) => {
+    const result = Promise.resolve().then(() => write(draft)).then((record) => {
       saved = record;
       callbacks.onSaved?.(record);
       return record;
@@ -318,21 +318,31 @@ export function createQuoteAutosave(
     }).finally(() => {
       active = null;
     });
+    active = { input: next, result };
     return active;
   }
 
   async function flush(): Promise<QuoteRecord | null> {
     clearTimeout(timer);
-    if (active) await active;
-    while (pending) await savePending();
-    return saved;
+    for (;;) {
+      const save = savePending();
+      if (!save) return saved;
+      try {
+        await save.result;
+      } catch (error) {
+        // A failed write must not consume a different edit queued while it was running.
+        if (pending === save.input) throw error;
+      }
+    }
   }
 
   function change(draft: QuoteDraft): void {
     pending = draft;
     clearTimeout(timer);
     if (!draft.id && !saved && !active) {
-      void savePending().catch((error) => callbacks.onError?.(error));
+      void savePending()?.result.catch((error) => {
+        if (pending === draft) callbacks.onError?.(error);
+      });
       return;
     }
     timer = setTimeout(() => {
@@ -347,11 +357,13 @@ export async function transitionQuote(
   deps: CatalogDeps,
   id: string,
   status: Exclude<QuoteStatus, 'borrador'>,
-  options: { shareImage?: boolean } = {},
+  options: { shareImage?: boolean; expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
   const quote = existing && !existing.deleted ? readQuote(existing) : null;
   if (!existing || !quote) throw new Error('Esta cotización ya no está disponible.');
+  const changed = 'Esta cotización cambió. Ábrela otra vez para continuar.';
+  if (options.expected && JSON.stringify(options.expected) !== JSON.stringify(quote)) throw new Error(changed);
   if (quote.status === status) return quote;
   if (!transitionAllowed(quote.status, status, quote.entry)) throw new Error('Esta cotización ya no se puede cambiar de estado.');
   const now = deps.now();
@@ -374,13 +386,15 @@ export async function transitionQuote(
   }
   const updated = { ...existing.fields, ...patch };
   quoteValidation('quote', updated);
+  const candidate = presentQuote(id, updated);
+  if (status === 'enviada') options.checkPreview?.(candidate);
   await deps.engine.update('quote', id, patch, (current) => {
     if (Object.keys(fieldsChanged(current.fields, existing.fields)).length > 0
       || Object.keys(fieldsChanged(existing.fields, current.fields)).length > 0) {
-      throw new Error('Esta cotización cambió. Ábrela otra vez para continuar.');
+      throw new Error(changed);
     }
   });
-  return presentQuote(id, updated);
+  return candidate;
 }
 
 export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Promise<QuoteRecord> {

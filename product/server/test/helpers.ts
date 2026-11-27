@@ -30,10 +30,10 @@ const quoteLines: QuoteSnapshotLine[] = [
 const quoteFactors: Factor[] = [{ id: 'f100', label: '100 %', multiplier: '2.6', isBase: true }];
 
 /** Valid fictitious quote with the same snapshot lines across price edits. */
-export function quoteFields(finalPriceCents = 1000, patch: Fields = {}): Fields {
+export function quoteFields(client: TestClient, finalPriceCents = 1000, patch: Fields = {}): Fields {
   const numbers = storedNumbers(quoteLines, quoteFactors, finalPriceCents);
   return {
-    createdBy: 'uid-ficticio',
+    createdBy: client.link.uid,
     createdAt: '2026-11-13T18:00:00Z',
     entry: 'modelo',
     title: 'Ramo ficticio',
@@ -53,8 +53,8 @@ export function quotePriceFields(finalPriceCents: number): Fields {
   return { finalPriceCents, effectiveFactor: storedNumbers(quoteLines, quoteFactors, finalPriceCents).effectiveFactor };
 }
 
-export function clientFields(patch: Fields = {}): Fields {
-  return { createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: 'Cliente ficticio', channel: 'whatsapp', ...patch };
+export function clientFields(client: TestClient, patch: Fields = {}): Fields {
+  return { createdBy: client.link.uid, createdAt: '2026-11-13T18:00:00Z', name: 'Cliente ficticio', channel: 'whatsapp', ...patch };
 }
 
 export const BASE_URL = 'https://spike.test';

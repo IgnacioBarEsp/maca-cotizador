@@ -13,7 +13,7 @@ import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
 import { ClientPicker } from './ClientsScreen';
 import { BackBar, Body, Button, Card, Chips, Eyebrow, Field, Heading, ListItem, Notice, Photo, Row, Screen, SearchBox, Stepper, Title, Toggle, useBack } from './kit';
-import { baseFactor, describeInsumo, referenceName } from './labels';
+import { describeInsumo, referenceName } from './labels';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { PriceBox } from './RamoScreen';
 import { color, space, type } from './theme';
@@ -102,6 +102,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   }, [autosave]);
 
   const update = (next: QuoteDraft) => {
+    if (next === draftRef.current) return;
     draftRef.current = next;
     setDraft(next);
     setCanLeave(false);
@@ -129,8 +130,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   const invalidQty = Object.values(quantities).some((value) => parseQuantity(value) === null);
   const invalidPrice = parseMoney(amount) === null;
   const invalidReason = requiresReason && !draft.finalReason?.trim();
-  const main = baseFactor(api.catalog?.factors ?? []);
-  const mainReference = draft.references.find((item) => item.factorId === main?.id) ?? draft.references[0];
+  const mainReference = draft.references[0];
   const stale = draftStaleLines(draft, materials);
   const beforePreview = async () => {
     setShowChecks(true);
@@ -155,6 +155,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   };
 
   const chooseReason = (next: Reason) => {
+    if (next === reason) return;
     setReason(next);
     update(editDraft(draftRef.current, { finalReason: next === 'Otro' ? otherReason.trim() || null : next || null }));
   };
@@ -231,7 +232,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
                 onChange={(text) => {
                   setQuantities((all) => ({ ...all, [index]: text }));
                   const qty = parseQuantity(text);
-                  if (qty !== null) replaceAt(index, { ...line, qty });
+                  if (qty !== null && qty !== line.qty) replaceAt(index, { ...line, qty });
                 }} />
               <Row>
                 <Button compact variant="quiet" label="Cambiar por…" accessibilityLabel={`Cambiar ${line.name}`} onPress={() => setPickingMaterial(index)} />
@@ -251,7 +252,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
             error={showChecks && invalidPrice ? 'Escribe el precio antes de continuar.' : null}
             onChangeText={(text) => {
               setAmount(text);
-              update(editDraft(draftRef.current, { finalPriceCents: parseMoney(text) }));
+              const finalPriceCents = parseMoney(text);
+              if (finalPriceCents !== draftRef.current.finalPriceCents) update(editDraft(draftRef.current, { finalPriceCents }));
             }} />
           {draft.effectiveFactor !== null && <Body>Tu costo ×{Rational.fromDecimal(draft.effectiveFactor).toFixed(2)}{priceDetail(draft)}</Body>}
           <Chips label={requiresReason ? 'Motivo del precio' : 'Motivo del precio (opcional)'} options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />

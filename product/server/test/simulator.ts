@@ -63,7 +63,7 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
   }
   if (roll < 0.3) {
     const phone = normalizePhone(pick(random, PHONES) ?? '');
-    await client.engine.create('client', newId('cli'), clientFields({ name: `Cliente ficticio ${n}`, phone }));
+    await client.engine.create('client', newId('cli'), clientFields(client, { name: `Cliente ficticio ${n}`, phone }));
     return bump(ctx, 'clientCreate');
   }
   if (roll < 0.35) {
@@ -77,7 +77,7 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
   }
   if (roll < 0.45) {
     const owner = pick(random, await live(client, 'client'));
-    await client.engine.create('quote', newId('quo'), quoteFields(50000 + Math.floor(random() * 100000), { clientId: owner?.id ?? null }));
+    await client.engine.create('quote', newId('quo'), quoteFields(client, 50000 + Math.floor(random() * 100000), { clientId: owner?.id ?? null }));
     return bump(ctx, 'quoteCreate');
   }
   if (roll < 0.58) {

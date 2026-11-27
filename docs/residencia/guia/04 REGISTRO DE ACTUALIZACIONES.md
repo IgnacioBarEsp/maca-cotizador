@@ -2,6 +2,11 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 26 a 27 de noviembre de 2026
+
+- Se construyó en la rama #112 el flujo desde un ramo, con precio final, cliente, tarjeta de envío e historial. Se recorrió la app en Edge y se repitieron los cinco casos privados del precio. El entorno de prueba, el APK y los resultados del Galaxy S21 se registran por separado. [E-015](../evidence/E-015-build-quoter.md).
+- Se preparó el guion de cinco encargos para comparar la hoja y la app en la sesión con MACA. [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
+
 ## 14 a 26 de noviembre de 2026: rediseño con la marca de MACA
 
 - **Rechazo de la interfaz de C4.** Funcionaba, pero no se parecía al deck: sin marca, con palabras de sistema y sin fotos.

@@ -260,4 +260,19 @@ describe('catálogo de la app', () => {
     expect(after.factors.find((factor) => factor.isBase)?.multiplier).toBe('2.7');
     expect(Object.keys((await d.store.listPending())[0]?.op.fields ?? {})).toEqual(['factors']);
   });
+
+  it('guardar solo la vigencia conserva un cambio de precios de la otra cuenta', async () => {
+    const d = deps();
+    const remoteFactors = JSON.stringify(JSON.parse(SEED_SETTINGS.factors as string)
+      .map((factor: { id: string; multiplier: string }) => factor.id === 'f100' ? { ...factor, multiplier: '3.2' } : factor));
+    await d.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false,
+      fields: { ...SEED_SETTINGS, factors: remoteFactors },
+    }], {});
+    await saveFactors(d, undefined, 8);
+    expect((await d.store.getRecord('setting', SETTING_ID))?.fields).toMatchObject({ factors: remoteFactors, quoteValidDays: 8 });
+    expect((await d.store.listPending())[0]?.op.fields).toEqual({ quoteValidDays: 8 });
+    await expect(saveFactors(d, undefined, 61)).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    expect((await d.store.listPending())).toHaveLength(1);
+  });
 });

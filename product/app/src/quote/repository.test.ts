@@ -6,6 +6,7 @@ import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { loadCatalog, materialInputOf, modelInputOf, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
+import { runSessionAction } from '../shell/session-action';
 import {
   anotherVersion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
   repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, transitionQuote,
@@ -93,6 +94,48 @@ describe('cotizaciones y clientes de la app', () => {
     expect(second?.prevOpId).toBe(first?.opId);
   });
 
+  it('si falla un guardado en vuelo, el plazo de la edición siguiente todavía la guarda', async () => {
+    vi.useFakeTimers();
+    const { deps, draft, operations } = await fixture();
+    let failFirst: (error: Error) => void = () => {};
+    const firstAttempt = new Promise<never>((_, reject) => { failFirst = reject; });
+    const writer = vi.fn((input: typeof draft) => saveDraft(deps, input)).mockImplementationOnce(() => firstAttempt);
+    const onError = vi.fn();
+    const save = createQuoteAutosave(writer, { onError });
+    save.change(editDraft(draft, { title: 'Primer intento' }));
+    save.change(editDraft(draft, { title: 'Cambio más reciente' }));
+    await vi.advanceTimersByTimeAsync(1500);
+    failFirst(new Error('Falló el primer intento'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writer).toHaveBeenCalledTimes(2);
+    expect(onError).not.toHaveBeenCalled();
+    expect(await operations()).toEqual([expect.objectContaining({ fields: expect.objectContaining({ title: 'Cambio más reciente' }) })]);
+  });
+
+  it('una lectura fallida después de crear no duplica el borrador al editar otra vez', async () => {
+    const { deps, draft, operations } = await fixture();
+    const onError = vi.fn();
+    const readError = new Error('No se pudo leer la vista');
+    const save = createQuoteAutosave(async (input) => {
+      const result: Awaited<ReturnType<typeof saveDraft>>[] = [];
+      const action = await runSessionAction(async () => { result.push(await saveDraft(deps, input)); }, async () => { throw readError; });
+      expect(action).toEqual({ ok: true, refreshed: false });
+      if (!result[0]) throw new Error('No se guardó el borrador ficticio');
+      return result[0];
+    }, { onError });
+
+    save.change(editDraft(draft, { title: 'Primer guardado' }));
+    const first = await save.flush();
+    save.change(editDraft(draft, { title: 'Segundo guardado' }));
+    expect(await save.flush()).toMatchObject({ id: first?.id, title: 'Segundo guardado' });
+    expect((await operations()).map(({ kind }) => kind)).toEqual(['create', 'update']);
+    expect(onError).not.toHaveBeenCalled();
+
+    const writeError = new Error('No se pudo guardar');
+    await expect(runSessionAction(async () => { throw writeError; }, async () => { throw readError; }))
+      .resolves.toEqual({ ok: false, error: writeError });
+  });
+
   it('CA-COT-04: ajustar, cambiar de tamaño o guardar como ramo nuevo conserva la receta original', async () => {
     const { deps, draft, model } = await fixture();
     const adjusted = editDraft(draft, {
@@ -177,6 +220,34 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await operations()).toHaveLength(3);
     expect(await transitionQuote(deps, sent.id, 'aceptada')).toMatchObject({ acceptedAt: deps.now() });
     await expect(transitionQuote(deps, sent.id, 'cancelada')).rejects.toThrow('no se puede cambiar');
+  });
+
+  it('protege del envío cuando cambió la cotización vista o la tarjeta que se preparó', async () => {
+    const { deps, draft, operations } = await fixture();
+    const clientId = await addClient(deps);
+    const opened = await saveDraft(deps, editDraft(draft, { clientId }));
+    const edited = await saveDraft(deps, editDraft(draftFromRecord(opened), { title: 'Nombre después de la vista' }));
+    await expect(transitionQuote(deps, opened.id, 'enviada', { expected: opened })).rejects.toThrow('cotización cambió');
+
+    const review = vi.fn((candidate: typeof edited) => {
+      expect(candidate).toMatchObject({ status: 'enviada', shareDepositPercent: 50, validUntil: '2026-11-29' });
+      throw new Error('Vuelve a revisar la tarjeta');
+    });
+    await expect(transitionQuote(deps, opened.id, 'enviada', { expected: edited, checkPreview: review })).rejects.toThrow('revisar la tarjeta');
+    expect(review).toHaveBeenCalledTimes(1);
+    expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({ status: 'borrador' });
+    expect(await operations()).toHaveLength(2);
+  });
+
+  it('confirma la versión dentro de la cola si otro guardado gana mientras prepara el envío', async () => {
+    const { deps, draft, operations } = await fixture();
+    const clientId = await addClient(deps);
+    const opened = await saveDraft(deps, editDraft(draft, { clientId }));
+    const sending = transitionQuote(deps, opened.id, 'enviada', { expected: opened });
+    const editing = saveDraft(deps, editDraft(draftFromRecord(opened), { title: 'Cambio durante el envío' }));
+    await expect(sending).rejects.toThrow('cotización cambió');
+    await expect(editing).resolves.toMatchObject({ status: 'borrador', title: 'Cambio durante el envío' });
+    expect(await operations()).toHaveLength(2);
   });
 
   it('lee la vigencia anterior como tres días, la puede cambiar y valida su rango', async () => {

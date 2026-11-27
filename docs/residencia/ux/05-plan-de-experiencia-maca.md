@@ -1,6 +1,6 @@
 # Plan de experiencia MACA
 
-- **Estado:** aprobado por Ignacio el 14 de noviembre de 2026 (D-045). El 26 de noviembre eligió la dirección B, «Marca del logo» (D-046). Se versiona con el change `establish-maca-experience` (#110).
+- Ignacio aprobó el plan el 14 de noviembre de 2026 (D-045) y eligió la dirección B, «Marca del logo», el 26 de noviembre (D-046). #112 actualiza el guion de sesión y aplica D-047 al movimiento. La evidencia se registra en [E-014](../evidence/E-014-maca-experience.md) y [E-015](../evidence/E-015-build-quoter.md).
 - **Fuentes de verdad visual y de experiencia:**
   - el deck final que se entregó a MACA, en sus 15 láminas (su alcance está resumido en el [registro de promesas](../01-promise-registry.md));
   - el prototipo alfa con su sistema de diseño «Artesanía Floral»;
@@ -285,14 +285,13 @@ Se sigue el gobierno proporcional de D-043, y cada change cumple además el plan
 
 | Change | Qué entrega | Láminas del deck | Fechas |
 |---|---|---|---|
-| A `define-maca-experience` (documentación y diseño, sin código) | Planes 1, 2, 3, 4, 7 y 9; D-045 | Todas | 14 – 17 nov |
-| B `establish-maca-design-system` | Tokens, letras, logo, componentes, prueba de vocabulario y las dos direcciones (plan 6) | 1 – 12 | 16 – 19 nov |
-| C `redesign-catalog-experience` | Catálogo de ramos con foto (reabre #42), «¿Qué lleva este ramo?» con − y +, flores e insumos, mis precios, cargar mi lista, entrada a la app, y primera prueba en el S21 | 4, 5, 9 y 15 | 19 – 23 nov |
-| D `quote-three-ways` | Cotizar desde un ramo, por presupuesto y ramo especial; precio final; cambiar sin perder el original; foto de referencia; cliente | 6, 7 y 8 | 23 – 28 nov |
-| E `share-and-track-quotes` | Cotización lista para compartir (imagen y texto para WhatsApp), historial y estados | 10 | 28 nov – 1 dic |
+| `establish-maca-experience` (#110) | Plan, dirección B, sistema de diseño, prueba de vocabulario, catálogo con fotos y receta con − y + | 1 – 12 y 15 | 14 – 26 nov |
+| `build-quoter` (#112) | Cotizar desde un ramo, ajustar receta y precio, elegir cliente, compartir e historial. Preparar el ensayo y las pruebas en teléfono | 4 – 10 | 27 nov – 1 dic |
 | — Sesión con MACA | Prueba de usabilidad, línea base y congelamiento del alcance | — | 2 o 3 dic |
-| F `orders-and-follow-up` | Convertir en pedido en tres pasos, seguimiento con línea de tiempo, pagos y resta, comprobante con folio, agenda y avisos, y reglas | 11 y 12 | 3 – 10 dic |
-| G Calidad, despliegue y piloto | Despliegue, carga real, piloto, ajustes, manual con el estilo del deck y capacitación | — | 8 – 18 dic |
+| `orders-and-follow-up` | Convertir en pedido en tres pasos, seguimiento con línea de tiempo, pagos y resta, comprobante con folio, agenda, avisos y reglas | 11 y 12 | 3 – 10 dic |
+| Calidad, despliegue y piloto | Despliegue, carga real, piloto, ajustes, manual con el estilo del deck y capacitación | — | 8 – 18 dic |
+
+Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) quedan para el siguiente incremento del cotizador. [Backlog y horas](../05-backlog-and-hours.md#plan-de-cierre-d-043).
 
 **Ajuste del 26 de noviembre (gobierno proporcional, D-043):** los changes A, B y C se unieron en uno solo, `establish-maca-experience` (#110), porque comparten el sistema de diseño y la sesión con MACA está cerca. D y E se unen en el change del cotizador.
 
@@ -330,16 +329,20 @@ Se sigue el gobierno proporcional de D-043, y cada change cumple además el plan
 
 **Mínimas preguntas** (D-027): solo una opcional por WhatsApp (plan 6) y la sesión ya prevista.
 
-**Sesión del 2 o 3 de diciembre (#35, #23, #37):**
-1. **Línea base (#23):** cronometrar cómo cotizan hoy con su hoja de cálculo.
-2. **Cinco tareas con la app**, sin ayuda:
-   - cotizar un ramo del catálogo;
-   - cotizar por presupuesto;
-   - ajustar un ramo para un cliente;
-   - compartir la cotización;
-   - convertir en pedido.
-3. **Medir** tiempo, errores, toques y una pregunta final: «¿La usarían mañana?».
-4. **Confirmar** lo que solo ellas deciden: retención, cuentas y tablet (ADR-001), y congelar el alcance.
+**Sesión del 2 o 3 de diciembre (#35, #23, #37).** Preparar un catálogo y clientes ficticios antes del ensayo. Usar los mismos cinco encargos y las mismas cantidades con la hoja y con la app. El guion usa el [catálogo de demostración](../evidence/catalogo-demo-cotizador.md).
+
+| Encargo | Qué se observa |
+|---|---|
+| Rosas pastel y lisianthus, receta normal | Encuentra el ramo y llega al precio al 100 %. |
+| Girasoles y manzanilla, con dos girasoles más | Ajusta la cantidad de la cotización. Al terminar se comprueba que el ramo conserva la receta original. |
+| Rosas rojas y eucalipto, tamaño «Grande» | Encuentra el tamaño y comprueba las cantidades duplicadas. |
+| Tulipanes amarillos y ruscus, con precio de temporada | Aplica temporada y llega al precio final del encargo. |
+| Silvestre de lavanda, con descuento y cliente ficticio | Escribe el precio acordado, agrega el motivo, elige el cliente y prepara la tarjeta para compartir. |
+
+1. Cronometrar los cinco encargos con su hoja como línea base (#23) y repetirlos con la app, sin indicaciones durante el recorrido (#35). Para comparar tiempos, usar el mismo inicio y final por encargo. En los primeros cuatro el final es tener el precio anotado. En el quinto es tener el mensaje listo para un destino de prueba.
+2. Registrar método, tiempo, errores y si se completó cada encargo. Contar también los toques de la app y anotar aparte las dudas y cualquier intervención. Registrar la diferencia entre los métodos. [CA-SES-01](../11-acceptance-criteria.md#sesión-con-maca).
+3. Después de medir, revisar la vigencia de 3 días, el anticipo que aparece en la tarjeta, cuándo pide un motivo de descuento y el cliente obligatorio. Preguntar «¿La usarían mañana?» y anotar su motivo. [Guía de preguntas](<../guia/02 PREGUNTAS PARA MACA.md>).
+4. Confirmar retención, cuenta Apple, cuentas del negocio y tablet. Registrar acuerdos, próximos pasos de la sesión de cuentas y el alcance acordado (#37). [ADR-001](../08-architecture-decision.md).
 
 **Piloto (diciembre):** uso real con su catálogo y una revisión corta a mitad del piloto.
 
@@ -356,14 +359,14 @@ Cada plan deja un documento en `docs/residencia/ux/`, y cada change deja su evid
 
 ## Calendario
 
-Ajustado el 26 de noviembre de 2026: los capítulos de la tesis y la elección de la dirección movieron el inicio del rediseño.
+Ajustado el 27 de noviembre de 2026 con el flujo de #112 y las pruebas necesarias para la sesión. [Backlog y horas](../05-backlog-and-hours.md#plan-de-cierre-d-043).
 
 | Semana | Qué se termina |
 |---|---|
 | 14 – 26 nov | Plan aprobado; capítulo I de la tesis; dos direcciones de diseño; Ignacio elige la B |
-| 26 – 28 nov | Sistema de diseño B, catálogo con fotos y receta con − y + (#110) |
-| 28 nov – 1 dic | Cotizar desde un ramo, precio final, compartir e historial; ensayo de la sesión |
-| 2 – 3 dic | Sesión con MACA |
+| 26 nov | Sistema de diseño B, catálogo con fotos y receta con − y + (#110) |
+| 27 nov – 1 dic | Cotizador #112, catálogo ficticio, preparación del entorno de prueba y ensayo en el Galaxy S21 |
+| 2 o 3 dic | Cinco cotizaciones con cada método y revisión de los valores precargados con MACA |
 | 3 – 10 dic | Pedidos, seguimiento, pagos, comprobante y agenda |
 | 8 – 18 dic | Despliegue, carga real, piloto, manual, capacitación y entrega |
 

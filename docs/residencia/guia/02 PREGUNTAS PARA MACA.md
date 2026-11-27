@@ -1,6 +1,6 @@
 # Preguntas vigentes para MACA
 
-Actualizado: **13 de noviembre de 2026**. Por el plan de cierre (D-043), la "sesión del prototipo" (#35) es una sola sesión el 2 o 3 de diciembre, con el cotizador funcionando en lugar de un prototipo separado, y concentra todo lo de esta tabla que dice "Sesión del prototipo".
+Actualizado: **27 de noviembre de 2026**. La sesión del prototipo (#35) está prevista para el 2 o 3 de diciembre. El ejercicio usa el cotizador desde un ramo y un catálogo ficticio. [Guion de la sesión](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
 
 Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet**. Según Ignacio, MACA confía en que él resuelva y proponga lo óptimo, así que solo se le pregunta lo que únicamente ella puede decidir. Cada duda se resolvió con su propio material o por diseño; el detalle está en [E-007](../evidence/E-007-maca-process-reconciliation.md#resolución-de-las-preguntas-sin-maca).
 
@@ -16,8 +16,8 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
 | Recibir la recomendación escrita sobre el aviso de privacidad (D-019) | Capacitación (#70) | Se les entrega; no requiere respuesta |
 | Quién renueva cada año la instalación de iPhone, si hay cuenta Apple | Capacitación (#70) | Una decisión; Ignacio deja el procedimiento |
 | Registro de la app de Android: cuenta gratuita de distribución limitada, si sus términos aplican a MACA, o verificación completa (USD 25 una vez) | Antes de 2027 | Una decisión de dinero; Ignacio deja el procedimiento |
-| Revisar lo precargado: supuestos de precio, estados del pedido, turnos y reglas, envío y cancelación, alcance con lo que no incluye, y qué acciones necesitan sin conexión | Prueba del prototipo (#35) | Usan el prototipo con tareas reales; no es un cuestionario |
-| Medir el tiempo de cinco cotizaciones como línea base (#23) | La misma sesión de la prueba del prototipo | Cotizan como siempre mientras Ignacio mide el tiempo. La medición posterior usa el mismo protocolo |
+| Revisar lo precargado al cotizar. Vigencia de 3 días, anticipo visible en lo compartido, motivo obligatorio si el precio queda debajo de la referencia más baja y cliente obligatorio para enviar. Revisar también supuestos de precio, alcance, acciones sin conexión y las reglas previstas de pedido, envío y cancelación | Prueba del prototipo (#35) | Hacen los encargos de prueba y comentan qué cambiarían. Los acuerdos se anotan en la minuta |
+| Medir cinco cotizaciones por método (#23, #35) | La misma sesión de la prueba del prototipo | Resuelven los mismos cinco encargos desde un ramo, primero con la hoja y luego con la app. Ignacio anota tiempos y errores con el mismo inicio y final para ambos métodos |
 
 ## Lo que ya no se pregunta
 

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
+import { useQuoteClock } from '../quote/useQuoteClock';
 import { Bouquet } from './art';
 import { Button, Eyebrow, Heading, Notice, Row, Screen, Tag, Tap, Title } from './kit';
 import { QuoteList } from './QuoteLists';
@@ -17,6 +18,7 @@ export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: 
   const quotes = api.quoteData?.quotes ?? [];
   const waiting = quotes.filter((quote) => quote.status === 'enviada');
   const drafts = quotes.filter((quote) => quote.status === 'borrador');
+  const now = useQuoteClock(waiting.length > 0);
   return (
     <View style={styles.flex}>
       {header}
@@ -51,7 +53,7 @@ export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: 
         {waiting.length > 0 && (
           <View style={styles.gap}>
             <Row style={styles.section}><Heading>Por responder</Heading><Text style={type.body}>{waiting.length}</Text></Row>
-            <QuoteList quotes={waiting} api={api} onOpen={onOpenQuote} />
+            <QuoteList quotes={waiting} api={api} onOpen={onOpenQuote} now={now} />
           </View>
         )}
         {drafts.length > 0 && (

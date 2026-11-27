@@ -84,13 +84,15 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Se manti
 |---|---|---|
 | 13 a 17 nov | Modelo de datos y criterios de aceptación (change de diseño) | #32, #36 |
 | 17 a 24 nov | Base de la app, catálogo y recetas, herramienta de importación y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
-| 24 nov a 1 dic | Cotizador, ficha de cliente, imagen de referencia y cotización compartida; entorno de prueba desplegado para la sesión y prueba en el Galaxy S21 con dos dispositivos | #45 a #51, #91, #92, #53, #54 |
-| 2 o 3 dic | Sesión con Mayra y Stephanie con el cotizador funcionando; si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
+| 26 nov | Dirección B, catálogo con fotos y receta con − y + | #110, #42 |
+| 27 nov a 1 dic | Cotizar desde un ramo con precio final, ficha mínima, compartir e historial. Preparar catálogo ficticio, entorno de prueba y verificación en dos dispositivos con el Galaxy S21 | #112, #45 a #47, #50, #51, #53, #54, #91 |
+| 2 o 3 dic | Sesión con MACA. Medir cinco cotizaciones desde un ramo con la hoja y con la app. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
 | 3 a 8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56 a #60, #93 a #96 |
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
 | 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
 - El modelo de datos ([10-data-model](10-data-model.md)) y los criterios ([11-acceptance-criteria](11-acceptance-criteria.md)) son el primer bloque.
 - La app funcional en incrementos sustituye al prototipo separado; #34 conserva sus horas y se cierra en la sesión con MACA.
-- La base del producto ([E-012](evidence/E-012-product-base-and-catalog.md)) importa la lista de insumos desde la app, no con un script, y deja la prueba en el S21 para el bloque del cotizador, que despliega el entorno de prueba con la cuenta de Firebase.
+- La base del producto permite importar la lista de insumos desde la app ([E-012](evidence/E-012-product-base-and-catalog.md)). #112 tiene verificación local del cotizador. El entorno de prueba y las comprobaciones físicas se recogen en [E-015](evidence/E-015-build-quoter.md).
+- Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) forman el siguiente incremento del cotizador. [El guion del plan de experiencia](ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca) usa las rutas disponibles en #112.
 - El piloto con datos reales dura lo que quede después del ensayo de restauración, alrededor de una semana.

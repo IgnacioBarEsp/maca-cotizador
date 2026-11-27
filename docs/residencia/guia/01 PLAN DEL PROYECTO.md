@@ -1,6 +1,6 @@
 # Plan vigente del proyecto
 
-Actualizado: **13 de noviembre de 2026**.
+Actualizado: **27 de noviembre de 2026**.
 
 ## Resultado
 
@@ -66,13 +66,15 @@ La distribución cambió el 29 de septiembre de 2026 para dar horas a los issues
 2. ADR de arquitectura universal (#88), aprobado en el [ADR-001](../08-architecture-decision.md) el 3 de octubre de 2026, y la migración de perfiles de evidencia (#103, D-042).
 3. Modelo de datos y criterios ([10-data-model](../10-data-model.md), [11-acceptance-criteria](../11-acceptance-criteria.md)); la app funcional en incrementos sirve de prototipo para teléfono, tablet y web, y el alcance se congela en la sesión con MACA (D-043).
 4. Catálogo, materiales, adicionales, modelos y recetas.
-5. Cotizador: referencias, tres formas de entrada, ficha de cliente e imagen de referencia.
-6. Nota compartible y comprobante con folio.
+5. Cotizador por incrementos. #112 cubre la entrada desde un ramo, el precio final, la ficha mínima, la tarjeta compartible y el historial. Por presupuesto, ramo especial e imagen de referencia siguen previstos en el siguiente incremento (#48, #49, #92).
+6. Comprobante del pedido con folio.
 7. Pedidos: canal externo, reglas con aviso, pagos informativos, agenda y avisos.
 8. Calidad, seguridad, retención, respaldo y despliegue.
 9. Manuales, capacitación, reporte y entrega.
 
 Cada resultado no trivial pasa por issue → DoR → OpenSpec → implementación → QA → revisión adversarial → revisión de guías → archive readiness → archivo → PR/CI → cierre.
+
+Para la sesión del 2 o 3 de diciembre, la rama del cotizador tiene evidencia local. Quedan el ensayo y las verificaciones del entorno de prueba y del Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
 
 ## Gates actuales
 

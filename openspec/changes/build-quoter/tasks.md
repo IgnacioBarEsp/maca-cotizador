@@ -11,7 +11,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
   Además: agregarlo al Project y comentar en #45 a #54, #91 y #92 qué entra y qué no.
   - **Evidencia:** salida de `npm run sdd:ready:propose -- --issue 112` sin FAIL.
-- [ ] 1.2 Registrar D-047 (herramientas de diseño y movimiento; diseño, decisión 11) en `03-decisions.md`.
+- [x] 1.2 Registrar D-047 (herramientas de diseño y movimiento; diseño, decisión 11) en `03-decisions.md`.
   - Agregar las deltas del diccionario en `10-data-model.md`:
     - `quote.validUntil`;
     - `setting.quoteValidDays`;
@@ -29,7 +29,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 2. Dominio compartido
 
-- [ ] 2.1 Crear `product/shared/src/domain/quote.ts` con:
+- [x] 2.1 Crear `product/shared/src/domain/quote.ts` con:
   - las líneas desde un ramo, con tamaño, temporada, nombre, tipo, `recipeUnit` y nota;
   - los totales y la revisión del precio final;
   - la detección de líneas con precio desactualizado;
@@ -45,7 +45,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - las transiciones válidas e inválidas;
   - la vigencia cerca de la medianoche local.
   - **Evidencia:** pruebas de shared N/N.
-- [ ] 2.2 Crear las reglas de `quote` y `client` en el diccionario, más `setting.quoteValidDays`:
+- [x] 2.2 Crear las reglas de `quote` y `client` en el diccionario, más `setting.quoteValidDays`:
   - la consistencia de costo, referencias y factor efectivo con las líneas (`bad_fields:costCents:calculo`);
   - el teléfono en E.164;
   - los campos que solo escribe el servidor.
@@ -55,7 +55,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 3. Servidor
 
-- [ ] 3.1 En `sync.ts`, para `quote`:
+- [x] 3.1 En `sync.ts`, para `quote`:
   - transiciones del modelo de datos, sección 5;
   - congelamiento después de `enviada`;
   - `entry` inmutable;
@@ -63,12 +63,12 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
   Para `client`: rechazar `mergedInto` y `anonymizedAt` que envíe un teléfono. Ninguna lectura nueva de D1.
   - **Evidencia:** pruebas negativas en `workerd` (transición inválida, edición de una enviada, totales falsos, campo del servidor, teléfono sin normalizar) y el conteo de sentencias sin cambio.
-- [ ] 3.2 Reescribir las pruebas del servidor y el simulador con una fábrica de cotizaciones y clientes ficticios válidos. El simulador normaliza el teléfono al capturar, como la app.
+- [x] 3.2 Reescribir las pruebas del servidor y el simulador con una fábrica de cotizaciones y clientes ficticios válidos. El simulador normaliza el teléfono al capturar, como la app.
   - **Evidencia:** suite del servidor N/N y simulador de convergencia en verde con la semilla del CI.
 
 ## 4. App: cotizar
 
-- [ ] 4.1 Crear el repositorio de cotizaciones y clientes en `product/app/src/quote/`:
+- [x] 4.1 Crear el repositorio de cotizaciones y clientes en `product/app/src/quote/`:
   - validación con el diccionario antes del outbox;
   - el borrador nace al primer cambio;
   - autoguardado tras 1.5 s sin cambios y al salir, encadenado con `prevOpId`;
@@ -76,7 +76,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - «Hacer otra versión» y «Guardar como ramo nuevo»;
   - clientes con búsqueda por nombre sin acentos o por teléfono.
   - **Evidencia:** pruebas de integración de CA-COT-04 (el ramo no cambia), CA-COT-06 (enviada no cambia; borrador avisa) y de «solo mirar no guarda».
-- [ ] 4.2 Crear la pantalla de cotización. Se abre desde «Cotizar → Desde un ramo» y desde «Cotizar este ramo» en «Ramo». Contiene:
+- [x] 4.2 Crear la pantalla de cotización. Se abre desde «Cotizar → Desde un ramo» y desde «Cotizar este ramo» en «Ramo». Contiene:
   - la foto y la receta con − y +;
   - «Cambiar por…», «Quitar» y «Agregar flor o insumo»;
   - tamaños y «Usar precios de temporada»;
@@ -88,7 +88,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
     - capturas junto a la pantalla 3 de la dirección B;
     - el conteo de toques (meta: el precio en 2 o 3);
     - prueba de componente del motivo obligatorio.
-- [ ] 4.3 Crear «¿Para quién es?» dentro de la cotización: buscar o crear un cliente con nombre, teléfono y canal, con aviso de teléfono repetido.
+- [x] 4.3 Crear «¿Para quién es?» dentro de la cotización: buscar o crear un cliente con nombre, teléfono y canal, con aviso de teléfono repetido.
   - Agregar «Clientes» en «Más», con la ficha y sus cotizaciones.
   - **Evidencia:** prueba de búsqueda por teléfono en otro formato, prueba de «enviar sin cliente pide cliente» y capturas.
 - [ ] 4.4 Crear «Lista para enviar»:
@@ -102,15 +102,15 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
     - la prueba de que compartir marca `enviada` con vigencia;
     - capturas junto a la pantalla 4 de la dirección B;
     - la captura de la imagen generada en Edge y en el S21.
-- [ ] 4.5 Agregar la pestaña «Cotizaciones», con filtros por estado y búsqueda por cliente o ramo. En «Cotizar», los borradores y «Por responder» con su número, como en la pantalla 1 de la dirección B. Además:
+- [x] 4.5 Agregar la pestaña «Cotizaciones», con filtros por estado y búsqueda por cliente o ramo. En «Cotizar», los borradores y «Por responder» con su número, como en la pantalla 1 de la dirección B. Además:
   - «Vencida» derivada;
   - «La hiciste tú» o «La hizo tu socia», con la fecha;
   - en «Mis precios», «Tus cotizaciones valen por N días», con 3 precargado;
   - «Por presupuesto» y «Ramo especial» siguen en «Muy pronto».
   - **Evidencia:** prueba de «Vencida» sin escritura, prueba de búsqueda sin acentos y capturas de las dos pestañas.
-- [ ] 4.6 En «Flor o insumo», al guardar un precio nuevo o una desactivación, decir cuántos ramos cambiaron de precio.
+- [x] 4.6 En «Flor o insumo», al guardar un precio nuevo o una desactivación, decir cuántos ramos cambiaron de precio.
   - **Evidencia:** prueba con un material ficticio usado por tres ramos.
-- [ ] 4.7 Agregar a la prueba de vocabulario las fuentes nuevas: `src/quote/*.ts` y los adaptadores de compartir y de hápticos. Revisar la guía de voz de los textos nuevos.
+- [x] 4.7 Agregar a la prueba de vocabulario las fuentes nuevas: `src/quote/*.ts` y los adaptadores de compartir y de hápticos. Revisar la guía de voz de los textos nuevos.
   - **Evidencia:** prueba de vocabulario en verde y su caso negativo.
 
 ## 5. Movimiento, hápticos y web (D-047)
@@ -167,7 +167,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - compartir a un chat real de WhatsApp de Ignacio;
   - CPU del pull y del push de una cotización en el entorno desplegado (10 ms como máximo).
   - **Evidencia:** registro con fecha, dispositivo, versión y resultado por prueba, sin datos personales.
-- [ ] 6.5 Correr los cinco casos de validación privados como cotizaciones, desde la carpeta privada (CA-COT-03).
+- [x] 6.5 Correr los cinco casos de validación privados como cotizaciones, desde la carpeta privada (CA-COT-03).
   - **Evidencia:** «coincide» o «no coincide» por caso, y el caso de diagnóstico documentado, sin montos.
 
 ## 7. Documentación

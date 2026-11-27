@@ -2,7 +2,7 @@
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **26 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
 ## Lectura recomendada
 
@@ -23,7 +23,7 @@ Actualizado: **26 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
     - [Mapas de empatía](ux/02-mapas-de-empatia.md).
     - [Journeys](ux/03-journeys.md).
     - [Historias de usuario](ux/04-historias-de-usuario.md).
-    - [Plan de experiencia](ux/05-plan-de-experiencia-maca.md): filosofía, lenguaje, diseño y calidad de experiencia (D-045, D-046).
+    - [Plan de experiencia](ux/05-plan-de-experiencia-maca.md): dirección B, calidad de experiencia y guion de la sesión del cotizador (D-045 a D-047).
 14. [ADR-001 — arquitectura universal de producción](08-architecture-decision.md): decisión aprobada el 3 de octubre de 2026 sobre plataforma, datos locales, servidor, identidad, sincronización, respaldos y costos, con sus gates pendientes.
 15. [Ruta de escalamiento](09-scaling-path.md): cuándo y cómo pagar, con disparadores medibles y aprobación de MACA.
 16. [E-009 — micro-spikes de la arquitectura](evidence/E-009-production-architecture-spikes.md): pruebas locales, remotas y en dispositivos que respaldan el ADR.
@@ -35,6 +35,7 @@ Actualizado: **26 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 22. [E-013 — casos de validación del cálculo](evidence/E-013-calculation-validation-cases.md): cinco casos al centavo y un caso de diagnóstico (#24, D-030), con los datos en la carpeta privada.
 23. [Tesis de residencia](tesis/README.md): el reporte final (Anexo XXVIII) redactado como tesis, capítulo por capítulo, con fuentes verificadas. Primero el [capítulo I](tesis/capitulo-1-generalidades.md).
 24. [E-014 — experiencia MACA](evidence/E-014-maca-experience.md): sistema de diseño de la dirección B, catálogo con fotos y receta con − y +, con las capturas junto a la referencia (D-045, D-046).
+25. [E-015 — cotizador desde un ramo](evidence/E-015-build-quoter.md) registra el avance local de #112 y las pruebas pendientes del entorno y el teléfono.
 
 ## Guías para Ignacio
 

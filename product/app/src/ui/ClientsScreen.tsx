@@ -5,6 +5,7 @@ import { CLIENT_CHANNELS, isExpired, type ClientChannel, type QuoteStatus } from
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
 import { saveClient, searchClients, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
+import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Card, Chips, Empty, Field, Heading, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
 import { color, space } from './theme';
@@ -143,6 +144,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
   const [view, setView] = useState<ClientView>({ kind: 'list' });
   const clients = api.quoteData?.clients ?? [];
   const client = 'id' in view ? clients.find((item) => item.id === view.id) : undefined;
+  const today = useQuoteClock(view.kind === 'profile');
   const showList = () => setView({ kind: 'list' });
   const showProfile = (id: string) => setView({ kind: 'profile', id });
   const formOpen = view.kind === 'new' || (view.kind === 'edit' && client !== undefined);
@@ -156,7 +158,6 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
   }
   if (view.kind === 'profile' || view.kind === 'edit') {
     const quotes = client ? (api.quoteData?.quotes ?? []).filter((quote) => quote.clientId === client.id) : [];
-    const today = new Date();
     return (
       <View style={styles.flex}>
         <BackBar label="Clientes" onPress={showList} />

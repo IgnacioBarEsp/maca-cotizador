@@ -40,15 +40,15 @@ describe('presupuesto de consultas de D1 por petición', () => {
 
     const older = id('cli');
     const newer = id('cli');
-    await run('cliente: crear', operation(a, 'client', older, 'create', clientFields({ name: 'Cliente ficticio A', phone: '+525550000001' })));
-    await run('cliente: crear', operation(a, 'client', newer, 'create', clientFields({ name: 'Cliente ficticio B', phone: '+525550000001' })));
+    await run('cliente: crear', operation(a, 'client', older, 'create', clientFields(a, { name: 'Cliente ficticio A', phone: '+525550000001' })));
+    await run('cliente: crear', operation(a, 'client', newer, 'create', clientFields(a, { name: 'Cliente ficticio B', phone: '+525550000001' })));
     await run('cliente: fusionar', operation(a, 'client', older, 'accept_merge', { otherClientId: newer }));
     await run('cliente: borrar', operation(a, 'client', older, 'delete', {}));
 
     const quote1 = id('quo');
     const quote2 = id('quo');
-    await run('cotización: crear', operation(a, 'quote', quote1, 'create', quoteFields(), { baseRevision: 0, prevOpId: null }));
-    await run('cotización: crear', operation(a, 'quote', quote2, 'create', quoteFields(2000), { baseRevision: 0, prevOpId: null }));
+    await run('cotización: crear', operation(a, 'quote', quote1, 'create', quoteFields(a), { baseRevision: 0, prevOpId: null }));
+    await run('cotización: crear', operation(a, 'quote', quote2, 'create', quoteFields(a, 2000), { baseRevision: 0, prevOpId: null }));
     await run('cotización: editar', operation(a, 'quote', quote1, 'update', quotePriceFields(1100), { baseRevision: 1, prevOpId: null }));
     await run('cotización: enviar', operation(a, 'quote', quote1, 'update', {
       status: 'enviada', clientId: id('cli'), sentAt: '2026-11-26T19:00:00Z', validUntil: '2026-11-29',
@@ -87,7 +87,7 @@ describe('presupuesto de consultas de D1 por petición', () => {
   it('un push de 20 pedidos nunca pasa de 50 sentencias por petición y el outbox se vacía en varias', async () => {
     const a = await newClient();
     const quotes = Array.from({ length: 20 }, () => id('quo'));
-    for (const quote of quotes) await a.engine.create('quote', quote, quoteFields());
+    for (const quote of quotes) await a.engine.create('quote', quote, quoteFields(a));
     expect((await a.engine.sync()).state).toBe('synced');
 
     const statements: number[] = [];

@@ -1,28 +1,30 @@
 # Plan de acción vigente
 
-Actualizado: **13 de noviembre de 2026**. El tablero conserva tareas, estados y fechas objetivo; esta guía explica el orden.
+Actualizado: **27 de noviembre de 2026**. El tablero conserva tareas, estados y fechas objetivo. Esta guía explica el orden.
 
 ## Ahora: plan de cierre (D-043)
 
-El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Quedan cinco semanas y se mantienen todas las promesas (D-024); el orden es por valor, para que lo que se termine primero ya le sirva a MACA:
+El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de diciembre. Se mantienen todas las promesas (D-024). El orden y las horas están en el [backlog](../05-backlog-and-hours.md).
 
 | Semana | Bloque | Issues |
 |---|---|---|
 | 13 a 17 nov | Modelo de datos y criterios de aceptación (change de diseño) | #32, #36 |
 | 17 a 24 nov | Base de la app, catálogo y recetas, importación de la lista de insumos y casos de validación del cálculo; revisión de las dependencias Expo (debt-822796e64295) | #40 a #43, #24 |
-| 24 nov a 1 dic | Cotizador, ficha de cliente, imagen de referencia y cotización compartida; entorno de prueba desplegado para la sesión y prueba en el Galaxy S21 con dos dispositivos | #45 a #51, #91, #92, #53, #54 |
-| 2 o 3 dic | Sesión con Mayra y Stephanie con el cotizador funcionando; si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
+| 26 nov | Dirección B, catálogo con fotos y receta con − y + | #110, #42 |
+| 27 nov a 1 dic | Cotizar desde un ramo con precio final, cliente, compartir e historial. Preparar entorno de prueba, catálogo ficticio y prueba con dos dispositivos con el Galaxy S21 | #112, #45 a #47, #50, #51, #53, #54, #91 |
+| 2 o 3 dic | Sesión con MACA para medir los mismos cinco encargos con dos métodos. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
 | 3 a 8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56 a #60, #93 a #96 |
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
 | 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
-- **Ajuste del 26 de noviembre:** antes del cotizador se rehízo la interfaz con la dirección B (#110, D-045, D-046). El cotizador se construye ya con ese sistema de diseño, entre el 28 de noviembre y el 1 de diciembre ([plan de experiencia](../ux/05-plan-de-experiencia-maca.md)).
+- #112 tiene un recorrido local comprobado. Preparar el catálogo, el APK y el entorno de prueba, y ensayar en el Galaxy S21. Consultar el estado de cada comprobación en [E-015](../evidence/E-015-build-quoter.md).
+- Por presupuesto, ramo especial e imagen de referencia quedan en el siguiente incremento del cotizador (#48, #49, #92). [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
 - Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas compara sus capturas con la referencia (D-045).
 - Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.
 
 ## La sesión con MACA (2 o 3 de diciembre)
 
-1. **Prueba de usabilidad** con el cotizador funcionando (#35), que sustituye al prototipo separado (#34). En esa misma sesión revisan lo precargado (los supuestos de precio, los estados del pedido, los turnos y reglas, el envío y la cancelación, el alcance con lo que no incluye y las acciones sin conexión) y se mide la línea base de cinco cotizaciones (#23). MACA también:
+1. **Prueba de usabilidad** en la app (#35, #34). Cronometrar cinco cotizaciones desde un ramo con la hoja y repetir esos encargos con la app (#23). Después revisar los valores precargados de la [guía 02](<02 PREGUNTAS PARA MACA.md>). MACA también:
    - confirma la retención (D-039);
    - decide la cuenta Apple;
    - hace la sesión de cuentas;
@@ -33,7 +35,7 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Quedan c
 
 La implementación empezó el 13 de noviembre de 2026 con la base y el catálogo ([E-012](../evidence/E-012-product-base-and-catalog.md)), después del ADR, de la migración de perfiles (#103) y del modelo de datos. El orden modular es:
 1. catálogo y recetas;
-2. cotizador, con ficha de cliente e imagen de referencia;
+2. cotizador en incrementos, con ficha mínima y tarjeta compartible en #112 e imagen de referencia en #92;
 3. nota y comprobante;
 4. pedidos, con canal externo, reglas y avisos;
 5. calidad y retención;
@@ -44,9 +46,9 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 ## Responsabilidad de Ignacio
 
 - Proporcionar las horas reales; el sistema no las estima.
-- Tener disponibles teléfono y, si es posible, tablet para las pruebas manuales; el Galaxy S21 desde el 24 de noviembre.
+- Tener disponibles el Galaxy S21 y, si es posible, la tablet para las pruebas manuales.
 - Agendar la sesión con MACA del 2 o 3 de diciembre y la capacitación (#70) hacia el 15 de diciembre.
-- Resolver los trámites del ITESZ (#11 a #14 y #78) antes del 20 de noviembre.
+- Comprobar el estado de los trámites del ITESZ (#11 a #14 y #78), cuyo objetivo era el 20 de noviembre.
 - Preguntar a MACA solo lo que únicamente ella puede decidir, en las sesiones planeadas (D-027). Hoy quedan las decisiones de la sesión del 2 o 3 de diciembre (#35): retención, cuenta Apple, cuentas y tablet (ADR-001, sección 13).
 
 ## Responsabilidad del flujo SDD

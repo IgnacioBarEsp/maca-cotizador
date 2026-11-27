@@ -28,20 +28,20 @@ describe('protocolo v1 contra el Worker', () => {
   it('acepta varias ediciones sin conexión de la misma cotización sin conflicto consigo misma', async () => {
     const a = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields(100000));
+    await a.engine.create('quote', quote, quoteFields(a, 100000));
     await a.engine.update('quote', quote, quotePriceFields(120000));
     await a.engine.update('quote', quote, { title: 'segunda edición' });
     await a.engine.update('quote', quote, quotePriceFields(125000));
     const report = await a.engine.sync();
     expect(report).toMatchObject({ state: 'synced', conflicts: 0, pending: 0 });
-    expect(JSON.parse((await serverRecord('quote', quote))?.fields ?? '{}')).toEqual(quoteFields(125000, { title: 'segunda edición' }));
+    expect(JSON.parse((await serverRecord('quote', quote))?.fields ?? '{}')).toEqual(quoteFields(a, 125000, { title: 'segunda edición' }));
   });
 
   it('marca conflicto cuando otra cuenta cambió la cotización antes', async () => {
     const a = await newClient();
     const b = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields(100000));
+    await a.engine.create('quote', quote, quoteFields(a, 100000));
     await a.engine.sync();
     await b.engine.sync();
     await a.engine.update('quote', quote, quotePriceFields(110000));
@@ -57,7 +57,7 @@ describe('protocolo v1 contra el Worker', () => {
   it('un reintento tras perder la respuesta no aplica dos veces la operación', async () => {
     const a = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields(100000));
+    await a.engine.create('quote', quote, quoteFields(a, 100000));
     a.transport.faults = { beforeSend: 0, afterResponse: 1 };
     expect((await a.engine.sync()).state).toBe('offline');
     a.transport.faults = { beforeSend: 0, afterResponse: 0 };
@@ -71,7 +71,7 @@ describe('protocolo v1 contra el Worker', () => {
     const a = await newClient();
     const b = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields(90000));
+    await a.engine.create('quote', quote, quoteFields(a, 90000));
     await a.engine.sync();
     await b.engine.sync();
     const orderA = id('ord');
@@ -94,7 +94,7 @@ describe('protocolo v1 contra el Worker', () => {
     const b = await newClient();
     const quote = id('quo');
     const order = id('ord');
-    await a.engine.create('quote', quote, quoteFields(90000));
+    await a.engine.create('quote', quote, quoteFields(a, 90000));
     await a.engine.createOrder(order, { quoteId: quote, state: 'nuevo' });
     await a.engine.sync();
     await b.engine.sync();
@@ -119,7 +119,7 @@ describe('protocolo v1 contra el Worker', () => {
     const b = await newClient();
     const quote = id('quo');
     const order = id('ord');
-    await a.engine.create('quote', quote, quoteFields(90000));
+    await a.engine.create('quote', quote, quoteFields(a, 90000));
     await a.engine.createOrder(order, { quoteId: quote, state: 'nuevo' });
     await a.engine.sync();
     await b.engine.sync();
@@ -140,8 +140,8 @@ describe('protocolo v1 contra el Worker', () => {
     const b = await newClient();
     const older = id('cli');
     const newer = id('cli');
-    await a.engine.create('client', older, clientFields({ name: 'Cliente ficticio A', phone: '+525550000001' }));
-    await a.engine.create('client', newer, clientFields({ name: 'Cliente ficticio B', phone: '+525550000001' }));
+    await a.engine.create('client', older, clientFields(a, { name: 'Cliente ficticio A', phone: '+525550000001' }));
+    await a.engine.create('client', newer, clientFields(a, { name: 'Cliente ficticio B', phone: '+525550000001' }));
     await a.engine.sync();
     await b.engine.sync();
     await a.engine.acceptMerge(older, newer);
@@ -202,7 +202,7 @@ describe('protocolo v1 contra el Worker', () => {
   it('rechaza un folio fuera del formato sin romper el push (N4)', async () => {
     const a = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields());
+    await a.engine.create('quote', quote, quoteFields(a));
     await a.engine.sync();
     const order = (folio: string): Operation => ({
       opId: crypto.randomUUID(),
@@ -225,8 +225,8 @@ describe('protocolo v1 contra el Worker', () => {
     const a = await newClient();
     const quote1 = id('quo');
     const quote2 = id('quo');
-    await a.engine.create('quote', quote1, quoteFields());
-    await a.engine.create('quote', quote2, quoteFields(2000));
+    await a.engine.create('quote', quote1, quoteFields(a));
+    await a.engine.create('quote', quote2, quoteFields(a, 2000));
     const first = id('ord');
     await a.engine.createOrder(first, { quoteId: quote1, state: 'nuevo' });
     await a.engine.sync();

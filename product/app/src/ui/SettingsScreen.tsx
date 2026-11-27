@@ -1,5 +1,5 @@
 // «Mis precios»: the reference prices (D-012) named as MACA names them: al 100 %, al 80 %, al 75 %.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import type { SessionApi } from '../shell/useSession';
@@ -16,7 +16,8 @@ let counter = 0;
 export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
   const saved = api.catalog?.factors ?? [];
   const editable = api.catalog?.settingsEditable ?? false;
-  const [factors, setFactors] = useState<Factor[]>(saved);
+  const [editedFactors, setEditedFactors] = useState<Factor[] | null>(null);
+  const factors = editedFactors ?? saved;
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const savedDays = String(api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS);
@@ -24,14 +25,8 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
   const visibleDays = enteredDays ?? savedDays;
   const days = parseCount(visibleDays, 60);
   useBack(onDone, api.phase === 'lista');
-  const savedText = JSON.stringify(saved);
-  // A pull with new factors from the other device replaces the form while it has no local edits.
-  const [base, setBase] = useState(savedText);
-  useEffect(() => {
-    if (savedText !== base && JSON.stringify(factors) === base) setFactors(saved);
-    setBase(savedText);
-  }, [savedText]);
 
+  const setFactors = (edit: (current: Factor[]) => Factor[]) => setEditedFactors((current) => edit(current ?? saved));
   const update = (id: string, patch: Partial<Factor>) => setFactors((current) => current.map((factor) => (factor.id === id ? { ...factor, ...patch } : factor)));
   const valid = factors.length > 0 && factors.every((factor) => factor.label.trim() !== '' && parseMultiplier(factor.multiplier) !== null) && factors.filter((factor) => factor.isBase).length === 1;
 
@@ -42,12 +37,14 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
     }
     setSaving(true);
     const ok = await api.change(async (deps) => {
-      await saveFactors(deps, factors.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier })), enteredDays === null ? undefined : days);
+      const prices = editedFactors?.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier }));
+      await saveFactors(deps, prices, enteredDays === null ? undefined : days);
       return true;
     });
     setSaving(false);
     if (ok) {
-      setEnteredDays(null);
+      setEditedFactors((current) => current === editedFactors ? null : current);
+      setEnteredDays((current) => current === enteredDays ? null : current);
       setNotice('Listo. Guardé tus precios y la vigencia de tus cotizaciones.');
     }
   };
@@ -87,7 +84,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
         <Row>
           {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false }])} />}
           <Button label={saving ? 'Guardando…' : 'Guardar mis precios'} onPress={() => void save()} disabled={saving} />
-          <Button variant="secondary" label="Descartar cambios" onPress={() => { setFactors(saved); setEnteredDays(null); setNotice(''); }} />
+          <Button variant="secondary" label="Descartar cambios" onPress={() => { setEditedFactors(null); setEnteredDays(null); setNotice(''); }} />
         </Row>
       )}
     </Screen>

@@ -92,7 +92,20 @@ export function QuoteShareScreen({ api, quote, description, backLabel, onBack, o
   };
 
   const changeStatus = async (status: Exclude<QuoteStatus, 'borrador'>, shareImage = false) => {
-    const updated = await api.change((deps) => transitionQuote(deps, current.id, status, { shareImage }));
+    const updated = await api.change((deps) => transitionQuote(deps, current.id, status, {
+      shareImage,
+      expected: current,
+      checkPreview: status === 'enviada' && shared ? (candidate) => {
+        const { title, finalPriceCents, validUntil } = candidate;
+        const next = finalPriceCents !== null && validUntil ? buildSharedQuote(
+          { title, finalPriceCents, validUntil },
+          { description: candidate.shareDescription, depositPercent: candidate.shareDepositPercent ?? DEFAULT_DEPOSIT },
+        ) : null;
+        if (JSON.stringify(next) !== JSON.stringify(shared)) {
+          throw new Error('La tarjeta cambió. Revísala antes de compartir.');
+        }
+      } : undefined,
+    }));
     if (updated) {
       onUpdated(updated);
       if (status === 'enviada' || status === 'aceptada') successHaptic();
@@ -110,21 +123,15 @@ export function QuoteShareScreen({ api, quote, description, backLabel, onBack, o
       setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
       return;
     }
-    const payload = buildSharedQuote({
-      title: updated.title, finalPriceCents: updated.finalPriceCents, validUntil: updated.validUntil,
-    }, {
-      description: updated.shareDescription,
-      depositPercent: updated.shareDepositPercent ?? DEFAULT_DEPOSIT,
-    });
-    // Never share a price or validity the preview did not show. If the browser
-    // dropped activation during the local write, the next tap can share directly.
-    if (JSON.stringify(payload) !== JSON.stringify(shared) || (Platform.OS === 'web' && navigator.userActivation?.isActive === false)) {
-      setFeedback({ tone: 'info', message: 'La cotización quedó guardada. Revisa la tarjeta y vuelve a tocar Compartir.' });
+    // The preview already matched the frozen record. When the browser loses
+    // activation during that write, the next tap can open sharing directly.
+    if (Platform.OS === 'web' && navigator.userActivation?.isActive === false) {
+      setFeedback({ tone: 'info', message: 'La cotización quedó guardada. Vuelve a tocar Compartir.' });
       return;
     }
     const result = format === 'image' && prepared && 'share' in prepared
       ? await prepared.share()
-      : await shareQuoteText(buildQuoteText(payload));
+      : await shareQuoteText(buildQuoteText(shared));
     if (result === 'copied') setFeedback({ tone: 'ok', message: 'Copiado: pégalo en el chat de tu cliente' });
     else if (result === 'shared' && draft) setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
     else if (result === 'cancelled' && draft) setFeedback({ tone: 'info', message: 'La cotización quedó marcada como enviada. Puedes compartirla de nuevo.' });

@@ -584,7 +584,7 @@ export const styles = StyleSheet.create({
   brandFlowers: { position: 'absolute', right: -10, bottom: -26, opacity: 0.95 },
   wordmark: { width: 150, height: 65 },
   brandWrap: { zIndex: 2, paddingBottom: 24, marginBottom: -24 },
-  savedTarget: { position: 'absolute', left: space.xl, bottom: 1, minHeight: TARGET, justifyContent: 'center' },
+  savedTarget: { position: 'absolute', left: space.xl, bottom: 1, zIndex: 3, minHeight: TARGET, justifyContent: 'center' },
   savedPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, ...shadow },
   savedPillWarn: { backgroundColor: color.softGold, minHeight: 32 },
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
