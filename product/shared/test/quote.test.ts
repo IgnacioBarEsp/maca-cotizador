@@ -118,6 +118,20 @@ describe('cotización desde un ramo (build-quoter)', () => {
     expect(staleLines(lines, inactive)).toEqual([0]);
   });
 
+  it('CA-COT-06: detecta el cambio de un precio que no se usó y conserva los snapshots previos', () => {
+    const regular = linesFromModel(ramo, catalog, null, false);
+    const seasonal = linesFromModel(ramo, catalog, null, true);
+    const shiftedSeason = new Map(catalog).set(rosa.id, { ...rosa, seasonPriceCents: 30000 });
+    const shiftedRegular = new Map(catalog).set(rosa.id, { ...rosa, packagePriceCents: 30000 });
+    expect(staleLines(regular, shiftedSeason, false)).toEqual([0]);
+    expect(staleLines(seasonal, shiftedRegular, true)).toEqual([0]);
+    expect(staleLines(seasonal, catalog, true)).toEqual([]);
+
+    const previousSnapshot = regular.map(({ otherPriceCents: _otherPriceCents, ...line }) => line);
+    expect(validateRecord('quote', quoteRecord(previousSnapshot))).toBeNull();
+    expect(staleLines(previousSnapshot, shiftedRegular, false)).toEqual([0]);
+  });
+
   it('dice dónde queda el precio final entre las referencias', () => {
     const references = storedNumbers(hundredPesos, factors, null).references;
     expect(pricePosition(21000, references)).toEqual({ kind: 'between', lower: 'al 80 %', upper: 'al 100 %' });
@@ -180,9 +194,31 @@ describe('diccionario de cotizaciones y clientes', () => {
     expect(validateRecord('quote', quoteRecord(hundredPesos, withoutSentAt, 21000))).toBe('bad_fields:sentAt:obligatorio');
   });
 
-  it('un descuento sin motivo se rechaza; con motivo pasa', () => {
-    expect(validateRecord('quote', quoteRecord(hundredPesos, {}, 17000))).toBe('bad_fields:finalReason:obligatorio');
-    expect(validateRecord('quote', quoteRecord(hundredPesos, { finalReason: 'Cliente recurrente' }, 17000))).toBeNull();
+  it('la descripción pública y el anticipo permiten snapshots anteriores sin esos campos', () => {
+    const sent = { status: 'enviada', clientId: 'c-1', sentAt: '2026-11-27T19:00:00Z', validUntil: '2026-11-30' };
+    expect(validateRecord('quote', quoteRecord(hundredPesos, sent, 21000))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, shareDescription: 'Descripción ficticia', shareDepositPercent: 0 }, 21000))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, shareDepositPercent: 101 }, 21000))).toBe('bad_fields:shareDepositPercent:entero');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, shareDescription: 'x'.repeat(501) }, 21000))).toBe('bad_fields:shareDescription:texto');
+  });
+
+  it('un descuento se guarda en borrador, pero requiere motivo antes de enviar', () => {
+    const sent = { status: 'enviada', clientId: 'c-1', sentAt: '2026-11-27T19:00:00Z', validUntil: '2026-11-30' };
+    expect(validateRecord('quote', quoteRecord(hundredPesos, {}, 17000))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { status: 'cancelada' }, 17000))).toBeNull();
+    expect(validateRecord('quote', quoteRecord(hundredPesos, sent, 17000))).toBe('bad_fields:finalReason:obligatorio');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, status: 'cancelada' }, 17000))).toBe('bad_fields:finalReason:obligatorio');
+    expect(validateRecord('quote', quoteRecord(hundredPesos, { ...sent, finalReason: 'Cliente recurrente' }, 17000))).toBeNull();
+  });
+
+  it('el precio debajo del costo a precio propio conserva el factor negativo exacto con motivo', () => {
+    const lines = [...hundredPesos, lineFromMaterial(tarjeta, 'unidad', '1', false)];
+    const sent = { status: 'enviada', clientId: 'c-1', sentAt: '2026-11-27T19:00:00Z', validUntil: '2026-11-30' };
+    const record = quoteRecord(lines, { ...sent, finalReason: 'Ramo sencillo' }, 4000);
+    expect(record.effectiveFactor).toBe('-0.1000');
+    expect(validateRecord('quote', record)).toBeNull();
+    expect(validateRecord('quote', { ...record, effectiveFactor: '0.1000' })).toBe('bad_fields:effectiveFactor:calculo');
+    expect(validateRecord('quote', { ...record, finalReason: null })).toBe('bad_fields:finalReason:obligatorio');
   });
 
   it('valida las líneas: tipo, unidad de la receta y cantidad positiva', () => {
@@ -190,8 +226,16 @@ describe('diccionario de cotizaciones y clientes', () => {
     expect(validateRecord('quote', { ...quoteRecord(hundredPesos), lines: JSON.stringify(bad) })).toBe('bad_fields:lines:elemento');
     const zero = [{ ...hundredPesos[0], qty: '0' }] as QuoteSnapshotLine[];
     expect(validateRecord('quote', { ...quoteRecord(hundredPesos), lines: JSON.stringify(zero) })).toBe('bad_fields:lines:elemento');
+    const invalidPrice = [{ ...hundredPesos[0], otherPriceCents: -1 }] as QuoteSnapshotLine[];
+    expect(validateRecord('quote', { ...quoteRecord(hundredPesos), lines: JSON.stringify(invalidPrice) })).toBe('bad_fields:lines:elemento');
     const adjustment: QuoteSnapshotLine[] = [...hundredPesos, { type: 'ajuste', label: 'Mano de obra', amountCents: 5000, applyFactor: false }];
     expect(validateRecord('quote', quoteRecord(adjustment))).toBeNull();
+  });
+
+  it('60 líneas sencillas con IDs UUID y ambos precios caben en el límite vigente', () => {
+    const material = { ...rosa, id: '4e04c845-ebcb-4008-9f89-9f553f24df51' };
+    const line = lineFromMaterial(material, 'unidad', '1', false);
+    expect(validateRecord('quote', quoteRecord(Array(60).fill(line)))).toBeNull();
   });
 
   it('entry no cambia y anonymizedAt solo lo escribe el servidor', () => {

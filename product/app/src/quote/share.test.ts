@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { buildQuoteText, buildSharedQuote } from './share';
+
+describe('cotización para compartir', () => {
+  it('comparte solo los campos públicos (CA-NOT-01)', () => {
+    const quote = {
+      title: 'Ramo amanecer',
+      finalPriceCents: 26789,
+      validUntil: '2026-12-03',
+      costCents: 12345,
+      references: [{ label: 'Precio privado de prueba', priceCents: 24001 }],
+      effectiveFactor: '2.1067',
+      finalReason: 'Ramo sencillo',
+      lines: [{ name: 'Flor centinela', colorNote: 'Color interno de prueba' }],
+      clientPhone: '+525550000001',
+      notes: 'nota interna de prueba',
+      imageKeys: ['0123456789abcdef0123456789abcdef'],
+    };
+    const details = { description: 'Flores en tonos del alba', depositPercent: 50, privateNote: 'otra nota interna' };
+    const projection = buildSharedQuote(quote, details);
+    expect(projection).toEqual({
+      shopName: "MACA D'tallitos florales",
+      title: 'Ramo amanecer',
+      description: 'Flores en tonos del alba',
+      finalPrice: '$267.89',
+      validity: '3 de diciembre de 2026',
+      deposit: '50 %',
+    });
+    const text = buildQuoteText(projection);
+    expect(text).toContain('Flores en tonos del alba');
+    expect(text).toContain('Total: *$267.89*');
+    expect(text).toContain('Válida hasta el 3 de diciembre de 2026.');
+    expect(text).toContain('Anticipo para reservar: 50 %.');
+    for (const internal of ['123.45', '240.01', 'Precio privado de prueba', '2.1067', 'Ramo sencillo', 'Flor centinela', 'Color interno de prueba', quote.clientPhone, quote.notes, quote.imageKeys[0], details.privateNote]) {
+      expect(text).not.toContain(internal);
+    }
+  });
+
+  it('omite una descripción vacía', () => {
+    const projection = buildSharedQuote(
+      { title: 'Ramo amanecer', finalPriceCents: 7900, validUntil: '2026-12-03' },
+      { description: '  ', depositPercent: 0 },
+    );
+    expect(buildQuoteText(projection)).toContain('*Ramo amanecer*\nTotal: *$79.00*');
+  });
+});

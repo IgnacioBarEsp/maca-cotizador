@@ -7,7 +7,8 @@ import { AppState, Platform } from 'react-native';
 import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
 import { pendingImages, uploadQueued, type ImageTransport } from '../catalog/images';
-import { loadCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
@@ -62,6 +63,7 @@ export function useSession() {
   const [passphraseIsNew, setPassphraseIsNew] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
   const [failed, setFailed] = useState<FailedOp[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [pending, setPending] = useState(0);
@@ -74,7 +76,10 @@ export function useSession() {
   const lastActivity = useRef(Date.now());
 
   const refresh = useCallback(async (current: Session) => {
-    setCatalog(await loadCatalog(current.store));
+    const records = await current.store.listRecords();
+    if (sessionRef.current !== current) return;
+    setCatalog(readCatalog(records));
+    setQuoteData(readQuotes(records));
     setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
     setConflicts(await current.store.listConflicts());
@@ -360,6 +365,7 @@ export function useSession() {
     passphraseIsNew,
     session,
     catalog,
+    quoteData,
     pending,
     failed,
     conflicts,

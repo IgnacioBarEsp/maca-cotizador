@@ -1,5 +1,7 @@
 import { SELF, env } from 'cloudflare:test';
 import { SignJWT, generateKeyPair, importJWK, type JWK } from 'jose';
+import { storedNumbers, type QuoteSnapshotLine } from '../../shared/src/domain/quote';
+import type { Factor } from '../../shared/src/domain/pricing';
 import { MemoryRecordStore, NetworkError, SyncEngine, type Transport, type TransportResponse } from '../../shared/src/protocol/index';
 import type { Fields, LinkResponse, PullResponse, PushRequest, PushResponse } from '../../shared/src/protocol/types';
 
@@ -17,6 +19,42 @@ export function materialFields(patch: Fields = {}): Fields {
     active: true,
     ...patch,
   };
+}
+
+const quoteLines: QuoteSnapshotLine[] = [
+  {
+    type: 'material', materialId: 'mat-ficticio', name: 'Flor ficticia', kind: 'flor', recipeUnit: 'tallo',
+    measure: 'unidad', qty: '1', packagePriceCents: 100, unitsPerPackage: 1, seasonApplied: false, applyFactor: true,
+  },
+];
+const quoteFactors: Factor[] = [{ id: 'f100', label: '100 %', multiplier: '2.6', isBase: true }];
+
+/** Valid fictitious quote with the same snapshot lines across price edits. */
+export function quoteFields(finalPriceCents = 1000, patch: Fields = {}): Fields {
+  const numbers = storedNumbers(quoteLines, quoteFactors, finalPriceCents);
+  return {
+    createdBy: 'uid-ficticio',
+    createdAt: '2026-11-13T18:00:00Z',
+    entry: 'modelo',
+    title: 'Ramo ficticio',
+    lines: JSON.stringify(quoteLines),
+    useSeasonPrices: false,
+    costCents: numbers.costCents,
+    references: JSON.stringify(numbers.references),
+    finalPriceCents,
+    effectiveFactor: numbers.effectiveFactor,
+    status: 'borrador',
+    shareImage: false,
+    ...patch,
+  };
+}
+
+export function quotePriceFields(finalPriceCents: number): Fields {
+  return { finalPriceCents, effectiveFactor: storedNumbers(quoteLines, quoteFactors, finalPriceCents).effectiveFactor };
+}
+
+export function clientFields(patch: Fields = {}): Fields {
+  return { createdBy: 'uid-ficticio', createdAt: '2026-11-13T18:00:00Z', name: 'Cliente ficticio', channel: 'whatsapp', ...patch };
 }
 
 export const BASE_URL = 'https://spike.test';

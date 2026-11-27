@@ -2,9 +2,11 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
+import Animated, { cubicBezier, Easing, FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
+import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, type } from './theme';
@@ -28,8 +30,16 @@ export function useBack(onBack: () => void, enabled = true): void {
 }
 
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+  const initial = useInitialReducedMotion();
+  const [reduced, setReduced] = useState(initial);
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const update = () => setReduced(media.matches);
+      update();
+      media.addEventListener('change', update);
+      return () => media.removeEventListener('change', update);
+    }
     let alive = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((value) => alive && setReduced(value)).catch(() => undefined);
     const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
@@ -68,14 +78,20 @@ interface TapProps {
   instant?: boolean;
 }
 
-/** Press feedback on the same frame: a 0.96 scale in 120 ms, or nothing when the phone asks for reduced motion. */
+const pressTransition = {
+  transitionProperty: 'transform',
+  transitionTimingFunction: cubicBezier(...motion.pressCurve),
+} as const;
+const restScale = { transform: [{ scale: 1 }], transitionDuration: motion.release };
+const pressedScale = { transform: [{ scale: motion.pressScale }], transitionDuration: motion.press };
+const touchRetention = { top: 12, bottom: 12, left: 12, right: 12 };
+const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_pressDelay: 0 };
+
+/** Move the visual surface while its target remains fixed. */
 export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide, instant }: TapProps) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
-  const animate = (to: number) => {
-    if (reduced || wide || instant) return;
-    Animated.timing(scale, { toValue: to, duration: motion.press, easing: motion.enter, useNativeDriver: Platform.OS !== 'web' }).start();
-  };
+  const keyboardPress = useRef(false);
+  const animatePress = !reduced && !wide && !instant && !disabled && accessibilityRole !== 'tab';
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -84,11 +100,18 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
       aria-selected={accessibilityRole === 'tab' ? !!selected : undefined}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => animate(motion.pressScale)}
-      onPressOut={() => animate(1)}
+      onPressIn={(event) => { keyboardPress.current = Platform.OS === 'web' && event.type === 'keydown'; }}
+      hitSlop={4}
+      pressRetentionOffset={touchRetention}
+      {...immediatePress}
     >
       {({ pressed }) => (
-        <Animated.View style={[style, { transform: [{ scale }] }, wide && pressed && styles.pressedWide, disabled && styles.disabled]}>{children}</Animated.View>
+        <Animated.View style={[
+          style, animatePress && pressTransition, animatePress && (pressed && !keyboardPress.current ? pressedScale : restScale),
+          wide && pressed && styles.pressedWide, !wide && !animatePress && pressed && styles.pressedInstant, disabled && styles.disabled,
+        ]}>
+          {children}
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -128,7 +151,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
       {status.needsAction ? (
-        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={styles.savedTarget}>
+        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
           <View style={[styles.savedPill, styles.savedPillWarn]}>{pill}</View>
         </Pressable>
       ) : (
@@ -191,13 +214,30 @@ const NOTICE_TONES = {
   error: { backgroundColor: color.softDanger, text: color.danger },
 } as const;
 
-export function Notice({ tone = 'info', children }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode }) {
-  const palette = NOTICE_TONES[tone];
+const noticeEnter = new Keyframe({
+  0: { opacity: 0, transform: [{ translateY: motion.noticeRise }] },
+  100: { opacity: 1, transform: [{ translateY: 0 }], easing: Easing.bezier(...motion.enter) },
+}).duration(motion.noticeEnter).reduceMotion(ReduceMotion.Never);
+const noticeFadeIn = FadeIn.duration(motion.noticeReducedEnter).easing(Easing.bezier(...motion.enter)).reduceMotion(ReduceMotion.Never);
+const noticeFadeOut = FadeOut.duration(motion.noticeExit).easing(Easing.bezier(...motion.exit)).reduceMotion(ReduceMotion.Never);
+
+function NoticeMotion({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
   return (
+    <Animated.View collapsable={false} entering={reduced ? noticeFadeIn : noticeEnter} exiting={noticeFadeOut}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export function Notice({ tone = 'info', children, animated = false }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode; animated?: boolean }) {
+  const palette = NOTICE_TONES[tone];
+  const content = (
     <View style={[styles.notice, { backgroundColor: palette.backgroundColor }]} accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
       <Text style={[type.body, { color: palette.text, fontSize: 14 }]}>{children}</Text>
     </View>
   );
+  return animated ? <NoticeMotion>{content}</NoticeMotion> : content;
 }
 
 export function Loading({ label }: { label: string }) {
@@ -274,7 +314,9 @@ interface FieldProps {
   error?: string | null;
   hint?: string;
   placeholder?: string;
-  keyboardType?: KeyboardTypeOptions;
+  keyboardType?: TextInputProps['keyboardType'];
+  inputMode?: TextInputProps['inputMode'];
+  enterKeyHint?: TextInputProps['enterKeyHint'];
   secureTextEntry?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words';
   multiline?: boolean;
@@ -282,7 +324,13 @@ interface FieldProps {
   prefix?: string;
 }
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
+const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
+  'decimal-pad': 'decimal',
+  'number-pad': 'numeric',
+  'phone-pad': 'tel',
+};
+
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
   return (
     <View style={styles.field}>
       <Text style={type.label}>{label}</Text>
@@ -298,6 +346,8 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           placeholder={placeholder}
           placeholderTextColor={color.muted}
           keyboardType={keyboardType}
+          inputMode={inputMode ?? (keyboardType ? fieldInputModes[keyboardType] : undefined)}
+          enterKeyHint={enterKeyHint ?? (onSubmitEditing ? 'done' : undefined)}
           secureTextEntry={secureTextEntry}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
@@ -337,7 +387,8 @@ export function Chips<T extends string>({ label, options, value, onChange, names
               accessibilityLabel={names?.[option] ?? option}
               onPress={() => onChange(option)}
               {...spaceKey(() => onChange(option))}
-              style={[styles.chip, selected && styles.chipSelected]}
+              style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressedInstant]}
+              {...immediatePress}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{names?.[option] ?? option}</Text>
             </Pressable>
@@ -364,7 +415,8 @@ export function Choice<T extends string>({ label, options, value, onChange, name
               accessibilityLabel={names?.[option] ?? option}
               onPress={() => onChange(option)}
               {...spaceKey(() => onChange(option))}
-              style={[styles.choiceItem, selected && styles.choiceSelected]}
+              style={({ pressed }) => [styles.choiceItem, selected && styles.choiceSelected, pressed && styles.pressedInstant]}
+              {...immediatePress}
             >
               <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{names?.[option] ?? option}</Text>
             </Pressable>
@@ -382,7 +434,7 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
       {options.map((option) => {
         const selected = option === value;
         return (
-          <Pressable key={option} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={names[option]} onPress={() => onChange(option)} style={[styles.segment, selected && styles.segmentOn]}>
+          <Pressable key={option} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={names[option]} onPress={() => onChange(option)} style={({ pressed }) => [styles.segment, selected && styles.segmentOn, pressed && styles.pressedInstant]} {...immediatePress}>
             <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>{names[option]}</Text>
           </Pressable>
         );
@@ -393,7 +445,7 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
 
 export function Toggle({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string }) {
   return (
-    <Pressable style={styles.toggle} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))}>
+    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))} {...immediatePress}>
       <View style={styles.flexText}>
         <Text style={type.strong}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
@@ -444,7 +496,10 @@ export function Stepper({ value, onChange, step, unit, name, invalid }: { value:
   const bump = (direction: 1 | -1) => {
     const current = Number.isFinite(numeric) ? numeric : 0;
     const next = Math.max(0, Math.round((current + direction * step) * 1000) / 1000);
-    if (next > 0) onChange(String(next));
+    if (next > 0 && next !== current) {
+      onChange(String(next));
+      selectionTick();
+    }
   };
   return (
     <View style={styles.stepper}>
@@ -456,6 +511,8 @@ export function Stepper({ value, onChange, step, unit, name, invalid }: { value:
         value={value === '0.5' ? '½' : value}
         onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
         keyboardType="decimal-pad"
+        inputMode="decimal"
+        enterKeyHint="done"
         selectTextOnFocus
         style={[styles.stepValue, invalid && styles.stepInvalid]}
       />
@@ -488,7 +545,7 @@ export function BottomNav<T extends string>({ items, active, onChange }: { items
       {items.map((item) => {
         const selected = item.id === active;
         return (
-          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={styles.navItem}>
+          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={({ pressed }) => [styles.navItem, pressed && styles.pressedInstant]} {...immediatePress}>
             <View style={[styles.navMark, selected && styles.navMarkOn]} />
             <Icon name={item.icon} size={23} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
             <Text style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
@@ -511,7 +568,7 @@ export function SearchBox({ value, onChangeText, placeholder }: { value: string;
   return (
     <View style={styles.search}>
       <Icon name="search" size={18} tint={color.muted} />
-      <TextInput accessibilityLabel={placeholder} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} />
+      <TextInput accessibilityLabel={placeholder} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search" />
     </View>
   );
 }
@@ -546,6 +603,7 @@ export const styles = StyleSheet.create({
   compact: { minHeight: TARGET, paddingHorizontal: space.lg, borderRadius: radius.md },
   compactText: { fontSize: 14 },
   disabled: { opacity: 0.45 },
+  pressedInstant: { opacity: 0.8 },
   pressedWide: { backgroundColor: '#F2ECE2' },
   field: { gap: 6 },
   inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
@@ -591,5 +649,5 @@ export const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
-  searchInput: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink },
+  searchInput: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
 });

@@ -4,11 +4,23 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
 import { formatMoney, moneyInput, parseCount, parseMoney } from '../catalog/format';
-import { materialInputOf, removeMaterial, saveMaterial, setActive, type MaterialInput, type MaterialRecord } from '../catalog/repository';
+import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type BouquetPriceImpact, type MaterialInput, type MaterialRecord } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Card, Chips, Choice, Field, Notice, Row, Screen, Tag, Title, Toggle, useBack } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { color, space, type } from './theme';
+
+const bouquetCount = (count: number) => `${count} ${count === 1 ? 'ramo' : 'ramos'}`;
+
+function priceNotes(impact: BouquetPriceImpact): string[] {
+  const notes: string[] = [];
+  if (impact.priceChanges) notes.push(`Cambió el precio de ${bouquetCount(impact.priceChanges)}.`);
+  if (impact.seasonalPriceChanges) notes.push(`Cambió el precio de temporada de ${bouquetCount(impact.seasonalPriceChanges)}.`);
+  if (impact.needsReview) {
+    notes.push(impact.needsReview === 1 ? 'Todavía lo lleva 1 ramo. Revisa su receta.' : `Todavía lo llevan ${bouquetCount(impact.needsReview)}. Revisa sus recetas.`);
+  }
+  return notes;
+}
 
 export function InsumoScreen({ api, material, onDone }: { api: SessionApi; material: MaterialRecord | null; onDone: (notice: string) => void }) {
   const [name, setName] = useState(material?.name ?? '');
@@ -68,7 +80,10 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     const result = await api.change((deps) => saveMaterial(deps, material?.id ?? null, input, base));
     setSaving(false);
     if (!result) return;
-    onDone(result.duplicates.length > 0 ? `Se guardó “${name.trim()}”. Ojo: ya había otro con ese nombre; revisa si es el mismo.` : `Se guardó “${name.trim()}”.`);
+    const notices = priceNotes(result.impact);
+    const confirmation = notices.length > 0 ? 'Listo.' : `Se guardó “${name.trim()}”.`;
+    if (result.duplicates.length > 0) notices.push('Ojo: ya había otro con ese nombre. Revisa si es el mismo.');
+    onDone([confirmation, ...notices].join(' '));
   };
 
   const remove = async () => {
@@ -80,9 +95,11 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   };
 
   const stopUsing = async () => {
-    if (!material) return;
-    const ok = await api.change((deps) => setActive(deps, 'material', material.id, false).then(() => true));
-    if (ok) onDone(`“${material.name}” ya no aparece al armar ramos nuevos; los ramos que lo llevan siguen igual.`);
+    if (!material || saving) return;
+    setSaving(true);
+    const impact = await api.change((deps) => deactivateMaterial(deps, material.id));
+    setSaving(false);
+    if (impact) onDone([`“${material.name}” ya no aparece al armar ramos nuevos.`, ...priceNotes(impact)].join(' '));
   };
 
   return (
@@ -111,7 +128,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
         {inUse && (
           <Card>
             <Body>No se puede borrar porque lo llevan estos ramos: {inUse.join(', ')}.</Body>
-            <Button variant="secondary" label="Que ya no aparezca en ramos nuevos" onPress={() => void stopUsing()} />
+            <Button variant="secondary" label="Que ya no aparezca en ramos nuevos" onPress={() => void stopUsing()} disabled={saving} />
           </Card>
         )}
         {material && !confirmDelete && !inUse && <Button variant="danger" label="Borrar" onPress={() => setConfirmDelete(true)} accessibilityLabel={`Borrar ${material.name}`} />}

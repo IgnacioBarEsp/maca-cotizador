@@ -3,13 +3,20 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
+import type { QuoteRecord } from '../quote/repository';
 import { Bouquet } from './art';
-import { Button, Eyebrow, Notice, Screen, Tag, Tap, Title } from './kit';
+import { Button, Eyebrow, Heading, Notice, Row, Screen, Tag, Tap, Title } from './kit';
+import { QuoteList } from './QuoteLists';
 import { color, radius, shadow, space, type } from './theme';
 
-export function HomeScreen({ api, header, onCatalog }: { api: SessionApi; header: ReactNode; onCatalog: () => void }) {
+export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: {
+  api: SessionApi; header: ReactNode; onCatalog: () => void; onBouquets: () => void; onOpenQuote: (quote: QuoteRecord) => void;
+}) {
   const [soon, setSoon] = useState(false);
   const hasRamos = (api.catalog?.models.filter((model) => model.active).length ?? 0) > 0;
+  const quotes = api.quoteData?.quotes ?? [];
+  const waiting = quotes.filter((quote) => quote.status === 'enviada');
+  const drafts = quotes.filter((quote) => quote.status === 'borrador');
   return (
     <View style={styles.flex}>
       {header}
@@ -22,9 +29,9 @@ export function HomeScreen({ api, header, onCatalog }: { api: SessionApi; header
         <Way
           title="Desde un ramo"
           text="Elige uno de tu catálogo y cámbiale lo que pida el cliente."
-          tag={<Tag tone="neutral">Muy pronto</Tag>}
+          tag={null}
           art={<View style={styles.thumb}><Bouquet kind="blush" seed={11} width={86} height={86} /></View>}
-          onPress={() => setSoon(true)}
+          onPress={onBouquets}
         />
         <Way
           title="Por presupuesto"
@@ -40,8 +47,17 @@ export function HomeScreen({ api, header, onCatalog }: { api: SessionApi; header
           art={<View style={styles.blank}><Text style={styles.blankText}>Foto del cliente</Text></View>}
           onPress={() => setSoon(true)}
         />
-        {soon && <Notice tone="info">Cotizar llega en la próxima versión de la app. Mientras tanto, arma tus ramos con su foto y su receta en «Catálogo»: así cotizarlos tomará unos toques.</Notice>}
-        <Button variant="secondary" icon="catalogo" label={hasRamos ? 'Ver mi catálogo' : 'Agregar mis ramos'} onPress={onCatalog} />
+        {soon && <Notice tone="info">Por ahora puedes cotizar desde un ramo de tu catálogo.</Notice>}
+        {waiting.length > 0 && (
+          <View style={styles.gap}>
+            <Row style={styles.section}><Heading>Por responder</Heading><Text style={type.body}>{waiting.length}</Text></Row>
+            <QuoteList quotes={waiting} api={api} onOpen={onOpenQuote} />
+          </View>
+        )}
+        {drafts.length > 0 && (
+          <View style={styles.gap}><Heading>Borradores</Heading><QuoteList quotes={drafts} api={api} onOpen={onOpenQuote} /></View>
+        )}
+        {!hasRamos && <Button variant="secondary" icon="catalogo" label="Agregar mis ramos" onPress={onCatalog} />}
       </Screen>
     </View>
   );
@@ -63,6 +79,7 @@ function Way({ title, text, tag, art, onPress }: { title: string; text: string; 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   gap: { gap: 6, marginTop: space.sm },
+  section: { justifyContent: 'space-between', alignItems: 'center' },
   way: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, ...shadow },
   wayText: { flex: 1, gap: 6 },
   wayTitle: { ...type.heading, fontSize: 19 },

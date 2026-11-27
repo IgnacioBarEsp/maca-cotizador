@@ -38,7 +38,7 @@ interface SizeDraft {
 let counter = 0;
 const draftKey = () => `l${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: ModelRecord | null; onDone: (notice: string) => void }) {
+export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; model: ModelRecord | null; onDone: (notice: string) => void; onQuote: (model: ModelRecord) => void }) {
   const catalog = api.catalog;
   const [name, setName] = useState(model?.name ?? '');
   const [description, setDescription] = useState(model?.description ?? '');
@@ -163,7 +163,9 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
           </Row>
         </View>
       )}
-      <Screen footer={<View style={styles.footer}><Button label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving} /></View>}>
+      <Screen footer={<View style={styles.footer}>{model?.active && !dirty
+        ? <Button label="Cotizar este ramo" onPress={() => onQuote(model)} />
+        : <Button label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving} />}</View>}>
         <View>
           <Photo uri={photoUri} fallback={look} height={190} />
           <View style={styles.photoActions}>

@@ -42,7 +42,7 @@ export function baseFactor(factors: Factor[]): Factor | undefined {
 }
 
 /** «al 100 %» from the factor label «100 %», or the label as is when it has another form. */
-export function referenceName(factor: Factor): string {
+export function referenceName(factor: Pick<Factor, 'label'>): string {
   return /^\d/.test(factor.label.trim()) ? `al ${factor.label.trim()}` : factor.label.trim();
 }
 

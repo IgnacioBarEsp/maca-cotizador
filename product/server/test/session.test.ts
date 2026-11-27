@@ -1,7 +1,7 @@
 import { SELF, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import type { LinkResponse } from '../../shared/src/protocol/types';
-import { BASE_URL, callLink, materialFields, newClient, signToken } from './helpers';
+import { BASE_URL, callLink, clientFields, materialFields, newClient, quoteFields, signToken } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -122,7 +122,7 @@ describe('sesión del dispositivo, época y versión', () => {
     const a = await newClient();
     const b = await newClient(a.link.uid);
     const client = id('cli');
-    await a.engine.create('client', client, { name: 'Nombre anterior ficticio', phone: '555 000 0003' });
+    await a.engine.create('client', client, clientFields({ name: 'Nombre anterior ficticio', phone: '+525550000003' }));
     await a.engine.sync();
     const restorePoint = (await env.DB.prepare('SELECT MAX(seq) AS seq FROM change_log').first<{ seq: number }>())?.seq ?? 0;
     const before = await env.DB.prepare("SELECT revision, seq, fields FROM records WHERE entity = 'client' AND id = ?")
@@ -166,7 +166,7 @@ describe('sesión del dispositivo, época y versión', () => {
     const restorePoint = (await env.DB.prepare('SELECT MAX(seq) AS seq FROM change_log').first<{ seq: number }>())?.seq ?? 0;
     const quote = id('quo');
     const order = id('ord');
-    await a.engine.create('quote', quote, { totalCents: 1000 });
+    await a.engine.create('quote', quote, quoteFields());
     await a.engine.createOrder(order, { quoteId: quote, state: 'nuevo' });
     await a.engine.sync();
     await a.engine.update('order', order, { state: 'estado-inexistente' });
@@ -188,7 +188,7 @@ describe('sesión del dispositivo, época y versión', () => {
   it('borrar en el dispositivo quita en la misma transacción la copia en recuperados (N7)', async () => {
     const a = await newClient();
     const client = id('cli');
-    await a.engine.create('client', client, { name: 'Nombre ficticio', phone: '555 000 0004' });
+    await a.engine.create('client', client, clientFields({ name: 'Nombre ficticio', phone: '+525550000004' }));
     await a.engine.sync();
     // A copy of this record already sits in "recuperados" from an earlier restore.
     await a.store.setMeta({ recovered: JSON.stringify([{ entity: 'client', id: client, deleted: false, fields: { name: 'Copia ficticia' } }]) });

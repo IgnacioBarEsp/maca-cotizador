@@ -1,0 +1,208 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
+import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { successHaptic } from '../platform/haptics';
+import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem } from '../platform/share';
+import { anotherVersion, transitionQuote, type QuoteRecord } from '../quote/repository';
+import { buildQuoteText, buildSharedQuote, type SharedQuote } from '../quote/share';
+import type { SessionApi } from '../shell/useSession';
+import { BackBar, Body, Button, Card, Notice, Row, Screen, Tag, Title, useBack } from './kit';
+import { color, fontAssets, radius, space, type } from './theme';
+
+interface Props {
+  api: SessionApi;
+  quote: QuoteRecord;
+  description?: string | null;
+  backLabel: string;
+  onBack: () => void;
+  onUpdated: (quote: QuoteRecord) => void;
+  onVersion: (quote: QuoteRecord) => void;
+}
+
+const STATUS: Record<QuoteStatus, string> = {
+  borrador: 'Borrador',
+  enviada: 'Enviada',
+  aceptada: 'Aceptada',
+  rechazada: 'Rechazada',
+  cancelada: 'Cancelada',
+};
+
+type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
+const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
+
+export function QuoteShareScreen({ api, quote, description, backLabel, onBack, onUpdated, onVersion }: Props) {
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const card = useRef<View>(null);
+  const [cardLayout, setCardLayout] = useState('');
+  const [image, setImage] = useState<{ content: SharedQuote; layout: string; result: PreparedQuoteImage | ShareProblem } | null>(null);
+
+  const current = api.quoteData?.quotes.find((item) => item.id === quote.id) ?? quote;
+  const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
+  const draft = current.status === 'borrador';
+  const waiting = current.status === 'enviada';
+  const now = new Date();
+  const validDays = api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS;
+  const depositPercent = (draft ? api.quoteData?.depositPercent : current.shareDepositPercent) ?? DEFAULT_DEPOSIT;
+  const sharedDescription = draft ? description : current.shareDescription;
+  const validUntil = draft ? validUntilFor(now, validDays) : current.validUntil;
+  const { title, finalPriceCents } = current;
+  const shared = useMemo(() => finalPriceCents !== null && validUntil
+    ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent })
+    : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent]);
+  const shareable = Boolean(current.clientId && shared && (draft || waiting));
+  const prepared = image && image.content === shared && image.layout === cardLayout ? image.result : null;
+  const [brand, ...tagline] = shared?.shopName.split(' ') ?? [];
+
+  useEffect(() => {
+    if (!shareable || !shared || !card.current || !cardLayout) return;
+    let disposed = false;
+    let capture: PreparedQuoteImage | null = null;
+    void prepareQuoteImage(card.current).then((result) => {
+      if ('share' in result) capture = result;
+      if (disposed) capture?.release();
+      else setImage({ content: shared, layout: cardLayout, result });
+    });
+    return () => {
+      disposed = true;
+      capture?.release();
+    };
+  }, [shareable, shared, cardLayout]);
+
+  const back = () => {
+    if (!writing.current) onBack();
+  };
+  useBack(back, api.phase !== 'bloqueada' && api.phase !== 'frase');
+
+  const perform = (task: () => Promise<void>) => {
+    if (writing.current) return;
+    writing.current = true;
+    setBusy(true);
+    setFeedback(null);
+    api.setMessage('');
+    void task().catch(() => {
+      setFeedback({ tone: 'error', message: 'No pudimos completar este cambio. Intenta de nuevo.' });
+    }).finally(() => {
+      writing.current = false;
+      setBusy(false);
+    });
+  };
+
+  const changeStatus = async (status: Exclude<QuoteStatus, 'borrador'>, shareImage = false) => {
+    const updated = await api.change((deps) => transitionQuote(deps, current.id, status, { shareImage }));
+    if (updated) {
+      onUpdated(updated);
+      if (status === 'enviada' || status === 'aceptada') successHaptic();
+      setMore(false);
+    }
+    return updated;
+  };
+
+  const share = (format: 'text' | 'image' | 'manual') => perform(async () => {
+    if (!shareable || !shared) return;
+    if (format === 'image' && (!prepared || !('share' in prepared))) return;
+    const updated = draft ? await changeStatus('enviada', format === 'image') : current;
+    if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
+    if (format === 'manual') {
+      setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
+      return;
+    }
+    const payload = buildSharedQuote({
+      title: updated.title, finalPriceCents: updated.finalPriceCents, validUntil: updated.validUntil,
+    }, {
+      description: updated.shareDescription,
+      depositPercent: updated.shareDepositPercent ?? DEFAULT_DEPOSIT,
+    });
+    // Never share a price or validity the preview did not show. If the browser
+    // dropped activation during the local write, the next tap can share directly.
+    if (JSON.stringify(payload) !== JSON.stringify(shared) || (Platform.OS === 'web' && navigator.userActivation?.isActive === false)) {
+      setFeedback({ tone: 'info', message: 'La cotización quedó guardada. Revisa la tarjeta y vuelve a tocar Compartir.' });
+      return;
+    }
+    const result = format === 'image' && prepared && 'share' in prepared
+      ? await prepared.share()
+      : await shareQuoteText(buildQuoteText(payload));
+    if (result === 'copied') setFeedback({ tone: 'ok', message: 'Copiado: pégalo en el chat de tu cliente' });
+    else if (result === 'shared' && draft) setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
+    else if (result === 'cancelled' && draft) setFeedback({ tone: 'info', message: 'La cotización quedó marcada como enviada. Puedes compartirla de nuevo.' });
+    else if (typeof result === 'object') setFeedback({ tone: 'error', message: result.problem });
+  });
+
+  const copyForEditing = () => perform(async () => {
+    const version = await api.change((deps) => anotherVersion(deps, current));
+    if (version) onVersion(version);
+  });
+  const statusLabel = isExpired(current, now) ? 'Vencida' : STATUS[current.status];
+
+  return (
+    <View style={styles.root}>
+      <BackBar label={backLabel} onPress={back} />
+      <Screen>
+        <View style={styles.intro}>
+          <Title>{draft ? 'Lista para enviar' : 'Cotización'}</Title>
+          {client ? <Body muted>{`Para ${client.name}`}</Body> : null}
+          {shared && <Body>Así la verá tu cliente.</Body>}
+          {!draft && <Row><Tag tone={current.status === 'aceptada' ? 'sage' : statusLabel === 'Vencida' ? 'gold' : 'neutral'}>{statusLabel}</Tag></Row>}
+        </View>
+        {shared ? (
+          <View ref={card} collapsable={false} style={styles.card}
+            onLayout={({ nativeEvent: { layout: { width, height } } }) => setCardLayout(`${width}x${height}`)}>
+            <View>
+              <Text style={styles.wordmark}>{brand}</Text>
+              <Text style={styles.tagline}>{tagline.join(' ')}</Text>
+            </View>
+            <Text style={styles.title}>{shared.title}</Text>
+            {shared.description ? <Text style={styles.description}>{shared.description}</Text> : null}
+            <View style={styles.total}>
+              <View style={styles.amountLabel}>
+                <Text style={styles.totalLabel}>Total</Text>
+                <Text style={type.small}>{`Válida hasta el ${shared.validity}`}</Text>
+              </View>
+              <Text style={type.bigPrice}>{shared.finalPrice}</Text>
+            </View>
+            <Text style={styles.description}>{`Anticipo para reservar: ${shared.deposit}`}</Text>
+          </View>
+        ) : (
+          <Card><Title size="title">{title}</Title></Card>
+        )}
+        {shared && <Notice tone="ok">No incluye tus costos ni tus precios de referencia.</Notice>}
+        {feedback && <Notice animated tone={feedback.tone}>{feedback.message}</Notice>}
+        {api.message !== '' && <Notice animated tone="error">{api.message}</Notice>}
+        {shareable && (
+          <View style={styles.actions}>
+            <Button label="Compartir por WhatsApp" icon="whatsapp" onPress={() => share('text')} disabled={busy} />
+            <Button label="Compartir como imagen" icon="camera" variant="secondary" onPress={() => share('image')} disabled={busy || !prepared || 'problem' in prepared} />
+            {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
+            {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
+          </View>
+        )}
+        {waiting && (
+          <View style={styles.actions}>
+            <Button label="Ya aceptó" icon="check" onPress={() => perform(async () => { await changeStatus('aceptada'); })} disabled={busy} />
+            <Button label="No le interesó" variant="secondary" onPress={() => perform(async () => { await changeStatus('rechazada'); })} disabled={busy} />
+            <Button label="Hacer otra versión" variant="secondary" onPress={copyForEditing} disabled={busy} />
+            <Button label="Más opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
+            {more && <Button label="Cancelar cotización" variant="danger" onPress={() => perform(async () => { await changeStatus('cancelada'); })} disabled={busy} />}
+          </View>
+        )}
+      </Screen>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: color.cream },
+  intro: { gap: space.sm },
+  card: { backgroundColor: color.paper, borderColor: color.line, borderWidth: 1, borderRadius: radius.xl, padding: space.lg, gap: space.md },
+  wordmark: { ...type.heading, letterSpacing: 3, textAlign: 'center' },
+  tagline: { ...type.small, fontFamily: fontAssets.serifItalic, color: color.blue, textAlign: 'center' },
+  title: { ...type.title, textAlign: 'center' },
+  description: { ...type.body, textAlign: 'center' },
+  total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
+  amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
+  totalLabel: { ...type.label, color: color.goldText },
+  actions: { gap: space.sm },
+});

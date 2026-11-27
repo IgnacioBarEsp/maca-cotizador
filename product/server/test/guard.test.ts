@@ -4,7 +4,7 @@ import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation, type Op
 import { QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { push } from '../src/sync';
-import { deviceOf, materialFields, newClient, serverRecord, type TestClient } from './helpers';
+import { clientFields, deviceOf, materialFields, newClient, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -56,18 +56,18 @@ describe('la guarda de changes() en los lotes de la app', () => {
   it('una edición de cotización que pierde la carrera no deja escrituras y responde conflicto', async () => {
     const a = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, { totalCents: 100000 });
+    await a.engine.create('quote', quote, quoteFields(100000));
     await a.engine.sync();
-    const op = operation(a, 'quote', quote, 'update', { totalCents: 120000 }, { baseRevision: 1, prevOpId: null });
+    const op = operation(a, 'quote', quote, 'update', quotePriceFields(120000), { baseRevision: 1, prevOpId: null });
     const logsBefore = await count('SELECT COUNT(*) AS n FROM change_log WHERE entity_id = ?', quote);
 
-    const outcome = await push(racingEnv(otherWriter('quote', quote, { totalCents: 555 })), deviceOf(a), [op], new QueryBudget(1000));
+    const outcome = await push(racingEnv(otherWriter('quote', quote, quoteFields(555))), deviceOf(a), [op], new QueryBudget(1000));
 
     expect(outcome.retries).toBe(1);
     expect(outcome.results[0]).toMatchObject({ status: 'conflict', reason: 'stale_revision' });
     expect(await appliedRows(op.opId)).toBe(0);
     expect(await count('SELECT COUNT(*) AS n FROM change_log WHERE entity_id = ?', quote)).toBe(logsBefore);
-    expect(JSON.parse((await serverRecord('quote', quote))?.fields ?? '{}')).toEqual({ totalCents: 555 });
+    expect(JSON.parse((await serverRecord('quote', quote))?.fields ?? '{}')).toEqual(quoteFields(555));
   });
 
   it('una edición de material que pierde la carrera se reintenta y conserva los dos cambios por campo', async () => {
@@ -111,13 +111,13 @@ describe('la guarda de changes() en los lotes de la app', () => {
     const a = await newClient();
     const older = id('cli');
     const newer = id('cli');
-    await a.engine.create('client', older, { name: 'Cliente ficticio A', phone: '+52 555 000 0001' });
-    await a.engine.create('client', newer, { name: 'Cliente ficticio B', phone: '555-000-0001' });
+    await a.engine.create('client', older, clientFields({ name: 'Cliente ficticio A', phone: '+525550000001' }));
+    await a.engine.create('client', newer, clientFields({ name: 'Cliente ficticio B', phone: '+525550000001' }));
     await a.engine.sync();
     const op = operation(a, 'client', older, 'accept_merge', { otherClientId: newer });
 
     const outcome = await push(
-      racingEnv(otherWriter('client', newer, { name: 'Cliente ficticio B editado', phone: '555-000-0001' })),
+      racingEnv(otherWriter('client', newer, clientFields({ name: 'Cliente ficticio B editado', phone: '+525550000001' }))),
       deviceOf(a),
       [op],
       new QueryBudget(1000),

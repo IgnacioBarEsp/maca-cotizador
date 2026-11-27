@@ -10,7 +10,8 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, isDictionaryEntity, kindAllowed, validateRecord } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, isDictionaryEntity, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
+import { FROZEN_AFTER_SEND, QUOTE_STATUSES, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
@@ -188,6 +189,7 @@ async function planOperation(
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
       const createProblem = validateRecord(op.entity, op.fields);
       if (createProblem) return invalid(op, createProblem, null);
+      if (op.entity === 'quote' && op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op);
       if (!('fields' in order)) return order;
@@ -215,6 +217,10 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      if (op.entity === 'quote') {
+        const problem = validateQuoteUpdate(before, merged);
+        if (problem) return invalid(op, problem, current);
+      }
       return {
         statements: [
           applied,
@@ -382,6 +388,23 @@ function validate(op: Operation, device: DeviceContext): string | null {
   };
   if (!allowed[op.entity].includes(op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  const serverField = serverOnlyField(op.entity, op.fields);
+  if (serverField) return `server_only_field:${serverField}`;
+  return null;
+}
+
+/** The merged fields have already passed the shared dictionary. Reuse the row read for revision checks. */
+function validateQuoteUpdate(before: Fields, merged: Fields): string | null {
+  const previous = QUOTE_STATUSES.find((status) => status === before.status);
+  const next = merged.status as QuoteStatus;
+  if (!previous || !transitionAllowed(previous, next, merged.entry as QuoteEntry)) return 'bad_state_transition';
+
+  // `sentAt` is also frozen so a closed quote cannot shed the marker that keeps its snapshot frozen.
+  if (previous === 'enviada' || before.sentAt != null) {
+    const changed = [...FROZEN_AFTER_SEND, 'sentAt'].find((field) => before[field] !== merged[field]);
+    if (changed) return `frozen_quote:${changed}`;
+  }
+  if (next === 'enviada' && previous !== next && merged.validUntil == null) return 'bad_fields:validUntil:obligatorio';
   return null;
 }
 

@@ -1,7 +1,5 @@
 // MACA design system, direction B «Marca del logo» (D-046): brand colors from the deck and the logo, the editorial
 // serif for names and prices, a friendly sans for the interface, and named motion tokens (plan de experiencia §5).
-import { Easing } from 'react-native';
-
 export const color = {
   ink: '#2E4A63',
   blue: '#4A6D8C',
@@ -64,19 +62,16 @@ export const shadow = {
   elevation: 1,
 } as const;
 
-/**
- * Motion tokens (skill charles-ux-animation, adapted to React Native): press feedback 100–150 ms, sheets 200–300 ms,
- * screens 300–400 ms, exits 20–30 % shorter, and no animation at all when the phone asks for reduced motion.
- */
+/** Motion tokens for press feedback and occasional notices (D-047). */
 export const motion = {
   press: 120,
-  sheet: 240,
-  screen: 320,
-  exitFactor: 0.75,
-  stagger: 40,
-  staggerMax: 6,
-  enter: Easing.bezier(0.32, 0.72, 0, 1),
-  exit: Easing.bezier(0.55, 0, 1, 0.45),
-  move: Easing.bezier(0.77, 0, 0.175, 1),
-  pressScale: 0.96,
+  release: 100,
+  pressScale: 0.97,
+  pressCurve: [0.23, 1, 0.32, 1],
+  noticeEnter: 200,
+  noticeExit: 150,
+  noticeReducedEnter: 150,
+  noticeRise: 8,
+  enter: [0.32, 0.72, 0, 1],
+  exit: [0.23, 1, 0.32, 1],
 } as const;

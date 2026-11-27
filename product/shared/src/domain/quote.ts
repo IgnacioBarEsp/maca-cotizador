@@ -25,7 +25,10 @@ export const DEFAULT_QUOTE_VALID_DAYS = 3;
 export const SHOP_TIME_ZONE = 'America/Mexico_City';
 
 /** Fields that never change once the quote is sent (design decision 5). */
-export const FROZEN_AFTER_SEND = ['lines', 'costCents', 'references', 'finalPriceCents', 'effectiveFactor', 'useSeasonPrices', 'validUntil', 'title'] as const;
+export const FROZEN_AFTER_SEND = [
+  'lines', 'costCents', 'references', 'finalPriceCents', 'effectiveFactor', 'useSeasonPrices', 'validUntil',
+  'title', 'shareDescription', 'shareDepositPercent',
+] as const;
 
 /** A material line as stored in the quote: the price it was quoted with, plus what the florist reads. */
 export interface QuoteMaterialLine extends MaterialLine {
@@ -34,6 +37,8 @@ export interface QuoteMaterialLine extends MaterialLine {
   kind: string;
   recipeUnit: string;
   seasonApplied: boolean;
+  /** The catalog price that was not applied: regular if this used season, or season (possibly absent) otherwise. */
+  otherPriceCents?: number | null;
   note?: string | null;
 }
 
@@ -57,15 +62,7 @@ export function linesFromModel(model: Model, materials: Map<string, Material>, v
   return priced.map((line, index) => {
     const recipe = model.recipe[index] as Model['recipe'][number];
     const material = materials.get(recipe.materialId) as Material;
-    return {
-      ...line,
-      materialId: material.id,
-      name: material.name,
-      kind: material.kind,
-      recipeUnit: material.recipeUnit,
-      seasonApplied: useSeasonPrices && typeof material.seasonPriceCents === 'number',
-      note: recipe.note ?? null,
-    };
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null);
   });
 }
 
@@ -84,7 +81,8 @@ export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquet
     kind: material.kind,
     recipeUnit: material.recipeUnit,
     seasonApplied: seasonal,
-    note,
+    otherPriceCents: seasonal ? material.packagePriceCents : material.seasonPriceCents ?? null,
+    ...(note === null ? {} : { note }),
   };
 }
 
@@ -135,7 +133,7 @@ export function reasonRequired(lines: QuoteSnapshotLine[], references: QuoteRefe
 }
 
 /** Indices of material lines whose catalog price or rule changed, or whose flower or supply is gone (HU-05). */
-export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Material>): number[] {
+export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Material>, useSeasonPrices?: boolean): number[] {
   const stale: number[] = [];
   lines.forEach((line, index) => {
     if (line.type !== 'material') return;
@@ -144,8 +142,12 @@ export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Ma
       stale.push(index);
       return;
     }
-    const price = line.seasonApplied && typeof material.seasonPriceCents === 'number' ? material.seasonPriceCents : material.packagePriceCents;
-    if (price !== line.packagePriceCents || material.unitsPerPackage !== line.unitsPerPackage || material.applyFactor !== line.applyFactor) stale.push(index);
+    const seasonApplied = (useSeasonPrices ?? line.seasonApplied) && typeof material.seasonPriceCents === 'number';
+    const price = seasonApplied ? material.seasonPriceCents : material.packagePriceCents;
+    const otherPrice = seasonApplied ? material.packagePriceCents : material.seasonPriceCents ?? null;
+    if (price !== line.packagePriceCents || seasonApplied !== line.seasonApplied
+      || (line.otherPriceCents !== undefined && line.otherPriceCents !== otherPrice)
+      || material.unitsPerPackage !== line.unitsPerPackage || material.applyFactor !== line.applyFactor) stale.push(index);
   });
   return stale;
 }

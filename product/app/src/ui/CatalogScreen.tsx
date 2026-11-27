@@ -18,7 +18,7 @@ import { useImage } from './useImage';
 type Tab = 'ramos' | 'insumos';
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
 
-export function CatalogScreen({ api, header }: { api: SessionApi; header: ReactNode }) {
+export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; header: ReactNode; onQuote: (model: ModelRecord) => void }) {
   const [tab, setTab] = useState<Tab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');
@@ -33,7 +33,7 @@ export function CatalogScreen({ api, header }: { api: SessionApi; header: ReactN
     setNotice(text);
     setOpen(null);
   };
-  if (open?.kind === 'ramo') return <RamoScreen api={api} model={open.model} onDone={finish} />;
+  if (open?.kind === 'ramo') return <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} />;
   if (open?.kind === 'insumo') return <InsumoScreen api={api} material={open.material} onDone={finish} />;
   if (open?.kind === 'importar') return <ImportScreen api={api} onDone={finish} />;
 
@@ -105,7 +105,7 @@ export function CatalogScreen({ api, header }: { api: SessionApi; header: ReactN
   );
 }
 
-function RamoCard({ api, model, price, detail, onPress }: { api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void }) {
+export function RamoCard({ api, model, price, detail, onPress }: { api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void }) {
   const uri = useImage(api, model.photoKey);
   return (
     <Tap onPress={onPress} accessibilityLabel={`${model.name}${price !== null ? `, ${formatMoney(price)}` : ''}`} style={styles.card}>

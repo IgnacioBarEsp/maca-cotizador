@@ -1,0 +1,456 @@
+import { normalizeName, trimDecimal, type Material, type Variant } from '../../../shared/src/domain/catalog';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import type { Factor } from '../../../shared/src/domain/pricing';
+import {
+  DEFAULT_QUOTE_VALID_DAYS, factorsOf, linesFromModel,
+  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor,
+  type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
+} from '../../../shared/src/domain/quote';
+import { Rational } from '../../../shared/src/domain/rational';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
+import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
+import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
+
+interface QuoteValues {
+  entry: QuoteEntry;
+  modelId: string | null;
+  variantId: string | null;
+  clientId: string | null;
+  title: string;
+  lines: QuoteSnapshotLine[];
+  useSeasonPrices: boolean;
+  costCents: number;
+  references: QuoteReference[];
+  finalPriceCents: number | null;
+  effectiveFactor: string | null;
+  finalReason: string | null;
+  shareImage: boolean;
+}
+
+export interface QuoteRecord extends QuoteValues {
+  id: string;
+  status: QuoteStatus;
+  createdBy: string;
+  createdAt: string;
+  sentAt: string | null;
+  validUntil: string | null;
+  shareDescription: string | null;
+  shareDepositPercent: number | null;
+  acceptedAt: string | null;
+  closedAt: string | null;
+}
+
+export interface QuoteDraft extends QuoteValues {
+  id: string | null;
+  status: 'borrador';
+  /** Last saved values displayed by this editor, allowing an acknowledgement without overwriting a newer edit. */
+  base: Fields | null;
+}
+
+export interface ClientInput {
+  name: string;
+  phone: string;
+  channel: ClientChannel;
+  notes: string;
+}
+
+export interface ClientRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  channel: ClientChannel;
+  notes: string | null;
+}
+
+export interface QuoteBook {
+  quotes: QuoteRecord[];
+  clients: ClientRecord[];
+  validDays: number;
+  depositPercent: number;
+}
+
+const optionalText = (value: FieldValue | undefined) => typeof value === 'string' && value !== '' ? value : null;
+const optionalNumber = (value: FieldValue | undefined) => typeof value === 'number' ? value : null;
+
+function readQuote(record: LocalRecord): QuoteRecord | null {
+  // The pre-quoter spike records have no snapshot. They cannot be opened as real quotes.
+  if (validateRecord('quote', record.fields)) return null;
+  return presentQuote(record.id, record.fields);
+}
+
+function presentQuote(id: string, fields: Fields): QuoteRecord {
+  return {
+    id,
+    entry: fields.entry as QuoteEntry,
+    modelId: optionalText(fields.modelId),
+    variantId: optionalText(fields.variantId),
+    clientId: optionalText(fields.clientId),
+    title: fields.title as string,
+    lines: JSON.parse(fields.lines as string) as QuoteSnapshotLine[],
+    useSeasonPrices: fields.useSeasonPrices === true,
+    costCents: fields.costCents as number,
+    references: JSON.parse(fields.references as string) as QuoteReference[],
+    finalPriceCents: optionalNumber(fields.finalPriceCents),
+    effectiveFactor: optionalText(fields.effectiveFactor),
+    finalReason: optionalText(fields.finalReason),
+    shareImage: fields.shareImage === true,
+    status: fields.status as QuoteStatus,
+    createdBy: fields.createdBy as string,
+    createdAt: fields.createdAt as string,
+    sentAt: optionalText(fields.sentAt),
+    validUntil: optionalText(fields.validUntil),
+    shareDescription: optionalText(fields.shareDescription),
+    shareDepositPercent: optionalNumber(fields.shareDepositPercent),
+    acceptedAt: optionalText(fields.acceptedAt),
+    closedAt: optionalText(fields.closedAt),
+  };
+}
+
+function readClient(record: LocalRecord): ClientRecord | null {
+  if (validateRecord('client', record.fields) || record.fields.mergedInto) return null;
+  return {
+    id: record.id,
+    name: record.fields.name as string,
+    phone: optionalText(record.fields.phone),
+    channel: record.fields.channel as ClientChannel,
+    notes: optionalText(record.fields.notes),
+  };
+}
+
+function settingValues(fields: Fields | undefined): Pick<QuoteBook, 'validDays' | 'depositPercent'> {
+  const days = optionalNumber(fields?.quoteValidDays);
+  const deposit = optionalNumber(fields?.depositPercent);
+  return {
+    validDays: days !== null && Number.isInteger(days) && days >= 1 && days <= 60 ? days : DEFAULT_QUOTE_VALID_DAYS,
+    depositPercent: deposit !== null && Number.isInteger(deposit) && deposit >= 0 && deposit <= 100
+      ? deposit : (SEED_SETTINGS.depositPercent as number),
+  };
+}
+
+export function readQuotes(records: LocalRecord[]): QuoteBook {
+  const quotes: QuoteRecord[] = [];
+  const clients: ClientRecord[] = [];
+  let settings: Fields | undefined;
+  for (const record of records) {
+    if (record.deleted) continue;
+    if (record.entity === 'quote') {
+      const quote = readQuote(record);
+      if (quote) quotes.push(quote);
+    } else if (record.entity === 'client') {
+      const client = readClient(record);
+      if (client) clients.push(client);
+    } else if (record.entity === 'setting' && record.id === SETTING_ID) {
+      settings = record.fields;
+    }
+  }
+  quotes.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
+  clients.sort((a, b) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es') || a.id.localeCompare(b.id));
+  return { quotes, clients, ...settingValues(settings) };
+}
+
+export async function loadQuotes(store: RecordStore): Promise<QuoteBook> {
+  return readQuotes(await store.listRecords());
+}
+
+function editableFields(quote: QuoteValues): Fields {
+  return {
+    variantId: quote.variantId,
+    clientId: quote.clientId,
+    title: quote.title.trim(),
+    lines: JSON.stringify(quote.lines),
+    useSeasonPrices: quote.useSeasonPrices,
+    costCents: quote.costCents,
+    references: JSON.stringify(quote.references),
+    finalPriceCents: quote.finalPriceCents,
+    effectiveFactor: quote.effectiveFactor,
+    finalReason: quote.finalReason?.trim() || null,
+  };
+}
+
+function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[]): QuoteDraft {
+  const { lines } = values;
+  const orderedFactors = [...factors].sort((a, b) => Number(b.isBase) - Number(a.isBase));
+  const numbers = storedNumbers(lines, orderedFactors, null);
+  const finalPriceCents = numbers.references[0]?.priceCents ?? null;
+  return {
+    ...values,
+    id: null,
+    status: 'borrador',
+    base: null,
+    finalPriceCents,
+    finalReason: null,
+    shareImage: false,
+    ...storedNumbers(lines, orderedFactors, finalPriceCents),
+  };
+}
+
+/** Just opening the editor does not write a record. */
+export function openBouquetQuote(
+  model: ModelRecord,
+  materials: Material[],
+  factors: Factor[],
+  variantId: string | null = null,
+  useSeasonPrices = false,
+): QuoteDraft {
+  return newDraft({
+    entry: 'modelo', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices,
+    lines: linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, useSeasonPrices),
+  }, factors);
+}
+
+export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
+  if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+  return { ...quote, status: 'borrador', base: editableFields(quote) };
+}
+
+type QuoteEdits = Pick<QuoteDraft, 'title' | 'variantId' | 'clientId' | 'lines' | 'useSeasonPrices' | 'finalPriceCents' | 'finalReason'>;
+
+export function editDraft(draft: QuoteDraft, changes: Partial<QuoteEdits>): QuoteDraft {
+  const next = { ...draft, ...changes };
+  return { ...next, ...storedNumbers(next.lines, factorsOf(draft.references), next.finalPriceCents) };
+}
+
+/** Resizes the quantities shown in the editor, including lines added or changed since opening it. */
+export function resizeDraft(draft: QuoteDraft, variantId: string | null, variants: Variant[]): QuoteDraft {
+  if (draft.variantId === variantId) return draft;
+  const before = variants.find((variant) => variant.id === draft.variantId)?.multiplier ?? '1';
+  const after = variants.find((variant) => variant.id === variantId)?.multiplier ?? '1';
+  const ratio = Rational.fromDecimal(after).div(Rational.fromDecimal(before));
+  const lines = draft.lines.map((line) => line.type === 'material'
+    ? { ...line, qty: trimDecimal(Rational.fromDecimal(line.qty).mul(ratio).toFixed(7)) }
+    : line);
+  if (lines.some((line) => line.type === 'material' && line.qty === '0')) {
+    throw new Error('Con ese tamaño, una cantidad quedaría en cero.');
+  }
+  return editDraft(draft, { lines, variantId });
+}
+
+export function draftStaleLines(quote: Pick<QuoteRecord, 'status' | 'lines' | 'useSeasonPrices'>, materials: Material[]): number[] {
+  if (quote.status !== 'borrador') return [];
+  const byId = new Map(materials.map((material) => [material.id, material]));
+  return staleLines(quote.lines, byId, quote.useSeasonPrices);
+}
+
+export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices): QuoteDraft {
+  const lines = refreshLines(draft.lines, new Map(materials.map((material) => [material.id, material])), useSeasonPrices);
+  return editDraft(draft, { lines, useSeasonPrices });
+}
+
+function quoteValidation(entity: 'client' | 'quote', fields: Fields): void {
+  const problem = validateRecord(entity, fields);
+  if (!problem) return;
+  const [, field] = problem.split(':');
+  const labels: Record<string, string> = {
+    clientId: 'Primero elige para quién es la cotización.',
+    phone: 'Revisa el número de teléfono.',
+    channel: 'Elige cómo te contactó.',
+    finalReason: 'Escribe el motivo de ese precio antes de continuar.',
+    finalPriceCents: 'Revisa el precio final.',
+    lines: 'La receta debe tener de 1 a 60 líneas con cantidades mayores que cero.',
+    title: 'Escribe un título corto para la cotización.',
+  };
+  throw new ValidationError(problem, field ? labels[field] : undefined);
+}
+
+function fieldsChanged(before: Fields, after: Fields): Fields {
+  return Object.fromEntries(Object.entries(after).filter(([key, value]) => (before[key] ?? null) !== (value ?? null)));
+}
+
+export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<QuoteRecord> {
+  const values = editableFields(draft);
+  if (draft.id === null) {
+    const fields = {
+      createdBy: deps.author, createdAt: deps.now(), entry: draft.entry,
+      modelId: draft.modelId, status: 'borrador', shareImage: false, ...values,
+    };
+    quoteValidation('quote', fields);
+    const id = deps.newId();
+    await deps.engine.create('quote', id, fields);
+    return presentQuote(id, fields);
+  }
+
+  const existing = await deps.store.getRecord('quote', draft.id);
+  if (!existing || existing.deleted) throw new Error('Esta cotización ya no está disponible.');
+  const assertDraft = (current: LocalRecord) => {
+    if (current.fields.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+    if (draft.base && Object.keys(fieldsChanged(current.fields, draft.base)).length > 0) {
+      throw new Error('Tu socia cambió esta cotización mientras la tenías abierta. Vuelve a abrirla para ver sus cambios.');
+    }
+  };
+  assertDraft(existing);
+  const patch = fieldsChanged(existing.fields, values);
+  const updated = { ...existing.fields, ...patch };
+  quoteValidation('quote', updated);
+  if (Object.keys(patch).length > 0) await deps.engine.update('quote', draft.id, patch, assertDraft);
+  return presentQuote(draft.id, updated);
+}
+
+interface AutosaveCallbacks {
+  onSaved?: (saved: QuoteRecord) => void;
+  onError?: (error: unknown) => void;
+}
+
+/** One writer per editor. The engine links the resulting updates to the pending operation on this phone. */
+export function createQuoteAutosave(
+  source: CatalogDeps | ((draft: QuoteDraft) => Promise<QuoteRecord>),
+  callbacks: AutosaveCallbacks = {},
+) {
+  const write = typeof source === 'function' ? source : (draft: QuoteDraft) => saveDraft(source, draft);
+  let pending: QuoteDraft | null = null;
+  let saved: QuoteRecord | null = null;
+  let active: Promise<QuoteRecord> | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function savePending(): Promise<QuoteRecord | null> {
+    if (active) return active;
+    if (!pending) return Promise.resolve(saved);
+    const next = pending;
+    pending = null;
+    const draft = saved ? { ...next, id: saved.id, base: editableFields(saved) } : next;
+    active = write(draft).then((record) => {
+      saved = record;
+      callbacks.onSaved?.(record);
+      return record;
+    }, (error: unknown) => {
+      pending ??= next;
+      throw error;
+    }).finally(() => {
+      active = null;
+    });
+    return active;
+  }
+
+  async function flush(): Promise<QuoteRecord | null> {
+    clearTimeout(timer);
+    if (active) await active;
+    while (pending) await savePending();
+    return saved;
+  }
+
+  function change(draft: QuoteDraft): void {
+    pending = draft;
+    clearTimeout(timer);
+    if (!draft.id && !saved && !active) {
+      void savePending().catch((error) => callbacks.onError?.(error));
+      return;
+    }
+    timer = setTimeout(() => {
+      void flush().catch((error) => callbacks.onError?.(error));
+    }, 1500);
+  }
+
+  return { change, flush };
+}
+
+export async function transitionQuote(
+  deps: CatalogDeps,
+  id: string,
+  status: Exclude<QuoteStatus, 'borrador'>,
+  options: { shareImage?: boolean } = {},
+): Promise<QuoteRecord> {
+  const existing = await deps.store.getRecord('quote', id);
+  const quote = existing && !existing.deleted ? readQuote(existing) : null;
+  if (!existing || !quote) throw new Error('Esta cotización ya no está disponible.');
+  if (quote.status === status) return quote;
+  if (!transitionAllowed(quote.status, status, quote.entry)) throw new Error('Esta cotización ya no se puede cambiar de estado.');
+  const now = deps.now();
+  const patch: Fields = { status };
+  if (status === 'enviada') {
+    const [settings, model] = await Promise.all([
+      deps.store.getRecord('setting', SETTING_ID),
+      quote.modelId ? deps.store.getRecord('model', quote.modelId) : Promise.resolve(null),
+    ]);
+    const { validDays, depositPercent } = settingValues(settings?.deleted ? undefined : settings?.fields);
+    patch.sentAt = now;
+    patch.validUntil = validUntilFor(new Date(now), validDays);
+    patch.shareImage = options.shareImage ?? false;
+    patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
+    patch.shareDepositPercent = depositPercent;
+  } else if (status === 'aceptada') {
+    patch.acceptedAt = now;
+  } else {
+    patch.closedAt = now;
+  }
+  const updated = { ...existing.fields, ...patch };
+  quoteValidation('quote', updated);
+  await deps.engine.update('quote', id, patch, (current) => {
+    if (Object.keys(fieldsChanged(current.fields, existing.fields)).length > 0
+      || Object.keys(fieldsChanged(existing.fields, current.fields)).length > 0) {
+      throw new Error('Esta cotización cambió. Ábrela otra vez para continuar.');
+    }
+  });
+  return presentQuote(id, updated);
+}
+
+export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Promise<QuoteRecord> {
+  const { materials, factors } = await loadCatalog(deps.store);
+  const lines = refreshLines(quote.lines, new Map(materials.map((material) => [material.id, material])), quote.useSeasonPrices);
+  const draft = newDraft({
+    entry: quote.entry, modelId: quote.modelId, variantId: quote.variantId, clientId: quote.clientId,
+    title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices,
+  }, factors);
+  return saveDraft(deps, draft);
+}
+
+export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValues, 'lines'>, name: string, description = '') {
+  const recipe = quote.lines.flatMap((line) => line.type === 'material' ? [{
+    materialId: line.materialId, measure: line.measure, qty: trimDecimal(line.qty), note: line.note ?? undefined, alternatives: [],
+  }] : []);
+  if (recipe.some(({ qty }) => (qty.split('.')[1]?.length ?? 0) > 3)) {
+    throw new ValidationError('bad_fields:recipe:elemento', 'Una cantidad tiene más de tres decimales. Ajústala antes de guardar el ramo nuevo.');
+  }
+  return saveModel(deps, null, {
+    name, description, active: true, variants: [], recipe,
+  });
+}
+
+export function searchClients(clients: ClientRecord[], query: string): ClientRecord[] {
+  const name = normalizeName(query);
+  if (!name) return clients;
+  const phone = /^[+\d().\s-]+$/.test(name) ? name.replace(/\D/g, '') : '';
+  return clients.filter((client) => normalizeName(client.name).includes(name) || (phone !== '' && client.phone?.includes(phone)));
+}
+
+type ClientSaveResult = { status: 'saved'; id: string } | { status: 'duplicate'; client: ClientRecord };
+const clientWrites = new WeakMap<RecordStore, Promise<unknown>>();
+
+export function saveClient(deps: CatalogDeps, id: string | null, input: ClientInput, base?: ClientInput): Promise<ClientSaveResult> {
+  const previous = clientWrites.get(deps.store) ?? Promise.resolve();
+  const write = previous.catch(() => undefined).then(async (): Promise<ClientSaveResult> => {
+    const fields = clientFields(input);
+    const existing = id === null ? null : await deps.store.getRecord('client', id);
+    if (id !== null && (!existing || existing.deleted)) throw new Error('Esta ficha ya no está disponible.');
+    const patch = existing ? fieldsChanged(base ? clientFields(base) : existing.fields, fields) : fields;
+    if (patch.phone) {
+      const duplicate = (await deps.store.listRecords()).find((record) =>
+        !record.deleted && record.entity === 'client' && record.id !== id && record.fields.phone === patch.phone && !record.fields.mergedInto);
+      const client = duplicate ? readClient(duplicate) : null;
+      if (client) return { status: 'duplicate', client };
+    }
+    if (id === null) {
+      const created = { createdBy: deps.author, createdAt: deps.now(), ...fields };
+      quoteValidation('client', created);
+      const newId = deps.newId();
+      await deps.engine.create('client', newId, created);
+      return { status: 'saved', id: newId };
+    }
+    if (Object.keys(patch).length > 0) {
+      await deps.engine.update('client', id, patch, (current) => quoteValidation('client', { ...current.fields, ...patch }));
+    }
+    return { status: 'saved', id };
+  });
+  clientWrites.set(deps.store, write);
+  return write;
+}
+
+function clientFields(input: ClientInput): Fields {
+  const phone = input.phone.trim();
+  return {
+    name: input.name.trim(),
+    phone: phone ? normalizePhone(phone) : null,
+    channel: input.channel,
+    notes: input.notes.trim() || null,
+  };
+}
+

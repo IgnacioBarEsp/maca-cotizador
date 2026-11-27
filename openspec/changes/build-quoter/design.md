@@ -50,10 +50,10 @@
      - `setting.quoteValidDays`, an optional integer from 1 to 60, read as 3 when absent;
      - `recipeUnit` in the material line, so a line still reads «24 tallos» after the catalog changes.
 
-     All three are optional or inside a JSON list, so no D1 migration is needed and the seeded `setting` stays valid.
+     `otherPriceCents` in the material line records the unapplied price for stale-price notices. `quote.shareDescription` and `quote.shareDepositPercent` snapshot the remaining public fields at send time, so re-sharing stays consistent when the catalog or settings change. The added top-level fields are optional and the line fields live inside the JSON list, so the existing D1 schema and seeded settings still work.
    - **Worker** (`sync.ts`), without new D1 reads, because it already reads the current record:
      - only the status transitions of the data model §5 are accepted;
-     - after `enviada`, `lines`, `costCents`, `references`, `finalPriceCents`, `effectiveFactor`, `useSeasonPrices`, `validUntil` and `title` are frozen;
+     - after `enviada`, `lines`, `costCents`, `references`, `finalPriceCents`, `effectiveFactor`, `useSeasonPrices`, `validUntil`, `title`, `shareDescription` and `shareDepositPercent` are frozen;
      - `entry` is immutable;
      - `costCents`, every reference and `effectiveFactor` must equal what the shared module computes from the snapshot lines (`bad_fields:costCents:calculo`);
      - a device cannot write `mergedInto` or `anonymizedAt`;

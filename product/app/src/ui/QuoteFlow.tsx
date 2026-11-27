@@ -1,0 +1,324 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
+import { searchMaterials } from '../../../shared/src/domain/catalog';
+import { FINAL_REASONS, lineFromMaterial, pricePosition, reasonRequired } from '../../../shared/src/domain/quote';
+import { Rational } from '../../../shared/src/domain/rational';
+import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
+import type { MaterialRecord, ModelRecord } from '../catalog/repository';
+import {
+  createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel,
+  type QuoteDraft, type QuoteRecord,
+} from '../quote/repository';
+import type { SessionApi } from '../shell/useSession';
+import { bouquetFor } from './art';
+import { ClientPicker } from './ClientsScreen';
+import { BackBar, Body, Button, Card, Chips, Eyebrow, Field, Heading, ListItem, Notice, Photo, Row, Screen, SearchBox, Stepper, Title, Toggle, useBack } from './kit';
+import { baseFactor, describeInsumo, referenceName } from './labels';
+import { QuoteShareScreen } from './QuoteShareScreen';
+import { PriceBox } from './RamoScreen';
+import { color, space, type } from './theme';
+import { useImage } from './useImage';
+
+type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote: QuoteRecord };
+const REASONS = ['', ...FINAL_REASONS, 'Otro'] as const;
+type Reason = (typeof REASONS)[number];
+const REASON_NAMES: Record<Reason, string> = {
+  '': 'Sin motivo',
+  'Cliente recurrente': 'Cliente recurrente',
+  'Ramo sencillo': 'Ramo sencillo',
+  'Flor de temporada barata': 'Flor de temporada barata',
+  Otro: 'Otro',
+};
+
+export function QuoteFlow({ api, initial, backLabel, onBack }: {
+  api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
+}) {
+  const [screen, setScreen] = useState<ViewState>(() => 'base' in initial
+    ? { kind: 'draft', quote: initial }
+    : { kind: 'preview', quote: initial });
+  const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
+  if (screen.kind === 'draft') {
+    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={backLabel} onBack={onBack} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
+  }
+  const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
+  const edit = () => {
+    if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
+    else onBack();
+  };
+  return (
+    <QuoteShareScreen
+      api={api}
+      quote={current}
+      description={model?.description}
+      backLabel={current.status === 'borrador' ? 'Editar cotización' : backLabel}
+      onBack={edit}
+      onUpdated={(quote) => setScreen({ kind: 'preview', quote })}
+      onVersion={(quote) => setScreen({ kind: 'draft', quote: draftFromRecord(quote) })}
+    />
+  );
+}
+
+function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
+  api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: () => void; onPreview: (quote: QuoteRecord) => void;
+}) {
+  const [draft, setDraft] = useState(initial);
+  const draftRef = useRef(initial);
+  const [amount, setAmount] = useState(() => moneyInput(initial.finalPriceCents));
+  const [reason, setReason] = useState<Reason>(() => {
+    const initialReason = initial.finalReason ?? '';
+    return REASONS.find((option) => option === initialReason) ?? 'Otro';
+  });
+  const [otherReason, setOtherReason] = useState(() => initial.finalReason && !REASONS.includes(initial.finalReason as Reason) ? initial.finalReason : '');
+  const [quantities, setQuantities] = useState<Record<number, string>>({});
+  const [saved, setSaved] = useState<QuoteRecord | null>(null);
+  const [problem, setProblem] = useState('');
+  const [showChecks, setShowChecks] = useState(false);
+  const [canLeave, setCanLeave] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [pickingClient, setPickingClient] = useState(false);
+  const [pickingMaterial, setPickingMaterial] = useState<number | 'new' | null>(null);
+  const [copyName, setCopyName] = useState<string | null>(null);
+  const [copyDone, setCopyDone] = useState(false);
+  const image = useImage(api, model?.photoKey);
+  const materials = api.catalog?.materials ?? [];
+  const client = api.quoteData?.clients.find((item) => item.id === draft.clientId);
+  const change = api.change;
+  const autosave = useMemo(() => createQuoteAutosave(
+    async (editing: QuoteDraft) => {
+      const result = await change((deps) => saveDraft(deps, editing));
+      if (!result) throw new Error('No pude guardar la cotización. Revisa el aviso y vuelve a intentar.');
+      return result;
+    }, {
+      onSaved: (record) => { setSaved(record); setCanLeave(false); },
+      onError: (error) => setProblem(error instanceof Error ? error.message : 'No pude guardar la cotización.'),
+    },
+  ), [change]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void autosave.flush().catch(() => {});
+    });
+    return () => subscription.remove();
+  }, [autosave]);
+
+  const update = (next: QuoteDraft) => {
+    draftRef.current = next;
+    setDraft(next);
+    setCanLeave(false);
+    setProblem('');
+    autosave.change(next);
+  };
+
+  const exit = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await autosave.flush();
+      onBack();
+    } catch {
+      setCanLeave(true);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+  useBack(() => void exit(), api.phase === 'lista' && !pickingClient && pickingMaterial === null);
+
+  const requiresReason = draft.finalPriceCents !== null && reasonRequired(draft.lines, draft.references, draft.finalPriceCents);
+  const invalidQty = Object.values(quantities).some((value) => parseQuantity(value) === null);
+  const invalidPrice = parseMoney(amount) === null;
+  const invalidReason = requiresReason && !draft.finalReason?.trim();
+  const main = baseFactor(api.catalog?.factors ?? []);
+  const mainReference = draft.references.find((item) => item.factorId === main?.id) ?? draft.references[0];
+  const stale = draftStaleLines(draft, materials);
+  const beforePreview = async () => {
+    setShowChecks(true);
+    if (invalidQty || invalidPrice || invalidReason || busyRef.current) return;
+    if (!client) {
+      setPickingClient(true);
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const editing = draftRef.current;
+      autosave.change(editing);
+      const ready = await autosave.flush();
+      if (ready) onPreview(ready);
+    } catch {
+      setProblem('No pude preparar esta cotización. Revisa el aviso y vuelve a intentar.');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  const chooseReason = (next: Reason) => {
+    setReason(next);
+    update(editDraft(draftRef.current, { finalReason: next === 'Otro' ? otherReason.trim() || null : next || null }));
+  };
+  const replaceAt = (index: number, replacement: QuoteDraft['lines'][number]) => {
+    const current = draftRef.current;
+    update(editDraft(current, { lines: current.lines.map((line, i) => i === index ? replacement : line) }));
+  };
+  const pickMaterial = (item: MaterialRecord) => {
+    const current = draftRef.current;
+    const old = typeof pickingMaterial === 'number' ? current.lines[pickingMaterial] : undefined;
+    if (typeof pickingMaterial === 'number' && old?.type === 'material') {
+      replaceAt(pickingMaterial, lineFromMaterial(item, old.measure, old.qty, current.useSeasonPrices, old.note));
+    } else if (current.lines.length < 60) {
+      update(editDraft(current, { lines: [...current.lines, lineFromMaterial(item, 'unidad', '1', current.useSeasonPrices)] }));
+    }
+    setQuantities({});
+    setPickingMaterial(null);
+  };
+
+  if (pickingClient) return <ClientPicker api={api} onBack={() => setPickingClient(false)} onPick={(clientId) => {
+    update(editDraft(draftRef.current, { clientId }));
+    setPickingClient(false);
+  }} />;
+  if (pickingMaterial !== null) {
+    const old = typeof pickingMaterial === 'number' ? draft.lines[pickingMaterial] : undefined;
+    const oldId = old?.type === 'material' ? old.materialId : null;
+    const alternatives = model?.recipe.find((line) => line.materialId === oldId)?.alternatives ?? [];
+    return <MaterialsPicker enabled={api.phase === 'lista'} materials={materials.filter((item) => item.active && item.id !== oldId)} alternatives={alternatives} onPick={pickMaterial} onBack={() => setPickingMaterial(null)} />;
+  }
+
+  return (
+    <View style={styles.page}>
+      <BackBar label={backLabel} onPress={() => void exit()} />
+      <Screen footer={<View style={styles.footer}>
+        <Button label={busy ? 'Guardando…' : 'Lista para enviar'} disabled={busy} onPress={() => void beforePreview()} />
+      </View>}>
+        <View style={styles.title}>
+          <Eyebrow>Cotización desde un ramo</Eyebrow>
+          <Title>{draft.title}</Title>
+          <Photo uri={image} fallback={bouquetFor(draft.modelId ?? draft.title)} height={140} />
+        </View>
+        {mainReference && <PriceBox
+          main={mainReference.priceCents} mainLabel={`Precio ${referenceName(mainReference)}`}
+          others={draft.references.filter((entry) => entry.factorId !== mainReference.factorId).map((entry) => `${referenceName(entry)}: ${formatMoney(entry.priceCents)}`)} cost={draft.costCents}
+        />}
+        {problem !== '' && <Notice animated tone="error">{problem}</Notice>}
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+        {canLeave && <Button variant="secondary" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
+        {stale.length > 0 && (
+          <Card>
+            <Notice animated tone="warn">{stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
+            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials))} />
+          </Card>
+        )}
+        <Heading>¿Qué lleva este ramo?</Heading>
+        {(model?.variants.length ?? 0) > 0 && model && <Chips label="Tamaño" options={['', ...model.variants.map((item) => item.id)]} value={draft.variantId ?? ''}
+          names={Object.fromEntries([['', 'Original'], ...model.variants.map((item) => [item.id, item.label])])}
+          onChange={(variantId) => {
+            try {
+              update(resizeDraft(draftRef.current, variantId || null, model.variants));
+              setQuantities({});
+            } catch {
+              setProblem('Revisa las cantidades antes de cambiar de tamaño.');
+            }
+          }} />}
+        <Toggle label="Usar precios de temporada" value={draft.useSeasonPrices} onChange={(value) => update(repriceDraft(draftRef.current, materials, value))} />
+        <Card>
+          {draft.lines.map((line, index) => line.type === 'material' ? (
+            <View key={`${line.materialId}-${index}`} style={styles.line}>
+              <Text style={type.strong}>{line.name}</Text>
+              {line.note && <Body muted>{line.note}</Body>}
+              <Stepper value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} unit={line.measure === 'paquete' ? 'paquete' : line.recipeUnit} name={line.name}
+                invalid={quantities[index] !== undefined && parseQuantity(quantities[index]) === null}
+                onChange={(text) => {
+                  setQuantities((all) => ({ ...all, [index]: text }));
+                  const qty = parseQuantity(text);
+                  if (qty !== null) replaceAt(index, { ...line, qty });
+                }} />
+              <Row>
+                <Button compact variant="quiet" label="Cambiar por…" accessibilityLabel={`Cambiar ${line.name}`} onPress={() => setPickingMaterial(index)} />
+                <Button compact variant="quiet" label="Quitar" disabled={draft.lines.length <= 1} accessibilityLabel={`Quitar ${line.name} de esta cotización`} onPress={() => {
+                  update(editDraft(draftRef.current, { lines: draftRef.current.lines.filter((_, i) => i !== index) }));
+                  setQuantities({});
+                }} />
+              </Row>
+            </View>
+          ) : <Body key={`adjustment-${index}`}>{line.label} · {formatMoney(line.amountCents)}</Body>)}
+          <Button variant="secondary" label="Agregar flor o insumo" icon="plus" disabled={draft.lines.length >= 60} onPress={() => setPickingMaterial('new')} />
+          {showChecks && invalidQty && <Notice tone="error">Escribe una cantidad mayor que cero en cada línea.</Notice>}
+        </Card>
+        <Card>
+          <Heading>Tu precio final</Heading>
+          <Field label="Lo que vas a cobrar" prefix="$" keyboardType="decimal-pad" enterKeyHint="done" value={amount}
+            error={showChecks && invalidPrice ? 'Escribe el precio antes de continuar.' : null}
+            onChangeText={(text) => {
+              setAmount(text);
+              update(editDraft(draftRef.current, { finalPriceCents: parseMoney(text) }));
+            }} />
+          {draft.effectiveFactor !== null && <Body>Tu costo ×{Rational.fromDecimal(draft.effectiveFactor).toFixed(2)}{priceDetail(draft)}</Body>}
+          <Chips label={requiresReason ? 'Motivo del precio' : 'Motivo del precio (opcional)'} options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
+          {reason === 'Otro' && <Field label="Escribe el motivo" value={otherReason} onChangeText={(text) => {
+            setOtherReason(text);
+            update(editDraft(draftRef.current, { finalReason: text.trim() || null }));
+          }} />}
+          {invalidReason && <Notice tone={showChecks ? 'error' : 'warn'}>Este precio está por debajo de lo habitual. Elige o escribe un motivo para enviarlo.</Notice>}
+        </Card>
+        <ListItem title={client?.name ?? '¿Para quién es?'} detail={client ? 'Cambiar cliente' : 'Elige o agrega un cliente'} onPress={() => setPickingClient(true)} />
+        {copyName === null ? <Button variant="quiet" label="Guardar como ramo nuevo" onPress={() => { setCopyDone(false); setCopyName(draft.title); }} /> : (
+          <Card>
+            <Field label="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName} />
+            <Button label="Guardar ramo nuevo" disabled={!copyName.trim() || invalidQty || busy} onPress={() => {
+              if (busyRef.current) return;
+              busyRef.current = true;
+              setBusy(true);
+              void change((deps) => saveQuoteAsModel(deps, draftRef.current, copyName.trim(), model?.description ?? '')).then((result) => {
+                if (result) { setCopyDone(true); setCopyName(null); }
+              }).finally(() => { setBusy(false); busyRef.current = false; });
+            }} />
+            <Button variant="quiet" label="Cancelar" onPress={() => setCopyName(null)} />
+          </Card>
+        )}
+        {copyDone && <Notice animated tone="ok">El ramo nuevo ya está en tu catálogo.</Notice>}
+        {(initial.id || saved) && <Body muted>Si quieres, puedes retomar esta cotización en «Borradores».</Body>}
+      </Screen>
+    </View>
+  );
+}
+
+function priceDetail(draft: QuoteDraft): string {
+  if (draft.finalPriceCents === null) return '';
+  const position = pricePosition(draft.finalPriceCents, draft.references);
+  if (!position) return '';
+  const name = (label: string) => referenceName({ label });
+  if (position.kind === 'between') return ` · Entre ${name(position.lower)} y ${name(position.upper)}`;
+  return ` · ${{ equal: 'Igual al precio', above: 'Por encima del precio', below: 'Por debajo del precio' }[position.kind]} ${name(position.label)}`;
+}
+
+function MaterialsPicker({ enabled, materials, alternatives, onPick, onBack }: {
+  enabled: boolean; materials: MaterialRecord[]; alternatives: string[]; onPick: (item: MaterialRecord) => void; onBack: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  useBack(onBack, enabled);
+  const hits = searchMaterials(materials, query);
+  const options = materials.filter((item) => hits.some((hit) => hit.id === item.id));
+  const preferred = options.filter((item) => alternatives.includes(item.id));
+  const rest = options.filter((item) => !alternatives.includes(item.id));
+  const row = (item: MaterialRecord) => <ListItem key={item.id} title={item.name} detail={describeInsumo(item)} onPress={() => onPick(item)} />;
+  return (
+    <View style={styles.page}>
+      <BackBar label="Cotización" onPress={onBack} />
+      <Screen>
+        <Title>Elige una flor o un insumo</Title>
+        <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por nombre" />
+        {preferred.length > 0 && <><Heading>Alternativas del ramo</Heading>{preferred.map(row)}</>}
+        {rest.map(row)}
+        {options.length === 0 && <Body muted>No encontré flores o insumos disponibles.</Body>}
+      </Screen>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.cream },
+  title: { gap: space.sm },
+  footer: { padding: space.lg, backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line },
+  line: { paddingBottom: space.sm, gap: space.xs, borderBottomWidth: 1, borderColor: color.line },
+});

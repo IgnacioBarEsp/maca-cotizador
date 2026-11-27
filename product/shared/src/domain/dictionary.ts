@@ -72,7 +72,7 @@ const id: Check = (value) => (typeof value === 'string' && ID.test(value) ? null
 const phone: Check = (value) =>
   typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) && normalizePhone(value) === value ? null : 'telefono';
 
-const factorText: Check = (value) => (typeof value === 'string' && decimalPattern(4).test(value) ? null : 'decimal');
+const factorText: Check = (value) => (typeof value === 'string' && /^-?\d+\.\d{4}$/.test(value) ? null : 'decimal');
 
 /** A JSON list stored as text, at most 16 KB and LIST_MAX_ITEMS items, whose items pass `item`. */
 const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LIST_MAX_ITEMS, whole?: (items: unknown[]) => boolean): Check =>
@@ -128,6 +128,8 @@ const isQuoteLine = (entry: unknown): boolean => {
     && Number.isInteger(entry.packagePriceCents) && (entry.packagePriceCents as number) >= 0
     && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1 && (entry.unitsPerPackage as number) <= 100_000
     && typeof entry.seasonApplied === 'boolean'
+    && (entry.otherPriceCents === undefined || entry.otherPriceCents === null
+      || (Number.isSafeInteger(entry.otherPriceCents) && (entry.otherPriceCents as number) >= 0))
     && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX));
 };
 
@@ -222,6 +224,8 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     optionGroupId: opt(id),
     imageKeys: opt(jsonList((entry) => typeof entry === 'string' && /^[0-9a-f]{32}$/.test(entry), 0, 3)),
     shareImage: req(bool),
+    shareDescription: opt(text(NOTE_MAX)),
+    shareDepositPercent: opt(integer(0, 100)),
     sentAt: opt(instant),
     acceptedAt: opt(instant),
     closedAt: opt(instant),
@@ -244,7 +248,10 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if ((status === 'enviada' || (status === 'aceptada' && fields.entry !== 'mostrador')) && !fields.clientId) return 'bad_fields:clientId:obligatorio';
     if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
     const reason = typeof fields.finalReason === 'string' ? fields.finalReason.trim() : '';
-    if (finalPriceCents !== null && !reason && reasonRequired(lines, references, finalPriceCents)) return 'bad_fields:finalReason:obligatorio';
+    const confirmedPrice = status !== 'borrador' && (status !== 'cancelada' || Boolean(fields.sentAt));
+    if (confirmedPrice && finalPriceCents !== null && !reason && reasonRequired(lines, references, finalPriceCents)) {
+      return 'bad_fields:finalReason:obligatorio';
+    }
     return null;
   },
 };
