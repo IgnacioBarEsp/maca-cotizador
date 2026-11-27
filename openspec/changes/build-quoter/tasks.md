@@ -6,11 +6,12 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 1. Preparación
 
-- [ ] 1.1 Crear el issue del change con la Historia Original, la Enriquecida y el bloque de readiness, con estas superficies:
+- [x] 1.1 Crear el issue del change con la Historia Original, la Enriquecida y el bloque de readiness, con estas superficies:
   - `documentation`, `ui`, `auth-security`, `backend-api`, `data-migration-sync` e `infra-deploy`.
 
   Además: agregarlo al Project y comentar en #45 a #54, #91 y #92 qué entra y qué no.
   - **Evidencia:** salida de `npm run sdd:ready:propose -- --issue 112` sin FAIL.
+  - Hecho el 27 nov: [#112](https://github.com/IgnacioBarEsp/maca-cotizador/issues/112) en el Project (En progreso, fase 4 Cotizador, fecha objetivo 2 dic); gate de propose 13 PASS y 0 FAIL; comentarios de alcance en #45 a #54, #91 y #92.
 - [x] 1.2 Registrar D-047 (herramientas de diseño y movimiento; diseño, decisión 11) en `03-decisions.md`.
   - Agregar las deltas del diccionario en `10-data-model.md`:
     - `quote.validUntil`;
@@ -18,7 +19,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
     - `recipeUnit` en la línea.
   - Agregar «Vencida» como estado derivado en la sección 5.
   - **Evidencia:** el diff de los dos documentos, con el enlace al diseño.
-- [ ] 1.3 Instalar con `npx expo install` y fijar versiones exactas:
+- [x] 1.3 Instalar con `npx expo install` y fijar versiones exactas:
   - `react-native-reanimated` 4.5.1 y `react-native-worklets` 0.10.1;
   - `expo-haptics` 57.0.3;
   - `expo-sharing` 57.0.27;
@@ -26,6 +27,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
   Después, poner en cola el APK de vista previa (6.3) para sacarlo de la ruta crítica.
   - **Evidencia:** `package.json` y `package-lock.json` con versiones exactas, `npm ls` sin conflictos de pares, tipos limpios y pruebas de la app en verde.
+  - Hecho el 27 nov: las cinco versiones exactas en `package.json` coinciden con `bundledNativeModules.json` de Expo 57.0.26; `npm ls` sin conflictos; `tsc` limpio; app 137/137. El APK de vista previa salió de la ruta crítica: x86_64 en el emulador (Codex) y arm64 para el S21, con 20 librerías alineadas a 16 KB.
 
 ## 2. Dominio compartido
 
