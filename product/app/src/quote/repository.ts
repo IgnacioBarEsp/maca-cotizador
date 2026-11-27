@@ -357,7 +357,7 @@ export async function transitionQuote(
   deps: CatalogDeps,
   id: string,
   status: Exclude<QuoteStatus, 'borrador'>,
-  options: { shareImage?: boolean; expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void } = {},
+  options: { expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
   const quote = existing && !existing.deleted ? readQuote(existing) : null;
@@ -376,7 +376,6 @@ export async function transitionQuote(
     const { validDays, depositPercent } = settingValues(settings?.deleted ? undefined : settings?.fields);
     patch.sentAt = now;
     patch.validUntil = validUntilFor(new Date(now), validDays);
-    patch.shareImage = options.shareImage ?? false;
     patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
     patch.shareDepositPercent = depositPercent;
   } else if (status === 'aceptada') {

@@ -408,8 +408,9 @@ function validateQuoteUpdate(before: Fields, merged: Fields): string | null {
   const next = merged.status as QuoteStatus;
   if (!previous || !transitionAllowed(previous, next, merged.entry as QuoteEntry)) return 'bad_state_transition';
 
+  // Only a draft can change its snapshot: a sent, accepted (also at the counter), rejected or cancelled quote is frozen.
   // `sentAt` is also frozen so a closed quote cannot shed the marker that keeps its snapshot frozen.
-  if (previous === 'enviada' || before.sentAt != null) {
+  if (previous !== 'borrador' || before.sentAt != null) {
     const changed = [...FROZEN_AFTER_SEND, 'sentAt', 'clientId'].find((field) => before[field] !== merged[field]);
     if (changed) return `frozen_quote:${changed}`;
   }

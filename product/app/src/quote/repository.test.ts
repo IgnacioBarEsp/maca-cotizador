@@ -214,6 +214,8 @@ describe('cotizaciones y clientes de la app', () => {
     await saveDraft(deps, editDraft(draftFromRecord(saved), { clientId }));
     const sent = await transitionQuote(deps, saved.id, 'enviada');
     expect(sent).toMatchObject({ sentAt: '2026-11-27T05:59:59.000Z', validUntil: '2026-11-29' });
+    // Sending is never the client's consent to share her reference image (D-022, review Major).
+    expect(sent.shareImage).toBe(false);
     expect(isExpired(sent, new Date('2026-11-30T05:59:59.000Z'))).toBe(false);
     expect(isExpired(sent, new Date('2026-11-30T06:00:00.000Z'))).toBe(true);
     expect(await transitionQuote(deps, sent.id, 'enviada')).toEqual(sent);

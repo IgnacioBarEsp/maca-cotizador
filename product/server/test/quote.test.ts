@@ -79,6 +79,23 @@ describe('cotizaciones y clientes en el Worker', () => {
     });
   });
 
+  it('congela una venta de mostrador aceptada y un borrador cancelado', async () => {
+    const client = await newClient();
+    const counter = await quoteDraft(client, { entry: 'mostrador' });
+    expect(await pushOne(client, 'quote', counter.id, 'update', { status: 'aceptada', acceptedAt: answeredAt }, 1))
+      .toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', counter.id, 'update', { title: 'Otro ramo ficticio' }, 2))
+      .toMatchObject({ status: 'invalid', reason: 'frozen_quote:title' });
+    expect(await pushOne(client, 'quote', counter.id, 'update', quotePriceFields(1200), 2))
+      .toMatchObject({ status: 'invalid', reason: 'frozen_quote:finalPriceCents' });
+
+    const cancelled = await quoteDraft(client);
+    expect(await pushOne(client, 'quote', cancelled.id, 'update', { status: 'cancelada', closedAt: answeredAt }, 1))
+      .toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', cancelled.id, 'update', { title: 'Otro ramo ficticio' }, 2))
+      .toMatchObject({ status: 'invalid', reason: 'frozen_quote:title' });
+  });
+
   it('requiere fechas reales de envío y de respuesta en su transición', async () => {
     const device = await newClient();
     expect(await pushOne(device, 'quote', crypto.randomUUID(), 'create', quoteFields(device, 1000, { sentAt })))

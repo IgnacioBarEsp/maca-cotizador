@@ -91,9 +91,9 @@ export function QuoteShareScreen({ api, quote, description, backLabel, onBack, o
     });
   };
 
-  const changeStatus = async (status: Exclude<QuoteStatus, 'borrador'>, shareImage = false) => {
+  // Sharing as an image never touches `shareImage`: that field is the client's consent for her reference image (D-022).
+  const changeStatus = async (status: Exclude<QuoteStatus, 'borrador'>) => {
     const updated = await api.change((deps) => transitionQuote(deps, current.id, status, {
-      shareImage,
       expected: current,
       checkPreview: status === 'enviada' && shared ? (candidate) => {
         const { title, finalPriceCents, validUntil } = candidate;
@@ -117,7 +117,7 @@ export function QuoteShareScreen({ api, quote, description, backLabel, onBack, o
   const share = (format: 'text' | 'image' | 'manual') => perform(async () => {
     if (!shareable || !shared) return;
     if (format === 'image' && (!prepared || !('share' in prepared))) return;
-    const updated = draft ? await changeStatus('enviada', format === 'image') : current;
+    const updated = draft ? await changeStatus('enviada') : current;
     if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
     if (format === 'manual') {
       setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });

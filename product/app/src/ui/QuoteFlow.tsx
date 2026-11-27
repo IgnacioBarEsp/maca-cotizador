@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
-import { FINAL_REASONS, lineFromMaterial, pricePosition, reasonRequired } from '../../../shared/src/domain/quote';
-import { Rational } from '../../../shared/src/domain/rational';
+import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
 import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import {
@@ -255,7 +254,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
               const finalPriceCents = parseMoney(text);
               if (finalPriceCents !== draftRef.current.finalPriceCents) update(editDraft(draftRef.current, { finalPriceCents }));
             }} />
-          {draft.effectiveFactor !== null && <Body>Tu costo ×{Rational.fromDecimal(draft.effectiveFactor).toFixed(2)}{priceDetail(draft)}</Body>}
+          {draft.effectiveFactor !== null && draft.finalPriceCents !== null && <Body>Tu costo ×{quoteNumbers(draft.lines, factorsOf(draft.references), draft.finalPriceCents).check?.effectiveFactorShown}{priceDetail(draft)}</Body>}
           <Chips label={requiresReason ? 'Motivo del precio' : 'Motivo del precio (opcional)'} options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
           {reason === 'Otro' && <Field label="Escribe el motivo" value={otherReason} onChangeText={(text) => {
             setOtherReason(text);

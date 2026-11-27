@@ -132,6 +132,13 @@ describe('cotización desde un ramo (build-quoter)', () => {
     expect(staleLines(previousSnapshot, shiftedRegular, false)).toEqual([0]);
   });
 
+  it('muestra «tu costo ×» con 2 decimales desde el valor sin redondear, no desde los 4 guardados (D-012)', () => {
+    const lines = [lineFromMaterial({ ...papel, packagePriceCents: 20011 }, 'unidad', '1', false)];
+    const { check } = quoteNumbers(lines, factors, 42123);
+    expect(storedNumbers(lines, factors, 42123).effectiveFactor).toBe('2.1050');
+    expect(check?.effectiveFactorShown).toBe('2.10');
+  });
+
   it('dice dónde queda el precio final entre las referencias', () => {
     const references = storedNumbers(hundredPesos, factors, null).references;
     expect(pricePosition(21000, references)).toEqual({ kind: 'between', lower: 'al 80 %', upper: 'al 100 %' });
