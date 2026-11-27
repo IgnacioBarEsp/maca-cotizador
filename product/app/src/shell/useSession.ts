@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
+import { pendingImages, uploadQueued, type ImageTransport } from '../catalog/images';
 import { loadCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
 import { lockSupported, unlock } from '../platform/lock';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
@@ -30,6 +31,8 @@ export interface Session {
   engine: SyncEngine;
   linkedCode: string | null;
   author: string;
+  /** Uploads and downloads bouquet photos; null in the unlinked local mode. */
+  images: ImageTransport | null;
 }
 
 export type Phase = 'cargando' | 'otra-pestaña' | 'frase' | 'bloqueada' | 'lista';
@@ -49,9 +52,9 @@ async function startSession(store: RecordStore): Promise<Session> {
   if (deviceId && deviceCode && credential) {
     const transport = new HttpTransport(API_BASE, () => credential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
-    return { store, engine: new SyncEngine(store, transport, { deviceId, deviceCode }, newId), linkedCode: deviceCode, author };
+    return { store, engine: new SyncEngine(store, transport, { deviceId, deviceCode }, newId), linkedCode: deviceCode, author, images: transport };
   }
-  return { store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR };
+  return { store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR, images: null };
 }
 
 export function useSession() {
@@ -72,7 +75,7 @@ export function useSession() {
 
   const refresh = useCallback(async (current: Session) => {
     setCatalog(await loadCatalog(current.store));
-    setPending((await current.store.listPending()).length);
+    setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
     setConflicts(await current.store.listConflicts());
   }, []);
@@ -167,7 +170,7 @@ export function useSession() {
     try {
       await forgetLocalData(open?.store);
       setPassphraseIsNew(true);
-      setMessage('Se borró la copia de este navegador. Elige una frase nueva y vuelve a vincular.');
+      setMessage('Se borró lo de este navegador. Crea una clave nueva y vuelve a entrar con tu cuenta.');
     } catch (error) {
       setMessage(`${error instanceof Error ? error.message : String(error)} Cierra las otras ventanas de MACA y recarga la página.`);
     }
@@ -212,11 +215,12 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>): Promise<boolean> => {
+    async (work: (current: Session) => Promise<void>, { background = false }: { background?: boolean } = {}): Promise<boolean> => {
       const current = sessionRef.current;
       if (!current) return false;
       try {
-        setMessage('');
+        // A background sync keeps the last message, so an error of the florist's own save stays visible (review re-check).
+        if (!background) setMessage('');
         await work(current);
         return true;
       } catch (error) {
@@ -237,17 +241,19 @@ export function useSession() {
     try {
       await run(async (current) => {
         const result = await current.engine.sync();
+        // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
+        if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
         setReport(result);
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
           await clearCredential(current.store);
           await adopt(await startSession(current.store));
-          setMessage('Este dispositivo fue revocado: se borraron sus datos locales.');
+          setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
-        if (result.state === 'needs_password') setMessage('La sesión caducó: vuelve a vincular con tu contraseña. Tus pendientes se conservan.');
-        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir sincronizando.');
-      });
+        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Este teléfono y tu cuenta». Lo pendiente se conserva.');
+        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+      }, { background: true });
     } finally {
       syncing.current = false;
     }

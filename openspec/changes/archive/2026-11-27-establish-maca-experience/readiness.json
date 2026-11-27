@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 110,
+  "change": "establish-maca-experience",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate establish-maca-experience --strict: válido (26 nov 2026), con las specs delta product-experience y product-catalog corregidas tras la re-verificación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-014, el plan de experiencia (ux/05), D-045 y D-046, el diseño del change y las seis guías existen; residency:state:check revisa las guías.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre 159 archivos (los cambiados y los documentos centrales): 0 problemas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a E-014 y al plan de experiencia en 2 saltos por docs/residencia/README.md (puntos 23 y 24). AGENTS.md sigue con la excepción vigente debt-bf0200baa373.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "E-014 separa lo verificado en el navegador de lo pendiente en el S21 y en Safari de iPhone, y declara los riesgos aceptados (lectura de fotos entre cuentas del negocio, fotos reemplazadas sin borrar).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "app 97/97 (fotos 9, estado de guardado 5, vocabulario en 27 archivos con caso negativo); recorrido automático en Edge sin ventana por 9 pantallas con la app exportada (E-014).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Auditoría en el DOM exportado a 360 px: 83 controles en 9 pantallas, todos con nombre accesible y de 48 px o más, sin desborde horizontal; pastilla de la barra 25 px visible y 48 px tocable; contraste AA de todos los pares (E-014, Accesibilidad).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Sin comparación visual automática configurada; comparación manual contra la dirección B en tres pantallas con diferencias justificadas (E-014, Verdad visual).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Vista de 360 x 800: scrollWidth 360 en las 9 pantallas; el − y + baja a su renglón para conservar 48 px (E-014).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "server images.test.ts: PUT y GET de fotos sin credencial responden 401; las rutas pasan por la misma autenticación que la sincronización (index.ts).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "app saveStatus.test.ts: sesión que pide contraseña, actualización requerida y avisos nunca muestran «Todo guardado»; las pruebas de sesión del change anterior siguen pasando (app 97/97, server 88/88).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido de solo lectura sobre los 79 archivos nuevos o modificados: sin JWT, llaves, identificadores de cuenta, subdominios workers.dev ni correos. Las capturas usan datos ficticios y ninguna foto de MACA.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "npm audit de la app: 15 (1 bajo, 11 moderados, 3 altos), todos de la CLI de Expo y herramientas de compilación; ninguna de las seis dependencias nuevas aparece. Licencias MIT y OFL-1.1 (E-014).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "server 88/88: el contrato de PUT/GET /api/v1/images/:key (201, 401, 403, 404, 413, tipos) y la suite de protocolo v1 sin cambios; shared 47/47.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "server images.test.ts: llave inválida, cuerpo vacío, tipo no permitido, más de 400 KB leídos por partes, otros bytes bajo una llave usada; app images.test.ts: rechazo del servidor y llave inválida.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "photoKey ya existía en el diccionario (define-product-data-model); el protocolo de sincronización no cambia y solo se agregan los códigos de error not_found y payload_too_large, que un cliente anterior trata como error genérico.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "La app exportada corrió servida en local (puerto 8788) por las 9 pantallas sin errores de consola; el Worker se prueba con vitest-pool-workers sobre KV simulado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Sin migración de base: photoKey es un campo opcional existente; las fotos viven aparte en KV y en la meta local cifrada. Las pruebas de sincronización existentes pasan sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Revertir el PR quita el endpoint y las pantallas; las llaves photoKey quedan como texto opcional ignorable y los bytes en KV sin uso, sin romper datos (design.md, riesgos).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "app images.test.ts: la cola no pierde una foto tomada durante la subida (M1), la descarga se guarda una sola vez y el tipo se valida por sus bytes; server: el reintento solo se acepta con la misma huella SHA-256.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "Concurrencia de la cola de fotos (M1), reintento idéntico aceptado y bytes distintos rechazados (server), fallo de red que conserva la foto en la cola (app).",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/110",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness; gate de propose 13 PASS. También cierra #42.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md#revisión-adversarial-26-de-noviembre-de-2026",
+      "justification": "Revisor independiente en solo lectura: 0 Blockers, 6 Majors, Minors y 2 preguntas. La re-verificación confirmó M1–M6 resueltos y 0 Blockers o Majors nuevos; sus Minors principales se corrigieron.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md",
+      "justification": "Change de producto: ui (rediseño completo), auth-security y backend-api (endpoint autenticado de fotos) y data-migration-sync (cola de fotos entre teléfonos).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/establish-maca-experience/residency-state-review.json",
+      "justification": "Seis guías revisadas el 26 de noviembre de 2026: cuatro actualizadas y dos sin cambios, cada una con sus fuentes canónicas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/establish-maca-experience/design.md",
+      "justification": "El diseño registra las desviaciones: Animated en lugar de Reanimated hasta el cotizador (D-047), JPEG en Safari, lectura de fotos entre cuentas del negocio y límites de KV.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md#verdad-visual-referencia-contra-app",
+      "justification": "Tres comparaciones lado a lado contra la dirección B con las diferencias justificadas (D-045).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md#accesibilidad",
+      "justification": "Nombres, tamaños, regiones vivas y reducción de movimiento revisados en el DOM; TalkBack en el S21 queda con dueño y momento (APK del cotizador).",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md",
+      "justification": "Carga con la marca, catálogo vacío con flores del deck, errores visibles que la sincronización de fondo no borra, y estado «N por enviar al tener internet» sin conexión.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md#seguridad-de-las-fotos",
+      "justification": "Siete amenazas del endpoint y la cola de fotos con su control y su prueba; dos riesgos aceptados.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md#seguridad-de-las-fotos",
+      "justification": "Sin rutas nuevas sin credencial; la app solo agrega los permisos de cámara y fotos con textos en español (app.json).",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md",
+      "justification": "Foto sin internet: queda en la cola hasta la siguiente sincronización; foto rechazada: se conserva en el teléfono; sesión vencida: la barra lo dice y abre la cuenta.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/establish-maca-experience/specs/product-catalog/spec.md",
+      "justification": "Contrato de fotos: credencial, 400 KB, JPEG/WebP/PNG, escritura única por llave (mejor esfuerzo) y descarga solo para teléfonos vinculados.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md",
+      "justification": "La app exportada se sirvió en local y recorrió 9 pantallas; el uso real de KV se mide en el entorno de prueba del bloque del cotizador.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/establish-maca-experience/design.md",
+      "justification": "Sin clientes ni datos desplegados; photoKey ya era parte del modelo. El Worker se despliega antes que la app, como en el modelo de datos.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/32#issuecomment-6861760487",
+      "justification": "No se cargan datos reales: las fotos reales de MACA quedan en la carpeta privada para #43; Ignacio eligió la dirección B (D-046).",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md",
+      "justification": "Sin datos desplegados que respaldar: cada foto queda también en el almacén cifrado del teléfono que la tomó; KV guarda una copia por llave.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-014-maca-experience.md#privacidad",
+      "justification": "Las fotos del catálogo no son datos personales; las reales no se versionan; no-store en el servidor. El borrado de fotos reemplazadas queda como deuda.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change: vuelve la interfaz anterior y se quita el endpoint de fotos. No hay despliegue que deshacer.",
+    "status": "verified",
+    "evidence": "Nada se desplegó: el Worker y la app solo corrieron en local con datos ficticios; las llaves de foto que queden en registros son opcionales e inofensivas.",
+    "justification": "Cambio sin estado remoto."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-014-maca-experience.md#revisión-adversarial-26-de-noviembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

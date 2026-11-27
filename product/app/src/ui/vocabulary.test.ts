@@ -1,0 +1,69 @@
+// Florist language (plan de experiencia §3): every text the user can see is checked against the words of the system
+// that the glossary replaces. The test reads the sources, so a new screen cannot bring those words back unnoticed.
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(__dirname, '..', '..');
+const SOURCES = [
+  ...readdirSync(join(ROOT, 'src', 'ui')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'ui', file)),
+  ...readdirSync(join(ROOT, 'src', 'shell')).filter((file) => /\.tsx?$/.test(file)).map((file) => join('src', 'shell', file)),
+  join('src', 'catalog', 'repository.ts'),
+  join('src', 'catalog', 'images.ts'),
+  join('src', 'platform', 'photo.ts'),
+  join('src', 'platform', 'store.ts'),
+  join('src', 'platform', 'store.native.ts'),
+  join('src', 'storage', 'sqlite-store.ts'),
+  join('..', 'shared', 'src', 'protocol', 'engine.ts'),
+  join('src', 'sync', 'identity.ts'),
+  join('src', 'storage', 'web-crypto.ts'),
+  join('..', 'shared', 'src', 'domain', 'catalog-import.ts'),
+];
+
+/** Glossary «no se usa» → «se usa» (plan de experiencia, plan 3). */
+const BANNED: { word: RegExp; instead: string }[] = [
+  { word: /\bmateriales?\b/i, instead: 'flores e insumos' },
+  { word: /\bmodelos?\b/i, instead: 'ramos' },
+  { word: /\bfactor(es)?\b/i, instead: 'precio al 100 %' },
+  { word: /multiplicador/i, instead: '«tu costo ×»' },
+  { word: /sincroniz/i, instead: '«Todo guardado»' },
+  { word: /\bvincul|víncul/i, instead: '«entrar con tu cuenta»' },
+  { word: /dispositivo/i, instead: '«este teléfono»' },
+  { word: /\bregistros?\b/i, instead: 'el nombre de lo que se guarda' },
+  { word: /almacenamiento/i, instead: '«que todo guarde bien»' },
+  { word: /unidad de receta/i, instead: '«se cuenta por»' },
+  { word: /frase de acceso/i, instead: '«tu clave secreta»' },
+  { word: /\bservidor\b/i, instead: '«tu cuenta»' },
+];
+
+/** Text the user can read: string literals with a space or a capital letter, and JSX text between tags. */
+function visibleTexts(source: string): string[] {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/^import .*$/gm, '');
+  const texts: string[] = [];
+  for (const match of code.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)) {
+    // Interpolations are code: ${factor.label} is not a word the user reads.
+    const text = (match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, ' ');
+    // Code tokens such as 'material' (an entity name) or 'bad_fields' are not shown to anybody.
+    if (/^[a-z0-9_:./-]*$/.test(text)) continue;
+    texts.push(text);
+  }
+  for (const match of code.matchAll(/>\s*([^<>{}]*[A-Za-zÁÉÍÓÚáéíóúñÑ][^<>{}]*)\s*</g)) texts.push(match[1] ?? '');
+  return texts;
+}
+
+describe('lenguaje de florería en lo que ve la usuaria', () => {
+  for (const file of SOURCES) {
+    it(`${file} no usa palabras de sistema`, () => {
+      const found = visibleTexts(readFileSync(join(ROOT, file), 'utf8')).flatMap((text) =>
+        BANNED.filter((rule) => rule.word.test(text)).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
+      expect(found).toEqual([]);
+    });
+  }
+
+  it('la prueba sí detecta una palabra prohibida', () => {
+    const texts = visibleTexts(`const a = <Text>Elige un material</Text>; setMessage('Vincula el dispositivo'); kind === 'material';`);
+    expect(texts).toContain('Elige un material');
+    expect(texts).toContain('Vincula el dispositivo');
+    expect(texts).not.toContain('material');
+  });
+});

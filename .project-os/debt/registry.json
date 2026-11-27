@@ -236,6 +236,70 @@
       "createdAt": "2026-10-04",
       "updatedAt": "2026-10-04",
       "resolution": null
+    },
+    {
+      "id": "debt-bd132967e1a2",
+      "title": "Borrar de KV las fotos reemplazadas o abandonadas del catálogo",
+      "description": "Borrar de KV las fotos reemplazadas o abandonadas del catálogo",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/server/src/images.ts",
+      "consequence": "Cada foto reemplazada o de un ramo borrado queda en Workers KV sin uso. Con 400 KB por foto, el plan gratuito de 1 GB alcanza para unas 2,500 fotos, muy por encima de un catálogo de decenas de ramos, pero el espacio crece sin límite si se cambian fotos con frecuencia.",
+      "remediation": "Antes de que el catálogo crezca, agregar una limpieza de llaves huérfanas: comparar las llaves en KV con los photoKey vigentes y borrar las que no estén referenciadas después de un periodo de gracia.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Seguridad de las fotos y Pendiente, sin bloquear) y openspec/changes/establish-maca-experience/design.md (Risks / Trade-offs)",
+          "date": "2026-11-26"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "establish-maca-experience",
+          "date": "2026-11-27"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-27",
+      "updatedAt": "2026-11-27",
+      "resolution": null
+    },
+    {
+      "id": "debt-1aca42491fcd",
+      "title": "Avisar a la florista cuando el servidor rechaza una foto",
+      "description": "Avisar a la florista cuando el servidor rechaza una foto",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/catalog/images.ts",
+      "consequence": "Si el servidor rechaza una foto (por ejemplo, un formato raro), la foto se queda solo en ese teléfono y el otro ve las flores ilustradas sin saber por qué.",
+      "remediation": "En el cotizador, mostrar un aviso en la barra o en el ramo cuando uploadQueued devuelve rejected mayor que cero, con la opción de tomar la foto otra vez.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Pendiente, sin bloquear)",
+          "date": "2026-11-26"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "establish-maca-experience",
+          "date": "2026-11-27"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-27",
+      "updatedAt": "2026-11-27",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

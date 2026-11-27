@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 14 a 26 de noviembre de 2026: rediseño con la marca de MACA
+
+- **Rechazo de la interfaz de C4.** Funcionaba, pero no se parecía al deck: sin marca, con palabras de sistema y sin fotos.
+- **Plan de experiencia y dirección B (D-045, D-046).** El deck y el prototipo alfa son la verdad visual; Ignacio eligió la dirección «Marca del logo».
+- **App rehecha (#110, #42).** Marca, letras y colores de MACA, lenguaje de florería con prueba automática, catálogo con fotos y receta con − y + ([E-014](../evidence/E-014-maca-experience.md)).
+
 ## 14 a 18 de noviembre de 2026: tesis, capítulo I
 
 - **Plan de la tesis.** El reporte final se escribe como tesis, un capítulo por ciclo SDD, según el Anexo XXVIII, la rúbrica del Anexo XXX y la tesis de ejemplo del ITESZ ([tesis](../tesis/README.md)).

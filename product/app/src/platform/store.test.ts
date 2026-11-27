@@ -18,7 +18,7 @@ describe('almacén web con frase de acceso', () => {
     const second = await withTimeout(openPlatformStore('frase ficticia dos'), 10_000);
     expect(second.freshDatabase).toBe(true);
     expect(await second.store.getMeta('deviceCode')).toBeNull();
-    await expect(openPlatformStore('frase ficticia uno')).rejects.toThrow('Frase de acceso incorrecta.');
+    await expect(openPlatformStore('frase ficticia uno')).rejects.toThrow('Esa clave no es la correcta.');
     await forgetLocalData(second.store);
   }, 30_000);
 });

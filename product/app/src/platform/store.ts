@@ -7,7 +7,7 @@ import { keyringExists, unlockWithPassphrase } from '../storage/web-crypto';
 
 const NAME = 'maca';
 
-export const storageLabel = 'navegador, cifrado con tu frase de acceso';
+export const storageLabel = 'navegador, protegido con tu clave secreta';
 /** The web opens with a passphrase; the phone opens with PIN or biometrics (lock.native.ts). */
 export const usesPassphrase = true;
 
@@ -23,7 +23,7 @@ export async function passphraseExists(): Promise<boolean> {
 
 /** Opens the encrypted store; the first call sets the passphrase. Throws "Frase de acceso incorrecta." */
 export async function openPlatformStore(passphrase?: string): Promise<PlatformStore> {
-  if (!passphrase) throw new Error('Escribe tu frase de acceso.');
+  if (!passphrase) throw new Error('Escribe tu clave secreta.');
   const fresh = !(await passphraseExists());
   const codec = await unlockWithPassphrase(NAME, passphrase);
   const store = await IndexedDbRecordStore.open(NAME, indexedDB, codec);

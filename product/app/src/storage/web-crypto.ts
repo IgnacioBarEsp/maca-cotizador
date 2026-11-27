@@ -32,8 +32,8 @@ function isSealed(value: unknown): value is Sealed {
 
 /** Why a passphrase is too weak to protect a copied browser profile, or null when it is acceptable. */
 export function passphraseProblem(passphrase: string): string | null {
-  if ([...passphrase].length < MIN_PASSPHRASE_LENGTH) return `La frase de acceso debe tener al menos ${MIN_PASSPHRASE_LENGTH} caracteres.`;
-  if (!/\p{L}/u.test(passphrase)) return 'La frase de acceso debe incluir letras, no solo números.';
+  if ([...passphrase].length < MIN_PASSPHRASE_LENGTH) return `Tu clave debe tener al menos ${MIN_PASSPHRASE_LENGTH} letras o números.`;
+  if (!/\p{L}/u.test(passphrase)) return 'Tu clave debe llevar letras, no solo números.';
   return null;
 }
 
@@ -113,7 +113,7 @@ export async function unlockWithPassphrase(
       } catch {
         // AES-GCM rejects a wrong key through its authentication tag.
       }
-      if (opened !== CHECK) throw new Error('Frase de acceso incorrecta.');
+      if (opened !== CHECK) throw new Error('Esa clave no es la correcta.');
       return codec;
     }
     // The strength rule applies when the passphrase is chosen.

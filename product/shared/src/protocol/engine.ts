@@ -26,7 +26,7 @@ import {
 } from './types';
 
 export class NetworkError extends Error {
-  constructor(message = 'Sin conexión con el servidor.') {
+  constructor(message = 'Sin internet por ahora.') {
     super(message);
     this.name = 'NetworkError';
   }
@@ -98,7 +98,7 @@ export class SyncEngine {
   create(entity: EntityName, id: string, fields: Fields): Promise<Operation> {
     return this.serialize(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
-      if (await this.store.getRecord(entity, id)) throw new Error(`El registro ${entity}:${id} ya existe.`);
+      if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op);
       return op;
@@ -125,7 +125,7 @@ export class SyncEngine {
     return this.serialize(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       const existing = await this.store.getRecord(entity, id);
-      if (!existing || existing.deleted) throw new Error(`El registro ${entity}:${id} no existe.`);
+      if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       const chain = isProtected(entity)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
@@ -138,7 +138,7 @@ export class SyncEngine {
   remove(entity: EntityName, id: string): Promise<Operation> {
     return this.serialize(async () => {
       const existing = await this.store.getRecord(entity, id);
-      if (!existing || existing.deleted) throw new Error(`El registro ${entity}:${id} no existe.`);
+      if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       const op = this.op(entity, id, 'delete', {});
       // The copy kept in "recuperados" goes in the same transaction as the deletion (D-019).
       const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
@@ -275,7 +275,7 @@ export class SyncEngine {
 
     results.forEach((result, index) => {
       const entry = batch[index];
-      if (!entry || result.opId !== entry.op.opId) throw new Error('El servidor devolvió resultados fuera de orden.');
+      if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
       if (result.status === 'invalid') {
         failed.push({ localSeq: entry.localSeq, op: entry.op, reason: result.reason ?? 'invalid', record: result.record });
         report.failed += 1;

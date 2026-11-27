@@ -16,6 +16,8 @@ const STATUS: Record<ErrorCode, number> = {
   epoch_changed: 409,
   protocol_unsupported: 426,
   rate_limited: 429,
+  not_found: 404,
+  payload_too_large: 413,
   server_error: 500,
 };
 

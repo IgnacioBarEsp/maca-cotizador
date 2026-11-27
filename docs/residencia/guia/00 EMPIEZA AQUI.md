@@ -41,6 +41,7 @@ Actualizado: **13 de noviembre de 2026**. Esta es la entrada práctica para Igna
   - la app tiene la base y el catálogo ([E-012](../evidence/E-012-product-base-and-catalog.md)); faltan el cotizador, los pedidos, la nota, los reportes y el despliegue;
   - cada perfil técnico se activará en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real del trabajo de producto (D-042, #104).
 - **Retoma (13 de noviembre de 2026):** el trabajo estuvo detenido desde el 5 de octubre. El plan de cierre (D-043) ordena los bloques por valor hasta el 18 de diciembre, con la app funcional como prototipo y una sola sesión con MACA. El modelo de datos y los criterios de aceptación están en [10-data-model](../10-data-model.md) y [11-acceptance-criteria](../11-acceptance-criteria.md).
+- **Rediseño (14 a 26 de noviembre de 2026):** la interfaz de C4 no se parecía al deck y se rehízo. El deck y el prototipo alfa son la verdad visual (D-045). Ignacio eligió la dirección de diseño B, «Marca del logo» (D-046). La app ya tiene la marca de MACA, el lenguaje de florería, el catálogo con fotos y la receta con − y + ([plan de experiencia](../ux/05-plan-de-experiencia-maca.md), [E-014](../evidence/E-014-maca-experience.md)).
 - **Calendario:** se mantienen todas las promesas y el riesgo queda aceptado, sin revisión formal (D-024).
 
 ## Qué hacer ahora
@@ -68,6 +69,7 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 | Ver lo que cambió | [04 REGISTRO DE ACTUALIZACIONES](<04 REGISTRO DE ACTUALIZACIONES.md>) |
 | Revisar alcance y defensa académica | [05 AUDITORIA DE ALCANCE Y TITULACION](<05 AUDITORIA DE ALCANCE Y TITULACION.md>) |
 | Entender a las usuarias y a los clientes | [Experiencia de usuario](../ux/README.md) |
+| Revisar cómo se ve y cómo habla la app | [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md) |
 | Escribir y revisar la tesis por capítulos | [Tesis de residencia](../tesis/README.md) |
 | Ver tareas y estado diario | [GitHub Project](https://github.com/users/IgnacioBarEsp/projects/2) |
 
@@ -78,6 +80,7 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 - [Decisiones vigentes](../03-decisions.md)
 - [Historia verificable](../04-history.md)
 - [Tesis de residencia](../tesis/README.md)
+- [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md)
 - [Discovery técnico](../07-technical-discovery.md)
 - [ADR-001 — arquitectura universal de producción](../08-architecture-decision.md)
 - [E-009 — micro-spikes de la arquitectura](../evidence/E-009-production-architecture-spikes.md)

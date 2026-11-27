@@ -16,7 +16,8 @@ El trabajo estuvo detenido del 5 de octubre al 13 de noviembre de 2026. Quedan c
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
 | 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
-- Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)).
+- **Ajuste del 26 de noviembre:** antes del cotizador se rehízo la interfaz con la dirección B (#110, D-045, D-046). El cotizador se construye ya con ese sistema de diseño, entre el 28 de noviembre y el 1 de diciembre ([plan de experiencia](../ux/05-plan-de-experiencia-maca.md)).
+- Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas compara sus capturas con la referencia (D-045).
 - Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.
 
 ## La sesión con MACA (2 o 3 de diciembre)
@@ -71,6 +72,7 @@ Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no 
 - [Backlog y horas](../05-backlog-and-hours.md)
 - [Sistema de evidencia](../06-report-evidence-system.md)
 - [Tesis de residencia](../tesis/README.md)
+- [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md)
 - [Discovery y gates técnicos](../07-technical-discovery.md)
 - [ADR-001](../08-architecture-decision.md)
 - [Ruta de escalamiento](../09-scaling-path.md)
