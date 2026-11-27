@@ -50,7 +50,7 @@
      - `setting.quoteValidDays`, an optional integer from 1 to 60, read as 3 when absent;
      - `recipeUnit` in the material line, so a line still reads «24 tallos» after the catalog changes.
 
-     `otherPriceCents` in the material line records the unapplied price for stale-price notices. `quote.shareDescription` and `quote.shareDepositPercent` snapshot the remaining public fields at send time, so re-sharing stays consistent when the catalog or settings change. The added top-level fields are optional and the line fields live inside the JSON list, so the existing D1 schema and seeded settings still work.
+     `otherPriceCents` in the material line records the unapplied price for stale-price notices. `quote.shareDescription`, `quote.shareDepositPercent` and `quote.sharePhotoKey` (the bouquet's catalog photo, never a client's reference image) snapshot the remaining public fields at send time, so re-sharing stays consistent when the catalog or settings change. The added top-level fields are optional and the line fields live inside the JSON list, so the existing D1 schema and seeded settings still work.
    - **Worker** (`sync.ts`), without new D1 reads, because it already reads the current record:
      - only the status transitions of the data model §5 are accepted;
      - after `enviada`, `lines`, `costCents`, `references`, `finalPriceCents`, `effectiveFactor`, `useSeasonPrices`, `validUntil`, `title`, `shareDescription` and `shareDepositPercent` are frozen;
@@ -129,7 +129,8 @@
       | Notices (stale prices, copied, sent) | Occasional | They enter with a 200 ms fade and an 8 px rise, and leave in 150 ms |
       | Celebrations | — | None: quoting is routine |
 
-    - **Press feedback:**
+    - **On the web, notices have no animated exit.** Reanimated layout animations leave the view absolutely positioned on the web, and a second notice was drawn over the first (E-015). The entrance is a Reanimated CSS animation on every platform, and the 150 ms exit runs only on the phone.
+- **Press feedback:**
       - Reanimated 4 CSS transition on `transform`: scale 0.97, 120 ms, `cubic-bezier(0.23, 1, 0.32, 1)`;
       - it runs on the UI thread, so it keeps playing while JavaScript saves a quote;
       - `hitSlop` and `pressRetentionOffset` keep 48 px targets forgiving;

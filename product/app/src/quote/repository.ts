@@ -37,6 +37,8 @@ export interface QuoteRecord extends QuoteValues {
   validUntil: string | null;
   shareDescription: string | null;
   shareDepositPercent: number | null;
+  /** Catalog photo of the bouquet when the quote was sent; never the client's reference image (D-022). */
+  sharePhotoKey: string | null;
   acceptedAt: string | null;
   closedAt: string | null;
 }
@@ -102,6 +104,7 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
     validUntil: optionalText(fields.validUntil),
     shareDescription: optionalText(fields.shareDescription),
     shareDepositPercent: optionalNumber(fields.shareDepositPercent),
+    sharePhotoKey: optionalText(fields.sharePhotoKey),
     acceptedAt: optionalText(fields.acceptedAt),
     closedAt: optionalText(fields.closedAt),
   };
@@ -393,6 +396,8 @@ export async function transitionQuote(
     patch.validUntil = validUntilFor(new Date(now), validDays);
     patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
     patch.shareDepositPercent = depositPercent;
+    const photoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
+    if (photoKey) patch.sharePhotoKey = photoKey;
   } else if (status === 'aceptada') {
     patch.acceptedAt = now;
   } else {

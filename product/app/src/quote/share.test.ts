@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQuoteText, buildSharedQuote } from './share';
+import { buildQuoteText, buildSharedQuote, cardPhotoKey } from './share';
 
 describe('cotización para compartir', () => {
   it('comparte solo los campos públicos (CA-NOT-01)', () => {
@@ -44,3 +44,21 @@ describe('cotización para compartir', () => {
     expect(buildQuoteText(projection)).toContain('*Ramo amanecer*\nTotal: *$79.00*');
   });
 });
+
+describe('foto de la tarjeta (revisión 2)', () => {
+  const catalog = 'a'.repeat(32);
+  const frozen = 'b'.repeat(32);
+  it('en borrador usa la foto del ramo del catálogo; enviada, la que se congeló al enviar', () => {
+    expect(cardPhotoKey({ status: 'borrador', sharePhotoKey: null }, catalog)).toBe(catalog);
+    expect(cardPhotoKey({ status: 'enviada', sharePhotoKey: frozen }, catalog)).toBe(frozen);
+    expect(cardPhotoKey({ status: 'aceptada', sharePhotoKey: null }, catalog)).toBeNull();
+    expect(cardPhotoKey({ status: 'borrador', sharePhotoKey: null }, null)).toBeNull();
+  });
+
+  it('nunca toma la imagen de referencia del cliente ni cambia el permiso de compartirla', () => {
+    const quote = { status: 'enviada', sharePhotoKey: frozen, imageKeys: ['c'.repeat(32)], shareImage: false };
+    expect(cardPhotoKey(quote, catalog)).toBe(frozen);
+    expect(quote.shareImage).toBe(false);
+  });
+});
+

@@ -226,6 +226,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     shareImage: req(bool),
     shareDescription: opt(text(NOTE_MAX)),
     shareDepositPercent: opt(integer(0, 100)),
+    sharePhotoKey: opt((value) => (typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? null : 'llave')),
     sentAt: opt(instant),
     acceptedAt: opt(instant),
     closedAt: opt(instant),

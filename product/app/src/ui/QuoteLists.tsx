@@ -8,6 +8,7 @@ import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { RamoCard } from './CatalogScreen';
+import { authorLabel } from './labels';
 import { BackBar, Body, Chips, Empty, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
 import { basePriceOf, recipeSummary } from './labels';
 import { color, space } from './theme';
@@ -77,7 +78,7 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
       {quotes.map((quote) => {
         const client = clients.get(quote.clientId ?? '') ?? 'Sin cliente';
         const date = localDate(new Date(quote.createdAt)).split('-').reverse().join('/');
-        const author = quote.createdBy === api.session?.author ? 'La hiciste tú' : quote.createdBy === LOCAL_AUTHOR ? 'Hecha antes de entrar con tu cuenta' : 'La hizo tu socia';
+        const author = authorLabel(quote.createdBy, api.session?.author, LOCAL_AUTHOR);
         const price = quote.finalPriceCents === null ? 'Sin precio final' : formatMoney(quote.finalPriceCents);
         return (
           <ListItem

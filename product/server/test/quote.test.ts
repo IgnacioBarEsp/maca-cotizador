@@ -59,6 +59,7 @@ describe('cotizaciones y clientes en el Worker', () => {
       ['title', { title: 'Otro ramo ficticio' }],
       ['shareDescription', { shareDescription: 'Otra descripción ficticia' }],
       ['shareDepositPercent', { shareDepositPercent: 40 }],
+      ['sharePhotoKey', { sharePhotoKey: 'c'.repeat(32) }],
     ] as const) {
       expect(await pushOne(client, 'quote', draft.id, 'update', patch, 2))
         .toMatchObject({ status: 'invalid', reason: `frozen_quote:${key}`, record: { revision: 2, fields: { ...draft.fields, ...sent } } });

@@ -89,7 +89,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - **Evidencia:**
     - capturas junto a la pantalla 3 de la dirección B;
     - el conteo de toques (meta: el precio en 2 o 3);
-    - prueba de componente del motivo obligatorio.
+    - prueba del motivo obligatorio al enviar con descuento (`quote/repository.test.ts`, «avisa de descuento…»); no hay prueba de componente de React Native.
 - [x] 4.3 Crear «¿Para quién es?» dentro de la cotización: buscar o crear un cliente con nombre, teléfono y canal, con aviso de teléfono repetido.
   - Agregar «Clientes» en «Más», con la ficha y sus cotizaciones.
   - **Evidencia:** prueba de búsqueda por teléfono en otro formato, prueba de «enviar sin cliente pide cliente» y capturas.
@@ -109,7 +109,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - «La hiciste tú» o «La hizo tu socia», con la fecha;
   - en «Mis precios», «Tus cotizaciones valen por N días», con 3 precargado;
   - «Por presupuesto» y «Ramo especial» siguen en «Muy pronto».
-  - **Evidencia:** prueba de «Vencida» sin escritura, prueba de búsqueda sin acentos y capturas de las dos pestañas.
+  - **Evidencia:** prueba de «Vencida» sin escritura, búsqueda de clientes sin acentos probada (`searchClients`), etiqueta de autoría probada (`authorLabel`) y capturas de las dos pestañas. El filtro de texto de «Cotizaciones» se verificó en el recorrido web de E-015, sin prueba automática.
 - [x] 4.6 En «Flor o insumo», al guardar un precio nuevo o una desactivación, decir cuántos ramos cambiaron de precio.
   - **Evidencia:** prueba con un material ficticio usado por tres ramos.
 - [x] 4.7 Agregar a la prueba de vocabulario las fuentes nuevas: `src/quote/*.ts` y los adaptadores de compartir y de hápticos. Revisar la guía de voz de los textos nuevos.

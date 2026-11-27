@@ -28,6 +28,15 @@ export function buildSharedQuote(
   };
 }
 
+/**
+ * Photo of the card the client receives: the bouquet's catalog photo while the quote is a draft, and the photo frozen
+ * when it was sent afterwards. It never takes the client's reference images (`imageKeys`, D-022), so it has no
+ * parameter for them.
+ */
+export function cardPhotoKey(quote: { status: string; sharePhotoKey: string | null }, catalogPhotoKey: string | null | undefined): string | null {
+  return quote.status === 'borrador' ? (catalogPhotoKey ?? null) : quote.sharePhotoKey;
+}
+
 export function buildQuoteText(quote: SharedQuote): string {
   return [
     `¡Hola! Te compartimos tu cotización de *${quote.shopName}*.`,

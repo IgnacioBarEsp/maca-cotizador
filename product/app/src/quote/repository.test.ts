@@ -229,6 +229,19 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await operations()).toHaveLength(4);
   });
 
+  it('al enviar congela la foto del ramo del catálogo; si después cambia, la enviada conserva la suya', async () => {
+    const { deps, draft, model } = await fixture();
+    const first = 'a'.repeat(32);
+    await saveModel(deps, model.id, { name: model.name, description: '', photoKey: first, recipe: model.recipe, variants: model.variants, active: true });
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent.sharePhotoKey).toBe(first);
+    expect(sent.shareImage).toBe(false);
+    await saveModel(deps, model.id, { name: model.name, description: '', photoKey: 'b'.repeat(32), recipe: model.recipe, variants: model.variants, active: true });
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === sent.id)?.sharePhotoKey).toBe(first);
+  });
+
   it('pide cliente antes de enviar, aplica la vigencia local y deriva vencida sin escribir', async () => {
     const { deps, draft, operations } = await fixture();
     const saved = await saveDraft(deps, draft);

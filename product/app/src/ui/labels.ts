@@ -33,6 +33,13 @@ export function priceLine(material: MaterialRecord): string {
   return `${formatMoney(material.packagePriceCents)} el paquete de ${material.unitsPerPackage}`;
 }
 
+/** Who made a quote, in the florist's words. `localAuthor` is the author of the unlinked local mode. */
+export function authorLabel(createdBy: string, sessionAuthor: string | undefined, localAuthor: string): string {
+  if (createdBy === sessionAuthor) return 'La hiciste tú';
+  if (createdBy === localAuthor) return 'Hecha antes de entrar con tu cuenta';
+  return 'La hizo tu socia';
+}
+
 /** «+525550000001» → «55 5000 0001»; other countries keep the stored E.164 number. */
 export function phoneForDisplay(phone: string): string {
   const match = /^\+52(\d{10})$/.exec(phone);

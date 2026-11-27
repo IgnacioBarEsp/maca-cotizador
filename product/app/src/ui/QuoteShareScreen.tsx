@@ -5,7 +5,7 @@ import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { successHaptic } from '../platform/haptics';
 import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem } from '../platform/share';
 import { anotherVersion, transitionQuote, type QuoteRecord } from '../quote/repository';
-import { buildQuoteText, buildSharedQuote, type SharedQuote } from '../quote/share';
+import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Card, Notice, Row, Screen, Tag, Title, useBack } from './kit';
 import { color, fontAssets, radius, space, type } from './theme';
@@ -41,12 +41,19 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const card = useRef<View>(null);
   const [cardLayout, setCardLayout] = useState('');
   const [image, setImage] = useState<{ content: SharedQuote; layout: string; photo: string | null; result: PreparedQuoteImage | ShareProblem } | null>(null);
-  const { uri: photoUri, pending: photoPending } = useImageSource(api, photoKey);
+  const current = api.quoteData?.quotes.find((item) => item.id === quote.id) ?? quote;
+  const { uri: photoUri, pending: photoPending } = useImageSource(api, cardPhotoKey(current, photoKey));
+  // A photo still downloading from the other phone must not block the image for long (review 2, Minor 3).
+  const [photoGaveUp, setPhotoGaveUp] = useState(false);
+  useEffect(() => {
+    if (!photoPending) return undefined;
+    const timer = setTimeout(() => setPhotoGaveUp(true), 4000);
+    return () => clearTimeout(timer);
+  }, [photoPending]);
   const [photoLoad, setPhotoLoad] = useState<{ uri: string; failed: boolean } | null>(null);
-  const photoSettled = !photoPending && (!photoUri || photoLoad?.uri === photoUri);
+  const photoSettled = (photoGaveUp && !photoUri) || (!photoPending && (!photoUri || photoLoad?.uri === photoUri));
   const cardPhoto = photoLoad?.uri === photoUri && photoLoad?.failed ? null : photoUri;
 
-  const current = api.quoteData?.quotes.find((item) => item.id === quote.id) ?? quote;
   const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
   const draft = current.status === 'borrador';
   const waiting = current.status === 'enviada';
@@ -200,7 +207,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {shareable && (
           <View style={styles.actions}>
             <Button label="Compartir por WhatsApp" icon="whatsapp" onPress={() => share('text')} disabled={busy} />
-            <Button label="Compartir como imagen" icon="camera" variant="secondary" onPress={() => share('image')} disabled={busy || !prepared || 'problem' in prepared} />
+            <Button label={prepared ? 'Compartir como imagen' : 'Preparando la imagen…'} icon="camera" variant="secondary" onPress={() => share('image')} disabled={busy || !prepared || 'problem' in prepared} />
             {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
             {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
           </View>
