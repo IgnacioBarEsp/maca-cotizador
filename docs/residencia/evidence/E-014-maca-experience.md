@@ -133,6 +133,20 @@ Revisor independiente en solo lectura: 0 Blockers, 6 Majors, Minors y 2 pregunta
 - el error de guardar, que la sincronización de fondo ya no borra;
 - el texto de las dos specs y los conteos de tareas.
 
+**Segunda revisión con otro modelo (26 nov):**
+- Se pasaron los archivos críticos de las fotos y la sesión a un modelo local, qwen3-coder-30b en LM Studio, sin datos de MACA.
+- Reportó 1 Blocker, 4 Majors y Minors. Todos se contrastaron con el código.
+- **El Blocker** (dos subidas simultáneas con la misma llave) ya es un riesgo aceptado y documentado: KV no compara y escribe, y cada llave es aleatoria de 128 bits por teléfono.
+- **Los Majors son falsos positivos:**
+  - el servidor cuenta los bytes reales y cancela al pasar el límite;
+  - una falla de red no saca la foto de la cola;
+  - conservar el mensaje en la sincronización de fondo es la corrección de M2.
+- **Los Minors** ya estaban cubiertos:
+  - el tipo se valida antes de leer;
+  - el cuerpo nulo se trata como vacío;
+  - `keepImage` revisa el tamaño antes de guardar.
+- Resultado: ningún cambio de código.
+
 **Pendiente, sin bloquear:**
 - confirmar al cambiar de pestaña con un ramo sin guardar, y en «Flor o insumo»;
 - avisar cuando el servidor rechaza una foto;
