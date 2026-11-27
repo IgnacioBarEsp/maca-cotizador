@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecordStore } from '../../../shared/src/protocol/store';
-import { IMAGE_MAX_BYTES, base64Bytes, keepImage, newImageKey, pendingImages, readImage, resolveImage, uploadQueued, type ImageTransport } from './images';
+import { IMAGE_MAX_BYTES, base64Bytes, keepImage, newImageKey, pendingImages, readImage, resolveImage, sniffType, uploadQueued, type ImageTransport } from './images';
 
 function metaStore(): RecordStore {
   const meta = new Map<string, string>();
@@ -73,5 +73,34 @@ describe('fotos de los ramos en el dispositivo', () => {
     expect(await resolveImage(store, key, null)).toBeNull();
     expect(await resolveImage(store, key, transport([], { [key]: tiny }))).toEqual(tiny);
     expect(await resolveImage(store, key, transport([], {}))).toEqual(tiny);
+  });
+
+  it('una foto tomada mientras se suben otras se queda en la cola (revisión M1)', async () => {
+    const store = metaStore();
+    await keepImage(store, 'f'.repeat(32), tiny);
+    const slow: ImageTransport = {
+      putImage: async () => {
+        await keepImage(store, '1'.repeat(32), tiny);
+        return 'ok';
+      },
+      getImage: async () => null,
+    };
+    expect(await uploadQueued(store, slow)).toEqual({ uploaded: 1, rejected: 0 });
+    expect(await pendingImages(store)).toBe(1);
+  });
+
+  it('no pide al servidor una llave con otro formato', async () => {
+    const store = metaStore();
+    const asked: string[] = [];
+    const spy: ImageTransport = { putImage: async () => 'ok', getImage: async (key) => { asked.push(key); return tiny; } };
+    expect(await resolveImage(store, '../setting', spy)).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it('reconoce el tipo real por los primeros bytes', () => {
+    expect(sniffType('/9j/4AAQ')).toBe('image/jpeg');
+    expect(sniffType('iVBORw0KGgo')).toBe('image/png');
+    expect(sniffType('UklGRiQAAABXRUJQ')).toBe('image/webp');
+    expect(sniffType('PHN2Zz4=')).toBeNull();
   });
 });

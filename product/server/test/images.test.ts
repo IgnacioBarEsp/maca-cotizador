@@ -29,6 +29,8 @@ describe('fotos del catálogo (D-044, ADR-001 §5.1)', () => {
     const fetched = await get(b.credential, k);
     expect(fetched.status).toBe(200);
     expect(fetched.headers.get('content-type')).toBe('image/jpeg');
+    expect(fetched.headers.get('cache-control')).toContain('no-store');
+    expect(fetched.headers.get('x-content-type-options')).toBe('nosniff');
     expect(new Uint8Array(await fetched.arrayBuffer())).toEqual(body);
   });
 
@@ -65,6 +67,9 @@ describe('fotos del catálogo (D-044, ADR-001 §5.1)', () => {
     expect((await put(a.credential, k, jpeg(500))).status).toBe(201);
     const other = await put(b.credential, k, jpeg(600));
     expect(other.status).toBe(403);
+    // Same size, other bytes: still another image (the hash decides, not the size).
+    const sameSize = await put(b.credential, k, new Uint8Array(500).fill(9));
+    expect(sameSize.status).toBe(403);
     expect(new Uint8Array(await (await get(a.credential, k)).arrayBuffer()).length).toBe(500);
   });
 

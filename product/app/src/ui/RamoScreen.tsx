@@ -54,9 +54,12 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [more, setMore] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [base] = useState(() => (model ? modelInputOf(model) : undefined));
   const photoUri = useImage(api, photoKey);
-  useBack(() => (picking ? setPicking(null) : onDone('')), api.phase === 'lista');
+  // Back with unsaved changes asks first instead of dropping the recipe (review minor).
+  const goBack = () => (picking ? setPicking(null) : dirty && !leaving ? setLeaving(true) : onDone(''));
+  useBack(() => goBack(), api.phase === 'lista');
 
   const materials = useMemo(() => catalog?.materials ?? [], [catalog]);
   const byId = useMemo(() => new Map(materials.map((material) => [material.id, material])), [materials]);
@@ -150,7 +153,16 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={() => onDone('')} right={<Tag tone={dirty ? 'gold' : 'sage'}>{dirty ? 'Sin guardar' : 'Guardado'}</Tag>} />
+      <BackBar label="Catálogo" onPress={goBack} right={<Tag tone={dirty ? 'gold' : 'sage'}>{dirty ? 'Sin guardar' : 'Guardado'}</Tag>} />
+      {leaving && (
+        <View style={styles.leave}>
+          <Notice tone="warn">Tienes cambios sin guardar en este ramo.</Notice>
+          <Row>
+            <Button compact label="Seguir editando" onPress={() => setLeaving(false)} />
+            <Button compact variant="secondary" label="Salir sin guardar" onPress={() => onDone('')} />
+          </Row>
+        </View>
+      )}
       <Screen footer={<View style={styles.footer}><Button label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving} /></View>}>
         <View>
           <Photo uri={photoUri} fallback={look} height={190} />
@@ -159,6 +171,7 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
             <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} style={styles.photoButton} />
           </View>
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
+          {photoKey && <Button compact variant="quiet" label="Quitar la foto" onPress={() => setPhotoKey(null)} />}
         </View>
 
         <Field label="Nombre del ramo" value={name} onChangeText={setName} placeholder="Por ejemplo, Ramo Primavera" autoCapitalize="sentences" error={problem !== '' && name.trim() === '' ? 'Escribe el nombre.' : null} />
@@ -194,12 +207,12 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
                   {line.open && (
                     <View style={styles.options}>
                       {material && material.unitsPerPackage > 1 && (
-                        <Chips label="Se cuenta en" options={['unidad', 'paquete'] as const} value={line.measure} onChange={(measure) => updateLine(line.key, { measure, qty: measure === 'paquete' ? '0.5' : '1' })} names={{ unidad: unitWord(material.recipeUnit, 2), paquete: 'paquetes' }} />
+                        <Chips label="Se cuenta en (la cantidad vuelve a empezar)" options={['unidad', 'paquete'] as const} value={line.measure} onChange={(measure) => updateLine(line.key, { measure, qty: measure === 'paquete' ? '0.5' : '1' })} names={{ unidad: unitWord(material.recipeUnit, 2), paquete: 'paquetes' }} />
                       )}
                       <Field label="Nota (opcional)" value={line.note} onChangeText={(note) => updateLine(line.key, { note })} placeholder="Por ejemplo, el color" />
                       <Row>
                         {line.alternatives.length < MAX_ALTERNATIVES && <Button compact variant="secondary" label="Se puede cambiar por…" onPress={() => setPicking({ mode: 'alternative', key: line.key })} />}
-                        {line.alternatives.length > 0 && <Button compact variant="quiet" label="Quitar cambios posibles" onPress={() => updateLine(line.key, { alternatives: [] })} />}
+                        {line.alternatives.length > 0 && <Button compact variant="quiet" label="Quitar las opciones de cambio" onPress={() => updateLine(line.key, { alternatives: [] })} />}
                         <Button compact variant="secondary" label="Cambiar por otro" onPress={() => setPicking({ mode: 'replace', key: line.key })} />
                         <Button compact variant="danger" label="Quitar" onPress={() => setLines((current) => current.filter((entry) => entry.key !== line.key))} accessibilityLabel={`Quitar ${material?.name ?? 'esta línea'} del ramo`} />
                       </Row>
@@ -219,7 +232,7 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
         {sizes.map((size, index) => (
           <Card key={size.id}>
             <Field label={`Nombre del tamaño ${index + 1}`} value={size.label} onChangeText={(label) => setSizes((current) => current.map((entry) => (entry.id === size.id ? { ...entry, label } : entry)))} placeholder="Grande" error={size.label.trim() === '' && problem !== '' ? 'Ponle nombre.' : null} />
-            <Field label="Cantidades ×" value={size.multiplier} onChangeText={(multiplier) => setSizes((current) => current.map((entry) => (entry.id === size.id ? { ...entry, multiplier } : entry)))} keyboardType="decimal-pad" error={parseMultiplier(size.multiplier) === null ? 'Un número mayor que cero, como 1.5 o 2.' : null} />
+            <Field label="Multiplica las cantidades por" value={size.multiplier} onChangeText={(multiplier) => setSizes((current) => current.map((entry) => (entry.id === size.id ? { ...entry, multiplier } : entry)))} keyboardType="decimal-pad" error={parseMultiplier(size.multiplier) === null ? 'Un número mayor que cero, como 1.5 o 2.' : null} />
             <Button compact variant="danger" label="Quitar tamaño" onPress={() => { setSizes((current) => current.filter((entry) => entry.id !== size.id)); setSizeShown('base'); }} />
           </Card>
         ))}
@@ -245,6 +258,7 @@ export function RamoScreen({ api, model, onDone }: { api: SessionApi; model: Mod
         )}
 
         {problem !== '' && <Notice tone="error">{problem}</Notice>}
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
         <Button variant="quiet" label={more ? 'Ocultar más opciones' : 'Más opciones'} onPress={() => setMore(!more)} />
         {more && (
@@ -320,6 +334,7 @@ const styles = StyleSheet.create({
   flexText: { flex: 1, gap: 2, minWidth: 110 },
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
+  leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.sm },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
   photoActions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   photoButton: { flex: 1 },

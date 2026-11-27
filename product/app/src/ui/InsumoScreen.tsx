@@ -107,6 +107,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
         <Field label="Nota (opcional)" value={notes} onChangeText={setNotes} multiline />
         {material && <Toggle label="Disponible para ramos nuevos" value={active} onChange={setActiveState} hint="Apágalo si ya no lo compras; los ramos que lo llevan no cambian." />}
         {problem !== '' && <Notice tone="error">{problem}</Notice>}
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {inUse && (
           <Card>
             <Body>No se puede borrar porque lo llevan estos ramos: {inUse.join(', ')}.</Body>

@@ -6,6 +6,7 @@ import {
   Text, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle,
 } from 'react-native';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, type } from './theme';
 
 export const MIN_TARGET = TARGET;
@@ -63,14 +64,16 @@ interface TapProps {
   selected?: boolean;
   /** Wide surfaces change their background instead of shrinking (motion rules). */
   wide?: boolean;
+  /** Frequent actions answer at once, without any animation (motion rule 1). */
+  instant?: boolean;
 }
 
 /** Press feedback on the same frame: a 0.96 scale in 120 ms, or nothing when the phone asks for reduced motion. */
-export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide }: TapProps) {
+export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide, instant }: TapProps) {
   const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
   const animate = (to: number) => {
-    if (reduced || wide) return;
+    if (reduced || wide || instant) return;
     Animated.timing(scale, { toValue: to, duration: motion.press, easing: motion.enter, useNativeDriver: Platform.OS !== 'web' }).start();
   };
   return (
@@ -102,23 +105,37 @@ export function Screen({ children, footer }: { children: ReactNode; footer?: Rea
   );
 }
 
-export type SaveState = 'guardado' | 'pendiente' | 'local';
-
-/** The brand bar of the main tabs: the logo on its own blue, the deck flowers and a calm saving state. */
-export function BrandBar({ saveState, pending }: { saveState: SaveState; pending: number }) {
-  const label = saveState === 'guardado' ? 'Todo guardado' : saveState === 'pendiente' ? `${pending} por enviar al tener internet` : 'Guardado en este teléfono';
+/** The brand bar of the main tabs: the logo on its own blue, the deck flowers and the saving state in plain words. */
+export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () => void }) {
+  const tint = status.tone === 'warn' ? color.goldText : status.tone === 'ok' ? color.sageText : color.muted;
+  const pill = (
+    <>
+      <Icon name={status.tone === 'ok' ? 'check' : status.tone === 'warn' ? 'lock' : 'cloud'} size={14} tint={tint} weight={2.4} />
+      <Text style={[styles.savedText, { color: tint }]}>{status.label}</Text>
+      {status.needsAction ? <Icon name="chevron" size={13} tint={tint} weight={2.4} /> : null}
+    </>
+  );
+  // The pill hangs over the bar's edge. The wrapper reaches below it, so on Android the whole 48 px target sits inside
+  // its parent and receives touches (review re-check).
   return (
-    <View style={styles.brandBar}>
-      <View style={styles.brandClip} pointerEvents="none">
-        <View style={styles.brandFlowers}>
-          <BrandFlowers />
+    <View style={styles.brandWrap} pointerEvents="box-none">
+      <View style={styles.brandBar}>
+        <View style={styles.brandClip} pointerEvents="none">
+          <View style={styles.brandFlowers}>
+            <BrandFlowers />
+          </View>
         </View>
+        <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
-      <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
-      <View style={styles.savedPill} accessibilityLiveRegion="polite">
-        <Icon name={saveState === 'guardado' ? 'check' : 'cloud'} size={14} tint={color.sageText} weight={2.4} />
-        <Text style={styles.savedText}>{label}</Text>
-      </View>
+      {status.needsAction ? (
+        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={styles.savedTarget}>
+          <View style={[styles.savedPill, styles.savedPillWarn]}>{pill}</View>
+        </Pressable>
+      ) : (
+        <View style={styles.savedTarget} pointerEvents="none">
+          <View style={styles.savedPill} accessibilityLiveRegion="polite">{pill}</View>
+        </View>
+      )}
     </View>
   );
 }
@@ -431,18 +448,18 @@ export function Stepper({ value, onChange, step, unit, name, invalid }: { value:
   };
   return (
     <View style={styles.stepper}>
-      <Tap onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepButton} disabled={!(numeric > step)}>
+      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepButton} disabled={!(numeric > step)}>
         <Icon name="minus" size={18} weight={2.2} />
       </Tap>
       <TextInput
         accessibilityLabel={`Cantidad de ${name} en ${unit}`}
         value={value === '0.5' ? '½' : value}
-        onChangeText={(text) => onChange(text.replace('½', '0.5').replace(',', '.'))}
+        onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
         keyboardType="decimal-pad"
         selectTextOnFocus
         style={[styles.stepValue, invalid && styles.stepInvalid]}
       />
-      <Tap onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={[styles.stepButton, styles.stepPlus]}>
+      <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={[styles.stepButton, styles.stepPlus]}>
         <Icon name="plus" size={18} weight={2.2} />
       </Tap>
       <Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text>
@@ -509,7 +526,10 @@ export const styles = StyleSheet.create({
   brandClip: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
   brandFlowers: { position: 'absolute', right: -10, bottom: -26, opacity: 0.95 },
   wordmark: { width: 150, height: 65 },
-  savedPill: { position: 'absolute', left: space.xl, bottom: -14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, ...shadow },
+  brandWrap: { zIndex: 2, paddingBottom: 24, marginBottom: -24 },
+  savedTarget: { position: 'absolute', left: space.xl, bottom: 1, minHeight: TARGET, justifyContent: 'center' },
+  savedPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, ...shadow },
+  savedPillWarn: { backgroundColor: color.softGold, minHeight: 32 },
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
   backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
   backTap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, paddingRight: space.md },
@@ -523,7 +543,7 @@ export const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: space.sm, paddingVertical: space.xl },
   emptyArt: { width: 120, height: 100, borderRadius: radius.md, overflow: 'hidden', marginBottom: space.sm },
   button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.lg, paddingHorizontal: space.xl, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center' },
-  compact: { minHeight: TARGET - 2, paddingHorizontal: space.lg, borderRadius: radius.md },
+  compact: { minHeight: TARGET, paddingHorizontal: space.lg, borderRadius: radius.md },
   compactText: { fontSize: 14 },
   disabled: { opacity: 0.45 },
   pressedWide: { backgroundColor: '#F2ECE2' },
@@ -536,7 +556,7 @@ export const styles = StyleSheet.create({
   inputError: { borderColor: color.danger },
   fieldError: { fontFamily: fontAssets.sansSemibold, fontSize: 13, color: color.danger },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, justifyContent: 'center' },
+  chip: { minHeight: TARGET, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: color.line, backgroundColor: color.paper, justifyContent: 'center' },
   chipSelected: { backgroundColor: color.ink, borderColor: color.ink },
   chipText: { fontFamily: fontAssets.sansSemibold, fontSize: 13.5, color: color.text },
   chipTextSelected: { color: color.paper },
@@ -546,7 +566,7 @@ export const styles = StyleSheet.create({
   choiceText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.ink, textAlign: 'center' },
   choiceTextSelected: { color: color.paper },
   segmented: { flexDirection: 'row', backgroundColor: 'rgba(46,74,99,0.07)', borderRadius: radius.md, padding: 4 },
-  segment: { flex: 1, minHeight: 40, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segment: { flex: 1, minHeight: TARGET, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   segmentOn: { backgroundColor: color.paper, ...shadow },
   segmentText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.muted },
   segmentTextOn: { color: color.ink },
@@ -556,7 +576,7 @@ export const styles = StyleSheet.create({
   tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
   tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepButton: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
+  stepButton: { width: TARGET, height: TARGET, borderRadius: TARGET / 2, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
   stepPlus: { backgroundColor: color.softBlue, borderColor: 'transparent' },
   stepValue: { width: 48, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 19, color: color.ink, paddingVertical: 4 },
   stepInvalid: { color: color.danger },

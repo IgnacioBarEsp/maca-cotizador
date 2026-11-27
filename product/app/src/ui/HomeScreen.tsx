@@ -4,11 +4,11 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { SessionApi } from '../shell/useSession';
 import { Bouquet } from './art';
-import { Body, Eyebrow, Notice, Screen, Tag, Tap, Title } from './kit';
+import { Button, Eyebrow, Notice, Screen, Tag, Tap, Title } from './kit';
 import { color, radius, shadow, space, type } from './theme';
 
-export function HomeScreen({ api, header, onFromRamo }: { api: SessionApi; header: ReactNode; onFromRamo: () => void }) {
-  const [soon, setSoon] = useState('');
+export function HomeScreen({ api, header, onCatalog }: { api: SessionApi; header: ReactNode; onCatalog: () => void }) {
+  const [soon, setSoon] = useState(false);
   const hasRamos = (api.catalog?.models.filter((model) => model.active).length ?? 0) > 0;
   return (
     <View style={styles.flex}>
@@ -22,26 +22,26 @@ export function HomeScreen({ api, header, onFromRamo }: { api: SessionApi; heade
         <Way
           title="Desde un ramo"
           text="Elige uno de tu catálogo y cámbiale lo que pida el cliente."
-          tag={<Tag tone="blue">La más rápida</Tag>}
+          tag={<Tag tone="neutral">Muy pronto</Tag>}
           art={<View style={styles.thumb}><Bouquet kind="blush" seed={11} width={86} height={86} /></View>}
-          onPress={onFromRamo}
+          onPress={() => setSoon(true)}
         />
         <Way
           title="Por presupuesto"
           text="Escribe cuánto quiere gastar y te mostramos ramos que se acercan."
-          tag={<Tag tone="gold">Dos caminos</Tag>}
+          tag={<Tag tone="neutral">Muy pronto</Tag>}
           art={<View style={styles.budget}><Text style={styles.budgetLabel}>Cliente</Text><Text style={styles.budgetValue}>$800</Text></View>}
-          onPress={() => setSoon('Cotizar por presupuesto llega en la siguiente entrega, junto con el historial de cotizaciones.')}
+          onPress={() => setSoon(true)}
         />
         <Way
           title="Ramo especial"
           text="Ármalo desde cero con la foto que te mandaron."
-          tag={<Tag tone="sage">A tu medida</Tag>}
+          tag={<Tag tone="neutral">Muy pronto</Tag>}
           art={<View style={styles.blank}><Text style={styles.blankText}>Foto del cliente</Text></View>}
-          onPress={() => setSoon('El ramo especial llega en la siguiente entrega; por ahora puedes agregarlo a tu catálogo como ramo nuevo.')}
+          onPress={() => setSoon(true)}
         />
-        {soon !== '' && <Notice tone="info">{soon}</Notice>}
-        {!hasRamos && <Body muted>Tip: agrega tus ramos en «Catálogo» para cotizarlos en unos toques.</Body>}
+        {soon && <Notice tone="info">Cotizar llega en la próxima versión de la app. Mientras tanto, arma tus ramos con su foto y su receta en «Catálogo»: así cotizarlos tomará unos toques.</Notice>}
+        <Button variant="secondary" icon="catalogo" label={hasRamos ? 'Ver mi catálogo' : 'Agregar mis ramos'} onPress={onCatalog} />
       </Screen>
     </View>
   );

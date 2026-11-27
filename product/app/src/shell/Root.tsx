@@ -10,7 +10,8 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { HomeScreen } from '../ui/HomeScreen';
-import { BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem, type SaveState } from '../ui/kit';
+import { BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { saveStatus } from '../ui/saveStatus';
 import { MoreScreen } from '../ui/MoreScreen';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
@@ -134,18 +135,23 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
 function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [catalogKey, setCatalogKey] = useState(0);
-  const linked = api.session?.linkedCode ?? null;
-  const offline = linked && (api.report?.state === 'offline' || api.report?.state === 'backoff');
-  const saveState: SaveState = !linked ? 'local' : offline || api.pending > 0 ? 'pendiente' : 'guardado';
-  const header = <BrandBar saveState={saveState} pending={api.pending} />;
+  const [moreKey, setMoreKey] = useState(0);
+  const [moreOpen, setMoreOpen] = useState<'cuenta' | null>(null);
+  const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
+  const openAccount = () => {
+    setMoreOpen('cuenta');
+    setMoreKey((key) => key + 1);
+    setTab('mas');
+  };
+  const header = <BrandBar status={status} onPress={openAccount} />;
   return (
     <View style={styles.root}>
       <View style={styles.body}>
-        {tab === 'cotizar' && <HomeScreen api={api} header={header} onFromRamo={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
+        {tab === 'cotizar' && <HomeScreen api={api} header={header} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} />}
-        {tab === 'mas' && <MoreScreen api={api} header={header} />}
+        {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} />}
       </View>
-      <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setTab(next); }} />
+      <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setMoreOpen(null); setTab(next); }} />
     </View>
   );
 }

@@ -215,11 +215,12 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>): Promise<boolean> => {
+    async (work: (current: Session) => Promise<void>, { background = false }: { background?: boolean } = {}): Promise<boolean> => {
       const current = sessionRef.current;
       if (!current) return false;
       try {
-        setMessage('');
+        // A background sync keeps the last message, so an error of the florist's own save stays visible (review re-check).
+        if (!background) setMessage('');
         await work(current);
         return true;
       } catch (error) {
@@ -252,7 +253,7 @@ export function useSession() {
         }
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Este teléfono y tu cuenta». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
-      });
+      }, { background: true });
     } finally {
       syncing.current = false;
     }

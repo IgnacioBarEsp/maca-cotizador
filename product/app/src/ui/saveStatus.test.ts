@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import { saveStatus } from './saveStatus';
+
+const base = { linked: true, state: 'synced' as const, pending: 0, notices: 0 };
+
+describe('estado de guardado de la barra de marca (revisión M3)', () => {
+  it('todo al día dice «Todo guardado»', () => {
+    expect(saveStatus(base)).toEqual({ label: 'Todo guardado', tone: 'ok', needsAction: false });
+  });
+
+  it('con la sesión vencida no dice «Todo guardado» aunque no haya pendientes', () => {
+    const status = saveStatus({ ...base, state: 'needs_password' });
+    expect(status.label).toBe('Escribe otra vez tu contraseña');
+    expect(status.needsAction).toBe(true);
+  });
+
+  it('un cambio rechazado o un conflicto se avisa y lleva a revisarlo', () => {
+    expect(saveStatus({ ...base, notices: 2 })).toMatchObject({ label: '2 avisos por revisar', needsAction: true });
+  });
+
+  it('distingue «sin internet» de «guardando» cuando hay pendientes', () => {
+    expect(saveStatus({ ...base, state: 'offline', pending: 3 }).label).toBe('3 por enviar al tener internet');
+    expect(saveStatus({ ...base, pending: 1 }).label).toBe('Guardando 1 cambio…');
+  });
+
+  it('sin cuenta dice que se guarda solo aquí, también en una computadora', () => {
+    expect(saveStatus({ ...base, linked: false }).label).toBe('Guardado solo aquí');
+  });
+});

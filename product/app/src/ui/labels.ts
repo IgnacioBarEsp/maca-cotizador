@@ -20,7 +20,7 @@ export const KIND_GROUPS: { title: string; kinds: Kind[] }[] = [
 const PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes' };
 
 export function unitWord(unit: string, qty: number): string {
-  return qty === 1 ? unit : (PLURAL[unit] ?? `${unit}s`);
+  return qty <= 1 ? unit : (PLURAL[unit] ?? `${unit}s`);
 }
 
 export function unitPriceCents(material: Pick<MaterialRecord, 'packagePriceCents' | 'unitsPerPackage'>): number {
@@ -61,7 +61,8 @@ export function recipeSummary(model: ModelRecord, materials: MaterialRecord[]): 
     if (!material) return null;
     const name = material.name.toLowerCase();
     const qty = Number(line.qty);
-    if (line.measure === 'paquete') return qty === 1 ? name : qty === 0.5 ? `½ de ${name}` : `${line.qty} de ${name}`;
-    return Number.isInteger(qty) && qty > 1 ? `${qty} ${name}` : name;
+    // Names are the florist's own (they cannot be put in plural safely), so the amount follows the name.
+    if (line.measure === 'paquete') return qty === 1 ? name : `${name} ×${qty === 0.5 ? '½' : line.qty}`;
+    return qty > 1 ? `${name} ×${line.qty}` : name;
   }).filter(Boolean).join(' · ');
 }

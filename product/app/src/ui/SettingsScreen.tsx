@@ -5,7 +5,7 @@ import type { Factor } from '../../../shared/src/domain/pricing';
 import type { SessionApi } from '../shell/useSession';
 import { parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
-import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle } from './kit';
+import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle, useBack } from './kit';
 import { referenceName } from './labels';
 import { color } from './theme';
 
@@ -18,6 +18,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
   const [factors, setFactors] = useState<Factor[]>(saved);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  useBack(onDone, api.phase === 'lista');
   const savedText = JSON.stringify(saved);
   // A pull with new factors from the other device replaces the form while it has no local edits.
   const [base, setBase] = useState(savedText);

@@ -119,7 +119,7 @@ export async function openEncryptedStore(name: string): Promise<OpenedStore> {
   let key = await SecureStore.getItemAsync(KEY_NAME, SECURE_OPTIONS);
   let notice: string | null = null;
   if (!key) {
-    if (await hasContent(name)) notice = 'Se perdió la llave de cifrado: se borraron los datos locales y hay que volver a vincular.';
+    if (await hasContent(name)) notice = 'Se perdió la llave que protege tus datos: se borró lo de este teléfono; entra otra vez con tu cuenta.';
     await SQLite.deleteDatabaseAsync(name).catch(() => undefined);
     key = hex(Crypto.getRandomBytes(32));
     await SecureStore.setItemAsync(KEY_NAME, key, SECURE_OPTIONS);
@@ -133,7 +133,7 @@ export async function openEncryptedStore(name: string): Promise<OpenedStore> {
     // The stored key does not open this file: start over with an empty database.
     await db.closeAsync();
     await SQLite.deleteDatabaseAsync(name);
-    notice = 'La base local no se pudo abrir con su llave: se borró y hay que volver a vincular.';
+    notice = 'Lo guardado en este teléfono no se pudo abrir y se borró; entra otra vez con tu cuenta.';
     db = await SQLite.openDatabaseAsync(name);
     await db.execAsync(`PRAGMA key = "x'${key}'"`);
     tables = 0;

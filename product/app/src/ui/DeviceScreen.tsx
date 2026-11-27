@@ -6,7 +6,7 @@ import { runContractSuite, type ContractResult } from '../../../shared/src/proto
 import type { SessionApi } from '../shell/useSession';
 import { describeProblem } from '../catalog/repository';
 import { openScratchStore, storageLabel } from '../platform/store';
-import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title } from './kit';
+import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title, useBack } from './kit';
 import { color } from './theme';
 
 const STATE_NAMES: Record<string, string> = {
@@ -26,6 +26,7 @@ export function DeviceScreen({ api, onDone }: { api: SessionApi; onDone: () => v
   const [contract, setContract] = useState<ContractResult[] | null>(null);
   const [running, setRunning] = useState(false);
   const [technical, setTechnical] = useState(false);
+  useBack(onDone, api.phase === 'lista');
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
 

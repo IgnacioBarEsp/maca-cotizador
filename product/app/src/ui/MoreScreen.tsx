@@ -11,8 +11,8 @@ import { color, space } from './theme';
 
 type Open = null | 'precios' | 'lista' | 'cuenta';
 
-export function MoreScreen({ api, header }: { api: SessionApi; header: ReactNode }) {
-  const [open, setOpen] = useState<Open>(null);
+export function MoreScreen({ api, header, initialOpen = null }: { api: SessionApi; header: ReactNode; initialOpen?: Open }) {
+  const [open, setOpen] = useState<Open>(initialOpen);
   const [notice, setNotice] = useState('');
   if (open === 'precios') return <SettingsScreen api={api} onDone={() => setOpen(null)} />;
   if (open === 'lista') return <ImportScreen api={api} onDone={(text) => { setNotice(text); setOpen(null); }} />;

@@ -46,6 +46,14 @@ async function queue(store: RecordStore): Promise<string[]> {
   }
 }
 
+/** The real type of a photo from its first bytes: some browsers label a PNG as WebP when they cannot encode WebP. */
+export function sniffType(base64: string): string | null {
+  if (base64.startsWith('/9j/')) return 'image/jpeg';
+  if (base64.startsWith('iVBOR')) return 'image/png';
+  if (base64.startsWith('UklGR')) return 'image/webp';
+  return null;
+}
+
 /** Keeps a new photo on this device and schedules its upload. Rejects a photo that is still over 400 KB. */
 export async function keepImage(store: RecordStore, key: string, image: StoredImage): Promise<void> {
   if (base64Bytes(image.base64) > IMAGE_MAX_BYTES) throw new Error('La foto sigue pesando más de 400 KB. Prueba con otra.');
@@ -77,21 +85,29 @@ export async function uploadQueued(store: RecordStore, transport: ImageTransport
   const pending = await queue(store);
   let uploaded = 0;
   let rejected = 0;
-  const remaining: string[] = [];
+  const done = new Set<string>();
   for (const key of pending) {
     const image = await readImage(store, key);
-    if (!image) continue;
+    if (!image) {
+      done.add(key);
+      continue;
+    }
     const outcome = await transport.putImage(key, image.type, bytesOf(image.base64)).catch(() => 'retry' as const);
     if (outcome === 'ok') uploaded++;
-    else if (outcome === 'rejected') rejected++;
-    else remaining.push(key);
+    if (outcome === 'rejected') rejected++;
+    if (outcome !== 'retry') done.add(key);
   }
-  if (uploaded + rejected > 0) await store.setMeta({ [QUEUE_META]: JSON.stringify(remaining) });
+  // The queue is read again: a photo taken while these uploads ran must stay queued (review M1).
+  if (done.size > 0) await store.setMeta({ [QUEUE_META]: JSON.stringify((await queue(store)).filter((key) => !done.has(key))) });
   return { uploaded, rejected };
 }
 
 /** The photo of a key: from this device, or downloaded once from the server and kept. */
+export const IMAGE_KEY = /^[0-9a-f]{32}$/;
+
 export async function resolveImage(store: RecordStore, key: string, transport: ImageTransport | null): Promise<StoredImage | null> {
+  // A key comes from a synced record: anything but 32 hex characters is never put in a URL.
+  if (!IMAGE_KEY.test(key)) return null;
   const local = await readImage(store, key);
   if (local || !transport) return local;
   const remote = await transport.getImage(key).catch(() => null);

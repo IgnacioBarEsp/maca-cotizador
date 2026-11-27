@@ -2,7 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import { openEncryptedStore, openScratchEncryptedStore } from '../storage/sqlite-store';
 
-export const storageLabel = 'teléfono, cifrado con SQLCipher';
+export const storageLabel = 'teléfono, protegido y cifrado';
 /** The phone opens with PIN or biometrics (lock.native.ts); the key lives in SecureStore. */
 export const usesPassphrase = false;
 
