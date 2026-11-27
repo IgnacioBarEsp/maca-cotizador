@@ -11,6 +11,8 @@ const SOURCES = [
   ...readdirSync(join(ROOT, 'src', 'quote')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'quote', file)),
   join('src', 'catalog', 'repository.ts'),
   join('src', 'catalog', 'images.ts'),
+  join('src', 'catalog', 'package.ts'),
+  join('..', 'shared', 'src', 'domain', 'catalog-package.ts'),
   join('src', 'platform', 'photo.ts'),
   join('src', 'platform', 'haptics.ts'),
   join('src', 'platform', 'haptics.native.ts'),
