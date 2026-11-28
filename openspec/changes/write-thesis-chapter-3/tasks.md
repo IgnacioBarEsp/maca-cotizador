@@ -18,8 +18,8 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] 3.1 Verificar las citas: fichas con URL y sección; la ley leída en su texto vigente (artículos 1, 2, 5, 10 a 12, 14, 15 y 18); OpenStax 12.3 leída en el navegador; la Tabla 3.1 contrastada con los `package.json`.
 - [x] 3.2 Barrer datos privados de MACA y secretos en los archivos del change: 0 nombres de personas de MACA, factores, precios, recetas, teléfonos, correos o identificadores; ninguna afirmación de cumplimiento legal (28 nov 2026).
 - [x] 3.3 Hacer una revisión adversarial independiente y corregir sus Blockers y Majors: primera pasada con 1 Blocker, 12 Majors, 14 Minors y 6 Questions; la re-verificación dejó 20 resueltos, 7 parciales menores y ningún Blocker ni Major nuevo (28 nov 2026). Los parciales se corrigieron después: OpenStax en la lista principal, el término «centrado en el usuario», la razón de SQLite en el teléfono y el servidor, la descripción de SQLCipher y la versión de `expo-local-authentication`.
-- [ ] 3.4 Registrar en #115 la aprobación de Ignacio del texto del capítulo.
-- [ ] 3.5 Validar: OpenSpec estricto, `residency:state:check`, enlaces, sync, opsx y doctor; capturar la deuda y pasar `npm run sdd:ready:archive -- --change write-thesis-chapter-3 --run-local` sin FAIL.
+- [x] 3.4 Registrar en #115 la aprobación de Ignacio del texto del capítulo (issuecomment-7242472887, 28 nov 2026).
+- [x] 3.5 Validar: OpenSpec estricto, `residency:state:check`, enlaces, sync, opsx y doctor; capturar la deuda y pasar `npm run sdd:ready:archive -- --change write-thesis-chapter-3 --run-local` sin FAIL. Evidencia (28 nov 2026): 14 de 14 specs y changes válidos, 44 enlaces relativos sin rotos, sync estable, opsx 34 PASS, doctor PASS, deuda `clean` y el gate de archivo sin FAIL.
 
 ## Cierre del repositorio
 

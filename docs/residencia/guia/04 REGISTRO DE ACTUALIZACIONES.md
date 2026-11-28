@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 27 y 28 de noviembre de 2026: tesis, capítulo III
 
-- **Capítulo III en revisión (#115).** Fundamentos y herramientas con fuentes verificadas, incluida la ley de datos personales de 2025 ([capítulo III](../tesis/capitulo-3-marco-teorico.md)). No reproduce los factores de MACA ni afirma cumplimiento legal.
+- **Capítulo III aprobado (#115).** Fundamentos y herramientas con fuentes verificadas, incluida la ley de datos personales de 2025 ([capítulo III](../tesis/capitulo-3-marco-teorico.md)). No reproduce los factores de MACA ni afirma cumplimiento legal.
 
 ## 26 y 27 de noviembre de 2026: tesis, capítulo II
 

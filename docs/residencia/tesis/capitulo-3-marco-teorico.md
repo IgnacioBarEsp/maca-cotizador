@@ -1,6 +1,6 @@
 # CAPÍTULO III. MARCO TEÓRICO
 
-> **Pendiente de aprobación de Ignacio (#115).** Borrador revisado: dos pasadas de revisión adversarial independiente, la segunda sin Blockers ni Majors. Las citas remiten a [referencias.md](referencias.md).
+> **Aprobado por Ignacio el 28 de noviembre de 2026 (#115).** Dos pasadas de revisión adversarial independiente, la segunda sin Blockers ni Majors. Las citas remiten a [referencias.md](referencias.md).
 
 ## 3.1 Introducción
 

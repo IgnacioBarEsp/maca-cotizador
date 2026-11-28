@@ -1,6 +1,6 @@
 # Tesis de residencia profesional
 
-**Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) en revisión de Ignacio (#115).
+**Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) aprobado el 28 de noviembre (#115).
 
 ## Qué se entrega
 
