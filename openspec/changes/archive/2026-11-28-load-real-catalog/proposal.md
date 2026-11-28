@@ -1,6 +1,6 @@
 Originating issue: [#43](https://github.com/IgnacioBarEsp/maca-cotizador/issues/43). Stacked on the quoter change [#112](https://github.com/IgnacioBarEsp/maca-cotizador/issues/112): it merges after #112.
 
-Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../docs/residencia/05-backlog-and-hours.md)). Las horas están dentro de #43.
+Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../../docs/residencia/05-backlog-and-hours.md)). Las horas están dentro de #43.
 
 ## Why
 
