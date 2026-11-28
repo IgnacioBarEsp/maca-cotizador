@@ -161,12 +161,13 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   Se versiona la lista ficticia; las fotos van como evidencia, sin nada de MACA.
   - **Evidencia:** el archivo ficticio, las capturas y la nota de origen de las fotos.
   - Cumplida (28 nov 2026): `docs/residencia/evidence/catalogo-demo-cotizador.md` con las ocho fotos y su origen; carga en QA por las pantallas reales, ocho de ocho precios iguales a los esperados (E-015, fila «Catálogo ficticio (6.2)»); capturas en la carpeta privada.
-- [ ] 6.3 Construir el APK de vista previa (perfil `preview` de `eas.json`, versión exacta):
+- [x] 6.3 Construir el APK de vista previa (perfil `preview` de `eas.json`, versión exacta):
   - alineación de 16 KB con `check-16kb-alignment.mjs`;
   - suite de contrato en SQLCipher en el teléfono (pendiente de E-012);
   - builds exactos capturados (debt-a8ae49a63472).
   - **Evidencia:** el id del build, la salida de la alineación y el resultado de la suite.
-- [ ] 6.4 Probar en el S21 y con dos dispositivos (S21 y navegador):
+  - Cumplida (28 nov 2026) con un APK release compilado localmente con Gradle desde el mismo código y la misma configuración de vista previa (D-043, proporcional): EAS en la nube pide su propia sesión y secretos y no hace falta para el piloto, que instala el APK directo. Build `076fcc1` (SHA-256 que empieza en `8caf0587b9b2e7f7`), arm64; `check-16kb-alignment.mjs`: 20 bibliotecas compatibles; suite de contrato en el S21 con SQLCipher desde «Revisar que todo guarde bien»: «10 de 10 revisiones pasan».
+- [x] 6.4 Probar en el S21 y con dos dispositivos (S21 y navegador):
   - un cambio aparece en el otro en unos 12 s; más de 20 s es defecto (CA-CAL-02);
   - cotizar sin conexión y enviar al volver (CA-CAL-01, parte de cotizar);
   - TalkBack en las pantallas nuevas y en las de #110;
@@ -174,6 +175,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - compartir a un chat real de WhatsApp de Ignacio;
   - CPU del pull y del push de una cotización en el entorno desplegado (10 ms como máximo).
   - **Evidencia:** registro con fecha, dispositivo, versión y resultado por prueba, sin datos personales.
+  - Cumplida (27 y 28 nov 2026): E-015, «Galaxy S21»: dos dispositivos en 8.7 s y 1.0 s, sin conexión, compartir real como texto e imagen, toques medidos y accesibilidad. La accesibilidad se revisó en el árbol de accesibilidad del teléfono (lo que lee TalkBack) en las pantallas nuevas y en las de #110 (Catálogo, ramo, flores e insumos, Más); todos los controles dicen qué hacen. La prueba de pasillo con personas queda en la sesión con las floristas (plan 10). CPU: 3 y 4 ms (E-015).
 - [x] 6.5 Correr los cinco casos de validación privados como cotizaciones, desde la carpeta privada (CA-COT-03).
   - **Evidencia:** «coincide» o «no coincide» por caso, y el caso de diagnóstico documentado, sin montos.
 
