@@ -2,11 +2,21 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
-## 26 a 27 de noviembre de 2026
+## 27 y 28 de noviembre de 2026: tesis, capítulo III
+
+- **Capítulo III aprobado (#115).** Fundamentos y herramientas con fuentes verificadas, incluida la ley de datos personales de 2025 ([capítulo III](../tesis/capitulo-3-marco-teorico.md)). No reproduce los factores de MACA ni afirma cumplimiento legal.
+
+## 26 a 28 de noviembre de 2026: cotizador
 
 - Se construyó en la rama #112 el flujo desde un ramo, con precio final, cliente, tarjeta de envío e historial. Se recorrió la app en Edge y se repitieron los cinco casos privados del precio.
 - Se desplegó el Worker de pruebas y arrancó el APK local x86_64 en el emulador. En QA, dos cuentas ficticias verificaron la sincronización y el bloqueo de una cotización enviada. La CPU del push y del pull quedó bajo la meta. Sigue el recorrido autenticado en navegador y Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
 - Se preparó el guion de cinco encargos para comparar la hoja y la app en la sesión con MACA. [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
+- **Cierre del cotizador (#112), 28 de noviembre.** Pruebas en el Galaxy S21 con dos cuentas ficticias, revisión adversarial independiente sin Blockers y con sus 3 Majors corregidos, y el registro y el borrado de cuentas desactivados en el Firebase de prueba. Ignacio encontró genérica la pantalla de la cotización; se rediseñó con la tarjeta del cliente como norma y quedó vigilada por el [contrato visual](../ux/07-contrato-visual.md).
+
+## 26 y 27 de noviembre de 2026: tesis, capítulo II
+
+- **Capítulo II aprobado (#113).** La empresa, su proceso actual, el sector y el puesto del residente, con fuentes verificadas ([capítulo II](../tesis/capitulo-2-marco-contextual.md)). Lo que solo MACA puede confirmar se completa después de la sesión del 2 o 3 de diciembre.
+- **Asesor interno asignado (#12).** El título registrado queda pendiente de su confirmación.
 
 ## 14 a 26 de noviembre de 2026: rediseño con la marca de MACA
 
@@ -17,7 +27,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 ## 14 a 18 de noviembre de 2026: tesis, capítulo I
 
 - **Plan de la tesis.** El reporte final se escribe como tesis, un capítulo por ciclo SDD, según el Anexo XXVIII, la rúbrica del Anexo XXX y la tesis de ejemplo del ITESZ ([tesis](../tesis/README.md)).
-- **Capítulo I aprobado (#108).** Antecedentes con fuentes verificadas, problemas priorizados, objetivos medibles y una hipótesis con regla de decisión. Ignacio confirmó que el título registrado se conserva.
+- **Capítulo I aprobado (#108).** Antecedentes con fuentes verificadas, problemas priorizados, objetivos medibles y una hipótesis con regla de decisión. Ignacio propuso conservar el título registrado; queda pendiente de confirmación del asesor interno.
 
 ## 13 de noviembre de 2026: retoma y plan de cierre
 

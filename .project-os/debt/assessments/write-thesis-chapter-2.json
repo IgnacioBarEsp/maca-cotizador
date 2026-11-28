@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-chapter-2",
+  "date": "2026-11-27",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: capítulo II, referencias y estado del título. Los 5 Majors, los Minors y las Questions de la revisión adversarial se corrigieron en el texto. Los datos que solo MACA puede confirmar no son deuda: el capítulo está completo sin ellos y la guía 02 los lleva a la sesión del 2 o 3 de diciembre. La confirmación del título registrado corresponde al asesor interno y queda declarada como pendiente en D-001."
+}

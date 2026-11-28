@@ -18,6 +18,7 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
 | Registro de la app de Android: cuenta gratuita de distribución limitada, si sus términos aplican a MACA, o verificación completa (USD 25 una vez) | Antes de 2027 | Una decisión de dinero; Ignacio deja el procedimiento |
 | [Revisar lo precargado al cotizar](#revisar-lo-precargado). Revisar también supuestos de precio, alcance, acciones sin conexión y las reglas previstas de pedido, envío y cancelación | Prueba del prototipo (#35) | Hacen los encargos de prueba y comentan qué cambiarían. Los acuerdos se anotan en la minuta |
 | Medir cinco cotizaciones por método (#23, #35) | La misma sesión de la prueba del prototipo | Resuelven los mismos cinco encargos desde un ramo, primero con la hoja y luego con la app. Ignacio anota tiempos y errores con el mismo inicio y final para ambos métodos |
+| Para el capítulo II de la tesis: año de inicio, origen de la empresa, misión o visión escritas si existen, nombre comercial exacto, si el organigrama refleja quién hace los envíos y el rol de quien funge como asesora externa; además, consentimiento para citar sus reglas de compra con porcentajes y plazos | Sesión del prototipo (#35) | Respuestas cortas. Sin respuesta, el [capítulo II](../tesis/capitulo-2-marco-contextual.md) queda con la versión que no los usa (#113) |
 
 ## Revisar lo precargado
 

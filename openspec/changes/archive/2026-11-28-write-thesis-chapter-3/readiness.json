@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 115,
+  "change": "write-thesis-chapter-3",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 14 passed, 0 failed; validate write-thesis-chapter-3 --strict válido (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/tesis/capitulo-3-marco-teorico.md, referencias.md y README.md existen; residency:state:check PASS en residency-state-review y private-sources (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 11 archivos Markdown tocados frente a origin/main: 44 enlaces relativos, 0 rotos (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que enlaza el capítulo III. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "La revisión adversarial limitó cada afirmación a su fuente; el capítulo no afirma cumplimiento legal y describe la ley por sus artículos leídos en el texto vigente. Los factores de MACA no se reproducen.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check sin mutación (state=stable), opsx-check 34 PASS y 0 FAIL, doctor PASS (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: Mutación no, plan create=0 adopt=0 update=0 delete=0 conflict=0, state=stable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 34 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: veredicto PASS.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/115",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness; gate de propose 13 PASS y 0 FAIL; sub-issue de #71.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/115#issuecomment-7237210678",
+      "justification": "Revisor independiente en solo lectura: primera pasada con 1 Blocker y 12 Majors; la re-verificación dejó 20 resueltos, 7 parciales menores (corregidos después) y ningún Blocker ni Major nuevo.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-3/proposal.md",
+      "justification": "Change de documentación: no toca código de producto, dependencias, servicios ni datos, así que no declara perfiles de producto (D-042).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-3/residency-state-review.json",
+      "justification": "Seis guías revisadas: 04 actualizada; 00, 01, 02, 03 y 05 sin cambio, con su motivo (residency-state-review.json).",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/115#issuecomment-7237210678",
+      "justification": "Sin decisiones nuevas. Se retira de la lista de referencias Kotler y Armstrong (2018), reservada para este capítulo sin página verificada; la sustituye OpenStax 12.3.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura todos los archivos; no hay código, datos ni servicios.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/115#issuecomment-7237210678",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

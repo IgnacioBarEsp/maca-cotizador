@@ -79,3 +79,44 @@ Chapter I SHALL prioritize the problems with an explicit criterion traced to the
 - **THEN** the objective traces to at least one prioritized problem
 - **AND** has an indicator and the evidence that will show it.
 
+### Requirement: Chapter II describes the company, its process and the resident's position
+
+The thesis SHALL include a chapter II that covers item 6 of Anexo XXVIII: the company, its products and services, location and market, organization and roles, the current quoting and ordering process, the problem in that context, the sector, the area of intervention and the resident's position. Data that only the company can confirm SHALL be written without that data until the company confirms it.
+
+#### Scenario: A reviewer checks chapter II against its rubric item
+- **WHEN** a reviewer reads chapter II
+- **THEN** it describes the company, its current process and the sector with cited sources
+- **AND** it states the area of intervention and the resident's position, with the institution, the degree and the advisors.
+
+#### Scenario: The company has not confirmed a fact
+- **WHEN** chapter II needs a fact that only the company can give, such as its founding year or its written mission
+- **THEN** the text states that the project sources do not record it
+- **AND** the version with that fact is applied only after the company confirms it.
+
+### Requirement: The registered title is not stated as confirmed without the internal advisor
+
+Repository documents SHALL NOT state that the registered project title is kept with the multiplatform scope until the internal advisor confirms it. They SHALL state that it is pending that confirmation.
+
+#### Scenario: A reader looks for the title status
+- **WHEN** a reader checks the decisions, the guides, the thesis plan or chapter I
+- **THEN** each one says that keeping the registered title is pending the internal advisor's confirmation
+- **AND** none says that it is already confirmed.
+
+### Requirement: Chapter III presents the theoretical foundations and every tool with its source
+
+The thesis SHALL include a chapter III that covers item 10 of Anexo XXVIII: the foundations of the system and each chosen tool with what it is, its origin when a verified source supports it, and why it was chosen, with the versions taken from the product manifests.
+
+#### Scenario: A reviewer checks a tool in chapter III
+- **WHEN** a reviewer reads the section of a tool in chapter III
+- **THEN** it states what the tool is and why the project chose it, citing the decision or the ADR section that supports the choice
+- **AND** its version in Table 3.1 matches the product `package.json`.
+
+### Requirement: The theoretical framework neither reproduces company data nor claims legal compliance
+
+Chapter III SHALL NOT reproduce the company's reference factors, prices or recipes, and SHALL NOT state that the system complies with the personal data protection law; it SHALL present the project decisions only as technical support for the principles of that law.
+
+#### Scenario: A reader looks for the company's factors or a compliance claim
+- **WHEN** a reader searches chapter III for the reference factors or for a statement of legal compliance
+- **THEN** the factors are referred to only through the decision that records them
+- **AND** the data protection section cites the articles it paraphrases without claiming compliance.
+

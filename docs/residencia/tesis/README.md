@@ -1,6 +1,6 @@
 # Tesis de residencia profesional
 
-**Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). Sigue el capítulo II.
+**Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) aprobado el 28 de noviembre (#115).
 
 ## Qué se entrega
 
@@ -76,6 +76,7 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 
 ## Pendientes con el ITESZ
 
-- **Resuelto el 18 de noviembre de 2026:** el título registrado («sistema web») se conserva, según confirmó Ignacio. El sistema es web y además se instala en Android desde el mismo código (D-032).
+- **Asesor interno asignado:** Ricardo García Cruz (#12, resuelto en noviembre de 2026).
+- **Título registrado («sistema web»):** Ignacio propuso conservarlo el 18 de noviembre de 2026; queda pendiente de confirmación del asesor interno, porque el sistema es web y además se instala en Android desde el mismo código (D-032).
 - Confirmar el formato de citas que prefiere la academia. Se usa APA 7 mientras tanto.
 - Confirmar la ruta de Titulación Integral (#13).
