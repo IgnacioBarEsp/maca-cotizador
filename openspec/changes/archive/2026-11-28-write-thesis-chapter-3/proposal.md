@@ -2,7 +2,7 @@ Originating issue: [#115](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 Dependencias: ninguna abierta.
 
-Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../docs/residencia/05-backlog-and-hours.md)). Las horas están dentro de #71.
+Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../../docs/residencia/05-backlog-and-hours.md)). Las horas están dentro de #71.
 
 ## Why
 
@@ -10,10 +10,10 @@ El capítulo III (Marco teórico) es el siguiente ciclo de la tesis: fundamenta 
 
 ## What Changes
 
-- **Capítulo III** en [`capitulo-3-marco-teorico.md`](../../../docs/residencia/tesis/capitulo-3-marco-teorico.md):
+- **Capítulo III** en [`capitulo-3-marco-teorico.md`](../../../../docs/residencia/tesis/capitulo-3-marco-teorico.md):
   - fundamentos: cotización y precio a partir del costo, diseño centrado en el usuario y usabilidad, aplicaciones locales primero y sincronización, privacidad y protección local, y la ley de datos personales de 2025;
   - herramientas, con la Tabla 3.1 de versiones tomadas de los `package.json`.
-- **Referencias:** las del capítulo en APA 7 con su verificación, en [`referencias.md`](../../../docs/residencia/tesis/referencias.md). Se retira Kotler y Armstrong (2018), reservada para este capítulo sin página verificada; la fuente del precio por costo es OpenStax, sección 12.3.
+- **Referencias:** las del capítulo en APA 7 con su verificación, en [`referencias.md`](../../../../docs/residencia/tesis/referencias.md). Se retira Kotler y Armstrong (2018), reservada para este capítulo sin página verificada; la fuente del precio por costo es OpenStax, sección 12.3.
 - Plan de la tesis, historia y guía 04 actualizados.
 
 ## Capabilities
