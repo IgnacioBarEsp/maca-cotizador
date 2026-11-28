@@ -133,12 +133,13 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - en Android, la API que respeta la vibración al tocar, si 57.0.3 la expone.
   - **Evidencia:** prueba de que web no llama a hápticos y la nota del S21 de que coinciden con el cambio visual.
   - Cumplida (28 nov 2026): `platform/haptics.test.ts` (la web no llama a hápticos). En el S21, Ignacio sintió el tic en cada toque de − y + y la vibración de éxito al tocar «Ya la envié» y al confirmar «Ya aceptó» (APK `076fcc1`).
-- [ ] 5.3 Hacer que la web se sienta nativa:
+- [x] 5.3 Hacer que la web se sienta nativa:
   - en `public/index.html`: `viewport-fit=cover` e `interactive-widget=resizes-content`; `theme-color` `#7998B5` en lugar de `#7a3b5e`; `color-scheme: light`; `100dvh`;
   - CSS base: tap highlight, `text-size-adjust` y `overscroll-behavior`; `touch-action` y `user-select` solo en controles;
   - la búsqueda a 16 px;
   - `inputMode` en montos y teléfono.
   - **Evidencia:** la lista de síntomas de `mobile-native` con PASS o «necesita iPhone» por fila, probada en Chrome del S21 por `chrome://inspect`.
+  - Cumplida (28 nov 2026): E-015, «La web en Chrome del Galaxy S21 (5.3)»: 10 PASS, 1 «necesita iPhone» (notch) y 1 no aplica, medidos por DevTools sobre USB.
 
 ## 6. Entorno de prueba y teléfono
 

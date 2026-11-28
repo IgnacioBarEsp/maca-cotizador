@@ -110,6 +110,25 @@ La revisión de accesibilidad leyó el árbol de accesibilidad del teléfono (no
 |---|---|---|---|
 | ![El borrador de la web en el S21](img/E-015/s21-dos-dispositivos.png) | ![Barra con dos cambios por enviar](img/E-015/s21-sin-conexion.png) | ![Barra con todo guardado](img/E-015/s21-reconexion.png) | ![Tarjeta con foto ficticia](img/E-015/s21-lista-para-enviar.png) |
 
+## La web en Chrome del Galaxy S21 (5.3), 28 de noviembre de 2026
+
+QA desplegado desde `1695edf`, abierto en Chrome del S21 y revisado por DevTools sobre USB (solo la pestaña de MACA), en la pantalla de la clave del navegador. Lista de síntomas de la guía `mobile-native`:
+
+| Síntoma | Resultado | Medición en el S21 |
+|---|---|---|
+| Hover que se queda pegado | PASS | `(hover: none)` en el teléfono |
+| Destello gris al tocar | PASS | `-webkit-tap-highlight-color` transparente |
+| Altura de `100vh` que tapa la barra | PASS | La raíz usa `100dvh` y mide igual que la ventana (717 px) |
+| Campos que hacen zoom al escribir | PASS | Campos a 16 px |
+| Toques con retraso | PASS | `touch-action: manipulation` en los controles |
+| Deslizar hacia abajo recarga la página | PASS | `overscroll-behavior: none`; un deslizamiento real hacia abajo no recargó |
+| Mantener presionado selecciona el texto del botón | PASS | `user-select: none` en los controles |
+| Barra de estado de otro color | PASS | `theme-color` `#7998B5`, el del encabezado; esquema claro |
+| Texto que el navegador agranda | PASS | `text-size-adjust: 100%` |
+| Teclado adecuado en montos y teléfono | PASS en código | `inputMode` decimal en montos y numérico en vigencia y anticipo; la pantalla de la clave no tiene montos |
+| Contenido bajo el notch | Necesita iPhone | `viewport-fit=cover` con `SafeAreaProvider`; en Chrome de Android no aplica |
+| Carruseles que desplazan al revés | No aplica | La app no tiene carruseles |
+
 ## Vínculo de dispositivos contra QA (6.1), 27 de noviembre de 2026
 
 Pruebas contra la API de QA desplegada desde `c2d169a`, con las cuentas ficticias A y B. Antes y después de cada bloque de negativos se compararon en memoria las tablas de D1 (dispositivos, lista permitida, registros, cambios, operaciones, folios y credenciales): ningún negativo escribió nada.
