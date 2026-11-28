@@ -233,8 +233,7 @@ export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
 
 export function changedPriceSuggestion(draft: QuoteDraft): number | null {
   const reference = draft.references[0]?.priceCents ?? null;
-  return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference
-    && draft.finalPriceCents !== reference ? reference : null;
+  return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference ? reference : null;
 }
 
 /** Resizes the quantities shown in the editor, including lines added or changed since opening it. */
@@ -447,7 +446,18 @@ export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Pro
     entry: quote.entry, modelId: quote.modelId, variantId: quote.variantId, clientId: quote.clientId,
     title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices,
   }, factors);
-  return saveDraft(deps, draft);
+  const copy = quote.finalPriceCents === null ? draft : editDraft(draft, {
+    finalPriceCents: quote.finalPriceCents, finalReason: quote.finalReason,
+  });
+  return saveDraft(deps, {
+    ...copy,
+    manualPriceReferenceCents: quote.finalPriceCents === null ? null : quote.references[0]?.priceCents ?? copy.manualPriceReferenceCents,
+  });
+}
+
+export function discardDraft(deps: CatalogDeps, quote: QuoteRecord): Promise<QuoteRecord> {
+  if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
+  return transitionQuote(deps, quote.id, 'cancelada', { expected: quote });
 }
 
 export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValues, 'lines'>, name: string, description = '') {

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
+import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
 import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
+import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -63,6 +65,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
 }) {
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
+  const [enteredTitle, setEnteredTitle] = useState<string | null>(null);
+  const title = enteredTitle ?? draft.title;
   const [enteredAmount, setEnteredAmount] = useState<string | null>(null);
   const amount = enteredAmount ?? moneyInput(draft.finalPriceCents);
   const [reason, setReason] = useState<Reason>(() => {
@@ -83,6 +87,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   const [pickingMaterial, setPickingMaterial] = useState<number | 'new' | null>(null);
   const [copyName, setCopyName] = useState<string | null>(null);
   const [copyDone, setCopyDone] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [removedLines, setRemovedLines] = useState<(RemovedQuoteLine & { id: number })[]>([]);
+  const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>()).current;
+  const removalId = useRef(0);
   const image = useImage(api, model?.photoKey);
   const materials = api.catalog?.materials ?? [];
   const client = api.quoteData?.clients.find((item) => item.id === draft.clientId);
@@ -103,6 +111,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     });
     return () => subscription.remove();
   }, [autosave]);
+  useEffect(() => () => {
+    for (const timer of undoTimers.values()) clearTimeout(timer);
+    undoTimers.clear();
+  }, [undoTimers]);
 
   const update = (next: QuoteDraft) => {
     if (next === draftRef.current) return;
@@ -127,11 +139,28 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
       setBusy(false);
     }
   };
+  const discard = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const latest = await autosave.flush();
+      if (!latest && !draftRef.current.id) return;
+      const discarded = await change(async (deps) => discardDraft(deps, latest ?? await saveDraft(deps, draftRef.current)));
+      if (discarded) onBack();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'No pude descartar este borrador.');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
   useBack(() => void exit(), api.phase === 'lista' && !pickingClient && pickingMaterial === null);
 
   const requiresReason = draft.finalPriceCents !== null && reasonRequired(draft.lines, draft.references, draft.finalPriceCents);
   const invalidQty = Object.values(quantities).some((value) => parseQuantity(value) === null);
   const invalidPrice = parseMoney(amount) === null;
+  const invalidTitle = quoteTitleForClient(title) === null;
   const invalidReason = requiresReason && !draft.finalReason?.trim();
   const mainReference = draft.references[0];
   const suggestedPrice = changedPriceSuggestion(draft);
@@ -141,7 +170,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   const stale = draftStaleLines(draft, materials);
   const beforePreview = async () => {
     setShowChecks(true);
-    if (invalidQty || invalidPrice || invalidReason || busyRef.current) return;
+    if (invalidQty || invalidPrice || invalidReason || invalidTitle || busyRef.current) return;
     if (!client) {
       continueAfterClient.current = true;
       setPickingClient(true);
@@ -176,12 +205,37 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     const current = draftRef.current;
     update(editDraft(current, { lines: current.lines.map((line, i) => i === index ? replacement : line) }));
   };
+  const clearRemoval = (id: number) => {
+    clearTimeout(undoTimers.get(id));
+    undoTimers.delete(id);
+    setRemovedLines((items) => items.filter((item) => item.id !== id));
+  };
+  const removeLine = (index: number) => {
+    const current = draftRef.current;
+    const removed = removeQuoteLine(current.lines, index);
+    if (!removed) return;
+    const id = ++removalId.current;
+    setRemovedLines((items) => [...items, { ...removed, id }]);
+    undoTimers.set(id, setTimeout(() => clearRemoval(id), QUOTE_LINE_UNDO_MS));
+    update(editDraft(current, { lines: current.lines.filter((_, i) => i !== index) }));
+    setQuantities({});
+  };
+  const undoRemoval = (entry: RemovedQuoteLine & { id: number }) => {
+    if (!undoTimers.has(entry.id)) return;
+    const current = draftRef.current;
+    const lines = restoreQuoteLine(current.lines, entry);
+    if (lines === current.lines) return;
+    clearRemoval(entry.id);
+    update(editDraft(current, { lines }));
+    setQuantities({});
+  };
+  const canAddLine = draft.lines.length + removedLines.length < LIST_MAX_ITEMS;
   const pickMaterial = (item: MaterialRecord) => {
     const current = draftRef.current;
     const old = typeof pickingMaterial === 'number' ? current.lines[pickingMaterial] : undefined;
     if (typeof pickingMaterial === 'number' && old?.type === 'material') {
       replaceAt(pickingMaterial, lineFromMaterial(item, old.measure, old.qty, current.useSeasonPrices, old.note));
-    } else if (current.lines.length < 60) {
+    } else if (canAddLine) {
       update(editDraft(current, { lines: [...current.lines, lineFromMaterial(item, 'unidad', '1', current.useSeasonPrices)] }));
     }
     setQuantities({});
@@ -213,6 +267,12 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
           <Eyebrow>Cotización desde un ramo</Eyebrow>
           <Title>{draft.title}</Title>
           <Photo uri={image} fallback={bouquetFor(draft.modelId ?? draft.title)} height={140} />
+          <Field label="Nombre para tu cliente" value={title} error={invalidTitle ? `Escribe un nombre corto (hasta ${SHORT_TEXT_MAX} caracteres).` : null}
+            onChangeText={(text) => {
+              setEnteredTitle(text);
+              const next = quoteTitleForClient(text);
+              if (next !== null && next !== draftRef.current.title) update(editDraft(draftRef.current, { title: next }));
+            }} />
         </View>
         {mainReference && <PriceBox
           main={mainReference.priceCents} mainLabel={`Precio ${referenceName(mainReference)}`}
@@ -253,14 +313,20 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
                 }} />
               <Row>
                 <Button compact variant="quiet" label="Cambiar por…" accessibilityLabel={`Cambiar ${line.name}`} onPress={() => setPickingMaterial(index)} />
-                <Button compact variant="quiet" label="Quitar" disabled={draft.lines.length <= 1} accessibilityLabel={`Quitar ${line.name} de esta cotización`} onPress={() => {
-                  update(editDraft(draftRef.current, { lines: draftRef.current.lines.filter((_, i) => i !== index) }));
-                  setQuantities({});
-                }} />
+                <Button compact variant="quiet" label="Quitar" disabled={draft.lines.length <= 1} accessibilityLabel={`Quitar ${line.name} de esta cotización`} onPress={() => removeLine(index)} />
               </Row>
             </View>
           ) : <Body key={`adjustment-${index}`}>{line.label} · {formatMoney(line.amountCents)}</Body>)}
-          <Button variant="secondary" label="Agregar flor o insumo" icon="plus" disabled={draft.lines.length >= 60} onPress={() => setPickingMaterial('new')} />
+          {removedLines.map((entry) => {
+            const name = entry.line.type === 'material' ? entry.line.name : entry.line.label;
+            return (
+              <Row key={entry.id}>
+                <Notice>Quitaste {name}.</Notice>
+                <Button compact variant="secondary" label="Deshacer" onPress={() => undoRemoval(entry)} />
+              </Row>
+            );
+          })}
+          <Button variant="secondary" label="Agregar flor o insumo" icon="plus" disabled={!canAddLine} onPress={() => setPickingMaterial('new')} />
           {showChecks && invalidQty && <Notice tone="error">Escribe una cantidad mayor que cero en cada línea.</Notice>}
         </Card>
         <Card>
@@ -311,6 +377,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
         )}
         {copyDone && <Notice animated tone="ok">El ramo nuevo ya está en tu catálogo.</Notice>}
         {(initial.id || saved) && <Body muted>Si quieres, puedes retomar esta cotización en «Borradores».</Body>}
+        {(initial.id || draft !== initial) && (confirmDiscard ? (
+          <Card>
+            <Body>¿Descartar este borrador? Ya no lo verás en «Borradores».</Body>
+            <Row>
+              <Button variant="danger" label="Sí, descartar borrador" disabled={busy} onPress={() => void discard()} />
+              <Button variant="quiet" label="No, seguir editando" disabled={busy} onPress={() => setConfirmDiscard(false)} />
+            </Row>
+          </Card>
+        ) : <Button variant="quiet" label="Descartar borrador" disabled={busy} onPress={() => setConfirmDiscard(true)} />)}
       </Screen>
     </View>
   );

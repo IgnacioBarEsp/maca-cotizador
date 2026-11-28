@@ -1,4 +1,5 @@
-import { isExpired, type QuoteStatus } from '../../../shared/src/domain/quote';
+import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
+import { isExpired, type QuoteSnapshotLine, type QuoteStatus } from '../../../shared/src/domain/quote';
 import type { QuoteRecord } from './repository';
 
 export const closeQuoteActions = {
@@ -8,6 +9,28 @@ export const closeQuoteActions = {
 } as const;
 
 export type ClosingStatus = keyof typeof closeQuoteActions;
+export const QUOTE_LINE_UNDO_MS = 5000;
+
+export interface RemovedQuoteLine {
+  index: number;
+  line: QuoteSnapshotLine;
+}
+
+export function removeQuoteLine(lines: QuoteSnapshotLine[], index: number): RemovedQuoteLine | null {
+  const line = lines[index];
+  return lines.length > 1 && line ? { index, line } : null;
+}
+
+export function restoreQuoteLine(lines: QuoteSnapshotLine[], removed: RemovedQuoteLine): QuoteSnapshotLine[] {
+  if (lines.length >= LIST_MAX_ITEMS) return lines;
+  const index = Math.min(removed.index, lines.length);
+  return [...lines.slice(0, index), removed.line, ...lines.slice(index)];
+}
+
+export function quoteTitleForClient(input: string): string | null {
+  const title = input.trim();
+  return title.length > 0 && title.length <= SHORT_TEXT_MAX ? title : null;
+}
 
 export function confirmQuoteStatus(requested: ClosingStatus | null, status: QuoteStatus): ClosingStatus | null {
   return status === 'enviada' ? requested : null;

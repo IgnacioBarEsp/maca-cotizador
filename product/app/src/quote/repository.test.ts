@@ -8,7 +8,7 @@ import { loadCatalog, materialInputOf, modelInputOf, saveFactors, saveMaterial, 
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
-  anotherVersion, changedPriceSuggestion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
   repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
@@ -270,8 +270,41 @@ describe('cotizaciones y clientes de la app', () => {
 
     const copy = await anotherVersion(deps, sent);
     expect(copy.id).not.toBe(sent.id);
-    expect(copy).toMatchObject({ status: 'borrador', clientId, costCents: 20000, finalPriceCents: 52000, sentAt: null, validUntil: null });
+    expect(copy).toMatchObject({ status: 'borrador', clientId, costCents: 20000, finalPriceCents: 50000, manualPriceReferenceCents: 39000, sentAt: null, validUntil: null });
+    expect(changedPriceSuggestion(draftFromRecord(copy))).toBe(52000);
     expect(await operations()).toHaveLength(4);
+  });
+
+  it('descarta un borrador sin borrarlo y lo saca de la lista de borradores', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    expect(await discardDraft(deps, saved)).toMatchObject({ id: saved.id, status: 'cancelada', sentAt: null, closedAt: deps.now() });
+    const book = await loadQuotes(deps.store);
+    expect(book.quotes.filter(({ status }) => status === 'borrador')).toHaveLength(0);
+    expect(book.quotes.find(({ id }) => id === saved.id)?.status).toBe('cancelada');
+  });
+
+  it('otra versión conserva el importe y el motivo de la cotización negociada', async () => {
+    const { deps, draft, materialId, catalog } = await fixture();
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId, finalPriceCents: 17000, finalReason: 'Cliente recurrente' }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    const material = catalog.materials.find(({ id }) => id === materialId)!;
+    await saveMaterial(deps, materialId, { ...materialInputOf(material), packagePriceCents: 12000 });
+    const copy = await anotherVersion(deps, sent);
+    expect(copy).toMatchObject({ finalPriceCents: 17000, finalReason: 'Cliente recurrente', manualPriceReferenceCents: 26000 });
+    expect(changedPriceSuggestion(draftFromRecord(copy))).toBe(31200);
+  });
+
+  it('guarda el nombre para el cliente y lo conserva al enviar sin renombrar el ramo', async () => {
+    const { deps, draft, model } = await fixture();
+    const clientId = await addClient(deps);
+    expect(draft.title).toBe(model.name);
+    const saved = await saveDraft(deps, editDraft(draft, { title: 'Ramo para el aniversario', clientId }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent.title).toBe('Ramo para el aniversario');
+    await expect(saveDraft(deps, editDraft(draftFromRecord(saved), { title: 'Otro nombre' }))).rejects.toThrow('ya no es un borrador');
+    expect((await loadCatalog(deps.store)).models.find(({ id }) => id === model.id)?.name).toBe(model.name);
   });
 
   it('al enviar congela la foto del ramo del catálogo; si después cambia, la enviada conserva la suya', async () => {
