@@ -12,7 +12,7 @@ El catálogo completo de la florería (flores e insumos, ramos con su receta, ta
 | Barrido de privacidad del diff | PASS | 0 nombres de ramos o flores de MACA, 0 fotos, 0 nombres de personas; los montos de las pruebas son ficticios (tarea 4.1) |
 | Paquete real, en privado | PASS | 25 flores e insumos, 22 ramos y 22 fotos; el plan da 0 problemas (tarea 3.1) |
 | Carga en QA con un paquete ficticio | PASS | Ver la sección siguiente |
-| Carga del paquete real en la cuenta de prueba y llegada al Galaxy S21 | Pendiente | Se hace después de las capturas del S21 del cotizador, para que ninguna evidencia muestre datos reales (tarea 3.2) |
+| Carga del paquete real en la cuenta de prueba y llegada al Galaxy S21 | PASS | Ver «Carga del paquete real en QA» (tarea 3.2) |
 
 ## Carga en QA con un paquete ficticio, 28 de noviembre de 2026
 
@@ -26,3 +26,16 @@ QA desplegado desde `1695edf` (cotizador con la revisión 8.1 y este cambio). Pa
 | Segunda carga del mismo archivo | 20 insumos y 10 ramos como «ya existen», el mismo problema y 0 altas; el botón de carga quedó deshabilitado |
 
 El paquete y las capturas se conservan en la carpeta privada.
+
+## Carga del paquete real en QA, 28 de noviembre de 2026
+
+Después de cerrar las capturas del cotizador (#112), Ignacio cargó el paquete real desde la web de QA con la cuenta ficticia B. Luego se revisó en el Galaxy S21, con la cuenta ficticia A y el APK `634e994`. Aquí solo constan conteos; las capturas quedan en la carpeta privada.
+
+| Paso | Resultado |
+|---|---|
+| Carga en la web | «Se cargaron 24 flores e insumos y 22 ramos (22 con foto)» y la barra en «Todo guardado» |
+| Llegada al S21 | 33 ramos: los 22 del paquete y los 11 ficticios que ya tenía la cuenta de prueba. 45 flores e insumos: los 24 nuevos y los 21 ficticios. Las fotos reales aparecieron en las tarjetas |
+| Insumo repetido por nombre | Uno de los 25 insumos del paquete se llamaba igual que uno ficticio que ya existía. La carga lo tomó como «ya existe» y no lo duplicó, como prevé el plan |
+
+**Lo que implica para el piloto.** En una cuenta que ya tenga insumos, un ramo del paquete usa el insumo existente con el mismo nombre y conserva el precio de ese insumo. La cuenta definitiva de MACA empieza vacía, así que el piloto no tiene este cruce. Si algún día se carga sobre un catálogo con datos, conviene revisar antes los precios de los insumos que el plan marque como «ya existe».
+

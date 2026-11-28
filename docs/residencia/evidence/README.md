@@ -22,5 +22,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-014 — experiencia MACA](E-014-maca-experience.md) — #110 y #42: sistema de diseño de la dirección B, lenguaje de florería con prueba automática, catálogo con fotos y receta con − y +, con capturas junto a la referencia.
 
 - [E-015 — cotizador desde un ramo](E-015-build-quoter.md) — #112: tarjeta, cotización local, sincronización entre dos cuentas ficticias y CPU en QA. Distingue las comprobaciones de API y el recorrido físico.
+- [E-016 — cargar el catálogo completo](E-016-load-real-catalog.md) — #43: el paquete con ramos, recetas y fotos, su plan antes de cargar, la carga ficticia en QA y la llegada del catálogo real al Galaxy S21, solo con conteos (D-048).
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

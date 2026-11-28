@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "load-real-catalog",
+  "date": "2026-11-28",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Carga del catálogo completo (#43). Los 3 Majors y el Minor de la revisión adversarial se corrigieron con pruebas. El insumo que coincidió por nombre con uno ficticio no es deuda: la carga por nombre es el comportamiento previsto y la cuenta definitiva empieza vacía; E-016 lo registra para el piloto."
+}
