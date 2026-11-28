@@ -52,6 +52,8 @@ function base64Size(base64: string): number {
 }
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+/** Standard base64 with its padding, checked over the whole text: a damaged photo must never reach the photo queue. */
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /** The first bytes of a base64 text, decoded without platform APIs (Hermes, Node and browsers alike). */
 function headBytes(base64: string, count: number): number[] {
@@ -86,9 +88,16 @@ function slug(value: string): string {
   return normalizeName(value).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'tamano';
 }
 
+export const TOO_LARGE = 'El archivo pasa de 40 MB.';
+
+/** A plan that loads nothing and says why. */
+export function rejectedPlan(fatal: string): CatalogPlan {
+  return { materials: [], bouquets: [], existingMaterials: [], existingBouquets: [], problems: [], fatal };
+}
+
 export function planCatalogPackage(raw: string, existingMaterialNames: string[], existingBouquetNames: string[]): CatalogPlan {
   const plan: CatalogPlan = { materials: [], bouquets: [], existingMaterials: [], existingBouquets: [], problems: [], fatal: null };
-  if (new TextEncoder().encode(raw).length > PACKAGE_MAX_BYTES) return { ...plan, fatal: 'El archivo pasa de 40 MB.' };
+  if (new TextEncoder().encode(raw).length > PACKAGE_MAX_BYTES) return rejectedPlan(TOO_LARGE);
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -163,22 +172,34 @@ export function planCatalogPackage(raw: string, existingMaterialNames: string[],
       const note = isObject(line) ? text(line.nota, SHORT_TEXT_MAX) : null;
       recipe.push({ materialName: material, measure, qty, note });
     }
+    const sizes = Array.isArray(entry.tamanos) ? entry.tamanos : [];
+    if (sizes.length > 10) return plan.problems.push(`«${name}» trae ${sizes.length} tamaños; un ramo tiene 10 como máximo.`);
     const variants: PlannedBouquet['variants'] = [];
-    for (const size of Array.isArray(entry.tamanos) ? entry.tamanos.slice(0, 10) : []) {
+    for (const size of sizes) {
       const label = isObject(size) ? text(size.nombre, SHORT_TEXT_MAX) : null;
       const multiplier = isObject(size) && typeof size.multiplicador === 'string' && DECIMAL4.test(size.multiplicador) && /[1-9]/.test(size.multiplicador) ? size.multiplicador : null;
       if (!label || !multiplier) return plan.problems.push(`«${name}»: un tamaño no se pudo leer.`);
-      variants.push({ id: slug(label), label, multiplier });
+      const id = slug(label);
+      if (variants.some((variant) => variant.id === id)) return plan.problems.push(`«${name}»: dos tamaños se llaman casi igual («${label}»); cámbiale el nombre a uno.`);
+      variants.push({ id, label, multiplier });
     }
     let photo: PlannedBouquet['photo'] = null;
     if (typeof entry.fotoWebpBase64 === 'string' && entry.fotoWebpBase64 !== '') {
       const type = photoType(entry.fotoWebpBase64);
-      if (!type) plan.problems.push(`«${name}»: la foto no es JPEG, WebP ni PNG; el ramo se carga sin foto.`);
+      if (!BASE64.test(entry.fotoWebpBase64)) plan.problems.push(`«${name}»: la foto está dañada; el ramo se carga sin foto.`);
+      else if (!type) plan.problems.push(`«${name}»: la foto no es JPEG, WebP ni PNG; el ramo se carga sin foto.`);
       else if (base64Size(entry.fotoWebpBase64) > PHOTO_MAX_BYTES) plan.problems.push(`«${name}»: la foto pasa de 400 KB; el ramo se carga sin foto.`);
       else photo = { type, base64: entry.fotoWebpBase64 };
     }
+    const description = text(entry.descripcion, NOTE_MAX) ?? '';
+    const problem = validateRecord('model', {
+      createdBy: 'carga', createdAt: '2026-01-01T00:00:00Z', name, ...(description ? { description } : {}),
+      recipe: JSON.stringify(recipe.map((line) => ({ materialId: 'plan', measure: line.measure, qty: line.qty, alternatives: [], note: line.note }))),
+      variants: JSON.stringify(variants), active: true,
+    });
+    if (problem) return plan.problems.push(`«${name}»: no cumple las reglas del catálogo (${problem}).`);
     seenBouquets.add(key);
-    plan.bouquets.push({ name, description: text(entry.descripcion, NOTE_MAX) ?? '', recipe, variants, photo });
+    plan.bouquets.push({ name, description, recipe, variants, photo });
     return undefined;
   });
   return plan;

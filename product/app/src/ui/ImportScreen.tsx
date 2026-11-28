@@ -5,7 +5,7 @@ import * as Crypto from 'expo-crypto';
 import { useMemo, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, type ImportResult } from '../../../shared/src/domain/catalog-import';
-import { planCatalogPackage, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
+import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import type { SessionApi } from '../shell/useSession';
 import { formatMoney } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
@@ -32,6 +32,12 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
     input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return;
+      // A file over the limit is refused before it is read, so a huge file never fills the browser's memory (review 43, M3).
+      if (file.size > PACKAGE_MAX_BYTES) {
+        setPlanFile(file.name);
+        setPlan(rejectedPlan(TOO_LARGE));
+        return;
+      }
       void file.text().then((content) => {
         setPlanFile(file.name);
         setPlan(planCatalogPackage(content, existing, (api.catalog?.models ?? []).map((model) => model.name)));

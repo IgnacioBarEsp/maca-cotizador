@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_FORMAT, planCatalogPackage } from '../src/domain/catalog-package';
+import { PACKAGE_FORMAT, planCatalogPackage, rejectedPlan, TOO_LARGE } from '../src/domain/catalog-package';
 
 // Fictitious package only: no MACA flower, price, recipe or photo appears here (D-031, D-048).
 const WEBP = 'UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
@@ -82,5 +82,34 @@ describe('catálogo completo en un archivo (#43)', () => {
     const plan = planCatalogPackage(pack({ materiales: [material('Flor ficticia'), material('flor ficticia'), material('Papel ficticio')] }), [], []);
     expect(plan.materials.map((m) => m.name)).toEqual(['Flor ficticia', 'Papel ficticio']);
     expect(plan.problems).toHaveLength(1);
+  });
+
+  it('dos tamaños que se llaman casi igual, o más de 10, dejan fuera ese ramo con aviso y no a medias (revisión 43)', () => {
+    const twin = planCatalogPackage(pack({ ramos: [ramo('Ramo ficticio', { tamanos: [{ nombre: 'Tamaño', multiplicador: '1.5' }, { nombre: 'tamano', multiplicador: '2' }] })] }), [], []);
+    expect(twin.bouquets).toEqual([]);
+    expect(twin.problems[0]).toContain('casi igual');
+    const many = Array.from({ length: 11 }, (_, index) => ({ nombre: `Tamaño ${index + 1}`, multiplicador: '1' }));
+    const eleven = planCatalogPackage(pack({ ramos: [ramo('Ramo ficticio', { tamanos: many })] }), [], []);
+    expect(eleven.bouquets).toEqual([]);
+    expect(eleven.problems[0]).toContain('10 como máximo');
+  });
+
+  it('una foto dañada (base64 inválido) deja el ramo sin foto, aunque empiece como WebP (revisión 43)', () => {
+    for (const damaged of [`${WEBP}!`, `${WEBP.slice(0, -1)}`, `${WEBP}====`]) {
+      const plan = planCatalogPackage(pack({ ramos: [ramo('Ramo ficticio', { fotoWebpBase64: damaged })] }), [], []);
+      expect(plan.bouquets[0]?.photo).toBeNull();
+      expect(plan.problems[0]).toContain('dañada');
+    }
+  });
+
+  it('el ramo completo pasa por las reglas del catálogo antes de escribir nada (revisión 43)', () => {
+    const longLabel = 'x'.repeat(200);
+    const plan = planCatalogPackage(pack({ ramos: [ramo('Ramo ficticio', { tamanos: [{ nombre: longLabel, multiplicador: '2' }] })] }), [], []);
+    expect(plan.bouquets).toEqual([]);
+    expect(plan.problems).toHaveLength(1);
+  });
+
+  it('un archivo de más de 40 MB se rechaza sin leerlo', () => {
+    expect(rejectedPlan(TOO_LARGE)).toMatchObject({ materials: [], bouquets: [], fatal: 'El archivo pasa de 40 MB.' });
   });
 });
