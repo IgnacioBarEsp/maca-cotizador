@@ -11,7 +11,7 @@ Construir una experiencia universal para Android, iPhone, tablet y web que permi
 - dar certeza al cliente;
 - continuar las acciones esenciales sin internet y sincronizar al reconectarse.
 
-El título administrativo permanece fijo:
+El título administrativo registrado es el siguiente; conservarlo está pendiente de confirmación del asesor interno ([plan de la tesis](../tesis/README.md)):
 
 > Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos
 

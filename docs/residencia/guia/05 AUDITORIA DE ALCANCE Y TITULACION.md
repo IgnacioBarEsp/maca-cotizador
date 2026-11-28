@@ -4,7 +4,7 @@ Actualizada: **13 de noviembre de 2026**. Esta vista ayuda a defender la coheren
 
 ## Dictamen de alcance
 
-El proyecto es un sistema de información para cotizaciones y pedidos de una florería. Su título administrativo vigente es:
+El proyecto es un sistema de información para cotizaciones y pedidos de una florería. Su título administrativo registrado es el siguiente; conservarlo con el alcance multiplataforma está pendiente de confirmación del asesor interno:
 
 > Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos
 
@@ -34,7 +34,7 @@ Las tablas anteriores (de siete fases y la distribución previa al 29 de septiem
 
 Cada resultado relevante debe enlazar necesidad → issue → especificación → implementación → prueba o revisión → evidencia → PR. Los entregables de UX ([ux](../ux/README.md)) documentan la necesidad desde la perspectiva de las usuarias y de los clientes. Con esas capas se podrán justificar análisis, diseño, desarrollo, seguridad, pruebas, resultados y capacitación sin reconstruir el semestre de memoria.
 
-El reporte final se escribe como tesis con el plan de la [tesis de residencia](../tesis/README.md): estructura del Anexo XXVIII, puntos de la rúbrica del Anexo XXX, un ciclo SDD por capítulo y solo fuentes verificadas. Los resultados (45 de 100 puntos) se alimentan con la evidencia de cada bloque. El capítulo I está aprobado (#108). Ignacio confirmó que el título registrado («sistema web») se conserva, aunque el sistema también se instala en Android (D-032).
+El reporte final se escribe como tesis con el plan de la [tesis de residencia](../tesis/README.md): estructura del Anexo XXVIII, puntos de la rúbrica del Anexo XXX, un ciclo SDD por capítulo y solo fuentes verificadas. Los resultados (45 de 100 puntos) se alimentan con la evidencia de cada bloque. Los capítulos I (#108) y II (#113) están aprobados. Ignacio propuso conservar el título registrado («sistema web»), aunque el sistema también se instala en Android (D-032); queda pendiente de confirmación del asesor interno.
 
 Antes del documento final se comprobará:
 
@@ -48,7 +48,7 @@ Antes del documento final se comprobará:
 ## Pendientes institucionales que el software no resuelve
 
 - Confirmación de cómo acreditar las horas remotas y si ciertas gestiones cuentan (#11, #14).
-- Asignación del asesor interno (#12).
+- Confirmación del título registrado por el asesor interno, Ricardo García Cruz, asignado en noviembre de 2026 (#12 resuelto).
 - Ruta y requisitos exactos para usar la residencia como proyecto de Titulación Integral (#13).
 - Escaneo del convenio firmado y acuses correspondientes (#78).
 

@@ -2,6 +2,11 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 26 y 27 de noviembre de 2026: tesis, capítulo II
+
+- **Capítulo II aprobado (#113).** La empresa, su proceso actual, el sector y el puesto del residente, con fuentes verificadas ([capítulo II](../tesis/capitulo-2-marco-contextual.md)). Lo que solo MACA puede confirmar se completa después de la sesión del 2 o 3 de diciembre.
+- **Asesor interno asignado (#12).** El título registrado queda pendiente de su confirmación.
+
 ## 14 a 26 de noviembre de 2026: rediseño con la marca de MACA
 
 - **Rechazo de la interfaz de C4.** Funcionaba, pero no se parecía al deck: sin marca, con palabras de sistema y sin fotos.
@@ -11,7 +16,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 ## 14 a 18 de noviembre de 2026: tesis, capítulo I
 
 - **Plan de la tesis.** El reporte final se escribe como tesis, un capítulo por ciclo SDD, según el Anexo XXVIII, la rúbrica del Anexo XXX y la tesis de ejemplo del ITESZ ([tesis](../tesis/README.md)).
-- **Capítulo I aprobado (#108).** Antecedentes con fuentes verificadas, problemas priorizados, objetivos medibles y una hipótesis con regla de decisión. Ignacio confirmó que el título registrado se conserva.
+- **Capítulo I aprobado (#108).** Antecedentes con fuentes verificadas, problemas priorizados, objetivos medibles y una hipótesis con regla de decisión. Ignacio propuso conservar el título registrado; queda pendiente de confirmación del asesor interno.
 
 ## 13 de noviembre de 2026: retoma y plan de cierre
 
