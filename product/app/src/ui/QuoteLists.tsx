@@ -9,7 +9,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { RamoCard } from './CatalogScreen';
 import { authorLabel } from './labels';
-import { BackBar, Body, Chips, Empty, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
+import { BackBar, Body, BouquetGrid, Chips, Empty, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
 import { basePriceOf, recipeSummary } from './labels';
 import { color, space } from './theme';
 
@@ -58,11 +58,11 @@ export function BouquetPicker({ api, onPick, onBack }: {
             <Body muted center>{search ? 'Prueba con otro nombre.' : 'Agrega un ramo con su receta en «Catálogo» para cotizarlo aquí.'}</Body>
           </Empty>
         ) : (
-          <View style={styles.grid}>
+          <BouquetGrid>
             {ramos.map((model) => (
               <RamoCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} detail={recipeSummary(model, catalog.materials)} onPress={() => onPick(model)} />
             ))}
-          </View>
+          </BouquetGrid>
         )}
       </Screen>
     </View>
@@ -128,6 +128,5 @@ export function QuoteHistoryScreen({ api, header, onOpen }: {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.cream },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   list: { gap: space.sm },
 });

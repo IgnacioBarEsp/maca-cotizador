@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
@@ -13,11 +13,10 @@ import {
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
 import { ClientPicker } from './ClientsScreen';
-import { BackBar, Body, Button, Card, Chips, Eyebrow, Field, Heading, ListItem, Notice, Photo, Row, Screen, SearchBox, Stepper, Title, Toggle, useBack } from './kit';
-import { describeInsumo, referenceName } from './labels';
+import { BackBar, Body, Button, Card, Chips, Eyebrow, Field, Heading, ListItem, Notice, Photo, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Title, Toggle, useBack, styles as kit } from './kit';
+import { describeInsumo, referenceName, unitPriceCents, unitWord } from './labels';
 import { QuoteShareScreen } from './QuoteShareScreen';
-import { PriceBox } from './RamoScreen';
-import { color, space, type } from './theme';
+import { color, fontAssets, radius, space, textInputTarget, type } from './theme';
 import { useImage } from './useImage';
 
 type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote: QuoteRecord };
@@ -254,7 +253,11 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     const old = typeof pickingMaterial === 'number' ? draft.lines[pickingMaterial] : undefined;
     const oldId = old?.type === 'material' ? old.materialId : null;
     const alternatives = model?.recipe.find((line) => line.materialId === oldId)?.alternatives ?? [];
-    return <MaterialsPicker enabled={api.phase === 'lista'} materials={materials.filter((item) => item.active && item.id !== oldId)} alternatives={alternatives} onPick={pickMaterial} onBack={() => setPickingMaterial(null)} />;
+    const index = typeof pickingMaterial === 'number' ? pickingMaterial : null;
+    const removable = index !== null && old?.type === 'material' && draft.lines.length > 1;
+    return <MaterialsPicker enabled={api.phase === 'lista'} materials={materials.filter((item) => item.active && item.id !== oldId)} alternatives={alternatives}
+      replacing={old?.type === 'material' ? old.name : null} onPick={pickMaterial} onBack={() => setPickingMaterial(null)}
+      onRemove={removable ? () => { removeLine(index); setPickingMaterial(null); } : undefined} />;
   }
 
   return (
@@ -266,18 +269,32 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
         <View style={styles.title}>
           <Eyebrow>Cotización desde un ramo</Eyebrow>
           <Title>{draft.title}</Title>
-          <Photo uri={image} fallback={bouquetFor(draft.modelId ?? draft.title)} height={140} />
-          <Field label="Nombre para tu cliente" value={title} error={invalidTitle ? `Escribe un nombre corto (hasta ${SHORT_TEXT_MAX} caracteres).` : null}
-            onChangeText={(text) => {
-              setEnteredTitle(text);
-              const next = quoteTitleForClient(text);
-              if (next !== null && next !== draftRef.current.title) update(editDraft(draftRef.current, { title: next }));
-            }} />
+          <Photo uri={image} fallback={bouquetFor(draft.modelId ?? draft.title)} height={150} />
         </View>
-        {mainReference && <PriceBox
-          main={mainReference.priceCents} mainLabel={`Precio ${referenceName(mainReference)}`}
-          others={draft.references.filter((entry) => entry.factorId !== mainReference.factorId).map((entry) => `${referenceName(entry)}: ${formatMoney(entry.priceCents)}`)} cost={draft.costCents}
-        />}
+        <FinalPrice draft={draft} amount={amount} invalid={showChecks && invalidPrice} times={finalCheck?.effectiveFactorShown ?? null}
+          onChangeAmount={(text) => {
+            setEnteredAmount(text);
+            const finalPriceCents = parseMoney(text);
+            if (finalPriceCents !== draftRef.current.finalPriceCents || draftRef.current.manualPriceReferenceCents === null) {
+              update(editDraft(draftRef.current, { finalPriceCents }));
+            }
+          }}
+          suggestion={suggestedPrice !== null && mainReference ? {
+            text: `El precio ${referenceName(mainReference)} cambió a ${formatMoney(suggestedPrice)}.`,
+            label: `Usar ${formatMoney(suggestedPrice)}`,
+            onUse: () => { setEnteredAmount(null); update(useSuggestedPrice(draftRef.current)); },
+          } : null} />
+        {belowCost && <Notice tone="warn">Con este precio no cubres lo que te cuesta ({formatMoney(draft.costCents)}).</Notice>}
+        {(requiresReason || reason !== '' || !atMainPrice(draft)) && (
+          <Chips label={requiresReason ? 'Motivo del precio' : 'Motivo del precio (opcional)'} options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
+        )}
+        {reason === 'Otro' && <Field label="Escribe el motivo" value={otherReason} onChangeText={(text) => {
+          setOtherReason(text);
+          update(editDraft(draftRef.current, { finalReason: text.trim() || null }));
+        }} />}
+        {invalidReason && <Notice tone={showChecks ? 'error' : 'warn'}>{belowCost
+          ? 'Elige o escribe un motivo para enviarlo.'
+          : 'Este precio está por debajo de lo habitual. Elige o escribe un motivo para enviarlo.'}</Notice>}
         {problem !== '' && <Notice animated tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {canLeave && <Button variant="secondary" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
@@ -299,67 +316,43 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
             }
           }} />}
         <Toggle label="Usar precios de temporada" value={draft.useSeasonPrices} onChange={(value) => update(toggleSeasonPrices(draftRef.current, materials, value))} />
-        <Card>
+        <Card style={kit.recipeCard}>
           {draft.lines.map((line, index) => line.type === 'material' ? (
-            <View key={`${line.materialId}-${index}`} style={styles.line}>
-              <Text style={type.strong}>{line.name}</Text>
-              {line.note && <Body muted>{line.note}</Body>}
-              <Stepper value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} unit={line.measure === 'paquete' ? 'paquete' : line.recipeUnit} name={line.name}
+            <RecipeRow key={`${line.materialId}-${index}`} first={index === 0} name={line.name} detail={lineDetail(line)} note={line.note}
+              action={{ label: 'Cambiar', accessibilityLabel: `Cambiar o quitar ${line.name}`, onPress: () => setPickingMaterial(index) }}
+              stepper={<Stepper value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} name={line.name}
+                unit={unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number(quantities[index] ?? line.qty))}
                 invalid={quantities[index] !== undefined && parseQuantity(quantities[index]) === null}
                 onChange={(text) => {
                   setQuantities((all) => ({ ...all, [index]: text }));
                   const qty = parseQuantity(text);
                   if (qty !== null && qty !== line.qty) replaceAt(index, { ...line, qty });
-                }} />
-              <Row>
-                <Button compact variant="quiet" label="Cambiar por…" accessibilityLabel={`Cambiar ${line.name}`} onPress={() => setPickingMaterial(index)} />
-                <Button compact variant="quiet" label="Quitar" disabled={draft.lines.length <= 1} accessibilityLabel={`Quitar ${line.name} de esta cotización`} onPress={() => removeLine(index)} />
-              </Row>
+                }} />} />
+          ) : (
+            <View key={`adjustment-${index}`} style={[kit.recipeLine, index > 0 && kit.recipeLineBorder]}>
+              <Text style={kit.recipeName}>{line.label}</Text>
+              <Text style={kit.recipeDetail}>{formatMoney(line.amountCents)}</Text>
             </View>
-          ) : <Body key={`adjustment-${index}`}>{line.label} · {formatMoney(line.amountCents)}</Body>)}
+          ))}
           {removedLines.map((entry) => {
             const name = entry.line.type === 'material' ? entry.line.name : entry.line.label;
             return (
-              <Row key={entry.id}>
-                <Notice>Quitaste {name}.</Notice>
-                <Button compact variant="secondary" label="Deshacer" onPress={() => undoRemoval(entry)} />
-              </Row>
+              <View key={entry.id} style={[kit.recipeLine, kit.recipeLineBorder, styles.undo]}>
+                <Text style={[kit.recipeDetail, styles.flex]}>Quitaste {name}.</Text>
+                <Button compact variant="quiet" label="Deshacer" accessibilityLabel={`Deshacer: volver a poner ${name}`} onPress={() => undoRemoval(entry)} />
+              </View>
             );
           })}
-          <Button variant="secondary" label="Agregar flor o insumo" icon="plus" disabled={!canAddLine} onPress={() => setPickingMaterial('new')} />
-          {showChecks && invalidQty && <Notice tone="error">Escribe una cantidad mayor que cero en cada línea.</Notice>}
+          <RecipeAddRow label="Agregar flor o insumo" disabled={!canAddLine} onPress={() => setPickingMaterial('new')} />
         </Card>
-        <Card>
-          <Heading>Tu precio final</Heading>
-          <Field label="Lo que vas a cobrar" prefix="$" keyboardType="decimal-pad" enterKeyHint="done" value={amount}
-            error={showChecks && invalidPrice ? 'Escribe el precio antes de continuar.' : null}
-            onChangeText={(text) => {
-              setEnteredAmount(text);
-              const finalPriceCents = parseMoney(text);
-              if (finalPriceCents !== draftRef.current.finalPriceCents || draftRef.current.manualPriceReferenceCents === null) {
-                update(editDraft(draftRef.current, { finalPriceCents }));
-              }
-            }} />
-          {suggestedPrice !== null && mainReference && (
-            <Row>
-              <Body>El precio {referenceName(mainReference)} cambió a {formatMoney(suggestedPrice)}.</Body>
-              <Button compact variant="secondary" label={`Usar ${formatMoney(suggestedPrice)}`} onPress={() => {
-                setEnteredAmount(null);
-                update(useSuggestedPrice(draftRef.current));
-              }} />
-            </Row>
-          )}
-          {finalCheck?.effectiveFactorShown != null && !finalCheck.effectiveFactorShown.startsWith('-') && <Body>Tu costo ×{finalCheck.effectiveFactorShown}{priceDetail(draft)}</Body>}
-          {belowCost && <Notice tone="warn">Con este precio no cubres lo que te cuesta ({formatMoney(draft.costCents)}).</Notice>}
-          <Chips label={requiresReason ? 'Motivo del precio' : 'Motivo del precio (opcional)'} options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
-          {reason === 'Otro' && <Field label="Escribe el motivo" value={otherReason} onChangeText={(text) => {
-            setOtherReason(text);
-            update(editDraft(draftRef.current, { finalReason: text.trim() || null }));
-          }} />}
-          {invalidReason && <Notice tone={showChecks ? 'error' : 'warn'}>{belowCost
-            ? 'Elige o escribe un motivo para enviarlo.'
-            : 'Este precio está por debajo de lo habitual. Elige o escribe un motivo para enviarlo.'}</Notice>}
-        </Card>
+        {showChecks && invalidQty && <Notice tone="error">Escribe una cantidad mayor que cero en cada línea.</Notice>}
+        <Heading>Para tu cliente</Heading>
+        <Field label="Nombre del ramo en la tarjeta" value={title} error={invalidTitle ? `Escribe un nombre corto (hasta ${SHORT_TEXT_MAX} caracteres).` : null}
+          onChangeText={(text) => {
+            setEnteredTitle(text);
+            const next = quoteTitleForClient(text);
+            if (next !== null && next !== draftRef.current.title) update(editDraft(draftRef.current, { title: next }));
+          }} />
         <ListItem title={client?.name ?? '¿Para quién es?'} detail={client ? 'Cambiar cliente' : 'Elige o agrega un cliente'} onPress={() => setPickingClient(true)} />
         {copyName === null ? <Button variant="quiet" label="Guardar como ramo nuevo" onPress={() => { setCopyDone(false); setCopyName(draft.title); }} /> : (
           <Card>
@@ -391,6 +384,57 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   );
 }
 
+/** What one unit of the line costs, in the words of «Ramo»: «$8.00 c/u» or «$120.00 el paquete». */
+function lineDetail(line: Extract<QuoteDraft['lines'][number], { type: 'material' }>): string {
+  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} c/u`;
+  return line.seasonApplied ? `${price} · temporada` : price;
+}
+
+/** True while the final price is still the main reference, so there is nothing to explain. */
+function atMainPrice(draft: QuoteDraft): boolean {
+  const main = draft.references[0];
+  return !main || draft.finalPriceCents === null || draft.finalPriceCents === main.priceCents;
+}
+
+/**
+ * The final price as the client will see it on the card: one cream-gold panel with the amount in the serif, written
+ * in place, and the references beside it. It replaces the separate reference box and the form field (D-046).
+ */
+function FinalPrice({ draft, amount, invalid, times, onChangeAmount, suggestion }: {
+  draft: QuoteDraft; amount: string; invalid: boolean; times: string | null; onChangeAmount: (text: string) => void;
+  suggestion: { text: string; label: string; onUse: () => void } | null;
+}) {
+  const detail = `${times != null && !times.startsWith('-') ? `Tu costo ×${times}` : ''}${priceDetail(draft)}`.replace(/^ · /, '');
+  return (
+    <View style={styles.price}>
+      <View style={styles.priceTop}>
+        <View style={styles.priceMain}>
+          <Text style={type.eyebrow}>Tu precio final</Text>
+          <View style={[styles.priceEntry, invalid && styles.priceEntryInvalid]}>
+            <Text style={styles.priceSign}>$</Text>
+            <TextInput value={amount} onChangeText={onChangeAmount} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
+              accessibilityLabel="Tu precio final, lo que vas a cobrar" placeholder="0.00" placeholderTextColor={color.muted} style={styles.priceInput} />
+          </View>
+        </View>
+        <View style={styles.priceRefs}>
+          {draft.references.map((reference) => (
+            <Text key={reference.factorId} style={styles.priceRef}>{referenceName(reference)}: {formatMoney(reference.priceCents)}</Text>
+          ))}
+          <Text style={styles.priceRef}>Te cuesta {formatMoney(draft.costCents)}</Text>
+        </View>
+      </View>
+      {detail !== '' && <Text style={styles.priceDetail}>{detail}</Text>}
+      {invalid && <Text style={styles.priceError}>Escribe el precio antes de continuar.</Text>}
+      {suggestion && (
+        <View style={styles.priceSuggestion}>
+          <Text style={[styles.priceDetail, styles.flex]}>{suggestion.text}</Text>
+          <Button compact variant="secondary" label={suggestion.label} onPress={suggestion.onUse} />
+        </View>
+      )}
+    </View>
+  );
+}
+
 function priceDetail(draft: QuoteDraft): string {
   if (draft.finalPriceCents === null) return '';
   const position = pricePosition(draft.finalPriceCents, draft.references);
@@ -400,8 +444,9 @@ function priceDetail(draft: QuoteDraft): string {
   return ` · ${{ equal: 'Igual al precio', above: 'Por encima del precio', below: 'Por debajo del precio' }[position.kind]} ${name(position.label)}`;
 }
 
-function MaterialsPicker({ enabled, materials, alternatives, onPick, onBack }: {
-  enabled: boolean; materials: MaterialRecord[]; alternatives: string[]; onPick: (item: MaterialRecord) => void; onBack: () => void;
+function MaterialsPicker({ enabled, materials, alternatives, replacing, onPick, onRemove, onBack }: {
+  enabled: boolean; materials: MaterialRecord[]; alternatives: string[]; replacing: string | null; onPick: (item: MaterialRecord) => void;
+  onRemove?: () => void; onBack: () => void;
 }) {
   const [query, setQuery] = useState('');
   useBack(onBack, enabled);
@@ -414,9 +459,11 @@ function MaterialsPicker({ enabled, materials, alternatives, onPick, onBack }: {
     <View style={styles.page}>
       <BackBar label="Cotización" onPress={onBack} />
       <Screen>
-        <Title>Elige una flor o un insumo</Title>
+        <Title>{replacing ? `Cambiar ${replacing}` : 'Elige una flor o un insumo'}</Title>
+        {onRemove && replacing && <Button variant="secondary" label={`Quitar ${replacing} de esta cotización`} onPress={onRemove} />}
         <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por nombre" />
         {preferred.length > 0 && <><Heading>Alternativas del ramo</Heading>{preferred.map(row)}</>}
+        {preferred.length > 0 && rest.length > 0 && <Heading>Todas tus flores e insumos</Heading>}
         {rest.map(row)}
         {options.length === 0 && <Body muted>No encontré flores o insumos disponibles.</Body>}
       </Screen>
@@ -428,5 +475,18 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.cream },
   title: { gap: space.sm },
   footer: { padding: space.lg, backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line },
-  line: { paddingBottom: space.sm, gap: space.xs, borderBottomWidth: 1, borderColor: color.line },
+  flex: { flex: 1 },
+  undo: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  price: { backgroundColor: color.softGold, borderRadius: radius.xl, padding: space.lg, gap: space.sm },
+  priceTop: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.md },
+  priceMain: { flex: 1, gap: 2 },
+  priceEntry: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderBottomWidth: 1.5, borderBottomColor: 'rgba(117, 91, 0, 0.28)' },
+  priceEntryInvalid: { borderBottomColor: color.danger },
+  priceSign: { fontFamily: fontAssets.serif, fontSize: 30, color: color.ink, marginRight: 2 },
+  priceInput: { ...textInputTarget, minWidth: 120, maxWidth: 190, fontFamily: fontAssets.serif, fontSize: 34, color: color.ink, paddingVertical: 2, paddingHorizontal: 0 },
+  priceRefs: { alignItems: 'flex-end', gap: 2, paddingBottom: 6 },
+  priceRef: { fontFamily: fontAssets.sans, fontSize: 12.5, lineHeight: 17, color: color.text },
+  priceDetail: { fontFamily: fontAssets.sans, fontSize: 13, lineHeight: 19, color: color.goldInk },
+  priceError: { fontFamily: fontAssets.sansSemibold, fontSize: 13, color: color.danger },
+  priceSuggestion: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: 'rgba(117, 91, 0, 0.18)' },
 });

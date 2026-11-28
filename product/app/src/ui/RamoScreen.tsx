@@ -11,7 +11,7 @@ import { modelCost, modelInputOf, removeModel, saveModel, setActive, type Materi
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { BackBar, Body, Button, Card, Chips, Empty, Eyebrow, Field, ListItem, Notice, Photo, Row, Screen, SearchBox, Stepper, Tag, Title, Toggle, useBack } from './kit';
+import { BackBar, Body, Button, Card, Chips, Empty, Eyebrow, Field, ListItem, Notice, Photo, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tag, Title, Toggle, useBack, styles as kit } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
 import { color, fontAssets, radius, space, type } from './theme';
 import { rememberImage, useImage } from './useImage';
@@ -188,25 +188,18 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
             <Body muted>Agrega las flores, el follaje, el papel y lo demás que lleva. Las cantidades se ajustan con − y +.</Body>
           </Card>
         ) : (
-          <Card style={styles.recipeCard}>
+          <Card style={kit.recipeCard}>
             {lines.map((line, index) => {
               const material = byId.get(line.materialId);
               const qty = Number(line.qty);
               const unit = line.measure === 'paquete' ? unitWord('paquete', qty) : unitWord(material?.recipeUnit ?? 'pieza', qty);
+              const name = material ? material.name : 'Ya no está en tu catálogo';
               return (
-                <View key={line.key} style={[styles.line, index > 0 && styles.lineBorder]}>
-                  <View style={styles.lineTop}>
-                    <View style={styles.flexText}>
-                      <Text style={type.strong}>{material ? material.name : 'Ya no está en tu catálogo'}</Text>
-                      <Text style={type.small}>{material ? priceLine(material) : 'Cámbialo por otro'}</Text>
-                    </View>
-                    <Stepper value={line.qty} onChange={(value) => updateLine(line.key, { qty: value })} step={line.measure === 'paquete' ? 0.5 : 1} unit={unit} name={material?.name ?? 'esta línea'} invalid={parseQuantity(line.qty) === null} />
-                  </View>
-                  <Row style={styles.lineLinks}>
-                    <Button compact variant="quiet" label={line.open ? 'Cerrar opciones' : 'Opciones'} onPress={() => updateLine(line.key, { open: !line.open })} accessibilityLabel={`Opciones de ${material?.name ?? 'la línea'}`} />
-                    {line.alternatives.length > 0 && <Text style={type.small}>Se puede cambiar por {line.alternatives.map((id) => byId.get(id)?.name ?? 'otro').join(', ')}</Text>}
-                  </Row>
-                  {line.open && (
+                <RecipeRow key={line.key} first={index === 0} name={name} detail={material ? priceLine(material) : 'Cámbialo por otro'}
+                  note={line.alternatives.length > 0 ? `Se puede cambiar por ${line.alternatives.map((id) => byId.get(id)?.name ?? 'otro').join(', ')}` : null}
+                  action={{ label: line.open ? 'Cerrar opciones' : 'Opciones', accessibilityLabel: `${line.open ? 'Cerrar las opciones' : 'Opciones'} de ${material?.name ?? 'la línea'}`, onPress: () => updateLine(line.key, { open: !line.open }) }}
+                  stepper={<Stepper value={line.qty} onChange={(value) => updateLine(line.key, { qty: value })} step={line.measure === 'paquete' ? 0.5 : 1} unit={unit} name={material?.name ?? 'esta línea'} invalid={parseQuantity(line.qty) === null} />}
+                  below={line.open && (
                     <View style={styles.options}>
                       {material && material.unitsPerPackage > 1 && (
                         <Chips label="Se cuenta en (la cantidad vuelve a empezar)" options={['unidad', 'paquete'] as const} value={line.measure} onChange={(measure) => updateLine(line.key, { measure, qty: measure === 'paquete' ? '0.5' : '1' })} names={{ unidad: unitWord(material.recipeUnit, 2), paquete: 'paquetes' }} />
@@ -219,13 +212,13 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
                         <Button compact variant="danger" label="Quitar" onPress={() => setLines((current) => current.filter((entry) => entry.key !== line.key))} accessibilityLabel={`Quitar ${material?.name ?? 'esta línea'} del ramo`} />
                       </Row>
                     </View>
-                  )}
-                </View>
+                  )} />
               );
             })}
+            {lines.length < LIST_MAX_ITEMS && <RecipeAddRow label="Agregar flor o insumo" onPress={() => setPicking({ mode: 'line' })} />}
           </Card>
         )}
-        {lines.length < LIST_MAX_ITEMS && <Button variant="secondary" icon="plus" label="Agregar flor o insumo" onPress={() => setPicking({ mode: 'line' })} />}
+        {lines.length === 0 && <Button variant="secondary" icon="plus" label="Agregar flor o insumo" onPress={() => setPicking({ mode: 'line' })} />}
 
         <View style={styles.gapSm}>
           <Eyebrow>Tamaños</Eyebrow>
@@ -333,19 +326,13 @@ function InsumoPicker({ materials, title, onPick, onCancel }: { materials: Mater
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  flexText: { flex: 1, gap: 2, minWidth: 110 },
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
   leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.sm },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
   photoActions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
   photoButton: { flex: 1 },
-  recipeCard: { padding: 0, gap: 0 },
-  line: { paddingHorizontal: space.lg, paddingVertical: space.md, gap: 4 },
-  lineBorder: { borderTopWidth: 1, borderTopColor: color.line },
-  lineTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
-  lineLinks: { marginLeft: -space.lg },
-  options: { gap: space.md, paddingTop: space.sm },
+  options: { gap: space.md, paddingTop: space.sm, paddingRight: space.md },
   priceBox: { backgroundColor: color.softGold, borderRadius: radius.lg, padding: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: space.md },
   priceOthers: { alignItems: 'flex-end', gap: 2 },
   priceOther: { fontFamily: fontAssets.sans, fontSize: 13, color: color.text },

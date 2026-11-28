@@ -9,7 +9,7 @@ import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
 import { ImportScreen } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { Body, Empty, Fab, ListItem, Notice, Photo, Screen, SearchBox, Segmented, Tag, Tap, Title, Toggle } from './kit';
+import { Body, BouquetGrid, Empty, Fab, ListItem, Notice, Photo, Screen, SearchBox, Segmented, Tag, Tap, Title, Toggle, useGridWidth } from './kit';
 import { KIND_GROUPS, basePriceOf, describeInsumo, recipeSummary } from './labels';
 import { RamoScreen } from './RamoScreen';
 import { color, radius, shadow, space, type } from './theme';
@@ -66,11 +66,11 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
               <Body muted center>Ningún ramo coincide con «{query}».</Body>
             </Empty>
           ) : (
-            <View style={styles.grid}>
+            <BouquetGrid>
               {ramos.map((model) => (
                 <RamoCard key={model.id} api={api} model={model} price={basePriceOf(model, materials, catalog.factors)} detail={recipeSummary(model, materials)} onPress={() => { setNotice(''); setOpen({ kind: 'ramo', model }); }} />
               ))}
-            </View>
+            </BouquetGrid>
           )
         )}
 
@@ -107,9 +107,11 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
 
 export function RamoCard({ api, model, price, detail, onPress }: { api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void }) {
   const uri = useImage(api, model.photoKey);
+  // A bouquet stands taller than it is wide: the photo keeps a 5:4 portrait at any column width.
+  const width = useGridWidth();
   return (
     <Tap onPress={onPress} accessibilityLabel={`${model.name}${price !== null ? `, ${formatMoney(price)}` : ''}`} style={styles.card}>
-      <Photo uri={uri} fallback={bouquetFor(model.id)} height={128} style={styles.cardPhoto} />
+      <Photo uri={uri} fallback={bouquetFor(model.id)} height={width > 0 ? Math.round(width * 1.1) : 150} style={styles.cardPhoto} />
       <View style={styles.cardText}>
         <Text style={styles.cardName} numberOfLines={2}>{model.name}</Text>
         {detail !== '' && <Text style={type.small} numberOfLines={1}>{detail}</Text>}
@@ -122,8 +124,7 @@ export function RamoCard({ api, model, price, detail, onPress }: { api: SessionA
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  card: { width: 158, flexGrow: 1, maxWidth: 240, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, overflow: 'hidden', ...shadow },
+  card: { backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, overflow: 'hidden', ...shadow },
   cardPhoto: { borderRadius: 0 },
   cardText: { padding: space.md, gap: 3 },
   cardName: { ...type.heading, fontSize: 16.5, lineHeight: 21 },

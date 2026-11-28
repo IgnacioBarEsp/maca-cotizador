@@ -1,6 +1,6 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
@@ -514,25 +514,99 @@ export function Stepper({ value, onChange, step, unit, name, invalid }: { value:
       selectionTick();
     }
   };
+  // Light circles inside full 48 px targets and the unit under the number, as in direction B (screen 3). The whole
+  // control stays 144 px wide so the name of the flower keeps the rest of the row.
   return (
     <View style={styles.stepper}>
-      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepButton} disabled={!(numeric > step)}>
-        <Icon name="minus" size={18} weight={2.2} />
+      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={!(numeric > step)}>
+        <View style={styles.stepButton}><Icon name="minus" size={15} weight={2.2} /></View>
       </Tap>
-      <TextInput
-        accessibilityLabel={`Cantidad de ${name} en ${unit}`}
-        value={value === '0.5' ? '½' : value}
-        onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
-        keyboardType="decimal-pad"
-        inputMode="decimal"
-        enterKeyHint="done"
-        selectTextOnFocus
-        style={[styles.stepValue, invalid && styles.stepInvalid]}
-      />
-      <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={[styles.stepButton, styles.stepPlus]}>
-        <Icon name="plus" size={18} weight={2.2} />
+      <View style={styles.stepMiddle}>
+        <TextInput
+          accessibilityLabel={`Cantidad de ${name} en ${unit}`}
+          value={value === '0.5' ? '½' : value}
+          onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
+          keyboardType="decimal-pad"
+          inputMode="decimal"
+          enterKeyHint="done"
+          selectTextOnFocus
+          style={[styles.stepValue, invalid && styles.stepInvalid]}
+        />
+        <View pointerEvents="none" style={styles.stepUnitWrap}><Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text></View>
+      </View>
+      <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit}>
+        <View style={[styles.stepButton, styles.stepPlus]}><Icon name="plus" size={15} weight={2.2} /></View>
       </Tap>
-      <Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text>
+    </View>
+  );
+}
+
+/**
+ * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
+ * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
+ */
+export function RecipeRow({ name, detail, note, action, stepper, below, first }: {
+  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean;
+  action?: { label: string; accessibilityLabel: string; onPress: () => void };
+}) {
+  const text = (
+    <View style={styles.recipeText}>
+      <Text style={styles.recipeName} numberOfLines={2}>{name}</Text>
+      {detail || action ? (
+        <Text style={styles.recipeDetail} numberOfLines={2}>
+          {detail}
+          {detail && action ? '  ·  ' : ''}
+          {action ? <Text style={styles.recipeAction}>{action.label}</Text> : null}
+        </Text>
+      ) : null}
+      {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+    </View>
+  );
+  return (
+    <View style={[styles.recipeLine, !first && styles.recipeLineBorder]}>
+      <View style={styles.recipeRow}>
+        <View style={styles.flex}>
+          {action ? <Tap instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} style={styles.recipeTap}>{text}</Tap> : text}
+        </View>
+        {stepper}
+      </View>
+      {below}
+    </View>
+  );
+}
+
+/** The last line of a recipe card: add a flower or a supply, in the same quiet voice as the lines above it. */
+export function RecipeAddRow({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Tap instant onPress={onPress} disabled={disabled} accessibilityLabel={label} style={styles.recipeAdd}>
+      <Icon name="plus" size={16} weight={2.2} tint={color.blue} />
+      <Text style={styles.recipeAddText}>{label}</Text>
+    </Tap>
+  );
+}
+
+const GridWidth = createContext(0);
+
+/** The width each card of a {@link BouquetGrid} gets, so its photo keeps the same proportion at any size. */
+export function useGridWidth(): number {
+  return useContext(GridWidth);
+}
+
+/**
+ * Bouquet cards in even columns: two on a phone, three or four on a wide screen. Widths are measured, never guessed,
+ * so a card can neither fall alone to the left nor stretch across the row.
+ */
+export function BouquetGrid({ children }: { children: ReactNode }) {
+  const [width, setWidth] = useState(0);
+  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const item = width > 0 ? Math.floor((width - space.md * (columns - 1)) / columns) : 0;
+  return (
+    <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {item > 0 && (
+        <GridWidth.Provider value={item}>
+          {Children.map(children, (child) => <View style={{ width: item }}>{child}</View>)}
+        </GridWidth.Provider>
+      )}
     </View>
   );
 }
@@ -646,12 +720,28 @@ export const styles = StyleSheet.create({
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
   tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
   tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepButton: { width: TARGET, height: TARGET, borderRadius: TARGET / 2, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  stepHit: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
   stepPlus: { backgroundColor: color.softBlue, borderColor: 'transparent' },
-  stepValue: { ...textInputTarget, width: TARGET, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 19, color: color.ink, paddingVertical: 4 },
+  stepMiddle: { width: 48, justifyContent: 'center' },
+  stepValue: { ...textInputTarget, width: 48, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 20, color: color.ink, paddingTop: 0, paddingBottom: 11 },
   stepInvalid: { color: color.danger },
-  stepUnit: { width: 64, fontFamily: fontAssets.sans, fontSize: 12.5, color: color.muted },
+  stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
+  stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
+  recipeCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
+  recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
+  recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  recipeTap: { minHeight: TARGET, justifyContent: 'center' },
+  recipeText: { gap: 2, paddingVertical: 2 },
+  recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },
+  recipeDetail: { fontFamily: fontAssets.sans, fontSize: 12.5, lineHeight: 17, color: color.muted },
+  recipeAction: { fontFamily: fontAssets.sansSemibold, color: color.blue },
+  recipeNote: { fontFamily: fontAssets.serifItalic, fontSize: 13, lineHeight: 18, color: color.muted },
+  recipeAdd: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, paddingHorizontal: space.lg, borderTopWidth: 1, borderTopColor: color.line },
+  recipeAddText: { fontFamily: fontAssets.sansSemibold, fontSize: 15, color: color.blue },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
