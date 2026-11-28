@@ -8,6 +8,7 @@ import {
 import Animated, { cubicBezier, Easing, FadeOut, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import { canAnimatePress, noticeEntrance } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, type } from './theme';
 
@@ -40,11 +41,16 @@ export function useReducedMotion(): boolean {
       media.addEventListener('change', update);
       return () => media.removeEventListener('change', update);
     }
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => alive && setReduced(value)).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    let readInitialPreference = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      readInitialPreference = false;
+      setReduced(value);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (readInitialPreference) setReduced(value);
+    }).catch(() => undefined);
     return () => {
-      alive = false;
+      readInitialPreference = false;
       subscription.remove();
     };
   }, []);
@@ -91,7 +97,7 @@ const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_
 export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide, instant }: TapProps) {
   const reduced = useReducedMotion();
   const keyboardPress = useRef(false);
-  const animatePress = !reduced && !wide && !instant && !disabled && accessibilityRole !== 'tab';
+  const animatePress = canAnimatePress({ reduced, wide, instant, disabled, tab: accessibilityRole === 'tab' });
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -219,16 +225,9 @@ const noticeFadeOut = FadeOut.duration(motion.noticeExit).easing(Easing.bezier(.
 // The entrance is a Reanimated 4 CSS animation, so the notice stays in the layout flow. On the web, layout animations
 // (`entering`/`exiting`) leave the view with `position: absolute`, and a second notice was drawn over the first one.
 // The exit keeps the layout animation only on the phone, where it does not take the view out of the flow.
-const noticeRiseIn = {
-  animationName: { from: { opacity: 0, transform: [{ translateY: motion.noticeRise }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } },
-  animationDuration: motion.noticeEnter,
-  animationTimingFunction: cubicBezier(...motion.enter),
-} as const;
-const noticeOpacityIn = {
-  animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
-  animationDuration: motion.noticeReducedEnter,
-  animationTimingFunction: cubicBezier(...motion.enter),
-} as const;
+const noticeEasing = cubicBezier(...motion.enter);
+const noticeRiseIn = { ...noticeEntrance(false), animationTimingFunction: noticeEasing };
+const noticeOpacityIn = { ...noticeEntrance(true), animationTimingFunction: noticeEasing };
 
 function NoticeMotion({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
