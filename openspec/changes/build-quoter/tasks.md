@@ -192,13 +192,14 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 8. Calidad y cierre
 
-- [ ] 8.1 Pedir una revisión adversarial independiente que incluya:
+- [x] 8.1 Pedir una revisión adversarial independiente que incluya:
   - la parte técnica: diccionario, servidor, sincronización de cotizaciones y fuga en lo compartido;
   - la mirada de florista y las heurísticas de Nielsen;
   - la revisión de movimiento.
 
   Corregir sus Blockers y Majors y re-verificar solo esas correcciones (D-043).
   - **Evidencia:** la tabla de hallazgos y correcciones en E-015.
+  - Cumplida (28 nov 2026): E-015, «Revisión adversarial independiente 8.1»: 0 Blockers, 3 Majors corregidos en `bd74d88`, Minors corregidos, aceptados o diferidos con su motivo, y 5 Questions registradas.
 - [ ] 8.2 Validar:
   - pruebas de shared, server y app, y tipos;
   - exportación web y OpenSpec estricto;

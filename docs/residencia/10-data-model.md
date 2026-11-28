@@ -151,6 +151,7 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 | `shareDescription` | Nota | No | No | Descripción pública del ramo al enviar. Se conserva para volver a compartir |
 | `shareDepositPercent` | Entero 0–100 | No | No | Anticipo vigente al enviar. Se conserva para volver a compartir |
 | `sharePhotoKey` | Llave de imagen | No | No | Foto del ramo del catálogo al enviar, para que al volver a compartir salga la misma. Nunca es una imagen de referencia del cliente (D-022) |
+| `manualPriceReferenceCents` | Entero (centavos) | No | No | Precio al 100 % que había cuando la florista escribió su precio final. Vacío mientras el precio final sigue a la referencia; si la referencia cambia después, la app ofrece «Usar $X». Se congela al enviar |
 | `sentAt`, `acceptedAt`, `closedAt` | Instantes | No | No | `closedAt` al rechazarse o cancelarse |
 | `validUntil` | Fecha local | No | No | Al enviar, fecha local de `sentAt` en Ciudad de México más `quoteValidDays`. La cotización es válida hasta el final de ese día |
 | `anonymizedAt` | Instante | No | No | Lo pone el proceso de retención |

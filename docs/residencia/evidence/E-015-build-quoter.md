@@ -38,6 +38,35 @@ En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al inte
 - EAS CLI 24.8.0, `build:inspect --platform android --profile preview --stage archive`. El verificador aceptó 111 archivos de `product/app` y `product/shared`. La configuración raíz omitía inicialmente el producto. Se corrigió en `53dbdf3`.
 - En Edge se verificó que el campo de precio conserva un único indicador de foco visible color tinta de 2 px. El recorrido adversarial de 16 escenarios pasó en la misma exportación, con 0 errores de consola.
 
+## Revisión adversarial independiente 8.1, 28 de noviembre de 2026
+
+Un revisor independiente leyó en solo lectura el diff completo del cotizador contra `main` desde tres frentes: técnico (diccionario, Worker, sincronización y fuga en lo compartido), mirada de florista con las 10 heurísticas de Nielsen, y movimiento. Resultado: 0 Blockers, 3 Majors, 16 Minors y 5 Questions. Los tres Major y los Minor de riesgo se corrigieron en `bd74d88` (escritos por Codex y revisados); app 163, shared 74 y server 100 pruebas pasan.
+
+| # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|
+| 1 | Major | «Ya aceptó», «No le interesó» y «Cancelar cotización» cerraban la cotización con un toque, sin confirmar ni regreso | Corregido: confirmación en palabras de florista y «Hacer otra versión» disponible después de cerrar (`quote/actions.test.ts`) |
+| 2 | Major | El precio final se quedaba viejo al cambiar cantidades, tamaño o temporada | Corregido: sigue al precio al 100 % mientras la florista no escribe el suyo; si lo escribió, se respeta y se ofrece «Usar $X» (`manualPriceReferenceCents`, probado) |
+| 3 | Major | Los avisos de cambios rechazados o encimados no nombraban la cotización ni la ficha («Dato «»: Revisa costCents.») | Corregido: nombran la cotización, la ficha o el ramo y dicen qué hacer (`ui/deviceNotices.test.ts`) |
+| 4 | Minor | Motivo, ramo, tamaño y presupuesto se podían cambiar después de enviar | Corregido: congelados en shared y Worker, con prueba |
+| 5 | Minor | `sharePhotoKey` se aceptaba en un borrador forjado | Corregido: el Worker solo lo fija al enviar y rechaza una llave que coincida con una imagen de referencia |
+| 6 | Minor | El tope de 16 KB llegaba antes de las 60 líneas y el aviso no lo decía | Corregido: aviso del límite de 16 KB |
+| 7 | Minor | Montos de líneas sin tope de entero seguro | Corregido: enteros seguros en shared y Worker |
+| 8 | Minor | La prueba de centinelas cubre la función que arma lo compartido, no la composición de la pantalla | Aceptado: la pantalla solo pasa esos cinco campos por firma; se revisa en la sesión |
+| 9 | Minor | «+52 1 …» no se reconocía como el mismo teléfono | Corregido: se normaliza y se detecta como repetido |
+| 10 | Minor | «Compartir por WhatsApp» manda texto sin la foto de la tarjeta | Aceptado: la imagen sale con «Compartir como imagen»; el texto es el camino rápido. Se revisa con las floristas |
+| 11 | Minor | Un precio bajo el costo daba el aviso de descuento y podía mostrar «×-0.50» | Corregido: aviso propio y sin factor negativo |
+| 12 | Minor | Una «Vencida» se podía reenviar con su fecha pasada | Corregido: ofrece otra versión en lugar de reenviar |
+| 13 | Minor | No se puede descartar un borrador | Diferido al registro de deuda |
+| 14 | Minor | «Quitar» una línea no tiene «Deshacer» | Diferido al registro de deuda |
+| 15 | Minor | Los cambios de «Mis precios» no llegan a los borradores abiertos | Aceptado: «Usar los precios de hoy» actualiza un borrador; se registra como deuda |
+| 16 | Minor | «Hacer otra versión» toma el precio al 100 % de hoy y borra el motivo | Diferido al registro de deuda |
+| 17 | Minor | El título que ve el cliente no se edita en la cotización | Diferido al registro de deuda |
+| 18 | Minor | En el teléfono, un aviso se desvanecía 150 ms sobre la pantalla siguiente | Corregido: la salida se omite al desmontar la pantalla |
+| 19 | Minor | Un aviso que sale a media entrada salta primero a opaco | Diferido: se revisa en el S21 con la escala de animación a 10× |
+| 20 a 24 | Question | Inicio de la respuesta al toque en el hilo de JS, filas con retraso 0 al desplazar, cliente congelado contra la fusión de #97, cotizaciones ocultas que no pasan el diccionario local, `sentAt` futuro | Registradas: las dos de movimiento se verifican en el S21; las técnicas pasan al registro de deuda y a #97 |
+
+Lo que el revisor intentó romper y se sostiene: el diccionario y el Worker rechazan números que no salen de las líneas, cambios a lo congelado, autoría forjada, borrados revividos, saltos de estado y campos que solo escribe el servidor. Lo compartido nunca lleva costo, referencias, factor, motivo, receta, notas, teléfono ni imágenes de referencia por los caminos normales. El movimiento cumple los números de la tarea 5.1.
+
 ## Dependencias nuevas y sus licencias
 
 El cotizador agregó cinco dependencias a la app, todas con versión exacta y licencia MIT, leída del `package.json` instalado de cada paquete el 28 de noviembre de 2026:
