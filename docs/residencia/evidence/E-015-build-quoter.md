@@ -38,6 +38,27 @@ En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al inte
 - EAS CLI 24.8.0, `build:inspect --platform android --profile preview --stage archive`. El verificador aceptó 111 archivos de `product/app` y `product/shared`. La configuración raíz omitía inicialmente el producto. Se corrigió en `53dbdf3`.
 - En Edge se verificó que el campo de precio conserva un único indicador de foco visible color tinta de 2 px. El recorrido adversarial de 16 escenarios pasó en la misma exportación, con 0 errores de consola.
 
+## Dependencias nuevas y sus licencias
+
+El cotizador agregó cinco dependencias a la app, todas con versión exacta y licencia MIT, leída del `package.json` instalado de cada paquete el 28 de noviembre de 2026:
+
+| Paquete | Versión | Licencia | Para qué |
+|---|---|---|---|
+| `expo-haptics` | 57.0.3 | MIT | Vibración de selección en − y + y de éxito al enviar |
+| `expo-sharing` | 57.0.27 | MIT | Hoja de compartir del sistema para la imagen de la cotización |
+| `react-native-view-shot` | 5.1.0 | MIT | Convertir la tarjeta «Lista para enviar» en imagen |
+| `react-native-reanimated` | 4.5.1 | MIT | Respuesta al toque y avisos animados |
+| `react-native-worklets` | 0.10.1 | MIT | Motor que usa Reanimated 4 |
+
+Ninguna tiene costo ni pide cuenta de terceros.
+
+## Seguridad de lo compartido y de los datos de clientes
+
+- **Lo que sale al cliente.** El texto y la imagen se arman con `buildSharedQuote`, que solo recibe el nombre del ramo, la descripción pública, el precio final, la vigencia y el anticipo. La prueba «comparte solo los campos públicos (CA-NOT-01)» pone valores centinela en el costo, las referencias, el factor, el motivo, la receta, la nota interna, el teléfono y la imagen de referencia del cliente, y comprueba que ninguno aparece. En Edge, el PNG de la tarjeta tampoco los mostró.
+- **La foto de la tarjeta** es la del ramo del catálogo y se congela al enviar (`sharePhotoKey`); nunca es una imagen que mandó el cliente (D-022).
+- **Los datos de clientes** viven cifrados en el dispositivo (D-033) y el Worker valida cada ficha con el diccionario: teléfono en E.164, autoría de la cuenta autenticada, y campos de fusión y anonimización que solo escribe el servidor.
+- **Nada personal real.** Todas las pruebas, capturas y cotizaciones de QA usan clientes y ramos ficticios; los datos reales de clientes esperan los plazos de retención que confirme MACA (D-019).
+
 ## Galaxy S21, 27 de noviembre de 2026
 
 Samsung Galaxy S21 (SM-G991U, Android 15) con el APK de vista previa compilado desde `adbe690` (arm64, 16 KB PASS), conectado a QA con la cuenta ficticia A; la web de QA con la cuenta ficticia B. Datos y foto del ramo ficticios: la foto es una imagen generada para la prueba, sin nada de MACA. Ignacio escribió las contraseñas y compartió desde su teléfono; lo demás se condujo por ADB.

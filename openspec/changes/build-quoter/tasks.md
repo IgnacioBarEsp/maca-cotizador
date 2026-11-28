@@ -93,7 +93,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 - [x] 4.3 Crear «¿Para quién es?» dentro de la cotización: buscar o crear un cliente con nombre, teléfono y canal, con aviso de teléfono repetido.
   - Agregar «Clientes» en «Más», con la ficha y sus cotizaciones.
   - **Evidencia:** prueba de búsqueda por teléfono en otro formato, prueba de «enviar sin cliente pide cliente» y capturas.
-- [ ] 4.4 Crear «Lista para enviar»:
+- [x] 4.4 Crear «Lista para enviar»:
   - la tarjeta como la verá el cliente, con la nota «No incluye tus costos ni tus precios de referencia.»;
   - «Compartir por WhatsApp» (hoja del sistema; en web, compartir del navegador o copiar);
   - «Compartir como imagen» (view-shot con expo-sharing; en web, solo si `canShare` acepta archivos);
@@ -104,6 +104,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
     - la prueba de que compartir marca `enviada` con vigencia;
     - capturas junto a la pantalla 4 de la dirección B;
     - la captura de la imagen generada en Edge y en el S21.
+    - Cumplida (28 nov 2026): `quote/share.test.ts` («comparte solo los campos públicos (CA-NOT-01)», con centinelas de costo, receta, nota y teléfono); `quote/repository.test.ts` («pide cliente antes de enviar, aplica la vigencia local…»); `img/E-015/comparacion-lista-para-enviar.png` junto a la pantalla 4; PNG de Edge en E-015; en el S21, `img/E-015/s21-lista-para-enviar.png` y el envío real como imagen a su propio chat, confirmado por Ignacio el 27 nov 2026.
 - [x] 4.5 Agregar la pestaña «Cotizaciones», con filtros por estado y búsqueda por cliente o ramo. En «Cotizar», los borradores y «Por responder» con su número, como en la pantalla 1 de la dirección B. Además:
   - «Vencida» derivada;
   - «La hiciste tú» o «La hizo tu socia», con la fecha;
