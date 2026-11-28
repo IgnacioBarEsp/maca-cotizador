@@ -245,6 +245,25 @@ describe('diccionario de cotizaciones y clientes', () => {
     expect(validateRecord('quote', quoteRecord(Array(60).fill(line)))).toBeNull();
   });
 
+  it('rechaza montos de línea y referencia que exceden los enteros seguros', () => {
+    const record = quoteRecord(hundredPesos);
+    const [material] = hundredPesos;
+    const unsafe = Number.MAX_SAFE_INTEGER + 1;
+    expect(validateRecord('quote', { ...record, lines: JSON.stringify([{ ...material, packagePriceCents: unsafe }]) }))
+      .toBe('bad_fields:lines:elemento');
+    expect(validateRecord('quote', { ...record, lines: JSON.stringify([{ type: 'ajuste', label: 'Ajuste', applyFactor: false, amountCents: unsafe }]) }))
+      .toBe('bad_fields:lines:elemento');
+    const references = JSON.parse(record.references as string);
+    references[0].priceCents = unsafe;
+    expect(validateRecord('quote', { ...record, references: JSON.stringify(references) })).toBe('bad_fields:references:elemento');
+  });
+
+  it('distingue exceder los 16 KB de superar el número de líneas', () => {
+    const material = { ...rosa, name: 'Flor ficticia de nombre largo', id: '4e04c845-ebcb-4008-9f89-9f553f24df51' };
+    const line = lineFromMaterial(material, 'unidad', '3', false, 'Una nota ficticia de la receta.');
+    expect(validateRecord('quote', quoteRecord(Array(60).fill(line)))).toBe('bad_fields:lines:tamaño');
+  });
+
   it('entry no cambia y anonymizedAt solo lo escribe el servidor', () => {
     expect(changedImmutableField('quote', quoteRecord(hundredPesos), { entry: 'cero' })).toBe('entry');
     expect(serverOnlyField('quote', { anonymizedAt: '2026-11-27T19:00:00Z' })).toBe('anonymizedAt');

@@ -4,6 +4,8 @@ import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } 
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { successHaptic } from '../platform/haptics';
 import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem } from '../platform/share';
+import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
+import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
@@ -36,6 +38,7 @@ const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [more, setMore] = useState(false);
+  const [closing, setClosing] = useState<ClosingStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
   const card = useRef<View>(null);
@@ -57,7 +60,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
   const draft = current.status === 'borrador';
   const waiting = current.status === 'enviada';
-  const now = new Date();
+  const confirming = confirmQuoteStatus(closing, current.status);
+  const now = useQuoteClock(waiting);
+  const expired = isExpired(current, now);
   const validDays = api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS;
   const depositPercent = (draft ? api.quoteData?.depositPercent : current.shareDepositPercent) ?? DEFAULT_DEPOSIT;
   const sharedDescription = draft ? description : current.shareDescription;
@@ -66,7 +71,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const shared = useMemo(() => finalPriceCents !== null && validUntil
     ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent })
     : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent]);
-  const shareable = Boolean(current.clientId && shared && (draft || waiting));
+  const shareable = Boolean(current.clientId && shared && canShareQuote(current, now));
   const prepared = photoSettled && image && image.content === shared && image.layout === cardLayout && image.photo === cardPhoto
     ? image.result
     : null;
@@ -125,12 +130,13 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       onUpdated(updated);
       if (status === 'enviada' || status === 'aceptada') successHaptic();
       setMore(false);
+      setClosing(null);
     }
     return updated;
   };
 
   const share = (format: 'text' | 'image' | 'manual') => perform(async () => {
-    if (!shareable || !shared) return;
+    if (!shareable || !shared || !canShareQuote(current, new Date())) return;
     if (format === 'image' && (!prepared || !('share' in prepared))) return;
     const updated = draft ? await changeStatus('enviada') : current;
     if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
@@ -157,7 +163,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     const version = await api.change((deps) => anotherVersion(deps, current));
     if (version) onVersion(version);
   });
-  const statusLabel = isExpired(current, now) ? 'Vencida' : STATUS[current.status];
+  const statusLabel = expired ? 'Vencida' : STATUS[current.status];
 
   return (
     <View style={styles.root}>
@@ -204,6 +210,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {shared && <Notice tone="ok">No incluye tus costos ni tus precios de referencia.</Notice>}
         {feedback && <Notice animated tone={feedback.tone}>{feedback.message}</Notice>}
         {api.message !== '' && <Notice animated tone="error">{api.message}</Notice>}
+        {expired && <Notice tone="warn">Ya venció. Haz otra versión para enviarla con una nueva vigencia.</Notice>}
         {shareable && (
           <View style={styles.actions}>
             <Button label="Compartir por WhatsApp" icon="whatsapp" onPress={() => share('text')} disabled={busy} />
@@ -212,14 +219,24 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
             {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
           </View>
         )}
-        {waiting && (
+        {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'secondary'} onPress={copyForEditing} disabled={busy} />}
+        {waiting && confirming === null && (
           <View style={styles.actions}>
-            <Button label="Ya aceptó" icon="check" onPress={() => perform(async () => { await changeStatus('aceptada'); })} disabled={busy} />
-            <Button label="No le interesó" variant="secondary" onPress={() => perform(async () => { await changeStatus('rechazada'); })} disabled={busy} />
-            <Button label="Hacer otra versión" variant="secondary" onPress={copyForEditing} disabled={busy} />
+            <Button label={closeQuoteActions.aceptada.label} icon="check" onPress={() => setClosing('aceptada')} disabled={busy} />
+            <Button label={closeQuoteActions.rechazada.label} variant="secondary" onPress={() => setClosing('rechazada')} disabled={busy} />
             <Button label="Más opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
-            {more && <Button label="Cancelar cotización" variant="danger" onPress={() => perform(async () => { await changeStatus('cancelada'); })} disabled={busy} />}
+            {more && <Button label={closeQuoteActions.cancelada.label} variant="danger" onPress={() => setClosing('cancelada')} disabled={busy} />}
           </View>
+        )}
+        {confirming && (
+          <Card>
+            <Body>{closeQuoteActions[confirming].question}</Body>
+            <Row>
+              <Button label={closeQuoteActions[confirming].confirm} variant={confirming === 'aceptada' ? 'primary' : 'danger'} disabled={busy}
+                onPress={() => perform(async () => { await changeStatus(confirming); })} />
+              <Button label="No, volver" variant="quiet" disabled={busy} onPress={() => setClosing(null)} />
+            </Row>
+          </Card>
         )}
       </Screen>
     </View>

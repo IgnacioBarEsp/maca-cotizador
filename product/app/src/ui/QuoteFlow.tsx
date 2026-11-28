@@ -5,7 +5,7 @@ import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers
 import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import {
-  createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices,
+  changedPriceSuggestion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -63,7 +63,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
 }) {
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
-  const [amount, setAmount] = useState(() => moneyInput(initial.finalPriceCents));
+  const [enteredAmount, setEnteredAmount] = useState<string | null>(null);
+  const amount = enteredAmount ?? moneyInput(draft.finalPriceCents);
   const [reason, setReason] = useState<Reason>(() => {
     const initialReason = initial.finalReason ?? '';
     return REASONS.find((option) => option === initialReason) ?? 'Otro';
@@ -133,6 +134,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
   const invalidPrice = parseMoney(amount) === null;
   const invalidReason = requiresReason && !draft.finalReason?.trim();
   const mainReference = draft.references[0];
+  const suggestedPrice = changedPriceSuggestion(draft);
+  const finalCheck = draft.finalPriceCents !== null
+    ? quoteNumbers(draft.lines, factorsOf(draft.references), draft.finalPriceCents).check : null;
+  const belowCost = draft.finalPriceCents !== null && draft.finalPriceCents < draft.costCents;
   const stale = draftStaleLines(draft, materials);
   const beforePreview = async () => {
     setShowChecks(true);
@@ -263,17 +268,31 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
           <Field label="Lo que vas a cobrar" prefix="$" keyboardType="decimal-pad" enterKeyHint="done" value={amount}
             error={showChecks && invalidPrice ? 'Escribe el precio antes de continuar.' : null}
             onChangeText={(text) => {
-              setAmount(text);
+              setEnteredAmount(text);
               const finalPriceCents = parseMoney(text);
-              if (finalPriceCents !== draftRef.current.finalPriceCents) update(editDraft(draftRef.current, { finalPriceCents }));
+              if (finalPriceCents !== draftRef.current.finalPriceCents || draftRef.current.manualPriceReferenceCents === null) {
+                update(editDraft(draftRef.current, { finalPriceCents }));
+              }
             }} />
-          {draft.effectiveFactor !== null && draft.finalPriceCents !== null && <Body>Tu costo ×{quoteNumbers(draft.lines, factorsOf(draft.references), draft.finalPriceCents).check?.effectiveFactorShown}{priceDetail(draft)}</Body>}
+          {suggestedPrice !== null && mainReference && (
+            <Row>
+              <Body>El precio {referenceName(mainReference)} cambió a {formatMoney(suggestedPrice)}.</Body>
+              <Button compact variant="secondary" label={`Usar ${formatMoney(suggestedPrice)}`} onPress={() => {
+                setEnteredAmount(null);
+                update(useSuggestedPrice(draftRef.current));
+              }} />
+            </Row>
+          )}
+          {finalCheck?.effectiveFactorShown != null && !finalCheck.effectiveFactorShown.startsWith('-') && <Body>Tu costo ×{finalCheck.effectiveFactorShown}{priceDetail(draft)}</Body>}
+          {belowCost && <Notice tone="warn">Con este precio no cubres lo que te cuesta ({formatMoney(draft.costCents)}).</Notice>}
           <Chips label={requiresReason ? 'Motivo del precio' : 'Motivo del precio (opcional)'} options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
           {reason === 'Otro' && <Field label="Escribe el motivo" value={otherReason} onChangeText={(text) => {
             setOtherReason(text);
             update(editDraft(draftRef.current, { finalReason: text.trim() || null }));
           }} />}
-          {invalidReason && <Notice tone={showChecks ? 'error' : 'warn'}>Este precio está por debajo de lo habitual. Elige o escribe un motivo para enviarlo.</Notice>}
+          {invalidReason && <Notice tone={showChecks ? 'error' : 'warn'}>{belowCost
+            ? 'Elige o escribe un motivo para enviarlo.'
+            : 'Este precio está por debajo de lo habitual. Elige o escribe un motivo para enviarlo.'}</Notice>}
         </Card>
         <ListItem title={client?.name ?? '¿Para quién es?'} detail={client ? 'Cambiar cliente' : 'Elige o agrega un cliente'} onPress={() => setPickingClient(true)} />
         {copyName === null ? <Button variant="quiet" label="Guardar como ramo nuevo" onPress={() => { setCopyDone(false); setCopyName(draft.title); }} /> : (

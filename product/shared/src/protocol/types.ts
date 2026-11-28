@@ -123,6 +123,7 @@ export function normalizePhone(value: string): string {
   const digits = trimmed.replace(/[^0-9]/g, '');
   if (!digits) return '';
   if (!trimmed.startsWith('+') && digits.length === 10) return `+52${digits}`;
+  if (/^521\d{10}$/.test(digits)) return `+52${digits.slice(3)}`;
   return `+${digits}`;
 }
 

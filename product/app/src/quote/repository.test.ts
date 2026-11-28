@@ -8,8 +8,8 @@ import { loadCatalog, materialInputOf, modelInputOf, saveFactors, saveMaterial, 
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
-  anotherVersion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote,
+  anotherVersion, changedPriceSuggestion, createQuoteAutosave, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
 
@@ -53,6 +53,51 @@ async function addClient(deps: CatalogDeps): Promise<string> {
 
 describe('cotizaciones y clientes de la app', () => {
   afterEach(() => vi.useRealTimers());
+
+  it('sigue el precio principal al ajustar cantidades, tamaño, temporada y líneas si se conserva la sugerencia', async () => {
+    const { draft, model, catalog } = await fixture();
+    const [line] = draft.lines;
+    if (line?.type !== 'material') throw new Error('Falta la flor ficticia');
+    const adjusted = editDraft(draft, { lines: [{ ...line, qty: '2' }] });
+    expect(adjusted.finalPriceCents).toBe(52000);
+    const resized = resizeDraft(adjusted, 'grande', model.variants);
+    expect(resized.finalPriceCents).toBe(104000);
+    const seasonal = toggleSeasonPrices(resized, catalog.materials.map((material) => ({ ...material, seasonPriceCents: 12000 })), true);
+    expect(seasonal.finalPriceCents).toBe(124800);
+    expect(editDraft(seasonal, { lines: [...seasonal.lines, line] }).finalPriceCents).toBe(150800);
+    expect(changedPriceSuggestion(seasonal)).toBeNull();
+  });
+
+  it('conserva un precio escrito incluso si igualaba la sugerencia al guardar y reabrir', async () => {
+    const { deps, draft, model } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { finalPriceCents: 26000 }));
+    const reopened = draftFromRecord((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)!);
+    const [line] = reopened.lines;
+    if (line?.type !== 'material') throw new Error('Falta la flor ficticia');
+    const adjusted = editDraft(reopened, { lines: [{ ...line, qty: '2' }] });
+    expect(adjusted.finalPriceCents).toBe(26000);
+    expect(changedPriceSuggestion(adjusted)).toBe(52000);
+    const resized = resizeDraft(adjusted, 'grande', model.variants);
+    expect(resized.finalPriceCents).toBe(26000);
+    expect(changedPriceSuggestion(resized)).toBe(104000);
+    const automatic = useSuggestedPrice(resized);
+    expect(automatic.finalPriceCents).toBe(104000);
+    expect(changedPriceSuggestion(automatic)).toBeNull();
+    expect(resizeDraft(automatic, null, model.variants).finalPriceCents).toBe(52000);
+  });
+
+  it('conserva y reconoce un teléfono mexicano anterior al normalizarlo, incluso si ya estaba guardado', async () => {
+    const deps = dependencies();
+    await deps.store.applyPullPage([{
+      entity: 'client', id: 'histórica', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
+      fields: { createdBy: deps.author, createdAt: deps.now(), name: 'Ficha ficticia', phone: '+5215550000001', channel: 'whatsapp' },
+    }], {});
+    expect(await saveClient(deps, null, { ...clientInput, phone: '+52 1 55 5000 0001' })).toMatchObject({
+      status: 'duplicate', client: { id: 'histórica', phone: '+525550000001' },
+    });
+    expect(await saveClient(deps, null, clientInput)).toMatchObject({ status: 'duplicate' });
+    expect(searchClients((await loadQuotes(deps.store)).clients, '+52 1 55 5000 0001')).toHaveLength(1);
+  });
 
   it('solo mirar no guarda. El primer cambio crea el borrador y la ráfaga de cambios se encadena', async () => {
     vi.useFakeTimers();

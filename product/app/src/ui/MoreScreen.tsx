@@ -20,7 +20,7 @@ export function MoreScreen({ api, header, initialOpen = null, onOpenQuote }: {
   const [notice, setNotice] = useState('');
   if (open === 'precios') return <SettingsScreen api={api} onDone={() => setOpen(null)} />;
   if (open === 'lista') return <ImportScreen api={api} onDone={(text) => { setNotice(text); setOpen(null); }} />;
-  if (open === 'cuenta') return <DeviceScreen api={api} onDone={() => setOpen(null)} />;
+  if (open === 'cuenta') return <DeviceScreen api={api} onDone={() => setOpen(null)} onOpenQuote={onOpenQuote} />;
   if (open === 'clientes') return <ClientsScreen api={api} onBack={() => setOpen(null)} onOpenQuote={onOpenQuote} />;
   const factors = api.catalog?.factors ?? [];
   const main = baseFactor(factors);

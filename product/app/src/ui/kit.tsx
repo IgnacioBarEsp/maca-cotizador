@@ -5,7 +5,7 @@ import {
   AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
-import Animated, { cubicBezier, Easing, FadeOut, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
+import Animated, { cubicBezier, Easing, FadeOut, LayoutAnimationConfig, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeEntrance } from './motion';
@@ -125,12 +125,14 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
 
 export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <View style={styles.flex}>
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
-      {footer}
-    </View>
+    <LayoutAnimationConfig skipExiting>
+      <View style={styles.flex} collapsable={false}>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+        {footer}
+      </View>
+    </LayoutAnimationConfig>
   );
 }
 

@@ -196,6 +196,8 @@ async function planOperation(
       }
       if (op.entity === 'quote') {
         if (op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
+        const snapshotProblem = quoteShareSnapshot(op.fields);
+        if (snapshotProblem) return invalid(op, snapshotProblem, null);
         const dateProblem = quoteDates(op.fields);
         if (dateProblem) return invalid(op, dateProblem, null);
       }
@@ -381,7 +383,9 @@ function validate(op: Operation, device: DeviceContext): string | null {
   const maxText = isDictionaryEntity(op.entity) ? JSON_FIELD_MAX_BYTES : 2000;
   for (const [key, value] of entries) {
     if (key.length > 64) return 'bad_fields';
-    if (typeof value === 'string' && value.length > maxText) return 'bad_fields';
+    if (typeof value === 'string' && value.length > maxText) {
+      return op.entity === 'quote' && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+    }
     if (typeof value === 'number' && !Number.isFinite(value)) return 'bad_fields';
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) return 'bad_fields';
   }
@@ -419,7 +423,20 @@ function validateQuoteUpdate(before: Fields, merged: Fields): string | null {
   }
   const closedChange = ['acceptedAt', 'closedAt'].find((field) => before[field] != null && before[field] !== merged[field]);
   if (closedChange) return `immutable_field:${closedChange}`;
-  return quoteDates(merged, previous);
+  return quoteShareSnapshot(merged, previous) ?? quoteDates(merged, previous);
+}
+
+function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {
+  const photoKey = fields.sharePhotoKey;
+  const snapshotField = ['sharePhotoKey', 'shareDescription', 'shareDepositPercent'].find((field) => fields[field] != null);
+  if (snapshotField && (!previous || previous === 'borrador') && fields.status !== 'enviada') {
+    return `bad_fields:${snapshotField}:estado`;
+  }
+  // The dictionary already checked that imageKeys is JSON with an array of keys.
+  if (typeof photoKey === 'string' && typeof fields.imageKeys === 'string' && JSON.parse(fields.imageKeys).includes(photoKey)) {
+    return 'bad_fields:sharePhotoKey:referencia';
+  }
+  return null;
 }
 
 function quoteDates(fields: Fields, previous?: QuoteStatus): string | null {

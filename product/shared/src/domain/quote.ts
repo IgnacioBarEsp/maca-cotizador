@@ -28,6 +28,7 @@ export const SHOP_TIME_ZONE = 'America/Mexico_City';
 export const FROZEN_AFTER_SEND = [
   'lines', 'costCents', 'references', 'finalPriceCents', 'effectiveFactor', 'useSeasonPrices', 'validUntil',
   'title', 'shareDescription', 'shareDepositPercent', 'sharePhotoKey',
+  'finalReason', 'modelId', 'variantId', 'budgetCents', 'manualPriceReferenceCents',
 ] as const;
 
 /** A material line as stored in the quote: the price it was quoted with, plus what the florist reads. */

@@ -3,7 +3,7 @@
 // setting, material and model since build-product-base-and-catalog; client and quote since build-quoter. Order and
 // payment keep the spike validation until their change.
 
-import { normalizePhone, type EntityName, type FieldValue, type Fields, type OperationKind } from '../protocol/types';
+import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
 
 export const SHORT_TEXT_MAX = 120;
@@ -68,9 +68,9 @@ const localDate: Check = (value) => (typeof value === 'string' && LOCAL_DATE.tes
 
 const id: Check = (value) => (typeof value === 'string' && ID.test(value) ? null : 'id');
 
-/** E.164 as `normalizePhone` writes it: + and 8 to 15 digits (10-data-model §4.4). */
+/** E.164 syntax. Keep historic Mexican mobile numbers readable while new input uses the current prefix. */
 const phone: Check = (value) =>
-  typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) && normalizePhone(value) === value ? null : 'telefono';
+  typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) ? null : 'telefono';
 
 const factorText: Check = (value) => (typeof value === 'string' && /^-?\d+\.\d{4}$/.test(value) ? null : 'decimal');
 
@@ -94,6 +94,7 @@ const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LI
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isShortText = (value: unknown, max = SHORT_TEXT_MAX): boolean => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const isId = (value: unknown): boolean => typeof value === 'string' && ID.test(value);
+const isSafeCents = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 const isFactor = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
@@ -119,24 +120,24 @@ const isVariant = (entry: unknown): boolean =>
 
 const isQuoteLine = (entry: unknown): boolean => {
   if (!isObject(entry) || typeof entry.applyFactor !== 'boolean') return false;
-  if (entry.type === 'ajuste') return isShortText(entry.label) && Number.isInteger(entry.amountCents) && (entry.amountCents as number) >= 0;
+  if (entry.type === 'ajuste') return isShortText(entry.label) && isSafeCents(entry.amountCents);
   return entry.type === 'material' && isId(entry.materialId) && isShortText(entry.name)
     && typeof entry.kind === 'string' && (MATERIAL_KINDS as readonly string[]).includes(entry.kind)
     && typeof entry.recipeUnit === 'string' && (RECIPE_UNITS as readonly string[]).includes(entry.recipeUnit)
     && typeof entry.measure === 'string' && (MEASURES as readonly string[]).includes(entry.measure)
     && typeof entry.qty === 'string' && decimalPattern(7).test(entry.qty) && isPositiveDecimal(entry.qty)
-    && Number.isInteger(entry.packagePriceCents) && (entry.packagePriceCents as number) >= 0
+    && isSafeCents(entry.packagePriceCents)
     && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1 && (entry.unitsPerPackage as number) <= 100_000
     && typeof entry.seasonApplied === 'boolean'
     && (entry.otherPriceCents === undefined || entry.otherPriceCents === null
-      || (Number.isSafeInteger(entry.otherPriceCents) && (entry.otherPriceCents as number) >= 0))
+      || isSafeCents(entry.otherPriceCents))
     && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX));
 };
 
 const isReference = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.factorId) && isShortText(entry.label) && typeof entry.multiplier === 'string'
   && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier)
-  && Number.isInteger(entry.priceCents) && (entry.priceCents as number) >= 0;
+  && isSafeCents(entry.priceCents);
 
 const uniqueFactorIds = (items: unknown[]): boolean => new Set(items.map((item) => (isObject(item) ? item.factorId : undefined))).size === items.length;
 
@@ -218,6 +219,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     references: req(jsonList(isReference, 1, 10, uniqueFactorIds)),
     budgetCents: opt(integer(0)),
     finalPriceCents: opt(integer(0)),
+    manualPriceReferenceCents: opt(integer(0)),
     effectiveFactor: opt(factorText),
     finalReason: opt(text(NOTE_MAX)),
     status: req(oneOf(QUOTE_STATUSES)),

@@ -23,6 +23,7 @@ interface QuoteValues {
   costCents: number;
   references: QuoteReference[];
   finalPriceCents: number | null;
+  manualPriceReferenceCents: number | null;
   effectiveFactor: string | null;
   finalReason: string | null;
   shareImage: boolean;
@@ -94,6 +95,7 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
     costCents: fields.costCents as number,
     references: JSON.parse(fields.references as string) as QuoteReference[],
     finalPriceCents: optionalNumber(fields.finalPriceCents),
+    manualPriceReferenceCents: optionalNumber(fields.manualPriceReferenceCents),
     effectiveFactor: optionalText(fields.effectiveFactor),
     finalReason: optionalText(fields.finalReason),
     shareImage: fields.shareImage === true,
@@ -115,7 +117,7 @@ function readClient(record: LocalRecord): ClientRecord | null {
   return {
     id: record.id,
     name: record.fields.name as string,
-    phone: optionalText(record.fields.phone),
+    phone: typeof record.fields.phone === 'string' ? normalizePhone(record.fields.phone) || null : null,
     channel: record.fields.channel as ClientChannel,
     notes: optionalText(record.fields.notes),
   };
@@ -166,6 +168,7 @@ function editableFields(quote: QuoteValues): Fields {
     costCents: quote.costCents,
     references: JSON.stringify(quote.references),
     finalPriceCents: quote.finalPriceCents,
+    manualPriceReferenceCents: quote.manualPriceReferenceCents,
     effectiveFactor: quote.effectiveFactor,
     finalReason: quote.finalReason?.trim() || null,
   };
@@ -182,6 +185,7 @@ function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 
     status: 'borrador',
     base: null,
     finalPriceCents,
+    manualPriceReferenceCents: null,
     finalReason: null,
     shareImage: false,
     ...storedNumbers(lines, orderedFactors, finalPriceCents),
@@ -204,14 +208,33 @@ export function openBouquetQuote(
 
 export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
   if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
-  return { ...quote, status: 'borrador', base: editableFields(quote) };
+  const reference = quote.references[0]?.priceCents ?? null;
+  const manualPriceReferenceCents = quote.manualPriceReferenceCents ?? (quote.finalPriceCents !== reference ? reference : null);
+  return { ...quote, manualPriceReferenceCents, status: 'borrador', base: editableFields(quote) };
 }
 
 type QuoteEdits = Pick<QuoteDraft, 'title' | 'variantId' | 'clientId' | 'lines' | 'useSeasonPrices' | 'finalPriceCents' | 'finalReason'>;
 
 export function editDraft(draft: QuoteDraft, changes: Partial<QuoteEdits>): QuoteDraft {
   const next = { ...draft, ...changes };
-  return { ...next, ...storedNumbers(next.lines, factorsOf(draft.references), next.finalPriceCents) };
+  const factors = factorsOf(draft.references);
+  const numbers = storedNumbers(next.lines, factors, next.finalPriceCents);
+  const reference = numbers.references[0]?.priceCents ?? null;
+  if ('finalPriceCents' in changes) next.manualPriceReferenceCents = reference;
+  if (next.manualPriceReferenceCents === null && next.finalPriceCents !== reference) {
+    return { ...next, finalPriceCents: reference, ...storedNumbers(next.lines, factors, reference) };
+  }
+  return { ...next, ...numbers };
+}
+
+export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
+  return editDraft({ ...draft, manualPriceReferenceCents: null }, {});
+}
+
+export function changedPriceSuggestion(draft: QuoteDraft): number | null {
+  const reference = draft.references[0]?.priceCents ?? null;
+  return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference
+    && draft.finalPriceCents !== reference ? reference : null;
 }
 
 /** Resizes the quantities shown in the editor, including lines added or changed since opening it. */
@@ -258,14 +281,15 @@ export function toggleSeasonPrices(draft: QuoteDraft, materials: Material[], use
 function quoteValidation(entity: 'client' | 'quote', fields: Fields): void {
   const problem = validateRecord(entity, fields);
   if (!problem) return;
-  const [, field] = problem.split(':');
+  const [, field, detail] = problem.split(':');
   const labels: Record<string, string> = {
     clientId: 'Primero elige para quién es la cotización.',
     phone: 'Revisa el número de teléfono.',
     channel: 'Elige cómo te contactó.',
     finalReason: 'Escribe el motivo de ese precio antes de continuar.',
     finalPriceCents: 'Revisa el precio final.',
-    lines: 'La receta debe tener de 1 a 60 líneas con cantidades mayores que cero.',
+    lines: detail === 'tamaño' ? 'La receta ocupa más de 16 KB. Quita algunas líneas o acorta las notas.'
+      : 'La receta debe tener de 1 a 60 líneas con cantidades y precios válidos.',
     title: 'Escribe un título corto para la cotización.',
   };
   throw new ValidationError(problem, field ? labels[field] : undefined);
@@ -278,6 +302,7 @@ function fieldsChanged(before: Fields, after: Fields): Fields {
 export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<QuoteRecord> {
   const values = editableFields(draft);
   if (draft.id === null) {
+    if (values.manualPriceReferenceCents === null) delete values.manualPriceReferenceCents;
     const fields = {
       createdBy: deps.author, createdAt: deps.now(), entry: draft.entry,
       modelId: draft.modelId, status: 'borrador', shareImage: false, ...values,
@@ -396,8 +421,7 @@ export async function transitionQuote(
     patch.validUntil = validUntilFor(new Date(now), validDays);
     patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
     patch.shareDepositPercent = depositPercent;
-    const photoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
-    if (photoKey) patch.sharePhotoKey = photoKey;
+    patch.sharePhotoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
   } else if (status === 'aceptada') {
     patch.acceptedAt = now;
   } else {
@@ -442,7 +466,8 @@ export function searchClients(clients: ClientRecord[], query: string): ClientRec
   const name = normalizeName(query);
   if (!name) return clients;
   const phone = /^[+\d().\s-]+$/.test(name) ? name.replace(/\D/g, '') : '';
-  return clients.filter((client) => normalizeName(client.name).includes(name) || (phone !== '' && client.phone?.includes(phone)));
+  const phoneDigits = /^521\d{10}$/.test(phone) ? normalizePhone(phone).slice(1) : phone;
+  return clients.filter((client) => normalizeName(client.name).includes(name) || (phoneDigits !== '' && client.phone?.includes(phoneDigits)));
 }
 
 type ClientSaveResult = { status: 'saved'; id: string } | { status: 'duplicate'; client: ClientRecord };
@@ -457,7 +482,8 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
     const patch = existing ? fieldsChanged(base ? clientFields(base) : existing.fields, fields) : fields;
     if (patch.phone) {
       const duplicate = (await deps.store.listRecords()).find((record) =>
-        !record.deleted && record.entity === 'client' && record.id !== id && record.fields.phone === patch.phone && !record.fields.mergedInto);
+        !record.deleted && record.entity === 'client' && record.id !== id && !record.fields.mergedInto
+        && typeof record.fields.phone === 'string' && normalizePhone(record.fields.phone) === patch.phone);
       const client = duplicate ? readClient(duplicate) : null;
       if (client) return { status: 'duplicate', client };
     }

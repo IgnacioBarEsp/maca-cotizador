@@ -57,6 +57,10 @@ describe('cotizaciones y clientes en el Worker', () => {
       ['validUntil', { validUntil: '2026-11-30' }],
       ['clientId', { clientId: 'otro-cliente-ficticio' }],
       ['title', { title: 'Otro ramo ficticio' }],
+      ['finalReason', { finalReason: 'Otro motivo ficticio' }],
+      ['modelId', { modelId: 'otro-ramo' }],
+      ['variantId', { variantId: 'otro-tamano' }],
+      ['budgetCents', { budgetCents: 1250 }],
       ['shareDescription', { shareDescription: 'Otra descripción ficticia' }],
       ['shareDepositPercent', { shareDepositPercent: 40 }],
       ['sharePhotoKey', { sharePhotoKey: 'c'.repeat(32) }],
@@ -78,6 +82,36 @@ describe('cotizaciones y clientes en el Worker', () => {
     expect(JSON.parse((await serverRecord('quote', draft.id))?.fields ?? '{}')).toEqual({
       ...draft.fields, ...sent, status: 'aceptada', acceptedAt: answeredAt,
     });
+  });
+
+  it('solo fija la foto pública al enviar y excluye las imágenes de referencia del cliente', async () => {
+    const client = await newClient();
+    const referenceKey = 'a'.repeat(32);
+    const catalogKey = 'b'.repeat(32);
+    const imageKeys = JSON.stringify([referenceKey]);
+    expect(await pushOne(client, 'quote', crypto.randomUUID(), 'create', quoteFields(client, 1000, { imageKeys, sharePhotoKey: referenceKey })))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sharePhotoKey:estado', record: null });
+    const draft = await quoteDraft(client, { clientId: 'cliente-ficticio', imageKeys });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { sharePhotoKey: catalogKey }, 1))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sharePhotoKey:estado', record: { revision: 1 } });
+    const sent = { status: 'enviada', sentAt, validUntil };
+    expect(await pushOne(client, 'quote', draft.id, 'update', { ...sent, sharePhotoKey: referenceKey }, 1))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sharePhotoKey:referencia', record: { revision: 1 } });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { ...sent, sharePhotoKey: catalogKey }, 1))
+      .toMatchObject({ status: 'applied', record: { revision: 2, fields: { sharePhotoKey: catalogKey } } });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { imageKeys: JSON.stringify([catalogKey]) }, 2))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sharePhotoKey:referencia', record: { revision: 2 } });
+  });
+
+  it('identifica una receta que excede los 16 KB aun antes de leer el registro', async () => {
+    const client = await newClient();
+    const fields = quoteFields(client);
+    const [line] = JSON.parse(fields.lines as string);
+    const lines = JSON.stringify(Array.from({ length: 60 }, () =>
+      ({ ...line, name: 'Flor sintética con nombre largo', note: 'Nota ficticia '.repeat(6), otherPriceCents: 150 })));
+    expect(lines.length).toBeGreaterThan(16 * 1024);
+    expect(await pushOne(client, 'quote', crypto.randomUUID(), 'create', { ...fields, lines }))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:lines:tamaño', record: null });
   });
 
   it('congela una venta de mostrador aceptada y un borrador cancelado', async () => {
