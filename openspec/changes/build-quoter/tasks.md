@@ -150,13 +150,14 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
     - el costo de USD 0 sin tarjeta;
     - el rollback probado a la versión anterior;
     - las pruebas negativas de vínculo contra el despliegue que siguen abiertas en D-041.
-- [ ] 6.2 Preparar un catálogo de demostración ficticio:
+- [x] 6.2 Preparar un catálogo de demostración ficticio:
   - 8 a 10 ramos con fotos generadas en ComfyUI;
   - flores e insumos con precios redondos;
   - cargado con «Cargar mi lista» y los botones de foto.
 
   Se versiona la lista ficticia; las fotos van como evidencia, sin nada de MACA.
   - **Evidencia:** el archivo ficticio, las capturas y la nota de origen de las fotos.
+  - Cumplida (28 nov 2026): `docs/residencia/evidence/catalogo-demo-cotizador.md` con las ocho fotos y su origen; carga en QA por las pantallas reales, ocho de ocho precios iguales a los esperados (E-015, fila «Catálogo ficticio (6.2)»); capturas en la carpeta privada.
 - [ ] 6.3 Construir el APK de vista previa (perfil `preview` de `eas.json`, versión exacta):
   - alineación de 16 KB con `check-16kb-alignment.mjs`;
   - suite de contrato en SQLCipher en el teléfono (pendiente de E-012);
