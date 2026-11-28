@@ -394,11 +394,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-11-28",
       "updatedAt": "2026-11-28",
-      "resolution": null
+      "resolution": {
+        "flow": "build-quoter-remediation",
+        "evidence": "product/app/src/quote/repository.ts (readQuotes cuenta en unreadable las cotizaciones con foto de precios que no pasan el diccionario local, sin contar las del spike) y product/app/src/ui/QuoteLists.tsx (aviso en «Cotizaciones»); prueba «cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike» en product/app/src/quote/repository.test.ts (28 nov 2026)."
+      }
     },
     {
       "id": "debt-5a3108f48d50",
@@ -426,11 +429,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-11-28",
       "updatedAt": "2026-11-28",
-      "resolution": null
+      "resolution": {
+        "flow": "build-quoter-remediation",
+        "evidence": "product/server/src/sync.ts (quoteDates con FUTURE_DATE_MARGIN_MS de 6 h) y product/server/test/quote.test.ts («rechaza fechas de envío o de respuesta en el futuro, con margen para un reloj un poco adelantado»): sentAt a 48 h y acceptedAt a 30 h se rechazan sin cambiar la revisión; sentAt a 1 h se acepta. Worker 101 de 101 (28 nov 2026)."
+      }
     }
   ],
   "schemaVersion": 1

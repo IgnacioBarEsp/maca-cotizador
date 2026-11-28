@@ -198,7 +198,7 @@ async function planOperation(
         if (op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
         const snapshotProblem = quoteShareSnapshot(op.fields);
         if (snapshotProblem) return invalid(op, snapshotProblem, null);
-        const dateProblem = quoteDates(op.fields);
+        const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
         if (dateProblem) return invalid(op, dateProblem, null);
       }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
@@ -229,7 +229,7 @@ async function planOperation(
       const mergedProblem = validateRecord(op.entity, merged);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       if (op.entity === 'quote') {
-        const problem = validateQuoteUpdate(before, merged);
+        const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
         if (problem) return invalid(op, problem, current);
       }
       return {
@@ -407,7 +407,7 @@ function validate(op: Operation, device: DeviceContext): string | null {
 }
 
 /** The merged fields have already passed the shared dictionary. Reuse the row read for revision checks. */
-function validateQuoteUpdate(before: Fields, merged: Fields): string | null {
+function validateQuoteUpdate(before: Fields, merged: Fields, now: number): string | null {
   const previous = QUOTE_STATUSES.find((status) => status === before.status);
   const next = merged.status as QuoteStatus;
   if (!previous || !transitionAllowed(previous, next, merged.entry as QuoteEntry)) return 'bad_state_transition';
@@ -423,7 +423,7 @@ function validateQuoteUpdate(before: Fields, merged: Fields): string | null {
   }
   const closedChange = ['acceptedAt', 'closedAt'].find((field) => before[field] != null && before[field] !== merged[field]);
   if (closedChange) return `immutable_field:${closedChange}`;
-  return quoteShareSnapshot(merged, previous) ?? quoteDates(merged, previous);
+  return quoteShareSnapshot(merged, previous) ?? quoteDates(merged, previous, now);
 }
 
 function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {
@@ -439,8 +439,18 @@ function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | nu
   return null;
 }
 
-function quoteDates(fields: Fields, previous?: QuoteStatus): string | null {
+/**
+ * A phone may answer hours late (it quoted without internet), but never from the future. The margin tolerates a clock
+ * that is a little off; beyond it, a sent date could stretch how long a quote stays valid (debt-5a3108f48d50).
+ */
+export const FUTURE_DATE_MARGIN_MS = 6 * 60 * 60 * 1000;
+
+function quoteDates(fields: Fields, previous: QuoteStatus | undefined, now: number): string | null {
   const { status, sentAt, validUntil, acceptedAt, closedAt } = fields;
+  for (const [field, value] of [['sentAt', sentAt], ['acceptedAt', acceptedAt], ['closedAt', closedAt]] as const) {
+    const instant = quoteInstant(value);
+    if (instant && instant.getTime() > now + FUTURE_DATE_MARGIN_MS) return `bad_fields:${field}:futuro`;
+  }
   if (status === 'borrador' && (sentAt != null || validUntil != null)) return 'bad_fields:sentAt:estado';
   if (status !== 'aceptada' && acceptedAt != null) return 'bad_fields:acceptedAt:estado';
   if (status !== 'rechazada' && status !== 'cancelada' && closedAt != null) return 'bad_fields:closedAt:estado';

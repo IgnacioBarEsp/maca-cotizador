@@ -8,7 +8,7 @@ import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { RamoCard } from './CatalogScreen';
-import { authorLabel } from './labels';
+import { authorLabel, unreadableText } from './labels';
 import { BackBar, Body, BouquetGrid, Chips, Empty, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
 import { basePriceOf, recipeSummary } from './labels';
 import { color, space } from './theme';
@@ -115,6 +115,7 @@ export function QuoteHistoryScreen({ api, header, onOpen }: {
       <Screen>
         <Title>Cotizaciones</Title>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por cliente o ramo" />
+        {(api.quoteData?.unreadable ?? 0) > 0 && <Notice tone="warn">{unreadableText(api.quoteData?.unreadable ?? 0)}</Notice>}
         <Chips label="Ver por estado" options={FILTERS} value={filter} onChange={setFilter} names={STATE_NAMES} />
         {quotes.length ? <QuoteList api={api} quotes={quotes} onOpen={onOpen} now={now} /> : (
           <Empty title={search || filter !== 'todas' ? 'No encontré cotizaciones' : 'Aquí verás tus cotizaciones'} art={null}>

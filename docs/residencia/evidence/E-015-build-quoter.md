@@ -97,6 +97,13 @@ Un revisor independiente leyó en solo lectura el diff completo del cotizador co
 
 Lo que el revisor intentó romper y se sostiene: el diccionario y el Worker rechazan números que no salen de las líneas, cambios a lo congelado, autoría forjada, borrados revividos, saltos de estado y campos que solo escribe el servidor. Lo compartido nunca lleva costo, referencias, factor, motivo, receta, notas, teléfono ni imágenes de referencia por los caminos normales. El movimiento cumple los números de la tarea 5.1.
 
+### Deuda que se saldó antes del merge
+
+El gate de deuda de CI pausó el plan del producto en 6 de 5 unidades. Se corrigieron con pruebas dos de las cuatro deudas menores de la revisión 8.1, y el plan quedó en 4 de 5:
+
+- **Fechas en el futuro.** El Worker rechaza un envío, una aceptación o un cierre con fecha más de 6 horas en el futuro, sin cambiar la revisión. El margen tolera un reloj un poco adelantado (`quote.test.ts`).
+- **Cotización que no se puede abrir.** Si llega una cotización que esta versión de la app no puede mostrar, «Cotizaciones» avisa cuántas son y pide actualizar la app. Los registros del spike no cuentan (`repository.test.ts`).
+
 ## Dependencias nuevas y sus licencias
 
 El cotizador agregó cinco dependencias a la app, todas con versión exacta y licencia MIT, leída del `package.json` instalado de cada paquete el 28 de noviembre de 2026:

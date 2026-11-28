@@ -68,6 +68,8 @@ export interface ClientRecord {
 
 export interface QuoteBook {
   quotes: QuoteRecord[];
+  /** Quotes made by the quoter that this version cannot read, for example after a newer version adds a field. */
+  unreadable: number;
   clients: ClientRecord[];
   validDays: number;
   depositPercent: number;
@@ -136,12 +138,16 @@ function settingValues(fields: Fields | undefined): Pick<QuoteBook, 'validDays' 
 export function readQuotes(records: LocalRecord[]): QuoteBook {
   const quotes: QuoteRecord[] = [];
   const clients: ClientRecord[] = [];
+  let unreadable = 0;
   let settings: Fields | undefined;
   for (const record of records) {
     if (record.deleted) continue;
     if (record.entity === 'quote') {
       const quote = readQuote(record);
       if (quote) quotes.push(quote);
+      // The pre-quoter spike records carry no price snapshot and are skipped on purpose; anything else is counted so
+      // the florist learns that a quote exists that she cannot see yet (debt-f75fe431ecf7).
+      else if ('references' in record.fields && 'lines' in record.fields) unreadable += 1;
     } else if (record.entity === 'client') {
       const client = readClient(record);
       if (client) clients.push(client);
@@ -151,7 +157,7 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
   }
   quotes.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
   clients.sort((a, b) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es') || a.id.localeCompare(b.id));
-  return { quotes, clients, ...settingValues(settings) };
+  return { quotes, unreadable, clients, ...settingValues(settings) };
 }
 
 export async function loadQuotes(store: RecordStore): Promise<QuoteBook> {

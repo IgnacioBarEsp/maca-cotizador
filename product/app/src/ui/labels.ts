@@ -84,3 +84,10 @@ export function recipeSummary(model: ModelRecord, materials: MaterialRecord[]): 
     return qty > 1 ? `${name} ×${line.qty}` : name;
   }).filter(Boolean).join(' · ');
 }
+
+/** What to tell the florist when a quote arrived that this version of the app cannot show. */
+export function unreadableText(count: number): string {
+  return count === 1
+    ? 'Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.'
+    : `Hay ${count} cotizaciones que esta versión de la app no puede mostrar. Actualiza la app para verlas.`;
+}

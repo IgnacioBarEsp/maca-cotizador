@@ -157,6 +157,21 @@ describe('cotizaciones y clientes en el Worker', () => {
       .toMatchObject({ status: 'applied', record: { revision: 3, fields: { status: 'rechazada', closedAt: answeredAt } } });
   });
 
+  it('rechaza fechas de envío o de respuesta en el futuro, con margen para un reloj un poco adelantado', async () => {
+    const device = await newClient();
+    const draft = await quoteDraft(device, { clientId: 'cliente-ficticio' });
+    const later = (hours: number) => new Date(Date.now() + hours * 3600_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const dayAfter = (iso: string, days: number) => new Date(Date.parse(iso) + days * 86_400_000).toISOString().slice(0, 10);
+    const farSent = later(48);
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'enviada', sentAt: farSent, validUntil: dayAfter(farSent, 3) }, 1))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:sentAt:futuro', record: { revision: 1 } });
+    const nearSent = later(1);
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'enviada', sentAt: nearSent, validUntil: dayAfter(nearSent, 3) }, 1))
+      .toMatchObject({ status: 'applied', record: { revision: 2 } });
+    expect(await pushOne(device, 'quote', draft.id, 'update', { status: 'aceptada', acceptedAt: later(30) }, 2))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:acceptedAt:futuro', record: { revision: 2 } });
+  });
+
   it('protege la revisión de otra instalación de la misma cuenta aunque conozca el último identificador', async () => {
     const first = await newClient();
     const second = await newClient(first.link.uid);

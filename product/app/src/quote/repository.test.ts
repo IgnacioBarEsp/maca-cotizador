@@ -9,9 +9,10 @@ import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
   anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
+  readQuotes, repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
+import { unreadableText } from '../ui/labels';
 
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
@@ -66,6 +67,21 @@ describe('cotizaciones y clientes de la app', () => {
     expect(seasonal.finalPriceCents).toBe(124800);
     expect(editDraft(seasonal, { lines: [...seasonal.lines, line] }).finalPriceCents).toBe(150800);
     expect(changedPriceSuggestion(seasonal)).toBeNull();
+  });
+
+  it('cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { finalPriceCents: 26000 }));
+    const records = await deps.store.listRecords();
+    const stored = records.find((record) => record.entity === 'quote' && record.id === saved.id)!;
+    const newer = { ...stored, id: 'cotizacion-de-una-version-nueva', fields: { ...stored.fields, status: 'en_pedido' } };
+    const spike = { ...stored, id: 'cotizacion-del-spike', fields: { name: 'Ramo del spike', totalCents: 1000 } };
+    const book = readQuotes([...records, newer, spike]);
+    expect(book.quotes.map(({ id }) => id)).toEqual([saved.id]);
+    expect(book.unreadable).toBe(1);
+    expect(readQuotes(records).unreadable).toBe(0);
+    expect(unreadableText(1)).toBe('Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.');
+    expect(unreadableText(3)).toContain('Hay 3 cotizaciones');
   });
 
   it('conserva un precio escrito incluso si igualaba la sugerencia al guardar y reabrir', async () => {

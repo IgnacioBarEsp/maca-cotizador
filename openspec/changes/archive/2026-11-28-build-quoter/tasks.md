@@ -220,7 +220,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
   Pasar el gate de archivo sin FAIL.
   - **Evidencia:** la salida de `npm run sdd:ready:archive -- --change build-quoter --run-local`.
-  - Cumplida (28 nov 2026): shared 74, server 100 y app 178 más 3 de node, con tipos en verde; exportación web y OpenSpec estricto; residency:state:check, sync estable, opsx 34 PASS y doctor PASS; 270 enlaces relativos sin rotos; deuda capturada con 4 menores y 1 resuelta; el gate de archivo sin FAIL.
+  - Cumplida (28 nov 2026): shared 74, server 100 y app 178 más 3 de node, con tipos en verde; exportación web y OpenSpec estricto; residency:state:check, sync estable, opsx 34 PASS y doctor PASS; 270 enlaces relativos sin rotos; deuda capturada con 4 menores y 1 resuelta; el gate de archivo sin FAIL. Después, el gate de deuda de CI pausó el plan en 6 de 5 unidades: se corrigieron con pruebas la fecha de envío en el futuro y la cotización que no se puede abrir (flujo `build-quoter-remediation`), y el plan quedó en 4 de 5.
 
 ## Cierre del repositorio
 
