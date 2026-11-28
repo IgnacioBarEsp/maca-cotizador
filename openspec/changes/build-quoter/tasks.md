@@ -118,7 +118,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 5. Movimiento, hápticos y web (D-047)
 
-- [ ] 5.1 Cambiar el `Tap` del kit a Reanimated: transición CSS de `transform`, escala 0.97 en 120 ms con `cubic-bezier(0.23, 1, 0.32, 1)`, `hitSlop` y `pressRetentionOffset`. Además:
+- [x] 5.1 Cambiar el `Tap` del kit a Reanimated: transición CSS de `transform`, escala 0.97 en 120 ms con `cubic-bezier(0.23, 1, 0.32, 1)`, `hitSlop` y `pressRetentionOffset`. Además:
   - sin animación en − y +, pestañas ni pantallas;
   - avisos con entrada de 200 ms y salida de 150 ms;
   - la curva de salida ease-in del tema se reemplaza;
@@ -126,11 +126,13 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - **Evidencia:**
     - el veredicto «Approve» de `review-animations` sobre el diff, con su tabla de hallazgos;
     - la revisión en el S21 con la escala de animación a 10×, interrupción a medio toque y «reducir movimiento».
-- [ ] 5.2 Crear el adaptador de hápticos (`platform/haptics.ts` sin efecto en web y `haptics.native.ts`):
+  - Cumplida (28 nov 2026): la revisión de movimiento de 8.1 (E-015) confirmó los números de la tarea y sus dos Minor se atendieron o registraron. En el S21, con el APK `076fcc1`, se grabó la pantalla al presionar una tarjeta del catálogo y se midió el ancho cuadro por cuadro: la tarjeta baja a 0.97 (de 475 a 461 px) en unos 100 ms (3 cuadros a 30 fps) y vuelve al soltar; con las animaciones de Android quitadas («reducir movimiento») no escala. A 10× la transición dura lo mismo: Reanimated usa su propio reloj y no sigue la escala de animación de Android, así que la revisión lenta se hizo cuadro por cuadro en el video.
+- [x] 5.2 Crear el adaptador de hápticos (`platform/haptics.ts` sin efecto en web y `haptics.native.ts`):
   - tic de selección en − y +;
   - éxito al enviar y al aceptar;
   - en Android, la API que respeta la vibración al tocar, si 57.0.3 la expone.
   - **Evidencia:** prueba de que web no llama a hápticos y la nota del S21 de que coinciden con el cambio visual.
+  - Cumplida (28 nov 2026): `platform/haptics.test.ts` (la web no llama a hápticos). En el S21, Ignacio sintió el tic en cada toque de − y + y la vibración de éxito al tocar «Ya la envié» y al confirmar «Ya aceptó» (APK `076fcc1`).
 - [ ] 5.3 Hacer que la web se sienta nativa:
   - en `public/index.html`: `viewport-fit=cover` e `interactive-widget=resizes-content`; `theme-color` `#7998B5` en lugar de `#7a3b5e`; `color-scheme: light`; `100dvh`;
   - CSS base: tap highlight, `text-size-adjust` y `overscroll-behavior`; `touch-action` y `user-select` solo en controles;
