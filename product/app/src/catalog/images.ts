@@ -92,7 +92,15 @@ export async function uploadQueued(store: RecordStore, transport: ImageTransport
       done.add(key);
       continue;
     }
-    const outcome = await transport.putImage(key, image.type, bytesOf(image.base64)).catch(() => 'retry' as const);
+    let bytes: Uint8Array;
+    try {
+      bytes = bytesOf(image.base64);
+    } catch {
+      rejected++;
+      done.add(key);
+      continue;
+    }
+    const outcome = await transport.putImage(key, image.type, bytes).catch(() => 'retry' as const);
     if (outcome === 'ok') uploaded++;
     if (outcome === 'rejected') rejected++;
     if (outcome !== 'retry') done.add(key);

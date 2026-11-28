@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 43,
+  "change": "load-real-catalog",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate load-real-catalog --strict: válido (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-016, D-048 en 03-decisions.md y el diseño del change existen; E-016 está enlazada desde el índice de evidencias y desde docs/residencia/README.md; residency:state:check PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 11 archivos Markdown del diff (91 enlaces relativos) y sobre los 259 Markdown versionados: 0 rotos. Se corrigieron dos enlaces que seguían apuntando a la ruta del cotizador antes de archivarlo (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto), que enlaza E-016 directamente (2 saltos). AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "E-016 da solo conteos y resultados, separa la carga ficticia de la real y registra el insumo que coincidió por nombre con su implicación para el piloto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "shared 86, server 101 y app 184 más 3 de node, con tipos en verde (28 nov 2026). Recorrido en la web de QA con un paquete ficticio y con el real.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "La pantalla de carga usa los campos y botones del kit (48 de área tocable y nombre accesible) y la prueba de vocabulario cubre sus textos; los problemas del plan se explican en palabras de florista.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "No hay comparación visual automática; la pantalla de carga usa las piezas del kit de la dirección B. Capturas en la carpeta privada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "La carga es una tarea de la web en computadora (D-048); se usó en la web de QA en escritorio y el resultado se revisó en el Galaxy S21.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "Sin migraciones de D1: el paquete se carga por las mismas operaciones del catálogo. El plan revisa cada ramo completo con el diccionario antes de cargar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Sin migraciones que revertir: el rollback es revertir el PR y borrar lo cargado en la cuenta de prueba, que no tiene datos personales.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Segunda carga del mismo archivo: 0 altas y 0 duplicados; foto dañada, foto de más de 400 KB, archivo de más de 40 MB y tamaños repetidos rechazados con prueba; en el S21 llegaron los 22 ramos y los 24 insumos del paquete.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "La cola de fotos reintenta sin perder las demás cuando una falla (images.test.ts); cargar dos veces el mismo archivo es idempotente por nombre.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/43",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+      "justification": "Revisor independiente en solo lectura: 0 Blockers, 3 Majors y 1 Minor, corregidos con pruebas; la Question se resolvió con la carga real (tarea 3.2).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/load-real-catalog/proposal.md",
+      "justification": "Change de producto: ui (pantalla de carga en la web), data-migration-sync (el catálogo completo entra por las operaciones del catálogo) y documentation (E-016 y D-048).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/load-real-catalog/residency-state-review.json",
+      "justification": "Seis guías revisadas el 28 de noviembre de 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-048 registra que el catálogo real se carga a la cuenta y nunca se versiona; el diseño del change registra la carga por nombre y el insumo repetido.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+      "justification": "El paquete real privado tiene 25 flores e insumos, 22 ramos y 22 fotos; la web cargó 24 y 22 (uno ya existía) y el S21 recibió los mismos.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+      "justification": "La pantalla de carga usa los componentes del kit con nombre accesible; el resto del recorrido ocurre en pantallas ya revisadas en el S21 (E-015).",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+      "justification": "El plan muestra «ya existen», altas y problemas antes de cargar; un archivo demasiado grande se rechaza sin leerlo; las fotos se suben cuando hay internet y la barra llega a «Todo guardado».",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-048: el catálogo de MACA no tiene datos personales y se carga a la cuenta. Ignacio cargó el paquete real él mismo en QA el 28 de noviembre de 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+      "justification": "El propio paquete es el respaldo del catálogo y su carga es idempotente; el ensayo de respaldo y restauración de D1 con el mismo esquema está en E-015.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+      "justification": "Los datos reales no se versionan (D-048): el repositorio solo tiene conteos; el paquete y las capturas viven en la carpeta privada; barrido de privacidad del diff sin hallazgos (tarea 4.1).",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR quita la pantalla de carga. Lo cargado en la cuenta de prueba se borra desde la app o recreando la base de prueba, que no tiene datos personales.",
+    "status": "verified",
+    "evidence": "Sin migraciones; la carga usa las operaciones normales del catálogo, que se pueden desactivar o borrar desde la app.",
+    "justification": "Rollback proporcional a un cambio sin esquema nuevo."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-016-load-real-catalog.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
