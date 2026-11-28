@@ -56,11 +56,11 @@ Un revisor independiente leyó en solo lectura el diff completo del cotizador co
 | 10 | Minor | «Compartir por WhatsApp» manda texto sin la foto de la tarjeta | Aceptado: la imagen sale con «Compartir como imagen»; el texto es el camino rápido. Se revisa con las floristas |
 | 11 | Minor | Un precio bajo el costo daba el aviso de descuento y podía mostrar «×-0.50» | Corregido: aviso propio y sin factor negativo |
 | 12 | Minor | Una «Vencida» se podía reenviar con su fecha pasada | Corregido: ofrece otra versión en lugar de reenviar |
-| 13 | Minor | No se puede descartar un borrador | Diferido al registro de deuda |
-| 14 | Minor | «Quitar» una línea no tiene «Deshacer» | Diferido al registro de deuda |
+| 13 | Minor | No se puede descartar un borrador | Corregido en `7650ab4`: «Descartar borrador», con confirmación |
+| 14 | Minor | «Quitar» una línea no tiene «Deshacer» | Corregido en `7650ab4`: aviso «Quitaste …» con «Deshacer» durante cinco segundos |
 | 15 | Minor | Los cambios de «Mis precios» no llegan a los borradores abiertos | Aceptado: «Usar los precios de hoy» actualiza un borrador; se registra como deuda |
-| 16 | Minor | «Hacer otra versión» toma el precio al 100 % de hoy y borra el motivo | Diferido al registro de deuda |
-| 17 | Minor | El título que ve el cliente no se edita en la cotización | Diferido al registro de deuda |
+| 16 | Minor | «Hacer otra versión» toma el precio al 100 % de hoy y borra el motivo | Corregido en `7650ab4`: parte del precio negociado y su motivo, con el aviso «Usar $X» si la referencia cambió |
+| 17 | Minor | El título que ve el cliente no se edita en la cotización | Corregido en `7650ab4`: «Nombre para tu cliente», congelado al enviar |
 | 18 | Minor | En el teléfono, un aviso se desvanecía 150 ms sobre la pantalla siguiente | Corregido: la salida se omite al desmontar la pantalla |
 | 19 | Minor | Un aviso que sale a media entrada salta primero a opaco | Diferido: se revisa en el S21 con la escala de animación a 10× |
 | 20 a 24 | Question | Inicio de la respuesta al toque en el hilo de JS, filas con retraso 0 al desplazar, cliente congelado contra la fusión de #97, cotizaciones ocultas que no pasan el diccionario local, `sentAt` futuro | Registradas: las dos de movimiento se verifican en el S21; las técnicas pasan al registro de deuda y a #97 |
