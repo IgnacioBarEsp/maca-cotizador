@@ -299,8 +299,8 @@ describe('cotizaciones y clientes de la app', () => {
     };
     await deps.store.applyPullPage([setting], {});
     expect(await loadQuotes(deps.store)).toMatchObject({ validDays: 3, depositPercent: 50 });
-    await saveFactors(deps, catalog.factors, 7);
-    await expect(saveFactors(deps, catalog.factors, 61)).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    await saveFactors(deps, catalog.factors, { quoteValidDays: 7 });
+    await expect(saveFactors(deps, catalog.factors, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
     const clientId = await addClient(deps);
     const quote = await saveDraft(deps, editDraft(draft, { clientId }));
     expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ validUntil: '2026-12-03' });
@@ -319,11 +319,15 @@ describe('cotizaciones y clientes de la app', () => {
     const sent = await transitionQuote(deps, saved.id, 'enviada');
     expect(sent).toMatchObject({ shareDescription: 'Descripción pública ficticia', shareDepositPercent: 35 });
 
-    await deps.store.applyPullPage([{ ...setting, fields: { ...setting.fields, depositPercent: 40 }, revision: 2, seq: 2 }], {});
+    await saveFactors(deps, undefined, { depositPercent: 40 });
     await saveModel(deps, model.id, { ...modelInputOf(model), description: 'Descripción posterior' });
     expect(await transitionQuote(deps, sent.id, 'enviada')).toEqual(sent);
-    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === sent.id)).toEqual(sent);
-    expect(await anotherVersion(deps, sent)).toMatchObject({ status: 'borrador', shareDescription: null, shareDepositPercent: null });
+    const book = await loadQuotes(deps.store);
+    expect(book.depositPercent).toBe(40);
+    expect(book.quotes.find(({ id }) => id === sent.id)).toEqual(sent);
+    const next = await anotherVersion(deps, sent);
+    expect(next).toMatchObject({ status: 'borrador', shareDescription: null, shareDepositPercent: null });
+    expect(await transitionQuote(deps, next.id, 'enviada')).toMatchObject({ shareDepositPercent: 40 });
   });
 
   it('un acuse propio permite editar; una versión distinta de la socia nunca se pisa', async () => {

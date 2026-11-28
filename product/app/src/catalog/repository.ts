@@ -364,7 +364,11 @@ export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]
   return created;
 }
 
-export async function saveFactors(deps: CatalogDeps, factors?: Factor[], quoteValidDays?: number): Promise<void> {
+export async function saveFactors(
+  deps: CatalogDeps,
+  factors?: Factor[],
+  { quoteValidDays, depositPercent }: { quoteValidDays?: number; depositPercent?: number } = {},
+): Promise<void> {
   const existing = await deps.store.getRecord('setting', SETTING_ID);
   if (!existing || existing.deleted) throw new Error('Entra con tu cuenta para cambiar tus precios; así también los ve tu socia.');
   const patch: Fields = {};
@@ -373,6 +377,7 @@ export async function saveFactors(deps: CatalogDeps, factors?: Factor[], quoteVa
     if (existing.fields.factors !== value) patch.factors = value;
   }
   if (quoteValidDays !== undefined && existing.fields.quoteValidDays !== quoteValidDays) patch.quoteValidDays = quoteValidDays;
+  if (depositPercent !== undefined && existing.fields.depositPercent !== depositPercent) patch.depositPercent = depositPercent;
   if (Object.keys(patch).length === 0) return;
   await deps.engine.update('setting', SETTING_ID, patch, (current) => {
     const problem = validateRecord('setting', { ...current.fields, ...patch });

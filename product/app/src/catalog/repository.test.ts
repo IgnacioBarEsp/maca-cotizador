@@ -269,10 +269,10 @@ describe('catálogo de la app', () => {
       entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false,
       fields: { ...SEED_SETTINGS, factors: remoteFactors },
     }], {});
-    await saveFactors(d, undefined, 8);
+    await saveFactors(d, undefined, { quoteValidDays: 8 });
     expect((await d.store.getRecord('setting', SETTING_ID))?.fields).toMatchObject({ factors: remoteFactors, quoteValidDays: 8 });
     expect((await d.store.listPending())[0]?.op.fields).toEqual({ quoteValidDays: 8 });
-    await expect(saveFactors(d, undefined, 61)).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    await expect(saveFactors(d, undefined, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
     expect((await d.store.listPending())).toHaveLength(1);
   });
 });

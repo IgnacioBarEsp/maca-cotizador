@@ -39,10 +39,10 @@ function normalizeDecimal(text: string, pattern: RegExp): string | null {
   return trimmedFraction ? `${trimmedWhole}.${trimmedFraction}` : trimmedWhole;
 }
 
-/** Positive integer up to `max`; null otherwise. */
-export function parseCount(text: string, max = 100_000): number | null {
+/** Integer from `min` through `max`; null otherwise. */
+export function parseCount(text: string, max = 100_000, min = 1): number | null {
   const clean = text.trim();
   if (!/^\d{1,6}$/.test(clean)) return null;
   const value = Number(clean);
-  return value >= 1 && value <= max ? value : null;
+  return value >= min && value <= max ? value : null;
 }

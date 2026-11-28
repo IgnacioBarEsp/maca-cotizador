@@ -6,6 +6,7 @@ import type { SessionApi } from '../shell/useSession';
 import { parseCount, parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
 import { DEFAULT_QUOTE_VALID_DAYS } from '../../../shared/src/domain/quote';
+import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle, useBack } from './kit';
 import { referenceName } from './labels';
 import { color } from './theme';
@@ -22,8 +23,12 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
   const [saving, setSaving] = useState(false);
   const savedDays = String(api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS);
   const [enteredDays, setEnteredDays] = useState<string | null>(null);
+  const savedDeposit = String(api.quoteData?.depositPercent ?? SEED_SETTINGS.depositPercent);
+  const [enteredDeposit, setEnteredDeposit] = useState<string | null>(null);
   const visibleDays = enteredDays ?? savedDays;
+  const visibleDeposit = enteredDeposit ?? savedDeposit;
   const days = parseCount(visibleDays, 60);
+  const deposit = parseCount(visibleDeposit, 100, 0);
   useBack(onDone, api.phase === 'lista');
 
   const setFactors = (edit: (current: Factor[]) => Factor[]) => setEditedFactors((current) => edit(current ?? saved));
@@ -31,21 +36,25 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
   const valid = factors.length > 0 && factors.every((factor) => factor.label.trim() !== '' && parseMultiplier(factor.multiplier) !== null) && factors.filter((factor) => factor.isBase).length === 1;
 
   const save = async () => {
-    if (!valid || days === null) {
-      setNotice('Revisa los nombres, los precios y los días de vigencia antes de guardar.');
+    if (!valid || days === null || deposit === null) {
+      setNotice('Revisa los nombres, los precios, el anticipo y los días de vigencia antes de guardar.');
       return;
     }
     setSaving(true);
     const ok = await api.change(async (deps) => {
       const prices = editedFactors?.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier }));
-      await saveFactors(deps, prices, enteredDays === null ? undefined : days);
+      await saveFactors(deps, prices, {
+        quoteValidDays: enteredDays === null ? undefined : days,
+        depositPercent: enteredDeposit === null ? undefined : deposit,
+      });
       return true;
     });
     setSaving(false);
     if (ok) {
       setEditedFactors((current) => current === editedFactors ? null : current);
       setEnteredDays((current) => current === enteredDays ? null : current);
-      setNotice('Listo. Guardé tus precios y la vigencia de tus cotizaciones.');
+      setEnteredDeposit((current) => current === enteredDeposit ? null : current);
+      setNotice('Listo. Guardé tus precios, el anticipo y la vigencia de tus cotizaciones.');
     }
   };
 
@@ -60,8 +69,16 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
       {notice !== '' && <Notice>{notice}</Notice>}
       <Card>
         {editable ? (
-          <Field label="Días de vigencia" value={visibleDays} onChangeText={setEnteredDays} inputMode="numeric" enterKeyHint="done" error={days === null ? 'Escribe de 1 a 60 días.' : null} />
-        ) : <Body>Tus cotizaciones valen por {savedDays} días.</Body>}
+          <>
+            <Field label="Días de vigencia" value={visibleDays} onChangeText={setEnteredDays} inputMode="numeric" enterKeyHint="next" error={days === null ? 'Escribe de 1 a 60 días.' : null} />
+            <Field label="Anticipo para reservar (%)" value={visibleDeposit} onChangeText={setEnteredDeposit} inputMode="numeric" enterKeyHint="done" error={deposit === null ? 'Escribe de 0 a 100.' : null} />
+          </>
+        ) : (
+          <>
+            <Body>Tus cotizaciones valen por {savedDays} días.</Body>
+            <Body>Anticipo para reservar: {savedDeposit} %.</Body>
+          </>
+        )}
       </Card>
       {factors.map((factor, index) => (
         <Card key={factor.id}>
@@ -84,7 +101,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
         <Row>
           {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false }])} />}
           <Button label={saving ? 'Guardando…' : 'Guardar mis precios'} onPress={() => void save()} disabled={saving} />
-          <Button variant="secondary" label="Descartar cambios" onPress={() => { setEditedFactors(null); setEnteredDays(null); setNotice(''); }} />
+          <Button variant="secondary" label="Descartar cambios" onPress={() => { setEditedFactors(null); setEnteredDays(null); setEnteredDeposit(null); setNotice(''); }} />
         </Row>
       )}
     </Screen>
