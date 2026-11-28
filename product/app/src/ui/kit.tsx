@@ -10,7 +10,7 @@ import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeEntrance } from './motion';
 import type { SaveStatus } from './saveStatus';
-import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, type } from './theme';
+import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -618,7 +618,7 @@ export const styles = StyleSheet.create({
   pressedWide: { backgroundColor: '#F2ECE2' },
   field: { gap: 6 },
   inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  input: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
+  input: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
   prefix: { fontFamily: fontAssets.serif, fontSize: 17, color: color.muted, marginRight: 4 },
   multiline: { minHeight: 92, alignItems: 'flex-start' },
   inputMultiline: { textAlignVertical: 'top' },
@@ -647,7 +647,7 @@ export const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   stepButton: { width: TARGET, height: TARGET, borderRadius: TARGET / 2, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
   stepPlus: { backgroundColor: color.softBlue, borderColor: 'transparent' },
-  stepValue: { width: 48, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 19, color: color.ink, paddingVertical: 4 },
+  stepValue: { ...textInputTarget, width: TARGET, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 19, color: color.ink, paddingVertical: 4 },
   stepInvalid: { color: color.danger },
   stepUnit: { width: 64, fontFamily: fontAssets.sans, fontSize: 12.5, color: color.muted },
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
