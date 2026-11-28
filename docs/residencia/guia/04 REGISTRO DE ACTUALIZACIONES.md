@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 28 de noviembre de 2026: tesis, capítulo IV
+
+- **Capítulo IV en revisión (#122).** La metodología con hechos del propio proyecto: SDD con OpenSpec, el gate de deuda, el contrato visual, el procedimiento de un cambio, el cronograma y la validación ([capítulo IV](../tesis/capitulo-4-metodologia.md)). Lo programado para diciembre se marca como programado.
+
 ## 27 y 28 de noviembre de 2026: tesis, capítulo III
 
 - **Capítulo III aprobado (#115).** Fundamentos y herramientas con fuentes verificadas, incluida la ley de datos personales de 2025 ([capítulo III](../tesis/capitulo-3-marco-teorico.md)). No reproduce los factores de MACA ni afirma cumplimiento legal.

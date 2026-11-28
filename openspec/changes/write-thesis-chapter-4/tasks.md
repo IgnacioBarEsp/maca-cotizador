@@ -1,0 +1,35 @@
+Originating issue: [#122](https://github.com/IgnacioBarEsp/maca-cotizador/issues/122), sub-issue de [#71](https://github.com/IgnacioBarEsp/maca-cotizador/issues/71).
+
+Cada tarea se marca solo cuando su evidencia existe.
+
+## 1. Preparación
+
+- [x] 1.1 Crear #122 con la Historia Original, la enriquecida y el bloque de readiness; agregarlo al Project (En progreso, fase Documentación y entrega). Gate de propose: 13 PASS y 0 FAIL (28 de noviembre de 2026).
+- [x] 1.2 Reunir fichas de fuentes verificadas para el método (desarrollo iterativo, deuda técnica, revisión de código, pruebas de usabilidad con pocos participantes) con URL y sección.
+
+## 2. Redacción
+
+- [x] 2.1 Redactar el capítulo IV con la numeración 4.1 a 4.8:
+  - SDD con OpenSpec;
+  - diseño centrado en las usuarias con el contrato visual;
+  - el procedimiento de un cambio con un ejemplo archivado;
+  - las herramientas de gestión y evidencia;
+  - el cronograma y la estrategia de validación.
+  - Hecho (28 nov 2026): `docs/residencia/tesis/capitulo-4-metodologia.md`, actualizado tras integrar #112 y #115.
+- [x] 2.2 Agregar sus referencias en APA 7 con su verificación. Hecho (28 nov 2026): sección «Referencias del capítulo IV» de `referencias.md`, con su tabla de verificación; las fuentes internas usan 2026h a 2026t para no chocar con el capítulo III.
+- [x] 2.3 Registrar el capítulo en el plan de la tesis, la historia y la guía 04, y revisar las seis guías en `residency-state-review.json`. Hecho (28 nov 2026).
+
+## 3. Calidad y cierre
+
+- [ ] 3.1 Verificar las citas contra sus fichas y cada dato del proyecto contra su evidencia, decisión o cambio archivado.
+- [ ] 3.2 Barrer datos privados de MACA y secretos en los archivos del change: nombres de personas, factores, precios, recetas, teléfonos, correos, identificadores y horas reales.
+- [ ] 3.3 Hacer una revisión adversarial independiente y corregir sus Blockers y Majors.
+- [ ] 3.4 Registrar en #122 la aprobación de Ignacio del texto del capítulo.
+- [ ] 3.5 Validar: OpenSpec estricto, `residency:state:check`, enlaces, sync, opsx y doctor; capturar la deuda y pasar `npm run sdd:ready:archive -- --change write-thesis-chapter-4 --run-local` sin FAIL.
+
+## Cierre del repositorio
+
+Fuera de la lista de tareas:
+- archivar;
+- commits por rutas explícitas;
+- PR que cierre #122, CI y merge.
