@@ -2,7 +2,7 @@ Originating issue: [#112](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 Dependencias: [#110](https://github.com/IgnacioBarEsp/maca-cotizador/issues/110), cerrada por el PR #111 (sistema de diseño B; specs `product-experience` y `product-catalog` ya sincronizadas).
 
-Plan maestro afectado: Residencia MACA 2026 ([plan de cierre](../../../docs/residencia/05-backlog-and-hours.md#plan-de-cierre-d-043)). Las horas están dentro de #45 a #47, #50, #51, #53, #54 y #91.
+Plan maestro afectado: Residencia MACA 2026 ([plan de cierre](../../../../docs/residencia/05-backlog-and-hours.md#plan-de-cierre-d-043)). Las horas están dentro de #45 a #47, #50, #51, #53, #54 y #91.
 
 ## Why
 

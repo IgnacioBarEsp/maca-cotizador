@@ -54,7 +54,30 @@ Haptics SHALL happen at most once per action that the florist completes, on the 
 - **THEN** the brand bar never says «Todo guardado»
 - **AND** it says what is needed, and tapping it opens «Este teléfono y tu cuenta».
 
+#### Scenario: A feature that does not exist yet
+- **WHEN** a way to quote that does not exist yet is shown, such as «Por presupuesto» or «Ramo especial»
+- **THEN** it is marked «Muy pronto»
+- **AND** no path from it edits the catalog.
+
 ## ADDED Requirements
+
+### Requirement: Screens follow the client card
+
+The card the client receives in «Lista para enviar» SHALL be the style norm of every screen (docs/residencia/ux/07-contrato-visual.md):
+- a recipe SHALL be a list of compact rows with the flower and its price on the left and the − and + on the right, shared by the quote and «Ramo»;
+- a leading price SHALL be written in the cream-gold panel with the amount in the serif, never in a bordered form field;
+- bouquets with photos SHALL sit in even, measured columns;
+- an automated contract test SHALL fail when a screen rebuilds these from generic pieces.
+
+#### Scenario: Opening a bouquet to quote it
+- **WHEN** the florist opens a bouquet from «Desde un ramo» on the S21
+- **THEN** the final price shows in the cream-gold panel with the references beside it
+- **AND** each flower of the recipe takes one row with its − and +.
+
+#### Scenario: A screen drifts back to generic pieces
+- **WHEN** a change stacks the − and + under a flower's name, puts the final price in a form field or lays bouquets in a fixed-width wrap
+- **THEN** `designContract.test.ts` fails before the change can close.
+
 
 ### Requirement: Web that feels installed
 
