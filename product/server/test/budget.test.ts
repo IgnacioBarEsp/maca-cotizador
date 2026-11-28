@@ -4,7 +4,7 @@ import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation, type Op
 import { D1_QUERY_LIMIT, QueryBudget, countingDb } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { RESERVED_PER_ATTEMPT, push } from '../src/sync';
-import { deviceOf, materialFields, newClient, type TestClient } from './helpers';
+import { clientFields, deviceOf, materialFields, newClient, quoteFields, quotePriceFields, type TestClient } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -13,11 +13,11 @@ function operation(client: TestClient, entity: EntityName, entityId: string, kin
 }
 
 /** D1 statements one op prepares when it is pushed alone, without contention. */
-async function statementsFor(client: TestClient, op: Operation): Promise<number> {
+async function statementsFor(client: TestClient, op: Operation, status = 'applied'): Promise<number> {
   const budget = new QueryBudget(1000);
   const scoped = { ...env, DB: countingDb(env.DB, budget) } as Env;
   const outcome = await push(scoped, deviceOf(client), [op], budget);
-  expect(outcome.results).toHaveLength(1);
+  expect(outcome.results).toEqual([expect.objectContaining({ status })]);
   return budget.used;
 }
 
@@ -26,30 +26,36 @@ describe('presupuesto de consultas de D1 por petición', () => {
   it('ningún tipo de operación prepara más sentencias por intento que la reserva', async () => {
     const a = await newClient();
     const measured: Record<string, number> = {};
-    const run = async (label: string, op: Operation) => {
-      measured[label] = Math.max(measured[label] ?? 0, await statementsFor(a, op));
+    const run = async (label: string, op: Operation, status?: string) => {
+      measured[label] = Math.max(measured[label] ?? 0, await statementsFor(a, op, status));
     };
 
     const material = id('mat');
     await run('material: crear', operation(a, 'material', material, 'create', materialFields()));
     await run('material: editar', operation(a, 'material', material, 'update', { packagePriceCents: 1700 }));
-    await run('material: rechazo por validación', operation(a, 'material', material, 'update', { notes: 'x'.repeat(501) }));
+    await run('material: rechazo por validación', operation(a, 'material', material, 'update', { notes: 'x'.repeat(501) }), 'invalid');
     const repeated = operation(a, 'material', material, 'update', { recipeUnit: 'tallo' });
     await run('material: editar', repeated);
-    await run('duplicado', repeated);
+    await run('duplicado', repeated, 'duplicate');
 
     const older = id('cli');
     const newer = id('cli');
-    await run('cliente: crear', operation(a, 'client', older, 'create', { name: 'Cliente ficticio A', phone: '555 000 0001' }));
-    await run('cliente: crear', operation(a, 'client', newer, 'create', { name: 'Cliente ficticio B', phone: '555-000-0001' }));
+    await run('cliente: crear', operation(a, 'client', older, 'create', clientFields(a, { name: 'Cliente ficticio A', phone: '+525550000001' })));
+    await run('cliente: crear', operation(a, 'client', newer, 'create', clientFields(a, { name: 'Cliente ficticio B', phone: '+525550000001' })));
     await run('cliente: fusionar', operation(a, 'client', older, 'accept_merge', { otherClientId: newer }));
     await run('cliente: borrar', operation(a, 'client', older, 'delete', {}));
 
     const quote1 = id('quo');
     const quote2 = id('quo');
-    await run('cotización: crear', operation(a, 'quote', quote1, 'create', { totalCents: 1000 }, { baseRevision: 0, prevOpId: null }));
-    await run('cotización: crear', operation(a, 'quote', quote2, 'create', { totalCents: 2000 }, { baseRevision: 0, prevOpId: null }));
-    await run('cotización: editar', operation(a, 'quote', quote1, 'update', { totalCents: 1100 }, { baseRevision: 1, prevOpId: null }));
+    await run('cotización: crear', operation(a, 'quote', quote1, 'create', quoteFields(a), { baseRevision: 0, prevOpId: null }));
+    await run('cotización: crear', operation(a, 'quote', quote2, 'create', quoteFields(a, 2000), { baseRevision: 0, prevOpId: null }));
+    await run('cotización: editar', operation(a, 'quote', quote1, 'update', quotePriceFields(1100), { baseRevision: 1, prevOpId: null }));
+    await run('cotización: enviar', operation(a, 'quote', quote1, 'update', {
+      status: 'enviada', clientId: id('cli'), sentAt: '2026-11-26T19:00:00Z', validUntil: '2026-11-29',
+    }, { baseRevision: 2, prevOpId: null }));
+    await run('cotización: rechazo tras el envío', operation(a, 'quote', quote1, 'update', {
+      title: 'Ramo ficticio editado',
+    }, { baseRevision: 3, prevOpId: null }), 'invalid');
 
     const folio = `${a.link.deviceCode}-0001`;
     const order1 = id('ord');
@@ -68,12 +74,20 @@ describe('presupuesto de consultas de D1 por petición', () => {
     expect(worst, JSON.stringify(measured)).toBeLessThanOrEqual(RESERVED_PER_ATTEMPT);
     // The reservation must stay tight enough to leave room for several ops per request.
     expect(RESERVED_PER_ATTEMPT - worst, JSON.stringify(measured)).toBeLessThanOrEqual(2);
+    // A successful create/update uses the existing record and idempotency reads and its original batch.
+    expect(measured).toMatchObject({
+      'cliente: crear': 6,
+      'cotización: crear': 6,
+      'cotización: editar': 8,
+      'cotización: enviar': 8,
+      'cotización: rechazo tras el envío': 3,
+    });
   });
 
   it('un push de 20 pedidos nunca pasa de 50 sentencias por petición y el outbox se vacía en varias', async () => {
     const a = await newClient();
     const quotes = Array.from({ length: 20 }, () => id('quo'));
-    for (const quote of quotes) await a.engine.create('quote', quote, { totalCents: 1000 });
+    for (const quote of quotes) await a.engine.create('quote', quote, quoteFields(a));
     expect((await a.engine.sync()).state).toBe('synced');
 
     const statements: number[] = [];

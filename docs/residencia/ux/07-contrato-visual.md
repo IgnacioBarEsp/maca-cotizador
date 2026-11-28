@@ -1,0 +1,48 @@
+# Contrato visual de las pantallas de MACA
+
+Estado al 28 de noviembre de 2026. Complementa la dirección B del [plan de experiencia](05-plan-de-experiencia-maca.md) (D-046).
+
+## Por qué existe
+
+El 28 de noviembre de 2026 Ignacio detectó en el Galaxy S21 que la cotización se veía genérica. La receta mostraba los botones − y + apilados bajo cada flor, con «Cambiar por…» y «Quitar» sueltos. El precio final era un campo de formulario. La lista de ramos dejaba un hueco a la derecha. La pantalla se había armado con piezas sueltas del kit sin compararla contra la referencia, y la comparación de E-015 justificó las diferencias en lugar de corregirlas. Este contrato fija la referencia y la prueba que lo vigila.
+
+## La referencia
+
+La tarjeta que recibe el cliente en «Lista para enviar» es la norma de estilo, junto con las pantallas 1, 3 y 4 de la dirección B:
+
+- **Papel sobre crema.** Las tarjetas son papel (`color.paper`) con un borde fino sobre el fondo crema. Una tarjeta agrupa lo que va junto; las líneas finas separan sin cajas dentro de cajas.
+- **Serif para lo que importa.** Los nombres de ramos y los montos usan la serif editorial. La sans es para la interfaz y los detalles.
+- **El precio en el panel crema-dorado.** Todo precio protagonista va en el panel `color.softGold` con el monto grande en serif, como el «TOTAL» de la tarjeta. Un precio nunca vive en un campo de formulario con borde.
+- **Una acción principal por pantalla.** Las demás acciones son texto en azul dentro de la fila a la que pertenecen, no botones sueltos apilados.
+- **Filas compactas.** Una flor en la receta ocupa una fila: nombre y precio por unidad a la izquierda, − cantidad + a la derecha y la unidad bajo el número.
+- **Columnas parejas.** Los ramos se muestran en columnas medidas: dos en el teléfono, tres o cuatro en pantallas anchas. Nunca una tarjeta sola pegada a la izquierda.
+
+## Piezas compartidas
+
+Las pantallas usan estas piezas en lugar de rearmarlas:
+
+| Pieza | Dónde vive | Para qué |
+|---|---|---|
+| `RecipeRow`, `RecipeAddRow` y `kit.recipeCard` | `product/app/src/ui/kit.tsx` | Cualquier receta: la cotización y «Ramo» |
+| `Stepper` | `product/app/src/ui/kit.tsx` | − y + con 48 de área tocable y un círculo ligero de 36 |
+| `BouquetGrid` y `useGridWidth` | `product/app/src/ui/kit.tsx` | Cualquier lista de ramos con foto |
+| `FinalPrice` | `product/app/src/ui/QuoteFlow.tsx` | El precio final, escrito en el panel crema-dorado |
+
+## La prueba que lo vigila
+
+`product/app/src/ui/designContract.test.ts` falla si:
+
+- una receta deja de usar `RecipeRow`;
+- un `Stepper` queda fuera de una fila;
+- vuelven los botones sueltos de «Cambiar por…»;
+- el precio final regresa a un campo de formulario o pierde la serif y el panel crema-dorado;
+- una lista de ramos deja de usar `BouquetGrid`;
+- la tarjeta de ramo fija un ancho.
+
+Contra el diseño anterior, las 7 comprobaciones fallaron; con el corregido, pasan.
+
+## Antes de cerrar un cambio de pantallas
+
+1. Capturar la pantalla en el S21 y ponerla junto a la tarjeta del cliente o a la pantalla de la dirección B que le corresponde.
+2. Si se ve como un formulario genérico, corregirla antes de justificar la diferencia.
+3. Si aparece una pieza nueva que otras pantallas van a repetir, llevarla al kit y agregar su comprobación a la prueba de contrato.

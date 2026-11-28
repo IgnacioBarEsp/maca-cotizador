@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
 import { recordKey, type LocalRecord } from '../../shared/src/protocol/index';
-import type { EntityName, Fields, PushRequest } from '../../shared/src/protocol/types';
+import { normalizePhone, type EntityName, type Fields, type PushRequest } from '../../shared/src/protocol/types';
 import { ORDER_STATES } from '../src/sync';
-import { materialFields, mulberry32, newClient, type Random, type TestClient } from './helpers';
+import { clientFields, materialFields, mulberry32, newClient, quoteFields, quotePriceFields, type Random, type TestClient } from './helpers';
 
 export interface SimulationOptions {
   seed: number;
@@ -62,27 +62,28 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
     return bump(ctx, 'materialUpdate');
   }
   if (roll < 0.3) {
-    await client.engine.create('client', newId('cli'), { name: `Cliente ficticio ${n}`, phone: pick(random, PHONES) ?? PHONES[0] ?? '' });
+    const phone = normalizePhone(pick(random, PHONES) ?? '');
+    await client.engine.create('client', newId('cli'), clientFields(client, { name: `Cliente ficticio ${n}`, phone }));
     return bump(ctx, 'clientCreate');
   }
   if (roll < 0.35) {
     const clients = await live(client, 'client');
     const first = pick(random, clients);
-    const phone = String(first?.fields.phone ?? '').replace(/[^0-9]/g, '').slice(-10);
-    const other = pick(random, clients.filter((candidate) => candidate.id !== first?.id && String(candidate.fields.phone ?? '').replace(/[^0-9]/g, '').slice(-10) === phone));
-    if (!first || !other) return;
+    if (!first?.fields.phone) return;
+    const other = pick(random, clients.filter((candidate) => candidate.id !== first.id && candidate.fields.phone === first.fields.phone));
+    if (!other) return;
     await client.engine.acceptMerge(first.id, other.id);
     return bump(ctx, 'clientMerge');
   }
   if (roll < 0.45) {
     const owner = pick(random, await live(client, 'client'));
-    await client.engine.create('quote', newId('quo'), { clientId: owner?.id ?? null, totalCents: 50000 + Math.floor(random() * 100000) });
+    await client.engine.create('quote', newId('quo'), quoteFields(client, 50000 + Math.floor(random() * 100000), { clientId: owner?.id ?? null }));
     return bump(ctx, 'quoteCreate');
   }
   if (roll < 0.58) {
     const quote = pick(random, await live(client, 'quote'));
     if (!quote) return;
-    await client.engine.update('quote', quote.id, { totalCents: 50000 + Math.floor(random() * 100000) });
+    await client.engine.update('quote', quote.id, quotePriceFields(50000 + Math.floor(random() * 100000)));
     return bump(ctx, 'quoteUpdate');
   }
   if (roll < 0.66) {

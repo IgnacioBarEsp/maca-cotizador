@@ -121,11 +121,12 @@ export class SyncEngine {
     });
   }
 
-  update(entity: EntityName, id: string, patch: Fields): Promise<Operation> {
+  update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord) => void): Promise<Operation> {
     return this.serialize(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+      checkCurrent?.(existing);
       const chain = isProtected(entity)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};

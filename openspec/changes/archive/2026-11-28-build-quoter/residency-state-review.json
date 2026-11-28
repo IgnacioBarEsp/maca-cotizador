@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "build-quoter",
+  "issue": 112,
+  "reviewedOn": "2026-11-27",
+  "evidenceRef": "docs/residencia/evidence/E-015-build-quoter.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Describe el flujo disponible en la rama, la prueba de API con dos cuentas y los pendientes del ensayo en dispositivos.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Describe la entrega por incrementos y la evidencia local y desplegada de #112 dentro de las mismas 500 horas oficiales.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "Lleva a la sesión los mismos cinco encargos por método y la lista de comprobación de vigencia, anticipo, motivo por debajo de la referencia más baja y cliente obligatorio.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Alinea el guion, las fechas y el recorrido autenticado en navegador y Galaxy S21 con el plan de cierre.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Registra implementación, pruebas locales, sincronización de dos cuentas, bloqueo de enviada y CPU en la API de QA. Mantiene pendiente el recorrido en dispositivos.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "Distingue la evidencia local y de API que puede citar la tesis de la validación en el Galaxy S21 y la sesión con las floristas.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "flow": "build-quoter",
+  "date": "2026-11-28",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Avisar en los borradores abiertos cuando cambian «Mis precios»",
+      "artifact": "product/app/src/quote/repository.ts",
+      "source": "Revisión adversarial independiente 8.1 de #112 (Minor 15)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Si la socia cambia un factor o un precio en «Mis precios» mientras hay un borrador abierto, el borrador conserva los precios con que se abrió hasta que la florista toque «Usar los precios de hoy»; puede cotizar con un precio viejo sin notarlo si no ve el aviso de precios desactualizados.",
+      "remediation": "Al volver a un borrador, comparar la versión de los ajustes con la que guardó el borrador y mostrar el aviso de precios desactualizados con «Usar los precios de hoy» también cuando cambió «Mis precios», no solo el precio de una flor.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, fila 15)",
+          "date": "2026-11-28"
+        }
+      ],
+      "verification": {
+        "method": "Lectura del hallazgo y del flujo de «Usar los precios de hoy» en el repositorio de cotizaciones.",
+        "result": "Confirmado: el borrador no se recalcula solo; la actualización es manual y explícita.",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "title": "Suavizar un aviso que se reemplaza a media entrada",
+      "artifact": "product/app/src/ui/motion.ts",
+      "source": "Revisión adversarial independiente 8.1 de #112 (Minor 19)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Si un aviso aparece mientras otro todavía está entrando, el nuevo empieza opaco en lugar de continuar el desvanecido; es un salto visual breve, sin pérdida de información.",
+      "remediation": "Hacer que la entrada del aviso parta de la opacidad actual en lugar de reiniciarla, y verificarlo con una grabación cuadro por cuadro como en la tarea 5.1.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, fila 19)",
+          "date": "2026-11-28"
+        }
+      ],
+      "verification": {
+        "method": "En el S21 la escala de animación de Android no hace más lenta la animación de Reanimated (tarea 5.1), así que el salto no se pudo observar ampliado.",
+        "result": "No reproducido en el teléfono; se conserva como mejora menor de movimiento.",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "title": "Avisar cuando una cotización sincronizada no se puede abrir",
+      "artifact": "product/app/src/quote/repository.ts",
+      "source": "Revisión adversarial independiente 8.1 de #112 (Question 23)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "readQuote descarta en silencio un registro de cotización que no pasa el diccionario local, como los del spike sin foto de precios. Si una versión futura del Worker enviara un campo que esta app no conoce, la cotización desaparecería de la lista sin aviso.",
+      "remediation": "Contar los registros descartados y, si hay alguno que no sea del spike, mostrar en «Ayuda técnica» cuántas cotizaciones necesitan actualizar la app.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, filas 20 a 24)",
+          "date": "2026-11-28"
+        }
+      ],
+      "verification": {
+        "method": "Lectura de readQuote en product/app/src/quote/repository.ts: devuelve null si validateRecord falla.",
+        "result": "Confirmado. Hoy solo afecta a los registros del spike, que no son cotizaciones reales.",
+        "date": "2026-11-28"
+      }
+    },
+    {
+      "title": "Rechazar en el Worker un envío con fecha en el futuro",
+      "artifact": "product/server/src/sync.ts",
+      "source": "Revisión adversarial independiente 8.1 de #112 (Question 24)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "quoteDates exige que sentAt sea un instante válido y que la vigencia dure de 1 al máximo de días, pero no lo compara con la hora del servidor. Un reloj del teléfono adelantado o un cliente forjado podrían registrar un envío en el futuro y retrasar cuándo se ve «Vencida».",
+      "remediation": "Rechazar sentAt, acceptedAt y closedAt más de unos minutos posteriores a la hora del Worker, con una tolerancia para relojes desfasados, y probarlo en quote.test.ts.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, filas 20 a 24)",
+          "date": "2026-11-28"
+        }
+      ],
+      "verification": {
+        "method": "Lectura de quoteDates y quoteInstant en product/server/src/sync.ts.",
+        "result": "Confirmado: no hay comparación con la hora del servidor. Solo cuentas de la lista permitida pueden escribir, y la vigencia sigue acotada.",
+        "date": "2026-11-28"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-a8ae49a63472",
+      "evidence": "openspec/changes/build-quoter/tasks.md (6.3, 28 nov 2026): APK release 076fcc1 capturado con su SHA-256, alineación de 16 KB y la suite de contrato en SQLCipher en el S21 antes de las pruebas físicas."
+    }
+  ],
+  "notes": "Cotizador desde un ramo (#112). La revisión adversarial independiente dejó 0 Blockers y 3 Majors, corregidos; estas cuatro deudas menores vienen de sus Minors y Questions aceptados o diferidos. El cliente congelado al enviar contra la fusión de clientes pasa a #97. Los gates de D-041 que siguen abiertos (token auténtico de otro proyecto y token auténtico vencido contra el despliegue) quedan en D-041 y en E-015."
+}

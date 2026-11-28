@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import type { SessionApi } from '../shell/useSession';
-import { describeProblem } from '../catalog/repository';
+import type { QuoteRecord } from '../quote/repository';
 import { openScratchStore, storageLabel } from '../platform/store';
+import { conflictNotice, failedChangeNotice } from './deviceNotices';
 import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title, useBack } from './kit';
 import { color } from './theme';
 
@@ -18,9 +19,7 @@ const STATE_NAMES: Record<string, string> = {
   update_required: 'hay que actualizar la app',
 };
 
-const ENTITY_NAMES: Record<string, string> = { material: 'Flor o insumo', model: 'Ramo', setting: 'Mis precios' };
-
-export function DeviceScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
+export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [contract, setContract] = useState<ContractResult[] | null>(null);
@@ -29,6 +28,7 @@ export function DeviceScreen({ api, onDone }: { api: SessionApi; onDone: () => v
   useBack(onDone, api.phase === 'lista');
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
+  const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
 
   const link = async () => {
     const ok = await api.link(email, password);
@@ -82,12 +82,10 @@ export function DeviceScreen({ api, onDone }: { api: SessionApi; onDone: () => v
         {api.failed.length > 0 && (
           <Card>
             <Heading>Cambios que no se pudieron guardar</Heading>
-            <Body muted>Se quedó lo que ya estaba guardado. Corrige y guarda otra vez; luego quita el aviso.</Body>
+            <Body muted>Se quedó lo que ya estaba guardado. Revisa cada aviso antes de quitarlo.</Body>
             {api.failed.map((entry) => (
               <Row key={entry.op.opId}>
-                <Body>
-                  {ENTITY_NAMES[entry.op.entity] ?? 'Dato'} «{String(entry.record?.fields.name ?? entry.op.fields.name ?? '')}»: {entry.reason.startsWith('bad_fields') ? describeProblem(entry.reason) : 'no se aceptó el cambio.'}
-                </Body>
+                <Body>{failedChangeNotice(entry)}</Body>
                 <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />
               </Row>
             ))}
@@ -97,12 +95,16 @@ export function DeviceScreen({ api, onDone }: { api: SessionApi; onDone: () => v
         {api.conflicts.length > 0 && (
           <Card>
             <Heading>Cambios al mismo tiempo</Heading>
-            {api.conflicts.map((entry) => (
-              <Row key={entry.opId}>
-                <Body>{ENTITY_NAMES[entry.op.entity] ?? 'Dato'}: tu socia lo cambió antes, y se quedó su versión.</Body>
-                <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />
-              </Row>
-            ))}
+            {api.conflicts.map((entry) => {
+              const quote = entry.op.entity === 'quote' ? quoteFor(entry.current.id) : undefined;
+              return (
+                <Row key={entry.opId}>
+                  <Body>{conflictNotice(entry)}</Body>
+                  {quote && <Button compact variant="secondary" label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
+                  <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />
+                </Row>
+              );
+            })}
           </Card>
         )}
 

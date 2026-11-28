@@ -1,0 +1,459 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import type { LocalRecord } from '../../../shared/src/protocol/store';
+import { loadCatalog, materialInputOf, modelInputOf, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
+import { UnlinkedTransport } from '../sync/http-transport';
+import { runSessionAction } from '../shell/session-action';
+import {
+  anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  readQuotes, repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
+  type ClientInput,
+} from './repository';
+import { unreadableText } from '../ui/labels';
+
+function dependencies(): CatalogDeps {
+  const store = new MemoryRecordStore();
+  let nextId = 0;
+  const newId = () => `id-${++nextId}`;
+  return {
+    store,
+    engine: new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, newId),
+    author: 'uid-ficticio',
+    now: () => '2026-11-27T05:59:59.000Z',
+    newId,
+  };
+}
+
+async function fixture() {
+  const deps = dependencies();
+  const { id: materialId } = await saveMaterial(deps, null, {
+    name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 10000, unitsPerPackage: 1,
+    seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+  });
+  const { id: modelId } = await saveModel(deps, null, {
+    name: 'Ramo de prueba', description: '', recipe: [{ materialId, measure: 'unidad', qty: '1', alternatives: [] }],
+    variants: [{ id: 'grande', label: 'Grande', multiplier: '2' }], active: true,
+  });
+  const catalog = await loadCatalog(deps.store);
+  const model = catalog.models.find(({ id }) => id === modelId)!;
+  const draft = openBouquetQuote(model, catalog.materials, catalog.factors);
+  const operations = async () => (await deps.store.listPending()).map(({ op }) => op).filter(({ entity }) => entity === 'quote');
+  return { deps, catalog, model, draft, materialId, operations };
+}
+
+const clientInput: ClientInput = { name: 'Lía Ficticia', phone: '(555) 000 0001', channel: 'whatsapp', notes: '' };
+
+async function addClient(deps: CatalogDeps): Promise<string> {
+  const result = await saveClient(deps, null, clientInput);
+  if (result.status === 'duplicate') throw new Error('La ficha ficticia ya existe.');
+  return result.id;
+}
+
+describe('cotizaciones y clientes de la app', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('sigue el precio principal al ajustar cantidades, tamaño, temporada y líneas si se conserva la sugerencia', async () => {
+    const { draft, model, catalog } = await fixture();
+    const [line] = draft.lines;
+    if (line?.type !== 'material') throw new Error('Falta la flor ficticia');
+    const adjusted = editDraft(draft, { lines: [{ ...line, qty: '2' }] });
+    expect(adjusted.finalPriceCents).toBe(52000);
+    const resized = resizeDraft(adjusted, 'grande', model.variants);
+    expect(resized.finalPriceCents).toBe(104000);
+    const seasonal = toggleSeasonPrices(resized, catalog.materials.map((material) => ({ ...material, seasonPriceCents: 12000 })), true);
+    expect(seasonal.finalPriceCents).toBe(124800);
+    expect(editDraft(seasonal, { lines: [...seasonal.lines, line] }).finalPriceCents).toBe(150800);
+    expect(changedPriceSuggestion(seasonal)).toBeNull();
+  });
+
+  it('cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { finalPriceCents: 26000 }));
+    const records = await deps.store.listRecords();
+    const stored = records.find((record) => record.entity === 'quote' && record.id === saved.id)!;
+    const newer = { ...stored, id: 'cotizacion-de-una-version-nueva', fields: { ...stored.fields, status: 'en_pedido' } };
+    const spike = { ...stored, id: 'cotizacion-del-spike', fields: { name: 'Ramo del spike', totalCents: 1000 } };
+    const book = readQuotes([...records, newer, spike]);
+    expect(book.quotes.map(({ id }) => id)).toEqual([saved.id]);
+    expect(book.unreadable).toBe(1);
+    expect(readQuotes(records).unreadable).toBe(0);
+    expect(unreadableText(1)).toBe('Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.');
+    expect(unreadableText(3)).toContain('Hay 3 cotizaciones');
+  });
+
+  it('conserva un precio escrito incluso si igualaba la sugerencia al guardar y reabrir', async () => {
+    const { deps, draft, model } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { finalPriceCents: 26000 }));
+    const reopened = draftFromRecord((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)!);
+    const [line] = reopened.lines;
+    if (line?.type !== 'material') throw new Error('Falta la flor ficticia');
+    const adjusted = editDraft(reopened, { lines: [{ ...line, qty: '2' }] });
+    expect(adjusted.finalPriceCents).toBe(26000);
+    expect(changedPriceSuggestion(adjusted)).toBe(52000);
+    const resized = resizeDraft(adjusted, 'grande', model.variants);
+    expect(resized.finalPriceCents).toBe(26000);
+    expect(changedPriceSuggestion(resized)).toBe(104000);
+    const automatic = useSuggestedPrice(resized);
+    expect(automatic.finalPriceCents).toBe(104000);
+    expect(changedPriceSuggestion(automatic)).toBeNull();
+    expect(resizeDraft(automatic, null, model.variants).finalPriceCents).toBe(52000);
+  });
+
+  it('conserva y reconoce un teléfono mexicano anterior al normalizarlo, incluso si ya estaba guardado', async () => {
+    const deps = dependencies();
+    await deps.store.applyPullPage([{
+      entity: 'client', id: 'histórica', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
+      fields: { createdBy: deps.author, createdAt: deps.now(), name: 'Ficha ficticia', phone: '+5215550000001', channel: 'whatsapp' },
+    }], {});
+    expect(await saveClient(deps, null, { ...clientInput, phone: '+52 1 55 5000 0001' })).toMatchObject({
+      status: 'duplicate', client: { id: 'histórica', phone: '+525550000001' },
+    });
+    expect(await saveClient(deps, null, clientInput)).toMatchObject({ status: 'duplicate' });
+    expect(searchClients((await loadQuotes(deps.store)).clients, '+52 1 55 5000 0001')).toHaveLength(1);
+  });
+
+  it('solo mirar no guarda. El primer cambio crea el borrador y la ráfaga de cambios se encadena', async () => {
+    vi.useFakeTimers();
+    const { deps, draft, operations } = await fixture();
+    const save = createQuoteAutosave(deps);
+    expect(draft.finalPriceCents).toBe(26000);
+    expect(await save.flush()).toBeNull();
+    expect(await operations()).toEqual([]);
+
+    save.change(editDraft(draft, { title: 'Primer nombre' }));
+    await vi.advanceTimersByTimeAsync(0);
+    const [first] = await operations();
+    expect(first).toMatchObject({ kind: 'create', baseRevision: 0, prevOpId: null });
+
+    save.change(editDraft(draft, { title: 'Segundo nombre' }));
+    await vi.advanceTimersByTimeAsync(1000);
+    save.change(editDraft(draft, { title: 'Tercer nombre' }));
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(await operations()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    const [, second] = await operations();
+    expect(second).toMatchObject({ kind: 'update', prevOpId: first?.opId, fields: { title: 'Tercer nombre' } });
+
+    save.change(editDraft(draft, { title: 'Nombre al salir' }));
+    expect(await save.flush()).toMatchObject({ id: first?.entityId, title: 'Nombre al salir' });
+    const [, , third] = await operations();
+    expect(third).toMatchObject({ kind: 'update', prevOpId: second?.opId });
+  });
+
+  it('conserva el cambio más reciente mientras termina el guardado anterior', async () => {
+    const { deps, draft, operations } = await fixture();
+    const save = createQuoteAutosave(deps);
+    save.change(editDraft(draft, { title: 'Primer cambio' }));
+    save.change(editDraft(draft, { title: 'Último cambio' }));
+    const result = await save.flush();
+    const [first, second] = await operations();
+    expect(result?.title).toBe('Último cambio');
+    expect(first?.entityId).toBe(second?.entityId);
+    expect(second?.prevOpId).toBe(first?.opId);
+  });
+
+  it('si falla un guardado en vuelo, el plazo de la edición siguiente todavía la guarda', async () => {
+    vi.useFakeTimers();
+    const { deps, draft, operations } = await fixture();
+    let failFirst: (error: Error) => void = () => {};
+    const firstAttempt = new Promise<never>((_, reject) => { failFirst = reject; });
+    const writer = vi.fn((input: typeof draft) => saveDraft(deps, input)).mockImplementationOnce(() => firstAttempt);
+    const onError = vi.fn();
+    const save = createQuoteAutosave(writer, { onError });
+    save.change(editDraft(draft, { title: 'Primer intento' }));
+    save.change(editDraft(draft, { title: 'Cambio más reciente' }));
+    await vi.advanceTimersByTimeAsync(1500);
+    failFirst(new Error('Falló el primer intento'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writer).toHaveBeenCalledTimes(2);
+    expect(onError).not.toHaveBeenCalled();
+    expect(await operations()).toEqual([expect.objectContaining({ fields: expect.objectContaining({ title: 'Cambio más reciente' }) })]);
+  });
+
+  it('una lectura fallida después de crear no duplica el borrador al editar otra vez', async () => {
+    const { deps, draft, operations } = await fixture();
+    const onError = vi.fn();
+    const readError = new Error('No se pudo leer la vista');
+    const save = createQuoteAutosave(async (input) => {
+      const result: Awaited<ReturnType<typeof saveDraft>>[] = [];
+      const action = await runSessionAction(async () => { result.push(await saveDraft(deps, input)); }, async () => { throw readError; });
+      expect(action).toEqual({ ok: true, refreshed: false });
+      if (!result[0]) throw new Error('No se guardó el borrador ficticio');
+      return result[0];
+    }, { onError });
+
+    save.change(editDraft(draft, { title: 'Primer guardado' }));
+    const first = await save.flush();
+    save.change(editDraft(draft, { title: 'Segundo guardado' }));
+    expect(await save.flush()).toMatchObject({ id: first?.id, title: 'Segundo guardado' });
+    expect((await operations()).map(({ kind }) => kind)).toEqual(['create', 'update']);
+    expect(onError).not.toHaveBeenCalled();
+
+    const writeError = new Error('No se pudo guardar');
+    await expect(runSessionAction(async () => { throw writeError; }, async () => { throw readError; }))
+      .resolves.toEqual({ ok: false, error: writeError });
+  });
+
+  it('CA-COT-04: ajustar, cambiar de tamaño o guardar como ramo nuevo conserva la receta original', async () => {
+    const { deps, draft, model } = await fixture();
+    const adjusted = editDraft(draft, {
+      lines: draft.lines.map((line) => line.type === 'material' ? { ...line, qty: '1.5' } : line),
+      finalPriceCents: 80000,
+    });
+    const sized = resizeDraft(adjusted, 'grande', model.variants);
+    expect(sized.lines[0]).toMatchObject({ qty: '3' });
+    expect(sized.costCents).toBe(30000);
+    const saved = await saveDraft(deps, sized);
+    const copied = await saveQuoteAsModel(deps, saved, 'Copia ficticia');
+    const { models } = await loadCatalog(deps.store);
+    expect(models.find(({ id }) => id === model.id)?.recipe).toEqual(model.recipe);
+    expect(models.find(({ id }) => id === copied.id)?.recipe).toEqual([expect.objectContaining({ qty: '3' })]);
+    expect(resizeDraft(sized, null, model.variants).lines[0]).toMatchObject({ qty: '1.5' });
+  });
+
+  it('un cambio de tamaño conserva tres decimales y se puede guardar como ramo nuevo', async () => {
+    const { deps, draft } = await fixture();
+    const sizes = [{ id: 'triple', label: 'Triple', multiplier: '3' }];
+    const tripled = editDraft(resizeDraft(draft, 'triple', sizes), {
+      lines: draft.lines.map((line) => line.type === 'material' ? { ...line, qty: '1' } : line),
+    });
+    const back = resizeDraft(tripled, null, sizes);
+    expect(back.lines[0]).toMatchObject({ qty: '0.333' });
+    const saved = await saveDraft(deps, back);
+    await expect(saveQuoteAsModel(deps, saved, 'Copia ficticia de tamaño')).resolves.toBeTruthy();
+  });
+
+  it('avisa si la cantidad ajustada supera la precisión del catálogo y no la redondea', async () => {
+    const { deps, draft } = await fixture();
+    const exact = editDraft(draft, { lines: draft.lines.map((line) => line.type === 'material' ? { ...line, qty: '0.1234' } : line) });
+    const saved = await saveDraft(deps, exact);
+    await expect(saveQuoteAsModel(deps, saved, 'Copia ficticia')).rejects.toThrow('más de tres decimales');
+    expect((await loadCatalog(deps.store)).models).toHaveLength(1);
+    expect((await loadQuotes(deps.store)).quotes[0]?.lines[0]).toMatchObject({ qty: '0.1234' });
+  });
+
+  it('guarda un borrador con descuento mientras falta el motivo y lo exige antes de enviar', async () => {
+    const { deps, draft, operations } = await fixture();
+    const save = createQuoteAutosave(deps);
+    const clientId = await addClient(deps);
+    const discounted = editDraft(draft, { finalPriceCents: 17000, clientId });
+    save.change(discounted);
+    const saved = await save.flush();
+    expect(saved).toMatchObject({ finalPriceCents: 17000, finalReason: null, status: 'borrador' });
+    if (!saved) throw new Error('No se guardó el borrador ficticio');
+    await expect(transitionQuote(deps, saved.id, 'enviada')).rejects.toThrow('Escribe el motivo');
+    expect(await operations()).toHaveLength(1);
+    save.change(editDraft(discounted, { finalReason: 'Ramo sencillo' }));
+    await expect(save.flush()).resolves.toMatchObject({ status: 'borrador', finalPriceCents: 17000, finalReason: 'Ramo sencillo' });
+    await expect(transitionQuote(deps, saved.id, 'enviada')).resolves.toMatchObject({ status: 'enviada' });
+  });
+
+  it('CA-COT-08: la temporada solo cambia las flores que la tienen y no borra el aviso de precios', async () => {
+    const { draft } = await fixture();
+    const rosa = { id: 'm-rosa-t', name: 'Rosa ficticia', kind: 'flor', synonyms: [], recipeUnit: 'tallo', packagePriceCents: 20000, unitsPerPackage: 10, seasonPriceCents: 26000, applyFactor: true, active: true };
+    const papel = { id: 'm-papel-t', name: 'Papel ficticio', kind: 'insumo', synonyms: [], recipeUnit: 'pliego', packagePriceCents: 1000, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true, active: true };
+    const quoted = editDraft(draft, { lines: [lineFromMaterial(rosa, 'unidad', '12', false), lineFromMaterial(papel, 'unidad', '2', false)] });
+    // The paper went up after it was quoted: the draft shows the price notice for that line.
+    const today = [rosa, { ...papel, packagePriceCents: 1500 }];
+    expect(draftStaleLines(quoted, today)).toEqual([1]);
+    const seasonal = toggleSeasonPrices(quoted, today, true);
+    expect(seasonal.lines[0]).toMatchObject({ packagePriceCents: 26000, seasonApplied: true });
+    expect(seasonal.lines[1]).toMatchObject({ packagePriceCents: 1000 });
+    expect(draftStaleLines(seasonal, today)).toEqual([1]);
+  });
+
+  it('CA-COT-06: avisa en borrador y conserva el precio final. Después de enviar congela la cotización', async () => {
+    const { deps, catalog, draft, materialId, operations } = await fixture();
+    const clientId = await addClient(deps);
+    const material = catalog.materials.find(({ id }) => id === materialId)!;
+    const seasonal = repriceDraft(draft, catalog.materials, true);
+    const saved = await saveDraft(deps, editDraft(seasonal, { finalPriceCents: 50000, clientId }));
+    await saveMaterial(deps, materialId, { ...materialInputOf(material), seasonPriceCents: 15000 });
+    const changed = (await loadCatalog(deps.store)).materials;
+
+    expect(draftStaleLines(saved, changed)).toEqual([0]);
+    const refreshed = await saveDraft(deps, repriceDraft(draftFromRecord(saved), changed));
+    expect(refreshed).toMatchObject({ finalPriceCents: 50000, costCents: 15000, lines: [expect.objectContaining({ seasonApplied: true })] });
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    await saveMaterial(deps, materialId, { ...materialInputOf(material), seasonPriceCents: 20000 });
+    const today = (await loadCatalog(deps.store)).materials;
+    expect(draftStaleLines(sent, today)).toEqual([]);
+    await expect(saveDraft(deps, editDraft(draftFromRecord(refreshed), { title: 'Cambio de prueba' }))).rejects.toThrow('ya no es un borrador');
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === sent.id)).toEqual(sent);
+
+    const copy = await anotherVersion(deps, sent);
+    expect(copy.id).not.toBe(sent.id);
+    expect(copy).toMatchObject({ status: 'borrador', clientId, costCents: 20000, finalPriceCents: 50000, manualPriceReferenceCents: 39000, sentAt: null, validUntil: null });
+    expect(changedPriceSuggestion(draftFromRecord(copy))).toBe(52000);
+    expect(await operations()).toHaveLength(4);
+  });
+
+  it('descarta un borrador sin borrarlo y lo saca de la lista de borradores', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    expect(await discardDraft(deps, saved)).toMatchObject({ id: saved.id, status: 'cancelada', sentAt: null, closedAt: deps.now() });
+    const book = await loadQuotes(deps.store);
+    expect(book.quotes.filter(({ status }) => status === 'borrador')).toHaveLength(0);
+    expect(book.quotes.find(({ id }) => id === saved.id)?.status).toBe('cancelada');
+  });
+
+  it('otra versión conserva el importe y el motivo de la cotización negociada', async () => {
+    const { deps, draft, materialId, catalog } = await fixture();
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId, finalPriceCents: 17000, finalReason: 'Cliente recurrente' }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    const material = catalog.materials.find(({ id }) => id === materialId)!;
+    await saveMaterial(deps, materialId, { ...materialInputOf(material), packagePriceCents: 12000 });
+    const copy = await anotherVersion(deps, sent);
+    expect(copy).toMatchObject({ finalPriceCents: 17000, finalReason: 'Cliente recurrente', manualPriceReferenceCents: 26000 });
+    expect(changedPriceSuggestion(draftFromRecord(copy))).toBe(31200);
+  });
+
+  it('guarda el nombre para el cliente y lo conserva al enviar sin renombrar el ramo', async () => {
+    const { deps, draft, model } = await fixture();
+    const clientId = await addClient(deps);
+    expect(draft.title).toBe(model.name);
+    const saved = await saveDraft(deps, editDraft(draft, { title: 'Ramo para el aniversario', clientId }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent.title).toBe('Ramo para el aniversario');
+    await expect(saveDraft(deps, editDraft(draftFromRecord(saved), { title: 'Otro nombre' }))).rejects.toThrow('ya no es un borrador');
+    expect((await loadCatalog(deps.store)).models.find(({ id }) => id === model.id)?.name).toBe(model.name);
+  });
+
+  it('al enviar congela la foto del ramo del catálogo; si después cambia, la enviada conserva la suya', async () => {
+    const { deps, draft, model } = await fixture();
+    const first = 'a'.repeat(32);
+    await saveModel(deps, model.id, { name: model.name, description: '', photoKey: first, recipe: model.recipe, variants: model.variants, active: true });
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent.sharePhotoKey).toBe(first);
+    expect(sent.shareImage).toBe(false);
+    await saveModel(deps, model.id, { name: model.name, description: '', photoKey: 'b'.repeat(32), recipe: model.recipe, variants: model.variants, active: true });
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === sent.id)?.sharePhotoKey).toBe(first);
+  });
+
+  it('pide cliente antes de enviar, aplica la vigencia local y deriva vencida sin escribir', async () => {
+    const { deps, draft, operations } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    await expect(transitionQuote(deps, saved.id, 'enviada')).rejects.toThrow('elige para quién es');
+    await expect(transitionQuote(deps, saved.id, 'aceptada')).rejects.toThrow('no se puede cambiar');
+    expect(await operations()).toHaveLength(1);
+
+    const clientId = await addClient(deps);
+    await saveDraft(deps, editDraft(draftFromRecord(saved), { clientId }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent).toMatchObject({ sentAt: '2026-11-27T05:59:59.000Z', validUntil: '2026-11-29' });
+    // Sending is never the client's consent to share her reference image (D-022, review Major).
+    expect(sent.shareImage).toBe(false);
+    expect(isExpired(sent, new Date('2026-11-30T05:59:59.000Z'))).toBe(false);
+    expect(isExpired(sent, new Date('2026-11-30T06:00:00.000Z'))).toBe(true);
+    expect(await transitionQuote(deps, sent.id, 'enviada')).toEqual(sent);
+    expect(await operations()).toHaveLength(3);
+    expect(await transitionQuote(deps, sent.id, 'aceptada')).toMatchObject({ acceptedAt: deps.now() });
+    await expect(transitionQuote(deps, sent.id, 'cancelada')).rejects.toThrow('no se puede cambiar');
+  });
+
+  it('protege del envío cuando cambió la cotización vista o la tarjeta que se preparó', async () => {
+    const { deps, draft, operations } = await fixture();
+    const clientId = await addClient(deps);
+    const opened = await saveDraft(deps, editDraft(draft, { clientId }));
+    const edited = await saveDraft(deps, editDraft(draftFromRecord(opened), { title: 'Nombre después de la vista' }));
+    await expect(transitionQuote(deps, opened.id, 'enviada', { expected: opened })).rejects.toThrow('cotización cambió');
+
+    const review = vi.fn((candidate: typeof edited) => {
+      expect(candidate).toMatchObject({ status: 'enviada', shareDepositPercent: 50, validUntil: '2026-11-29' });
+      throw new Error('Vuelve a revisar la tarjeta');
+    });
+    await expect(transitionQuote(deps, opened.id, 'enviada', { expected: edited, checkPreview: review })).rejects.toThrow('revisar la tarjeta');
+    expect(review).toHaveBeenCalledTimes(1);
+    expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({ status: 'borrador' });
+    expect(await operations()).toHaveLength(2);
+  });
+
+  it('confirma la versión dentro de la cola si otro guardado gana mientras prepara el envío', async () => {
+    const { deps, draft, operations } = await fixture();
+    const clientId = await addClient(deps);
+    const opened = await saveDraft(deps, editDraft(draft, { clientId }));
+    const sending = transitionQuote(deps, opened.id, 'enviada', { expected: opened });
+    const editing = saveDraft(deps, editDraft(draftFromRecord(opened), { title: 'Cambio durante el envío' }));
+    await expect(sending).rejects.toThrow('cotización cambió');
+    await expect(editing).resolves.toMatchObject({ status: 'borrador', title: 'Cambio durante el envío' });
+    expect(await operations()).toHaveLength(2);
+  });
+
+  it('lee la vigencia anterior como tres días, la puede cambiar y valida su rango', async () => {
+    const { deps, draft, catalog } = await fixture();
+    const setting: LocalRecord = {
+      entity: 'setting', id: SETTING_ID, fields: SEED_SETTINGS, revision: 1, lastOpId: null,
+      updatedBy: null, seq: 1, deleted: false,
+    };
+    await deps.store.applyPullPage([setting], {});
+    expect(await loadQuotes(deps.store)).toMatchObject({ validDays: 3, depositPercent: 50 });
+    await saveFactors(deps, catalog.factors, { quoteValidDays: 7 });
+    await expect(saveFactors(deps, catalog.factors, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    const clientId = await addClient(deps);
+    const quote = await saveDraft(deps, editDraft(draft, { clientId }));
+    expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ validUntil: '2026-12-03' });
+  });
+
+  it('al volver a compartir conserva la descripción y el anticipo que vio el cliente', async () => {
+    const { deps, draft, model } = await fixture();
+    const setting: LocalRecord = {
+      entity: 'setting', id: SETTING_ID, fields: { ...SEED_SETTINGS, depositPercent: 35 }, revision: 1,
+      lastOpId: null, updatedBy: null, seq: 1, deleted: false,
+    };
+    await deps.store.applyPullPage([setting], {});
+    await saveModel(deps, model.id, { ...modelInputOf(model), description: 'Descripción pública ficticia' });
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent).toMatchObject({ shareDescription: 'Descripción pública ficticia', shareDepositPercent: 35 });
+
+    await saveFactors(deps, undefined, { depositPercent: 40 });
+    await saveModel(deps, model.id, { ...modelInputOf(model), description: 'Descripción posterior' });
+    expect(await transitionQuote(deps, sent.id, 'enviada')).toEqual(sent);
+    const book = await loadQuotes(deps.store);
+    expect(book.depositPercent).toBe(40);
+    expect(book.quotes.find(({ id }) => id === sent.id)).toEqual(sent);
+    const next = await anotherVersion(deps, sent);
+    expect(next).toMatchObject({ status: 'borrador', shareDescription: null, shareDepositPercent: null });
+    expect(await transitionQuote(deps, next.id, 'enviada')).toMatchObject({ shareDepositPercent: 40 });
+  });
+
+  it('un acuse propio permite editar; una versión distinta de la socia nunca se pisa', async () => {
+    const { deps, draft, operations } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    const record = (await deps.store.getRecord('quote', saved.id))!;
+    await deps.store.applyPullPage([{ ...record, revision: 1, seq: 1 }], {});
+    const localEdit = await saveDraft(deps, editDraft(draftFromRecord(saved), { title: 'Mi edición' }));
+    expect((await operations()).at(-1)?.baseRevision).toBe(1);
+
+    const inFlight = saveDraft(deps, editDraft(draftFromRecord(localEdit), { title: 'Segundo cambio local' }));
+    const expectation = expect(inFlight).rejects.toThrow('Tu socia cambió');
+    await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, title: 'Edición de la socia' } }], {});
+    await expectation;
+    expect(await operations()).toHaveLength(2);
+    expect((await loadQuotes(deps.store)).quotes[0]?.title).toBe('Edición de la socia');
+  });
+
+  it('normaliza, busca por nombre o teléfono y advierte un teléfono repetido en el mismo equipo', async () => {
+    const deps = dependencies();
+    const [a, b] = await Promise.all([
+      saveClient(deps, null, clientInput),
+      saveClient(deps, null, { ...clientInput, name: 'Otro nombre', phone: '+52 (555) 000-0001' }),
+    ]);
+    expect(a.status).toBe('saved');
+    expect(b).toMatchObject({ status: 'duplicate', client: { name: 'Lía Ficticia', phone: '+525550000001' } });
+    const { clients } = await loadQuotes(deps.store);
+    expect(searchClients(clients, 'LIA FICT')).toEqual(clients);
+    expect(searchClients(clients, '555 000-0001')).toEqual(clients);
+    expect(searchClients(clients, '+52 (555) 000-0001')).toEqual(clients);
+    expect(searchClients(clients, '555 000-0002')).toEqual([]);
+    await expect(saveClient(deps, null, { ...clientInput, phone: '12' })).rejects.toThrow('Revisa el número');
+    expect(await deps.store.listPending()).toHaveLength(1);
+  });
+});

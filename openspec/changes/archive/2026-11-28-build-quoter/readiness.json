@@ -1,0 +1,365 @@
+{
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-015-build-quoter.md#revisión-adversarial-independiente-81-28-de-noviembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "change": "build-quoter",
+  "evidence": [
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#revisión-adversarial-independiente-81-28-de-noviembre-de-2026",
+      "justification": "Revisor independiente en solo lectura: 0 Blockers y 3 Majors, corregidos en bd74d88; Minors corregidos, aceptados o diferidos con su motivo, y 5 Questions registradas.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#entorno-ficticio-desplegado",
+      "justification": "Ensayo local del 28 nov 2026 con una clienta y una cotización enviada ficticias: export y restauración en otra base con hashes idénticos; ninguna base remota tocada.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#dependencias-nuevas-y-sus-licencias",
+      "justification": "Dependencias nuevas MIT. Firebase en Spark sin facturación (USD 0). Cloudflare en el plan gratuito sin tarjeta según E-009.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/10-data-model.md",
+      "justification": "Sin datos reales desplegados ni migraciones nuevas: el Worker se despliega antes que la web y el APK, y las instalaciones con la versión anterior ignoran las entidades que no conocen.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/10-data-model.md",
+      "justification": "Secciones 4.4 y 4.5 con client, quote y manualPriceReferenceCents; el protocolo v1 no cambia de versión y el Worker valida cada registro con el diccionario compartido.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/32#issuecomment-6861760487",
+      "justification": "Ignacio aprobó el diccionario por delegación (D-044). Este change solo usa clientes y ramos ficticios; los datos reales de clientes esperan los plazos de retención de MACA (D-019).",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#entorno-ficticio-desplegado",
+      "justification": "Página, manifiesto y service worker 200; pull sin credencial 401; /health 200 en el último redespliegue.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#verdad-visual-contra-la-dirección-b",
+      "justification": "Capturas contra las pantallas 1, 3 y 4 de la dirección B y la corrección de la cotización con capturas del S21 (634e994); los cinco casos privados de CA-COT-03 coinciden en costo y referencias; los ocho precios del catálogo ficticio coinciden con los esperados.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/112",
+      "justification": "Issue con Historia Original intacta, Enriquecida y bloque de readiness; gate de propose en verde. El PR cierra también #45, #47, #50, #51 y #53.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#galaxy-s21-27-de-noviembre-de-2026",
+      "justification": "Árbol de accesibilidad del S21 (lo que lee TalkBack): todos los controles dicen qué hacen; foco visible en Edge; los campos menores de 48 dp se corrigieron con prueba.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#galaxy-s21-27-de-noviembre-de-2026",
+      "justification": "Sin conexión con modo avión y Wi-Fi apagado: «2 por enviar al tener internet»; al volver, «Todo guardado» en 18.8 s; historial vacío al solo consultar; «Guardado solo aquí» sin sesión.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#entorno-ficticio-desplegado",
+      "justification": "QA con D1 y KV propios: dos cuentas y dos instalaciones, 12 s de pull programado, CPU de 3 y 4 ms y 8, 10 y 4 sentencias D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#seguridad-de-lo-compartido-y-de-los-datos-de-clientes",
+      "justification": "Lo compartido solo lleva nombre, descripción, precio final, vigencia y anticipo; los clientes viven cifrados en el dispositivo (D-033); la retención espera la confirmación de MACA (D-019). Todo lo probado es ficticio.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md",
+      "justification": "Sin rutas nuevas: quote y client viajan por el mismo push y pull autenticado; el Worker valida la autoría con la cuenta autenticada y deja los campos de fusión y anonimización solo al servidor. Firebase de QA: el registro y el borrado por las usuarias se tratan en 6.1.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-quoter/proposal.md",
+      "justification": "Change de producto: ui (cotización, Lista para enviar, Cotizaciones y Clientes), auth-security (autoría y campos congelados), backend-api (validación del Worker), data-migration-sync (quote y client) e infra-deploy (QA y APK).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-quoter/residency-state-review.json",
+      "justification": "La tarea 7.2 revisó las seis guías y sus fuentes canónicas con base en la evidencia local y de QA.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-quoter/tasks.md",
+      "justification": "Desvíos registrados: APK release local en lugar de EAS en la nube (6.3, D-043), la cotización genérica rechazada y corregida contra la tarjeta del cliente (E-015, docs/residencia/ux/07-contrato-visual.md) y la prueba de pasillo con personas movida a la sesión con las floristas (6.4).",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md",
+      "justification": "Reconexión tras sin conexión, conflicto con una cotización enviada sin pérdida, deshacer al quitar una línea en 5 s y descartar borrador con confirmación (verificados en Edge y en QA).",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#entorno-ficticio-desplegado",
+      "justification": "Rollback de QA a la versión anterior al 100 % probado; el APK anterior se conserva para reinstalar.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-015-build-quoter.md#seguridad-de-lo-compartido-y-de-los-datos-de-clientes",
+      "justification": "Amenazas cubiertas: fuga de costos o datos del cliente en lo compartido (centinelas CA-NOT-01), edición de otra cuenta al enviar, autoría suplantada, cambio de precio tras enviar y vínculo con tokens alterados o revocados; cada una con su prueba en E-015.",
+      "profileCondition": null
+    }
+  ],
+  "exceptions": [],
+  "issue": 112,
+  "rollback": {
+    "evidence": "En QA se restauró la versión anterior del Worker al 100 % con probes 200, 200 y 401 (E-015); el APK anterior se conserva. Revertir el PR restaura el código; no hay migraciones.",
+    "justification": "Rollback ensayado en el entorno ficticio.",
+    "status": "verified",
+    "strategy": "Restaurar la versión anterior del Worker de QA registrada en la bitácora privada e instalar el APK anterior. Conservar los recursos de QA y sus datos ficticios."
+  },
+  "schemaVersion": "1.0.0",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Árbol de accesibilidad del S21 en las pantallas nuevas y en las de #110: todos los controles con nombre; los cuatro campos de menos de 48 dp se corrigieron (4b81256 y 65eb08d) con prueba; el − y el + del rediseño conservan 48 de área tocable con un círculo de 36 (designContract.test.ts). Foco visible de 2 px en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "server quote.test.ts: autoría validada con la cuenta autenticada, campos congelados al enviar (frozen_quote) y cadena de revisiones de la misma instalación. Contra QA (6.1): 7 negativos de vínculo PASS sin escrituras en D1.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Sin migraciones nuevas ni cambio de versión del protocolo; las suites de sincronización de #110 pasan sin cambio de contrato y el simulador de convergencia corre 12 semillas en verde.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "app: 178 pruebas de vitest y 3 de node (28 nov 2026), incluida la prueba de contrato visual; recorrido de 16 escenarios en Edge con 0 errores de consola; recorrido físico en el Galaxy S21 (E-015).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "server sync.test.ts y guard.test.ts; app: reintento del autoguardado y escritura perdida sin doble guardado; contra QA, dos cuentas con edición cruzada y conflicto reportado en una cotización enviada (E-015).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "check-web-export-env.mjs hace fallar export:web sin EXPO_PUBLIC_FIREBASE_API_KEY (3 pruebas de node); wrangler.deploy.jsonc sigue ignorado y las variables se nombran sin valores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "server: 100 pruebas de workerd, incluida quote.test.ts; shared: 74, incluidas quote.test.ts y el diccionario con quote y client (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-015, 10-data-model (quote, client y manualPriceReferenceCents), el plan de experiencia, catalogo-demo-cotizador y el diseño del change existen; residency:state:check PASS en residency-state-review y private-sources (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "Respaldo y restauración local con wrangler d1 export: registros, bitácora y meta idénticos por hash con una cotización enviada; FROZEN_AFTER_SEND cubierto en shared y server (E-015).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Dependencias nuevas MIT (E-015). npm audit: shared 0; server 6 altos solo de desarrollo (0 con --omit=dev); app 11 (1 bajo, 7 moderados y 3 altos), todos de @expo/cli y workbox-build, herramientas de compilación; ninguno viene de las dependencias nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "Web y Worker de QA desplegados con datos ficticios; el último redespliegue respondió /health 200 con la tarjeta del catálogo completo visible (28 nov 2026). APK de vista previa 634e994 (16 KB PASS) instalado en el S21.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "shared quote.test.ts y server quote.test.ts: montos fuera de rango (isSafeCents), teléfono fuera de E.164, costo incoherente, cambio de origen, fechas de transición inválidas y precio de una cotización enviada, todos rechazados sin cambiar la revisión.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto), que enlaza E-015 directamente (2 saltos). AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "QA: /health 200; la página, manifest.json y sw.js 200; /api/v1/pull sin credencial 401 (E-015).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "El cambio no agrega migraciones. En el ensayo local se aplicaron 0001 a 0003 sobre una base vacía y se cargaron una clienta y una cotización ficticias (E-015, 28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "Sin migraciones que revertir: el rollback es volver a la versión anterior del Worker, ensayado en QA (E-015, «PASS en rollback»).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "E-015 separa PASS, SKIP y FAIL por prueba (6.1: 7 PASS, 3 SKIP y 2 FAIL de configuración), distingue la API de los dispositivos reales y deja la prueba de pasillo con personas para la sesión con las floristas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "Wrangler Tail en QA: cpuTime de 3 ms en el push y 4 ms en el pull de una cotización (máximo 10 ms); budget.test.ts lee x-d1-statements por petición: 8 sentencias para alta, 10 para edición y 4 por pull.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "node ./.project-constructor/openspec.mjs validate build-quoter --strict: válido (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 26 archivos Markdown del diff contra la base de la rama: 270 enlaces relativos, 0 rotos (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Galaxy S21 (360 dp) en la app y en Chrome móvil; la web en Chrome del S21 revisada síntoma por síntoma por DevTools (E-015, 5.3): 100dvh, campos a 16 px, sin hover pegado ni recarga por deslizamiento.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "En QA se desplegó una segunda versión y se restauró la anterior al 100 %; página, manifiesto y consulta sin sesión volvieron a 200, 200 y 401 (E-015).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido de solo lectura del diff contra origin/main: 0 llaves de Firebase, 0 JWT, 0 subdominios workers.dev, 0 llaves privadas y 0 de los 7 identificadores privados de QA; el único hexadecimal de 32 es una llave de imagen de prueba (28 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "server session.test.ts en verde; contra QA, revincular una instalación revocada y hacer pull con una credencial revocada devolvieron 401 device_revoked (E-015, 6.1).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Verdad visual contra las pantallas 1, 3 y 4 de la dirección B y la tarjeta del cliente (E-015). La cotización genérica que Ignacio rechazó se corrigió en 634e994 con capturas del S21, y designContract.test.ts vigila el contrato visual: 7 de 7 comprobaciones fallan con el diseño anterior y pasan con el corregido.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ]
+}

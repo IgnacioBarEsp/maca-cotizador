@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "flow": "build-quoter-remediation",
+  "date": "2026-11-28",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-5a3108f48d50",
+      "evidence": "product/server/src/sync.ts (quoteDates con FUTURE_DATE_MARGIN_MS de 6 h) y product/server/test/quote.test.ts («rechaza fechas de envío o de respuesta en el futuro, con margen para un reloj un poco adelantado»): sentAt a 48 h y acceptedAt a 30 h se rechazan sin cambiar la revisión; sentAt a 1 h se acepta. Worker 101 de 101 (28 nov 2026)."
+    },
+    {
+      "id": "debt-f75fe431ecf7",
+      "evidence": "product/app/src/quote/repository.ts (readQuotes cuenta en unreadable las cotizaciones con foto de precios que no pasan el diccionario local, sin contar las del spike) y product/app/src/ui/QuoteLists.tsx (aviso en «Cotizaciones»); prueba «cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike» en product/app/src/quote/repository.test.ts (28 nov 2026)."
+    }
+  ],
+  "notes": "Saneamiento dentro de #112 antes del merge: el gate de deuda de CI pausó el plan del producto en 6 de 5 unidades. Se corrigieron con pruebas dos de las cuatro deudas menores que dejó la revisión 8.1 (fecha de envío en el futuro y cotización que no se puede abrir), sin deuda nueva."
+}

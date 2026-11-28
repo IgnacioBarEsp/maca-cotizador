@@ -2,10 +2,10 @@
 // outbox (10-data-model §1), carries its author and creation instant, and sends only the fields that changed so a
 // concurrent edit of another field on the other device is kept by the field merge.
 
-import { MissingMaterialError, duplicateNames, modelTotals, modelsUsingMaterial, normalizeName, type Material, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
+import { MissingMaterialError, duplicateNames, modelTotals, modelsUsingMaterial, normalizeName, recipeLines, type Material, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
 import { draftFields, type MaterialDraft } from '../../../shared/src/domain/catalog-import';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import type { Factor, Totals } from '../../../shared/src/domain/pricing';
+import { totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
@@ -90,7 +90,7 @@ const str = (value: FieldValue | undefined): string => (typeof value === 'string
 const optionalStr = (value: FieldValue | undefined): string | null => (typeof value === 'string' && value !== '' ? value : null);
 const num = (value: FieldValue | undefined, fallback = 0): number => (typeof value === 'number' ? value : fallback);
 
-function toMaterial(record: LocalRecord): MaterialRecord {
+function toMaterial(record: Pick<LocalRecord, 'id' | 'fields'>): MaterialRecord {
   const f = record.fields;
   return {
     id: record.id,
@@ -236,31 +236,76 @@ const same = (a: FieldValue | undefined, b: FieldValue | undefined) => (a ?? nul
  * `base` holds the fields as the form showed them when it opened: comparing against it, and not against the store,
  * keeps an edit that the other device synced meanwhile on a field this user did not touch (review M1).
  */
-async function write(deps: CatalogDeps, entity: 'material' | 'model', id: string | null, fields: Fields, base?: Fields): Promise<string> {
+async function write(deps: CatalogDeps, entity: 'material' | 'model', id: string | null, fields: Fields, base?: Fields) {
   if (id === null) {
     const created = { createdBy: deps.author, createdAt: deps.now(), ...withoutNulls(fields) };
     const problem = validateRecord(entity, created);
     if (problem) throw new ValidationError(problem);
     const newId = deps.newId();
     await deps.engine.create(entity, newId, created);
-    return newId;
+    return { id: newId };
   }
   const existing = await deps.store.getRecord(entity, id);
   if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
   const reference = base ?? existing.fields;
   const patch = Object.fromEntries(Object.entries(fields).filter(([key, value]) => !same(reference[key], value)));
-  if (Object.keys(patch).length === 0) return id;
-  const problem = validateRecord(entity, { ...existing.fields, ...patch });
-  if (problem) throw new ValidationError(problem);
-  await deps.engine.update(entity, id, patch);
-  return id;
+  if (Object.keys(patch).length === 0) return { id };
+  let edited: { before: Fields; after: Fields } | undefined;
+  await deps.engine.update(entity, id, patch, (current) => {
+    const after = { ...current.fields, ...patch };
+    const problem = validateRecord(entity, after);
+    if (problem) throw new ValidationError(problem);
+    edited = { before: current.fields, after };
+  });
+  return { id, edited };
 }
 
-/** Saves a material and returns the names of other active materials with the same name (a warning, never a block). */
-export async function saveMaterial(deps: CatalogDeps, id: string | null, input: MaterialInput, base?: MaterialInput): Promise<{ id: string; duplicates: string[] }> {
-  const { materials } = await loadCatalog(deps.store);
-  const duplicates = input.active ? duplicateNames(materials, { id: id ?? undefined, name: input.name }).map((material) => material.name) : [];
-  return { id: await write(deps, 'material', id, materialFields(input), base ? materialFields(base) : undefined), duplicates };
+export interface BouquetPriceImpact {
+  priceChanges: number;
+  seasonalPriceChanges: number;
+  needsReview: number;
+}
+
+/** Compare the visible cents before and after the save. An alternative is not part of the current price. */
+function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Fields; after: Fields }): BouquetPriceImpact {
+  const impact = { priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 };
+  if (!edit) return impact;
+  const before = toMaterial({ id, fields: edit.before });
+  const after = toMaterial({ id, fields: edit.after });
+  const bouquets = catalog.models.filter((model) => model.recipe.some((line) => line.materialId === id));
+  if (before.active && !after.active) impact.needsReview = bouquets.length;
+
+  const ruleChanged = before.unitsPerPackage !== after.unitsPerPackage || before.applyFactor !== after.applyFactor;
+  const regularChanged = ruleChanged || before.packagePriceCents !== after.packagePriceCents;
+  const seasonalChanged = ruleChanged || (before.seasonPriceCents ?? before.packagePriceCents) !== (after.seasonPriceCents ?? after.packagePriceCents);
+  if (!regularChanged && !seasonalChanged) return impact;
+
+  const pricedBefore = new Map(catalog.materials.map((material) => [material.id, material]));
+  const pricedAfter = new Map(pricedBefore);
+  pricedBefore.set(id, before);
+  pricedAfter.set(id, after);
+
+  const changesPrice = (model: Model, useSeason: boolean) => [null, ...model.variants.map(({ id: variantId }) => variantId)].some((variantId) => {
+    const previous = totals(recipeLines(model, pricedBefore, variantId, useSeason), catalog.factors).references;
+    const next = totals(recipeLines(model, pricedAfter, variantId, useSeason), catalog.factors).references;
+    return previous.some((reference, index) => reference.priceCents !== next[index]?.priceCents);
+  });
+
+  for (const model of bouquets) {
+    if (model.recipe.some((line) => !pricedBefore.has(line.materialId))) continue;
+    if (regularChanged && changesPrice(model, false)) impact.priceChanges += 1;
+    // Count a bouquet once if its regular and seasonal prices both change.
+    else if (seasonalChanged && changesPrice(model, true)) impact.seasonalPriceChanges += 1;
+  }
+  return impact;
+}
+
+/** Saves a material, then reports duplicate names and the effect on existing bouquets. */
+export async function saveMaterial(deps: CatalogDeps, id: string | null, input: MaterialInput, base?: MaterialInput): Promise<{ id: string; duplicates: string[]; impact: BouquetPriceImpact }> {
+  const catalog = await loadCatalog(deps.store);
+  const duplicates = input.active ? duplicateNames(catalog.materials, { id: id ?? undefined, name: input.name }).map((material) => material.name) : [];
+  const written = await write(deps, 'material', id, materialFields(input), base ? materialFields(base) : undefined);
+  return { id: written.id, duplicates, impact: bouquetPriceImpact(catalog, written.id, written.edited) };
 }
 
 export async function saveModel(deps: CatalogDeps, id: string | null, input: ModelInput, base?: ModelInput): Promise<{ id: string; duplicates: string[] }> {
@@ -275,16 +320,18 @@ export async function saveModel(deps: CatalogDeps, id: string | null, input: Mod
     }
   }
   const duplicates = input.active ? duplicateNames(models, { id: id ?? undefined, name: input.name }).map((model) => model.name) : [];
-  return { id: await write(deps, 'model', id, modelFields(input), base ? modelFields(base) : undefined), duplicates };
+  const written = await write(deps, 'model', id, modelFields(input), base ? modelFields(base) : undefined);
+  return { id: written.id, duplicates };
 }
 
 export async function setActive(deps: CatalogDeps, entity: 'material' | 'model', id: string, active: boolean): Promise<void> {
-  const existing = await deps.store.getRecord(entity, id);
-  if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
-  if (existing.fields.active === active) return;
-  const problem = validateRecord(entity, { ...existing.fields, active });
-  if (problem) throw new ValidationError(problem);
-  await deps.engine.update(entity, id, { active });
+  await write(deps, entity, id, { active });
+}
+
+export async function deactivateMaterial(deps: CatalogDeps, id: string): Promise<BouquetPriceImpact> {
+  const catalog = await loadCatalog(deps.store);
+  const written = await write(deps, 'material', id, { active: false });
+  return bouquetPriceImpact(catalog, id, written.edited);
 }
 
 /** A material used by a recipe is only deactivated (CA-CAT-06); the caller offers that instead. */
@@ -317,12 +364,23 @@ export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]
   return created;
 }
 
-export async function saveFactors(deps: CatalogDeps, factors: Factor[]): Promise<void> {
+export async function saveFactors(
+  deps: CatalogDeps,
+  factors?: Factor[],
+  { quoteValidDays, depositPercent }: { quoteValidDays?: number; depositPercent?: number } = {},
+): Promise<void> {
   const existing = await deps.store.getRecord('setting', SETTING_ID);
   if (!existing || existing.deleted) throw new Error('Entra con tu cuenta para cambiar tus precios; así también los ve tu socia.');
-  const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
-  if (existing.fields.factors === value) return;
-  const problem = validateRecord('setting', { ...existing.fields, factors: value });
-  if (problem) throw new ValidationError(problem);
-  await deps.engine.update('setting', SETTING_ID, { factors: value });
+  const patch: Fields = {};
+  if (factors !== undefined) {
+    const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
+    if (existing.fields.factors !== value) patch.factors = value;
+  }
+  if (quoteValidDays !== undefined && existing.fields.quoteValidDays !== quoteValidDays) patch.quoteValidDays = quoteValidDays;
+  if (depositPercent !== undefined && existing.fields.depositPercent !== depositPercent) patch.depositPercent = depositPercent;
+  if (Object.keys(patch).length === 0) return;
+  await deps.engine.update('setting', SETTING_ID, patch, (current) => {
+    const problem = validateRecord('setting', { ...current.fields, ...patch });
+    if (problem) throw new ValidationError(problem);
+  });
 }

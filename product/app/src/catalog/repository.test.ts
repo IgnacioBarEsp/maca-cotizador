@@ -7,6 +7,7 @@ import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
 import {
   ValidationError,
+  deactivateMaterial,
   importMaterials,
   loadCatalog,
   materialInputOf,
@@ -159,6 +160,48 @@ describe('catálogo de la app', () => {
     expect(await cost()).toEqual([9000, 15000]);
   });
 
+  it('cuenta los tres ramos cuyo precio cambia y distingue el precio de temporada', async () => {
+    const d = deps();
+    const rose = (await saveMaterial(d, null, material())).id;
+    const backup = (await saveMaterial(d, null, material({ name: 'Clavel ficticio' }))).id;
+    for (const qty of ['1', '2', '3']) {
+      await saveModel(d, null, { name: `Ramo ${qty}`, description: '', recipe: [line(rose, qty), line(rose, '1')], variants: [], active: true });
+    }
+    await saveModel(d, null, {
+      name: 'Ramo con alternativa', description: '', recipe: [{ ...line(backup, '1'), alternatives: [rose] }], variants: [], active: true,
+    });
+
+    const priceAt100 = async () => {
+      const { models, materials, factors } = await loadCatalog(d.store);
+      return models.map((model) => {
+        const result = modelCost(model, materials, factors);
+        return result.ok ? result.totals.references.find((reference) => reference.factorId === 'f100')?.priceCents : null;
+      });
+    };
+    const pricesBefore = await priceAt100();
+    const regular = material({ packagePriceCents: 30000 });
+    expect((await saveMaterial(d, rose, regular)).impact).toEqual({ priceChanges: 3, seasonalPriceChanges: 0, needsReview: 0 });
+    const pricesAfter = await priceAt100();
+    expect(pricesAfter.filter((value, index) => value !== pricesBefore[index])).toHaveLength(3);
+
+    const seasonal = { ...regular, seasonPriceCents: 24000 };
+    expect((await saveMaterial(d, rose, seasonal)).impact).toEqual({ priceChanges: 0, seasonalPriceChanges: 3, needsReview: 0 });
+    expect(await priceAt100()).toEqual(pricesAfter);
+    expect((await saveMaterial(d, rose, { ...seasonal, notes: 'nota' })).impact).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 });
+    expect((await saveMaterial(d, backup, material({ name: 'Clavel ficticio', packagePriceCents: 25001 }))).impact.priceChanges).toBe(0);
+
+    const recipes = (await loadCatalog(d.store)).models.map((model) => model.recipe);
+    expect((await saveMaterial(d, rose, { ...seasonal, active: false })).impact).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 3 });
+    expect(await priceAt100()).toEqual(pricesAfter);
+    expect((await loadCatalog(d.store)).models.map((model) => model.recipe)).toEqual(recipes);
+
+    await setActive(d, 'material', rose, true);
+    expect(await deactivateMaterial(d, rose)).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 3 });
+    expect(await deactivateMaterial(d, rose)).toEqual({ priceChanges: 0, seasonalPriceChanges: 0, needsReview: 0 });
+    expect(await priceAt100()).toEqual(pricesAfter);
+    expect((await loadCatalog(d.store)).models.map((model) => model.recipe)).toEqual(recipes);
+  });
+
   it('una variante jumbo ×2 duplica las cantidades y un adicional suma su precio (CA-CAT-03, CA-CAT-05)', async () => {
     const d = deps();
     const rose = (await saveMaterial(d, null, material({ packagePriceCents: 10000, unitsPerPackage: 1 }))).id;
@@ -216,5 +259,20 @@ describe('catálogo de la app', () => {
     const after = readCatalog(await d.store.listRecords());
     expect(after.factors.find((factor) => factor.isBase)?.multiplier).toBe('2.7');
     expect(Object.keys((await d.store.listPending())[0]?.op.fields ?? {})).toEqual(['factors']);
+  });
+
+  it('guardar solo la vigencia conserva un cambio de precios de la otra cuenta', async () => {
+    const d = deps();
+    const remoteFactors = JSON.stringify(JSON.parse(SEED_SETTINGS.factors as string)
+      .map((factor: { id: string; multiplier: string }) => factor.id === 'f100' ? { ...factor, multiplier: '3.2' } : factor));
+    await d.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false,
+      fields: { ...SEED_SETTINGS, factors: remoteFactors },
+    }], {});
+    await saveFactors(d, undefined, { quoteValidDays: 8 });
+    expect((await d.store.getRecord('setting', SETTING_ID))?.fields).toMatchObject({ factors: remoteFactors, quoteValidDays: 8 });
+    expect((await d.store.listPending())[0]?.op.fields).toEqual({ quoteValidDays: 8 });
+    await expect(saveFactors(d, undefined, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    expect((await d.store.listPending())).toHaveLength(1);
   });
 });

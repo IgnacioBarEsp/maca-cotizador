@@ -1,13 +1,16 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type KeyboardTypeOptions, type StyleProp, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
+import Animated, { cubicBezier, Easing, FadeOut, LayoutAnimationConfig, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
+import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import { canAnimatePress, noticeEntrance } from './motion';
 import type { SaveStatus } from './saveStatus';
-import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, type } from './theme';
+import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -28,13 +31,26 @@ export function useBack(onBack: () => void, enabled = true): void {
 }
 
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+  const initial = useInitialReducedMotion();
+  const [reduced, setReduced] = useState(initial);
   useEffect(() => {
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((value) => alive && setReduced(value)).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    if (Platform.OS === 'web') {
+      const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const update = () => setReduced(media.matches);
+      update();
+      media.addEventListener('change', update);
+      return () => media.removeEventListener('change', update);
+    }
+    let readInitialPreference = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      readInitialPreference = false;
+      setReduced(value);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (readInitialPreference) setReduced(value);
+    }).catch(() => undefined);
     return () => {
-      alive = false;
+      readInitialPreference = false;
       subscription.remove();
     };
   }, []);
@@ -68,14 +84,20 @@ interface TapProps {
   instant?: boolean;
 }
 
-/** Press feedback on the same frame: a 0.96 scale in 120 ms, or nothing when the phone asks for reduced motion. */
+const pressTransition = {
+  transitionProperty: 'transform',
+  transitionTimingFunction: cubicBezier(...motion.pressCurve),
+} as const;
+const restScale = { transform: [{ scale: 1 }], transitionDuration: motion.release };
+const pressedScale = { transform: [{ scale: motion.pressScale }], transitionDuration: motion.press };
+const touchRetention = { top: 12, bottom: 12, left: 12, right: 12 };
+const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_pressDelay: 0 };
+
+/** Move the visual surface while its target remains fixed. */
 export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide, instant }: TapProps) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
-  const animate = (to: number) => {
-    if (reduced || wide || instant) return;
-    Animated.timing(scale, { toValue: to, duration: motion.press, easing: motion.enter, useNativeDriver: Platform.OS !== 'web' }).start();
-  };
+  const keyboardPress = useRef(false);
+  const animatePress = canAnimatePress({ reduced, wide, instant, disabled, tab: accessibilityRole === 'tab' });
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -84,11 +106,18 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
       aria-selected={accessibilityRole === 'tab' ? !!selected : undefined}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={() => animate(motion.pressScale)}
-      onPressOut={() => animate(1)}
+      onPressIn={(event) => { keyboardPress.current = Platform.OS === 'web' && event.type === 'keydown'; }}
+      hitSlop={4}
+      pressRetentionOffset={touchRetention}
+      {...immediatePress}
     >
       {({ pressed }) => (
-        <Animated.View style={[style, { transform: [{ scale }] }, wide && pressed && styles.pressedWide, disabled && styles.disabled]}>{children}</Animated.View>
+        <Animated.View style={[
+          style, animatePress && pressTransition, animatePress && (pressed && !keyboardPress.current ? pressedScale : restScale),
+          wide && pressed && styles.pressedWide, !wide && !animatePress && pressed && styles.pressedInstant, disabled && styles.disabled,
+        ]}>
+          {children}
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -96,12 +125,14 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
 
 export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
-    <View style={styles.flex}>
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {children}
-      </ScrollView>
-      {footer}
-    </View>
+    <LayoutAnimationConfig skipExiting>
+      <View style={styles.flex} collapsable={false}>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+        {footer}
+      </View>
+    </LayoutAnimationConfig>
   );
 }
 
@@ -128,7 +159,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
       {status.needsAction ? (
-        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={styles.savedTarget}>
+        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
           <View style={[styles.savedPill, styles.savedPillWarn]}>{pill}</View>
         </Pressable>
       ) : (
@@ -191,13 +222,32 @@ const NOTICE_TONES = {
   error: { backgroundColor: color.softDanger, text: color.danger },
 } as const;
 
-export function Notice({ tone = 'info', children }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode }) {
-  const palette = NOTICE_TONES[tone];
+const noticeFadeOut = FadeOut.duration(motion.noticeExit).easing(Easing.bezier(...motion.exit)).reduceMotion(ReduceMotion.Never);
+
+// The entrance is a Reanimated 4 CSS animation, so the notice stays in the layout flow. On the web, layout animations
+// (`entering`/`exiting`) leave the view with `position: absolute`, and a second notice was drawn over the first one.
+// The exit keeps the layout animation only on the phone, where it does not take the view out of the flow.
+const noticeEasing = cubicBezier(...motion.enter);
+const noticeRiseIn = { ...noticeEntrance(false), animationTimingFunction: noticeEasing };
+const noticeOpacityIn = { ...noticeEntrance(true), animationTimingFunction: noticeEasing };
+
+function NoticeMotion({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
   return (
+    <Animated.View collapsable={false} style={reduced ? noticeOpacityIn : noticeRiseIn} exiting={Platform.OS === 'web' ? undefined : noticeFadeOut}>
+      {children}
+    </Animated.View>
+  );
+}
+
+export function Notice({ tone = 'info', children, animated = false }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode; animated?: boolean }) {
+  const palette = NOTICE_TONES[tone];
+  const content = (
     <View style={[styles.notice, { backgroundColor: palette.backgroundColor }]} accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
       <Text style={[type.body, { color: palette.text, fontSize: 14 }]}>{children}</Text>
     </View>
   );
+  return animated ? <NoticeMotion>{content}</NoticeMotion> : content;
 }
 
 export function Loading({ label }: { label: string }) {
@@ -274,7 +324,9 @@ interface FieldProps {
   error?: string | null;
   hint?: string;
   placeholder?: string;
-  keyboardType?: KeyboardTypeOptions;
+  keyboardType?: TextInputProps['keyboardType'];
+  inputMode?: TextInputProps['inputMode'];
+  enterKeyHint?: TextInputProps['enterKeyHint'];
   secureTextEntry?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words';
   multiline?: boolean;
@@ -282,11 +334,20 @@ interface FieldProps {
   prefix?: string;
 }
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
+const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
+  'decimal-pad': 'decimal',
+  'number-pad': 'numeric',
+  'phone-pad': 'tel',
+};
+
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
   return (
     <View style={styles.field}>
       <Text style={type.label}>{label}</Text>
-      <View style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}>
+      <View
+        {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
+        style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}
+      >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
           // The error goes in the spoken name, so TalkBack and web screen readers read it with the field (review m8).
@@ -298,6 +359,8 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           placeholder={placeholder}
           placeholderTextColor={color.muted}
           keyboardType={keyboardType}
+          inputMode={inputMode ?? (keyboardType ? fieldInputModes[keyboardType] : undefined)}
+          enterKeyHint={enterKeyHint ?? (onSubmitEditing ? 'done' : undefined)}
           secureTextEntry={secureTextEntry}
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
@@ -337,7 +400,8 @@ export function Chips<T extends string>({ label, options, value, onChange, names
               accessibilityLabel={names?.[option] ?? option}
               onPress={() => onChange(option)}
               {...spaceKey(() => onChange(option))}
-              style={[styles.chip, selected && styles.chipSelected]}
+              style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressedInstant]}
+              {...immediatePress}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{names?.[option] ?? option}</Text>
             </Pressable>
@@ -364,7 +428,8 @@ export function Choice<T extends string>({ label, options, value, onChange, name
               accessibilityLabel={names?.[option] ?? option}
               onPress={() => onChange(option)}
               {...spaceKey(() => onChange(option))}
-              style={[styles.choiceItem, selected && styles.choiceSelected]}
+              style={({ pressed }) => [styles.choiceItem, selected && styles.choiceSelected, pressed && styles.pressedInstant]}
+              {...immediatePress}
             >
               <Text style={[styles.choiceText, selected && styles.choiceTextSelected]}>{names?.[option] ?? option}</Text>
             </Pressable>
@@ -382,7 +447,7 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
       {options.map((option) => {
         const selected = option === value;
         return (
-          <Pressable key={option} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={names[option]} onPress={() => onChange(option)} style={[styles.segment, selected && styles.segmentOn]}>
+          <Pressable key={option} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={names[option]} onPress={() => onChange(option)} style={({ pressed }) => [styles.segment, selected && styles.segmentOn, pressed && styles.pressedInstant]} {...immediatePress}>
             <Text style={[styles.segmentText, selected && styles.segmentTextOn]}>{names[option]}</Text>
           </Pressable>
         );
@@ -393,7 +458,7 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
 
 export function Toggle({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string }) {
   return (
-    <Pressable style={styles.toggle} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))}>
+    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))} {...immediatePress}>
       <View style={styles.flexText}>
         <Text style={type.strong}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
@@ -444,25 +509,104 @@ export function Stepper({ value, onChange, step, unit, name, invalid }: { value:
   const bump = (direction: 1 | -1) => {
     const current = Number.isFinite(numeric) ? numeric : 0;
     const next = Math.max(0, Math.round((current + direction * step) * 1000) / 1000);
-    if (next > 0) onChange(String(next));
+    if (next > 0 && next !== current) {
+      onChange(String(next));
+      selectionTick();
+    }
   };
+  // Light circles inside full 48 px targets and the unit under the number, as in direction B (screen 3). The whole
+  // control stays 144 px wide so the name of the flower keeps the rest of the row.
   return (
     <View style={styles.stepper}>
-      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepButton} disabled={!(numeric > step)}>
-        <Icon name="minus" size={18} weight={2.2} />
+      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={!(numeric > step)}>
+        <View style={styles.stepButton}><Icon name="minus" size={15} weight={2.2} /></View>
       </Tap>
-      <TextInput
-        accessibilityLabel={`Cantidad de ${name} en ${unit}`}
-        value={value === '0.5' ? '½' : value}
-        onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
-        keyboardType="decimal-pad"
-        selectTextOnFocus
-        style={[styles.stepValue, invalid && styles.stepInvalid]}
-      />
-      <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={[styles.stepButton, styles.stepPlus]}>
-        <Icon name="plus" size={18} weight={2.2} />
+      <View style={styles.stepMiddle}>
+        <TextInput
+          accessibilityLabel={`Cantidad de ${name} en ${unit}`}
+          value={value === '0.5' ? '½' : value}
+          onChangeText={(text) => onChange(text.replace(',', '.').replace(/^(\d+)\s*½$/, (_, whole: string) => `${whole}.5`).replace('½', '0.5'))}
+          keyboardType="decimal-pad"
+          inputMode="decimal"
+          enterKeyHint="done"
+          selectTextOnFocus
+          style={[styles.stepValue, invalid && styles.stepInvalid]}
+        />
+        <View pointerEvents="none" style={styles.stepUnitWrap}><Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text></View>
+      </View>
+      <Tap instant onPress={() => bump(1)} accessibilityLabel={`Agregar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit}>
+        <View style={[styles.stepButton, styles.stepPlus]}><Icon name="plus" size={15} weight={2.2} /></View>
       </Tap>
-      <Text style={styles.stepUnit} numberOfLines={1}>{unit}</Text>
+    </View>
+  );
+}
+
+/**
+ * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
+ * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
+ */
+export function RecipeRow({ name, detail, note, action, stepper, below, first }: {
+  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean;
+  action?: { label: string; accessibilityLabel: string; onPress: () => void };
+}) {
+  const text = (
+    <View style={styles.recipeText}>
+      <Text style={styles.recipeName} numberOfLines={2}>{name}</Text>
+      {detail || action ? (
+        <Text style={styles.recipeDetail} numberOfLines={2}>
+          {detail}
+          {detail && action ? '  ·  ' : ''}
+          {action ? <Text style={styles.recipeAction}>{action.label}</Text> : null}
+        </Text>
+      ) : null}
+      {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+    </View>
+  );
+  return (
+    <View style={[styles.recipeLine, !first && styles.recipeLineBorder]}>
+      <View style={styles.recipeRow}>
+        <View style={styles.flex}>
+          {action ? <Tap instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} style={styles.recipeTap}>{text}</Tap> : text}
+        </View>
+        {stepper}
+      </View>
+      {below}
+    </View>
+  );
+}
+
+/** The last line of a recipe card: add a flower or a supply, in the same quiet voice as the lines above it. */
+export function RecipeAddRow({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Tap instant onPress={onPress} disabled={disabled} accessibilityLabel={label} style={styles.recipeAdd}>
+      <Icon name="plus" size={16} weight={2.2} tint={color.blue} />
+      <Text style={styles.recipeAddText}>{label}</Text>
+    </Tap>
+  );
+}
+
+const GridWidth = createContext(0);
+
+/** The width each card of a {@link BouquetGrid} gets, so its photo keeps the same proportion at any size. */
+export function useGridWidth(): number {
+  return useContext(GridWidth);
+}
+
+/**
+ * Bouquet cards in even columns: two on a phone, three or four on a wide screen. Widths are measured, never guessed,
+ * so a card can neither fall alone to the left nor stretch across the row.
+ */
+export function BouquetGrid({ children }: { children: ReactNode }) {
+  const [width, setWidth] = useState(0);
+  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const item = width > 0 ? Math.floor((width - space.md * (columns - 1)) / columns) : 0;
+  return (
+    <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {item > 0 && (
+        <GridWidth.Provider value={item}>
+          {Children.map(children, (child) => <View style={{ width: item }}>{child}</View>)}
+        </GridWidth.Provider>
+      )}
     </View>
   );
 }
@@ -488,7 +632,7 @@ export function BottomNav<T extends string>({ items, active, onChange }: { items
       {items.map((item) => {
         const selected = item.id === active;
         return (
-          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={styles.navItem}>
+          <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={({ pressed }) => [styles.navItem, pressed && styles.pressedInstant]} {...immediatePress}>
             <View style={[styles.navMark, selected && styles.navMarkOn]} />
             <Icon name={item.icon} size={23} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
             <Text style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
@@ -511,7 +655,7 @@ export function SearchBox({ value, onChangeText, placeholder }: { value: string;
   return (
     <View style={styles.search}>
       <Icon name="search" size={18} tint={color.muted} />
-      <TextInput accessibilityLabel={placeholder} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} />
+      <TextInput accessibilityLabel={placeholder} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search" />
     </View>
   );
 }
@@ -527,7 +671,7 @@ export const styles = StyleSheet.create({
   brandFlowers: { position: 'absolute', right: -10, bottom: -26, opacity: 0.95 },
   wordmark: { width: 150, height: 65 },
   brandWrap: { zIndex: 2, paddingBottom: 24, marginBottom: -24 },
-  savedTarget: { position: 'absolute', left: space.xl, bottom: 1, minHeight: TARGET, justifyContent: 'center' },
+  savedTarget: { position: 'absolute', left: space.xl, bottom: 1, zIndex: 3, minHeight: TARGET, justifyContent: 'center' },
   savedPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: color.paper, paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.pill, ...shadow },
   savedPillWarn: { backgroundColor: color.softGold, minHeight: 32 },
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
@@ -546,10 +690,11 @@ export const styles = StyleSheet.create({
   compact: { minHeight: TARGET, paddingHorizontal: space.lg, borderRadius: radius.md },
   compactText: { fontSize: 14 },
   disabled: { opacity: 0.45 },
+  pressedInstant: { opacity: 0.8 },
   pressedWide: { backgroundColor: '#F2ECE2' },
   field: { gap: 6 },
   inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
-  input: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
+  input: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
   prefix: { fontFamily: fontAssets.serif, fontSize: 17, color: color.muted, marginRight: 4 },
   multiline: { minHeight: 92, alignItems: 'flex-start' },
   inputMultiline: { textAlignVertical: 'top' },
@@ -575,12 +720,28 @@ export const styles = StyleSheet.create({
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
   tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
   tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepButton: { width: TARGET, height: TARGET, borderRadius: TARGET / 2, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  stepHit: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
   stepPlus: { backgroundColor: color.softBlue, borderColor: 'transparent' },
-  stepValue: { width: 48, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 19, color: color.ink, paddingVertical: 4 },
+  stepMiddle: { width: 48, justifyContent: 'center' },
+  stepValue: { ...textInputTarget, width: 48, textAlign: 'center', fontFamily: fontAssets.serif, fontSize: 20, color: color.ink, paddingTop: 0, paddingBottom: 11 },
   stepInvalid: { color: color.danger },
-  stepUnit: { width: 64, fontFamily: fontAssets.sans, fontSize: 12.5, color: color.muted },
+  stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
+  stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
+  recipeCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
+  recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
+  recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  recipeTap: { minHeight: TARGET, justifyContent: 'center' },
+  recipeText: { gap: 2, paddingVertical: 2 },
+  recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },
+  recipeDetail: { fontFamily: fontAssets.sans, fontSize: 12.5, lineHeight: 17, color: color.muted },
+  recipeAction: { fontFamily: fontAssets.sansSemibold, color: color.blue },
+  recipeNote: { fontFamily: fontAssets.serifItalic, fontSize: 13, lineHeight: 18, color: color.muted },
+  recipeAdd: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 52, paddingHorizontal: space.lg, borderTopWidth: 1, borderTopColor: color.line },
+  recipeAddText: { fontFamily: fontAssets.sansSemibold, fontSize: 15, color: color.blue },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
@@ -591,5 +752,5 @@ export const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
-  searchInput: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink },
+  searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
 });

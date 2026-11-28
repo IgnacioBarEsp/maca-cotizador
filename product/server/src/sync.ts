@@ -10,7 +10,8 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, isDictionaryEntity, kindAllowed, validateRecord } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, isDictionaryEntity, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
+import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
@@ -30,6 +31,8 @@ export const ORDER_STATES: readonly string[] = [
   'cancelado',
 ];
 const ORDER_IMMUTABLE_FIELDS = ['quoteId', 'folio', 'folioReview'];
+const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.
+const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 /** Exact shape of a folio a device requests: its code and a number. It also bounds the LIKE pattern (D1 allows 50 bytes). */
@@ -188,6 +191,16 @@ async function planOperation(
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
       const createProblem = validateRecord(op.entity, op.fields);
       if (createProblem) return invalid(op, createProblem, null);
+      if ((op.entity === 'quote' || op.entity === 'client') && op.fields.createdBy !== device.uid) {
+        return invalid(op, 'bad_fields:createdBy:autor', null);
+      }
+      if (op.entity === 'quote') {
+        if (op.fields.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
+        const snapshotProblem = quoteShareSnapshot(op.fields);
+        if (snapshotProblem) return invalid(op, snapshotProblem, null);
+        const dateProblem = quoteDates(op.fields, undefined, Date.parse(nowIso));
+        if (dateProblem) return invalid(op, dateProblem, null);
+      }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op);
       if (!('fields' in order)) return order;
@@ -201,7 +214,7 @@ async function planOperation(
       if (current.deleted_at) return gone(op, current);
       if (isProtected(op.entity)) {
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
-        const chained = op.prevOpId != null && current.last_op_id === op.prevOpId;
+        const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
         if (current.revision !== op.baseRevision && !chained) return conflict(op, current, 'stale_revision');
       }
       if (op.entity === 'order') {
@@ -215,6 +228,10 @@ async function planOperation(
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged);
       if (mergedProblem) return invalid(op, mergedProblem, current);
+      if (op.entity === 'quote') {
+        const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
+        if (problem) return invalid(op, problem, current);
+      }
       return {
         statements: [
           applied,
@@ -366,7 +383,9 @@ function validate(op: Operation, device: DeviceContext): string | null {
   const maxText = isDictionaryEntity(op.entity) ? JSON_FIELD_MAX_BYTES : 2000;
   for (const [key, value] of entries) {
     if (key.length > 64) return 'bad_fields';
-    if (typeof value === 'string' && value.length > maxText) return 'bad_fields';
+    if (typeof value === 'string' && value.length > maxText) {
+      return op.entity === 'quote' && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+    }
     if (typeof value === 'number' && !Number.isFinite(value)) return 'bad_fields';
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) return 'bad_fields';
   }
@@ -382,7 +401,82 @@ function validate(op: Operation, device: DeviceContext): string | null {
   };
   if (!allowed[op.entity].includes(op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  const serverField = serverOnlyField(op.entity, op.fields);
+  if (serverField) return `server_only_field:${serverField}`;
   return null;
+}
+
+/** The merged fields have already passed the shared dictionary. Reuse the row read for revision checks. */
+function validateQuoteUpdate(before: Fields, merged: Fields, now: number): string | null {
+  const previous = QUOTE_STATUSES.find((status) => status === before.status);
+  const next = merged.status as QuoteStatus;
+  if (!previous || !transitionAllowed(previous, next, merged.entry as QuoteEntry)) return 'bad_state_transition';
+
+  // Only a draft can change its snapshot: a sent, accepted (also at the counter), rejected or cancelled quote is frozen.
+  // `sentAt` is also frozen so a closed quote cannot shed the marker that keeps its snapshot frozen.
+  if (previous !== 'borrador' || before.sentAt != null) {
+    const changed = [...FROZEN_AFTER_SEND, 'sentAt', 'clientId'].find((field) => before[field] !== merged[field]);
+    if (changed) return `frozen_quote:${changed}`;
+  }
+  if (next !== 'enviada' && before.sentAt == null && (merged.sentAt != null || merged.validUntil != null)) {
+    return 'bad_fields:sentAt:estado';
+  }
+  const closedChange = ['acceptedAt', 'closedAt'].find((field) => before[field] != null && before[field] !== merged[field]);
+  if (closedChange) return `immutable_field:${closedChange}`;
+  return quoteShareSnapshot(merged, previous) ?? quoteDates(merged, previous, now);
+}
+
+function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {
+  const photoKey = fields.sharePhotoKey;
+  const snapshotField = ['sharePhotoKey', 'shareDescription', 'shareDepositPercent'].find((field) => fields[field] != null);
+  if (snapshotField && (!previous || previous === 'borrador') && fields.status !== 'enviada') {
+    return `bad_fields:${snapshotField}:estado`;
+  }
+  // The dictionary already checked that imageKeys is JSON with an array of keys.
+  if (typeof photoKey === 'string' && typeof fields.imageKeys === 'string' && JSON.parse(fields.imageKeys).includes(photoKey)) {
+    return 'bad_fields:sharePhotoKey:referencia';
+  }
+  return null;
+}
+
+/**
+ * A phone may answer hours late (it quoted without internet), but never from the future. The margin tolerates a clock
+ * that is a little off; beyond it, a sent date could stretch how long a quote stays valid (debt-5a3108f48d50).
+ */
+export const FUTURE_DATE_MARGIN_MS = 6 * 60 * 60 * 1000;
+
+function quoteDates(fields: Fields, previous: QuoteStatus | undefined, now: number): string | null {
+  const { status, sentAt, validUntil, acceptedAt, closedAt } = fields;
+  for (const [field, value] of [['sentAt', sentAt], ['acceptedAt', acceptedAt], ['closedAt', closedAt]] as const) {
+    const instant = quoteInstant(value);
+    if (instant && instant.getTime() > now + FUTURE_DATE_MARGIN_MS) return `bad_fields:${field}:futuro`;
+  }
+  if (status === 'borrador' && (sentAt != null || validUntil != null)) return 'bad_fields:sentAt:estado';
+  if (status !== 'aceptada' && acceptedAt != null) return 'bad_fields:acceptedAt:estado';
+  if (status !== 'rechazada' && status !== 'cancelada' && closedAt != null) return 'bad_fields:closedAt:estado';
+
+  // Require dates on new transitions. Existing snapshots may lack a historical date.
+  if (status === 'enviada' && status !== previous) {
+    if (typeof validUntil !== 'string') return 'bad_fields:validUntil:obligatorio';
+    const sent = quoteInstant(sentAt);
+    if (!sent) return 'bad_fields:sentAt:instante';
+    const first = quoteInstant(`${localDate(sent)}T00:00:00Z`);
+    const last = quoteInstant(`${validUntil}T00:00:00Z`);
+    if (!first || !last) return 'bad_fields:validUntil:fecha';
+    const days = (last.getTime() - first.getTime()) / DAY_MS;
+    if (days < 1 || days > MAX_QUOTE_VALID_DAYS) return 'bad_fields:validUntil:fecha';
+  }
+  if (status === 'aceptada' && (status !== previous || acceptedAt != null) && !quoteInstant(acceptedAt)) return 'bad_fields:acceptedAt:instante';
+  if ((status === 'rechazada' || status === 'cancelada') && (status !== previous || closedAt != null) && !quoteInstant(closedAt)) {
+    return 'bad_fields:closedAt:instante';
+  }
+  return null;
+}
+
+function quoteInstant(value: Fields[string] | undefined): Date | null {
+  if (typeof value !== 'string') return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === value.slice(0, 19) ? date : null;
 }
 
 async function isApplied(env: Env, opId: string): Promise<boolean> {

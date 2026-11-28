@@ -20,6 +20,13 @@ describe('formato de dinero y cantidades', () => {
     expect(moneyInput(null)).toBe('');
   });
 
+  it('solo admite un anticipo entero de 0 a 100 inclusive', () => {
+    expect(['0', '35', '100'].map((text) => parseCount(text, 100, 0))).toEqual([0, 35, 100]);
+    for (const text of ['', '-1', '101', '50.5', '1e2']) {
+      expect(parseCount(text, 100, 0)).toBeNull();
+    }
+  });
+
   it('acepta cantidades positivas de hasta 3 decimales y multiplicadores de hasta 4', () => {
     expect(parseQuantity('0.500')).toBe('0.5');
     expect(parseQuantity('03')).toBe('3');

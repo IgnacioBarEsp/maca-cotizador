@@ -7,13 +7,15 @@ import { AppState, Platform } from 'react-native';
 import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
 import { pendingImages, uploadQueued, type ImageTransport } from '../catalog/images';
-import { loadCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
+import { runSessionAction } from './session-action';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -62,6 +64,7 @@ export function useSession() {
   const [passphraseIsNew, setPassphraseIsNew] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
   const [failed, setFailed] = useState<FailedOp[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [pending, setPending] = useState(0);
@@ -74,7 +77,10 @@ export function useSession() {
   const lastActivity = useRef(Date.now());
 
   const refresh = useCallback(async (current: Session) => {
-    setCatalog(await loadCatalog(current.store));
+    const records = await current.store.listRecords();
+    if (sessionRef.current !== current) return;
+    setCatalog(readCatalog(records));
+    setQuoteData(readQuotes(records));
     setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
     setConflicts(await current.store.listConflicts());
@@ -218,17 +224,15 @@ export function useSession() {
     async (work: (current: Session) => Promise<void>, { background = false }: { background?: boolean } = {}): Promise<boolean> => {
       const current = sessionRef.current;
       if (!current) return false;
-      try {
-        // A background sync keeps the last message, so an error of the florist's own save stays visible (review re-check).
-        if (!background) setMessage('');
-        await work(current);
-        return true;
-      } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
-        return false;
-      } finally {
-        await refresh(current);
+      // A background sync keeps the last message, so an error of the florist's own save stays visible.
+      if (!background) setMessage('');
+      const result = await runSessionAction(() => work(current), () => refresh(current));
+      if (!result.ok) {
+        setMessage(result.error instanceof Error ? result.error.message : String(result.error));
+      } else if (!result.refreshed) {
+        setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
       }
+      return result.ok;
     },
     [refresh],
   );
@@ -360,6 +364,7 @@ export function useSession() {
     passphraseIsNew,
     session,
     catalog,
+    quoteData,
     pending,
     failed,
     conflicts,

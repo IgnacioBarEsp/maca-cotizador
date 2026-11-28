@@ -1,8 +1,10 @@
 // Product data dictionary (docs/residencia/10-data-model.md, D-044). The Worker validates the resulting record of
 // every operation with these rules and the app validates before writing to its outbox, so both sides share one code.
-// This change covers setting, material and model; the other entities keep the spike validation until their change.
+// setting, material and model since build-product-base-and-catalog; client and quote since build-quoter. Order and
+// payment keep the spike validation until their change.
 
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
+import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
 
 export const SHORT_TEXT_MAX = 120;
 export const NOTE_MAX = 500;
@@ -15,10 +17,17 @@ export const RECIPE_UNITS = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cu
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model'];
+export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote'];
 
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
+const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = { quote: ['entry'] };
+
+/** Fields only the server or the retention process writes; a device operation that sets them is refused. */
+export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
+  client: ['mergedInto', 'anonymizedAt'],
+  quote: ['anonymizedAt'],
+};
 
 type Check = (value: FieldValue, fields: Fields) => string | null;
 
@@ -55,6 +64,16 @@ const instant: Check = (value) => (typeof value === 'string' && ISO_INSTANT.test
 
 const localTime: Check = (value) => (typeof value === 'string' && LOCAL_TIME.test(value) ? null : 'hora');
 
+const localDate: Check = (value) => (typeof value === 'string' && LOCAL_DATE.test(value) ? null : 'fecha');
+
+const id: Check = (value) => (typeof value === 'string' && ID.test(value) ? null : 'id');
+
+/** E.164 syntax. Keep historic Mexican mobile numbers readable while new input uses the current prefix. */
+const phone: Check = (value) =>
+  typeof value === 'string' && /^\+[1-9]\d{7,14}$/.test(value) ? null : 'telefono';
+
+const factorText: Check = (value) => (typeof value === 'string' && /^-?\d+\.\d{4}$/.test(value) ? null : 'decimal');
+
 /** A JSON list stored as text, at most 16 KB and LIST_MAX_ITEMS items, whose items pass `item`. */
 const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LIST_MAX_ITEMS, whole?: (items: unknown[]) => boolean): Check =>
   (value) => {
@@ -75,6 +94,7 @@ const jsonList = (item: (entry: unknown) => boolean, minItems = 0, maxItems = LI
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isShortText = (value: unknown, max = SHORT_TEXT_MAX): boolean => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const isId = (value: unknown): boolean => typeof value === 'string' && ID.test(value);
+const isSafeCents = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 const isFactor = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
@@ -97,6 +117,29 @@ const isRecipeLine = (entry: unknown): boolean =>
 const isVariant = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
   && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier);
+
+const isQuoteLine = (entry: unknown): boolean => {
+  if (!isObject(entry) || typeof entry.applyFactor !== 'boolean') return false;
+  if (entry.type === 'ajuste') return isShortText(entry.label) && isSafeCents(entry.amountCents);
+  return entry.type === 'material' && isId(entry.materialId) && isShortText(entry.name)
+    && typeof entry.kind === 'string' && (MATERIAL_KINDS as readonly string[]).includes(entry.kind)
+    && typeof entry.recipeUnit === 'string' && (RECIPE_UNITS as readonly string[]).includes(entry.recipeUnit)
+    && typeof entry.measure === 'string' && (MEASURES as readonly string[]).includes(entry.measure)
+    && typeof entry.qty === 'string' && decimalPattern(7).test(entry.qty) && isPositiveDecimal(entry.qty)
+    && isSafeCents(entry.packagePriceCents)
+    && Number.isInteger(entry.unitsPerPackage) && (entry.unitsPerPackage as number) >= 1 && (entry.unitsPerPackage as number) <= 100_000
+    && typeof entry.seasonApplied === 'boolean'
+    && (entry.otherPriceCents === undefined || entry.otherPriceCents === null
+      || isSafeCents(entry.otherPriceCents))
+    && (entry.note === undefined || entry.note === null || (typeof entry.note === 'string' && entry.note.length <= SHORT_TEXT_MAX));
+};
+
+const isReference = (entry: unknown): boolean =>
+  isObject(entry) && isId(entry.factorId) && isShortText(entry.label) && typeof entry.multiplier === 'string'
+  && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier)
+  && isSafeCents(entry.priceCents);
+
+const uniqueFactorIds = (items: unknown[]): boolean => new Set(items.map((item) => (isObject(item) ? item.factorId : undefined))).size === items.length;
 
 const exactlyOneBase = (items: unknown[]): boolean => items.filter((item) => isObject(item) && item.isBase === true).length === 1;
 
@@ -127,6 +170,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     retentionClientMonths: req(integer(1, 240)),
     retentionRecipientDays: req(integer(1, 3650)),
     retentionOpenQuoteDays: req(integer(1, 3650)),
+    quoteValidDays: opt(integer(1, 60)),
   },
   material: {
     ...common,
@@ -153,6 +197,66 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     variants: opt(jsonList(isVariant, 0, 10, uniqueIds)),
     active: req(bool),
   },
+  client: {
+    ...common,
+    name: req(text(SHORT_TEXT_MAX)),
+    phone: opt(phone),
+    channel: req(oneOf(CLIENT_CHANNELS)),
+    notes: opt(text(NOTE_MAX)),
+    mergedInto: opt(id),
+    anonymizedAt: opt(instant),
+  },
+  quote: {
+    ...common,
+    clientId: opt(id),
+    entry: req(oneOf(QUOTE_ENTRIES)),
+    modelId: opt(id),
+    variantId: opt(id),
+    title: req(text(SHORT_TEXT_MAX)),
+    lines: req(jsonList(isQuoteLine, 1, LIST_MAX_ITEMS)),
+    useSeasonPrices: req(bool),
+    costCents: req(integer(0)),
+    references: req(jsonList(isReference, 1, 10, uniqueFactorIds)),
+    budgetCents: opt(integer(0)),
+    finalPriceCents: opt(integer(0)),
+    manualPriceReferenceCents: opt(integer(0)),
+    effectiveFactor: opt(factorText),
+    finalReason: opt(text(NOTE_MAX)),
+    status: req(oneOf(QUOTE_STATUSES)),
+    optionGroupId: opt(id),
+    imageKeys: opt(jsonList((entry) => typeof entry === 'string' && /^[0-9a-f]{32}$/.test(entry), 0, 3)),
+    shareImage: req(bool),
+    shareDescription: opt(text(NOTE_MAX)),
+    shareDepositPercent: opt(integer(0, 100)),
+    sharePhotoKey: opt((value) => (typeof value === 'string' && /^[0-9a-f]{32}$/.test(value) ? null : 'llave')),
+    sentAt: opt(instant),
+    acceptedAt: opt(instant),
+    closedAt: opt(instant),
+    validUntil: opt(localDate),
+    anonymizedAt: opt(instant),
+  },
+};
+
+/** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
+const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
+  quote: (fields) => {
+    const lines = JSON.parse(fields.lines as string) as QuoteSnapshotLine[];
+    const references = JSON.parse(fields.references as string) as QuoteReference[];
+    const finalPriceCents = typeof fields.finalPriceCents === 'number' ? fields.finalPriceCents : null;
+    const effectiveFactor = typeof fields.effectiveFactor === 'string' ? fields.effectiveFactor : null;
+    const wrong = inconsistentNumbers({ lines, references, costCents: fields.costCents as number, finalPriceCents, effectiveFactor });
+    if (wrong) return `bad_fields:${wrong}:calculo`;
+    const status = fields.status as string;
+    if (status !== 'borrador' && status !== 'cancelada' && finalPriceCents === null) return 'bad_fields:finalPriceCents:obligatorio';
+    if ((status === 'enviada' || (status === 'aceptada' && fields.entry !== 'mostrador')) && !fields.clientId) return 'bad_fields:clientId:obligatorio';
+    if (status === 'enviada' && !fields.sentAt) return 'bad_fields:sentAt:obligatorio';
+    const reason = typeof fields.finalReason === 'string' ? fields.finalReason.trim() : '';
+    const confirmedPrice = status !== 'borrador' && (status !== 'cancelada' || Boolean(fields.sentAt));
+    if (confirmedPrice && finalPriceCents !== null && !reason && reasonRequired(lines, references, finalPriceCents)) {
+      return 'bad_fields:finalReason:obligatorio';
+    }
+    return null;
+  },
 };
 
 /** Operation kinds a device may send for each dictionary entity (10-data-model §3). */
@@ -160,6 +264,8 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   setting: ['update'],
   material: ['create', 'update', 'delete'],
   model: ['create', 'update', 'delete'],
+  client: ['create', 'update', 'delete', 'accept_merge'],
+  quote: ['create', 'update', 'delete'],
 };
 
 export function isDictionaryEntity(entity: EntityName): boolean {
@@ -192,13 +298,21 @@ export function validateRecord(entity: EntityName, fields: Fields): string | nul
     const problem = rule.check(value, fields);
     if (problem) return `bad_fields:${key}:${problem}`;
   }
+  return WHOLE[entity]?.(fields) ?? null;
+}
+
+/** The first field only the server writes that a device operation sets, or null. */
+export function serverOnlyField(entity: EntityName, patch: Fields): string | null {
+  for (const key of SERVER_ONLY_FIELDS[entity] ?? []) {
+    if (Object.hasOwn(patch, key)) return key;
+  }
   return null;
 }
 
 /** Returns the first immutable field that an update tries to change, or null. */
 export function changedImmutableField(entity: EntityName, before: Fields, patch: Fields): string | null {
   if (!isDictionaryEntity(entity)) return null;
-  for (const key of COMMON_IMMUTABLE) {
+  for (const key of [...COMMON_IMMUTABLE, ...(ENTITY_IMMUTABLE[entity] ?? [])]) {
     if (Object.hasOwn(patch, key) && patch[key] !== before[key]) return key;
   }
   return null;

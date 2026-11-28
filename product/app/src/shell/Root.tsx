@@ -7,18 +7,23 @@ import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import type { ModelRecord } from '../catalog/repository';
+import { draftFromRecord, openBouquetQuote, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
 import { MoreScreen } from '../ui/MoreScreen';
+import { QuoteFlow } from '../ui/QuoteFlow';
+import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
-type Tab = 'cotizar' | 'catalogo' | 'mas';
+type Tab = 'cotizar' | 'cotizaciones' | 'catalogo' | 'mas';
 const TABS: NavItem<Tab>[] = [
   { id: 'cotizar', label: 'Cotizar', icon: 'cotizar' },
+  { id: 'cotizaciones', label: 'Cotizaciones', icon: 'cotizaciones' },
   { id: 'catalogo', label: 'Catálogo', icon: 'catalogo' },
   { id: 'mas', label: 'Más', icon: 'mas' },
 ];
@@ -134,6 +139,8 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
 
 function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
+  const [pickingBouquet, setPickingBouquet] = useState(false);
+  const [quote, setQuote] = useState<QuoteDraft | QuoteRecord | null>(null);
   const [catalogKey, setCatalogKey] = useState(0);
   const [moreKey, setMoreKey] = useState(0);
   const [moreOpen, setMoreOpen] = useState<'cuenta' | null>(null);
@@ -144,14 +151,35 @@ function Shell({ api }: { api: SessionApi }) {
     setTab('mas');
   };
   const header = <BrandBar status={status} onPress={openAccount} />;
+  const begin = (model: ModelRecord) => {
+    if (!api.catalog) return;
+    try {
+      setQuote(openBouquetQuote(model, api.catalog.materials, api.catalog.factors));
+      api.setMessage('');
+    } catch {
+      api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
+    }
+  };
+  const openQuote = (record: QuoteRecord) => {
+    api.setMessage('');
+    setQuote(record.status === 'borrador' ? draftFromRecord(record) : record);
+  };
+  const innerOpen = quote !== null || pickingBouquet;
   return (
     <View style={styles.root}>
-      <View style={styles.body}>
-        {tab === 'cotizar' && <HomeScreen api={api} header={header} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-        {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} />}
-        {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} />}
+      <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
+        {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }} onOpenQuote={openQuote} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
+        {tab === 'cotizaciones' && <QuoteHistoryScreen api={api} header={header} onOpen={openQuote} />}
+        {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
+        {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} />}
       </View>
-      <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setMoreOpen(null); setTab(next); }} />
+      {quote ? (
+        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={pickingBouquet ? 'Desde un ramo' : TABS.find((item) => item.id === tab)?.label ?? 'Cotizar'} onBack={() => { api.setMessage(''); setQuote(null); }} />
+      ) : pickingBouquet ? (
+        <BouquetPicker api={api} onPick={begin} onBack={() => { api.setMessage(''); setPickingBouquet(false); }} />
+      ) : (
+        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setMoreOpen(null); setTab(next); }} />
+      )}
     </View>
   );
 }

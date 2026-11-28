@@ -1,0 +1,225 @@
+# product-quoting Specification
+
+## Purpose
+Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos toques, receta ajustable sin cambiar el ramo, precio final con motivo cuando baja de lo habitual, cliente obligatorio para enviar, tarjeta y texto para el cliente sin costos ni referencias, estados con su vigencia congelados al enviar, historial con filtros y sincronización entre las dos cuentas.
+## Requirements
+### Requirement: Quote from a catalog bouquet
+
+The product SHALL let the florist start a quote from a catalog bouquet, from «Cotizar → Desde un ramo» or from «Cotizar este ramo» on the bouquet screen. The quote SHALL show the bouquet's price at 100 % and the other reference prices without capturing the recipe again. Inside the quote, the florist SHALL be able to change quantities with − and +, choose a size, replace a line with one of its alternatives or with another flower or supply, remove a line and add one. These changes SHALL never change the bouquet, unless she saves the result as a new bouquet. A quote SHALL be saved as a draft only after the florist changes it or prepares it to send.
+
+#### Scenario: Price in two taps
+- **WHEN** the florist taps «Desde un ramo» and then a bouquet
+- **THEN** the quote shows the bouquet's photo, its recipe with − and +, its price at 100 %, the other reference prices and its cost.
+
+#### Scenario: Adjusting the quote keeps the bouquet
+- **WHEN** the florist removes two stems of a flower in the quote
+- **THEN** the quote's prices change
+- **AND** the bouquet in the catalog keeps its recipe and its price.
+
+#### Scenario: Saving the adjustment as a new bouquet
+- **WHEN** the florist taps «Guardar como ramo nuevo» and gives it a name
+- **THEN** the catalog gets a new bouquet with the adjusted recipe
+- **AND** the original bouquet does not change.
+
+#### Scenario: A size
+- **WHEN** the florist picks a size whose multiplier is 2
+- **THEN** every quantity of the quote doubles.
+
+#### Scenario: Only looking
+- **WHEN** the florist opens a bouquet's quote and leaves without changing anything
+- **THEN** no draft is saved.
+
+### Requirement: Reference prices and the final price
+
+The quote SHALL show the cost and one reference price for each configured price. The final price SHALL be prefilled with the price at 100 %, and the florist SHALL be able to edit it. The product SHALL show the effective factor in the florist's words, as «tu costo ×» with two decimals, with its position between the reference prices, and SHALL store it with four decimals. A reason SHALL be optional, chosen from «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» or «Otro» with text. The reason SHALL be required when the final price is below the lowest reference price, or below the cost of the lines charged at their own price. When no line carries the factor, the effective factor SHALL be neither shown nor stored.
+
+#### Scenario: References and the effective factor
+- **WHEN** a quote costs 100.00, every line carries the factor, and the prices are ×2.6, ×1.8 and ×1.75
+- **THEN** the reference prices are 260.00, 180.00 and 175.00
+- **AND WHEN** the florist writes a final price of 210.00
+- **THEN** the quote shows «tu costo ×2.10», between «al 80 %» and «al 100 %», stores `2.1000`, and the reason stays optional.
+
+#### Scenario: A discount needs a reason
+- **WHEN** the final price of that quote is 170.00, below the lowest reference price of 175.00
+- **THEN** the product asks for a reason before the quote can be sent.
+
+#### Scenario: Only lines charged at their own price
+- **WHEN** every line of a quote is charged at its own price
+- **THEN** no effective factor is shown or stored.
+
+#### Scenario: Below the cost of the lines charged at their own price
+- **WHEN** the final price is below the cost of the lines charged at their own price
+- **THEN** the product warns the florist and requires a reason.
+
+### Requirement: Season prices in a quote
+
+A quote SHALL be able to use the season price of every flower or supply that has one. Each line SHALL record whether it used the season price.
+
+#### Scenario: Turning season prices on
+- **WHEN** the florist turns on «Usar precios de temporada» in a quote with one flower that has a season price
+- **THEN** that line uses its season price and records that it did
+- **AND** the other lines keep their regular price.
+
+### Requirement: Draft snapshot, price notice and freeze
+
+A draft SHALL keep the prices it was built with. When the price, the season price or the availability of a flower or supply in a draft changes in the catalog, the draft SHALL show a notice. Updating the draft SHALL recompute the cost, the reference prices and the effective factor, without changing the final price. Sending SHALL freeze the quote: after it, its lines and prices SHALL never change, neither on the phone nor on the server.
+
+#### Scenario: The catalog changes while a quote is a draft
+- **WHEN** the price of a flower used in a draft changes in the catalog
+- **THEN** opening the draft shows how many of its lines changed price
+- **AND WHEN** the florist taps «Usar los precios de hoy»
+- **THEN** the cost, the reference prices and «tu costo ×» are recomputed
+- **AND** the final price stays as she wrote it.
+
+#### Scenario: A sent quote
+- **WHEN** the catalog changes after a quote was sent
+- **THEN** the quote shows no notice and keeps its prices.
+
+#### Scenario: Editing a sent quote on the server
+- **WHEN** an operation changes the lines or the prices of a sent quote
+- **THEN** the server rejects it as invalid and keeps the record unchanged.
+
+### Requirement: Quote states and history
+
+A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions. Sharing a draft, or marking it as sent, SHALL move it to `enviada` and set its sending date and its validity date. The validity date SHALL be the local date of `America/Mexico_City` plus the days of the editable setting, 3 by default. A sent quote whose validity date has passed SHALL be shown as «Vencida» without writing anything. The «Cotizaciones» tab SHALL list every quote with its client, bouquet, total, state and date. The tab SHALL filter by state and search by client or bouquet, ignoring case and accents. The quoting tab SHALL list the drafts and, under «Por responder», the sent quotes without an answer. Each quote SHALL say who made it and when.
+
+#### Scenario: Sending a draft
+- **WHEN** the florist shares a draft that has a client
+- **THEN** the quote becomes `enviada`, with its sending instant and a validity date three local days later
+- **AND** its prices are frozen.
+
+#### Scenario: The client answers
+- **WHEN** the florist taps «Ya aceptó» on a sent quote
+- **THEN** the quote becomes `aceptada`, with its acceptance instant
+- **AND WHEN** she taps «No le interesó» on another one
+- **THEN** that quote becomes `rechazada`, with its closing instant.
+
+#### Scenario: An expired quote
+- **WHEN** the local date passes the validity date of a sent quote
+- **THEN** the lists and the quoting tab show it as «Vencida»
+- **AND** its stored state stays `enviada` and nothing is written.
+
+#### Scenario: A transition the data model does not allow
+- **WHEN** an operation moves an accepted quote back to `borrador`
+- **THEN** the server rejects it as invalid.
+
+#### Scenario: Another version
+- **WHEN** the florist taps «Hacer otra versión» on a sent quote
+- **THEN** a new draft starts with the same client and lines, at today's prices
+- **AND** the sent quote does not change.
+
+#### Scenario: Quotes waiting for an answer
+- **WHEN** there are sent quotes without an answer
+- **THEN** the quoting tab lists them under «Por responder» with their number.
+
+#### Scenario: Searching the history
+- **WHEN** the florist types part of a client's name without its accents in «Cotizaciones»
+- **THEN** the list shows that client's quotes.
+
+#### Scenario: A quote made on the other phone
+- **WHEN** the other account made a quote
+- **THEN** the quote says «La hizo tu socia» and its date.
+
+### Requirement: Minimal client file
+
+A client file SHALL hold the name, the phone normalized to E.164 (a 10-digit number gets +52), the contact channel and short notes, and SHALL list the client's quotes. The florist SHALL find a client by name, ignoring case and accents, or by phone, in any format. A quote SHALL need a client to be sent. Creating a client with the phone of another client on the same phone SHALL warn and offer the existing client. Merging, deletion on request and orders in the history are not part of this requirement.
+
+#### Scenario: Searching by phone
+- **WHEN** the florist types «555 000 0001» and a fictitious client has the phone +525550000001
+- **THEN** that client appears.
+
+#### Scenario: Sending without a client
+- **WHEN** the florist shares a draft that has no client
+- **THEN** the product first asks «¿Para quién es?» and sends the quote only after she picks or creates a client.
+
+#### Scenario: A client's quotes
+- **WHEN** the florist opens a client's file
+- **THEN** it lists that client's quotes with their states.
+
+#### Scenario: A repeated phone
+- **WHEN** the florist creates a client with the phone of an existing client
+- **THEN** the product warns her and offers to use the existing client.
+
+### Requirement: Safe shared quote
+
+Everything shared with a client SHALL contain only:
+- the shop's name;
+- the quote's title and the bouquet's description;
+- the final price;
+- the validity date;
+- the deposit percentage needed to reserve;
+- the bouquet model's catalogue photo, when available, on the preview card and in its exported image.
+
+It SHALL NOT contain the cost, the reference prices, the effective factor, the reason, the recipe lines, the florist's notes, the client's phone or any reference image. «Lista para enviar» SHALL show exactly what the client receives. An automated test SHALL check the generated text with sentinel values.
+
+#### Scenario: Internal values never leave
+- **WHEN** a fictitious quote has a cost of 123.45, its reference prices, the reason «Ramo sencillo», the note «nota interna de prueba», a client phone and recipe lines
+- **THEN** none of those values appears in the shared text
+- **AND** the text contains the title, the final price and the validity date.
+
+#### Scenario: The preview
+- **WHEN** the florist opens «Lista para enviar»
+- **THEN** she sees the card exactly as the client will receive it
+- **AND** a note says «No incluye tus costos ni tus precios de referencia.»
+
+#### Scenario: A bouquet with a catalogue photo
+- **WHEN** the quote's bouquet model has a catalogue photo
+- **THEN** the card and exported image show that photo
+- **AND** generating or sharing the image leaves the client's reference-image consent unchanged.
+
+### Requirement: Sharing without automatic messages
+
+The product SHALL share a quote as text through the phone's share sheet, so the florist picks WhatsApp or another app. It SHALL also share it as an image of the quote card where the platform can share files. On the web it SHALL use the browser's share when it exists, and otherwise copy the text and say so. The product SHALL never send a message by itself.
+
+#### Scenario: Sharing on the phone
+- **WHEN** the florist taps «Compartir por WhatsApp» on Android
+- **THEN** the system share sheet opens with the text of the quote
+- **AND** nothing is sent until she picks a chat in another app.
+
+#### Scenario: A browser that cannot share
+- **WHEN** the browser has no share function
+- **THEN** the text is copied
+- **AND** the screen says «Copiado: pégalo en el chat de tu cliente».
+
+#### Scenario: The image cannot be made
+- **WHEN** the platform cannot share files, or the capture of the card fails
+- **THEN** the image option says why
+- **AND** sharing the text still works.
+
+### Requirement: Server validation of quotes and clients
+
+The Worker and the phone SHALL validate quote and client records with the shared dictionary. The checks SHALL cover:
+- field types and limits, 1 to 60 lines, the state list and immutable fields such as `entry`, `createdBy` and `createdAt`;
+- the state transitions and the freeze after sending;
+- the cost, reference prices and effective factor, which SHALL match the values that the shared pricing module computes from the quote's own lines;
+- a phone in E.164.
+
+The server SHALL refuse from a phone the fields that only it writes: `mergedInto` and `anonymizedAt`. These checks SHALL add no D1 reads to an operation.
+
+#### Scenario: Numbers that do not match the lines
+- **WHEN** a quote arrives with a cost that differs from the sum of its lines
+- **THEN** the server rejects it as invalid
+- **AND** the phone shows the rejection as a notice to review.
+
+#### Scenario: A field only the server writes
+- **WHEN** a phone sends `mergedInto` in a client
+- **THEN** the server rejects the operation.
+
+#### Scenario: A phone number in another format
+- **WHEN** a client arrives with the phone «555-000-0001»
+- **THEN** the server rejects it
+- **AND** the app always normalizes the phone before saving.
+
+#### Scenario: The way of quoting changes
+- **WHEN** an operation changes the `entry` of a quote
+- **THEN** the server rejects it as an immutable field.
+
+### Requirement: Calculation cases through the quote
+
+The five private validation cases SHALL give, when built as quote snapshots, the same cost and reference prices as the sheet, to the cent. The diagnostic case SHALL give the correct cost. The evidence SHALL version only «coincide» or «no coincide» for each case, without amounts (D-030).
+
+#### Scenario: Running the private cases
+- **WHEN** the private suite builds each case as a quote and computes it
+- **THEN** each of the five cases «coincide» with the sheet
+- **AND** the evidence lists the results without any amount, recipe or name.
+

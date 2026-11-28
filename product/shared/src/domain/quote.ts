@@ -1,0 +1,239 @@
+// Quote snapshot, totals, states and validity (10-data-model §4.5 and §5; build-quoter design, decisions 2 to 6).
+// The app builds and checks quotes with this module and the Worker recomputes the same numbers, so a quote cannot
+// carry a cost or reference that does not follow from its own lines (ADR-001 §5.2: one pricing module).
+
+import { type Material, type Model, recipeLines, trimDecimal } from './catalog';
+import { checkFinalPrice, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
+import { Rational } from './rational';
+
+export const QUOTE_STATUSES = ['borrador', 'enviada', 'aceptada', 'rechazada', 'cancelada'] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+
+export const QUOTE_ENTRIES = ['modelo', 'cero', 'presupuesto', 'mostrador'] as const;
+export type QuoteEntry = (typeof QUOTE_ENTRIES)[number];
+
+export const CLIENT_CHANNELS = ['whatsapp', 'instagram', 'facebook', 'visita', 'plataforma', 'otro'] as const;
+export type ClientChannel = (typeof CLIENT_CHANNELS)[number];
+
+/** Quick reasons for the final price (10-data-model §4.5); «Otro» takes free text. */
+export const FINAL_REASONS = ['Cliente recurrente', 'Ramo sencillo', 'Flor de temporada barata'] as const;
+
+/** Days a sent quote stays valid when the setting has no value (D-043 preloaded value, reviewed by MACA). */
+export const DEFAULT_QUOTE_VALID_DAYS = 3;
+
+/** MACA's time zone; Mexico City has no daylight saving time since 2022, so UTC−6 is the fallback. */
+export const SHOP_TIME_ZONE = 'America/Mexico_City';
+
+/** Fields that never change once the quote is sent (design decision 5). */
+export const FROZEN_AFTER_SEND = [
+  'lines', 'costCents', 'references', 'finalPriceCents', 'effectiveFactor', 'useSeasonPrices', 'validUntil',
+  'title', 'shareDescription', 'shareDepositPercent', 'sharePhotoKey',
+  'finalReason', 'modelId', 'variantId', 'budgetCents', 'manualPriceReferenceCents',
+] as const;
+
+/** A material line as stored in the quote: the price it was quoted with, plus what the florist reads. */
+export interface QuoteMaterialLine extends MaterialLine {
+  materialId: string;
+  name: string;
+  kind: string;
+  recipeUnit: string;
+  seasonApplied: boolean;
+  /** The catalog price that was not applied: regular if this used season, or season (possibly absent) otherwise. */
+  otherPriceCents?: number | null;
+  note?: string | null;
+}
+
+/** A free amount, for example labor or an extra (10-data-model §4.5). */
+export interface QuoteAdjustmentLine extends AdjustmentLine {
+  label: string;
+}
+
+export type QuoteSnapshotLine = QuoteMaterialLine | QuoteAdjustmentLine;
+
+export interface QuoteReference {
+  factorId: string;
+  label: string;
+  multiplier: string;
+  priceCents: number;
+}
+
+/** Snapshot lines of a bouquet, with the size and season options; the bouquet itself is never changed. */
+export function linesFromModel(model: Model, materials: Map<string, Material>, variantId: string | null, useSeasonPrices: boolean): QuoteMaterialLine[] {
+  const priced = recipeLines(model, materials, variantId, useSeasonPrices);
+  return priced.map((line, index) => {
+    const recipe = model.recipe[index] as Model['recipe'][number];
+    const material = materials.get(recipe.materialId) as Material;
+    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, recipe.note ?? null);
+  });
+}
+
+/** A line for «Agregar flor o insumo» or «Cambiar por…», priced from the catalog today. */
+export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquete', qty: string, useSeasonPrices: boolean, note: string | null = null): QuoteMaterialLine {
+  const seasonal = useSeasonPrices && typeof material.seasonPriceCents === 'number';
+  return {
+    type: 'material',
+    measure,
+    qty,
+    packagePriceCents: seasonal ? (material.seasonPriceCents as number) : material.packagePriceCents,
+    unitsPerPackage: material.unitsPerPackage,
+    applyFactor: material.applyFactor,
+    materialId: material.id,
+    name: material.name,
+    kind: material.kind,
+    recipeUnit: material.recipeUnit,
+    seasonApplied: seasonal,
+    otherPriceCents: seasonal ? material.packagePriceCents : material.seasonPriceCents ?? null,
+    ...(note === null ? {} : { note }),
+  };
+}
+
+/** Factors as stored in a quote's references, so the numbers can be recomputed without the settings. */
+export function factorsOf(references: QuoteReference[]): Factor[] {
+  return references.map((reference, index) => ({ id: reference.factorId, label: reference.label, multiplier: reference.multiplier, isBase: index === 0 }));
+}
+
+export interface QuoteNumbers {
+  totals: Totals;
+  /** Null until the florist has a final price. */
+  check: FinalPriceCheck | null;
+}
+
+export function quoteNumbers(lines: QuoteSnapshotLine[], factors: Factor[], finalPriceCents: number | null): QuoteNumbers {
+  const result = totals(lines, factors);
+  return { totals: result, check: finalPriceCents === null ? null : checkFinalPrice(result, finalPriceCents, factors) };
+}
+
+/** The stored numbers of a quote, computed from its lines (cost, references and effective factor). */
+export function storedNumbers(lines: QuoteSnapshotLine[], factors: Factor[], finalPriceCents: number | null): { costCents: number; references: QuoteReference[]; effectiveFactor: string | null } {
+  const { totals: result, check } = quoteNumbers(lines, factors, finalPriceCents);
+  return { costCents: result.costCents, references: result.references, effectiveFactor: check?.effectiveFactor ?? null };
+}
+
+/**
+ * Checks that the stored cost, references and effective factor follow from the lines (design decision 3).
+ * Returns the first field that does not match, or null.
+ */
+export function inconsistentNumbers(input: { lines: QuoteSnapshotLine[]; references: QuoteReference[]; costCents: number; finalPriceCents?: number | null; effectiveFactor?: string | null }): 'costCents' | 'references' | 'effectiveFactor' | null {
+  let expected: ReturnType<typeof storedNumbers>;
+  try {
+    expected = storedNumbers(input.lines, factorsOf(input.references), input.finalPriceCents ?? null);
+  } catch {
+    return 'costCents';
+  }
+  if (expected.costCents !== input.costCents) return 'costCents';
+  if (expected.references.some((reference, index) => reference.priceCents !== input.references[index]?.priceCents)) return 'references';
+  if (typeof input.finalPriceCents === 'number' && (input.effectiveFactor ?? null) !== expected.effectiveFactor) return 'effectiveFactor';
+  if (typeof input.finalPriceCents !== 'number' && input.effectiveFactor != null) return 'effectiveFactor';
+  return null;
+}
+
+/** A final price below the lowest reference (a discount) or below the cost charged at its own price needs a reason. */
+export function reasonRequired(lines: QuoteSnapshotLine[], references: QuoteReference[], finalPriceCents: number): boolean {
+  const factors = factorsOf(references);
+  return checkFinalPrice(totals(lines, factors), finalPriceCents, factors).reasonRequired;
+}
+
+/** Indices of material lines whose catalog price or rule changed, or whose flower or supply is gone (HU-05). */
+export function staleLines(lines: QuoteSnapshotLine[], materials: Map<string, Material>, useSeasonPrices?: boolean): number[] {
+  const stale: number[] = [];
+  lines.forEach((line, index) => {
+    if (line.type !== 'material') return;
+    const material = materials.get(line.materialId);
+    if (!material || !material.active) {
+      stale.push(index);
+      return;
+    }
+    const seasonApplied = (useSeasonPrices ?? line.seasonApplied) && typeof material.seasonPriceCents === 'number';
+    const price = seasonApplied ? material.seasonPriceCents : material.packagePriceCents;
+    const otherPrice = seasonApplied ? material.packagePriceCents : material.seasonPriceCents ?? null;
+    if (price !== line.packagePriceCents || seasonApplied !== line.seasonApplied
+      || (line.otherPriceCents !== undefined && line.otherPriceCents !== otherPrice)
+      || material.unitsPerPackage !== line.unitsPerPackage || material.applyFactor !== line.applyFactor) stale.push(index);
+  });
+  return stale;
+}
+
+/** «Usar los precios de hoy»: the same lines and quantities with today's catalog prices. Gone materials stay as they were. */
+export function refreshLines(lines: QuoteSnapshotLine[], materials: Map<string, Material>, useSeasonPrices: boolean): QuoteSnapshotLine[] {
+  return lines.map((line) => {
+    if (line.type !== 'material') return line;
+    const material = materials.get(line.materialId);
+    if (!material || !material.active) return line;
+    return { ...lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null) };
+  });
+}
+
+/** Quantity × a size multiplier, as `recipeLines` does, for the lines of a quote. */
+export function scaleQty(qty: string, multiplier: string): string {
+  return trimDecimal(Rational.fromDecimal(qty).mul(Rational.fromDecimal(multiplier)).toFixed(7));
+}
+
+const TRANSITIONS: Record<QuoteStatus, readonly QuoteStatus[]> = {
+  borrador: ['enviada', 'cancelada', 'aceptada'],
+  enviada: ['aceptada', 'rechazada', 'cancelada'],
+  aceptada: [],
+  rechazada: [],
+  cancelada: [],
+};
+
+/** Status changes of 10-data-model §5. `borrador` → `aceptada` only at the counter (D-017). Same status is not a change. */
+export function transitionAllowed(from: QuoteStatus, to: QuoteStatus, entry: QuoteEntry): boolean {
+  if (from === to) return true;
+  if (from === 'borrador' && to === 'aceptada') return entry === 'mostrador';
+  return TRANSITIONS[from].includes(to);
+}
+
+/** Local calendar date of an instant in the shop's time zone, as YYYY-MM-DD. */
+export function localDate(instant: Date, timeZone: string = SHOP_TIME_ZONE): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
+    const get = (type: string) => parts.find((part) => part.type === type)?.value;
+    const year = get('year');
+    const month = get('month');
+    const day = get('day');
+    if (year && month && day) return `${year}-${month}-${day}`;
+  } catch {
+    // Fall through to the fixed offset.
+  }
+  const shifted = new Date(instant.getTime() - 6 * 60 * 60 * 1000);
+  return shifted.toISOString().slice(0, 10);
+}
+
+/** YYYY-MM-DD plus whole days, on the calendar (no time zone involved). */
+export function addDays(date: string, days: number): string {
+  const [year = 1970, month = 1, day = 1] = date.split('-').map(Number);
+  const result = new Date(Date.UTC(year, month - 1, day + days));
+  return result.toISOString().slice(0, 10);
+}
+
+/** Last day a quote sent at `sentAt` is valid. */
+export function validUntilFor(sentAt: Date, validDays: number = DEFAULT_QUOTE_VALID_DAYS): string {
+  return addDays(localDate(sentAt), validDays);
+}
+
+/** «Vencida» is derived and never stored (design decision 6). */
+export function isExpired(quote: { status: string; validUntil?: string | null }, now: Date): boolean {
+  return quote.status === 'enviada' && typeof quote.validUntil === 'string' && quote.validUntil < localDate(now);
+}
+
+/** Where the final price sits among the references, for «entre al 80 % y al 100 %». */
+export type PricePosition =
+  | { kind: 'equal'; label: string }
+  | { kind: 'between'; lower: string; upper: string }
+  | { kind: 'above'; label: string }
+  | { kind: 'below'; label: string };
+
+export function pricePosition(finalPriceCents: number, references: QuoteReference[]): PricePosition | null {
+  if (references.length === 0) return null;
+  const sorted = [...references].sort((a, b) => a.priceCents - b.priceCents);
+  const exact = sorted.find((reference) => reference.priceCents === finalPriceCents);
+  if (exact) return { kind: 'equal', label: exact.label };
+  const lowest = sorted[0] as QuoteReference;
+  const top = sorted[sorted.length - 1] as QuoteReference;
+  if (finalPriceCents < lowest.priceCents) return { kind: 'below', label: lowest.label };
+  if (finalPriceCents > top.priceCents) return { kind: 'above', label: top.label };
+  const upperIndex = sorted.findIndex((reference) => reference.priceCents > finalPriceCents);
+  const lower = sorted[upperIndex - 1];
+  const upper = sorted[upperIndex];
+  return lower && upper ? { kind: 'between', lower: lower.label, upper: upper.label } : null;
+}

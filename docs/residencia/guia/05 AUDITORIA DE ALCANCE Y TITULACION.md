@@ -1,6 +1,6 @@
 # Auditoría vigente de alcance y titulación
 
-Actualizada: **13 de noviembre de 2026**. Esta vista ayuda a defender la coherencia del proyecto; no sustituye la confirmación formal del ITESZ.
+Actualizada: **27 de noviembre de 2026**. Esta vista ayuda a defender la coherencia del proyecto. La confirmación formal corresponde al ITESZ.
 
 ## Dictamen de alcance
 
@@ -35,6 +35,8 @@ Las tablas anteriores (de siete fases y la distribución previa al 29 de septiem
 Cada resultado relevante debe enlazar necesidad → issue → especificación → implementación → prueba o revisión → evidencia → PR. Los entregables de UX ([ux](../ux/README.md)) documentan la necesidad desde la perspectiva de las usuarias y de los clientes. Con esas capas se podrán justificar análisis, diseño, desarrollo, seguridad, pruebas, resultados y capacitación sin reconstruir el semestre de memoria.
 
 El reporte final se escribe como tesis con el plan de la [tesis de residencia](../tesis/README.md): estructura del Anexo XXVIII, puntos de la rúbrica del Anexo XXX, un ciclo SDD por capítulo y solo fuentes verificadas. Los resultados (45 de 100 puntos) se alimentan con la evidencia de cada bloque. Los capítulos I (#108) y II (#113) están aprobados. Ignacio propuso conservar el título registrado («sistema web»), aunque el sistema también se instala en Android (D-032); queda pendiente de confirmación del asesor interno.
+
+Para el cotizador, el reporte puede citar los casos privados comprobados, el recorrido local en Edge, el arranque del APK x86_64 en el emulador y los resultados de la API de QA con dos cuentas ficticias, incluida la CPU del Worker. El recorrido en Galaxy S21 y la sesión con las floristas requieren su propia evidencia, fechada y con el entorno identificado. [E-015](../evidence/E-015-build-quoter.md).
 
 Antes del documento final se comprobará:
 

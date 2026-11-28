@@ -33,6 +33,24 @@ export function priceLine(material: MaterialRecord): string {
   return `${formatMoney(material.packagePriceCents)} el paquete de ${material.unitsPerPackage}`;
 }
 
+/** Who made a quote, in the florist's words. `localAuthor` is the author of the unlinked local mode. */
+export function authorLabel(createdBy: string, sessionAuthor: string | undefined, localAuthor: string): string {
+  if (createdBy === sessionAuthor) return 'La hiciste tú';
+  if (createdBy === localAuthor) return 'Hecha antes de entrar con tu cuenta';
+  return 'La hizo tu socia';
+}
+
+/** «+525550000001» → «55 5000 0001»; other countries keep the stored E.164 number. */
+export function phoneForDisplay(phone: string): string {
+  const match = /^\+52(\d{10})$/.exec(phone);
+  if (!match?.[1]) return phone;
+  const digits = match[1];
+  // Mexico City, Guadalajara and Monterrey use 2-digit area codes; the rest use 3.
+  return /^(55|56|33|81)/.test(digits)
+    ? `${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`
+    : `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+}
+
 export function describeInsumo(material: MaterialRecord): string {
   return `${priceLine(material)}${material.applyFactor ? '' : ' · se cobra a su precio'}`;
 }
@@ -42,7 +60,7 @@ export function baseFactor(factors: Factor[]): Factor | undefined {
 }
 
 /** «al 100 %» from the factor label «100 %», or the label as is when it has another form. */
-export function referenceName(factor: Factor): string {
+export function referenceName(factor: Pick<Factor, 'label'>): string {
   return /^\d/.test(factor.label.trim()) ? `al ${factor.label.trim()}` : factor.label.trim();
 }
 
@@ -65,4 +83,11 @@ export function recipeSummary(model: ModelRecord, materials: MaterialRecord[]): 
     if (line.measure === 'paquete') return qty === 1 ? name : `${name} ×${qty === 0.5 ? '½' : line.qty}`;
     return qty > 1 ? `${name} ×${line.qty}` : name;
   }).filter(Boolean).join(' · ');
+}
+
+/** What to tell the florist when a quote arrived that this version of the app cannot show. */
+export function unreadableText(count: number): string {
+  return count === 1
+    ? 'Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.'
+    : `Hay ${count} cotizaciones que esta versión de la app no puede mostrar. Actualiza la app para verlas.`;
 }

@@ -1,6 +1,6 @@
 # Residencia MACA: empieza aquí
 
-Actualizado: **13 de noviembre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
+Actualizado: **27 de noviembre de 2026**. Esta es la entrada práctica para Ignacio. Si una afirmación de aquí contradice una fuente canónica enlazada, prevalece la fuente canónica y la contradicción debe registrarse.
 
 ## Estado actual
 
@@ -37,18 +37,18 @@ Actualizado: **13 de noviembre de 2026**. Esta es la entrada práctica para Igna
   - el constructor del repositorio pasó a la versión 1.0.0, que pide Node 22 o 24;
   - los perfiles técnicos todavía no se activan en todo el repositorio, porque esa versión no puede verificar su evidencia;
   - cada change de producto declara las superficies de producto que toca, y el gate le exige la evidencia de esos perfiles ([E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)).
-- **Pendiente:**
-  - la app tiene la base y el catálogo ([E-012](../evidence/E-012-product-base-and-catalog.md)); faltan el cotizador, los pedidos, la nota, los reportes y el despliegue;
-  - cada perfil técnico se activará en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real del trabajo de producto (D-042, #104).
+- **Base del producto:** la app tiene catálogo, recetas e importación ([E-012](../evidence/E-012-product-base-and-catalog.md)). Pedidos, comprobante, reportes y despliegue de producción permanecen en el plan de cierre.
+- Cada perfil técnico se activará en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real del trabajo de producto (D-042, #104).
 - **Retoma (13 de noviembre de 2026):** el trabajo estuvo detenido desde el 5 de octubre. El plan de cierre (D-043) ordena los bloques por valor hasta el 18 de diciembre, con la app funcional como prototipo y una sola sesión con MACA. El modelo de datos y los criterios de aceptación están en [10-data-model](../10-data-model.md) y [11-acceptance-criteria](../11-acceptance-criteria.md).
 - **Rediseño (14 a 26 de noviembre de 2026):** la interfaz de C4 no se parecía al deck y se rehízo. El deck y el prototipo alfa son la verdad visual (D-045). Ignacio eligió la dirección de diseño B, «Marca del logo» (D-046). La app ya tiene la marca de MACA, el lenguaje de florería, el catálogo con fotos y la receta con − y + ([plan de experiencia](../ux/05-plan-de-experiencia-maca.md), [E-014](../evidence/E-014-maca-experience.md)).
+- **Cotizador #112.** La rama de trabajo permite cotizar desde un ramo, ajustar el precio, elegir cliente, compartir y ver el historial. El Worker de prueba está desplegado. Dos cuentas ficticias ya probaron sincronización y bloqueo de una enviada en la API de QA. Queda por completar el recorrido autenticado en navegador y Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
 - **Calendario:** se mantienen todas las promesas y el riesgo queda aceptado, sin revisión formal (D-024).
 
 ## Qué hacer ahora
 
-1. **Seguir el plan de cierre** de la guía [03](<03 PLAN DE ACCION.md>): ya están el modelo de datos y el catálogo; sigue el cotizador. Ten el Galaxy S21 listo desde el 24 de noviembre para la prueba en el teléfono.
-2. **Agendar con MACA la sesión del 2 o 3 de diciembre** (unas 2 horas), con el cotizador funcionando. Lo que se trata está en la guía [02](<02 PREGUNTAS PARA MACA.md>).
-3. **Resolver los trámites del ITESZ** (#11 a #14 y #78) antes del 20 de noviembre.
+1. **Preparar el ensayo de #112** con el catálogo ficticio y el Galaxy S21. La guía [03](<03 PLAN DE ACCION.md>) indica los pasos y el orden.
+2. **Agendar con MACA la sesión del 2 o 3 de diciembre** (unas 2 horas). Se medirán cinco cotizaciones desde un ramo con cada método y se revisarán los ajustes precargados. [Guía 02](<02 PREGUNTAS PARA MACA.md>).
+3. **Comprobar el estado de los trámites del ITESZ** (#11 a #14 y #78), cuyo objetivo era el 20 de noviembre.
 4. **Registrar las horas reales** en la bitácora privada; a la evidencia solo van los totales.
 
 A MACA solo le tocan sesiones que ya estaban planeadas:

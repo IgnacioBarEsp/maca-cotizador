@@ -60,6 +60,7 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 |---|---|---|---|
 | `factors` | Lista `[{id, label, multiplier, isBase}]` | Sí | Al menos uno, con exactamente un `isBase`. Precarga: "100 %" ×2.6 (base), "80 %" ×1.8 y "75 %" ×1.75 (D-012) |
 | `depositPercent` | Entero 0–100 | Sí | Precarga 50 |
+| `quoteValidDays` | Entero 1–60 | No | Cuando falta, la vigencia es de 3 días locales desde el envío ([diseño del cotizador](../../openspec/changes/build-quoter/design.md#decisions)) |
 | `leadTimeHours` | Entero ≥ 0 | Sí | Precarga 48 |
 | `shifts` | Lista `[{id, label, start, end, weekdays}]` | Sí | Precarga los dos turnos de envío y la regla de los lunes de "¿Cómo comprar?" |
 | `noDeliveryWeekdays` | Lista de días | No | Precarga domingo |
@@ -147,11 +148,17 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 | `optionGroupId` | UUID | No | No | Agrupa dos o más opciones para el mismo cliente (HU-14) |
 | `imageKeys` | Lista de llaves | No | Sí | Hasta 3 imágenes de referencia de 400 KB como máximo cada una, comprimidas (D-022) |
 | `shareImage` | Booleano | Sí | No | Falso por omisión: la imagen no sale en lo compartido (D-022) |
+| `shareDescription` | Nota | No | No | Descripción pública del ramo al enviar. Se conserva para volver a compartir |
+| `shareDepositPercent` | Entero 0–100 | No | No | Anticipo vigente al enviar. Se conserva para volver a compartir |
+| `sharePhotoKey` | Llave de imagen | No | No | Foto del ramo del catálogo al enviar, para que al volver a compartir salga la misma. Nunca es una imagen de referencia del cliente (D-022) |
+| `manualPriceReferenceCents` | Entero (centavos) | No | No | Precio al 100 % que había cuando la florista escribió su precio final. Vacío mientras el precio final sigue a la referencia; si la referencia cambia después, la app ofrece «Usar $X». Se congela al enviar |
 | `sentAt`, `acceptedAt`, `closedAt` | Instantes | No | No | `closedAt` al rechazarse o cancelarse |
+| `validUntil` | Fecha local | No | No | Al enviar, fecha local de `sentAt` en Ciudad de México más `quoteValidDays`. La cotización es válida hasta el final de ese día |
 | `anonymizedAt` | Instante | No | No | Lo pone el proceso de retención |
 
 **Línea de cotización (snapshot):** hay dos tipos.
-- **Material:** `{type: "material", materialId, name, kind, measure, qty, packagePriceCents, unitsPerPackage, seasonApplied, applyFactor, note}`. Copia el precio con el que se cotizó, si se usó el de temporada y la nota de color de la receta; si el catálogo cambia mientras es borrador, el dispositivo compara y avisa (HU-05).
+- **Material:** `{type: "material", materialId, name, kind, recipeUnit, measure, qty, packagePriceCents, unitsPerPackage, seasonApplied, applyFactor, note}`. Copia la unidad, el precio con el que se cotizó, si se usó el de temporada y la nota de color. Si el catálogo cambia mientras es borrador, el dispositivo compara y avisa (HU-05).
+- La línea de material puede guardar `otherPriceCents`. Si la línea usa precio de temporada, ese campo contiene el regular. Si usa el regular, contiene el de temporada o queda vacío si no había uno. Detecta cambios del precio alterno sin incluirlo en el cálculo.
 - **Ajuste especial:** `{type: "ajuste", label, amountCents, applyFactor}`. Un monto libre, por ejemplo mano de obra o un extra, con o sin factor (E-007, resolución de las preguntas sin MACA). Falso por omisión.
 
 **Precios de referencia.** Si `C_f` es el costo de las líneas con `applyFactor` y `C_p` el de las demás, cada referencia es `C_f × multiplicador + C_p`, redondeada al centavo.
@@ -220,6 +227,8 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 ## 5. Estados y transiciones
 
 **Cotización:** `borrador` → `enviada` → `aceptada` o `rechazada`; `borrador` o `enviada` → `cancelada`. En mostrador, `borrador` → `aceptada` en un solo paso (D-017). Al pasar a `enviada` los precios se congelan.
+
+**Vencida** es la etiqueta de una cotización `enviada` cuando la fecha local es posterior a `validUntil`. La etiqueta se calcula al consultar y la cotización todavía puede pasar a `aceptada`.
 
 **Pedido** (palabras de MACA, D-027):
 

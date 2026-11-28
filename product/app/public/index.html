@@ -2,9 +2,9 @@
 <html lang="%LANG_ISO_CODE%">
   <head>
     <meta charset="utf-8" />
-    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <meta name="theme-color" content="#7a3b5e" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#7998B5" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="MACA" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -16,13 +16,38 @@
       html,
       body {
         height: 100%;
+        overscroll-behavior: none;
+        background: #F5F1EA;
+      }
+      html {
+        color-scheme: light;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
       }
       body {
         overflow: hidden;
       }
+      [data-maca-field]:focus-within {
+        outline: 2px solid #2E4A63;
+        outline-offset: 1px;
+      }
+      [data-maca-field] :is(input, textarea):focus {
+        outline: none;
+      }
+      button,
+      [role="button"],
+      [role="tab"],
+      [role="switch"],
+      [role="radio"] {
+        touch-action: manipulation;
+        -webkit-user-select: none;
+        user-select: none;
+      }
       #root {
         display: flex;
         height: 100%;
+        height: 100dvh;
         flex: 1;
       }
     </style>
