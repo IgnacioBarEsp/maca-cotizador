@@ -329,7 +329,7 @@ Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) quedan par
 
 **Mínimas preguntas** (D-027): solo una opcional por WhatsApp (plan 6) y la sesión ya prevista.
 
-**Sesión del 2 o 3 de diciembre (#35, #23, #37).** La persona que facilita la sesión prepara la hoja, la app, el cronómetro y los datos ficticios antes de empezar. Una florista resuelve los mismos cinco encargos desde un ramo con la hoja y luego con la app. La persona facilitadora lee cada encargo de la misma forma y registra el resultado. Las fichas y los ramos del ejercicio proceden del [catálogo de demostración](../evidence/catalogo-demo-cotizador.md).
+**Sesión del 2 o 3 de diciembre (#35, #23, #37).** La persona que facilita la sesión prepara la hoja, la app, el cronómetro y los datos ficticios antes de empezar. Las floristas resuelven los mismos cinco encargos desde un ramo, primero con la hoja y luego con la app; pueden repartírselos o hacerlos una sola, según su tiempo, y se anota quién resolvió cada uno. La persona facilitadora lee cada encargo de la misma forma y registra el resultado. Las fichas y los ramos del ejercicio proceden del [catálogo de demostración](../evidence/catalogo-demo-cotizador.md).
 
 | Encargo | Qué se observa |
 |---|---|
