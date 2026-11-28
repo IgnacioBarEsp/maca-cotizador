@@ -18,6 +18,36 @@ La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo 
 
 - PASS en Edge sin ventana bajo la política de contenido de QA. La tarjeta mostró la foto ficticia cargada desde el catálogo y el PNG de 370 × 444 incluyó 53 609 píxeles del color centinela. El destino de compartir se simuló. TypeScript, 137 tests de la app y OpenSpec en modo estricto pasaron.
 
+## Verdad visual contra la dirección B
+
+Capturas de la web de QA con datos ficticios (la foto del ramo es una imagen generada para la prueba) junto a las pantallas 1, 3 y 4 de la dirección B del [plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
+
+| Pantalla | Comparación | Diferencias y por qué |
+|---|---|---|
+| Cotizar (B-1) | ![Cotizar junto a B-1](img/E-015/comparacion-cotizar.png) | Iguales el encabezado de marca, la pregunta y los tres caminos con su ilustración. «Por presupuesto» y «Ramo especial» dicen «Muy pronto» porque llegan en sus propios cambios. No hay pestaña «Pedidos» hasta el cambio de pedidos, para que ninguna pestaña quede vacía. La pastilla dice «Guardado solo aquí» o «Todo guardado» según el estado real de la sincronización |
+| La cotización (B-3) | ![Cotización junto a B-3, versión rechazada](img/E-015/comparacion-cotizacion.png) | Esta captura es la versión que Ignacio rechazó el 28 de noviembre (ver abajo). Lo que se conserva: el precio se ve en cuanto se abre el ramo (2 toques), «Usar precios de temporada», y la misma pantalla es la cotización y se guarda sola en lugar de «Cotizar este ramo» |
+| Lista para enviar (B-4) | ![Lista para enviar junto a B-4](img/E-015/comparacion-lista-para-enviar.png) | La tarjeta muestra la fecha exacta de vigencia y el anticipo. Se agregan «Compartir como imagen» y «Ya la envié». «Ya aceptó: convertir en pedido» queda como «Ya aceptó» en la cotización enviada, sin pedido, hasta el cambio de pedidos. Esta captura es anterior a la foto en la tarjeta; la versión con foto está en la [captura del S21](img/E-015/s21-lista-para-enviar.png) |
+
+| Cotizaciones | Clientes |
+|---|---|
+| ![Cotizaciones con filtros por estado](img/E-015/06-cotizaciones.png) | ![Clientes con búsqueda y nueva ficha](img/E-015/08-clientes.png) |
+
+### Corrección de la cotización, 28 de noviembre de 2026
+
+En el Galaxy S21, Ignacio encontró genérica la cotización. Los − y + estaban apilados bajo cada flor, con «Cambiar por…» y «Quitar» sueltos. El precio final era un campo de formulario. Los ramos quedaban de uno en uno pegados a la izquierda, con un hueco a la derecha. La tabla de arriba justificaba esas diferencias en lugar de corregirlas. Se corrigió en `634e994` tomando como norma la tarjeta que recibe el cliente:
+
+- **La receta** usa filas compactas como la pantalla 3: nombre y precio por unidad a la izquierda, − cantidad + a la derecha con la unidad bajo el número, y líneas finas entre flores. Tocar «Cambiar» abre la pantalla para cambiar o quitar esa flor. «Ramo» usa la misma fila.
+- **El precio final** se escribe en el panel crema-dorado, con la serif grande como el «TOTAL» de la tarjeta, y a su lado los precios de referencia y lo que cuesta. Los motivos solo aparecen cuando el precio deja de ser el del 100 %.
+- **Los ramos** van en columnas medidas: dos en el teléfono, tres o cuatro en pantallas anchas.
+
+La regla y su prueba quedan en el [contrato visual](../ux/07-contrato-visual.md). `designContract.test.ts` falló en las 7 comprobaciones con el diseño anterior y pasa con el corregido. APK `634e994` (SHA-256 que empieza en `90db724f011bf378`, 16 KB PASS) en el S21, con datos y fotos ficticios:
+
+| Desde un ramo | Precio final | Receta |
+|---|---|---|
+| ![Ramos en dos columnas](img/E-015/s21-desde-un-ramo.png) | ![Panel crema-dorado del precio final](img/E-015/s21-precio-final.png) | ![Receta en filas compactas](img/E-015/s21-receta.png) |
+
+«Cotizaciones» y «Clientes» no tienen pantalla propia en la dirección B; siguen su encabezado, sus tarjetas, sus colores y su tipografía. Los toques medidos en el teléfono están en la [tabla del Galaxy S21](#galaxy-s21-27-de-noviembre-de-2026): el precio a la vista en 2 toques y compartir en 2.
+
 ## Revisión adversarial local
 
 | Hallazgo | Ajuste verificado |
@@ -29,7 +59,7 @@ La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo 
 | La cadena de revisiones podía tomar como propia una operación de otra instalación | El Worker exige que la cadena sea de la misma instalación. La prueba de dos cuentas conserva la cotización enviada y reporta conflicto |
 | El Worker podía aceptar fechas incoherentes o atribuir un alta a otra cuenta | Comprueba fechas de transición, congela el cliente al enviar y valida la autoría con la cuenta autenticada |
 
-En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al interrumpir el toque. Con movimiento reducido y en los controles de cantidad se observó respuesta inmediata sin escala. La revisión estática de movimiento se contrastó en Edge. La interacción física queda pendiente.
+En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al interrumpir el toque. Con movimiento reducido y en los controles de cantidad se observó respuesta inmediata sin escala. La revisión estática de movimiento se contrastó en Edge. En el S21 se midió cuadro por cuadro (tarea 5.1): escala 0.97 en unos 100 ms y sin escala con las animaciones quitadas.
 
 ## Android emulado y archivo de EAS
 
@@ -103,7 +133,7 @@ Samsung Galaxy S21 (SM-G991U, Android 15) con el APK de vista previa compilado d
 | Toques | PASS | Precio a la vista en 2 toques («Desde un ramo» y el ramo). Compartir: 2 toques («Lista para enviar» y «Compartir por WhatsApp»), más 2 para elegir cliente si falta, porque el cliente es obligatorio para enviar |
 | Hápticos | PASS | Ignacio confirmó en el S21 el tic en cada toque de − y + y la vibración de éxito al tocar «Ya la envié» y al confirmar «Ya aceptó». En la web no se llama a los hápticos (prueba `platform/haptics.test.ts`) |
 | Almacenamiento cifrado en el teléfono (6.3) | PASS | APK `076fcc1`: «Revisar que todo guarde bien» dio «10 de 10 revisiones pasan» con SQLCipher |
-| Accesibilidad (nombres y tamaños) | PASS con 2 Minor | En «Cotizar», la cotización y «Lista para enviar», todos los controles tienen un nombre que dice qué hacen (por ejemplo, «Agregar uno de Flor ficticia QA»). Dos campos medían menos de 48 dp; se corrigieron en `4b81256`. En las pantallas de #110 (Catálogo, ramo, flores e insumos, Más) todos los controles tienen nombre; los dos buscadores miden 46 dp |
+| Accesibilidad (nombres y tamaños) | PASS; 4 Minor corregidos | En «Cotizar», la cotización y «Lista para enviar», todos los controles tienen un nombre que dice qué hacen (por ejemplo, «Agregar uno de Flor ficticia QA»). Dos campos medían menos de 48 dp; se corrigieron en `4b81256`. En las pantallas de #110 (Catálogo, ramo, flores e insumos, Más) todos los controles tienen nombre; los dos buscadores medían 46 dp y se corrigieron en `65eb08d` (48 px medidos en Edge) |
 
 La revisión de accesibilidad leyó el árbol de accesibilidad del teléfono (nombre y tamaño de cada control tocable) en lugar de recorrerlo con TalkBack a mano. El interruptor de temporada aparece sin nombre en ese árbol, pero está oculto para TalkBack a propósito: la fila completa es el control y dice «Usar precios de temporada». La prueba de pasillo con personas se hace en la sesión con las floristas del 2 o 3 de diciembre (plan 10), que mide toques, tiempos y dudas con los mismos encargos.
 
@@ -152,12 +182,12 @@ Configuración de Firebase del proyecto de QA (consulta de solo lectura):
 | Control de D-041 | Resultado |
 |---|---|
 | Protección contra enumeración de correos | PASS, activada |
-| Registro de cuentas por las propias usuarias deshabilitado | FAIL, sigue habilitado |
-| Borrado de cuentas por las propias usuarias deshabilitado | FAIL, sigue habilitado |
+| Registro de cuentas por las propias usuarias deshabilitado | PASS desde el 28 de noviembre de 2026 (antes FAIL) |
+| Borrado de cuentas por las propias usuarias deshabilitado | PASS desde el 28 de noviembre de 2026 (antes FAIL) |
 
-Los dos FAIL son de configuración del proyecto de prueba, no del Worker: aunque alguien cree una cuenta, el Worker la rechaza con 403 mientras no esté en la lista permitida. Se corrigen en la consola de Firebase con la aprobación de Ignacio, porque es un ajuste de seguridad de su cuenta.
+Los dos FAIL del 27 de noviembre eran de configuración del proyecto de prueba, no del Worker: aunque alguien creara una cuenta, el Worker la rechazaba con 403 mientras no estuviera en la lista permitida. El 28 de noviembre Ignacio desactivó en la consola de Firebase el registro y el borrado de cuentas por las propias usuarias, porque es un ajuste de seguridad de su cuenta. Una consulta de solo lectura confirmó los dos controles deshabilitados y la protección contra enumeración activa.
 
-Costo: Firebase sigue en el plan Spark, sin facturación vinculada (consulta de facturación, HTTP 200). En Cloudflare, las consultas de medio de pago devolvieron 403 con las credenciales de despliegue; el plan gratuito sin tarjeta consta en E-009 y falta confirmarlo en la vista de facturación de la cuenta.
+Costo: Firebase sigue en el plan Spark, sin facturación vinculada (consulta de facturación, HTTP 200). En Cloudflare, las consultas de medio de pago devolvieron 403 con las credenciales de despliegue; el plan gratuito sin tarjeta consta en E-009. Ver la vista de facturación de la cuenta queda como comprobación manual de Ignacio: sin medio de pago registrado, el plan gratuito no genera cargos.
 
 ## Entorno ficticio desplegado
 
@@ -168,4 +198,5 @@ Costo: Firebase sigue en el plan Spark, sin facturación vinculada (consulta de 
 - PASS en la API desplegada el 27 de noviembre de 2026. La cuenta B recibió el borrador creado por A en 12.230 s desde la confirmación del alta, con pull programado a los 12 s, autoría de A y revisión 1. A lo marcó como enviado y B recibió la revisión 2. El Worker rechazó el cambio de precio de B con `frozen_quote:finalPriceCents`. Otro pull confirmó el estado enviado, el precio original y la revisión 2.
 - PASS en rollback. Se desplegó temporalmente una segunda versión y se restauró la versión anterior al 100 %. Los probes de página, manifiesto y consulta sin sesión volvieron a dar 200, 200 y 401.
 - PASS en CPU del Worker desplegado el 27 de noviembre de 2026. En una segunda ejecución del mismo flujo, Wrangler Tail registró `cpuTime` de 3 ms para el push que creó una cotización y 4 ms para el pull incremental que la devolvió. Ambas solicitudes fueron HTTP 200 y quedaron bajo el máximo de 10 ms. La pareja se identificó por el orden de las solicitudes etiquetadas en la sesión de prueba. Los 12.227 s observados en el cliente para esta ejecución incluyen la espera programada.
+- PASS en respaldo y restauración local el 28 de noviembre de 2026. Sobre una base D1 local vacía se aplicaron las migraciones 0001 a 0003 (este cambio no agrega migraciones) y se cargaron dos flores, un ramo, una clienta y una cotización enviada, todo ficticio. `wrangler d1 export` y la restauración en otra base local dieron registros (6), bitácora (6) y meta (2) idénticos por hash. No se tocó ninguna base remota.
 - Quedan el negativo con un token auténtico de un proyecto Firebase distinto y las pruebas en hardware. Las pruebas de sincronización anteriores corresponden a clientes de prueba de la API.

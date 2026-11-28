@@ -65,11 +65,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-08-30",
-      "updatedAt": "2026-10-03",
-      "resolution": null
+      "updatedAt": "2026-11-28",
+      "resolution": {
+        "flow": "build-quoter",
+        "evidence": "openspec/changes/build-quoter/tasks.md (6.3, 28 nov 2026): APK release 076fcc1 capturado con su SHA-256, alineación de 16 KB y la suite de contrato en SQLCipher en el S21 antes de las pruebas físicas."
+      }
     },
     {
       "id": "debt-bf0200baa373",
@@ -299,6 +302,134 @@
       "exception": null,
       "createdAt": "2026-11-27",
       "updatedAt": "2026-11-27",
+      "resolution": null
+    },
+    {
+      "id": "debt-2d5ea0e0bcb9",
+      "title": "Avisar en los borradores abiertos cuando cambian «Mis precios»",
+      "description": "Avisar en los borradores abiertos cuando cambian «Mis precios»",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/quote/repository.ts",
+      "consequence": "Si la socia cambia un factor o un precio en «Mis precios» mientras hay un borrador abierto, el borrador conserva los precios con que se abrió hasta que la florista toque «Usar los precios de hoy»; puede cotizar con un precio viejo sin notarlo si no ve el aviso de precios desactualizados.",
+      "remediation": "Al volver a un borrador, comparar la versión de los ajustes con la que guardó el borrador y mostrar el aviso de precios desactualizados con «Usar los precios de hoy» también cuando cambió «Mis precios», no solo el precio de una flor.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, fila 15)",
+          "date": "2026-11-28"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "build-quoter",
+          "date": "2026-11-28"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-28",
+      "updatedAt": "2026-11-28",
+      "resolution": null
+    },
+    {
+      "id": "debt-cf50bba05479",
+      "title": "Suavizar un aviso que se reemplaza a media entrada",
+      "description": "Suavizar un aviso que se reemplaza a media entrada",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/motion.ts",
+      "consequence": "Si un aviso aparece mientras otro todavía está entrando, el nuevo empieza opaco en lugar de continuar el desvanecido; es un salto visual breve, sin pérdida de información.",
+      "remediation": "Hacer que la entrada del aviso parta de la opacidad actual en lugar de reiniciarla, y verificarlo con una grabación cuadro por cuadro como en la tarea 5.1.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, fila 19)",
+          "date": "2026-11-28"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "build-quoter",
+          "date": "2026-11-28"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-28",
+      "updatedAt": "2026-11-28",
+      "resolution": null
+    },
+    {
+      "id": "debt-f75fe431ecf7",
+      "title": "Avisar cuando una cotización sincronizada no se puede abrir",
+      "description": "Avisar cuando una cotización sincronizada no se puede abrir",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/quote/repository.ts",
+      "consequence": "readQuote descarta en silencio un registro de cotización que no pasa el diccionario local, como los del spike sin foto de precios. Si una versión futura del Worker enviara un campo que esta app no conoce, la cotización desaparecería de la lista sin aviso.",
+      "remediation": "Contar los registros descartados y, si hay alguno que no sea del spike, mostrar en «Ayuda técnica» cuántas cotizaciones necesitan actualizar la app.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, filas 20 a 24)",
+          "date": "2026-11-28"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "build-quoter",
+          "date": "2026-11-28"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-28",
+      "updatedAt": "2026-11-28",
+      "resolution": null
+    },
+    {
+      "id": "debt-5a3108f48d50",
+      "title": "Rechazar en el Worker un envío con fecha en el futuro",
+      "description": "Rechazar en el Worker un envío con fecha en el futuro",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/server/src/sync.ts",
+      "consequence": "quoteDates exige que sentAt sea un instante válido y que la vigencia dure de 1 al máximo de días, pero no lo compara con la hora del servidor. Un reloj del teléfono adelantado o un cliente forjado podrían registrar un envío en el futuro y retrasar cuándo se ve «Vencida».",
+      "remediation": "Rechazar sentAt, acceptedAt y closedAt más de unos minutos posteriores a la hora del Worker, con una tolerancia para relojes desfasados, y probarlo en quote.test.ts.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, filas 20 a 24)",
+          "date": "2026-11-28"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "build-quoter",
+          "date": "2026-11-28"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-28",
+      "updatedAt": "2026-11-28",
       "resolution": null
     }
   ],

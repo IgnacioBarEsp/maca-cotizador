@@ -143,7 +143,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 6. Entorno de prueba y teléfono
 
-- [ ] 6.1 Desplegar el Worker y la web en las cuentas de prueba de Ignacio, con D1 y KV:
+- [x] 6.1 Desplegar el Worker y la web en las cuentas de prueba de Ignacio, con D1 y KV:
   - proyecto Firebase de prueba con dos cuentas ficticias en la lista permitida;
   - identificadores solo en `wrangler.deploy.jsonc`, ignorado;
   - variables por nombre;
@@ -153,6 +153,12 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
     - el costo de USD 0 sin tarjeta;
     - el rollback probado a la versión anterior;
     - las pruebas negativas de vínculo contra el despliegue que siguen abiertas en D-041.
+  - Cumplida (28 nov 2026): E-015, «Entorno ficticio desplegado» y «Vínculo de dispositivos contra QA (6.1)».
+    - Web y Worker de QA con D1 y KV propios: /health 200, página, manifiesto y service worker 200, y pull sin sesión 401.
+    - Rollback probado a la versión anterior.
+    - Firebase en Spark (USD 0); Cloudflare en el plan gratuito sin tarjeta (E-009).
+    - Negativos de vínculo: 7 PASS sin escrituras en D1 y 3 SKIP que siguen como gates de D-041.
+    - Registro y borrado por las usuarias deshabilitados por Ignacio y confirmados en solo lectura.
 - [x] 6.2 Preparar un catálogo de demostración ficticio:
   - 8 a 10 ramos con fotos generadas en ComfyUI;
   - flores e insumos con precios redondos;
@@ -181,13 +187,14 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
 ## 7. Documentación
 
-- [ ] 7.1 Escribir la evidencia E-015:
+- [x] 7.1 Escribir la evidencia E-015:
   - verdad visual: capturas de Cotizar, la cotización, «Lista para enviar», «Cotizaciones» y «Clientes» junto a las pantallas 1, 3 y 4 de la dirección B, con las diferencias justificadas;
   - toques medidos;
   - licencias de las dependencias nuevas;
   - seguridad de lo compartido y de los datos de clientes;
   - resultados de 6.1 a 6.5.
   - **Evidencia:** `docs/residencia/evidence/E-015-*.md` enlazada desde el índice de evidencias.
+  - Cumplida (28 nov 2026): E-015 tiene «Verdad visual contra la dirección B», con la corrección de la cotización (`634e994`) y sus capturas del S21; toques medidos, licencias, seguridad de lo compartido y resultados de 6.1 a 6.5. Enlazada desde el índice de evidencias y desde `docs/residencia/README.md`.
 - [x] 7.2 Actualizar:
   - el plan de experiencia: calendario y el plan 10 con el guion de la sesión de cinco cotizaciones desde un ramo;
   - el backlog, la historia y los índices;
@@ -205,7 +212,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   Corregir sus Blockers y Majors y re-verificar solo esas correcciones (D-043).
   - **Evidencia:** la tabla de hallazgos y correcciones en E-015.
   - Cumplida (28 nov 2026): E-015, «Revisión adversarial independiente 8.1»: 0 Blockers, 3 Majors corregidos en `bd74d88`, Minors corregidos, aceptados o diferidos con su motivo, y 5 Questions registradas.
-- [ ] 8.2 Validar:
+- [x] 8.2 Validar:
   - pruebas de shared, server y app, y tipos;
   - exportación web y OpenSpec estricto;
   - `residency:state:check`, sync, opsx y doctor;
@@ -213,6 +220,7 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
 
   Pasar el gate de archivo sin FAIL.
   - **Evidencia:** la salida de `npm run sdd:ready:archive -- --change build-quoter --run-local`.
+  - Cumplida (28 nov 2026): shared 74, server 100 y app 178 más 3 de node, con tipos en verde; exportación web y OpenSpec estricto; residency:state:check, sync estable, opsx 34 PASS y doctor PASS; 270 enlaces relativos sin rotos; deuda capturada con 4 menores y 1 resuelta; el gate de archivo sin FAIL.
 
 ## Cierre del repositorio
 
