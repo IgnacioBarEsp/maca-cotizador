@@ -36,7 +36,7 @@ Cada resultado relevante debe enlazar necesidad → issue → especificación �
 
 El reporte final se escribe como tesis con el plan de la [tesis de residencia](../tesis/README.md): estructura del Anexo XXVIII, puntos de la rúbrica del Anexo XXX, un ciclo SDD por capítulo y solo fuentes verificadas. Los resultados (45 de 100 puntos) se alimentan con la evidencia de cada bloque. El capítulo I está aprobado (#108). Ignacio confirmó que el título registrado («sistema web») se conserva, aunque el sistema también se instala en Android (D-032).
 
-Para el cotizador, el reporte puede citar los casos privados comprobados, el recorrido local en Edge, el arranque del APK x86_64 en el emulador y el despliegue del Worker de pruebas. Los resultados autenticados, el APK para el Galaxy S21 y la sesión con MACA se registrarán con su fecha, entorno y superficie. [E-015](../evidence/E-015-build-quoter.md).
+Para el cotizador, el reporte puede citar los casos privados comprobados, el recorrido local en Edge, el arranque del APK x86_64 en el emulador y los resultados de la API de QA con dos cuentas ficticias, incluida la CPU del Worker. El recorrido en Galaxy S21 y la sesión con las floristas requieren su propia evidencia, fechada y con el entorno identificado. [E-015](../evidence/E-015-build-quoter.md).
 
 Antes del documento final se comprobará:
 

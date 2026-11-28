@@ -17,14 +17,14 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
 | 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
-- #112 tiene un recorrido local comprobado, un Worker desplegado en pruebas y un APK x86_64 que arrancó en el emulador. Completar el catálogo, preparar las dos cuentas ficticias y el APK para el S21, y ensayar el recorrido autenticado. [E-015](../evidence/E-015-build-quoter.md).
+- #112 tiene un recorrido local comprobado, un Worker desplegado en pruebas y un APK x86_64 que arrancó en el emulador. La API ya verificó la sincronización con dos cuentas ficticias y la CPU del Worker. Antes de la sesión queda completar el recorrido autenticado en navegador y Galaxy S21 y preparar los datos ficticios del guion. [E-015](../evidence/E-015-build-quoter.md).
 - Por presupuesto, ramo especial e imagen de referencia quedan en el siguiente incremento del cotizador (#48, #49, #92). [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
 - Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas compara sus capturas con la referencia (D-045).
 - Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.
 
 ## La sesión con MACA (2 o 3 de diciembre)
 
-1. **Prueba de usabilidad** en la app (#35, #34). Cronometrar cinco cotizaciones desde un ramo con la hoja y repetir esos encargos con la app (#23). Después revisar los valores precargados de la [guía 02](<02 PREGUNTAS PARA MACA.md>). MACA también:
+1. **Prueba de usabilidad** en la app (#35, #34). Cronometrar cinco cotizaciones desde un ramo con la hoja y repetir esos encargos con la app (#23). Después revisar los valores precargados de la [guía 02](<02 PREGUNTAS PARA MACA.md#revisar-lo-precargado>). MACA también:
    - confirma la retención (D-039);
    - decide la cuenta Apple;
    - hace la sesión de cuentas;

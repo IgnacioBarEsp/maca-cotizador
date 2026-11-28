@@ -16,8 +16,17 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
 | Recibir la recomendación escrita sobre el aviso de privacidad (D-019) | Capacitación (#70) | Se les entrega; no requiere respuesta |
 | Quién renueva cada año la instalación de iPhone, si hay cuenta Apple | Capacitación (#70) | Una decisión; Ignacio deja el procedimiento |
 | Registro de la app de Android: cuenta gratuita de distribución limitada, si sus términos aplican a MACA, o verificación completa (USD 25 una vez) | Antes de 2027 | Una decisión de dinero; Ignacio deja el procedimiento |
-| Revisar lo precargado al cotizar. Vigencia de 3 días, anticipo visible en lo compartido, motivo obligatorio si el precio queda debajo de la referencia más baja y cliente obligatorio para enviar. Revisar también supuestos de precio, alcance, acciones sin conexión y las reglas previstas de pedido, envío y cancelación | Prueba del prototipo (#35) | Hacen los encargos de prueba y comentan qué cambiarían. Los acuerdos se anotan en la minuta |
+| [Revisar lo precargado al cotizar](#revisar-lo-precargado). Revisar también supuestos de precio, alcance, acciones sin conexión y las reglas previstas de pedido, envío y cancelación | Prueba del prototipo (#35) | Hacen los encargos de prueba y comentan qué cambiarían. Los acuerdos se anotan en la minuta |
 | Medir cinco cotizaciones por método (#23, #35) | La misma sesión de la prueba del prototipo | Resuelven los mismos cinco encargos desde un ramo, primero con la hoja y luego con la app. Ignacio anota tiempos y errores con el mismo inicio y final para ambos métodos |
+
+## Revisar lo precargado
+
+- **Vigencia de 3 días.** Comprobar la fecha que se muestra al preparar el envío.
+- **Anticipo en lo compartido.** Confirmar que aparece en la tarjeta y en el texto.
+- **Motivo obligatorio para un precio por debajo de la referencia más baja.** Intentar avanzar con un precio inferior y confirmar que la app pide el motivo.
+- **Cliente obligatorio para enviar.** Intentar avanzar sin cliente y confirmar que la app pide elegir o crear una ficha.
+
+Anotar en la minuta qué reglas validan las floristas y qué ajustes solicitan. Hacer estas comprobaciones después del cronometraje del guion.
 
 ## Lo que ya no se pregunta
 
@@ -35,7 +44,7 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
   - Al cancelar se registra el resultado.
   - Como evidencia de entrega quedan el nombre y el parentesco de quien recibe, y la fecha y hora (D-028).
 - **Políticas:** están publicadas y se precargan como avisos editables (D-018).
-- **Cuentas:** Mayra y Stephanie tendrán identidades separadas con las mismas capacidades.
+- **Cuentas:** Las dos floristas tendrán identidades separadas con las mismas capacidades.
 - **Pagos:** se anotan anticipo, abonos, forma, fecha efectiva y saldo; el sistema no procesa cobros.
 - **Validación del cálculo:** se hace con cinco casos al centavo, más un caso de diagnóstico (D-030). Los cinco son la cotización del video, la cargada en el libro y tres armadas con fichas; el de diagnóstico es la pestaña copia. No hace falta pedir cotizaciones pasadas ni acceso al Sheet.
 

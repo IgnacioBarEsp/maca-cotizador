@@ -5,7 +5,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 ## 26 a 27 de noviembre de 2026
 
 - Se construyó en la rama #112 el flujo desde un ramo, con precio final, cliente, tarjeta de envío e historial. Se recorrió la app en Edge y se repitieron los cinco casos privados del precio.
-- Se desplegó el Worker de pruebas y arrancó el APK local x86_64 en el emulador. Las cuentas ficticias, la prueba autenticada y el recorrido físico con el Galaxy S21 siguen pendientes. [E-015](../evidence/E-015-build-quoter.md).
+- Se desplegó el Worker de pruebas y arrancó el APK local x86_64 en el emulador. En QA, dos cuentas ficticias verificaron la sincronización y el bloqueo de una cotización enviada. La CPU del push y del pull quedó bajo la meta. Sigue el recorrido autenticado en navegador y Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
 - Se preparó el guion de cinco encargos para comparar la hoja y la app en la sesión con MACA. [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
 
 ## 14 a 26 de noviembre de 2026: rediseño con la marca de MACA

@@ -21,6 +21,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-013 — casos de validación del cálculo](E-013-calculation-validation-cases.md) — #24: el motor reproduce al centavo el costo y las referencias de cinco casos de MACA y corrige el caso de diagnóstico; los datos quedan en la carpeta privada.
 - [E-014 — experiencia MACA](E-014-maca-experience.md) — #110 y #42: sistema de diseño de la dirección B, lenguaje de florería con prueba automática, catálogo con fotos y receta con − y +, con capturas junto a la referencia.
 
-- [E-015 — cotizador desde un ramo](E-015-build-quoter.md)
+- [E-015 — cotizador desde un ramo](E-015-build-quoter.md) — #112: tarjeta, cotización local, sincronización entre dos cuentas ficticias y CPU en QA. Distingue las comprobaciones de API y el recorrido físico.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

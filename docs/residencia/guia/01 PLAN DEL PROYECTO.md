@@ -4,7 +4,7 @@ Actualizado: **27 de noviembre de 2026**.
 
 ## Resultado
 
-Construir una experiencia universal para Android, iPhone, tablet y web que permita a Mayra y Stephanie:
+Construir una experiencia universal para Android, iPhone, tablet y web que permita a las floristas de MACA:
 - trabajar con cuentas separadas equivalentes;
 - cotizar a partir de sus recetas;
 - no olvidar ningún pedido;
@@ -74,7 +74,7 @@ La distribución cambió el 29 de septiembre de 2026 para dar horas a los issues
 
 Cada resultado no trivial pasa por issue → DoR → OpenSpec → implementación → QA → revisión adversarial → revisión de guías → archive readiness → archivo → PR/CI → cierre.
 
-Para la sesión del 2 o 3 de diciembre, el cotizador tiene evidencia local y un Worker de prueba desplegado. Quedan por preparar dos cuentas ficticias, ensayar el recorrido autenticado y probar el Galaxy S21. [E-015](../evidence/E-015-build-quoter.md).
+Para la sesión del 2 o 3 de diciembre, el cotizador tiene evidencia local y un Worker de prueba desplegado. La API de pruebas ya confirmó sincronización entre dos cuentas ficticias y bloqueo de una enviada. El recorrido autenticado en navegador y Galaxy S21 sigue como comprobación del producto. [E-015](../evidence/E-015-build-quoter.md).
 
 ## Gates actuales
 

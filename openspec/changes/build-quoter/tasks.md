@@ -181,12 +181,12 @@ Las tareas van en orden de valor para la sesión del 2 o 3 de diciembre: cada gr
   - seguridad de lo compartido y de los datos de clientes;
   - resultados de 6.1 a 6.5.
   - **Evidencia:** `docs/residencia/evidence/E-015-*.md` enlazada desde el índice de evidencias.
-- [ ] 7.2 Actualizar:
+- [x] 7.2 Actualizar:
   - el plan de experiencia: calendario y el plan 10 con el guion de la sesión de cinco cotizaciones desde un ramo;
   - el backlog, la historia y los índices;
   - las seis guías, revisadas en `residency-state-review.json`;
   - la lista «Revisar lo precargado» de la guía 02: vigencia de 3 días, anticipo en lo compartido, motivo obligatorio debajo del precio más bajo y cliente obligatorio para enviar.
-  - **Evidencia:** `npm run residency:state:check` PASS.
+  - **Evidencia:** `npm run residency:state:check` PASS (27 nov 2026). Además, la guía 02 tiene la sección «Revisar lo precargado» y el plan 10 el guion de cinco encargos con inicio y final iguales para la hoja y la app; las guías y el plan dejan de nombrar a las floristas.
 
 ## 8. Calidad y cierre
 

@@ -35,7 +35,7 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 22. [E-013 — casos de validación del cálculo](evidence/E-013-calculation-validation-cases.md): cinco casos al centavo y un caso de diagnóstico (#24, D-030), con los datos en la carpeta privada.
 23. [Tesis de residencia](tesis/README.md): el reporte final (Anexo XXVIII) redactado como tesis, capítulo por capítulo, con fuentes verificadas. Primero el [capítulo I](tesis/capitulo-1-generalidades.md).
 24. [E-014 — experiencia MACA](evidence/E-014-maca-experience.md): sistema de diseño de la dirección B, catálogo con fotos y receta con − y +, con las capturas junto a la referencia (D-045, D-046).
-25. [E-015 — cotizador desde un ramo](evidence/E-015-build-quoter.md) reúne los resultados de #112 por entorno y las pruebas autenticadas y físicas pendientes.
+25. [E-015 — cotizador desde un ramo](evidence/E-015-build-quoter.md) reúne los resultados de #112, incluida la API desplegada con dos cuentas ficticias y la CPU del Worker. El recorrido en navegador y Galaxy S21 y la sesión con las floristas siguen en el plan de experiencia.
 
 ## Guías para Ignacio
 

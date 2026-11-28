@@ -55,7 +55,7 @@ Para personas no técnicas que hoy batallan con una hoja de cálculo, esa app no
 
 ## Plan 1 — Visión del producto
 
-**Para qué:** que cada decisión responda a una sola pregunta: ¿esto ayuda a Mayra y a Stephanie a cotizar más rápido y a no olvidar pedidos?
+**Para qué:** que cada decisión responda a una sola pregunta: ¿esto ayuda a las floristas de MACA a cotizar más rápido y a no olvidar pedidos?
 
 **Acciones:**
 1. Escribir la visión en una frase: *«Que MACA responda una cotización en menos de un minuto desde su teléfono, y que ningún pedido se le olvide.»*
@@ -303,7 +303,7 @@ Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) quedan par
 3. **Toques:** la tarea principal cumple su meta del plan 7, medida en la captura del recorrido.
 4. **Accesibilidad:** contraste AA, áreas táctiles y nombres accesibles.
 5. **Prueba de pasillo:** tú haces la tarea principal en el S21 con un guion de 3 minutos y anotamos dónde dudaste.
-6. **Revisión adversarial con mirada de florista:** además de la técnica, la revisión intenta refutar la pantalla desde Mayra y Stephanie. ¿Entendería esto sin explicación? ¿Hay una palabra técnica? ¿Hay un paso que sobra?
+6. **Revisión adversarial con mirada de florista:** además de la técnica, la revisión intenta refutar la pantalla desde la perspectiva de las floristas de MACA. ¿Entendería esto sin explicación? ¿Hay una palabra técnica? ¿Hay un paso que sobra?
 7. **Evaluación heurística:** cada pantalla se revisa contra las 10 heurísticas de usabilidad de Nielsen y las leyes de UX que más pesan aquí:
    - Fitts: objetivos grandes y cerca del pulgar;
    - Hick y Miller: pocas opciones a la vez, grupos de 7 como máximo y formularios en bloques de 5 campos;
@@ -329,7 +329,7 @@ Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) quedan par
 
 **Mínimas preguntas** (D-027): solo una opcional por WhatsApp (plan 6) y la sesión ya prevista.
 
-**Sesión del 2 o 3 de diciembre (#35, #23, #37).** Preparar un catálogo y clientes ficticios antes del ensayo. Usar los mismos cinco encargos y las mismas cantidades con la hoja y con la app. El guion usa el [catálogo de demostración](../evidence/catalogo-demo-cotizador.md).
+**Sesión del 2 o 3 de diciembre (#35, #23, #37).** La persona que facilita la sesión prepara la hoja, la app, el cronómetro y los datos ficticios antes de empezar. Una florista resuelve los mismos cinco encargos desde un ramo con la hoja y luego con la app. La persona facilitadora lee cada encargo de la misma forma y registra el resultado. Las fichas y los ramos del ejercicio proceden del [catálogo de demostración](../evidence/catalogo-demo-cotizador.md).
 
 | Encargo | Qué se observa |
 |---|---|
@@ -339,9 +339,9 @@ Por presupuesto, ramo especial e imagen de referencia (#48, #49, #92) quedan par
 | Tulipanes amarillos y ruscus, con precio de temporada | Aplica temporada y llega al precio final del encargo. |
 | Silvestre de lavanda, con descuento y cliente ficticio | Escribe el precio acordado, agrega el motivo, elige el cliente y prepara la tarjeta para compartir. |
 
-1. Cronometrar los cinco encargos con su hoja como línea base (#23) y repetirlos con la app, sin indicaciones durante el recorrido (#35). Para comparar tiempos, usar el mismo inicio y final por encargo. En los primeros cuatro el final es tener el precio anotado. En el quinto es tener el mensaje listo para un destino de prueba.
-2. Registrar método, tiempo, errores y si se completó cada encargo. Contar también los toques de la app y anotar aparte las dudas y cualquier intervención. Registrar la diferencia entre los métodos. [CA-SES-01](../11-acceptance-criteria.md#sesión-con-mayra-y-stephanie-35-23-37).
-3. Después de medir, revisar la vigencia de 3 días, el anticipo que aparece en la tarjeta, cuándo pide un motivo de descuento y el cliente obligatorio. Preguntar «¿La usarían mañana?» y anotar su motivo. [Guía de preguntas](<../guia/02 PREGUNTAS PARA MACA.md>).
+1. Cronometrar los cinco encargos con su hoja como línea base (#23) y repetirlos con la app, sin indicaciones durante el recorrido (#35). Iniciar al terminar de leer el encargo, con la hoja o la app abierta en su pantalla inicial. En los primeros cuatro, detener al anotar el precio final. En el quinto, detener cuando el mensaje esté listo para el mismo destino de prueba en ambos métodos.
+2. Usar una fila por encargo y método. Registrar duración, finalización, errores y correcciones. Contar los toques en la app y anotar aparte dudas e intervenciones. Comparar tiempos y errores de cada pareja y resumir el resultado de los cinco encargos. [CA-SES-01](../11-acceptance-criteria.md).
+3. Después de medir, revisar la vigencia de 3 días, el anticipo que aparece en la tarjeta, el motivo obligatorio al quedar por debajo de la referencia más baja y el cliente obligatorio. Preguntar «¿La usarían mañana?» y anotar su motivo. [Guía de preguntas](<../guia/02 PREGUNTAS PARA MACA.md>).
 4. Confirmar retención, cuenta Apple, cuentas del negocio y tablet. Registrar acuerdos, próximos pasos de la sesión de cuentas y el alcance acordado (#37). [ADR-001](../08-architecture-decision.md).
 
 **Piloto (diciembre):** uso real con su catálogo y una revisión corta a mitad del piloto.
@@ -365,8 +365,8 @@ Ajustado el 27 de noviembre de 2026 con el flujo de #112 y las pruebas necesaria
 |---|---|
 | 14 – 26 nov | Plan aprobado; capítulo I de la tesis; dos direcciones de diseño; Ignacio elige la B |
 | 26 nov | Sistema de diseño B, catálogo con fotos y receta con − y + (#110) |
-| 27 nov – 1 dic | Cotizador #112, catálogo ficticio, preparación del entorno de prueba y ensayo en el Galaxy S21 |
-| 2 o 3 dic | Cinco cotizaciones con cada método y revisión de los valores precargados con MACA |
+| 27 nov – 1 dic | Cotizador #112 y catálogo ficticio. QA ya verificó dos cuentas en la API y la CPU del Worker. Completar el ensayo autenticado con navegador y Galaxy S21 |
+| 2 o 3 dic | [Cinco encargos desde un ramo](#plan-10--validación-con-maca), con la hoja y la app, y revisión de los valores precargados con las floristas |
 | 3 – 10 dic | Pedidos, seguimiento, pagos, comprobante y agenda |
 | 8 – 18 dic | Despliegue, carga real, piloto, manual, capacitación y entrega |
 
