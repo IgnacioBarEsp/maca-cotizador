@@ -12,7 +12,7 @@ Estado al 27 de noviembre de 2026. Verificación local del cambio [#112](https:/
 | Datos privados CA-COT-03 | PASS | Casos 1 a 5 coinciden en costo y referencias. El diagnóstico coincide con el costo correcto y confirma el desvío descrito en [E-013](E-013-calculation-validation-cases.md) |
 | Catálogo ficticio | Parcial | [Lista y recetas](catalogo-demo-cotizador.md). La importación y los ocho precios se comprobaron localmente. Quedan por cargar desde la interfaz y completar dos fotos |
 | APK de prueba local | PASS en Android emulado | ADB reportó 16 384 bytes por página. Se probó arranque, edición sin conexión, persistencia, ficha, tarjeta y hoja de compartir de Android. El APK interno de EAS conserva su gate independiente. |
-| Hápticos y condiciones físicas del Galaxy S21 | Pendiente | Verificación en hardware para respuesta táctil y comportamiento específico de Samsung |
+| Galaxy S21 con dos dispositivos (6.4) | PASS | Sincronización en ambos sentidos, sin conexión, compartir real por WhatsApp como texto e imagen, toques y accesibilidad. Ver [Galaxy S21](#galaxy-s21-27-de-noviembre-de-2026). Hápticos de selección confirmados en − y +. Quedan la vibración de éxito al enviar y aceptar, y la escala de animación a 10× |
 
 La interfaz conserva la dirección B, con el precio a la vista al abrir el ramo y una tarjeta de envío separada de los controles internos. Para B-4, «Lista para enviar» y su PNG incluyen la foto del ramo del catálogo cuando está disponible; se verificó en la web (Edge sin ventana) y queda pendiente repetirlo en el S21. Al enviar, la llave de esa foto se congela en la cotización (`sharePhotoKey`), así que al volver a compartir sale la misma aunque después cambie la del ramo. La tarjeta también incluye el anticipo y la fecha exacta de vigencia. La exportación conserva el valor de `shareImage` y excluye la imagen de referencia del cliente.
 
@@ -37,6 +37,57 @@ En Edge se midió escala 0.97, transición de 120 ms y vuelta a escala 1 al inte
 - Con un ramo ficticio: precio disponible en dos toques, historial vacío si solo se consulta y borrador persistente al ajustar cantidad sin red, forzar el cierre y abrir de nuevo. Al preparar el envío, el precio bajo exigió motivo. Guardar la ficha abrió la tarjeta. Compartir como imagen abrió el selector real de Android. Se cerró el selector y se registró la aceptación. No hubo destinatario real.
 - EAS CLI 24.8.0, `build:inspect --platform android --profile preview --stage archive`. El verificador aceptó 111 archivos de `product/app` y `product/shared`. La configuración raíz omitía inicialmente el producto. Se corrigió en `53dbdf3`.
 - En Edge se verificó que el campo de precio conserva un único indicador de foco visible color tinta de 2 px. El recorrido adversarial de 16 escenarios pasó en la misma exportación, con 0 errores de consola.
+
+## Galaxy S21, 27 de noviembre de 2026
+
+Samsung Galaxy S21 (SM-G991U, Android 15) con el APK de vista previa compilado desde `adbe690` (arm64, 16 KB PASS), conectado a QA con la cuenta ficticia A; la web de QA con la cuenta ficticia B. Datos y foto del ramo ficticios: la foto es una imagen generada para la prueba, sin nada de MACA. Ignacio escribió las contraseñas y compartió desde su teléfono; lo demás se condujo por ADB.
+
+| Prueba | Resultado | Medición |
+|---|---|---|
+| De la web al teléfono | PASS | Un borrador creado en la web apareció en «Cotizaciones» del S21 a los 8.7 s de salir de la cotización, con «La hizo tu socia» (meta de unos 12 s; más de 20 s es defecto) |
+| Del teléfono a la web | PASS | Un cambio de precio en el S21 apareció en la web a los 1.0 s |
+| Sin conexión | PASS | Con modo avión **y Wi-Fi apagado** (en Samsung, el modo avión solo no corta el Wi-Fi), la barra dijo «2 por enviar al tener internet» con la cotización guardada en el teléfono |
+| Al volver la conexión | PASS | «Todo guardado» a los 18.8 s de quitar el modo avión, incluida la reconexión del Wi-Fi; la web recibió la cotización a los 20.0 s |
+| Tarjeta con foto (B-4) | PASS | «Lista para enviar» mostró la foto del ramo, el total, la vigencia, el anticipo y «No incluye tus costos ni tus precios de referencia.» |
+| Compartir real por WhatsApp | PASS | Ignacio compartió a su propio chat como texto y como imagen; el mensaje no trajo costos ni precios de referencia |
+| Toques | PASS | Precio a la vista en 2 toques («Desde un ramo» y el ramo). Compartir: 2 toques («Lista para enviar» y «Compartir por WhatsApp»), más 2 para elegir cliente si falta, porque el cliente es obligatorio para enviar |
+| Hápticos de selección | PASS | Ignacio confirmó una vibración suave en cada toque de − y + en el S21. En la web no se llama a los hápticos (prueba `platform/haptics.test.ts`) |
+| Accesibilidad (nombres y tamaños) | PASS con 2 Minor | En «Cotizar», la cotización y «Lista para enviar», todos los controles tienen un nombre que dice qué hacen (por ejemplo, «Agregar uno de Flor ficticia QA»). Dos campos miden menos de 48 dp de alto: la cantidad entre − y + (32 dp) y «Lo que vas a cobrar» (46 dp) |
+
+La revisión de accesibilidad leyó el árbol de accesibilidad del teléfono (nombre y tamaño de cada control tocable) en lugar de recorrerlo con TalkBack a mano. El interruptor de temporada aparece sin nombre en ese árbol, pero está oculto para TalkBack a propósito: la fila completa es el control y dice «Usar precios de temporada». La prueba de pasillo con personas se hace en la sesión con las floristas del 2 o 3 de diciembre (plan 10), que mide toques, tiempos y dudas con los mismos encargos.
+
+| De la web al S21 | Sin conexión | Al volver la conexión | Lista para enviar |
+|---|---|---|---|
+| ![El borrador de la web en el S21](img/E-015/s21-dos-dispositivos.png) | ![Barra con dos cambios por enviar](img/E-015/s21-sin-conexion.png) | ![Barra con todo guardado](img/E-015/s21-reconexion.png) | ![Tarjeta con foto ficticia](img/E-015/s21-lista-para-enviar.png) |
+
+## Vínculo de dispositivos contra QA (6.1), 27 de noviembre de 2026
+
+Pruebas contra la API de QA desplegada desde `c2d169a`, con las cuentas ficticias A y B. Antes y después de cada bloque de negativos se compararon en memoria las tablas de D1 (dispositivos, lista permitida, registros, cambios, operaciones, folios y credenciales): ningún negativo escribió nada.
+
+| Caso | Esperado | Resultado |
+|---|---|---|
+| Vínculo sin token | 401 `unauthenticated` | PASS |
+| Firma alterada en un token recién emitido | 401 `unauthenticated` | PASS |
+| Token sin formato JWT | 401 `unauthenticated` | PASS |
+| B intenta revincular la instalación de A | 403 `not_allowed` | PASS |
+| A intenta revincular una instalación inexistente | 403 `not_allowed` | PASS |
+| A intenta revincular su propia instalación revocada | 401 `device_revoked` | PASS |
+| Pull con una credencial ya revocada | 401 `device_revoked` | PASS |
+| Cuenta válida del mismo proyecto fuera de la lista permitida | 403 `not_allowed` | SKIP en este despliegue: se observó con A y B antes de agregarlas a la lista (sección siguiente) |
+| Token auténtico de otro proyecto de Firebase | 401 `unauthenticated` | SKIP: el segundo proyecto de prueba no tiene cuentas con credenciales disponibles |
+| Token auténtico vencido | 401 `unauthenticated` | SKIP: se probó la firma alterada; no se presentó un token auténtico vencido |
+
+Configuración de Firebase del proyecto de QA (consulta de solo lectura):
+
+| Control de D-041 | Resultado |
+|---|---|
+| Protección contra enumeración de correos | PASS, activada |
+| Registro de cuentas por las propias usuarias deshabilitado | FAIL, sigue habilitado |
+| Borrado de cuentas por las propias usuarias deshabilitado | FAIL, sigue habilitado |
+
+Los dos FAIL son de configuración del proyecto de prueba, no del Worker: aunque alguien cree una cuenta, el Worker la rechaza con 403 mientras no esté en la lista permitida. Se corrigen en la consola de Firebase con la aprobación de Ignacio, porque es un ajuste de seguridad de su cuenta.
+
+Costo: Firebase sigue en el plan Spark, sin facturación vinculada (consulta de facturación, HTTP 200). En Cloudflare, las consultas de medio de pago devolvieron 403 con las credenciales de despliegue; el plan gratuito sin tarjeta consta en E-009 y falta confirmarlo en la vista de facturación de la cuenta.
 
 ## Entorno ficticio desplegado
 
