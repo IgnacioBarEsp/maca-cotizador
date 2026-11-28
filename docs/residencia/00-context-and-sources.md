@@ -4,7 +4,7 @@
 
 MACA D'tallitos necesita reducir el trabajo repetitivo al cotizar arreglos florales y seguir cada pedido hasta su entrega y registro de pago. El sistema reunirá modelos, recetas, materiales y precios para que cotizar sea elegir, ajustar y compartir, no volver a capturar todo desde cero. El material de septiembre de 2026 confirmó un segundo dolor igual de importante: **no olvidar pedidos** y saber qué falta en cada uno ([E-007](evidence/E-007-maca-process-reconciliation.md)).
 
-El título oficial de la residencia se conserva tal como fue aprobado: **“Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos”**. La experiencia objetivo deberá funcionar de forma universal; la decisión técnica que lo haga posible corresponde al ADR #88.
+El título oficial de la residencia es el aprobado; conservarlo con el alcance multiplataforma está pendiente de confirmación del asesor interno: **“Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos”**. La experiencia objetivo deberá funcionar de forma universal; la decisión técnica que lo haga posible corresponde al ADR #88.
 
 ## Precedencia cuando algo se contradice
 

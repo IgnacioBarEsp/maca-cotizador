@@ -18,6 +18,7 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
 | Registro de la app de Android: cuenta gratuita de distribución limitada, si sus términos aplican a MACA, o verificación completa (USD 25 una vez) | Antes de 2027 | Una decisión de dinero; Ignacio deja el procedimiento |
 | Revisar lo precargado: supuestos de precio, estados del pedido, turnos y reglas, envío y cancelación, alcance con lo que no incluye, y qué acciones necesitan sin conexión | Prueba del prototipo (#35) | Usan el prototipo con tareas reales; no es un cuestionario |
 | Medir el tiempo de cinco cotizaciones como línea base (#23) | La misma sesión de la prueba del prototipo | Cotizan como siempre mientras Ignacio mide el tiempo. La medición posterior usa el mismo protocolo |
+| Para el capítulo II de la tesis: año de inicio, origen de la empresa, misión o visión escritas si existen, nombre comercial exacto, si el organigrama refleja quién hace los envíos y el rol de quien funge como asesora externa; además, consentimiento para citar sus reglas de compra con porcentajes y plazos | Sesión del prototipo (#35) | Respuestas cortas. Sin respuesta, el [capítulo II](../tesis/capitulo-2-marco-contextual.md) queda con la versión que no los usa (#113) |
 
 ## Lo que ya no se pregunta
 

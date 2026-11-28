@@ -2,7 +2,7 @@
 
 | ID | Decisión | Estado | Razón y consecuencia |
 |---|---|---|---|
-| D-001 | Se conserva el título oficial aprobado que dice “sistema web”. | Vigente | Es el nombre administrativo de la residencia; no impide que la solución final sea universal. |
+| D-001 | Se conserva el título oficial aprobado que dice “sistema web”, pendiente de confirmación del asesor interno (asignado en noviembre de 2026, #12). | Vigente; pendiente de confirmación del asesor interno (#113) | Es el nombre administrativo de la residencia; no impide que la solución final sea universal. |
 | D-002 | La dirección de producto es universal: Android, iPhone y web, con operación sin conexión y sincronización posterior. | Vigente; arquitectura aprobada en el ADR-001 (D-032 a D-041) | Es una expectativa de producto. Ignacio aprobó el ADR el 3 de octubre de 2026 (#88). |
 | D-003 | Mayra y Stephanie tendrán cuentas separadas, con las mismas capacidades. | Vigente | Simplifica la primera versión; cualquier diferencia de permisos requerirá una decisión posterior. |
 | D-004 | Los datos del cliente viven en cada cotización y pedido, no en un módulo CRM independiente. | **Sustituida por [D-013](#decisiones-del-proceso-real-de-maca-29-de-septiembre-de-2026)** el 29 de septiembre de 2026 (antes: Vigente) | Responde al alcance presentado y evita un módulo innecesario. _Nota de sustitución: el material de septiembre mostró que MACA promete historial de compras para regalos o descuentos ([E-007](evidence/E-007-maca-process-reconciliation.md), H7)._ |
