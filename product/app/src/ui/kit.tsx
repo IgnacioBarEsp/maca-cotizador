@@ -662,5 +662,5 @@ export const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
-  searchInput: { flex: 1, minHeight: TARGET - 2, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
 });
