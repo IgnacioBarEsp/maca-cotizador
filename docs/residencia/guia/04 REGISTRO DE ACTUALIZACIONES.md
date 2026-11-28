@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 27 y 28 de noviembre de 2026: tesis, capítulo III
+
+- **Capítulo III en revisión (#115).** Fundamentos y herramientas con fuentes verificadas, incluida la ley de datos personales de 2025 ([capítulo III](../tesis/capitulo-3-marco-teorico.md)). No reproduce los factores de MACA ni afirma cumplimiento legal.
+
 ## 26 y 27 de noviembre de 2026: tesis, capítulo II
 
 - **Capítulo II aprobado (#113).** La empresa, su proceso actual, el sector y el puesto del residente, con fuentes verificadas ([capítulo II](../tesis/capitulo-2-marco-contextual.md)). Lo que solo MACA puede confirmar se completa después de la sesión del 2 o 3 de diciembre.
