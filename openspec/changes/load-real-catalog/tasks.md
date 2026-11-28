@@ -14,13 +14,13 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 ## 3. Catálogo real (privado)
 
-- [ ] 3.1 Normalizar los archivos de MACA en `docs/residencia/private/catalogo-real/`: paquete, CSV de flores e insumos y lista «Revisar lo precargado». Solo se versiona el conteo.
+- [x] 3.1 Normalizar los archivos de MACA en `docs/residencia/private/catalogo-real/`: paquete, CSV de flores e insumos y lista «Revisar lo precargado». Solo se versiona el conteo. Evidencia (27 y 28 nov 2026): 25 flores e insumos, 22 ramos y 22 fotos; con las reglas corregidas tras la revisión, el plan del paquete real da 0 problemas.
 - [ ] 3.2 Cargar el paquete en la cuenta de prueba desde la web y verificar que aparece en el Galaxy S21 al sincronizar. Evidencia sanitizada (conteos y capturas sin precios) en E-016.
 
 ## 4. Calidad y cierre
 
-- [ ] 4.1 Barrido de privacidad del diff: ningún precio, receta, foto ni nombre de ramo real de MACA versionado.
-- [ ] 4.2 Revisión adversarial independiente; corregir Blockers y Majors.
+- [x] 4.1 Barrido de privacidad del diff: ningún precio, receta, foto ni nombre de ramo real de MACA versionado. Evidencia (28 nov 2026): el diff contra el cotizador se cruzó con los 47 nombres y los precios del paquete real privado: 0 nombres de ramo o flor de MACA (solo las palabras genéricas «Surtido» y «Follajes»), 0 fotos en base64, 0 nombres de personas; los montos redondos que coinciden son de las pruebas ficticias («Flor ficticia», «Papel ficticio»).
+- [x] 4.2 Revisión adversarial independiente; corregir Blockers y Majors. Evidencia (27 nov 2026): otro modelo revisó en solo lectura el commit del cambio: 0 Blockers, 3 Majors, 1 Minor y 1 Question. Los tres Majors y el Minor se corrigieron en `c2d169a` (ahora `1695edf`): tamaños con id repetido o más de 10, foto con base64 dañado, archivo de más de 40 MB rechazado antes de leerlo, y el ramo completo validado con el diccionario en el plan; 8 pruebas nuevas. La Question (si la propuesta describe la carga real como hecha) se resuelve en 3.2.
 - [ ] 4.3 Validar: pruebas de shared, server y app; exportación web; OpenSpec estricto; `residency:state:check`; deuda y gate de archivo sin FAIL.
 
 ## Cierre del repositorio
