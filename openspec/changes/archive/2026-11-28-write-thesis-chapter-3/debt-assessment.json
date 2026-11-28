@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-chapter-3",
+  "date": "2026-11-28",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: capítulo III (marco teórico) y sus referencias. El Blocker y los 12 Majors de la primera revisión adversarial se corrigieron; la segunda pasada no encontró nuevos y sus parciales menores también se corrigieron. El capítulo no afirma cumplimiento legal ni reproduce los factores de MACA. Ignacio aprobó el texto el 28 de noviembre de 2026."
+}

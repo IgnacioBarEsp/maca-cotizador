@@ -30,7 +30,6 @@ Instituto Nacional de Estadística y Geografía. (2025c, 24 de julio). *Censos E
 
 International Organization for Standardization. (2019). *Ergonomics of human-system interaction — Part 210: Human-centred design for interactive systems* (ISO 9241-210:2019). ISO.
 
-Kotler, P., y Armstrong, G. (2018). *Principles of marketing* (17.ª ed.). Pearson.
 
 OECD. (2021). *The digital transformation of SMEs* (OECD Studies on SMEs and Entrepreneurship). OECD Publishing. https://doi.org/10.1787/bdb9256a-en
 
@@ -62,7 +61,6 @@ Servicio de Información Agroalimentaria y Pesquera. (2025, 14 de febrero). *Flo
 | Oldroyd et al. (2011) | Las empresas no responden con la rapidez suficiente a las solicitudes que reciben por internet | Registro bibliográfico y resumen en BYU ScholarsArchive. No se citan cifras ni multiplicadores |
 | OECD (2021) | El informe analiza los riesgos de no digitalizarse o de hacerlo sin preparación, y las barreras que impiden la adopción | PDF del informe que proporcionó Ignacio (18 nov 2026): el prólogo, p. 3, dice que el informe «identifies the risks of not going digital, or going digital ill-prepared, as well as the barriers that prevent SME adoption». La forma de cita, la serie y el DOI están en la p. 2. El PDF no se versiona |
 | ISO (2019) | La norma trata del diseño centrado en el ser humano para sistemas interactivos | Se cita solo su título y su objeto; el texto de la norma es de pago y no se leyó |
-| Kotler y Armstrong (2018) | Fijación de precios por costo más margen | Reservada para el capítulo III; se citará con su página |
 
 ### Verificación del capítulo II
 
@@ -98,3 +96,139 @@ Las fuentes externas se abrieron el 26 de noviembre de 2026; los PDF se leyeron 
 
 - **INEGI, 2025.** Las fuentes nuevas de 2025 reciben las letras b (comunicado 79/25) y c (comunicado 95/25). La ENDUTIH 2024, que el capítulo I cita como «INEGI, 2025», recibe la letra a al compilar la versión final.
 - **Barboza Espinoza, 2026.** El capítulo I conserva 2026a (E-007) y 2026b (E-013); el capítulo II agrega 2026c, 2026d y 2026e en orden de aparición, para no tocar el capítulo aprobado.
+
+## Referencias del capítulo III
+
+Las entradas que ya están en la lista general (por ejemplo, ISO 9241-210) se repiten aquí con la verificación de este capítulo; al compilar la versión final se unifica en una sola lista alfabética.
+
+Estilo APA 7. En cada entrada se indica la URL y la sección, página o dato editorial que se verificó. Las fuentes externas se consultaron el 27 de noviembre de 2026, salvo donde se indica otra fecha.
+
+### Referencias
+
+Chacon, S., y Straub, B. (2014). *Pro Git* (2.ª ed., sección 1.2). Apress. https://git-scm.com/book/es/v2/Inicio---Sobre-el-Control-de-Versiones-Una-breve-historia-de-Git  
+Verificado: sección «Una breve historia de Git» (uso de BitKeeper por el proyecto del núcleo de Linux desde 2002, ruptura en 2005 y nacimiento de Git ese año); los autores se tomaron de la portada del libro. Consultado el 27 de noviembre de 2026.
+
+Cloudflare. (s. f.-a). *How Workers works*. https://developers.cloudflare.com/workers/reference/how-workers-works/  
+Verificado: sección “Isolates” (motor V8, ejecución e aislamiento).
+
+Cloudflare. (s. f.-b). *Cloudflare D1*. https://developers.cloudflare.com/d1/  
+Verificado: descripción y sección “Features” (base SQL administrada con semántica SQLite).
+
+Cloudflare. (s. f.-c). *Cloudflare Workers KV*. https://developers.cloudflare.com/kv/  
+Verificado: descripción y “Features” (almacenamiento como pares clave-valor).
+
+Dworkin, M. (2007). *Recommendation for block cipher modes of operation: Galois/Counter Mode (GCM) and GMAC* (NIST SP 800-38D). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-38D  
+Verificado: resumen (GCM como cifrado autenticado con datos asociados).
+
+Expo. (s. f.-a). *Glossary of terms*. https://docs.expo.dev/more/glossary-of-terms/  
+Verificado: entradas “React Native” y “Expo SDK”.
+
+Expo. (s. f.-b). *About Expo*. https://expo.dev/about  
+Verificado: encabezado y dato “Founded”; sección “Team” (la página muestra el año de fundación y no atribuye el rol de fundador a personas específicas).
+
+Expo. (s. f.-c). *SQLite*. Expo SDK 57. https://docs.expo.dev/versions/v57.0.0/sdk/sqlite/  
+Verificado: configuración de SQLCipher mediante `useSQLCipher` y compatibilidad documentada para Android e iOS.
+
+Expo. (s. f.-d). *sqlite3.c* [Código fuente SQLCipher empaquetado con `expo-sqlite`]. GitHub. https://github.com/expo/expo/blob/sdk-57/packages/expo-sqlite/vendor/sqlcipher/sqlite3.c  
+Verificado en el código fuente de la rama `sdk-57`: compilación de edición comunitaria; la versión empaquetada se corroboró en el código del producto.
+
+Fission AI. (s. f.). *OpenSpec: The spec framework for building the right thing and building it right*. https://openspec.dev/  
+Verificado: “Synopsis” y “Workflow”.
+
+GitHub. (s. f.). *Press*. https://github.com/about/press  
+Verificado: apartado “Press” (GitHub indica que fue fundada en febrero de 2008). Consultado el 27 de noviembre de 2026.
+
+Gomez Albrecht, M., Green, M., y Hoffman, L. (2023). *Principles of marketing*. OpenStax. https://openstax.org/books/principles-marketing/pages/12-3-the-five-step-procedure-for-establishing-pricing-policy
+
+- Verificación (27 nov 2026): sección 12.3, «Cost-Based Objective»: el objetivo basado en el costo fija los precios según los costos de hacer negocio, y su mayor riesgo es que no coincida con la percepción de valor del cliente. Autores principales y fecha de publicación (25 de enero de 2023) en la página de detalles del libro.
+
+Google. (s. f.). *Firebase Authentication*. Firebase Documentation. https://firebase.google.com/docs/auth  
+Verificado: introducción y “How does it work?”.
+
+Hunt, P. (2013, 5 de junio). *Why did we build React?* React Blog. https://legacy.reactjs.org/blog/2013/06/05/why-react.html  
+Verificado: fecha de publicación, explicación de la motivación y ejemplos de uso; no se atribuye a este texto una presentación inicial de React en Facebook.
+
+International Organization for Standardization. (2019). *Ergonomics of human-system interaction — Part 210: Human-centred design for interactive systems* (ISO 9241-210:2019). ISO.
+Se cita solo el título y el objeto de la norma; el texto es de pago y no se leyó, conforme al criterio del capítulo I.
+
+Kleppmann, M., y Beresford, A. R. (2017). *A conflict-free replicated JSON datatype* (arXiv:1608.03960; versión 3). arXiv. https://doi.org/10.48550/arXiv.1608.03960  
+Verificado: resumen e historial de envío (fusión de modificaciones concurrentes y convergencia de réplicas). Trabajo original publicado en 2016.
+
+Kleppmann, M., Wiggins, A., van Hardenberg, P., y McGranaghan, M. (2019). Local-first software: You own your data, in spite of the cloud. En *Proceedings of the ACM SIGPLAN International Symposium on New Ideas, New Paradigms, and Reflections on Programming and Software (Onward! ’19)* (pp. 1–30). Association for Computing Machinery. https://doi.org/10.1145/3359591.3359737  
+Verificado: datos editoriales y resumen (principios local-first, trabajo offline y colaboración).
+
+LePage, P., y Richard, S. (2020, 6 de enero). *What are Progressive Web Apps?* web.dev. https://web.dev/articles/what-are-pwas  
+Verificado: introducción y secciones “Reliable” e “Installable”.
+
+Ley Federal de Protección de Datos Personales en Posesión de los Particulares. (2025, 20 de marzo). *Diario Oficial de la Federación*. Última reforma publicada en el DOF el 14 de noviembre de 2025. Consultado el 27 de noviembre de 2026, en https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf.
+Verificados los artículos 1, 2, fracciones V y VI, 5, 10, 11, 12, 14, 15 y 18 del texto vigente.
+
+Lou, C. (2014, 29 de mayo). *One year of open-source React*. React Blog. https://legacy.reactjs.org/blog/2014/05/29/one-year-of-open-source-react.html  
+Verificado: introducción y “Every success has its story” (aniversario de un año de código abierto y relato sobre la propuesta inicial en Facebook).
+
+Meta. (s. f.). *React Native*. https://reactnative.dev/  
+Verificado: página principal y sección “Meta supported. Community driven.” (descripción, plataformas y lanzamiento en 2015).
+
+Microsoft. (s. f.). *TypeScript for the new programmer*. TypeScript Handbook. https://www.typescriptlang.org/docs/handbook/typescript-from-scratch.html  
+Verificado: “A Typed Superset of JavaScript” y “Erased Types”.
+
+Moriarty, K., Kaliski, B., y Rusch, A. (2017). *PKCS #5: Password-Based Cryptography Specification Version 2.1* (RFC 8018). Internet Engineering Task Force. https://doi.org/10.17487/RFC8018  
+Verificado: sección 5.2 (PBKDF2 y sus parámetros).
+
+Nielsen Norman Group. (2024, 30 de enero). *10 usability heuristics for user interface design*. https://www.nngroup.com/articles/ten-usability-heuristics/  
+Verificado: resumen y “Note from Jakob” (carácter general de las heurísticas y evolución en 1990 y 1994).
+
+Russell, A. (2015, 15 de junio). *Progressive Web Apps: Escaping tabs without losing our soul*. Infrequently Noted. https://www.infrequently.org/2015/06/progressive-apps-escaping-tabs-without-losing-our-soul/  
+Verificado: encabezado y “Escaping the Tab: Progressive, Not Hybrid”.
+
+SQLite. (s. f.-a). *About SQLite*. https://sqlite.org/about.html  
+Verificado: “Executive Summary” y párrafo final (naturaleza integrada y fecha de inicio del proyecto).
+
+SQLite. (s. f.-b). *SQLite developers*. https://sqlite.org/crew.html  
+Verificado: nombre de Richard Hipp y su identificación como desarrollador principal.
+
+Turan, M. S., Barker, E., Burr, W., y Chen, L. (2010). *Recommendation for password-based key derivation: Part 1: Storage applications* (NIST SP 800-132). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.SP.800-132  
+Verificado: resumen.
+
+Turner, J. (2014, 2 de abril). *Announcing TypeScript 1.0*. Microsoft Developer Blogs. https://devblogs.microsoft.com/typescript/announcing-typescript-1-0/  
+Verificado: apartado “TypeScript 1.0” (propósito para aplicaciones de gran escala y antecedente de TypeScript 0.8).
+
+Varda, K. (2017, 29 de septiembre). *Introducing Cloudflare Workers: Run JavaScript Service Workers at the Edge*. Cloudflare Blog. https://blog.cloudflare.com/introducing-cloudflare-workers/  
+Verificado: anuncio y nota de actualización “UPDATE 2018/3/13”.
+
+Vitest. (s. f.). *Why Vitest*. https://vitest.dev/guide/why  
+Verificado: “The Need for a Vite Native Test Runner”.
+
+Vitest. (2021, 3 de diciembre). *v0.0.1* [Versión]. GitHub. https://github.com/vitest-dev/vitest/releases/tag/v0.0.1  
+Verificado: fecha de publicación del release `v0.0.1`; se utiliza como primer lanzamiento público verificable, no como fecha de creación.
+
+World Wide Web Consortium. (2024, 12 de diciembre). *Web Content Accessibility Guidelines (WCAG) 2.2*. https://www.w3.org/TR/WCAG22/  
+Verificado: encabezado y resumen (alcance, principios y estado de recomendación).
+
+World Wide Web Consortium. (2025, 22 de abril). *Web Cryptography Level 2* (First Public Working Draft). https://www.w3.org/TR/2025/WD-webcrypto-2-20250422/  
+Verificado: resumen e introducción (operaciones criptográficas disponibles).
+
+World Wide Web Consortium. (2026a, 30 de octubre). *Indexed Database API 3.0* (Working Draft). https://www.w3.org/TR/2026/WD-IndexedDB-3-20261030/  
+Verificado: resumen, introducción y sección 2.6 (almacenamiento estructurado, transacciones, índices y uso offline).
+
+World Wide Web Consortium. (2026b, 23 de noviembre). *Service Workers Nightly* (Candidate Recommendation Draft). https://www.w3.org/TR/2026/CRD-service-workers-20261123/  
+Verificado: resumen y sección 1, “Motivations” (workers controlados por eventos y soporte para aplicaciones web offline).
+
+World Wide Web Consortium, Web Accessibility Initiative. (2026a, 4 de octubre). *Understanding SC 1.4.3: Contrast (Minimum)*. https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html  
+Verificado: “Success Criterion” (ratios mínimos y excepciones).
+
+World Wide Web Consortium, Web Accessibility Initiative. (2026b, 2 de noviembre). *Understanding SC 2.5.8: Target Size (Minimum)*. https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html  
+Verificado: “Success Criterion” (objetivo de puntero, alternativas y excepciones).
+
+Zetetic. (s. f.-a). *About SQLCipher*. https://www.zetetic.net/sqlcipher/about/  
+Verificado: descripción e “History” (cifrado AES de 256 bits y lanzamiento público en noviembre de 2008).
+
+### Fuentes internas para las decisiones del proyecto
+
+Las claves D-0xx remiten a las decisiones vigentes del proyecto. Las referencias al ADR-001 y a los manifiestos respaldan decisiones y versiones de los componentes, no hechos generales de la literatura.
+
+Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/03-decisions.md`.
+
+Barboza Espinoza, I. (2026f). *ADR-001: Arquitectura universal de producción para MACA* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/08-architecture-decision.md`.
+
+Barboza Espinoza, I. (2026g). *Manifiestos de dependencias y componentes empaquetados* [Código fuente y manifiestos del producto]. Repositorio maca-cotizador, `product/shared/package.json`, `product/server/package.json`, `product/app/package.json`, `product/server/wrangler.jsonc` y `product/app/node_modules/expo-sqlite/vendor/sqlcipher/sqlite3.c`.
