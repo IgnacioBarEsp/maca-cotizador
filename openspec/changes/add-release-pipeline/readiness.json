@@ -99,9 +99,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión independiente pendiente antes del cierre.",
+      "status": "verified",
+      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "justification": "Revisión independiente (OpenCode) con 0 Blockers, 3 Majors, 1 Minor y 1 Question, todos corregidos en d9ec70d y comprobados con el release real v0.2.1 (tarea 8).",
       "profileCondition": null
     },
     {
@@ -144,8 +144,8 @@
     "justification": "Ensayo real en el entorno ficticio."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "openspec/changes/add-release-pipeline/tasks.md",
     "blockers": 0,
     "majors": 0
   },
