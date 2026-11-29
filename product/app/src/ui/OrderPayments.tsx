@@ -16,15 +16,15 @@ export function BalancePanel({ total, payments }: { total: number; payments: Pay
   return <Card style={styles.balance}>
     <PaymentRing paid={paid} total={total} />
     <View style={styles.flex}>
-      <AmountPanel label={balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo por cobrar'} amount={formatMoney(balance < 0n ? -balance : balance)}>
+      <AmountPanel stacked label={balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo por cobrar'} amount={formatMoney(balance < 0n ? -balance : balance)}>
         <Body muted>Pagado · {formatMoney(paid)}</Body>
       </AmountPanel>
     </View>
   </Card>;
 }
 
-export function OrderPayments({ api, order, payments, onBack }: {
-  api: SessionApi; order: OrderRecord; payments: Payment[]; onBack: () => void;
+export function OrderPayments({ api, order, payments, onBack, onPaymentSaved }: {
+  api: SessionApi; order: OrderRecord; payments: Payment[]; onBack: () => void; onPaymentSaved?: () => void;
 }) {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
@@ -47,6 +47,7 @@ export function OrderPayments({ api, order, payments, onBack }: {
     try {
       if (await write()) {
         successHaptic();
+        if (!reversing) onPaymentSaved?.();
         setSaved(reversing ? 'Pago anulado.' : 'Pago anotado.');
         setAmount('');
         setNote('');
@@ -58,11 +59,11 @@ export function OrderPayments({ api, order, payments, onBack }: {
     }
   };
   return <>
-    <Title>Pagos del pedido</Title>
+    <Title>{onPaymentSaved ? 'Anotar anticipo' : 'Pagos del pedido'}</Title>
     <BalancePanel total={order.totalCents} payments={payments} />
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
     {!reversing && <Card>
-      <OrderWrite label="Importe del pago" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={amount} onChangeText={setAmount} />
+      <OrderWrite label="Importe del pago" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={amount} onChangeText={setAmount} />
       <Row>
         <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || advance <= 0} onPress={() => setAmount(moneyInput(advance))} />
         <Button compact variant="quiet" label="Liquidar restante" disabled={busy || balance <= 0n} onPress={() => setAmount(moneyInput(Number(balance)))} />
@@ -74,7 +75,7 @@ export function OrderPayments({ api, order, payments, onBack }: {
         <OrderWrite label="Fecha en que se recibió" accessibilityHint="Año, mes y día" value={date} onChangeText={setDate} />
         <OrderWrite label="Nota del pago" accessibilityHint="Opcional" value={note} onChangeText={setNote} />
       </OrderDisclosure>
-      <Button label="Guardar pago" disabled={busy || cents === null || cents <= 0 || reversing !== null}
+      <Button label={onPaymentSaved ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
         onPress={() => { if (cents) void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note }))); }} />
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </Card>}
@@ -133,6 +134,6 @@ export function PaymentReview({ api, orders }: { api: SessionApi; orders: OrderR
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   balance: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: color.softGold, borderRadius: radius.xl },
 });

@@ -3,7 +3,8 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
-import { AGENDA_TABS, agendaDateTime, agendaOrders, groupAgenda, shiftHours, type AgendaTab } from '../order/agenda';
+import { AGENDA_TABS, agendaDateTime, agendaLocation, agendaOrders, groupAgenda, shiftHours, type AgendaTab } from '../order/agenda';
+import { paymentSummary } from '../order/payments';
 import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
@@ -32,6 +33,7 @@ export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: Orde
   const client = api.quoteData?.clients.find((item) => item.id === order.clientId)?.name;
   const photo = api.catalog?.models.find((item) => item.id === order.modelId)?.photoKey;
   const uri = useImage(api, photo);
+  const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
   return (
     <Card>
       <View style={styles.photoFrame}>
@@ -40,7 +42,9 @@ export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: Orde
       <Row style={styles.cardHead}><Eyebrow>{order.folio}</Eyebrow><OrderStatus order={order} /></Row>
       <Title size="title">{order.description}</Title>
       {(client || order.deliveryTime) && <Body muted>{[client, order.deliveryTime].filter(Boolean).join(' · ')}</Body>}
-      <AmountPanel label="Total" amount={formatMoney(order.totalCents)} />
+      <Body>{agendaLocation(order, api.orderData?.zones ?? [])}</Body>
+      <AmountPanel stacked label={balance === 0n ? 'Liquidado' : balance < 0n ? 'Pagado de más' : 'Saldo por cobrar'}
+        amount={formatMoney(balance < 0n ? -balance : balance)}><Body muted>Total · {formatMoney(order.totalCents)}</Body></AmountPanel>
       {order.practice ? <Tag tone="neutral">Práctica</Tag> : order.pending && <Body muted>Por guardar en tu cuenta</Body>}
       <Body muted>{order.createdBy === api.session?.author ? 'Lo anotaste' : 'Tu socia lo anotó'} · {agendaDateTime(order.createdAt)}</Body>
       <Button compact variant="quiet" label="Ver pedido" accessibilityLabel={'Ver pedido ' + order.folio} onPress={onOpen} />
@@ -82,11 +86,6 @@ export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [query, setQuery] = useState('');
   const now = useQuoteClock();
-  const orders = api.orderData?.orders ?? [];
-  const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
-  const shifts = api.orderData?.shifts ?? [];
-  const agenda = agendaOrders(orders, tab, now, query, clients, shifts.map(({ id }) => id));
-  const groups = groupAgenda(agenda.orders);
   return (
     <View style={styles.root}>
       {header}
@@ -101,7 +100,7 @@ export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
         <Button label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
         <RejectedOrders api={api} onRecover={onRecover} />
-        <PaymentReview api={api} orders={orders} />
+        <PaymentReview api={api} orders={api.orderData?.orders ?? []} />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
         {api.session?.linkedCode && api.remindersSupported && <>
           <Button compact variant="quiet" label={api.remindersEnabled ? 'Desactivar avisos de pedidos' : 'Activar avisos de pedidos'}
@@ -109,23 +108,36 @@ export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
           {api.reminderStatus === 'denied' && <Notice tone="info">Tu teléfono no permite avisos ahora. La agenda sigue disponible.</Notice>}
           {api.reminderStatus === 'error' && <Notice tone="info">No pude preparar los avisos. Revisa tus pedidos en la agenda.</Notice>}
         </>}
-        {agenda.total > 0 && <Eyebrow>{agenda.total} {tab === 'cancelados' ? 'Cancelados' : agenda.total === 1 ? 'Pedido del día' : 'Pedidos del día'}</Eyebrow>}
-        {groups.length ? groups.map(([key, entries]) => {
-          const first = entries[0]!;
-          const shift = shifts.find(({ id }) => id === first.shiftId);
-          return <View style={styles.group} key={key}>
-            <View style={styles.shift}>
-              <Eyebrow>{tab === 'cancelados' ? first.deliveryDate.split('-').reverse().join('/') : shift?.label ?? 'Recolecciones'}</Eyebrow>
-              <Text accessibilityRole="header" style={styles.shiftHours}>{shift ? shiftHours(shift.start, shift.end) : 'Sin turno'}</Text>
-            </View>
-            {entries.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)}
-          </View>;
-        }) : <OrderEmpty kind={tab === 'cancelados' ? 'cut' : 'calendar'}
-          title={query.trim() ? 'No encontré pedidos' : tab === 'cancelados' ? 'Aún no hay cancelados' : (tab === 'hoy' ? 'Hoy' : 'Mañana') + ' no hay entregas'}
-          detail={!query.trim() && tab !== 'cancelados' ? 'Buen día para preparar flores.' : undefined} />}
+        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={onOpen} />
       </Screen>
     </View>
   );
+}
+
+export function AgendaResults({ api, tab, query, now, onOpen }: {
+  api: SessionApi; tab: AgendaTab; query: string; now: Date; onOpen: (id: string) => void;
+}) {
+  const orders = api.orderData?.orders ?? [];
+  const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
+  const shifts = api.orderData?.shifts ?? [];
+  const agenda = agendaOrders(orders, tab, now, query, clients, shifts.map(({ id }) => id));
+  const groups = groupAgenda(agenda.orders);
+  return <>
+    {agenda.total > 0 && <Eyebrow>{agenda.total} {tab === 'cancelados' ? 'Cancelados' : agenda.total === 1 ? 'Pedido del día' : 'Pedidos del día'}</Eyebrow>}
+    {groups.length ? groups.map(([key, entries]) => {
+      const first = entries[0]!;
+      const shift = shifts.find(({ id }) => id === first.shiftId);
+      return <View style={styles.group} key={key}>
+        <View style={styles.shift}>
+          <Eyebrow>{tab === 'cancelados' ? first.deliveryDate.split('-').reverse().join('/') : shift?.label ?? 'Recolecciones'}</Eyebrow>
+          <Text accessibilityRole="header" style={styles.shiftHours}>{shift ? shiftHours(shift.start, shift.end) : 'Sin turno'}</Text>
+        </View>
+        {entries.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)}
+      </View>;
+    }) : <OrderEmpty kind={tab === 'cancelados' ? 'cut' : 'calendar'}
+      title={query.trim() ? 'No encontré pedidos' : tab === 'cancelados' ? 'Aún no hay cancelados' : (tab === 'hoy' ? 'Hoy' : 'Mañana') + ' no hay entregas'}
+      detail={!query.trim() && tab !== 'cancelados' ? 'Buen día para preparar flores.' : undefined} />}
+  </>;
 }
 
 const styles = StyleSheet.create({

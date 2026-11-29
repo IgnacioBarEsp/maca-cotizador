@@ -163,7 +163,7 @@ export class IndexedDbRecordStore implements RecordStore {
     return this.run(['records', 'outbox', 'failed', 'conflicts', 'meta'], 'readwrite', async (tx) => {
       const pending = await request(tx.objectStore('outbox').index('opId').getKey(op.opId));
       const failed = await request(tx.objectStore('failed').getKey(op.opId));
-      if (pending !== undefined || failed !== undefined) throw new Error(`Duplicate operation id ${op.opId}`);
+      if (pending !== undefined || failed !== undefined) throw new Error('duplicate_operation');
       for (const item of stored) tx.objectStore('records').put(item);
       await purgeTraces(tx, tombstoneKeys(records));
       writeMeta(tx, sealedMeta);
@@ -243,7 +243,7 @@ export class IndexedDbRecordStore implements RecordStore {
       for (const entry of failed) tx.objectStore('failed').put(entry);
       // Checked after the writes on purpose: the abort undoes them.
       const missing = missingFailedOp(commit, inOutbox);
-      if (missing) throw new Error(`La operación fallida ${missing} no está en el outbox.`);
+      if (missing) throw new Error('missing_pending_write');
     });
   }
 

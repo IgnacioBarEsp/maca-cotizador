@@ -55,23 +55,23 @@
     },
     {
       "id": "accessibility-check",
-      "status": "passed",
-      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Edge a 360 × 800, alto y ancho mínimos 48 px en 17 vistas.",
-      "justification": null,
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-017/auditoria-dom.json · 21 vistas de la v0.3.0, anteriores a la corrección.",
+      "justification": "Volver a verificar objetivos, foco visible y lectura completa en Edge y Galaxy S21 con la siguiente versión.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "passed",
-      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Comparaciones de Edge con la tarjeta del cliente y la landing.",
-      "justification": null,
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Comparaciones y hallazgos visuales de la v0.3.0.",
+      "justification": "Capturar de nuevo asistente, anillo, agenda y comprobante y compararlos con el contrato visual.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "passed",
-      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Recorrido de la exportación local a 360 × 800.",
-      "justification": null,
+      "status": "pending",
+      "evidence": "product/app/scripts/audit-orders-dom.mjs · Comprobación de límites de la fila, el panel y el viewport.",
+      "justification": "Repetir las capturas a 360 × 800 con textos largos y revisar los estados del panel del anillo en S21.",
       "profileCondition": null
     },
     {

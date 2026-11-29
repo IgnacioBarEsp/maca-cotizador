@@ -107,6 +107,11 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 - PASS · En una copia temporal cada prueba pasó antes de su mutación y falló después. Quitar la guarda local permitió un segundo pedido. Omitir la validación del registro en el Worker permitió corregir «Entregado» sin motivo. Quitar la escritura del índice de reversas permitió aplicar dos anulaciones.
 - PASS · El saldo se conserva en centavos exactos incluso al sumar dos pagos máximos. El saldo negativo muestra sobrepago y se conserva en el comprobante.
 
+### Captura y agenda tras la revisión
+
+- PASS · Las pruebas de componentes renderizan importes vacíos, los tres estados del anillo, el botón de liquidación, la modalidad de recolección y la búsqueda por folio base o sufijo. En envío comprueban colonia y saldo y excluyen la calle completa.
+- PASS · La prueba de la auditoría DOM detecta un sufijo desbordado, una etiqueta recortada y una palabra que ocupa dos rectángulos. La auditoría de v0.3.0 registró 21 vistas. Los tres checks de accesibilidad, visual y responsivo quedan pendientes hasta repetir la auditoría con capturas de la nueva versión. [Auditoría de límites de Pedidos](../../../product/app/scripts/audit-orders-dom.mjs).
+
 ## Comprobaciones abiertas
 
 | Tarea | Pendiente |

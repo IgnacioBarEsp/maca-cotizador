@@ -1,0 +1,84 @@
+import { createElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import type { Payment } from '../order/payments';
+import type { OrderRecord } from '../order/repository';
+import type { SessionApi } from '../shell/useSession';
+import { OrderPayments } from './OrderPayments';
+import { OrderDepositFields } from './OrderWizard';
+import { AgendaResults } from './OrdersScreen';
+
+vi.mock('react-native', () => ({
+  StyleSheet: { create: (styles: object) => styles },
+  Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
+  View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
+}));
+vi.mock('./useImage', () => ({ useImage: () => null }));
+vi.mock('./OrderKit', () => ({
+  GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
+  PaperSegments: () => null, PaperRow: () => null, PaymentRing: () => null,
+  OrderWrite: ({ label, placeholder, value }: { label: string; placeholder?: string; value: string }) =>
+    createElement('input', { 'aria-label': label, placeholder, defaultValue: value }),
+}));
+vi.mock('./kit', () => {
+  const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
+  return {
+    AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
+      createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
+    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
+    BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null, Screen: block, useBack: () => {},
+    Button: ({ label, disabled, accessibilityLabel }: { label: string; disabled?: boolean; accessibilityLabel?: string }) =>
+      createElement('button', { disabled, 'aria-label': accessibilityLabel }, label),
+  };
+});
+
+const now = new Date('2026-11-29T19:00:00Z');
+const order: OrderRecord = {
+  id: 'orden-ficticia', quoteId: 'cotizacion-ficticia', folio: 'D4-0142-B', folioReview: true, state: 'confirmado', origin: 'propio',
+  modelId: null, clientId: null, description: 'Ramo ficticio de envío', lines: [], stateHistory: [], itemsCents: 800, shippingCents: 200,
+  totalCents: 1000, modality: 'envio', deliveryDate: '2026-11-29', deliveryTime: '13:00', shiftId: 't1', pending: false, practice: false,
+  createdAt: now.toISOString(), createdBy: 'cuenta-ficticia', fields: { address: 'CALLE_CENTINELA 13, Col. Ficticia, Zamora' },
+};
+const payment = (amountCents: number): Payment => ({
+  id: 'abono-ficticio', orderId: order.id, amountCents, method: 'efectivo', effectiveDate: '2026-11-29', createdAt: now.toISOString(),
+  createdBy: 'cuenta-ficticia', note: null, reverses: null,
+});
+const api = {
+  ordersEnabled: true, conflicts: [], quoteData: { depositPercent: 50, clients: [] },
+  orderData: { orders: [order, { ...order, id: 'otro-ficticio', folio: 'D4-0199', description: 'Otro ramo ficticio', modality: 'recoleccion' }],
+    zones: [], shifts: [{ id: 't1', label: 'Turno 1', start: '12:30', end: '14:30', weekdays: [0] }], payments: [payment(400)] },
+} as unknown as SessionApi;
+
+describe('Pedidos en el árbol renderizado', () => {
+  it.each(['D4-0142', 'd4-0142-b'])('filtra los pedidos por %s y muestra zona y saldo sin domicilio completo', (query) => {
+    const markup = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query, now, onOpen() {} }));
+    expect(markup).toContain('aria-label="Ver pedido D4-0142-B"');
+    expect(markup).toContain('Envío · Col. Ficticia');
+    expect(markup).toContain('Turno 1');
+    expect(markup).toContain('Saldo por cobrar');
+    expect(markup).toContain('$6.00');
+    expect(markup).not.toMatch(/CALLE_CENTINELA|D4-0199/);
+  });
+
+  it('muestra la modalidad de recolección en su tarjeta', () => {
+    const markup = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query: 'D4-0199', now, onOpen() {} }));
+    expect(markup).toContain('Recoge en tienda');
+  });
+
+  it.each([[400, 'Saldo por cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
+    ('muestra %s centavos sin separar la etiqueta y controla Liquidar restante', (amount, label, disabled) => {
+      const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], onBack() {} }));
+      expect(markup).toContain(`<section data-stacked="true"><h2>${label}</h2>`);
+      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''}>Liquidar restante</button>`);
+      expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*value=""/);
+    });
+
+  it('muestra una pista neutral y pone el anticipo sugerido fuera del importe recibido vacío', () => {
+    const markup = renderToStaticMarkup(createElement(OrderDepositFields, {
+      deposit: '', onDeposit() {}, total: 1000, advance: 500, method: 'efectivo', onMethod() {},
+    }));
+    expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*value=""/);
+    expect(markup).toContain('Escribe lo que recibiste.');
+    expect(markup).toContain('<button>Usar anticipo de $5.00</button>');
+  });
+});

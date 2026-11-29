@@ -100,8 +100,9 @@ An order SHALL follow the seven states of the data model (`pendiente_anticipo`, 
 - **THEN** the product requires choosing `credito`, `reembolso` or `ninguno` and stores `cancelledAt` without issuing money.
 
 #### Scenario: Continue without an advance
-- **WHEN** the florist uses «Confirmar con anticipo» without recording a payment
-- **THEN** the product offers a clear reason to continue and records that exception
+- **WHEN** a pending order has no advance payment
+- **THEN** the primary action is «Anotar anticipo» and saving returns to the order with «Confirmar pedido» available
+- **AND** «Continuar sin anticipo» opens the reason field and records that exception if confirmed
 - **AND** the visible action labels remain Ignacio's seven names, with «En camino» available only for shipping.
 
 ### Requirement: Append-only informative payments and derived balance
@@ -183,6 +184,10 @@ For the pilot, the «Pedidos» tab SHALL open on `Hoy` and provide `Mañana`, wi
 - **WHEN** a week boundary or delivery time crosses midnight in `America/Mexico_City`
 - **THEN** the Monday–Sunday view and date/shift/time ordering use that local calendar
 - **AND** cancelled orders are findable in history but excluded from active totals.
+
+#### Scenario: Operational details on an agenda card
+- **WHEN** the florist reads a card in Hoy or Mañana or finds it by folio with or without a suffix
+- **THEN** the card shows pickup or delivery, «Recoge en tienda» or the abbreviated delivery area, and the exact remaining or overpaid amount.
 
 ### Requirement: Configurable operational rules with non-blocking warnings
 

@@ -53,3 +53,10 @@ export function groupAgenda(orders: OrderRecord[]) {
   }
   return [...groups.entries()];
 }
+
+export function agendaLocation(order: OrderRecord, zones: readonly { id: string; name: string }[]): string {
+  if (order.modality === 'recoleccion') return 'Recoge en tienda';
+  const address = typeof order.fields.address === 'string' ? order.fields.address : '';
+  const neighborhood = /(?:^|[,;\n])\s*((?:col(?:onia)?\.?|barrio|fracc(?:ionamiento)?\.?)\s+[^,;\n]{1,52})(?=\s*[,;\n]|$)/i.exec(address)?.[1]?.trim();
+  return ['Envío', neighborhood ?? zones.find(({ id }) => id === order.fields.zoneId)?.name ?? 'Domicilio en el pedido'].join(' · ');
+}

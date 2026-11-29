@@ -75,10 +75,11 @@ interface TapProps {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
-  accessibilityRole?: 'button' | 'tab' | 'link';
+  accessibilityRole?: 'button' | 'tab' | 'link' | 'radio';
   disabled?: boolean;
   selected?: boolean;
   expanded?: boolean;
+  checked?: boolean;
   /** Wide surfaces change their background instead of shrinking (motion rules). */
   wide?: boolean;
   /** Frequent actions answer at once, without any animation (motion rule 1). */
@@ -95,7 +96,7 @@ const touchRetention = { top: 12, bottom: 12, left: 12, right: 12 };
 const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_pressDelay: 0 };
 
 /** Move the visual surface while its target remains fixed. */
-export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, wide, instant }: TapProps) {
+export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant }: TapProps) {
   const reduced = useReducedMotion();
   const keyboardPress = useRef(false);
   const animatePress = canAnimatePress({ reduced, wide, instant, disabled, tab: accessibilityRole === 'tab' });
@@ -106,12 +107,14 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
       aria-disabled={!!disabled}
       aria-selected={accessibilityRole === 'tab' ? !!selected : undefined}
       aria-expanded={expanded}
+      aria-checked={checked}
       disabled={disabled}
       onPress={onPress}
       onPressIn={(event) => { keyboardPress.current = Platform.OS === 'web' && event.type === 'keydown'; }}
       hitSlop={4}
       pressRetentionOffset={touchRetention}
       {...immediatePress}
+      {...(accessibilityRole === 'radio' && !disabled ? spaceKey(onPress) : {})}
     >
       {({ pressed }) => (
         <Animated.View style={[
@@ -217,11 +220,17 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function AmountPanel({ label, amount, children }: { label: string; amount: string; children?: ReactNode }) {
+export function AmountPanel({ label, amount, children, stacked = false }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) {
   return (
-    <View style={styles.amountPanel}>
-      <View style={styles.amountCaption}><Text style={type.eyebrow}>{label}</Text>{children}</View>
-      <Text style={type.bigPrice}>{amount}</Text>
+    <View testID={stacked ? 'order-amount-stack' : undefined} style={[styles.amountPanel, stacked && styles.amountStacked]}>
+      {stacked ? <>
+        <Text style={type.eyebrow}>{label}</Text>
+        <Text style={[type.bigPrice, amount.length > 10 && styles.longPrice]}>{amount}</Text>
+        {children}
+      </> : <>
+        <View style={styles.amountCaption}><Text style={type.eyebrow}>{label}</Text>{children}</View>
+        <Text style={type.bigPrice}>{amount}</Text>
+      </>}
     </View>
   );
 }
@@ -762,6 +771,8 @@ export const styles = StyleSheet.create({
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },
   amountPanel: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
+  amountStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', minWidth: 0, gap: space.xs },
+  longPrice: { fontSize: 18, lineHeight: 24 },
   amountCaption: { flexGrow: 1, flexShrink: 1, gap: space.xs },
   recipeDetail: { fontFamily: fontAssets.sans, fontSize: 12.5, lineHeight: 17, color: color.muted },
   recipeAction: { fontFamily: fontAssets.sansSemibold, color: color.blue },

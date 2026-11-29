@@ -6,7 +6,7 @@ import type { CatalogDeps } from '../catalog/repository';
 import type { OrderRecord } from './repository';
 
 export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
-  pendiente_anticipo: 'Confirmar con anticipo',
+  pendiente_anticipo: 'Confirmar pedido',
   confirmado: 'Pasar a producción',
   en_produccion: 'Marcar listo para recoger',
   listo: 'Salió a envío',

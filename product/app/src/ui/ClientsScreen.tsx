@@ -5,6 +5,7 @@ import { CLIENT_CHANNELS, isExpired, type ClientChannel, type QuoteStatus } from
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
 import { paymentSummary } from '../order/payments';
+import { PaperRow } from './OrderKit';
 import { saveClient, searchClients, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
@@ -182,16 +183,16 @@ export function ClientsScreen({ api, onBack, onOpenQuote, onOpenOrder }: {
               {orders.map((order) => {
                 const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
                 const label = balance < 0n ? 'Pagado de más' : 'Saldo';
-                return <ListItem key={order.id} title={order.description} icon="pedidos" detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(balance < 0n ? -balance : balance)}`}
+                return <PaperRow key={order.id} label={order.description} detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(balance < 0n ? -balance : balance)}`}
                   onPress={() => onOpenOrder(order.id)} />;
               })}
               <Heading>Cotizaciones</Heading>
               {quotes.length === 0 ? <Body muted>Todavía no hay cotizaciones para esta ficha.</Body> : (
                 <View style={styles.list}>
                   {quotes.map((quote) => (
-                    <ListItem key={quote.id} title={quote.title} icon="cotizaciones"
-                      detail={quote.finalPriceCents === null ? undefined : formatMoney(quote.finalPriceCents)}
-                      badge={isExpired(quote, today) ? 'Vencida' : statusNames[quote.status]} onPress={() => onOpenQuote(quote)} />
+                    <PaperRow key={quote.id} label={quote.title}
+                      detail={[isExpired(quote, today) ? 'Vencida' : statusNames[quote.status], quote.finalPriceCents === null ? null : formatMoney(quote.finalPriceCents)].filter(Boolean).join(' · ')}
+                      onPress={() => onOpenQuote(quote)} />
                   ))}
                 </View>
               )}

@@ -14,10 +14,10 @@ import { OrderStatus, PendingOrder } from './OrdersScreen';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
-import { EditorialFolio, GoldDrawing, GoldRibbon, OrderDisclosure, OrderWrite, RibbonStitch } from './OrderKit';
+import { EditorialFolio, GoldDrawing, GoldRibbon, OrderDisclosure, OrderWrite, PaperRow, RibbonStitch } from './OrderKit';
 import { color, space, type } from './theme';
 
-type Panel = 'correction' | 'advance' | 'delivery' | 'cancel' | 'payments' | 'receipt';
+type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'cancel' | 'payments' | 'receipt';
 
 export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void;
@@ -35,6 +35,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
   const payments = (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id);
   const { paid, balance } = paymentSummary(order.totalCents, payments);
+  const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
   const closePanel = () => { setMode(null); setReason(''); setTarget(null); api.setMessage(''); };
   const back = () => { if (!writing.current) mode ? closePanel() : onBack(); };
   useBack(back, api.phase === 'lista' && mode !== 'receipt');
@@ -55,12 +56,12 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   };
   const move = (to: OrderState, options: Parameters<typeof moveOrder>[3] = {}) => run(() => api.change((deps) => moveOrder(deps, order, to, options)));
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
-    : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
+    : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const goNext = () => {
     if (!next) return;
     if (next === 'entregado') setMode('delivery');
-    else if (state === 'pendiente_anticipo' && paid <= 0) setMode('advance');
-    else void move(next, { hasAdvance: paid > 0 });
+    else if (needsAdvance) setMode('deposit');
+    else void move(next, { hasAdvance: paid > 0n });
   };
   if (mode === 'receipt') return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
 
@@ -68,23 +69,25 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     <View style={styles.root}>
       <BackBar label="Pedido" onPress={back} />
       <Screen scrollKey={mode}>
-        {mode === 'payments' && <OrderPayments api={api} order={order} payments={payments} onBack={closePanel} />}
-        {(mode === 'delivery' || mode === 'cancel') && <OrderOutcome api={api} order={order} mode={mode} busy={busy} run={(action) => void run(action)} onBack={closePanel} />}
+        {(mode === 'payments' || mode === 'deposit') && <OrderPayments api={api} order={order} payments={payments} onBack={closePanel}
+          onPaymentSaved={mode === 'deposit' ? closePanel : undefined} />}
+        {(mode === 'delivery' || mode === 'cancel') && <OrderOutcome api={api} order={order} mode={mode} busy={busy || !api.ordersEnabled} run={(action) => void run(action)} onBack={closePanel} />}
         {mode === 'advance' && <>
-          <Title>Confirmar sin anticipo</Title>
+          <Title>Continuar sin anticipo</Title>
           <GoldDrawing kind="message" />
           <OrderWrite label="¿Por qué confirmas sin anticipo?" emphasis="name" value={reason} onChangeText={setReason} />
-          <Button label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
-          <Button compact variant="quiet" label="Anotar anticipo" onPress={() => setMode('payments')} />
+          <Button label="Confirmar pedido" disabled={busy || !api.ordersEnabled || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
         </>}
         {mode === 'correction' && <>
           <Title>Volver a un estado anterior</Title>
           <GoldRibbon progress={0.6} />
           <Card>
-            {earlier.map((item) => <Button key={item} compact variant={target === item ? 'secondary' : 'quiet'} label={orderLabel(item, order.modality)} onPress={() => setTarget(item)} />)}
-            <OrderWrite label="Motivo del cambio" value={reason} onChangeText={setReason} />
+            <View accessibilityRole="radiogroup" accessibilityLabel="Estado anterior">
+              {earlier.map((item) => <PaperRow key={item} selected={target === item} label={orderLabel(item, order.modality)} onPress={() => setTarget(item)} />)}
+            </View>
+            <OrderWrite label="Motivo del cambio" multiline value={reason} onChangeText={setReason} />
           </Card>
-          <Button label="Guardar cambio" disabled={busy || !target || !reason.trim()} onPress={() => { if (target) void move(target, { reason }); }} />
+          <Button label="Guardar cambio" disabled={busy || !api.ordersEnabled || !target || !reason.trim()} onPress={() => { if (target) void move(target, { reason }); }} />
         </>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
       </Screen>
@@ -106,6 +109,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice tone="warn">Confirma el folio {order.folio} con tu cliente.</Notice>}
         {next && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy || !api.ordersEnabled} />}
+        {needsAdvance && api.ordersEnabled && <Button variant="quiet" label="Continuar sin anticipo" onPress={() => setMode('advance')} />}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         <OrderTimeline order={order} tying={tying} />
         <Button variant="quiet" label="Anotar pago" disabled={!api.ordersEnabled} onPress={() => setMode('payments')} />

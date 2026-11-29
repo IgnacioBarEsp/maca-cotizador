@@ -5,6 +5,7 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import { floristError } from './floristError';
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
@@ -171,14 +172,14 @@ export function useSession() {
     if (Platform.OS === 'web') {
       acquireSingleTabLock((acquired) => {
         if (!acquired) setPhase('otra-pestaña');
-        else void start().catch((error: unknown) => setMessage(String(error)));
+        else void start().catch((error: unknown) => setMessage(floristError(error, 'No pude abrir MACA. Vuelve a intentarlo.')));
       });
       void (async () => {
         const [serviceWorker, persisted] = await Promise.all([registerServiceWorker(), requestPersistence()]);
         if (!cancelled) setWeb({ serviceWorker, persisted, standalone: isStandalone(), ios: isIos() });
       })();
     } else {
-      void start().catch((error: unknown) => setMessage(String(error)));
+      void start().catch((error: unknown) => setMessage(floristError(error, 'No pude abrir MACA. Vuelve a intentarlo.')));
     }
     return () => {
       cancelled = true;
@@ -196,7 +197,7 @@ export function useSession() {
         setPassphraseIsNew(false);
         setPhase('lista');
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
+        setMessage(floristError(error, 'No pude abrir con esa clave. Revísala y vuelve a intentar.'));
       } finally {
         setBusy(false);
       }
@@ -214,8 +215,8 @@ export function useSession() {
       await forgetLocalData(open?.store);
       setPassphraseIsNew(true);
       setMessage('Se borró lo de este navegador. Crea una clave nueva y vuelve a entrar con tu cuenta.');
-    } catch (error) {
-      setMessage(`${error instanceof Error ? error.message : String(error)} Cierra las otras ventanas de MACA y recarga la página.`);
+    } catch {
+      setMessage('No pude borrar lo guardado aquí. Cierra las otras ventanas de MACA y recarga la página.');
     }
     setPhase('frase');
   }, []);
@@ -265,7 +266,7 @@ export function useSession() {
       if (!background) setMessage('');
       const result = await runSessionAction(() => work(current), () => refresh(current));
       if (!result.ok) {
-        setMessage(result.error instanceof Error ? result.error.message : String(result.error));
+        setMessage(floristError(result.error));
       } else if (!result.refreshed) {
         setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
       }
@@ -365,7 +366,7 @@ export function useSession() {
       setBusy(true);
       try {
         return await run(async (current) => {
-          if (!FIREBASE_API_KEY) throw new Error('Falta la configuración de la cuenta (EXPO_PUBLIC_FIREBASE_API_KEY) en esta compilación.');
+          if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
           const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
           const deviceId = await current.store.getMeta('deviceId');
           const expired = report?.state === 'needs_password' && deviceId !== null;

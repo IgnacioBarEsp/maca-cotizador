@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
@@ -97,17 +97,36 @@ export function PaperSegments<T extends string>({ options, value, names, onChang
   </View>;
 }
 
-export function OrderWrite({ label, emphasis, suffix, ...props }: TextInputProps & {
+export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, ...props }: TextInputProps & {
   label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string;
 }) {
+  const [focused, setFocused] = useState(false);
+  const multiline = props.multiline ?? emphasis === 'name';
+  const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
   return <View style={styles.write}>
     <Eyebrow>{label}</Eyebrow>
-    <View style={[styles.writeRow, props.multiline && styles.writeTop]}>
-      <TextInput {...props} accessibilityLabel={label} placeholderTextColor={color.muted}
-        style={[styles.writeInput, emphasis && styles.editorialInput, emphasis === 'amount' && styles.amountInput, props.multiline && styles.writeMultiline]} />
+    <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, focused && styles.writeFocused]}>
+      <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
+        onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={(event) => { setFocused(false); onBlur?.(event); }}
+        style={[styles.writeInput, Platform.OS === 'web' && styles.writeWeb, emphasis && styles.editorialInput,
+          emphasis === 'amount' && styles.amountInput, longAmount && styles.longAmount, multiline && styles.writeMultiline]} />
       {suffix && <Text style={styles.suffix}>{suffix}</Text>}
     </View>
   </View>;
+}
+
+export function PaperRow({ label, detail, selected, onPress }: {
+  label: string; detail?: string; selected?: boolean; onPress: () => void;
+}) {
+  return <Tap wide instant accessibilityLabel={detail ? label + ', ' + detail : label}
+    accessibilityRole={selected === undefined ? 'button' : 'radio'} checked={selected} onPress={onPress}
+    style={[styles.paperRow, selected && styles.paperRowSelected]}>
+    <View style={styles.paperRowCopy}>
+      <Text style={type.heading}>{label}</Text>
+      {detail && <Body muted>{detail}</Body>}
+    </View>
+    <Text aria-hidden style={styles.disclosureSign}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
+  </Tap>;
 }
 
 export function OrderDisclosure({ label, children, openByDefault = false }: { label: string; children: ReactNode; openByDefault?: boolean }) {
@@ -141,14 +160,21 @@ const styles = StyleSheet.create({
   segmentSelected: { borderBottomWidth: 2, borderBottomColor: color.goldText },
   segmentText: { ...type.small, fontFamily: fontAssets.sansSemibold, textAlign: 'center', color: color.ink },
   segmentTextSelected: { color: color.goldText },
-  write: { gap: 2 },
-  writeRow: { flexDirection: 'row', gap: space.sm, alignItems: 'center', borderBottomWidth: 1, borderBottomColor: color.lineStrong },
+  write: { gap: 2, minWidth: 0 },
+  writeRow: { minWidth: 0, flexDirection: 'row', gap: space.sm, alignItems: 'center', borderWidth: 2, borderColor: 'transparent', borderBottomColor: color.lineStrong, borderRadius: radius.sm },
+  writeFocused: { borderColor: color.goldText },
   writeTop: { alignItems: 'flex-start' },
-  writeInput: { ...textInputTarget, flex: 1, paddingVertical: space.sm, paddingHorizontal: 0, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  writeInput: { ...textInputTarget, flex: 1, minWidth: 0, paddingVertical: space.sm, paddingHorizontal: space.xs, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  writeWeb: { outlineWidth: 0 },
   editorialInput: { fontFamily: fontAssets.serif, fontSize: 27 },
   amountInput: { fontFamily: fontAssets.serif, fontSize: 37, lineHeight: 46 },
+  longAmount: { fontSize: 21 },
   writeMultiline: { minHeight: 72, textAlignVertical: 'top' },
-  suffix: { ...type.heading, color: color.goldText },
+  suffix: { ...type.heading, flexShrink: 0, color: color.goldText },
+  paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
+    paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
+  paperRowSelected: { borderBottomColor: color.goldText, borderBottomWidth: 2 },
+  paperRowCopy: { flex: 1, minWidth: 0, gap: space.xs },
   disclosure: { borderTopWidth: 1, borderTopColor: color.line },
   disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },
   disclosureLabel: { ...type.strong, flexShrink: 1, fontFamily: fontAssets.sansSemibold },

@@ -9,18 +9,38 @@ import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, ty
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
 import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Notice, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
-import { GoldDrawing, GoldRibbon, OrderDisclosure, OrderWrite, PaperSegments } from './OrderKit';
+import { GoldDrawing, GoldRibbon, OrderDisclosure, OrderWrite, PaperRow, PaperSegments } from './OrderKit';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 
 const MODES = { recoleccion: 'Recoger', envio: 'Enviar' };
 const STEPS = ['Entrega', 'Destinatario', 'Anticipo'] as const;
 const HEADLINES = ['¿Cuándo lo entregas?', '¿Para quién son las flores?', 'Aparta el ramo'] as const;
 
+export function OrderDepositFields({ deposit, onDeposit, total, advance, method, onMethod }: {
+  deposit: string; onDeposit: (value: string) => void; total: number; advance: number;
+  method: PaymentMethod; onMethod: (value: PaymentMethod) => void;
+}) {
+  return <View style={styles.depositPaper}>
+    <OrderWrite label="Importe recibido" emphasis="amount" accessibilityHint="Escribe lo que recibiste" placeholder="0.00"
+      inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={deposit} onChangeText={onDeposit} />
+    <Body muted>Escribe lo que recibiste.</Body>
+    <Row>
+      {advance > 0 && <Button compact variant="quiet" label={'Usar anticipo de ' + formatMoney(advance)} onPress={() => onDeposit(moneyInput(advance))} />}
+      <Button compact variant="quiet" label="Pagó todo" disabled={total <= 0} onPress={() => onDeposit(moneyInput(total))} />
+    </Row>
+    {(parseMoney(deposit) ?? 0) > 0 && <>
+      <PaperSegments options={PAYMENT_METHODS.slice(0, 2)} names={PAYMENT_NAMES} value={method} onChange={onMethod} />
+      <PaperSegments options={PAYMENT_METHODS.slice(2)} names={PAYMENT_NAMES} value={method} onChange={onMethod} />
+    </>}
+  </View>;
+}
+
 export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   api: SessionApi; source: OrderSource; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
 }) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<0 | 1 | 2>(0);
   const [input, setInput] = useState(() => defaultDelivery(new Date()));
+  const [counterRecipient, setCounterRecipient] = useState(false);
   const [shipping, setShipping] = useState('');
   const [withoutAdvance, setWithoutAdvance] = useState(false);
   const [deposit, setDeposit] = useState('');
@@ -29,19 +49,24 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const saving = useRef(false);
   const quote = source.kind === 'counter' ? source.draft : api.quoteData?.quotes.find((entry) => entry.id === source.id);
   const title = quote?.title ?? 'Pedido';
+  const shippingOrder = input.modality === 'envio';
+  const counterPickup = source.kind === 'counter' && !shippingOrder;
+  const steps = counterPickup && !counterRecipient ? [0, 2] as const : [0, 1, 2] as const;
+  const stepIndex = (steps as readonly number[]).indexOf(step);
   const cents = quote?.finalPriceCents ?? 0;
   const shippingAmount = input.modality === 'envio' && shipping ? parseMoney(shipping) : 0;
   const total = cents + (shippingAmount ?? 0);
   const advance = suggestedAdvance(total, api.quoteData?.depositPercent ?? 0);
   const paid = deposit.trim() ? parseMoney(deposit) : null;
   const invalidDeposit = deposit.trim() !== '' && (paid === null || paid <= 0);
-  const nextValid = step !== 0 || (/^\d{4}-\d{2}-\d{2}$/.test(input.deliveryDate)
-    && (input.modality !== 'envio' || Boolean(input.address?.trim() && input.shiftId && shippingAmount !== null)));
+  const nextValid = Number.isSafeInteger(total) && (step !== 0 || (/^\d{4}-\d{2}-\d{2}$/.test(input.deliveryDate)
+    && (input.modality !== 'envio' || Boolean(input.address?.trim() && input.shiftId && shippingAmount !== null))));
   const set = <K extends keyof DeliveryInput>(key: K, value: DeliveryInput[K]) => setInput((old) => ({ ...old, [key]: value }));
   const back = () => {
     if (saving.current) return;
     api.setMessage('');
-    if (step > 0) setStep(step - 1);
+    const previous = steps[stepIndex - 1];
+    if (previous !== undefined) setStep(previous);
     else onBack();
   };
   useBack(back, api.phase === 'lista');
@@ -63,23 +88,26 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
       setBusy(false);
     }
   };
-  const shippingOrder = input.modality === 'envio';
   const day = new Date(input.deliveryDate + 'T12:00:00Z').getUTCDay();
   const availableShifts = (api.orderData?.shifts ?? []).filter(({ weekdays }) => weekdays.includes(day));
   const zones = api.orderData?.zones ?? [];
   return (
     <View style={styles.root}>
-      <BackBar label={step === 0 ? (source.kind === 'counter' ? 'Pedidos' : 'Cotización') : STEPS[step - 1]!} onPress={back} />
-      <Screen scrollKey={step} footer={<View style={styles.footer}><Button label={busy ? 'Guardando…' : step < 2 ? 'Continuar' : source.kind === 'counter' ? 'Guardar venta' : 'Guardar pedido'}
+      <BackBar label={step === 0 ? (source.kind === 'counter' ? 'Pedidos' : 'Cotización') : STEPS[steps[stepIndex - 1] ?? 0]} onPress={back} />
+      <Screen scrollKey={step} footer={<View style={styles.footer}>
+        {step === 2 && <AmountPanel label="Total del pedido" amount={formatMoney(total)}>
+          {shippingAmount ? <Body muted>Incluye envío de {formatMoney(shippingAmount)}</Body> : null}
+        </AmountPanel>}
+        <Button label={busy ? 'Guardando…' : step < 2 ? 'Continuar' : source.kind === 'counter' ? 'Guardar venta' : 'Guardar pedido'}
         disabled={busy || !api.ordersEnabled || !nextValid || (step === 2 && (invalidDeposit || (withoutAdvance && !input.advanceReason?.trim())))}
-        onPress={() => step < 2 ? setStep(step + 1) : void save()} /></View>}>
+        onPress={() => { const next = steps[stepIndex + 1]; if (next === undefined) void save(); else setStep(next); }} /></View>}>
         <Eyebrow>{source.kind === 'counter' ? 'Venta en tienda' : 'Convertir en pedido'}</Eyebrow>
         <Title>{HEADLINES[step]}</Title>
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        <View accessibilityLabel={STEPS[step] + ', paso ' + (step + 1) + ' de 3'} accessible>
-          <GoldRibbon progress={(step + 1) / 3} />
-          <Row style={styles.stepNames}>{STEPS.map((name, index) =>
-            <Text key={name} style={index === step ? styles.currentStep : type.small}>{name}</Text>)}</Row>
+        <View accessibilityLabel={STEPS[step] + ', paso ' + (stepIndex + 1) + ' de ' + steps.length} accessible>
+          <GoldRibbon progress={(stepIndex + 1) / steps.length} />
+          <Row style={styles.stepNames}>{steps.map((index) =>
+            <Text key={index} style={index === step ? styles.currentStep : type.small}>{STEPS[index]}</Text>)}</Row>
         </View>
         {step === 0 && <>
           <Card>
@@ -96,12 +124,14 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
               <Text style={styles.shiftHours}>{shiftHours(shift.start, shift.end)}</Text><Text style={type.small}>{shift.label}</Text>
             </Tap>)}
             {shippingOrder && availableShifts.length === 0 && <Notice tone="warn">Elige una fecha con turno de envío.</Notice>}
-            {shippingOrder && <OrderWrite label="Domicilio de entrega" value={input.address ?? ''} onChangeText={(text) => set('address', text)} />}
+            {shippingOrder && <OrderWrite label="Domicilio de entrega" multiline value={input.address ?? ''} onChangeText={(text) => set('address', text)} />}
           </Card>
+          {counterPickup && !counterRecipient && <Button variant="quiet" label="Añadir tarjeta o quien recoge"
+            onPress={() => { setCounterRecipient(true); setStep(1); }} />}
           <OrderDisclosure label="Detalles de entrega">
             <OrderWrite label="Hora acordada" accessibilityHint="24 horas, por ejemplo 15:30" value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
             {shippingOrder && <>
-              {zones.map((zone) => <Button key={zone.id} compact variant="quiet" label={zone.name + ' · ' + formatMoney(zone.suggestedCents)} onPress={() => {
+              {zones.map((zone) => <PaperRow key={zone.id} label={zone.name} detail={formatMoney(zone.suggestedCents)} selected={input.zoneId === zone.id} onPress={() => {
                 set('zoneId', zone.id);
                 setShipping(moneyInput(zone.suggestedCents));
               }} />)}
@@ -124,29 +154,12 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
           </OrderDisclosure> : <Toggle label="Recoge otra persona" value={input.pickupByOther === true} onChange={(value) => set('pickupByOther', value)} />}
         </>}
         {step === 2 && <>
-          {!withoutAdvance && <View style={styles.depositPaper}>
-            <OrderWrite label="Importe recibido" emphasis="amount" accessibilityHint="Opcional" placeholder={moneyInput(advance)}
-              inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={deposit} onChangeText={setDeposit} />
-            <Row>
-              <Button compact variant="quiet" label="Usar anticipo" disabled={advance <= 0} onPress={() => setDeposit(moneyInput(advance))} />
-              <Button compact variant="quiet" label="Pagó todo" disabled={total <= 0} onPress={() => setDeposit(moneyInput(total))} />
-            </Row>
-            {paid !== null && paid > 0 && <>
-              <PaperSegments options={PAYMENT_METHODS.slice(0, 2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
-              <PaperSegments options={PAYMENT_METHODS.slice(2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
-            </>}
-          </View>}
+          {!withoutAdvance && <OrderDepositFields deposit={deposit} onDeposit={setDeposit} total={total} advance={advance} method={method} onMethod={setMethod} />}
           {!paid && <Toggle label="Confirmar sin anticipo" value={withoutAdvance} onChange={(value) => {
             if (value) setDeposit('');
             setWithoutAdvance(value);
           }} />}
-          {withoutAdvance && <OrderWrite label="¿Por qué confirmas sin anticipo?" value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} />}
-          <OrderDisclosure label="Ver total y folio">
-            <AmountPanel label="Total del pedido" amount={formatMoney(total)}>
-              {shippingAmount ? <Body muted>Incluye envío de {formatMoney(shippingAmount)}</Body> : null}
-            </AmountPanel>
-            <Body muted>El folio se asigna al guardar.</Body>
-          </OrderDisclosure>
+          {withoutAdvance && <OrderWrite label="¿Por qué confirmas sin anticipo?" multiline value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} />}
         </>}
         <Body muted>{title}</Body>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
@@ -157,8 +170,8 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
-  flex: { flex: 1 },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  flex: { flex: 1, minWidth: 0 },
+  footer: { paddingHorizontal: space.xl, paddingVertical: space.md, gap: space.sm, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
   stepNames: { justifyContent: 'space-between' },
   currentStep: { ...type.strong, color: color.goldText, fontSize: 13 },
   dateHero: { flexDirection: 'row', alignItems: 'center', gap: space.md },

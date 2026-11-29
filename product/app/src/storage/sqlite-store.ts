@@ -188,7 +188,7 @@ export class SqliteRecordStore implements RecordStore {
     let localSeq = 0;
     // Serialized: no other statement can run on the connection while this transaction is open.
     await this.transaction(async () => {
-      if (await this.db.getFirstAsync('SELECT op_id FROM failed WHERE op_id = ?', op.opId)) throw new Error(`Duplicate operation id ${op.opId}`);
+      if (await this.db.getFirstAsync('SELECT op_id FROM failed WHERE op_id = ?', op.opId)) throw new Error('duplicate_operation');
       const inserted = await this.db.runAsync('INSERT INTO outbox (op_id, op) VALUES (?, ?)', op.opId, JSON.stringify(op));
       localSeq = inserted.lastInsertRowId;
       const records = [record, ...companions];
@@ -271,7 +271,7 @@ export class SqliteRecordStore implements RecordStore {
       }
       // Checked after the writes on purpose: the ROLLBACK undoes them.
       const missing = missingFailedOp(commit, inOutbox);
-      if (missing) throw new Error(`La operación fallida ${missing} no está en el outbox.`);
+      if (missing) throw new Error('missing_pending_write');
     });
   }
 
