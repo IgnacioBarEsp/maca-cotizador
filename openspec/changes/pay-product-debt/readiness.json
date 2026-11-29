@@ -50,6 +50,13 @@
       "evidence": "Migrations 0001 a 0004 y suite completa workerd. Compatibilidad con borradores previos comprobada con referencias guardadas.",
       "justification": null,
       "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "E-018: token auténtico vencido, 401 en vínculo y pull sin cambios en 13 tablas de D1. Otro proyecto SKIP sin credencial ficticia.",
+      "justification": null,
+      "profileCondition": null
     }
   ],
   "evidence": [

@@ -8,5 +8,5 @@
 ## 2. Registrar gates y verificaciones
 
 - [x] 2.1 Revisar persistencia en Edge y Chrome y registrar resultados en E-018. Recuperación y aviso PASS en ambos. La API de reserva fue false.
-- [ ] 2.2 Verificar token auténtico vencido y documentar el gate del otro proyecto.
+- [x] 2.2 Verificar token auténtico vencido y documentar el gate del otro proyecto. E-018: 401 sin escrituras en vínculo y pull. Otro proyecto SKIP.
 - [x] 2.3 Capturar las resoluciones de deuda y ejecutar las comprobaciones locales.
