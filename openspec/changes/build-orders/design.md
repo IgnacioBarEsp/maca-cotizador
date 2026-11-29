@@ -153,3 +153,10 @@ These decisions supersede any conflicting earlier sentence in this document and 
 - **Q1 — reversible assumption for Dec 2–3:** cancelled orders cannot be reopened; a correction of «Entregado» requires a reason, preserves original effective/capture audit and actor, recalculates reminders from the corrected state, and stops reminders while cancelled. Confirm the terminal-state matrix in the MACA session.
 - **Q2 — reversible assumption for Dec 2–3:** preferences and permission status are per device; do not deduplicate notifications across phones. With denied permission or no Apple account, keep the in-app agenda/source of truth and show a calm explanation. Confirm device expectations in session.
 - **Q3 — reversible assumption for Dec 2–3:** `originRef` is optional and non-unique; warn on a likely duplicate but let the user review/edit before saving. Do not impose platform-wide uniqueness without MACA's identity decision.
+
+## Decisiones de implementación
+
+- D-049 traslada la confirmación de supuestos reversibles al formulario y a la videollamada. La tarea 0.2 sigue pendiente de la respuesta de MACA.
+- La venta local se guarda con una nueva cotización de mostrador y el pedido. IndexedDB cifra ambos snapshots, incluido el que viaja dentro de la intención. El Worker devuelve el pedido desde el mismo lote para mantener el máximo de 12 sentencias y reserva la conversión incluso tras una baja.
+- La interfaz muestra «Por guardar en tu cuenta» mientras el pedido vive solo en este teléfono. Es el estado pendiente local del diseño, con el vocabulario de la app.
+- La spec del piloto requiere avisos nativos. Se fija `expo-notifications` en `57.0.21`; el APK preview y sus pruebas físicas siguen pendientes porque este worktree no tiene Android SDK ni JDK configurados y QA corresponde al siguiente turno de revisión.
