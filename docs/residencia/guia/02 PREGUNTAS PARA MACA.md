@@ -1,8 +1,8 @@
 # Preguntas vigentes para MACA
 
-Actualizado: **27 de noviembre de 2026**. La sesión del prototipo (#35) está prevista para el 2 o 3 de diciembre. El ejercicio usa el cotizador desde un ramo y un catálogo ficticio. [Guion de la sesión](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
+Actualizado el **29 de noviembre de 2026**. La sesión del prototipo (#35) está prevista para el 2 o 3 de diciembre. El ejercicio usa el cotizador desde un ramo y un catálogo ficticio. [Guion de la sesión](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
 
-Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet**. Según Ignacio, MACA confía en que él resuelva y proponga lo óptimo, así que solo se le pregunta lo que únicamente ella puede decidir. Cada duda se resolvió con su propio material o por diseño; el detalle está en [E-007](../evidence/E-007-maca-process-reconciliation.md#resolución-de-las-preguntas-sin-maca).
+Ignacio acordó confirmar a distancia los supuestos reversibles de Pedidos con un Google Form de unos 15 minutos, un mensaje de WhatsApp y una videollamada de 40 minutos. Solo se le pregunta a MACA lo que ella puede decidir. Se conserva el acuerdo de trabajar sin pedir acceso al Sheet. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
 
 ## Lo único que se le pide a MACA
 
@@ -17,6 +17,7 @@ Por la decisión D-027, **no se envía el Google Form ni se pide acceso al Sheet
 | Quién renueva cada año la instalación de iPhone, si hay cuenta Apple | Capacitación (#70) | Una decisión; Ignacio deja el procedimiento |
 | Registro de la app de Android: cuenta gratuita de distribución limitada, si sus términos aplican a MACA, o verificación completa (USD 25 una vez) | Antes de 2027 | Una decisión de dinero; Ignacio deja el procedimiento |
 | [Revisar lo precargado al cotizar](#revisar-lo-precargado). Revisar también supuestos de precio, alcance, acciones sin conexión y las reglas previstas de pedido, envío y cancelación | Prueba del prototipo (#35) | Hacen los encargos de prueba y comentan qué cambiarían. Los acuerdos se anotan en la minuta |
+| Confirmar los supuestos reversibles de Pedidos | Formulario y videollamada | Correcciones de estado, permisos de avisos por teléfono, referencia para el canal externo y horarios. Anotar las respuestas en la minuta de #35 y #37. |
 | Medir cinco cotizaciones por método (#23, #35) | La misma sesión de la prueba del prototipo | Resuelven los mismos cinco encargos desde un ramo, primero con la hoja y luego con la app. Ignacio anota tiempos y errores con el mismo inicio y final para ambos métodos |
 | Para el capítulo II de la tesis: año de inicio, origen de la empresa, misión o visión escritas si existen, nombre comercial exacto, si el organigrama refleja quién hace los envíos y el rol de quien funge como asesora externa; además, consentimiento para citar sus reglas de compra con porcentajes y plazos | Sesión del prototipo (#35) | Respuestas cortas. Sin respuesta, el [capítulo II](../tesis/capitulo-2-marco-contextual.md) queda con la versión que no los usa (#113) |
 
@@ -49,7 +50,7 @@ Anotar en la minuta qué reglas validan las floristas y qué ajustes solicitan. 
 - **Pagos:** se anotan anticipo, abonos, forma, fecha efectiva y saldo; el sistema no procesa cobros.
 - **Validación del cálculo:** se hace con cinco casos al centavo, más un caso de diagnóstico (D-030). Los cinco son la cotización del video, la cargada en el libro y tres armadas con fichas; el de diagnóstico es la pestaña copia. No hace falta pedir cotizaciones pasadas ni acceso al Sheet.
 
-El borrador del Form que no se envió queda como antecedente en el change `reconcile-maca-process-evidence` (`maca-form-draft.md`).
+El borrador de septiembre queda como antecedente en `reconcile-maca-process-evidence` (`maca-form-draft.md`).
 
 ## Si más adelante surge una duda
 

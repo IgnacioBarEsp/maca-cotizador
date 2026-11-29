@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "build-orders",
+  "issue": 123,
+  "reviewedOn": "2026-11-29",
+  "evidenceRef": "docs/residencia/evidence/E-017-build-orders.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Actualiza el punto de partida con el piloto de Pedidos y la confirmación a distancia.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/E-017-build-orders.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "updated",
+      "rationale": "Distingue el alcance del piloto y los trabajos sujetos a aprobación posterior.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-017-build-orders.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "D-049 actualiza el canal y conserva las decisiones que solo MACA puede confirmar.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Registra el orden Worker, QA y revisión física y remite a la evidencia local.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/E-017-build-orders.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Registra el avance local y la incorporación de la landing al contrato visual.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/07-contrato-visual.md",
+        "docs/residencia/evidence/E-017-build-orders.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "Distingue la evidencia local que puede citar el reporte de las comprobaciones físicas y de QA.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-017-build-orders.md"
+      ]
+    }
+  ]
+}

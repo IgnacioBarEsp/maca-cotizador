@@ -2,6 +2,11 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 29 de noviembre de 2026 – Pedidos
+
+- La rama local #123 reúne el piloto. Se comparan sus pantallas con la tarjeta del cliente y la landing. [E-017](../evidence/E-017-build-orders.md) y [contrato visual](../ux/07-contrato-visual.md).
+- Ignacio confirmó el 28 de noviembre el plan de formulario, mensaje y llamada para resolver decisiones con MACA. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
+
 ## 27 y 28 de noviembre de 2026: tesis, capítulo III
 
 - **Capítulo III aprobado (#115).** Fundamentos y herramientas con fuentes verificadas, incluida la ley de datos personales de 2025 ([capítulo III](../tesis/capitulo-3-marco-teorico.md)). No reproduce los factores de MACA ni afirma cumplimiento legal.

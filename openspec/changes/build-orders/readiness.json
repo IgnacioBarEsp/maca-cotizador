@@ -1,0 +1,365 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 123,
+  "change": "build-orders",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · OpenSpec estricto. 17 válidos, 0 inválidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Contrato visual, E-017, plan y seis guías presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Enlaces de evidencias y guías comprobados en el repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · README raíz → docs/residencia/README.md → E-017.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · E-017 separa las pruebas observadas y el estado pendiente de QA.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · App, 237 pruebas Vitest más 3 del script de exportación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Edge a 360 × 800, alto y ancho mínimos 48 px en 17 vistas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Comparaciones de Edge con la tarjeta del cliente y la landing.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Recorrido de la exportación local a 360 × 800.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Autoría autenticada de pedidos, pagos y transiciones comprobada por el Worker.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Pruebas de sesión, revocación, vencimiento y autoría falsa.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Instalaciones con lockfile y señales de npm registradas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Contrato de repositorio local, diccionario compartido, proyección y Worker.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Inyección de fallo en D1 y pérdida de respuesta en app.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Invariantes de D1, unicidad y saldo en pruebas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · 12 semillas, pago/baja, reinicio y reintento.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Inserción y exportación local de Expo y configuración revisada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Wrangler empaquetó Worker y activos de la app en modo dry-run local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · La suite workerd verifica la respuesta de salud, estado correcto y dependencia no disponible.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Las pruebas de D1 parten de las migraciones que ya existían y verifican que el nuevo código funciona con ellas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Cero coincidencias de los patrones revisados en el diff. Las tres carpetas privadas están ignoradas y sin archivos rastreados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Falta ensayar en QA la convivencia con el cliente anterior y la vuelta al Worker anterior con pedidos existentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Verificar los datos de pedidos existentes antes y después del rollback en QA.",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Medir latencia, CPU y lotes mixtos en el Worker de QA.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Verificar el rollback del Worker y del APK en QA.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "#123 y pertenencia al proyecto verificados con el gate de propuesta.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-orders/proposal.md",
+      "justification": "Las superficies autorizadas están declaradas en el issue y se corresponden con el diff local.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-orders/residency-state-review.json",
+      "justification": "Se revisaron y actualizaron las seis guías.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-orders/design.md",
+      "justification": "D-049, avisos del piloto y contrato visual ampliado.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión independiente asignada a Claude.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Se usa la dependencia MIT fijada de la propuesta y los servicios ya aprobados.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Worker primero y APK después. Se mantienen las tablas existentes y el protocolo de lectura.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "OpenSpec estricto y pruebas del diccionario, contrato local y Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Recorridos de Edge y casos automatizados de corte de red, recuperación y estado vacío.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Los almacenes conservan la intención tras reiniciar. El fallo inyectado deshace el lote y permite reintentar con el mismo ID.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "El Worker usa el UID autenticado en creación, pagos y transiciones. Los campos reservados siguen bajo autoridad del Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "El diseño documenta autoría, concurrencia, datos privados y límites públicos. El recorrido local verifica centinelas de privacidad.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Falta el ensayo de QA con datos de pedidos existentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Los supuestos esperan respuesta de MACA mediante D-049.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Falta QA autenticado y el APK preview en el Galaxy S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "E-017 registra Edge contra la tarjeta y la landing. Falta la comparación física.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Edge tiene auditoría DOM. Falta TalkBack en S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Falta recorrer operaciones de pedidos entre dos teléfonos vinculados al Worker de QA.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "La proyección y el payload se prueban localmente. MACA debe confirmar los supuestos de retención.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Falta rollback real en QA con pedidos ya sincronizados.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "El flujo QA repone la versión anterior del Worker y el APK anterior, preserva los pedidos sincronizados y revisa la integridad antes de reanudar escrituras.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Pendiente del ensayo en QA según 5.1."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
