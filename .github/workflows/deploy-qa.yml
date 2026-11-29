@@ -2,8 +2,8 @@ name: Desplegar QA
 
 on:
   push:
-    branches: [main, sdd/issue-125-add-release-pipeline]
-    paths: ['product/**', '.github/workflows/deploy-qa.yml']
+    branches: [main]
+    paths: ['product/**']
   workflow_dispatch:
 
 permissions:
@@ -142,7 +142,7 @@ jobs:
           }
           if wrangler deploy >"$temporary/deploy" 2>&1; then
             for attempt in 1 2 3 4 5; do
-              if probe /health-ensayo-de-fallo "$temporary/health" && grep -qx 'ok' "$temporary/health" \
+              if probe /health "$temporary/health" && grep -qx 'ok' "$temporary/health" \
                 && probe / "$temporary/page" && grep -q 'id="root"' "$temporary/page"; then
                 echo "PASS QA. Worker y página verificados." >> "$GITHUB_STEP_SUMMARY"
                 exit 0
