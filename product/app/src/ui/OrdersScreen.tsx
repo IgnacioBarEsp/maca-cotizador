@@ -61,6 +61,12 @@ export function OrdersScreen({ api, header, onSale, onOpen }: {
         <Segmented options={AGENDA_TABS} value={tab} onChange={setTab} names={{ hoy: 'Hoy', manana: 'Mañana', cancelados: 'Cancelados' }} />
         <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por folio, cliente o ramo" />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
+        {api.session?.linkedCode && api.remindersSupported && <>
+          <Button compact variant="quiet" label={api.remindersEnabled ? 'Desactivar avisos de pedidos' : 'Activar avisos de pedidos'}
+            onPress={() => void api.setOrderReminders(!api.remindersEnabled)} />
+          {api.reminderStatus === 'denied' && <Notice tone="info">Tu teléfono no permite avisos ahora. Puedes habilitarlos en sus ajustes. La agenda sigue disponible.</Notice>}
+          {api.reminderStatus === 'error' && <Notice tone="info">No pude preparar los avisos. Revisa la agenda para ver tus próximos pedidos.</Notice>}
+        </>}
         <Eyebrow>{agenda.total} {tab === 'cancelados' ? 'Cancelados' : agenda.total === 1 ? 'Pedido del día' : 'Pedidos del día'}</Eyebrow>
         {agenda.orders.length ? agenda.orders.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)
           : <Empty title={query.trim() ? 'No encontré pedidos' : tab === 'cancelados' ? 'Aún no hay cancelados' : 'No hay pedidos para este día'} art={null} />}

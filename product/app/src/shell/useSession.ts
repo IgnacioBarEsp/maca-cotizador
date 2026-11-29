@@ -9,8 +9,10 @@ import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protoc
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
 import { readOrders } from '../order/repository';
+import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
+import { orderNotificationPlatform } from '../platform/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
@@ -24,6 +26,8 @@ const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const UID_META = 'uid';
+const REMINDERS_META = 'orderReminders';
+const updateReminders = createReminderController(orderNotificationPlatform);
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -68,6 +72,8 @@ export function useSession() {
   const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
   const [orderData, setOrderData] = useState<ReturnType<typeof readOrders> | null>(null);
   const [lastPullAt, setLastPullAt] = useState<string | null>(null);
+  const [reminderStatus, setReminderStatus] = useState<ReminderStatus>('off');
+  const [remindersEnabled, setRemindersEnabled] = useState(false);
   const [failed, setFailed] = useState<FailedOp[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [pending, setPending] = useState(0);
@@ -78,7 +84,25 @@ export function useSession() {
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
   const sessionRef = useRef<Session | null>(null);
+  const reminderVersion = useRef(0);
   const lastActivity = useRef(Date.now());
+
+  const refreshReminders = useCallback(async (current: Session, request = false) => {
+    if (!orderNotificationPlatform.supported) return;
+    const version = ++reminderVersion.current;
+    try {
+      const enabled = Boolean(current.linkedCode && (await current.store.getMeta(REMINDERS_META)) === 'yes');
+      const book = enabled ? readOrders(await current.store.listRecords()) : null;
+      if (sessionRef.current !== current || reminderVersion.current !== version) return;
+      const status = await updateReminders(enabled, book ? planReminders(book.orders, book.shifts, new Date()) : [], request);
+      if (sessionRef.current === current && reminderVersion.current === version) {
+        setRemindersEnabled(enabled);
+        setReminderStatus(status);
+      }
+    } catch {
+      if (sessionRef.current === current) setReminderStatus('error');
+    }
+  }, []);
 
   const refresh = useCallback(async (current: Session) => {
     const [records, rejected, pullAt] = await Promise.all([current.store.listRecords(), rejectedPhotos(current.store), current.store.getMeta(META.lastPullAt)]);
@@ -98,8 +122,9 @@ export function useSession() {
       sessionRef.current = next;
       setSession(next);
       await refresh(next);
+      void refreshReminders(next);
     },
-    [refresh],
+    [refresh, refreshReminders],
   );
 
   const open = useCallback(
@@ -181,6 +206,7 @@ export function useSession() {
     setSession(null);
     setCatalog(null);
     try {
+      await updateReminders(false, []);
       await forgetLocalData(open?.store);
       setPassphraseIsNew(true);
       setMessage('Se borró lo de este navegador. Crea una clave nueva y vuelve a entrar con tu cuenta.');
@@ -252,6 +278,7 @@ export function useSession() {
     try {
       await run(async (current) => {
         const result = await current.engine.sync();
+        if (result.state === 'synced') void refreshReminders(current);
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
         setReport(result);
@@ -259,6 +286,7 @@ export function useSession() {
           // The engine already wiped the local data; the credential goes too.
           await clearCredential(current.store);
           await adopt(await startSession(current.store));
+          await updateReminders(false, []);
           setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
@@ -268,7 +296,7 @@ export function useSession() {
     } finally {
       syncing.current = false;
     }
-  }, [run, adopt]);
+  }, [run, adopt, refreshReminders]);
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
@@ -284,10 +312,13 @@ export function useSession() {
       const ok = await run(async (current) => {
         result = await work({ store: current.store, engine: current.engine, author: current.author, now: () => new Date().toISOString(), newId: () => Crypto.randomUUID() });
       });
-      if (ok) syncSoon();
+      if (ok) {
+        syncSoon();
+        if (sessionRef.current) void refreshReminders(sessionRef.current);
+      }
       return ok ? result : null;
     },
-    [run, syncSoon],
+    [run, syncSoon, refreshReminders],
   );
 
   useEffect(() => {
@@ -298,7 +329,10 @@ export function useSession() {
       if (visible()) void sync();
     }, POLL_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void sync();
+      if (state === 'active') {
+        void refreshReminders(session);
+        void sync();
+      }
     });
     const online = () => void sync();
     const onVisibility = () => {
@@ -316,7 +350,7 @@ export function useSession() {
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
-  }, [session, phase, sync]);
+  }, [session, phase, sync, refreshReminders]);
 
   const linking = useRef(false);
   const link = useCallback(
@@ -365,6 +399,11 @@ export function useSession() {
 
   const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
   const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
+  const setOrderReminders = useCallback((enabled: boolean) => run(async (current) => {
+    if (!current.linkedCode || !orderNotificationPlatform.supported) return;
+    await current.store.setMeta({ [REMINDERS_META]: enabled ? 'yes' : null });
+    await refreshReminders(current, enabled);
+  }), [run, refreshReminders]);
 
   return {
     phase,
@@ -374,6 +413,10 @@ export function useSession() {
     quoteData,
     orderData,
     lastPullAt,
+    reminderStatus,
+    remindersEnabled,
+    remindersSupported: orderNotificationPlatform.supported,
+    setOrderReminders,
     pending,
     rejectedPhotoKeys,
     failed,
