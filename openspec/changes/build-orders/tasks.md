@@ -44,11 +44,12 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - en interrupción dejar «Pendiente de sincronizar», recuperar al reabrir y reintentar con el mismo ID;
   - conflicto `order_exists`: presentar «Ver pedido» con folio canónico, agenda, instrucciones y revisión manual de pagos, sin relink automático.
   - **Evidencia:** pruebas de transacción local interrumpida antes/después del commit, respuesta parcial, reinicio y reintento demuestran cero duplicados y recuperación visible; `CA-PED-01`–`03` PASS.
-- [ ] 1.5 Construir la interfaz del Corte 1:
+- [x] 1.5 Construir la interfaz del Corte 1:
   - puente en `QuoteShareScreen` («Convertir en pedido» / «Ver pedido <folio>») y botón «Venta en tienda»;
   - asistente «Convertir en pedido» en 3 pasos (`P2`: entrega/turno/envío, receptor/tarjeta y anticipo/folio);
   - barra de cuatro pestañas en `Root.tsx`: `Cotizar`, `Pedidos`, `Catálogo`, `Más`; `Pedidos` reemplaza `Cotizaciones`, con lista inicial, variante `danger` en `Tag` y altura mínima ≥ 48 px en campos numéricos (cerrando los dos menores de `E-015`).
   - **Evidencia:** capturas a 360 × 800 px del puente, los pasos y `Pedidos` comparadas con dirección B/prototipo; abrir `docs/residencia/ux/07-contrato-visual.md` antes de construir. Extender `designContract.test.ts` para asistente, agenda, pagos y comprobante; auditoría DOM ≥ 48 px y cero errores de consola en Edge, con contraste S21 en `E-017`.
+  - **Verificación física:** instalación, cuatro pestañas, tres pasos y folio en el [Galaxy S21](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
 
 ## 2. Corte 2 — Seguimiento de estados, entrega, cancelación, pagos y comprobante (#57, #59, #93 cierre)
 
@@ -68,6 +69,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - una proyección pública allowlist única para texto, tarjeta, vista previa y PNG; excluir teléfono, receptor, domicilio completo, referencias de entrega y tarjeta personal;
   - foto apagada por defecto, solo con consentimiento vigente; la vista previa muestra exactamente la salida de todos los formatos (`CA-NOT-04`) y permite reenvío después de cambio de estado (`CA-NOT-05`).
   - **Evidencia:** centinelas en texto, árbol de la tarjeta, vista previa y contenido/PNG real en Edge y S21; ningún costo, margen, receta, motivo, dato excluido o imagen sin consentimiento aparece.
+  - **Avance físico:** vista previa y hoja nativa de imagen comprobadas. Falta inspeccionar el archivo PNG emitido por Android.
 
 - [x] 2.5 Actualizar el puente de `QuoteShareScreen` y la prueba de Cotizaciones:
   - conservar la confirmación explícita de «Ya aceptó»/«No le interesó» y dejar la cotización intacta al cancelar;
@@ -75,7 +77,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - tras conversión/conflicto mostrar «Convertir en pedido» o «Ver pedido» con folio canónico.
   - **Evidencia:** test de confirmación cancelada, copia de precio/motivo negociados, líneas actualizadas, conversión offline y conflicto a pedido ganador (`M8`, `CA-PED-01`, `CA-PED-03`).
 
-- [ ] 2.6 Llevar el historial a `Cotizar` mediante «Tus cotizaciones» y rediseñarlo según `docs/residencia/ux/07-contrato-visual.md`:
+- [x] 2.6 Llevar el historial a `Cotizar` mediante «Tus cotizaciones» y rediseñarlo según `docs/residencia/ux/07-contrato-visual.md`:
   - mantener debajo de los tres caminos «Borradores» y «Por responder»; «Tus cotizaciones» abre el historial con búsqueda y filtros por estado;
   - usar tarjetas de papel con foto del ramo, nombre en serif, precio protagonista en crema-dorado y estado; presentar los filtros en un control segmentado o menú, nunca en siete píldoras;
   - en una cotización aceptada ya convertida, mostrar «Ver pedido» con su folio; conservar «Convertir en pedido» si aún no se ha convertido;
@@ -100,8 +102,9 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 - [ ] 4.3 Pilotear avisos locales genéricos, recalculados tras sincronización y al volver al frente; avisos siempre usan conteos/turnos. El resumen diario y la paridad de avisos web quedan post-piloto hasta aprobación:
   - límite menor de 64; cero PII en payload persistido/oculto; cancelar al cerrar sesión o revocar permiso;
   - **Evidencia:** pruebas de payload, recálculo, reinicio, salida/revocación y permiso denegado; prueba física en S21/dos dispositivos.
-- [ ] 4.4 Extender `vocabulary.test.ts` a pedidos/avisos y `designContract.test.ts` a asistente, agenda, pagos y comprobante; capturar esas vistas junto a dirección B/contrato visual en S21.
+- [x] 4.4 Extender `vocabulary.test.ts` a pedidos/avisos y `designContract.test.ts` a asistente, agenda, pagos y comprobante; capturar esas vistas junto a dirección B/contrato visual en S21.
   - **Evidencia:** `vocabulary.test.ts` en verde (incluyendo su caso negativo).
+  - **Verificación física:** asistente, agenda, anillo y comprobante comparados con Edge en [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
 
 ## 5. Entorno QA, Galaxy S21 y documentación
 

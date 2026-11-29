@@ -60,17 +60,39 @@ La tarjeta «Lista para enviar» es de la misma sesión ficticia de Edge. La col
 
 ## Galaxy S21 · Release v0.3.0
 
-Prueba del 29 de noviembre de 2026 en QA. El Worker existente se mantuvo en servicio. Los únicos datos creados para preparar el recorrido fueron «Ramo de prueba ficticio», dos insumos ficticios y «Cliente ficticio S21».
+Prueba del 29 de noviembre de 2026 en QA. El Worker existente se mantuvo en servicio. El recorrido usó «Ramo de prueba ficticio», dos insumos ficticios y «Cliente ficticio S21». Las capturas del S21 se obtuvieron por ADB a 1080 × 2400 px y se redujeron a 720 × 1600 px. Se inspeccionaron antes de agregarlas al repositorio.
 
 | Comprobación | Resultado |
 |---|---|
 | APK preview arm64 | PASS · GitHub Actions publicó la [pre-release v0.3.0](https://github.com/IgnacioBarEsp/maca-cotizador/releases/tag/v0.3.0). El SHA-256 coincide con el del adjunto publicado: `321EFCDD87D4007AEBF55BA5675DB6B4A8A51ED93F19FF68E62A8943307D44A3`. `apksigner` verificó el mismo certificado que el APK v0.2.0 instalado. `check-16kb-alignment.mjs` verificó las 21 bibliotecas y `zipalign -c -P 16 4` pasó. [Ejecución 46285159116](https://github.com/IgnacioBarEsp/maca-cotizador/actions/runs/46285159116). |
-| Instalación física | FAIL · El S21 estaba conectado durante la preparación. `adb install -r` devolvió `device not found`. El teléfono tampoco apareció en el inventario USB de Windows ni al reiniciar ADB. |
-| Recorrido, avisos, movimiento y rendimiento | SKIP · Sin conexión USB no se pudo abrir la versión del APK, tomar capturas ni medir cuadros lentos. No se crearon pedidos ni cotizaciones para el recorrido. |
-| QA en Edge | SKIP · El control del navegador se detuvo porque no pudo verificar la URL de la ventana de Edge en Windows. Las capturas de Edge anteriores corresponden a la exportación local con datos ficticios. |
+| Instalación física | PASS · `adb install -r` instaló v0.3.0 sobre v0.2.0 al reconectar el S21. «Este teléfono y tu cuenta» conservó la sesión vinculada y mostró `Versión 0.3.0 · android`. La barra mostró Cotizar, Pedidos, Catálogo y Más. |
+| Conversión de cotización | PASS · Se marcó como enviada y aceptada, y se guardó `D39-0001` desde Entrega, Destinatario y Anticipo. El detalle mostró el folio y «El camino del ramo». |
+| Venta y entrega | PASS · El mostrador guardó `D39-0002` con $20.00 en efectivo de un total de $104.00. Se avanzó a En preparación, Listo para recoger y Entregado. El listón terminó en un moño. El segundo pago de $84.00 dejó el anillo en 100 % y el saldo en $0.00. |
+| Comprobante | PASS · La vista previa mostró folio, estado, recolección, total y liquidación. Omitió nombre del receptor, texto de tarjeta y receta ficticia. Se abrió el selector nativo al tocar «Compartir imagen» y se cerró sin elegir destino ni enviar. |
+| Historial y cancelación | PASS · «Tus cotizaciones» abrió desde Cotizar. El filtro Aceptadas y el nombre ficticio mostraron la cotización con «Ver pedido D39-0001». Ese pedido se canceló y su historial mostró «Cancelacion de prueba S21». |
+| Agenda y movimiento reducido | PASS · Se filtraron Hoy por `D39-0001` y Mañana por `D39-0002`. Con `animator_duration_scale=0` se repitió la navegación y se abrió el detalle desde ambos días. Se restauró el valor `1`. |
+| Medición de cuadros | PASS · `dumpsys gfxinfo com.residencia.maca` después de reiniciar el contador y recorrer agenda y detalle con movimiento reducido: 227 cuadros, 26 lentos (11.45 %), 7 con demora en el hilo de interfaz y 17 con demora emitiendo comandos de dibujo. P50 7 ms, P90 18 ms, P95 22 ms y P99 42 ms. |
+| QA en Edge | SKIP · La web de QA abrió en Edge. El perfil abrió «Bienvenida a MACA» y requiere configurar su clave local y vincular la cuenta de QA. La comparación visual usa la exportación local de Edge con catálogo ficticio. |
 | Contrato visual y vocabulario | PASS · `designContract.test.ts` y `vocabulary.test.ts`, 86 pruebas. La suite completa de la app pasó 237 pruebas de Vitest y 3 del script de exportación. |
 
-El modo avión y la escala del animador quedaron con sus valores iniciales. Al recuperar la conexión USB hay que volver a `stay_on_while_plugged_in=0`, el valor anterior al ajuste temporal para mantener la pantalla encendida mientras se esperaba la descarga.
+En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enfocado. Con el anillo en 100 %, «Liquidado» saltó de línea antes de la última letra.
+
+| Vista | Galaxy S21 | Edge a 360 × 800 |
+|---|---|---|
+| Entrega | ![Asistente de entrega en S21](E-017/s21-02-entrega.png) | ![Asistente de entrega en Edge](E-017/02-entrega.png) |
+| Destinatario | ![Destinatario ficticio en S21](E-017/s21-03-destinatario.png) | ![Destinataria ficticia en Edge](E-017/03-destinatario.png) |
+| Anticipo | ![Anticipo en S21](E-017/s21-04-anticipo.png) | ![Anticipo en Edge](E-017/04-anticipo.png) |
+| Folio y listón | ![Detalle de un pedido confirmado en S21](E-017/s21-05-folio-y-liston.png) | ![Detalle de mostrador en Edge](E-017/05-mostrador.png) |
+| Anillo con anticipo | ![Anillo del pedido propio con anticipo en S21](E-017/s21-08-pagos.png) | ![Anillo con anticipo en Edge](E-017/08-pago.png) |
+| Anillo liquidado | ![Anillo de mostrador tras el segundo abono en S21](E-017/s21-08b-saldo.png) | ![Anillo tras un abono en Edge](E-017/08b-anillo-actualizado.png) |
+| Comprobante | ![Vista previa del comprobante en S21](E-017/s21-09-comprobante.png) | ![Vista previa del comprobante en Edge](E-017/09-comprobante.png) |
+| Agenda Hoy | ![Agenda Hoy filtrada por el propio folio ficticio en S21](E-017/s21-10a-hoy.png) | ![Agenda Hoy vacía en Edge](E-017/01-pedidos.png) |
+| Agenda Mañana | ![Agenda Mañana filtrada por el folio de mostrador en S21](E-017/s21-10-manana.png) | ![Agenda Mañana con turno en Edge](E-017/10-agenda.png) |
+| Entregado | ![Listón anudado del pedido de mostrador en S21](E-017/s21-10c-entregado.png) | ![Listón anudado de un pedido en Edge](E-017/10c-liston-entregado.png) |
+| Hoja de cancelación | ![Nota del acuerdo de cancelación en S21](E-017/s21-10d-cancelacion.png) | ![Hoja de cancelación en Edge](E-017/10d-hoja-cancelar.png) |
+| Cancelado | ![Listón cortado del pedido ficticio en S21](E-017/s21-10e-cancelado.png) | ![Listón cortado en Edge](E-017/10e-liston-cancelado.png) |
+| Historial de Cotizar | ![Cotizaciones aceptadas con el cliente ficticio en S21](E-017/s21-11-historial.png) | ![Historial filtrado en Edge](E-017/11-historial.png) |
+| Movimiento reducido | ![Detalle del pedido de mostrador con escala 0 en el S21](E-017/s21-16-movimiento-reducido.png) | [Auditoría de movimiento reducido en Edge](E-017/auditoria-movimiento-reducido.json) |
 
 ## Comprobaciones abiertas
 
