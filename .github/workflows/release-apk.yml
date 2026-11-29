@@ -1,0 +1,167 @@
+name: Publicar APK de vista previa
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Etiqueta existente que coincide con app.json (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maca-apk-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  configuration:
+    name: Comprobar configuración de firma
+    runs-on: ubuntu-24.04
+    environment: qa
+    outputs:
+      ready: ${{ steps.secrets.outputs.ready }}
+    steps:
+      - id: secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+        run: |
+          missing=()
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD EXPO_PUBLIC_FIREBASE_API_KEY EXPO_PUBLIC_API_URL; do
+            if [[ -z "${!name//[[:space:]]/}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SKIP APK: faltan secretos del entorno qa: ${missing[*]}"
+            echo "SKIP APK. Secretos faltantes: ${missing[*]}." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    name: Compilar, verificar y publicar APK arm64
+    needs: configuration
+    if: needs.configuration.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    environment: qa
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      CI: 'true'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - name: Verificar contexto de publicación
+        env:
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [[ "$REPO_PRIVATE" != true || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Se necesita un repositorio privado y una etiqueta existente vX.Y.Z."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: product/app/package-lock.json
+      - name: Verificar versión y ausencia de Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./product/app/app.json').expo.version")
+          if [[ "$TAG" != "v$version" ]]; then
+            echo "::error::La etiqueta debe coincidir con expo.version en product/app/app.json."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            echo "::error::La Release ya existe. No se sobrescribe."
+            exit 1
+          fi
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Preparar SDK de Expo y React Native
+        run: sdkmanager 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Generar Android y compilar release
+        working-directory: product/app
+        env:
+          EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+        run: |
+          npm ci
+          npx --no-install expo prebuild --platform android --no-install
+          chmod +x android/gradlew
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Firmar y comprobar el APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          mkdir -p "$RUNNER_TEMP/maca-release"
+          out="$RUNNER_TEMP/maca-release/MACA-$TAG-arm64.apk"
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/qa-signing.p12"; then
+            echo "::error::El almacén de firma no es base64 válido."
+            exit 1
+          fi
+          "$build_tools/zipalign" -P 16 -f 4 product/app/android/app/build/outputs/apk/release/app-release.apk "$temp/aligned.apk"
+          if ! "$build_tools/apksigner" sign --ks "$temp/qa-signing.p12" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$out" "$temp/aligned.apk" >"$temp/sign.log" 2>&1; then
+            echo "::error::Falló la firma del APK. Revisa el almacén, alias y contraseñas."
+            exit 1
+          fi
+          "$build_tools/apksigner" verify "$out"
+          "$build_tools/zipalign" -c -P 16 4 "$out"
+          unzip -Z1 "$out" >"$temp/entries"
+          grep -q '^lib/arm64-v8a/.*\.so$' "$temp/entries"
+          if grep -E '^lib/[^/]+/.*\.so$' "$temp/entries" | grep -v '^lib/arm64-v8a/' > /dev/null; then
+            echo "::error::El APK contiene una ABI distinta de arm64-v8a."
+            exit 1
+          fi
+          node product/app/scripts/check-16kb-alignment.mjs "$out"
+          cd "$RUNNER_TEMP/maca-release"
+          sha256sum "MACA-$TAG-arm64.apk" >"MACA-$TAG-arm64.apk.sha256"
+      - name: Publicar Release privada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          cd maca-release
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
+            evidence="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/residencia/evidence"
+            {
+              echo "APK de vista previa arm64 firmado, con alineación de 16 KB verificada y suma SHA-256 adjunta."
+              echo
+              echo "- [E-015 · Cotizador y pruebas Android]($evidence/E-015-build-quoter.md)"
+              echo "- [E-016 · Catálogo completo]($evidence/E-016-load-real-catalog.md)"
+            } >"Notas-$TAG.md"
+            gh release create "$TAG" "MACA-$TAG-arm64.apk" "MACA-$TAG-arm64.apk.sha256" "Notas-$TAG.md" \
+              --repo "$GITHUB_REPOSITORY" --verify-tag --title "MACA $TAG · Vista previa" \
+              --notes-file "Notas-$TAG.md" --generate-notes --prerelease
+            echo "PASS APK. Release privada publicada con firma, ABI, 16 KB y SHA-256 verificados." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::La Release ya existe. No se sobrescribe."
+            exit 1
+          fi

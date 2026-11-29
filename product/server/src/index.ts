@@ -12,6 +12,9 @@ const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 export default {
   async fetch(request, rawEnv): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return new Response('ok', { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     // Every D1 statement of this request is counted, authentication included.
     const budget = new QueryBudget();
     const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
