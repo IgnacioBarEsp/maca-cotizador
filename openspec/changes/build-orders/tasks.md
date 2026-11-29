@@ -15,7 +15,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 
 ## 1. Corte 1 — Diccionario, Worker, conversión a pedido, mostrador y folio (#56, #58, #93 base)
 
-- [ ] 1.1 Crear el módulo compartido `product/shared/src/domain/order.ts` con:
+- [x] 1.1 Crear el módulo compartido `product/shared/src/domain/order.ts` con:
   - los 7 estados de `10-data-model.md` §5 (`pendiente_anticipo`, `confirmado`, `en_produccion`, `listo`, `en_camino`, `entregado`, `cancelado`), transiciones permitidas y correcciones hacia atrás con motivo;
   - etiquetas contextuales de `listo` («Listo para recoger» y «Listo, falta enviarlo»);
   - cálculo derivado de saldo (`totalCents - sum(payments)`) y orden de agenda por fecha/turno;
