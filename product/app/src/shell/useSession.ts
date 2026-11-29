@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
-import { pendingImages, uploadQueued, type ImageTransport } from '../catalog/images';
+import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
 import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
@@ -68,6 +68,7 @@ export function useSession() {
   const [failed, setFailed] = useState<FailedOp[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [pending, setPending] = useState(0);
+  const [rejectedPhotoKeys, setRejectedPhotoKeys] = useState<ReadonlySet<string>>(new Set());
   const [report, setReport] = useState<SyncReport | null>(null);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
@@ -77,9 +78,10 @@ export function useSession() {
   const lastActivity = useRef(Date.now());
 
   const refresh = useCallback(async (current: Session) => {
-    const records = await current.store.listRecords();
+    const [records, rejected] = await Promise.all([current.store.listRecords(), rejectedPhotos(current.store)]);
     if (sessionRef.current !== current) return;
     setCatalog(readCatalog(records));
+    setRejectedPhotoKeys(rejected);
     setQuoteData(readQuotes(records));
     setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
@@ -366,6 +368,7 @@ export function useSession() {
     catalog,
     quoteData,
     pending,
+    rejectedPhotoKeys,
     failed,
     conflicts,
     report,

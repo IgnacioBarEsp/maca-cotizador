@@ -7,7 +7,7 @@ import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/f
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -167,6 +167,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     ? quoteNumbers(draft.lines, factorsOf(draft.references), draft.finalPriceCents).check : null;
   const belowCost = draft.finalPriceCents !== null && draft.finalPriceCents < draft.costCents;
   const stale = draftStaleLines(draft, materials);
+  const pricesChanged = api.catalog !== null && draftPricesChanged(draft, api.catalog.factors);
   const beforePreview = async () => {
     setShowChecks(true);
     if (invalidQty || invalidPrice || invalidReason || invalidTitle || busyRef.current) return;
@@ -298,10 +299,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
         {problem !== '' && <Notice animated tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {canLeave && <Button variant="secondary" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
-        {stale.length > 0 && (
+        {(pricesChanged || stale.length > 0) && (
           <Card>
-            <Notice animated tone="warn">{stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
-            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials))} />
+            <Notice animated tone="warn">{pricesChanged ? 'Este borrador usa precios anteriores de «Mis precios».' : stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
+            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials, undefined, api.catalog?.factors))} />
           </Card>
         )}
         <Heading>¿Qué lleva este ramo?</Heading>

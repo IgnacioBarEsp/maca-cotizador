@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAnimatePress, noticeEntrance } from './motion';
+import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit } from './motion';
 import { motion } from './theme';
 
 describe('feedback de movimiento', () => {
@@ -21,21 +21,24 @@ describe('feedback de movimiento', () => {
     expect(canAnimatePress({ reduced: false, tab: false, ...options })).toBe(false);
   });
 
-  it('con movimiento reducido, el aviso solo cambia opacidad hasta 150 ms', () => {
-    expect(noticeEntrance(true)).toEqual({
-      animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
-      animationDuration: 150,
-    });
-    expect(motion.noticeExit).toBe(150);
+  it('con movimiento reducido, la entrada solo cambia opacidad durante 150 ms', () => {
+    expect(noticeEntrance(true)).toEqual({ target: 1, duration: 150 });
+    expect(noticeAppearance(0.4, true)).toEqual({ opacity: 0.4 });
   });
 
-  it('sin reducción, el aviso entra con opacidad y un ascenso de 8 px en 200 ms', () => {
-    expect(noticeEntrance(false)).toEqual({
-      animationName: {
-        from: { opacity: 0, transform: [{ translateY: 8 }] },
-        to: { opacity: 1, transform: [{ translateY: 0 }] },
-      },
-      animationDuration: 200,
+  it('al cambiar el texto a media entrada, el aviso sigue desde el avance actual', () => {
+    const entrance = noticeEntrance(false);
+    expect(entrance).toEqual({ target: 1, duration: 200 });
+    expect(noticeAppearance(0.5, false)).toEqual({ opacity: 0.5, transform: [{ translateY: 4 }] });
+    expect(noticeAppearance(entrance.target, false)).toEqual({ opacity: 1, transform: [{ translateY: 0 }] });
+  });
+
+  it('al desmontar a media entrada, la salida empieza en ese mismo cuadro y baja a cero', () => {
+    expect(noticeExit(0.37, false)).toEqual({
+      initialValues: noticeAppearance(0.37, false),
+      target: 0,
+      duration: 150,
     });
+    expect(noticeExit(0.37, true).initialValues).toEqual({ opacity: 0.37 });
   });
 });

@@ -5,6 +5,7 @@ import type { RecordStore } from '../../../shared/src/protocol/store';
 
 export const IMAGE_MAX_BYTES = 400 * 1024;
 const QUEUE_META = 'imageQueue';
+const REJECTED_META = 'rejectedPhotos';
 const imageMeta = (key: string) => `img:${key}`;
 
 export interface StoredImage {
@@ -37,9 +38,9 @@ function decode(value: string | null): StoredImage | null {
   return { type: value.slice(0, split), base64: value.slice(split + 1) };
 }
 
-async function queue(store: RecordStore): Promise<string[]> {
+async function storedKeys(store: RecordStore, field: string): Promise<string[]> {
   try {
-    const parsed: unknown = JSON.parse((await store.getMeta(QUEUE_META)) ?? '[]');
+    const parsed: unknown = JSON.parse((await store.getMeta(field)) ?? '[]');
     return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
   } catch {
     return [];
@@ -57,7 +58,7 @@ export function sniffType(base64: string): string | null {
 /** Keeps a new photo on this device and schedules its upload. Rejects a photo that is still over 400 KB. */
 export async function keepImage(store: RecordStore, key: string, image: StoredImage): Promise<void> {
   if (base64Bytes(image.base64) > IMAGE_MAX_BYTES) throw new Error('La foto sigue pesando más de 400 KB. Prueba con otra.');
-  const pending = await queue(store);
+  const pending = await storedKeys(store, QUEUE_META);
   await store.setMeta({ [imageMeta(key)]: `${image.type};${image.base64}`, [QUEUE_META]: JSON.stringify([...new Set([...pending, key])]) });
 }
 
@@ -66,8 +67,12 @@ export async function readImage(store: RecordStore, key: string): Promise<Stored
 }
 
 /** Photos taken here and not yet on the server; shown as pending in the saving state. */
+export async function rejectedPhotos(store: RecordStore): Promise<ReadonlySet<string>> {
+  return new Set(await storedKeys(store, REJECTED_META));
+}
+
 export async function pendingImages(store: RecordStore): Promise<number> {
-  return (await queue(store)).length;
+  return (await storedKeys(store, QUEUE_META)).length;
 }
 
 function bytesOf(base64: string): Uint8Array {
@@ -82,9 +87,9 @@ function bytesOf(base64: string): Uint8Array {
  * so it does not retry forever; it stays on this device. A network failure keeps it queued for the next sync.
  */
 export async function uploadQueued(store: RecordStore, transport: ImageTransport): Promise<{ uploaded: number; rejected: number }> {
-  const pending = await queue(store);
+  const pending = await storedKeys(store, QUEUE_META);
   let uploaded = 0;
-  let rejected = 0;
+  const rejected = new Set<string>();
   const done = new Set<string>();
   for (const key of pending) {
     const image = await readImage(store, key);
@@ -96,18 +101,23 @@ export async function uploadQueued(store: RecordStore, transport: ImageTransport
     try {
       bytes = bytesOf(image.base64);
     } catch {
-      rejected++;
+      rejected.add(key);
       done.add(key);
       continue;
     }
     const outcome = await transport.putImage(key, image.type, bytes).catch(() => 'retry' as const);
     if (outcome === 'ok') uploaded++;
-    if (outcome === 'rejected') rejected++;
+    if (outcome === 'rejected') rejected.add(key);
     if (outcome !== 'retry') done.add(key);
   }
   // The queue is read again: a photo taken while these uploads ran must stay queued (review M1).
-  if (done.size > 0) await store.setMeta({ [QUEUE_META]: JSON.stringify((await queue(store)).filter((key) => !done.has(key))) });
-  return { uploaded, rejected };
+  if (done.size > 0) {
+    await store.setMeta({
+      ...(rejected.size > 0 ? { [REJECTED_META]: JSON.stringify([...new Set([...await rejectedPhotos(store), ...rejected])]) } : {}),
+      [QUEUE_META]: JSON.stringify((await storedKeys(store, QUEUE_META)).filter((key) => !done.has(key))),
+    });
+  }
+  return { uploaded, rejected: rejected.size };
 }
 
 /** The photo of a key: from this device, or downloaded once from the server and kept. */
