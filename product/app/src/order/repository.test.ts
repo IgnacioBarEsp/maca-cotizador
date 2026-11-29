@@ -97,8 +97,11 @@ describe('durable order conversion', () => {
     expect(await restored.store.getRecord('payment', 'pago-ficticio')).toMatchObject({ deleted: true });
     expect(await restored.store.listFailed()).toMatchObject([{ reason: 'gone', op: { fields: { amountCents: 100, orderId: 'pedido-ficticio' } } }]);
     expect(quoteOrder('quote-propia', readOrders(await restored.store.listRecords()).orders, await restored.store.listConflicts())).toMatchObject({
-      order: { id: 'pedido-ganador', folio: 'D8-0001' }, blocked: true,
+      order: { id: 'pedido-ganador', folio: 'D8-0001' }, blocked: true, recovered: true,
     });
+    const conflict = await restored.store.listConflicts();
+    expect(quoteOrder('quote-propia', [], conflict)).toEqual({ order: null, blocked: true, recovered: false });
+    expect(quoteOrder('quote-ficticia', [], conflict)).toEqual({ order: null, blocked: false, recovered: false });
   });
 
   it('uses a practice folio and never calls the transport for it', async () => {

@@ -184,7 +184,8 @@ function Shell({ api }: { api: SessionApi }) {
     setOpenOrderId(order.id);
     setTab('pedidos');
   };
-  const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.entityId === openOrderId && current.id !== openOrderId);
+  const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.kind === 'create'
+    && op.entityId !== current.id && (op.entityId === openOrderId || current.id === openOrderId));
   const openOrder = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? openOrderId));
   const innerOpen = quote !== null || pickingBouquet || counterPicker || conversion !== null || openOrderId !== null;
   return (

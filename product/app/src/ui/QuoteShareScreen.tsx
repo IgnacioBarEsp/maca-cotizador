@@ -65,6 +65,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const waiting = current.status === 'enviada';
   const conversion = current.status === 'aceptada'
     ? quoteOrder(current.id, api.orderData?.orders ?? [], api.conflicts, api.failed) : null;
+  const linkedOrder = conversion?.order;
   const confirming = confirmQuoteStatus(closing, current.status);
   const now = useQuoteClock(waiting);
   const expired = isExpired(current, now);
@@ -224,8 +225,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
             {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
           </View>
         )}
-        {conversion && (conversion.order ? (
-          <Button label={`Ver pedido ${conversion.order.folio}`} onPress={() => onOrder(conversion.order!.id)} />
+        {conversion?.recovered && <Notice tone="info">Esta cotización ya tiene un pedido. Usa el folio que quedó en la cuenta.</Notice>}
+        {conversion && (linkedOrder ? (
+          <Button label={`Ver pedido ${linkedOrder.folio}`} onPress={() => onOrder(linkedOrder.id)} />
         ) : conversion.blocked ? (
           <Notice tone="warn">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
         ) : <Button label="Convertir en pedido" onPress={() => onConvert(current.id)} disabled={busy} />)}

@@ -69,7 +69,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - foto apagada por defecto, solo con consentimiento vigente; la vista previa muestra exactamente la salida de todos los formatos (`CA-NOT-04`) y permite reenvío después de cambio de estado (`CA-NOT-05`).
   - **Evidencia:** centinelas en texto, árbol de la tarjeta, vista previa y contenido/PNG real en Edge y S21; ningún costo, margen, receta, motivo, dato excluido o imagen sin consentimiento aparece.
 
-- [ ] 2.5 Actualizar el puente de `QuoteShareScreen` y la prueba de Cotizaciones:
+- [x] 2.5 Actualizar el puente de `QuoteShareScreen` y la prueba de Cotizaciones:
   - conservar la confirmación explícita de «Ya aceptó»/«No le interesó» y dejar la cotización intacta al cancelar;
   - al crear otra versión refrescar los snapshots de líneas/referencias con el catálogo actual, conservando el precio final negociado y su motivo;
   - tras conversión/conflicto mostrar «Convertir en pedido» o «Ver pedido» con folio canónico.
