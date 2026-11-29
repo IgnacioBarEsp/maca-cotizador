@@ -76,7 +76,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/proposal.md",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/proposal.md",
       "justification": "Issue #125 verificado con GitHub CLI y compuerta de propuesta 13/13.",
       "profileCondition": null
     },
@@ -84,7 +84,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/proposal.md",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/proposal.md",
       "justification": "El cambio cubre documentación y despliegue.",
       "profileCondition": null
     },
@@ -92,7 +92,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/residency-state-review.json",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/residency-state-review.json",
       "justification": "Se revisaron las seis guías.",
       "profileCondition": null
     },
@@ -100,7 +100,7 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md",
       "justification": "Revisión independiente (OpenCode) con 0 Blockers, 3 Majors, 1 Minor y 1 Question, todos corregidos en d9ec70d y comprobados con el release real v0.2.1 (tarea 8).",
       "profileCondition": null
     },
@@ -116,7 +116,7 @@
       "id": "environment-smoke",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md",
       "justification": "Ejecución real del workflow en el entorno qa: publicó el Worker y la web y verificó /health y la página (PASS); después QA respondió 200, 200 y 401 sin sesión.",
       "profileCondition": null
     },
@@ -124,7 +124,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md",
       "justification": "Desvíos registrados en las tareas: sdkmanager fuera del PATH del runner (corregido), disparador manual agregado para ensayos, y el ensayo hecho desde la rama con un disparador temporal que se retiró antes del merge.",
       "profileCondition": null
     },
@@ -132,7 +132,7 @@
       "id": "rollback-or-failover-rehearsal",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md",
       "justification": "Ensayo real: una prueba de salud inexistente hizo fallar el despliegue y Wrangler restauró sola la versión anterior al 100 % en 20 s («Restauración automática de QA»); identificadores en la carpeta privada.",
       "profileCondition": null
     }
@@ -145,7 +145,7 @@
   },
   "adversarialReview": {
     "status": "passed",
-    "ref": "openspec/changes/add-release-pipeline/tasks.md",
+    "ref": "openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md",
     "blockers": 0,
     "majors": 0
   },
