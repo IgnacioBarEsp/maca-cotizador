@@ -103,13 +103,45 @@
       "ref": null,
       "justification": "Revisión independiente pendiente antes del cierre.",
       "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/125",
+      "justification": "USD 0: GitHub Actions dentro de los 2,000 minutos gratuitos del repositorio privado (la Release toma unos 25 minutos) y la cuenta gratuita de Cloudflare sin tarjeta, confirmado por Ignacio el 28 nov 2026. Sin dependencias nuevas de producto; las acciones usadas son oficiales y fijadas por SHA.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "justification": "Ejecución real del workflow en el entorno qa: publicó el Worker y la web y verificó /health y la página (PASS); después QA respondió 200, 200 y 401 sin sesión.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "justification": "Desvíos registrados en las tareas: sdkmanager fuera del PATH del runner (corregido), disparador manual agregado para ensayos, y el ensayo hecho desde la rama con un disparador temporal que se retiró antes del merge.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-release-pipeline/tasks.md",
+      "justification": "Ensayo real: una prueba de salud inexistente hizo fallar el despliegue y Wrangler restauró sola la versión anterior al 100 % en 20 s («Restauración automática de QA»); identificadores en la carpeta privada.",
+      "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Restaurar la versión activa anterior del Worker y sus assets. Revisar por separado cualquier migración D1 aplicada.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "El primer ensayo real requiere habilitar el entorno qa y lo ejecutará el responsable."
+    "status": "verified",
+    "evidence": "Rollback automático ensayado en QA con una prueba de salud fallida: la versión anterior volvió al 100 % en 20 s. Revertir el PR quita los workflows; las Releases de prueba se pueden borrar.",
+    "justification": "Ensayo real en el entorno ficticio."
   },
   "adversarialReview": {
     "status": "pending",

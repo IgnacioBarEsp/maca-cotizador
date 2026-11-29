@@ -15,9 +15,10 @@ concurrency:
 
 jobs:
   configuration:
-    name: Comprobar configuración de QA
+    name: Comprobar configuración (SKIP si faltan secretos)
     runs-on: ubuntu-24.04
     environment: qa
+    if: github.ref == 'refs/heads/main'
     outputs:
       ready: ${{ steps.secrets.outputs.ready }}
     steps:
@@ -39,8 +40,8 @@ jobs:
           done
           if (( ${#missing[@]} )); then
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::SKIP QA: faltan secretos del entorno qa: ${missing[*]}"
-            echo "SKIP QA. Secretos faltantes: ${missing[*]}." >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::SKIP QA: falta configuración: ${missing[*]}"
+            echo "SKIP QA. Configuración faltante: ${missing[*]}. No se desplegó ni se publicó nada." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -48,7 +49,7 @@ jobs:
   deploy:
     name: Publicar Worker y web de QA
     needs: configuration
-    if: needs.configuration.outputs.ready == 'true'
+    if: github.ref == 'refs/heads/main' && needs.configuration.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     environment: qa
@@ -131,6 +132,32 @@ jobs:
           process.stdout.write(active[0].version_id);
           NODE
           ) || { echo "::error::QA debe tener una única versión activa para permitir rollback."; exit 1; }
+          if ! wrangler d1 migrations list DB --remote >"$temporary/migrations" 2>&1; then
+            echo "::error::No se pudieron listar las migraciones remotas pendientes. No se aplicó ninguna migración."
+            exit 1
+          fi
+          if grep -q 'Migrations to be applied:' "$temporary/migrations"; then
+            pending=$(sed -n '/Migrations to be applied:/,$p' "$temporary/migrations" | grep -oE '[[:alnum:]_.-]+\.sql' || true)
+            if [[ -z "$pending" ]]; then
+              echo "::error::Wrangler indicó migraciones pendientes, pero no se pudieron identificar. No se aplicó ninguna migración."
+              exit 1
+            fi
+            while IFS= read -r migration; do
+              migration_file="migrations/$migration"
+              if [[ ! -f "$migration_file" ]]; then
+                echo "::error::No se encontró la migración pendiente $migration. No se aplicó ninguna migración."
+                exit 1
+              fi
+              if tr '\n\r\t' '   ' < "$migration_file" | grep -Eiq '(^|[^[:alnum:]_])(DROP[[:space:]]+(TABLE|COLUMN)|RENAME|ALTER[[:space:]]+TABLE[^;]*DROP)([^[:alnum:]_]|$)'; then
+                IFS= read -r first_line < "$migration_file" || true
+                if [[ ! "$first_line" =~ ^--[[:space:]]destructiva-aprobada:[[:space:]].+$ ]]; then
+                  echo "::error::La migración destructiva pendiente $migration requiere en su primera línea '-- destructiva-aprobada: <motivo>'. No se aplicó ninguna migración."
+                  exit 1
+                fi
+                echo "::warning::Migración destructiva aprobada explícitamente: $migration"
+              fi
+            done <<< "$pending"
+          fi
           if ! wrangler d1 migrations apply DB --remote >"$temporary/migrate" 2>&1; then
             echo "::error::Fallaron las migraciones D1 de QA. El Worker no se publicó."
             exit 1
