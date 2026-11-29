@@ -6,6 +6,7 @@ import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protoc
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
+import { readPayments } from './payments';
 
 export interface OrderRecord {
   id: string;
@@ -64,6 +65,7 @@ export function readOrders(records: LocalRecord[]) {
   });
   return {
     orders,
+    payments: readPayments(records),
     shifts: JSON.parse(String(settings?.shifts ?? SEED_SETTINGS.shifts)) as Shift[],
     zones: JSON.parse(String(settings?.zones ?? SEED_SETTINGS.zones ?? '[]')) as Zone[],
   };

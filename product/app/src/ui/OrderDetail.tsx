@@ -3,18 +3,20 @@ import { StyleSheet, View } from 'react-native';
 import { correctionStates, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { formatMoney } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
+import { paymentSummary } from '../order/payments';
 import { moveOrder, NEXT_ACTION } from '../order/state';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
 import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Field, Heading, Notice, RecipeRow, Screen, Title, styles as kit, useBack } from './kit';
 import { OrderStatus, PendingOrder } from './OrdersScreen';
 import { OrderOutcome } from './OrderOutcome';
+import { BalancePanel, OrderPayments } from './OrderPayments';
 import { color, space } from './theme';
 
 export function OrderDetail({ api, order, onBack, recovered }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean;
 }) {
-  const [mode, setMode] = useState<'correction' | 'advance' | 'delivery' | 'cancel' | null>(null);
+  const [mode, setMode] = useState<'correction' | 'advance' | 'delivery' | 'cancel' | 'payments' | null>(null);
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,6 +25,8 @@ export function OrderDetail({ api, order, onBack, recovered }: {
   const earlier = correctionStates(state, order.modality);
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
+  const payments = (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id);
+  const hasAdvance = paymentSummary(order.totalCents, payments).paid > 0;
   const closePanel = () => { setMode(null); setReason(''); setTarget(null); api.setMessage(''); };
   const back = () => { if (!busy) mode ? closePanel() : onBack(); };
   useBack(back, api.phase === 'lista');
@@ -44,7 +48,8 @@ export function OrderDetail({ api, order, onBack, recovered }: {
   const goNext = () => {
     if (!next) return;
     if (next === 'entregado') setMode('delivery');
-    else if (state === 'pendiente_anticipo') setMode('advance');
+    else if (state === 'pendiente_anticipo' && !hasAdvance) setMode('advance');
+    else if (state === 'pendiente_anticipo') void move(next, { hasAdvance });
     else void move(next);
   };
 
@@ -67,17 +72,21 @@ export function OrderDetail({ api, order, onBack, recovered }: {
           {typeof order.fields.recipientName === 'string' && <Body muted>Recibe {order.fields.recipientName}</Body>}
           {typeof order.fields.cardMessage === 'string' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
           <AmountPanel label="Total" amount={formatMoney(order.totalCents)} />
+          {!mode && <BalancePanel total={order.totalCents} payments={payments} />}
         </Card>
         {!mode && next && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy} />}
         {!mode && earlier.length > 0 && <Button variant="quiet" label="Volver a un estado anterior" onPress={() => setMode('correction')} />}
         {!mode && state !== 'entregado' && state !== 'cancelado' && <Button variant="quiet" label="Cancelar pedido" onPress={() => setMode('cancel')} />}
+        {!mode && <Button variant="quiet" label="Anotar pago" onPress={() => setMode('payments')} />}
         {(mode === 'delivery' || mode === 'cancel') && <OrderOutcome api={api} order={order} mode={mode} busy={busy} run={(action) => void run(action)} onBack={closePanel} />}
         {mode === 'advance' && <Card>
           <Heading>Confirmar sin anticipo</Heading>
+          <Button compact variant="quiet" label="Anotar anticipo" onPress={() => setMode('payments')} />
           <Field label="¿Por qué confirmas sin anticipo?" value={reason} onChangeText={setReason} />
           <Button label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
           <Button variant="quiet" label="Volver" onPress={closePanel} disabled={busy} />
         </Card>}
+        {mode === 'payments' && <OrderPayments api={api} order={order} payments={payments} onBack={closePanel} onSaved={closePanel} />}
         {mode === 'correction' && <Card>
           <Heading>Volver a un estado anterior</Heading>
           {earlier.map((item) => <Button key={item} compact variant={target === item ? 'secondary' : 'quiet'} label={orderLabel(item, order.modality)} onPress={() => setTarget(item)} />)}

@@ -166,9 +166,10 @@ export class SyncEngine {
   }
 
   /** Payments are append-only; a correction is a new entry with `reverses` set to the original id. */
-  appendPayment(id: string, fields: Fields): Promise<Operation> {
+  appendPayment(id: string, fields: Fields, check?: () => Promise<void>): Promise<Operation> {
     return this.serialize(async () => {
       if (await this.store.getRecord('payment', id)) throw new Error(`El pago ${id} ya existe.`);
+      await check?.();
       const op = this.op('payment', id, 'append', fields);
       await this.store.saveLocalMutation(this.localRecord('payment', id, fields), op);
       return op;

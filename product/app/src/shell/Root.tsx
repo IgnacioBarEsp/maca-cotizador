@@ -193,7 +193,7 @@ function Shell({ api }: { api: SessionApi }) {
         {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }} onOpenQuote={openQuote} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
         {tab === 'pedidos' && <OrdersScreen api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} />}
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
-        {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} />}
+        {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
       </View>
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)} onBack={() => setOpenOrderId(null)} />

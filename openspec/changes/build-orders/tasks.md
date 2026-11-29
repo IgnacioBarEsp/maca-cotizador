@@ -58,7 +58,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - «Marcar entregado» con `deliveredAt` efectivo, `deliveryCapturedAt`/`deliveryCapturedBy` de captura autenticada, `receiverName` y `receiverRelation` en envío (o `receiverName` si `pickupByOther`), sin fotos ni firmas;
   - «Cancelar pedido» con `cancelledAt`, `cancelOutcome` (`credito`, `reembolso`, `ninguno`) y nota.
   - **Evidencia:** pruebas de campos/autoría por modalidad, ausencia de fotos/firmas, captura offline tardía, reloj 6 h adelantado y medianoche de Ciudad de México (`CA-PED-05`, `CA-CAL-07`).
-- [ ] 2.3 Construir «Anotar pago», historial de pagos y anulaciones por reversa (`P5`), además de mostrar los pedidos del cliente dentro de su ficha en `ClientsScreen` (`#91`):
+- [x] 2.3 Construir «Anotar pago», historial de pagos y anulaciones por reversa (`P5`), además de mostrar los pedidos del cliente dentro de su ficha en `ClientsScreen` (`#91`):
   - atajos «Anticipo sugerido» y «Liquidar restante», 4 formas de pago, `effectiveDate`, autoría («Lo anotaste tú» / «Lo anotó tu socia») y «Anular pago» de un solo uso (`payment_reversal`);
   - «Liquidar restante» solo con saldo positivo; sobrepago se conserva y se muestra como «Pagado de más»; segunda reversa informa «Ya se anuló este pago»;
   - pago rechazado porque ganó la baja queda persistido para revisión humana, no afecta saldo y reaparece tras reiniciar; reconciliar requiere confirmar que no se anotó previamente.

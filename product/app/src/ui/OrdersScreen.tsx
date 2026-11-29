@@ -4,6 +4,7 @@ import { orderLabel } from '../../../shared/src/domain/order';
 import { formatMoney } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
+import { PaymentReview } from './OrderPayments';
 import { AmountPanel, Body, Button, Card, Empty, Eyebrow, Notice, Row, Screen, Tag, Title } from './kit';
 import { color, space } from './theme';
 
@@ -47,6 +48,7 @@ export function OrdersScreen({ api, header, onSale, onOpen }: {
       <Screen>
         <Title>Pedidos</Title>
         <Button label="Venta en tienda" onPress={onSale} />
+        <PaymentReview api={api} orders={orders} />
         {orders.length ? orders.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)
           : <Empty title="Aún no hay pedidos" art={null}><Body muted center>Abre una cotización aceptada o empieza con una venta en tienda.</Body></Empty>}
       </Screen>

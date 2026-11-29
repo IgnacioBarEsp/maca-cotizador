@@ -4,6 +4,7 @@ import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary'
 import { CLIENT_CHANNELS, isExpired, type ClientChannel, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
+import { paymentSummary } from '../order/payments';
 import { saveClient, searchClients, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
@@ -140,7 +141,9 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
 
 type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile' | 'edit'; id: string };
 
-export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; onBack: () => void; onOpenQuote: (quote: QuoteRecord) => void }) {
+export function ClientsScreen({ api, onBack, onOpenQuote, onOpenOrder }: {
+  api: SessionApi; onBack: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void;
+}) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ClientView>({ kind: 'list' });
   const clients = api.quoteData?.clients ?? [];
@@ -159,6 +162,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
   }
   if (view.kind === 'profile' || view.kind === 'edit') {
     const quotes = client ? (api.quoteData?.quotes ?? []).filter((quote) => quote.clientId === client.id) : [];
+    const orders = client ? (api.orderData?.orders ?? []).filter((order) => order.clientId === client.id) : [];
     return (
       <View style={styles.flex}>
         <BackBar label="Clientes" onPress={showList} />
@@ -173,6 +177,14 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
                 {client.notes && <Body>{client.notes}</Body>}
                 <Button label="Editar ficha" variant="secondary" onPress={() => setView({ kind: 'edit', id: client.id })} />
               </Card>
+              <Heading>Pedidos</Heading>
+              {orders.length === 0 && <Body muted>Todavía no hay pedidos para esta ficha.</Body>}
+              {orders.map((order) => {
+                const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
+                const label = balance < 0 ? 'Pagado de más' : 'Saldo';
+                return <ListItem key={order.id} title={order.description} icon="pedidos" detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(Math.abs(balance))}`}
+                  onPress={() => onOpenOrder(order.id)} />;
+              })}
               <Heading>Cotizaciones</Heading>
               {quotes.length === 0 ? <Body muted>Todavía no hay cotizaciones para esta ficha.</Body> : (
                 <View style={styles.list}>
