@@ -1,0 +1,102 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 128,
+  "change": "pay-product-debt",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "auth-security"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "OpenSpec local valida pay-product-debt --strict.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "E-018 y registro del cambio presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "Suite de app y comprobación cuadro a cuadro del reemplazo de aviso.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "Suite completa del Worker y contrato compartido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "KV simulado con fallo de borrado conserva el retiro y reintenta. El cliente conserva la copia local tras un rechazo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Migrations 0001 a 0004 y suite completa workerd. Compatibilidad con borradores previos comprobada con referencias guardadas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/pay-product-debt/proposal.md",
+      "justification": "Issue #128 y compuerta de propuesta 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/pay-product-debt/proposal.md",
+      "justification": "Alcance de documentación, interfaz, API y autenticación.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/pay-product-debt/residency-state-review.json",
+      "justification": "Seis guías revisadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión independiente pendiente.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el Worker para detener los barridos. Reponer desde una copia local con una nueva llave de foto.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Sin despliegue del cambio ni ensayo remoto de restauración."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

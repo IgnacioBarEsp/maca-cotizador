@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "flow": "pay-product-debt",
+  "date": "2026-11-28",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "resolves": [
+    {
+      "id": "debt-2d5ea0e0bcb9",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/quote/repository.test.ts"
+    },
+    {
+      "id": "debt-cf50bba05479",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/ui/motion.test.ts"
+    },
+    {
+      "id": "debt-bd132967e1a2",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/server/test/photo-retirement.test.ts"
+    },
+    {
+      "id": "debt-1aca42491fcd",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/catalog/images.test.ts"
+    }
+  ],
+  "exceptions": [],
+  "notes": "Las cuatro deudas del plan de producto se resuelven con pruebas. Los gates de D-041 se registran por separado en E-018."
+}

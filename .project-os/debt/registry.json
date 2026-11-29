@@ -266,11 +266,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-11-27",
-      "updatedAt": "2026-11-27",
-      "resolution": null
+      "updatedAt": "2026-11-29",
+      "resolution": {
+        "flow": "pay-product-debt",
+        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/server/test/photo-retirement.test.ts"
+      }
     },
     {
       "id": "debt-1aca42491fcd",
@@ -298,11 +301,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-11-27",
-      "updatedAt": "2026-11-27",
-      "resolution": null
+      "updatedAt": "2026-11-29",
+      "resolution": {
+        "flow": "pay-product-debt",
+        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/catalog/images.test.ts"
+      }
     },
     {
       "id": "debt-2d5ea0e0bcb9",
@@ -330,11 +336,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-11-28",
-      "updatedAt": "2026-11-28",
-      "resolution": null
+      "updatedAt": "2026-11-29",
+      "resolution": {
+        "flow": "pay-product-debt",
+        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/quote/repository.test.ts"
+      }
     },
     {
       "id": "debt-cf50bba05479",
@@ -362,11 +371,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-11-28",
-      "updatedAt": "2026-11-28",
-      "resolution": null
+      "updatedAt": "2026-11-29",
+      "resolution": {
+        "flow": "pay-product-debt",
+        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/ui/motion.test.ts"
+      }
     },
     {
       "id": "debt-f75fe431ecf7",
