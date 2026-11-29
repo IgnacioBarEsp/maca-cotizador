@@ -11,6 +11,7 @@ Cerrar el ciclo diario de MACA D'tallitos desde que el cliente responde «Sí» 
 - **Pagos informativos e inmutables:** anticipo y abonos con fecha efectiva; bajas y pagos compiten en una transacción; el rechazo queda visible tras reiniciar. Reversa exacta, saldo automático y aviso «Pagado de más» (`D-014`, `D-035`).
 - **Comprobante seguro:** una proyección allowlist alimenta texto, vista previa/tarjeta y PNG; excluye por defecto teléfono, receptor, domicilio completo, referencias y tarjeta personal (`D-016`, `CA-NOT-04`).
 - **Mínimo piloto:** folio, estados de Ignacio, entrega/cancelación, pagos/saldo, comprobante, agenda Hoy/Mañana con búsqueda y avisos locales genéricos. Se prueba temprano en dos dispositivos.
+- **Navegación e historial:** la barra queda en `Cotizar · Pedidos · Catálogo · Más`; en `Cotizar`, «Tus cotizaciones» abre el historial con búsqueda y filtros. Sus tarjetas siguen el contrato visual y las cotizaciones aceptadas ya convertidas muestran «Ver pedido».
 - **Después del piloto, sujeto a aprobación de alcance:** plataforma, resumen de compra extendido, todas las reglas configurables y resumen diario/paridad web. Las promesas permanecen en el plan hasta que se apruebe su fecha/owner.
 
 ## Límite

@@ -49,8 +49,8 @@ The quoter (#112) lets the florists price a bouquet and share it, yet accepted o
 
 ### Modified Capabilities
 
-- `product-experience`: updates «Quoting first» so `BottomNav` activates all 5 working tabs (`Cotizar`, `Cotizaciones`, `Pedidos`, `Catálogo`, `Más`) and «Mis reglas de entrega y pagos» enters `Más`.
-- `product-quoting`: updates «Quote states and history» with «Convertir en pedido» and counter sale (`entry: 'mostrador'`), and updates «Minimal client file» to list the client's orders alongside quotes.
+- `product-experience`: updates «Quoting first» to use four working tabs (`Cotizar`, `Pedidos`, `Catálogo`, `Más`), with «Pedidos» replacing «Cotizaciones» and «Mis reglas de entrega y pagos» in `Más`.
+- `product-quoting`: moves the searchable, state-filterable quote history into `Cotizar` under «Tus cotizaciones», with a visual-contract redesign; retains «Convertir en pedido» for accepted quotes and «Ver pedido» after conversion, counter sale (`entry: 'mostrador'`), and the client's orders alongside quotes in «Minimal client file».
 
 ## Impact
 

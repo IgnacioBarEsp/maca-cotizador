@@ -2,7 +2,7 @@
 
 ### Requirement: Quote states and history
 
-A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain their existing explicit confirmation dialog; dismissing it SHALL leave the quote unchanged. A new version SHALL refresh recipe-line snapshots and references at current catalog prices, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The `Cotizaciones` tab SHALL list every quote with client, bouquet, total, state and date. An accepted quote SHALL offer «Convertir en pedido» as the primary next action (or «Ver pedido» with canonical folio after conversion/conflict). The tab SHALL filter/search, and each quote SHALL show its author and date.
+A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain their existing explicit confirmation dialog; dismissing it SHALL leave the quote unchanged. A new version SHALL refresh recipe-line snapshots and references at current catalog prices, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The quote history SHALL be opened from «Cotizar» through «Tus cotizaciones» and list every quote with client, bouquet, total, state and date. The history SHALL filter by state and search by client or bouquet, ignoring case and accents, and each quote SHALL show its author and date. History cards SHALL follow the visual contract: paper cards with the bouquet photo, bouquet name in editorial serif, protagonist price in the cream-gold `color.softGold` panel, and state. State filters SHALL use one segmented control or a menu, not seven pills. A converted accepted quote SHALL show «Ver pedido» with the canonical folio; an accepted quote not yet converted SHALL offer «Convertir en pedido» as its primary next action. «Cotizar» SHALL continue to list drafts and, under «Por responder», sent quotes without an answer.
 
 #### Scenario: Sending a draft
 - **WHEN** the florist shares a draft that has a client
@@ -39,8 +39,17 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 - **THEN** the quoting tab lists them under «Por responder» with their number.
 
 #### Scenario: Searching the history
-- **WHEN** the florist types part of a client's name without its accents in «Cotizaciones»
+- **WHEN** the florist types part of a client's name without its accents in «Tus cotizaciones»
 - **THEN** the list shows that client's quotes.
+
+#### Scenario: Filtering and viewing the history
+- **WHEN** the florist opens «Tus cotizaciones» and filters by a quote state
+- **THEN** the history shows matching quotes in visual-contract paper cards with the bouquet photo, serif name, cream-gold price and state
+- **AND** the filters appear as one segmented control or a menu, not seven pills.
+
+#### Scenario: Editing a sent quote on the server
+- **WHEN** an operation changes the lines or the prices of a sent quote
+- **THEN** the server rejects it as invalid and keeps the record unchanged.
 
 #### Scenario: A quote made on the other phone
 - **WHEN** the other account made a quote

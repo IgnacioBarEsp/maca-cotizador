@@ -47,7 +47,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 - [ ] 1.5 Construir la interfaz del Corte 1:
   - puente en `QuoteShareScreen` («Convertir en pedido» / «Ver pedido <folio>») y botón «Venta en tienda»;
   - asistente «Convertir en pedido» en 3 pasos (`P2`: entrega/turno/envío, receptor/tarjeta y anticipo/folio);
-  - 5.ª pestaña `Pedidos` en `Root.tsx` con lista inicial, variante `danger` en `Tag` y altura mínima ≥ 48 px en campos numéricos (cerrando los dos menores de `E-015`).
+  - barra de cuatro pestañas en `Root.tsx`: `Cotizar`, `Pedidos`, `Catálogo`, `Más`; `Pedidos` reemplaza `Cotizaciones`, con lista inicial, variante `danger` en `Tag` y altura mínima ≥ 48 px en campos numéricos (cerrando los dos menores de `E-015`).
   - **Evidencia:** capturas a 360 × 800 px del puente, los pasos y `Pedidos` comparadas con dirección B/prototipo; abrir `docs/residencia/ux/07-contrato-visual.md` antes de construir. Extender `designContract.test.ts` para asistente, agenda, pagos y comprobante; auditoría DOM ≥ 48 px y cero errores de consola en Edge, con contraste S21 en `E-017`.
 
 ## 2. Corte 2 — Seguimiento de estados, entrega, cancelación, pagos y comprobante (#57, #59, #93 cierre)
@@ -74,6 +74,13 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - al crear otra versión refrescar los snapshots de líneas/referencias con el catálogo actual, conservando el precio final negociado y su motivo;
   - tras conversión/conflicto mostrar «Convertir en pedido» o «Ver pedido» con folio canónico.
   - **Evidencia:** test de confirmación cancelada, copia de precio/motivo negociados, líneas actualizadas, conversión offline y conflicto a pedido ganador (`M8`, `CA-PED-01`, `CA-PED-03`).
+
+- [ ] 2.6 Llevar el historial a `Cotizar` mediante «Tus cotizaciones» y rediseñarlo según `docs/residencia/ux/07-contrato-visual.md`:
+  - mantener debajo de los tres caminos «Borradores» y «Por responder»; «Tus cotizaciones» abre el historial con búsqueda y filtros por estado;
+  - usar tarjetas de papel con foto del ramo, nombre en serif, precio protagonista en crema-dorado y estado; presentar los filtros en un control segmentado o menú, nunca en siete píldoras;
+  - en una cotización aceptada ya convertida, mostrar «Ver pedido» con su folio; conservar «Convertir en pedido» si aún no se ha convertido;
+  - ampliar `designContract.test.ts` para comprobar las tarjetas, filtros, CTA y navegación de cuatro pestañas.
+  - **Evidencia:** capturas del historial en Galaxy S21 comparadas con el contrato visual y guardadas en `E-017`; prueba de contrato ampliada en verde, incluyendo el caso de que siete píldoras o una tarjeta genérica fallen.
 
 ## 3. Corte 3 — Agenda, flores e insumos por comprar y pedidos de plataforma (#60, #94)
 
