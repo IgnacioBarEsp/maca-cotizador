@@ -39,11 +39,12 @@ describe('order payments', () => {
       removeOpIds: [], records: [{ id: 'lost', entity: 'payment', deleted: true, fields: {}, revision: 0, seq: 0, updatedBy: null, lastOpId: null }],
       failed: [failed], conflicts: [],
     });
-    expect(paymentReviews(await deps.store.listFailed())).toEqual([failed]);
+    const reviews = paymentReviews(await deps.store.listFailed());
+    expect(reviews).toEqual([{ opId: op.opId, fields: op.fields, trace: 'failed' }]);
     expect(readPayments(await deps.store.listRecords())).toEqual([]);
-    await expect(reconcilePayment(deps, failed, 'order', false)).rejects.toThrow('Confirma');
-    await reconcilePayment(deps, failed, 'order', true);
-    await reconcilePayment(deps, failed, 'order', true);
+    await expect(reconcilePayment(deps, reviews[0]!, 'order', false)).rejects.toThrow('Confirma');
+    await reconcilePayment(deps, reviews[0]!, 'order', true);
+    await reconcilePayment(deps, reviews[0]!, 'order', true);
     expect(readPayments(await deps.store.listRecords())).toMatchObject([{ id: op.opId, orderId: 'order', amountCents: 100 }]);
     expect(await deps.store.listFailed()).toEqual([]);
   });

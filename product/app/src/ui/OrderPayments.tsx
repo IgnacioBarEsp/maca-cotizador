@@ -86,15 +86,15 @@ export function PaymentReview({ api, orders }: { api: SessionApi; orders: OrderR
   const [chosen, setChosen] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const reviews = paymentReviews(api.failed);
+  const reviews = paymentReviews(api.failed, api.conflicts);
   if (reviews.length === 0) return null;
   return <Card>
     <Heading>Pagos por revisar</Heading>
     <Body muted>Los pagos de esta lista no se sumaron. Revisa si ya se anotaron antes de elegir un pedido.</Body>
-    {reviews.map((entry) => <View key={entry.op.opId}>
-      <Body>{formatMoney(Number(entry.op.fields.amountCents))} · {entry.op.fields.effectiveDate}</Body>
-      {reviewing !== entry.op.opId ? <Button compact variant="quiet" label="Revisar pago" onPress={() => { setReviewing(entry.op.opId); setChosen(null); setConfirmed(false); }} /> : <>
-        {Number(entry.op.fields.amountCents) > 0 ? <>
+    {reviews.map((entry) => <View key={entry.opId}>
+      <Body>{formatMoney(Number(entry.fields.amountCents))} · {entry.fields.effectiveDate}</Body>
+      {reviewing !== entry.opId ? <Button compact variant="quiet" label="Revisar pago" onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); }} /> : <>
+        {Number(entry.fields.amountCents) > 0 ? <>
           {orders.filter((order) => order.state !== 'cancelado').map((order) =>
             <Button key={order.id} compact variant={chosen === order.id ? 'secondary' : 'quiet'} label={order.folio + ' · ' + order.description}
               onPress={() => { setChosen(order.id); setConfirmed(false); }} />)}
@@ -106,7 +106,9 @@ export function PaymentReview({ api, orders }: { api: SessionApi; orders: OrderR
               .then((ok) => { if (ok) setReviewing(null); }).finally(() => setBusy(false));
           }} />
         </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
-        <Button compact variant="quiet" label="Ya lo revisé por separado" disabled={busy} onPress={() => void api.discardFailed(entry.op.opId)} />
+        <Button compact variant="quiet" label="Ya lo revisé por separado" disabled={busy} onPress={() => {
+          void (entry.trace === 'failed' ? api.discardFailed(entry.opId) : api.dismissConflict(entry.opId));
+        }} />
       </>}
     </View>)}
     {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}

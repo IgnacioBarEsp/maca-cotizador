@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
+import { paymentReviews } from '../order/payments';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { openScratchStore, storageLabel } from '../platform/store';
@@ -29,6 +30,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
+  const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
 
   const link = async () => {
     const ok = await api.link(email, password);
@@ -86,7 +88,8 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
             {api.failed.map((entry) => (
               <Row key={entry.op.opId}>
                 <Body>{failedChangeNotice(entry)}</Body>
-                <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />
+                {paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                  : <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />}
               </Row>
             ))}
           </Card>
@@ -101,7 +104,8 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
                 <Row key={entry.opId}>
                   <Body>{conflictNotice(entry)}</Body>
                   {quote && <Button compact variant="secondary" label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
-                  <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />
+                  {paymentsToReview.has(entry.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                    : <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />}
                 </Row>
               );
             })}

@@ -133,17 +133,31 @@ async function applyOperation(
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     if (attempt > 0 && !budget.canSpend(RESERVED_PER_ATTEMPT)) return null;
     if (await isApplied(env, op.opId)) {
-      return { opId: op.opId, status: 'duplicate', record: await readRecord(env, op.entity, op.entityId) };
+      const record = await readRecord(env, op.entity, op.entityId);
+      const payment = op.initialPayment ? await readRecord(env, 'payment', op.initialPayment.id) : null;
+      const related = payment?.lastOpId === op.opId ? [payment] : undefined;
+      return { opId: op.opId, status: 'duplicate', record, ...(related && { related }) };
     }
-    const current = await readRow(env, op.entity, op.entityId);
+    let current: RecordRow | null;
+    if (op.initialPayment) {
+      const { results } = await env.DB.prepare(
+        "SELECT * FROM records WHERE (entity = 'order' AND id = ?) OR (entity = 'payment' AND id = ?)",
+      ).bind(op.entityId, op.initialPayment.id).all<RecordRow>();
+      current = results.find(({ entity }) => entity === 'order') ?? null;
+      if (results.some(({ entity }) => entity === 'payment')) return invalid(op, 'payment_id_in_use', current);
+    } else {
+      current = await readRow(env, op.entity, op.entityId);
+    }
     const plan = await planOperation(env, device, op, current, nowIso);
     if (!('statements' in plan)) return plan;
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
       const results = await env.DB.batch<RecordRow>(plan.statements);
       if (plan.returnedRecord !== undefined) {
-        const row = results[plan.returnedRecord]?.results[0];
-        return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null };
+        const rows = results[plan.returnedRecord]?.results ?? [];
+        const row = rows.find(({ entity }) => entity === op.entity);
+        const related = rows.filter(({ entity }) => entity !== op.entity).map(toRemote);
+        return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null, ...(related.length && { related }) };
       }
     } catch {
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
@@ -206,6 +220,25 @@ async function planOperation(
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
       const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
+      if (op.initialPayment) {
+        const payment = op.initialPayment;
+        // One log statement and one record statement keep checkout within the same budget as conversion alone.
+        const checkoutLog = env.DB.prepare(
+          `INSERT INTO change_log (entity, entity_id, kind, actor, at)
+           VALUES ('order', ?3, 'create', ?1, ?2), ('payment', ?4, 'append', ?1, ?2)`,
+        ).bind(device.code, nowIso, op.entityId, payment.id);
+        const checkout = env.DB.prepare(
+          `WITH marker(seq) AS MATERIALIZED (SELECT last_insert_rowid())
+           INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
+           SELECT 'order', ?1, 1, ?2, ?3, seq - 1, seq - 1, NULL,
+             CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = 'quote' AND id = ?4 AND revision = ?5 AND deleted_at IS NULL) THEN ?6 END
+           FROM marker
+           UNION ALL SELECT 'payment', ?7, 1, ?2, ?3, seq, seq, NULL, ?8 FROM marker
+           RETURNING *`,
+        ).bind(op.entityId, op.opId, device.code, op.fields.quoteId, order.quoteRevision, JSON.stringify(order.fields), payment.id, JSON.stringify(payment.fields));
+        const prefix = [applied, ...order.quoteWrites, checkoutLog];
+        return { statements: [...prefix, checkout, ...order.extra], returnedRecord: prefix.length };
+      }
       const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
       return {
         statements: [...prefix, insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }), ...order.extra],
@@ -274,11 +307,8 @@ async function planOperation(
     case 'append': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
       const { orderId, reverses } = op.fields;
-      const dates = auditDateProblem(op.fields, Date.parse(nowIso), 'createdAt');
-      const problem = validateRecord('payment', op.fields) ?? dates;
+      const problem = paymentProblem(op.fields, device.uid, nowIso);
       if (problem) return invalid(op, problem, null);
-      if (op.fields.createdBy !== device.uid) return invalid(op, 'bad_fields:createdBy:autor', null);
-      if (String(op.fields.effectiveDate) > localDate(new Date(nowIso))) return invalid(op, 'bad_fields:effectiveDate:futuro', null);
       if (typeof orderId !== 'string') return invalid(op, 'bad_payment', null);
       const order = await readRow(env, 'order', orderId);
       if (!order) return invalid(op, 'unknown_order', null);
@@ -348,7 +378,14 @@ async function prepareOrder(
   const now = Date.parse(nowIso);
   const problem = auditDateProblem(op.fields, now, 'createdAt') ?? orderAuditProblem({}, op.fields, device.uid, now);
   if (problem) return invalid(op, problem, null);
-  if (state === 'confirmado' && !hasAdvanceOverride([], overridesOf(op.fields))) return invalid(op, 'advance_reason_required', null);
+  if (op.initialPayment) {
+    const fields = op.initialPayment.fields;
+    const initialProblem = paymentProblem(fields, device.uid, nowIso);
+    if (initialProblem) return invalid(op, initialProblem, null);
+    if (fields.orderId !== op.entityId || fields.reverses || state !== 'confirmado') return invalid(op, 'bad_initial_payment', null);
+  } else if (state === 'confirmado' && !hasAdvanceOverride([], overridesOf(op.fields))) {
+    return invalid(op, 'advance_reason_required', null);
+  }
   const quote = await readRow(env, 'quote', quoteId);
   const before = quote && !quote.deleted_at ? parseFields(quote) : null;
   if (quote?.deleted_at || before?.status === 'aceptada') {
@@ -441,6 +478,12 @@ function validate(op: Operation, device: DeviceContext): string | null {
     const quoteProblem = validatePatch(counter.fields, 'quote');
     if (quoteProblem) return quoteProblem;
   }
+  if (op.initialPayment !== undefined) {
+    const payment = op.initialPayment;
+    if (op.entity !== 'order' || op.kind !== 'create' || !payment || typeof payment.id !== 'string' || !ID_PATTERN.test(payment.id)) return 'bad_initial_payment';
+    const paymentFields = validatePatch(payment.fields, 'payment');
+    if (paymentFields) return paymentFields;
+  }
   if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
   if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
   return null;
@@ -474,6 +517,13 @@ const hasAdvanceOverride = (before: RuleOverride[], after: RuleOverride[]): bool
 function auditDateProblem(fields: Fields, now: number, ...names: string[]): string | null {
   const future = names.find((name) => Date.parse(String(fields[name])) > now + FUTURE_DATE_MARGIN_MS);
   return future ? `bad_fields:${future}:futuro` : null;
+}
+
+function paymentProblem(fields: Fields, uid: string, nowIso: string): string | null {
+  const problem = validateRecord('payment', fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
+  if (problem) return problem;
+  if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
+  return String(fields.effectiveDate) > localDate(new Date(nowIso)) ? 'bad_fields:effectiveDate:futuro' : null;
 }
 
 function orderAuditProblem(before: Fields, after: Fields, uid: string, now: number): string | null {

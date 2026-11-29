@@ -62,14 +62,15 @@ describe('presupuesto de consultas de D1 por petición', () => {
     const order2 = id('ord');
     const counter = quoteFields(a, 1000, { entry: 'mostrador', status: 'aceptada', acceptedAt: '2026-11-13T18:00:00Z' });
     const counterId = id('quo');
-    await run('pedido: venta en tienda', operation(a, 'order', order1, 'create', orderFields(a, counterId, counter, { folio }), {
+    await run('pedido: venta en tienda con anticipo', operation(a, 'order', order1, 'create', orderFields(a, counterId, counter, { folio, state: 'confirmado' }), {
       counterQuote: { fields: counter, baseRevision: 0 },
+      initialPayment: { id: id('pay'), fields: paymentFields(a, order1, 250) },
     }));
     const properId = id('quo');
     const accepted = await acceptedQuote(a, properId);
     await a.engine.sync();
     await run('pedido: crear con folio repetido', operation(a, 'order', order2, 'create', orderFields(a, properId, accepted, { folio })));
-    await run('pedido: editar', operation(a, 'order', order1, 'update', confirmOrderFields(a), { baseRevision: 1, prevOpId: null }));
+    await run('pedido: editar', operation(a, 'order', order2, 'update', confirmOrderFields(a), { baseRevision: 1, prevOpId: null }));
 
     const payment = id('pay');
     await run('pago: anexar', operation(a, 'payment', payment, 'append', paymentFields(a, order1, 30000)));

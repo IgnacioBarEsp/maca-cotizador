@@ -46,8 +46,10 @@ describe('orders on the Worker', () => {
     const quote = id();
     const oid = id();
     const accepted = quoteFields(user, 1000, { entry: 'mostrador', status: 'aceptada', acceptedAt: '2026-11-26T19:00:00Z' });
-    const fields = orderFields(user, quote, accepted, { folio: user.link.deviceCode + '-0001' });
-    const create = op(user, 'order', oid, 'create', fields, { counterQuote: { fields: accepted, baseRevision: 0 } });
+    const fields = orderFields(user, quote, accepted, { folio: user.link.deviceCode + '-0001', state: 'confirmado' });
+    const payment = id();
+    const initialPayment = { id: payment, fields: paymentFields(user, oid, 400) };
+    const create = op(user, 'order', oid, 'create', fields, { counterQuote: { fields: accepted, baseRevision: 0 }, initialPayment });
     const failing = intercept(async (_, statements) => env.DB.batch([
       ...statements.slice(0, -1),
       env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) VALUES (NULL)'),
@@ -55,13 +57,18 @@ describe('orders on the Worker', () => {
     await expect(send(user, create, failing)).resolves.toMatchObject({ results: [], retries: 4 });
     expect(await serverRecord('quote', quote)).toBeNull();
     expect(await serverRecord('order', oid)).toBeNull();
+    expect(await serverRecord('payment', payment)).toBeNull();
     expect(await count('SELECT COUNT(*) AS n FROM applied_ops WHERE op_id = ?', create.opId)).toBe(0);
-    expect(await count('SELECT COUNT(*) AS n FROM change_log WHERE entity_id IN (?, ?)', quote, oid)).toBe(0);
+    expect(await count('SELECT COUNT(*) AS n FROM change_log WHERE entity_id IN (?, ?, ?)', quote, oid, payment)).toBe(0);
     expect(await count('SELECT COUNT(*) AS n FROM order_quote WHERE quote_id = ?', quote)).toBe(0);
     expect(await count('SELECT COUNT(*) AS n FROM folios WHERE order_id = ?', oid)).toBe(0);
     const applied = (await send(user, create)).results[0];
     const again = (await send(user, create)).results[0];
-    expect(applied).toMatchObject({ status: 'applied', record: { fields: { folio: fields.folio, folioReview: false } } });
+    expect(applied).toMatchObject({
+      status: 'applied', record: { fields: { folio: fields.folio, folioReview: false } },
+      related: [{ id: payment, fields: { amountCents: 400 } }],
+    });
+    expect(applied?.related?.[0]?.seq).toBe(Number(applied?.record?.seq) + 1);
     expect(again).toEqual({ ...applied, status: 'duplicate' });
     expect(JSON.parse((await serverRecord('quote', quote))!.fields).status).toBe('aceptada');
   });

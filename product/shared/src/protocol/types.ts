@@ -34,6 +34,8 @@ export interface Operation {
   prevOpId?: string | null;
   /** Complete accepted snapshot for an atomic counter sale, and its draft revision (0 for a new quote). */
   counterQuote?: { fields: Fields; baseRevision: number; prevOpId?: string | null };
+  /** Optional payment captured together with the sale confirmation. */
+  initialPayment?: { id: string; fields: Fields };
   protocolVersion: number;
 }
 
@@ -57,6 +59,8 @@ export interface OpResult {
   /** Current server state of the record, when it exists. */
   record: RemoteRecord | null;
   reason?: string;
+  /** Additional records written within the same logical operation. */
+  related?: RemoteRecord[];
 }
 
 export interface PushRequest {

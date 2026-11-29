@@ -7,6 +7,7 @@ import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
 import { convertOrder, defaultDelivery, quoteOrder, readOrders } from './repository';
+import { paymentReviews } from './payments';
 
 const now = '2026-11-29T05:59:00.000Z';
 const lines: QuoteDraft['lines'] = [{ type: 'ajuste', label: 'Envoltura ficticia', amountCents: 500, applyFactor: false }];
@@ -58,18 +59,20 @@ describe('durable order conversion', () => {
       return { opId: op.opId, status: 'duplicate', record: applied };
     });
     const { first, deps, reopen } = await fixture(transport);
+    const input = { ...delivery, payment: { amountCents: 100, method: 'efectivo', effectiveDate: '2026-11-28' } } as const;
     const original = first.saveLocalMutation.bind(first);
     const interrupted = vi.spyOn(first, 'saveLocalMutation').mockRejectedValueOnce(new Error('Interrupción previa'));
-    await expect(convertOrder(deps, 'pedido-ficticio', source, delivery)).rejects.toThrow('Interrupción previa');
+    await expect(convertOrder(deps, 'pedido-ficticio', source, input)).rejects.toThrow('Interrupción previa');
     expect(await first.listRecords()).toEqual([]);
     expect(await first.getMeta(META.folioLocalHigh)).toBeNull();
     interrupted.mockImplementationOnce(async (...args) => { await original(...args); throw new Error('Interrupción posterior'); });
-    await expect(convertOrder(deps, 'pedido-ficticio', source, delivery)).rejects.toThrow('Interrupción posterior');
+    await expect(convertOrder(deps, 'pedido-ficticio', source, input)).rejects.toThrow('Interrupción posterior');
     first.close();
 
     const restored = await reopen();
     expect(await restored.store.getRecord('quote', source.id)).toMatchObject({ fields: { status: 'aceptada', entry: 'mostrador', clientId: null } });
     expect(await restored.store.listPending()).toHaveLength(1);
+    expect(readOrders(await restored.store.listRecords()).payments).toMatchObject([{ orderId: 'pedido-ficticio', amountCents: 100 }]);
     expect(await restored.store.getMeta(META.folioLocalHigh)).toBe('1');
     expect(await convertOrder(restored, 'pedido-ficticio', source, delivery)).toMatchObject({ folio: 'D3-0001', pending: true, deliveryDate: '2026-11-28' });
     expect((await restored.engine.sync()).state).toBe('offline');
@@ -89,7 +92,9 @@ describe('durable order conversion', () => {
         clientId: 'cliente-ficticio', finalPriceCents: 500, lines: JSON.stringify(lines) },
       kind: 'create', opId: 'quote-op', deviceId: 'dev-ficticio', protocolVersion: 1,
     }) }], {});
-    await convertOrder(deps, 'pedido-ficticio', { kind: 'quote', id: 'quote-propia' }, delivery);
+    await convertOrder(deps, 'pedido-ficticio', { kind: 'quote', id: 'quote-propia' }, {
+      ...delivery, payment: { amountCents: 200, method: 'efectivo', effectiveDate: '2026-11-28' },
+    });
     await deps.engine.appendPayment('pago-ficticio', { orderId: 'pedido-ficticio', amountCents: 100 });
     expect(await deps.engine.sync()).toMatchObject({ conflicts: 1, gone: 1, pending: 0 });
     first.close();
@@ -100,6 +105,10 @@ describe('durable order conversion', () => {
       order: { id: 'pedido-ganador', folio: 'D8-0001' }, blocked: true, recovered: true,
     });
     const conflict = await restored.store.listConflicts();
+    expect(readOrders(await restored.store.listRecords()).payments).toEqual([]);
+    expect(paymentReviews(await restored.store.listFailed(), conflict)).toMatchObject([
+      { trace: 'failed', fields: { amountCents: 100 } }, { trace: 'conflict', fields: { amountCents: 200 } },
+    ]);
     expect(quoteOrder('quote-propia', [], conflict)).toEqual({ order: null, blocked: true, recovered: false });
     expect(quoteOrder('quote-ficticia', [], conflict)).toEqual({ order: null, blocked: false, recovered: false });
   });

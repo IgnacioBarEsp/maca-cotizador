@@ -108,7 +108,7 @@ export class SyncEngine {
   }
 
   /** Assigns the display folio in the same local transaction that creates the order. */
-  createOrder(id: string, fields: Fields, counterQuote?: Fields): Promise<Operation> {
+  createOrder(id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment']): Promise<Operation> {
     return this.serialize(async () => {
       const existing = await this.store.getRecord('order', id);
       if (existing) throw new Error('Este pedido ya estaba guardado.');
@@ -127,11 +127,24 @@ export class SyncEngine {
       if (validateRecord('order', withFolio) || (counterQuote && validateRecord('quote', counterQuote))) {
         throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
       }
+      if (initialPayment && (validateRecord('payment', initialPayment.fields)
+        || initialPayment.fields.orderId !== id || initialPayment.fields.reverses || fields.state !== 'confirmado'
+        || await this.store.getRecord('payment', initialPayment.id))) {
+        throw new Error('Revisa el pago antes de guardar.');
+      }
       const op = this.op('order', id, 'create', withFolio, { baseRevision: 0, prevOpId: null });
-      if (counterQuote) op.counterQuote = { fields: counterQuote, baseRevision: 0 };
+      const companions: LocalRecord[] = [];
+      if (counterQuote) {
+        op.counterQuote = { fields: counterQuote, baseRevision: 0 };
+        companions.push(this.localRecord('quote', quoteId, counterQuote));
+      }
+      if (initialPayment) {
+        op.initialPayment = initialPayment;
+        companions.push(this.localRecord('payment', initialPayment.id, initialPayment.fields));
+      }
       await this.store.saveLocalMutation(this.localRecord('order', id, withFolio), op, {
         [META.folioLocalHigh]: String(next),
-      }, counterQuote ? [this.localRecord('quote', quoteId, counterQuote)] : []);
+      }, companions);
       return op;
     });
   }
@@ -295,7 +308,7 @@ export class SyncEngine {
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
-      if (result.status === 'invalid' || (entry.op.entity === 'payment' && result.status === 'gone')) {
+      if (result.status === 'invalid' || ((entry.op.entity === 'payment' || entry.op.initialPayment) && result.status === 'gone')) {
         failed.push({ localSeq: entry.localSeq, op: entry.op, reason: result.status === 'gone' ? 'gone' : result.reason ?? 'invalid', record: result.record });
         if (result.status === 'gone') {
           report.gone += 1;
@@ -312,6 +325,7 @@ export class SyncEngine {
         }
       }
       if (result.record) latest.set(recordKey(result.record.entity, result.record.id), fromRemote(result.record));
+      for (const related of result.related ?? []) latest.set(recordKey(related.entity, related.id), fromRemote(related));
       // A create the server never stored (the quote already has an order, the parent was deleted)
       // leaves a local tombstone instead of an orphan record that would never synchronize.
       const neverStored = (result.status === 'conflict' || result.status === 'gone') && result.record?.id !== entry.op.entityId;
@@ -324,6 +338,10 @@ export class SyncEngine {
       if (entry.op.counterQuote && ['invalid', 'conflict', 'gone'].includes(result.status)) {
         const quoteId = String(entry.op.fields.quoteId);
         latest.set(recordKey('quote', quoteId), tombstone('quote', quoteId));
+      }
+      if (entry.op.initialPayment && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        const paymentId = entry.op.initialPayment.id;
+        latest.set(recordKey('payment', paymentId), tombstone('payment', paymentId));
       }
     });
 
@@ -448,6 +466,9 @@ export class SyncEngine {
 }
 
 function mutationKeys(op: Operation): string[] {
-  const primary = recordKey(op.entity, op.entityId);
-  return op.counterQuote ? [primary, recordKey('quote', String(op.fields.quoteId))] : [primary];
+  return [
+    recordKey(op.entity, op.entityId),
+    ...(op.counterQuote ? [recordKey('quote', String(op.fields.quoteId))] : []),
+    ...(op.initialPayment ? [recordKey('payment', op.initialPayment.id)] : []),
+  ];
 }

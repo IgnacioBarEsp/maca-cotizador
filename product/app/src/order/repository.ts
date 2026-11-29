@@ -6,7 +6,7 @@ import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protoc
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
-import { readPayments } from './payments';
+import { paymentFields, readPayments, type PaymentInput } from './payments';
 
 export interface OrderRecord {
   id: string;
@@ -48,6 +48,7 @@ export interface DeliveryInput {
   cardMessage?: string;
   pickupByOther?: boolean;
   advanceReason?: string;
+  payment?: PaymentInput;
 }
 
 export type OrderSource =
@@ -123,10 +124,11 @@ export async function convertOrder(deps: CatalogDeps, id: string, source: OrderS
     address: shipping ? cleaned(input.address) : null, addressRefs: shipping ? cleaned(input.addressRefs) : null,
     recipientName: cleaned(input.recipientName), recipientPhone: cleaned(input.recipientPhone),
     cardMessage: cleaned(input.cardMessage), pickupByOther: !shipping && input.pickupByOther === true,
-    state: advanceReason ? 'confirmado' : 'pendiente_anticipo', stateHistory: '[]',
+    state: advanceReason || input.payment ? 'confirmado' : 'pendiente_anticipo', stateHistory: '[]',
     ruleOverrides: advanceReason ? JSON.stringify([{ rule: 'anticipo', reason: advanceReason, at, by: deps.author }]) : null,
   };
-  const op = await deps.engine.createOrder(id, fields, counter);
+  const initial = input.payment ? { id: deps.newId(), fields: paymentFields(input.payment, id, deps.author, at) } : undefined;
+  const op = await deps.engine.createOrder(id, fields, counter, initial);
   return readOrder({ entity: 'order', id, fields: op.fields, deleted: false, seq: 0, revision: 0, lastOpId: null, updatedBy: null })!;
 }
 

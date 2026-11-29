@@ -130,12 +130,14 @@ export class IndexedDbRecordStore implements RecordStore {
   private async sealOp(op: Operation): Promise<Operation> {
     const copy = clone(op);
     if (copy.counterQuote) copy.counterQuote.fields = await this.sealFields(copy.counterQuote.fields);
+    if (copy.initialPayment) copy.initialPayment.fields = await this.sealFields(copy.initialPayment.fields);
     return { ...copy, fields: await this.sealFields(copy.fields) };
   }
 
   private async openOp(op: Operation): Promise<Operation> {
     const counterQuote = op.counterQuote && { ...op.counterQuote, fields: await this.openFields(op.counterQuote.fields) };
-    return { ...op, fields: await this.openFields(op.fields), ...(counterQuote && { counterQuote }) };
+    const initialPayment = op.initialPayment && { ...op.initialPayment, fields: await this.openFields(op.initialPayment.fields) };
+    return { ...op, fields: await this.openFields(op.fields), ...(counterQuote && { counterQuote }), ...(initialPayment && { initialPayment }) };
   }
 
   private async sealRemote(record: RemoteRecord): Promise<RemoteRecord> {
