@@ -8,7 +8,7 @@ import {
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
-import { canAnimatePress, noticeAppearance, noticeDuration } from './motion';
+import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 
@@ -229,16 +229,17 @@ const noticeExitEasing = Easing.bezier(...motion.exit);
 function NoticeMotion({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const opacity = useSharedValue(0);
-  const duration = noticeDuration(reduced);
   useEffect(() => {
-    opacity.value = withTiming(1, { duration, easing: noticeEasing, reduceMotion: ReduceMotion.Never });
-  }, [opacity, duration]);
+    const { target, duration } = noticeEntrance(reduced);
+    opacity.value = withTiming(target, { duration, easing: noticeEasing, reduceMotion: ReduceMotion.Never });
+  }, [opacity, reduced]);
   const style = useAnimatedStyle(() => noticeAppearance(opacity.value, reduced), [reduced]);
   const fadeOut = () => {
     'worklet';
+    const exit = noticeExit(opacity.value, reduced);
     return {
-      initialValues: noticeAppearance(opacity.value, reduced),
-      animations: { opacity: withTiming(0, { duration: motion.noticeExit, easing: noticeExitEasing, reduceMotion: ReduceMotion.Never }) },
+      initialValues: exit.initialValues,
+      animations: { opacity: withTiming(exit.target, { duration: exit.duration, easing: noticeExitEasing, reduceMotion: ReduceMotion.Never }) },
     };
   };
   return (

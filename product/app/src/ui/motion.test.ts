@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAnimatePress, noticeAppearance, noticeDuration } from './motion';
+import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit } from './motion';
 import { motion } from './theme';
 
 describe('feedback de movimiento', () => {
@@ -21,16 +21,24 @@ describe('feedback de movimiento', () => {
     expect(canAnimatePress({ reduced: false, tab: false, ...options })).toBe(false);
   });
 
-  it('con movimiento reducido, el aviso solo cambia opacidad hasta 150 ms', () => {
-    expect(noticeDuration(true)).toBe(150);
+  it('con movimiento reducido, la entrada solo cambia opacidad durante 150 ms', () => {
+    expect(noticeEntrance(true)).toEqual({ target: 1, duration: 150 });
     expect(noticeAppearance(0.4, true)).toEqual({ opacity: 0.4 });
-    expect(motion.noticeExit).toBe(150);
   });
 
-  it('aplica el avance actual de la entrada aunque cambie el contenido del aviso', () => {
-    expect(noticeDuration(false)).toBe(200);
-    expect(noticeAppearance(0, false)).toEqual({ opacity: 0, transform: [{ translateY: 8 }] });
+  it('al cambiar el texto a media entrada, el aviso sigue desde el avance actual', () => {
+    const entrance = noticeEntrance(false);
+    expect(entrance).toEqual({ target: 1, duration: 200 });
     expect(noticeAppearance(0.5, false)).toEqual({ opacity: 0.5, transform: [{ translateY: 4 }] });
-    expect(noticeAppearance(1, false)).toEqual({ opacity: 1, transform: [{ translateY: 0 }] });
+    expect(noticeAppearance(entrance.target, false)).toEqual({ opacity: 1, transform: [{ translateY: 0 }] });
+  });
+
+  it('al desmontar a media entrada, la salida empieza en ese mismo cuadro y baja a cero', () => {
+    expect(noticeExit(0.37, false)).toEqual({
+      initialValues: noticeAppearance(0.37, false),
+      target: 0,
+      duration: 150,
+    });
+    expect(noticeExit(0.37, true).initialValues).toEqual({ opacity: 0.37 });
   });
 });

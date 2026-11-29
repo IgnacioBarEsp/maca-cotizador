@@ -6,7 +6,6 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-08-01",
   "send_metrics": false,
-  "triggers": { "crons": ["23 * * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

@@ -3,17 +3,13 @@ import { authenticate, currentEpoch, link, revoke } from './auth';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, errorResponse, json, readJson } from './http';
-import { getImage, putImage, sweepImages } from './images';
+import { getImage, putImage } from './images';
 import { pullBody, push } from './sync';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 
 export default {
-  scheduled(controller, env, ctx) {
-    ctx.waitUntil(sweepImages(env, controller.scheduledTime));
-  },
-
   async fetch(request, rawEnv): Promise<Response> {
     const url = new URL(request.url);
     // Every D1 statement of this request is counted, authentication included.

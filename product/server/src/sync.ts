@@ -150,8 +150,7 @@ async function applyOperation(
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
       await env.DB.batch(plan.statements);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('photo_key_retired')) return invalid(op, 'photo_key_retired', current);
+    } catch {
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
       continue;
