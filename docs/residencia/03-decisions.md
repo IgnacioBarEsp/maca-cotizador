@@ -116,6 +116,12 @@ Ignacio aprobó el [plan de experiencia](ux/05-plan-de-experiencia-maca.md) y el
 |---|---|---|---|
 | D-048 | **El catálogo real se carga a la cuenta y nunca se versiona.** <ul><li>El catálogo de MACA no contiene datos personales: sus flores, insumos, precios, recetas y fotos se pueden cargar a la cuenta de prueba y a la de producción, para que la app los traiga listos y editables.</li><li>Los datos reales viven solo en la carpeta privada y en la base y KV de la cuenta, y llegan a la app con «Cargar mi catálogo completo».</li><li>El repositorio solo guarda paquetes ficticios para las pruebas y evidencia con conteos.</li><li>Los clientes, destinatarios y pedidos reales siguen esperando la retención de D-019.</li></ul> | Vigente desde el 27 de noviembre de 2026; **precisa D-019 y D-031** para el catálogo | Ignacio pidió que la app y la landing traigan todo el catálogo de MACA. D-019 protege datos personales, no el catálogo, y D-031 prohíbe versionar datos reales. Así la sesión con MACA compara su hoja con la app sobre sus ramos reales. Ver [#43](https://github.com/IgnacioBarEsp/maca-cotizador/issues/43). |
 
+## Confirmación a distancia (28 de noviembre de 2026)
+
+| ID | Decisión | Estado | Razón y consecuencia |
+|---|---|---|---|
+| D-049 | **Confirmar a distancia todo lo posible con MACA.** Ignacio decidió enviar un Google Form de unos 15 minutos y un mensaje de WhatsApp, y hacer una videollamada de 40 minutos. | Vigente desde el 28 de noviembre de 2026. **Sustituye en parte a D-027.** | Se envía el formulario y se conserva el acuerdo de trabajar sin pedir acceso al Sheet. Solo se pregunta lo que únicamente MACA puede decidir. Los supuestos reversibles de Pedidos se confirman con el formulario y la videollamada. |
+
 ## Decisiones pendientes
 
 La numeración se conserva porque otros documentos la citan.
