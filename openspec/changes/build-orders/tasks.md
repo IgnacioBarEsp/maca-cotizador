@@ -22,7 +22,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - saldo derivado con pagos concurrentes y sobrepago; normalización post-piloto de insumos con `Rational` y `unitsPerPackage` congelado;
   - el módulo deja las seis reglas editables/evaluadores fuera del gate de piloto, hasta aprobación expresa del alcance posterior.
   - **Evidencia:** pruebas unitarias de estados, saldo positivo/cero/negativo, unidades compatibles/incompatibles y aritmética racional (PASS).
-- [ ] 1.2 Agregar `order` y `payment` al diccionario compartido (`product/shared/src/domain/dictionary.ts`):
+- [x] 1.2 Agregar `order` y `payment` al diccionario compartido (`product/shared/src/domain/dictionary.ts`):
   - reglas de campo y de registro completo (`totalCents === itemsCents + shippingCents`, requisitos de `envio` con excepción `anonymizedAt`, campos duros de `entregado` y `cancelado`, motivo obligatorio en retrocesos de `stateHistory`);
   - campos inmutables (`quoteId`, `folio`, `origin`, `createdBy`, `createdAt`) y campos solo de servidor (`folioReview`, `anonymizedAt`);
   - validación de `payment` (importe positivo seguro salvo reversa exacta negativa del pago positivo original en el mismo pedido, `method`, `effectiveDate`, `reverses`).

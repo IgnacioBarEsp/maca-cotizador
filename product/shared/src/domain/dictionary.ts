@@ -1,10 +1,9 @@
 // Product data dictionary (docs/residencia/10-data-model.md, D-044). The Worker validates the resulting record of
 // every operation with these rules and the app validates before writing to its outbox, so both sides share one code.
-// setting, material and model since build-product-base-and-catalog; client and quote since build-quoter. Order and
-// payment keep the spike validation until their change.
 
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
+import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, orderTransition, type DeliveryMode, type StateChange } from './order';
 
 export const SHORT_TEXT_MAX = 120;
 export const NOTE_MAX = 500;
@@ -17,16 +16,20 @@ export const RECIPE_UNITS = ['tallo', 'pieza', 'varita', 'manojo', 'pliego', 'cu
 export const MEASURES = ['unidad', 'paquete'] as const;
 
 /** Entities whose records this dictionary validates field by field. */
-export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote'];
+export const DICTIONARY_ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 
 /** Fields that never change after the record is created (10-data-model §3). */
 export const COMMON_IMMUTABLE = ['createdBy', 'createdAt'] as const;
-const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = { quote: ['entry'] };
+const ENTITY_IMMUTABLE: Partial<Record<EntityName, readonly string[]>> = {
+  quote: ['entry'],
+  order: ['quoteId', 'folio', 'origin'],
+};
 
 /** Fields only the server or the retention process writes; a device operation that sets them is refused. */
 export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   client: ['mergedInto', 'anonymizedAt'],
   quote: ['anonymizedAt'],
+  order: ['folioReview', 'anonymizedAt'],
 };
 
 type Check = (value: FieldValue, fields: Fields) => string | null;
@@ -66,6 +69,16 @@ const localTime: Check = (value) => (typeof value === 'string' && LOCAL_TIME.tes
 
 const localDate: Check = (value) => (typeof value === 'string' && LOCAL_DATE.test(value) ? null : 'fecha');
 
+const calendarDate: Check = (value) => {
+  if (typeof value !== 'string' || !LOCAL_DATE.test(value)) return 'fecha';
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? null : 'fecha';
+};
+
+const auditInstant: Check = (value, fields) =>
+  instant(value, fields) === null && typeof value === 'string' && calendarDate(value.slice(0, 10), fields) === null
+  && LOCAL_TIME.test(value.slice(11, 16)) && Number(value.slice(17, 19)) < 60 ? null : 'instante';
+
 const id: Check = (value) => (typeof value === 'string' && ID.test(value) ? null : 'id');
 
 /** E.164 syntax. Keep historic Mexican mobile numbers readable while new input uses the current prefix. */
@@ -95,6 +108,16 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const isShortText = (value: unknown, max = SHORT_TEXT_MAX): boolean => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const isId = (value: unknown): boolean => typeof value === 'string' && ID.test(value);
 const isSafeCents = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const imageKeys = jsonList((entry) => typeof entry === 'string' && /^[0-9a-f]{32}$/.test(entry), 0, 3);
+const isState = (value: unknown): value is StateChange['from'] => (ORDER_STATES as readonly unknown[]).includes(value);
+const isAuditEntry = (entry: unknown): entry is Record<string, unknown> =>
+  isObject(entry) && isShortText(entry.by) && typeof entry.at === 'string' && auditInstant(entry.at, {}) === null;
+const isStateChange = (entry: unknown): boolean =>
+  isAuditEntry(entry) && Object.keys(entry).every((key) => ['from', 'to', 'at', 'by', 'reason'].includes(key))
+  && isState(entry.from) && isState(entry.to) && (entry.reason == null || isShortText(entry.reason, NOTE_MAX));
+const isRuleOverride = (entry: unknown): boolean =>
+  isAuditEntry(entry) && Object.keys(entry).every((key) => ['rule', 'at', 'by', 'reason'].includes(key))
+  && isId(entry.rule) && isShortText(entry.reason, NOTE_MAX);
 
 const isFactor = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
@@ -224,7 +247,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     finalReason: opt(text(NOTE_MAX)),
     status: req(oneOf(QUOTE_STATUSES)),
     optionGroupId: opt(id),
-    imageKeys: opt(jsonList((entry) => typeof entry === 'string' && /^[0-9a-f]{32}$/.test(entry), 0, 3)),
+    imageKeys: opt(imageKeys),
     shareImage: req(bool),
     shareDescription: opt(text(NOTE_MAX)),
     shareDepositPercent: opt(integer(0, 100)),
@@ -234,6 +257,59 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     closedAt: opt(instant),
     validUntil: opt(localDate),
     anonymizedAt: opt(instant),
+  },
+  order: {
+    ...common,
+    createdAt: req(auditInstant),
+    quoteId: opt(id),
+    folio: req((value) => typeof value === 'string' && /^(?:L0-\d{4,9}|D\d{1,9}-\d{4,9}(?:-[B-Z])?)$/.test(value) ? null : 'folio'),
+    folioReview: opt(bool),
+    origin: req(oneOf(ORDER_ORIGINS)),
+    originRef: opt(text(SHORT_TEXT_MAX)),
+    clientId: opt(id),
+    modelId: opt(id),
+    variantId: opt(id),
+    description: req(text(SHORT_TEXT_MAX)),
+    lines: req(jsonList(isQuoteLine, 1)),
+    itemsCents: req(integer(0)),
+    shippingCents: req(integer(0)),
+    totalCents: req(integer(0)),
+    modality: req(oneOf(DELIVERY_MODES)),
+    deliveryDate: req(calendarDate),
+    shiftId: opt(id),
+    deliveryTime: opt(localTime),
+    zoneId: opt(id),
+    address: opt(text(NOTE_MAX)),
+    addressRefs: opt(text(NOTE_MAX)),
+    recipientName: opt(text(SHORT_TEXT_MAX)),
+    recipientPhone: opt(text(SHORT_TEXT_MAX)),
+    cardMessage: opt(text(NOTE_MAX)),
+    deliveryMedium: opt(oneOf(['taxi', 'repartidor', 'propio', 'otro'])),
+    state: req(oneOf(ORDER_STATES)),
+    stateHistory: req(jsonList(isStateChange)),
+    pickupByOther: opt(bool),
+    receiverName: opt(text(SHORT_TEXT_MAX)),
+    receiverRelation: opt(text(SHORT_TEXT_MAX)),
+    deliveredAt: opt(auditInstant),
+    deliveryCapturedAt: opt(auditInstant),
+    deliveryCapturedBy: opt(text(SHORT_TEXT_MAX)),
+    cancelledAt: opt(auditInstant),
+    cancelOutcome: opt(oneOf(CANCEL_OUTCOMES)),
+    cancelNote: opt(text(NOTE_MAX)),
+    ruleOverrides: opt(jsonList(isRuleOverride)),
+    imageKeys: opt(imageKeys),
+    notes: opt(text(NOTE_MAX)),
+    anonymizedAt: opt(auditInstant),
+  },
+  payment: {
+    ...common,
+    createdAt: req(auditInstant),
+    orderId: req(id),
+    amountCents: req(integer(-Number.MAX_SAFE_INTEGER)),
+    method: req(oneOf(PAYMENT_METHODS)),
+    effectiveDate: req(calendarDate),
+    reverses: opt(id),
+    note: opt(text(NOTE_MAX)),
   },
 };
 
@@ -257,6 +333,33 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     }
     return null;
   },
+  order: (fields) => {
+    const require = (key: string) => fields[key] ? null : `bad_fields:${key}:obligatorio`;
+    if (fields.origin === 'plataforma' ? fields.quoteId != null : !fields.quoteId) return 'bad_fields:quoteId:origen';
+    if (fields.totalCents !== Number(fields.itemsCents) + Number(fields.shippingCents)) return 'bad_fields:totalCents:calculo';
+    const modality = fields.modality as DeliveryMode;
+    const history = JSON.parse(String(fields.stateHistory)) as StateChange[];
+    if (history.some((change, index) => {
+      const transition = orderTransition(change.from, change.to, modality);
+      return !transition || (transition === 'correction' && !change.reason?.trim())
+        || (index > 0 && history[index - 1]?.to !== change.from);
+    }) || (history.length && history.at(-1)?.to !== fields.state)) return 'bad_fields:stateHistory:transicion';
+    if (fields.state === 'en_camino' && modality !== 'envio') return 'bad_fields:state:modalidad';
+    if (modality === 'envio' && !fields.anonymizedAt) {
+      const missing = require('address') ?? require('shiftId');
+      if (missing) return missing;
+    }
+    if (fields.state === 'entregado') {
+      const missing = require('deliveredAt') ?? require('deliveryCapturedAt') ?? require('deliveryCapturedBy');
+      if (missing) return missing;
+      if (!fields.anonymizedAt && modality === 'envio') return require('receiverName') ?? require('receiverRelation');
+      if (!fields.anonymizedAt && fields.pickupByOther) return require('receiverName');
+    }
+    if (fields.state === 'cancelado') return require('cancelledAt') ?? require('cancelOutcome');
+    return null;
+  },
+  payment: (fields) =>
+    (fields.reverses ? Number(fields.amountCents) < 0 : Number(fields.amountCents) > 0) ? null : 'bad_fields:amountCents:reversa',
 };
 
 /** Operation kinds a device may send for each dictionary entity (10-data-model §3). */
@@ -266,6 +369,8 @@ const ALLOWED_KINDS: Partial<Record<EntityName, readonly OperationKind[]>> = {
   model: ['create', 'update', 'delete'],
   client: ['create', 'update', 'delete', 'accept_merge'],
   quote: ['create', 'update', 'delete'],
+  order: ['create', 'update', 'delete'],
+  payment: ['append'],
 };
 
 export function isDictionaryEntity(entity: EntityName): boolean {
