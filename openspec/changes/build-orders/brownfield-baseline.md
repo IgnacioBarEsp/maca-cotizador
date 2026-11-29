@@ -22,15 +22,15 @@
 
 - **Shared (`product/shared`):**
   - `src/domain/order.ts` (nuevo: 7 estados, transiciones, balance derivado, flores e insumos por comprar, evaluación de 6 reglas);
-  - `src/domain/dictionary.ts` (agregar `order` y `payment`, inmutables `quoteId`/`folio`/`origin`, solo-servidor `folioReview`/`anonymizedAt`);
+- `src/domain/dictionary.ts` (agregar `order` y `payment`, inmutables `quoteId`/`folio`/`origin`, solo-servidor `folioReview`/`anonymizedAt`; importes positivos salvo reversa exacta negativa);
   - pruebas unitarias y negativas.
 - **Servidor (`product/server`):**
-  - `src/sync.ts` (correcciones de `prepareOrder`, 7 estados, transiciones con `stateHistory`, `createdBy`, `folioReview` booleano);
+- `src/sync.ts` (conversión idempotente en un batch, snapshot cotejado con cotización aceptada, guardia de pago/baja en batch, reserva `order_quote` tras baja, 7 estados, transiciones con `stateHistory`, `createdBy`, `folioReview` booleano);
   - actualización de fábricas en `test/` y simulador de convergencia de 12 semillas.
 - **App (`product/app`):**
-  - `src/order/` (`repository.ts`, `folio.ts`, `receipt.ts`, `notifications.ts`);
+- `src/order/` (`repository.ts`, `folio.ts`, `receipt.ts`, `notifications.ts`; outbox/rechazos de pago recuperables);
   - `src/platform/notifications.ts` y `notifications.native.ts` (`expo-notifications` `57.0.21`);
-  - pantallas y hojas: puente en `QuoteShareScreen`, asistente de 3 pasos + mostrador, `Pedidos` agenda, detalle/seguimiento, pagos/reversas, entrega/cancelación, `OrderReceiptScreen`, «Flores e insumos por comprar», «Pedido de plataforma», «Mis reglas de entrega y pagos», lista de pedidos en `ClientsScreen` (`#91`), actualización de `Root.tsx`, `MoreScreen.tsx`, `kit.tsx` (`Tag` danger y targets ≥ 48 px) y `vocabulary.test.ts`;
+- pantallas y hojas: puente en `QuoteShareScreen`, captura previa a confirmación + recuperación visible, mostrador, agenda Hoy/Mañana, detalle/seguimiento, pagos/reversas, entrega/cancelación, `OrderReceiptScreen` desde proyección pública y lista de pedidos en `ClientsScreen` (`#91`); plataforma, resumen ampliado y reglas completas quedan detrás de aprobación posterior;
   - `package.json` y `package-lock.json` (`expo-notifications` `57.0.21`).
 - **Documentación y externo:**
   - `10-data-model.md` (ajuste menor si se precisa preferencia local del resumen diario sin tocar esquema);
@@ -39,8 +39,9 @@
 
 ## 3. Comportamiento objetivo
 
-- Una cotización aceptada se convierte en pedido en 3 pasos (o venta en tienda en 1 acción), con folio único offline (`D3-0142`), 7 estados claros, pagos por anexión con saldo derivado, evidencia `D-028` al entregar y comprobante compartible sin costos.
-- La pestaña `Pedidos` centraliza agenda Hoy/Mañana/Semana, búsqueda por folio, «Flores e insumos por comprar», pedidos manuales de plataforma, reglas editables con aviso no bloqueante y recordatorios locales genéricos sin datos personales.
+- Se capturan los datos antes de confirmar; una intención idempotente guarda quote/order/folio/outbox localmente, y un solo batch del Worker aplica el resultado o revierte todo. El folio sigue el asignador local atómico existente.
+- La baja y el pago se resuelven con una guardia dentro del batch. Una captura rechazada permanece en revisión tras reiniciar, no se contabiliza y solo se reconcilia con confirmación humana.
+- El piloto contiene estados, entrega/cancelación, pagos/saldo, comprobante desde una proyección pública única, agenda Hoy/Mañana y avisos locales genéricos. El resto de funcionalidades extendidas espera la aprobación de alcance; no se considera cancelado.
 
 ## 4. Fuera de alcance
 
@@ -48,3 +49,9 @@
 - Fusión de clientes, borrado a petición y anonimización por retención (`#97`).
 - Reportes de temporada (`#66`) y enlace público de seguimiento (`#98`).
 - Despliegue en cuentas definitivas de MACA y carga de datos reales (`D-019`, `D-039`, bloque 8–18 dic).
+
+## 5. Correcciones del diseño contra el baseline
+
+La sección 1 describe la base del repositorio revisada en modo de solo lectura; no afirma que estas correcciones ya estén implementadas. Las decisiones y pruebas de implementación están en `design.md` y `tasks.md`. En particular, el Worker actual usa `D1.batch()` como transacción y el repositorio local ya asigna folio en la transacción de `createOrder`; el change debe reutilizar estas capacidades y cerrar los huecos de atomicidad, no inventar otro contador. `order_quote` actualmente se libera al borrar un pedido y el pago actualmente solo consulta el pedido antes del batch: ambos comportamientos son deuda a corregir y verificar.
+
+El piloto no se considera completo por compilar: requiere prueba de interrupción/reintento, ambas órdenes de carrera pago-baja, persistencia tras reinicio, APK preview/16 KB y prueba física con dos dispositivos si las notificaciones nativas entran al piloto. E-017 debe registrar mediciones de CPU/D1, rollback con pedidos ya sincronizados, proyección pública centinela y comparación del contrato visual S21.

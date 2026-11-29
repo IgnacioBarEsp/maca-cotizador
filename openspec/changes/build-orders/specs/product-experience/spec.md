@@ -18,3 +18,17 @@ The app SHALL open on the quoting tab. The tab SHALL ask «¿Qué vamos a cotiza
 #### Scenario: No empty tabs
 - **WHEN** the app shows its bottom navigation once orders exist
 - **THEN** it shows Cotizar, Cotizaciones, Pedidos, Catálogo and Más, each with an icon and its text, and no placeholder tab.
+
+### Requirement: Order screens follow the visual contract and the pilot boundary
+
+Order screens SHALL use the shared `RecipeRow`, `Stepper` and cream-gold price panel patterns where applicable, with paper cards, editorial serif for bouquet names/amounts and one primary action per screen as defined by `docs/residencia/ux/07-contrato-visual.md`. The design-contract test SHALL cover the order wizard, agenda, payments and receipt, and screenshots SHALL be compared with Direction B on a Galaxy S21. The first pilot SHALL include own-quote conversion, counter sale, folio, named order states, payments and balance, receipt, `Hoy`/`Mañana` agenda and generic local alerts. Platform capture, expanded supplies summary, full configurable rules, daily summary and web-alert parity SHALL NOT be represented as pilot-ready without explicit dated scope approval.
+
+#### Scenario: Order screens match the visual contract
+- **WHEN** the order wizard, agenda, payment view or receipt is implemented
+- **THEN** the shared visual-contract test covers it and the S21 evidence compares it with the applicable Direction B reference
+- **AND** no generic form replaces the shared cream-gold amount panel or recipe-row patterns.
+
+#### Scenario: Pilot scope gate
+- **WHEN** release readiness is assessed for the pilot
+- **THEN** counter sale, local generic alerts and the other minimum daily-loop capabilities are present
+- **AND** post-pilot features remain clearly marked as gated until approval, owner and due date are recorded.

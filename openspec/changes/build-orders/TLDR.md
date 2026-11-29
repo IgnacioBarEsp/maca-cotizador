@@ -6,16 +6,20 @@ Cerrar el ciclo diario de MACA D'tallitos desde que el cliente responde «Sí» 
 
 ## Enfoque
 
-- **De «Ya aceptó» a pedido en 3 pasos (o 1 en tienda):** aprovecha el ramo, las flores y el precio congelado de la cotización sin volver a capturar nada, asignando folio único aun sin internet (`D3-0142`).
+- **De «Ya aceptó» a pedido:** captura todos los datos antes de «Guardar venta»; una sola confirmación durable e idempotente crea pedido y folio. La venta en tienda incluye cotización aceptada y pedido en la misma intención, recuperable tras interrupción.
 - **7 estados con lenguaje de florería y entrega sin fotos ni firmas:** flujo guiado por un solo botón siguiente, retrocesos con motivo y evidencia de quién recibe (`D-028`).
-- **Pagos informativos e inmutables:** anticipo y abonos con fecha real (aunque reciba la persona de tienda), anulación solo por reversa y saldo automático (`D-014`, `D-035`).
-- **Comprobante seguro para el cliente:** tarjeta y texto WhatsApp con folio, pagos, saldo y estado, sin costos ni notas internas (`D-016`, `CA-NOT-04`).
-- **Agenda, «Flores e insumos por comprar» y canal externo:** vista Hoy/Mañana/Semana con búsqueda por folio, suma de flores confirmadas (incluyendo plataforma manual) y reglas configurables que advierten con motivo sin bloquear (`D-018`).
-- **Avisos locales y resumen diario:** recordatorios genéricos sin datos personales en móvil y alertas dentro de la app en web (`D-015`).
+- **Pagos informativos e inmutables:** anticipo y abonos con fecha efectiva; bajas y pagos compiten en una transacción; el rechazo queda visible tras reiniciar. Reversa exacta, saldo automático y aviso «Pagado de más» (`D-014`, `D-035`).
+- **Comprobante seguro:** una proyección allowlist alimenta texto, vista previa/tarjeta y PNG; excluye por defecto teléfono, receptor, domicilio completo, referencias y tarjeta personal (`D-016`, `CA-NOT-04`).
+- **Mínimo piloto:** folio, estados de Ignacio, entrega/cancelación, pagos/saldo, comprobante, agenda Hoy/Mañana con búsqueda y avisos locales genéricos. Se prueba temprano en dos dispositivos.
+- **Después del piloto, sujeto a aprobación de alcance:** plataforma, resumen de compra extendido, todas las reglas configurables y resumen diario/paridad web. Las promesas permanecen en el plan hasta que se apruebe su fecha/owner.
 
 ## Límite
 
-No incluye:
+No incluye en el mínimo piloto (se libera después solo con aprobación registrada):
+- captura de pedidos de plataforma;
+- resumen semanal/ampliado de insumos, reglas operativas completas y resumen diario/paridad web de avisos;
+
+No incluye en este change:
 - inventario exacto, compras a proveedores, facturación ni cobros/reembolsos automáticos;
 - por presupuesto, ramo especial, imagen de referencia o varias opciones de cotización (`#48`, `#49`, `#92`);
 - fusión/borrado de clientes y anonimización automática (`#97`);

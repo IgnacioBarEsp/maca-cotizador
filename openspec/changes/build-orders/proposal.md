@@ -6,42 +6,34 @@ Plan maestro afectado: Residencia MACA 2026 ([plan de cierre](../../../docs/resi
 
 ## Why
 
-The quoter (#112) lets the florists price a bouquet and share it, yet accepted orders still live in paper notes, chat threads and memory, leading to forgotten orders and mixed-up addresses (E-007 H8, deck slides 11–12). Building orders, informative payments, shareable receipts, the agenda, the confirmed supplies summary, editable rules and local reminders closes the daily loop right before deployment and pilot.
+The quoter (#112) lets the florists price a bouquet and share it, yet accepted orders still live in paper notes, chat threads and memory, leading to forgotten orders and mixed-up addresses (E-007 H8, deck slides 11–12). A pilot-first order loop closes the urgent daily gap; platform intake, expanded supplies, full rule configuration and alert parity follow only after the scope gate, without silently removing the remaining D-024/D-043 promises.
 
 ## What Changes
 
-- **Corte 1 — Dictionary, Worker, conversion, counter sale & folio** (#56, #58, #93):
-  - shared `order` domain (`product/shared/src/domain/order.ts`) and full dictionary validation for `order` and `payment` (`dictionary.ts`);
-  - Worker `sync.ts` updates: `quoteId` optional for `origin: 'plataforma'`, `folioReview` boolean, 7 product states (`D-027`), backward transition reasons, hard delivery/cancel checks, `createdBy` authorship, and updated 12-seed convergence simulator fixtures;
-  - 3-step «Convertir en pedido» wizard from an accepted quote, 1-step «Venta en tienda» counter flow (`HU-11`), unique offline folio (`D3-0142`), and 5th bottom tab `Pedidos`.
-- **Corte 2 — Tracking, delivery/cancel, payments & receipt** (#57, #59, #93):
-  - order detail with timeline, single next-step primary action, contextual `listo` («Listo para recoger» / «Listo, falta enviarlo»), and backward correction with mandatory reason;
-  - «Marcar entregado» (`deliveredAt`, `receiverName`, `receiverRelation` without photos/signatures per D-028) and «Cancelar pedido» (`cancelOutcome` without processing refunds per D-027);
-  - append-only «Anotar pago» with `effectiveDate` and authorship, unique «Anular pago» reversal (`payment_reversal`), derived balance, and orders listed inside client files (#91);
-  - safe shareable «Comprobante del pedido» (text + PNG, zero costs/notes, reference images off by default per CA-NOT-04, re-shareable on state updates).
-- **Corte 3 — Agenda, supplies summary & platform orders** (#60, #94):
-  - `Pedidos` agenda (`Hoy | Mañana | Semana | Todos`) with day summary, last-sync timestamp, and search by folio (including suffixes), client or bouquet;
-  - «Flores e insumos por comprar» grouped by kind across `confirmado`, `en_produccion` and `listo` (including `plataforma`, excluding `ajuste`);
-  - manual «Pedido de plataforma» capture without quote or deposit (`origin: 'plataforma'`).
-- **Corte 4 — Operational rules & local/web alerts** (#95, #96):
-  - «Mis reglas de entrega y pagos» in `Más` editing `setting/global`;
-  - non-blocking evaluation of all 6 operational rules saving reasons in `ruleOverrides` (D-018);
-  - generic local notifications + daily summary on mobile (`expo-notifications` 57.0.21, recalculated on sync, zero personal data), graceful denied-permission fallback, and web in-app alerts.
+- **Primer entregable — piloto verificable, objetivo 8 de diciembre** (#56–#59, #60 básico, #93):
+  - conversión propia y «Venta en tienda» con una sola confirmación final, folio, estado, pago/saldo, comprobante, agenda `Hoy | Mañana` con búsqueda y avisos locales genéricos;
+  - estados y etiquetas de Ignacio, entrega/cancelación y reversas; captura completa antes de «Guardar venta»;
+  - conversión/folio/outbox locales en una transacción y confirmación del Worker en un `D1.batch()` idempotente. Pago vs baja también tiene una guarda en el mismo batch. Fallar/reintentar nunca deja venta o pago a medias ni duplica registros.
+  - primer corte en dos dispositivos, APK preview si entran avisos nativos, 16 KB y prueba física como gates. E-017 y contrato visual abiertos desde el inicio de pantallas.
+- **Después del piloto, aprobación explícita antes de iniciar** (#60 ampliado, #94–#96):
+  - resumen «Flores e insumos por comprar» convertido con unidades racionales desde cada snapshot; captura de plataforma;
+  - seis reglas configurables completas, resumen diario y paridad web.
+  - No se quitan promesas de D-024/D-043: Ignacio registra aprobador, responsable, fecha y objetivo de finalización en la sesión del 2–3 de diciembre. Si no se aprueba o no hay capacidad, el alcance sigue abierto para la entrega y no se declara piloto-ready.
 
 ## Issues: in and out
 
 | Issue | In this change | Why |
 |---|---|---|
-| #55 E7 Seguimiento | Closes | Umbrella epic whose leaf issues #56–#60 and #94–#96 are all delivered here |
-| #56 Convertir en pedido | Closes | 3-step conversion from accepted quote, 1-step counter sale and `order_quote` conflict handling |
+| #55 E7 Seguimiento | Advances | Pilot daily loop lands first; platform, extended summary/rules and alert parity remain gated post-pilot |
+| #56 Convertir en pedido | Closes for pilot flow | Conversion from accepted quote, counter sale, atomic durable confirmation and canonical conflict recovery |
 | #57 Estados y seguimiento | Closes | 7 product states, timeline, delivery evidence (D-028), cancellation outcomes and backward corrections |
 | #58 Fecha, turno y entrega | Closes | Shifts, Monday rule, pickup/delivery, zones with suggested shipping, address and card message |
 | #59 Pagos informativos | Closes | Append-only payments, effective date, authorship, reversal and derived balance |
-| #60 Agenda y resumen | Closes | Hoy/Mañana/Semana agenda and «Flores e insumos por comprar» across active orders |
-| #93 Folio y comprobante | Closes | Offline unique folio with suffix review (`D-016`) and shareable receipt without costs |
-| #94 Canal externo | Closes | Manual platform orders without quote/deposit included in agenda and supplies summary |
-| #95 Reglas configurables | Closes | Editable rules in `setting/global` and non-blocking warnings with `ruleOverrides` |
-| #96 Avisos locales | Closes | Generic local reminders, daily summary, last-update time and web in-app alert strip |
+| #60 Agenda y resumen | Advances | Pilot `Hoy`/`Mañana`, search and update semantics; extended weeks/supplies summary after approval |
+| #93 Folio y comprobante | Closes for pilot | Offline folio reused from atomic allocator; public-projection receipt in text/card/PNG |
+| #94 Canal externo | Advances | Platform orders deferred until identity/uniqueness decision and explicit scope approval |
+| #95 Reglas configurables | Advances | Full six-rule settings/evaluators post-pilot, with precedence and single deposit authority |
+| #96 Avisos locales | Advances | Generic local reminders in pilot; daily summary and web parity post-pilot |
 | #54 Varios formatos | Advances | Adds order receipt sharing in text and PNG; multi-option quote (`CA-NOT-02`) belongs to next quoter change |
 | #91 Ficha de cliente | Advances | Shows client orders alongside quotes; merging and deletion on request belong to #97 |
 | #48, #49, #92 Cotizador 2 | Out | By budget, special bouquet, reference image and multi-option message remain in next quoter increment |
@@ -53,7 +45,7 @@ The quoter (#112) lets the florists price a bouquet and share it, yet accepted o
 
 ### New Capabilities
 
-- `product-orders`: quote-to-order conversion, counter sale, external platform capture, unique offline folio, 7 order states with corrections and delivery/cancel evidence, append-only payments/reversals with derived balance, safe shareable receipt, agenda, confirmed supplies summary, configurable non-blocking rules, local generic alerts and server dictionary validation for `order` and `payment`.
+- `product-orders`: atomic quote-to-order conversion and counter sale, unique offline folio, 7 order states with corrections and delivery/cancel evidence, append-only payments/reversals with derived balance, privacy-projected receipt, pilot agenda and generic local alerts; gated post-pilot platform capture, extended supplies summary and configurable rules; server dictionary validation for `order` and `payment`.
 
 ### Modified Capabilities
 
@@ -68,5 +60,11 @@ The quoter (#112) lets the florists price a bouquet and share it, yet accepted o
   - `product/app`: `src/order/` (repository, offline folio, receipt text/image builder, local reminder scheduler), `src/platform/notifications*.ts`, 6 new/updated UI areas (`Pedidos` tab, 3-step wizard, detail/payments/delivery/cancel, `OrderReceiptScreen`, `SuppliesScreen`, `PlatformOrderScreen`, `RulesSettingsScreen`), updated `Root.tsx`, `QuoteShareScreen.tsx`, `ClientsScreen.tsx`, `MoreScreen.tsx`, `kit.tsx` (`danger` tag + 48 px input targets) and extended `vocabulary.test.ts`.
 - **New dependency:** `expo-notifications` `57.0.21` (MIT, pinned from installed `expo` 57.0.26 `bundledNativeModules.json`; already validated in E-009 spike). Adds native code, requiring a rebuilt preview APK and 16 KB alignment check.
 - **Data:** zero D1 schema migrations (`order_quote`, `folios`, `payment_reversal` and `records` already exist in `0001_init.sql`). Worker MUST deploy before the app (`10-data-model.md` §8). QA uses fictitious data only until MACA confirms retention (`D-019`, `D-039`).
-- **Deployment & Rollback:** deploy updated Worker, web bundle and rebuilt APK to Ignacio's USD 0 QA accounts first; rollback reverts the PR, restores previous Worker version (or clears fictitious QA records) and installs previous APK.
+- **Deployment & Rollback:** deploy updated Worker, web bundle and rebuilt APK to QA first; rollback restores the prior Worker and APK with synced orders preserved, and is verified against those records.
 - **Non-goals:** inventory stock deduction, supplier purchasing, automated client messaging, payment processing/refunds, client merge/anonymization (`#97`), public tracking link (`#98`), real MACA accounts or real personal data (`D-019`).
+
+## Pilot boundary and safety gates
+
+The minimum pilot includes own-quote conversion and counter sale; folio; Ignacio's state names; informative payments and balance; shareable receipt; `Hoy`/`Mañana`; and generic local alerts. The following are not pilot acceptance criteria unless the Dec 2–3 scope gate explicitly approves them: platform capture, expanded supplies/weekly summary, full configurable-rule suite and daily-summary/web-alert parity. No approval is presumed. Ignacio owns recording the approval decision, owner, due date and recovery target. Release claims must distinguish pilot from later completion.
+
+The public receipt is an allowlisted projection shared by message text, preview/card and PNG; phone, recipient, full address, delivery references and personal card remain excluded by default. All notification payloads contain counts/shifts only. The Worker uses one transactional/idempotent conversion batch and a conditional active-order payment batch. Evidence is required for rollback, partial failure, retry and both payment/deletion race orders.

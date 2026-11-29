@@ -2,7 +2,7 @@
 
 ### Requirement: Quote states and history
 
-A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft, or marking it as sent, SHALL move it to `enviada` and set its sending date and its validity date. The validity date SHALL be the local date of `America/Mexico_City` plus the days of the editable setting, 3 by default. A sent quote whose validity date has passed SHALL be shown as «Vencida» without writing anything. The «Cotizaciones» tab SHALL list every quote with its client, bouquet, total, state and date. An accepted quote SHALL offer «Convertir en pedido» (or «Ver pedido» once converted). The tab SHALL filter by state and search by client or bouquet, ignoring case and accents. The quoting tab SHALL list the drafts and, under «Por responder», the sent quotes without an answer. Each quote SHALL say who made it and when.
+A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain their existing explicit confirmation dialog; dismissing it SHALL leave the quote unchanged. A new version SHALL refresh recipe-line snapshots and references at current catalog prices, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The `Cotizaciones` tab SHALL list every quote with client, bouquet, total, state and date. An accepted quote SHALL offer «Convertir en pedido» as the primary next action (or «Ver pedido» with canonical folio after conversion/conflict). The tab SHALL filter/search, and each quote SHALL show its author and date.
 
 #### Scenario: Sending a draft
 - **WHEN** the florist shares a draft that has a client
@@ -10,10 +10,14 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 - **AND** its prices are frozen.
 
 #### Scenario: The client answers
-- **WHEN** the florist taps «Ya aceptó» on a sent quote
+- **WHEN** the florist taps «Ya aceptó» on a sent quote and confirms in the dialog
 - **THEN** the quote becomes `aceptada`, with its acceptance instant
-- **AND WHEN** she taps «No le interesó» on another one
+- **AND WHEN** she taps «No le interesó» on another quote and confirms
 - **THEN** that quote becomes `rechazada`, with its closing instant.
+
+#### Scenario: Dismissing a status confirmation
+- **WHEN** the florist dismisses the confirmation for «Ya aceptó» or «No le interesó»
+- **THEN** the quote keeps its previous state and no operation is written.
 
 #### Scenario: An expired quote
 - **WHEN** the local date passes the validity date of a sent quote
@@ -26,7 +30,8 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 
 #### Scenario: Another version
 - **WHEN** the florist taps «Hacer otra versión» on a sent quote
-- **THEN** a new draft starts with the same client and lines, at today's prices
+- **THEN** a new draft starts with the same client and recipe lines recalculated from the current catalog snapshots
+- **AND** it retains the negotiated final price and reason from the prior quote
 - **AND** the sent quote does not change.
 
 #### Scenario: Quotes waiting for an answer
@@ -45,6 +50,11 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 - **WHEN** the florist views an accepted quote that has not been converted yet
 - **THEN** she sees «Convertir en pedido» as its primary next action
 - **AND** once converted she sees «Ver pedido» with its folio.
+
+#### Scenario: Offline conversion and canonical conflict recovery
+- **WHEN** this accepted quote is converted offline and another device has already converted it before sync
+- **THEN** the local conversion remains durably recoverable until conflict resolution
+- **AND** «Ver pedido» opens the server's canonical order and folio without discarding payment data silently.
 
 #### Scenario: Counter sale in one step
 - **WHEN** the florist taps «Venta en tienda» while creating a counter quote
