@@ -27,7 +27,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - campos inmutables (`quoteId`, `folio`, `origin`, `createdBy`, `createdAt`) y campos solo de servidor (`folioReview`, `anonymizedAt`);
   - validación de `payment` (importe positivo seguro salvo reversa exacta negativa del pago positivo original en el mismo pedido, `method`, `effectiveDate`, `reverses`).
   - **Evidencia:** pruebas positivas y negativas del diccionario en `product/shared` en verde.
-- [ ] 1.3 Actualizar `product/server/src/sync.ts` (Worker antes que app, sin migración D1 nueva):
+- [x] 1.3 Actualizar `product/server/src/sync.ts` (Worker antes que app, sin migración D1 nueva):
   - adoptar los 7 estados de `order.ts` y validar transiciones y retrocesos contra `stateHistory`;
   - convertir cotización y pedido como una intención lógica durable e idempotente; en el Worker usar un `D1.batch()` único para validar/aceptar la cotización cuando proceda, marcar `applied_ops`, guardar pedido, `order_quote`, `folios`, contador, auditoría y log. Eliminar la posibilidad de confirmar solo un prefijo;
   - derivar/cotejar receta, cliente, ramo/modelo/tamaño, imágenes internas y precio congelado de la cotización aceptada. La ruta plataforma queda detrás de la aprobación de alcance;

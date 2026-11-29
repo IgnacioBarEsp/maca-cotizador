@@ -10,7 +10,8 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, isDictionaryEntity, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
+import { orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
@@ -20,17 +21,6 @@ const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
 export const PULL_PAGE_MAX_BYTES = 256 * 1024;
 const UTF8 = new TextEncoder();
-export const ORDER_STATES: readonly string[] = [
-  'nuevo',
-  'confirmado',
-  'en_produccion',
-  'listo',
-  'en_espera_de_envio',
-  'en_camino',
-  'entregado',
-  'cancelado',
-];
-const ORDER_IMMUTABLE_FIELDS = ['quoteId', 'folio', 'folioReview'];
 const MAX_QUOTE_VALID_DAYS = 60; // Range of setting.quoteValidDays in the shared dictionary.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
@@ -64,6 +54,7 @@ interface RecordRow {
 
 interface Plan {
   statements: D1PreparedStatement[];
+  returnedRecord?: number;
 }
 
 const RETRY = Symbol('retry');
@@ -149,7 +140,11 @@ async function applyOperation(
     if (!('statements' in plan)) return plan;
     try {
       // One batch per op: it runs as a single transaction, so any failed statement undoes all of them.
-      await env.DB.batch(plan.statements);
+      const results = await env.DB.batch<RecordRow>(plan.statements);
+      if (plan.returnedRecord !== undefined) {
+        const row = results[plan.returnedRecord]?.results[0];
+        return { opId: op.opId, status: 'applied', record: row ? toRemote(row) : null };
+      }
     } catch {
       // A concurrent duplicate, a unique constraint or the guard aborted the batch: re-read and decide again.
       outcome.retries += 1;
@@ -179,10 +174,17 @@ async function planOperation(
   // Must directly follow the change_log insert so that last_insert_rowid() is that row's seq.
   const touchSeq = (entity: EntityName, id: string) =>
     env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, id);
-  const insertRecord = (fields: Fields) =>
-    env.DB.prepare(
-      'INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?)',
-    ).bind(op.entity, op.entityId, op.opId, device.code, JSON.stringify(fields));
+  const insertRecord = (fields: Fields, dependency?: { entity: EntityName; id: string; revision?: number }) => {
+    const value = dependency
+      ? 'CASE WHEN EXISTS (SELECT 1 FROM records WHERE entity = ? AND id = ? AND deleted_at IS NULL AND (? IS NULL OR revision = ?)) THEN ? END'
+      : '?';
+    const parameters = dependency ? [dependency.entity, dependency.id, dependency.revision ?? null, dependency.revision ?? null] : [];
+    // A missing prerequisite inserts NULL into the NOT NULL fields column, aborting the entire batch.
+    return env.DB.prepare(
+      `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
+       VALUES (?, ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ${value}) RETURNING *`,
+    ).bind(op.entity, op.entityId, op.opId, device.code, ...parameters, JSON.stringify(fields));
+  };
   // Must directly follow the conditional UPDATE: aborts the batch when that UPDATE changed no row.
   const guard = () => env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0');
 
@@ -190,8 +192,8 @@ async function planOperation(
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
       const createProblem = validateRecord(op.entity, op.fields);
-      if (createProblem) return invalid(op, createProblem, null);
-      if ((op.entity === 'quote' || op.entity === 'client') && op.fields.createdBy !== device.uid) {
+      if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
+      if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
       }
       if (op.entity === 'quote') {
@@ -202,10 +204,12 @@ async function planOperation(
         if (dateProblem) return invalid(op, dateProblem, null);
       }
       if (op.entity !== 'order') return { statements: [applied, log(op.entity, op.entityId, 'create'), insertRecord(op.fields)] };
-      const order = await prepareOrder(env, device, op);
+      const order = await prepareOrder(env, device, op, nowIso, log);
       if (!('fields' in order)) return order;
+      const prefix = [applied, ...order.quoteWrites, log('order', op.entityId, 'create')];
       return {
-        statements: [applied, log('order', op.entityId, 'create'), insertRecord(order.fields), ...order.extra],
+        statements: [...prefix, insertRecord(order.fields, { entity: 'quote', id: String(op.fields.quoteId), revision: order.quoteRevision }), ...order.extra],
+        returnedRecord: prefix.length,
       };
     }
 
@@ -217,10 +221,6 @@ async function planOperation(
         const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
         if (current.revision !== op.baseRevision && !chained) return conflict(op, current, 'stale_revision');
       }
-      if (op.entity === 'order') {
-        if (ORDER_IMMUTABLE_FIELDS.some((field) => field in op.fields)) return invalid(op, 'immutable_field', current);
-        if ('state' in op.fields && !ORDER_STATES.includes(String(op.fields.state))) return invalid(op, 'bad_state', current);
-      }
       const before = parseFields(current);
       const immutable = changedImmutableField(op.entity, before, op.fields);
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
@@ -230,6 +230,10 @@ async function planOperation(
       if (mergedProblem) return invalid(op, mergedProblem, current);
       if (op.entity === 'quote') {
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
+        if (problem) return invalid(op, problem, current);
+      }
+      if (op.entity === 'order') {
+        const problem = await validateOrderChange(env, op.entityId, before, merged, device.uid, Date.parse(nowIso));
         if (problem) return invalid(op, problem, current);
       }
       return {
@@ -264,34 +268,35 @@ async function planOperation(
         log(op.entity, op.entityId, 'delete'),
         touchSeq(op.entity, op.entityId),
       ];
-      if (op.entity === 'order') statements.push(env.DB.prepare('DELETE FROM order_quote WHERE order_id = ?').bind(op.entityId));
       return { statements };
     }
 
     case 'append': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      const { orderId, amountCents, reverses } = op.fields;
-      if (typeof orderId !== 'string' || typeof amountCents !== 'number' || !Number.isInteger(amountCents) || amountCents === 0) {
-        return invalid(op, 'bad_payment', null);
-      }
+      const { orderId, reverses } = op.fields;
+      const dates = auditDateProblem(op.fields, Date.parse(nowIso), 'createdAt');
+      const problem = validateRecord('payment', op.fields) ?? dates;
+      if (problem) return invalid(op, problem, null);
+      if (op.fields.createdBy !== device.uid) return invalid(op, 'bad_fields:createdBy:autor', null);
+      if (String(op.fields.effectiveDate) > localDate(new Date(nowIso))) return invalid(op, 'bad_fields:effectiveDate:futuro', null);
+      if (typeof orderId !== 'string') return invalid(op, 'bad_payment', null);
       const order = await readRow(env, 'order', orderId);
       if (!order) return invalid(op, 'unknown_order', null);
       // Delete wins: a payment for a deleted order is rejected as gone.
       if (order.deleted_at) return gone(op, null);
-      const statements = [applied, log('payment', op.entityId, 'append'), insertRecord(op.fields)];
-      if (reverses !== undefined && reverses !== null) {
-        if (typeof reverses !== 'string') return invalid(op, 'bad_payment', null);
+      const statements = [applied, log('payment', op.entityId, 'append'), insertRecord(op.fields, { entity: 'order', id: orderId })];
+      if (typeof reverses === 'string') {
         const original = await readRow(env, 'payment', reverses);
         if (!original || original.deleted_at) return invalid(op, 'unknown_payment', null);
         const originalFields = parseFields(original);
-        if (originalFields.orderId !== orderId || originalFields.amountCents !== -amountCents || originalFields.reverses) {
+        if (!reversalMatches(op.fields, originalFields)) {
           return invalid(op, 'reversal_mismatch', null);
         }
         const existing = await env.DB.prepare('SELECT payment_id FROM payment_reversal WHERE reverses = ?').bind(reverses).first();
         if (existing) return conflict(op, original, 'already_reversed');
         statements.push(env.DB.prepare('INSERT INTO payment_reversal (reverses, payment_id) VALUES (?, ?)').bind(reverses, op.entityId));
       }
-      return { statements };
+      return { statements, returnedRecord: 2 };
     }
 
     case 'accept_merge': {
@@ -331,19 +336,69 @@ async function prepareOrder(
   env: Env,
   device: DeviceContext,
   op: Operation,
-): Promise<{ fields: Fields; extra: D1PreparedStatement[] } | OpResult> {
-  const { quoteId, folio: requested, state } = op.fields;
+  nowIso: string,
+  log: (entity: EntityName, id: string, kind: string) => D1PreparedStatement,
+): Promise<{ fields: Fields; extra: D1PreparedStatement[]; quoteWrites: D1PreparedStatement[]; quoteRevision: number } | OpResult> {
+  const { quoteId, folio: requested, state, origin } = op.fields;
+  if (origin === 'plataforma') return invalid(op, 'origin_not_enabled', null);
   if (typeof quoteId !== 'string') return invalid(op, 'missing_quote', null);
-  if (state !== undefined && !ORDER_STATES.includes(String(state))) return invalid(op, 'bad_state', null);
-  const quote = await readRow(env, 'quote', quoteId);
-  if (!quote) return invalid(op, 'unknown_quote', null);
-  if (quote.deleted_at) return gone(op, null);
-  // UNIQUE(order.quote_id): the second conversion receives the existing order as a conflict.
-  const existing = await env.DB.prepare('SELECT order_id FROM order_quote WHERE quote_id = ?').bind(quoteId).first<{ order_id: string }>();
-  if (existing) {
-    const existingOrder = await readRow(env, 'order', existing.order_id);
-    if (existingOrder) return conflict(op, existingOrder, 'order_exists');
+  if (!['pendiente_anticipo', 'confirmado'].includes(String(state)) || JSON.parse(String(op.fields.stateHistory)).length) {
+    return invalid(op, 'bad_state_transition', null);
   }
+  const now = Date.parse(nowIso);
+  const problem = auditDateProblem(op.fields, now, 'createdAt') ?? orderAuditProblem({}, op.fields, device.uid, now);
+  if (problem) return invalid(op, problem, null);
+  if (state === 'confirmado' && !hasAdvanceOverride([], overridesOf(op.fields))) return invalid(op, 'advance_reason_required', null);
+  const quote = await readRow(env, 'quote', quoteId);
+  const before = quote && !quote.deleted_at ? parseFields(quote) : null;
+  if (quote?.deleted_at || before?.status === 'aceptada') {
+    // The reservation is never released, even when one of the two records was deleted.
+    const winner = await env.DB.prepare(
+      "SELECT r.* FROM order_quote q JOIN records r ON r.entity = 'order' AND r.id = q.order_id WHERE q.quote_id = ?",
+    ).bind(quoteId).first<RecordRow>();
+    if (winner) return conflict(op, winner, 'order_exists');
+  }
+  if (quote?.deleted_at) return gone(op, null);
+  let accepted = before;
+  let quoteRevision = quote?.revision ?? 0;
+  const quoteWrites: D1PreparedStatement[] = [];
+  if (op.counterQuote) {
+    if (origin !== 'mostrador') return invalid(op, 'bad_quote_origin', null);
+    const counter = op.counterQuote;
+    if (quote && before?.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
+    const chained = quote && counter.prevOpId != null && quote.last_op_id === counter.prevOpId && quote.updated_by === device.code;
+    if (counter.baseRevision !== quoteRevision && !chained) return invalid(op, 'stale_quote_revision', null);
+    accepted = counter.fields;
+    if (accepted.entry !== 'mostrador' || accepted.status !== 'aceptada' || accepted.createdBy !== device.uid) {
+      return invalid(op, 'bad_quote_origin', null);
+    }
+    const counterProblem = validateRecord('quote', accepted)
+      ?? auditDateProblem(accepted, now, 'createdAt')
+      ?? (before
+        ? (changedImmutableField('quote', before, accepted) ? 'immutable_quote' : validateQuoteUpdate(before, accepted, now))
+        : quoteShareSnapshot(accepted) ?? quoteDates(accepted, undefined, now));
+    if (counterProblem) return invalid(op, counterProblem, null);
+    quoteWrites.push(log('quote', quoteId, quote ? 'update' : 'create'));
+    if (quote) {
+      // A stale revision must abort, even if another writer changed the draft to an accepted quote.
+      quoteWrites.push(env.DB.prepare(
+        `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL THEN ? END,
+         revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid() WHERE entity = 'quote' AND id = ?`,
+      ).bind(quoteRevision, JSON.stringify(accepted), op.opId, device.code, quoteId));
+    } else {
+      quoteWrites.push(env.DB.prepare(
+        `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields)
+         VALUES ('quote', ?, 1, ?, ?, last_insert_rowid(), last_insert_rowid(), NULL, ?)`,
+      ).bind(quoteId, op.opId, device.code, JSON.stringify(accepted)));
+    }
+    quoteRevision += 1;
+  }
+  if (!accepted) return invalid(op, 'unknown_quote', null);
+  if (accepted.status !== 'aceptada') return invalid(op, 'quote_not_accepted', null);
+  if ((accepted.entry === 'mostrador') !== (origin === 'mostrador')) return invalid(op, 'bad_quote_origin', null);
+  const snapshot = orderQuoteSnapshot(accepted);
+  const mismatch = Object.keys(snapshot).find((key) => (op.fields[key] ?? null) !== snapshot[key]);
+  if (mismatch) return invalid(op, `quote_snapshot:${mismatch}`, null);
   const n = typeof requested === 'string' ? folioNumber(requested) : null;
   if (typeof requested !== 'string' || !FOLIO_PATTERN.test(requested) || n === null || !requested.startsWith(`${device.code}-`)) {
     return invalid(op, 'bad_folio', null);
@@ -363,7 +418,9 @@ async function prepareOrder(
     folio = `${requested}-${suffix}`;
   }
   return {
-    fields: { ...op.fields, folio, ...(review ? { folioReview: 1 } : {}) },
+    fields: { ...op.fields, ...snapshot, folio, folioReview: review },
+    quoteRevision,
+    quoteWrites,
     extra: [
       env.DB.prepare('INSERT INTO order_quote (quote_id, order_id) VALUES (?, ?)').bind(quoteId, op.entityId),
       env.DB.prepare('INSERT INTO folios (folio, order_id) VALUES (?, ?)').bind(folio, op.entityId),
@@ -376,34 +433,96 @@ function validate(op: Operation, device: DeviceContext): string | null {
   if (op.deviceId !== device.id) return 'device_mismatch';
   if (!ENTITIES.includes(op.entity)) return 'bad_entity';
   if (typeof op.entityId !== 'string' || !ID_PATTERN.test(op.entityId)) return 'bad_id';
-  if (!op.fields || typeof op.fields !== 'object' || Array.isArray(op.fields)) return 'bad_fields';
-  const entries = Object.entries(op.fields);
+  const problem = validatePatch(op.fields, op.entity);
+  if (problem) return problem;
+  if (op.counterQuote !== undefined) {
+    const counter = op.counterQuote;
+    if (op.entity !== 'order' || op.kind !== 'create' || !counter || !Number.isSafeInteger(counter.baseRevision) || counter.baseRevision < 0) return 'bad_conversion';
+    const quoteProblem = validatePatch(counter.fields, 'quote');
+    if (quoteProblem) return quoteProblem;
+  }
+  if (!kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
+  if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
+  return null;
+}
+
+function validatePatch(fields: Fields, entity: EntityName): string | null {
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return 'bad_fields';
+  const entries = Object.entries(fields);
   if (entries.length > 50) return 'bad_fields';
-  // Dictionary entities carry JSON lists of up to 16 KB per field; the rest keep the spike limit until their change.
-  const maxText = isDictionaryEntity(op.entity) ? JSON_FIELD_MAX_BYTES : 2000;
   for (const [key, value] of entries) {
     if (key.length > 64) return 'bad_fields';
-    if (typeof value === 'string' && value.length > maxText) {
-      return op.entity === 'quote' && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
+    if (typeof value === 'string' && value.length > JSON_FIELD_MAX_BYTES) {
+      return (entity === 'quote' || entity === 'order') && key === 'lines' ? 'bad_fields:lines:tamaño' : 'bad_fields';
     }
     if (typeof value === 'number' && !Number.isFinite(value)) return 'bad_fields';
     if (value !== null && !['string', 'number', 'boolean'].includes(typeof value)) return 'bad_fields';
   }
-  if (isDictionaryEntity(op.entity) && !kindAllowed(op.entity, op.kind)) return 'kind_not_allowed';
-  const allowed: Record<EntityName, readonly string[]> = {
-    setting: ['update'],
-    material: ['create', 'update', 'delete'],
-    model: ['create', 'update', 'delete'],
-    client: ['create', 'update', 'delete', 'accept_merge'],
-    quote: ['create', 'update', 'delete'],
-    order: ['create', 'update', 'delete'],
-    payment: ['append'],
-  };
-  if (!allowed[op.entity].includes(op.kind)) return 'kind_not_allowed';
-  if (isProtected(op.entity) && op.kind === 'update' && typeof op.baseRevision !== 'number') return 'missing_revision';
-  const serverField = serverOnlyField(op.entity, op.fields);
+  const serverField = serverOnlyField(entity, fields);
   if (serverField) return `server_only_field:${serverField}`;
   return null;
+}
+
+type RuleOverride = { rule: string; reason: string; at: string; by: string };
+const overridesOf = (fields: Fields): RuleOverride[] => JSON.parse(String(fields.ruleOverrides ?? '[]'));
+const historyOf = (fields: Fields): StateChange[] => JSON.parse(String(fields.stateHistory ?? '[]'));
+const preservesPrefix = (before: readonly unknown[], after: readonly unknown[]): boolean =>
+  before.every((entry, index) => JSON.stringify(entry) === JSON.stringify(after[index]));
+const hasAdvanceOverride = (before: RuleOverride[], after: RuleOverride[]): boolean =>
+  after.slice(before.length).some((entry) => entry.rule === 'anticipo');
+
+function auditDateProblem(fields: Fields, now: number, ...names: string[]): string | null {
+  const future = names.find((name) => Date.parse(String(fields[name])) > now + FUTURE_DATE_MARGIN_MS);
+  return future ? `bad_fields:${future}:futuro` : null;
+}
+
+function orderAuditProblem(before: Fields, after: Fields, uid: string, now: number): string | null {
+  const previous = overridesOf(before);
+  const next = overridesOf(after);
+  if (!preservesPrefix(previous, next) || next.slice(previous.length).some((item) =>
+    item.by !== uid || Date.parse(item.at) > now + FUTURE_DATE_MARGIN_MS)) {
+    return 'bad_fields:ruleOverrides:auditoria';
+  }
+  const delivering = before.state !== after.state && after.state === 'entregado';
+  const cancelling = before.state !== after.state && after.state === 'cancelado';
+  const deliveryFields = ['deliveredAt', 'deliveryCapturedAt', 'deliveryCapturedBy', 'receiverName', 'receiverRelation'];
+  const cancelFields = ['cancelledAt', 'cancelOutcome', 'cancelNote'];
+  if (delivering) {
+    if (after.deliveryCapturedBy !== uid) return 'bad_fields:deliveryCapturedBy:autor';
+    if (Date.parse(String(after.deliveredAt)) > now) return 'bad_fields:deliveredAt:futuro';
+    const problem = auditDateProblem(after, now, 'deliveryCapturedAt');
+    if (problem) return problem;
+  } else if (deliveryFields.some((key) => (before[key] ?? null) !== (after[key] ?? null))) {
+    return 'bad_fields:deliveredAt:estado';
+  }
+  if (cancelling) return auditDateProblem(after, now, 'cancelledAt');
+  if (cancelFields.some((key) => (before[key] ?? null) !== (after[key] ?? null))) return 'bad_fields:cancelledAt:estado';
+  return null;
+}
+
+async function validateOrderChange(env: Env, id: string, before: Fields, after: Fields, uid: string, now: number): Promise<string | null> {
+  const frozen = ['clientId', 'modelId', 'variantId', 'description', 'itemsCents', 'lines', 'imageKeys'];
+  const changed = frozen.find((key) => (before[key] ?? null) !== (after[key] ?? null));
+  if (changed) return `immutable_field:${changed}`;
+  const previousHistory = historyOf(before);
+  const nextHistory = historyOf(after);
+  const stateChanged = before.state !== after.state;
+  if (!preservesPrefix(previousHistory, nextHistory) || nextHistory.length !== previousHistory.length + Number(stateChanged)) {
+    return 'bad_fields:stateHistory:auditoria';
+  }
+  if (stateChanged) {
+    const latest = nextHistory.at(-1);
+    const kind = orderTransition(before.state as OrderState, after.state as OrderState, after.modality as DeliveryMode);
+    if (!kind || !latest || latest.from !== before.state || latest.to !== after.state) return 'bad_state_transition';
+    if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
+    if (after.state === 'confirmado' && before.state === 'pendiente_anticipo' && !hasAdvanceOverride(overridesOf(before), overridesOf(after))) {
+      const paid = await env.DB.prepare(
+        "SELECT SUM(json_extract(fields, '$.amountCents')) AS total FROM records WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.orderId') = ?",
+      ).bind(id).first<{ total: number | null }>();
+      if (!(Number(paid?.total) > 0)) return 'advance_reason_required';
+    }
+  }
+  return orderAuditProblem(before, after, uid, now);
 }
 
 /** The merged fields have already passed the shared dictionary. Reuse the row read for revision checks. */

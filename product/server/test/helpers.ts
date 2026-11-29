@@ -1,6 +1,7 @@
 import { SELF, env } from 'cloudflare:test';
 import { SignJWT, generateKeyPair, importJWK, type JWK } from 'jose';
 import { storedNumbers, type QuoteSnapshotLine } from '../../shared/src/domain/quote';
+import { orderQuoteSnapshot } from '../../shared/src/domain/order';
 import type { Factor } from '../../shared/src/domain/pricing';
 import { MemoryRecordStore, NetworkError, SyncEngine, type Transport, type TransportResponse } from '../../shared/src/protocol/index';
 import type { Fields, LinkResponse, PullResponse, PushRequest, PushResponse } from '../../shared/src/protocol/types';
@@ -51,6 +52,47 @@ export function quoteFields(client: TestClient, finalPriceCents = 1000, patch: F
 
 export function quotePriceFields(finalPriceCents: number): Fields {
   return { finalPriceCents, effectiveFactor: storedNumbers(quoteLines, quoteFactors, finalPriceCents).effectiveFactor };
+}
+
+export async function acceptedQuote(client: TestClient, quoteId: string, cents = 1000): Promise<Fields> {
+  const fields = quoteFields(client, cents, { clientId: 'cliente-ficticio' });
+  const sentAt = '2026-11-13T18:00:00Z';
+  const sent = { status: 'enviada', sentAt, validUntil: '2026-11-16' };
+  const accepted = { status: 'aceptada', acceptedAt: sentAt };
+  await client.engine.create('quote', quoteId, fields);
+  await client.engine.update('quote', quoteId, sent);
+  await client.engine.update('quote', quoteId, accepted);
+  return { ...fields, ...sent, ...accepted };
+}
+
+export function orderFields(client: TestClient, quoteId: string, quote: Fields, patch: Fields = {}): Fields {
+  return {
+    ...orderQuoteSnapshot(quote),
+    quoteId, origin: quote.entry === 'mostrador' ? 'mostrador' : 'propio',
+    shippingCents: 0, totalCents: quote.finalPriceCents ?? null,
+    deliveryDate: '2026-11-29', modality: 'recoleccion',
+    state: 'pendiente_anticipo', stateHistory: '[]',
+    createdAt: '2026-11-13T18:00:00Z', createdBy: client.link.uid,
+    ...patch,
+  };
+}
+
+export function paymentFields(client: TestClient, orderId: string, amountCents: number, patch: Fields = {}): Fields {
+  return {
+    orderId, amountCents, method: 'efectivo', effectiveDate: '2026-11-13',
+    createdAt: '2026-11-13T18:00:00Z', createdBy: client.link.uid,
+    ...patch,
+  };
+}
+
+export function confirmOrderFields(client: TestClient): Fields {
+  const at = '2026-11-13T18:10:00Z';
+  const by = client.link.uid;
+  return {
+    state: 'confirmado',
+    stateHistory: JSON.stringify([{ from: 'pendiente_anticipo', to: 'confirmado', by, at }]),
+    ruleOverrides: JSON.stringify([{ rule: 'anticipo', reason: 'Acuerdo de prueba', by, at }]),
+  };
 }
 
 export function clientFields(client: TestClient, patch: Fields = {}): Fields {

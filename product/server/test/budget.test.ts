@@ -4,7 +4,7 @@ import { PROTOCOL_VERSION, type EntityName, type Fields, type Operation, type Op
 import { D1_QUERY_LIMIT, QueryBudget, countingDb } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { RESERVED_PER_ATTEMPT, push } from '../src/sync';
-import { clientFields, deviceOf, materialFields, newClient, quoteFields, quotePriceFields, type TestClient } from './helpers';
+import { acceptedQuote, confirmOrderFields, orderFields, paymentFields, clientFields, deviceOf, materialFields, newClient, quoteFields, quotePriceFields, type TestClient } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -60,14 +60,20 @@ describe('presupuesto de consultas de D1 por petición', () => {
     const folio = `${a.link.deviceCode}-0001`;
     const order1 = id('ord');
     const order2 = id('ord');
-    const orderFields = (quoteId: string) => ({ quoteId, state: 'nuevo', folio });
-    await run('pedido: crear', operation(a, 'order', order1, 'create', orderFields(quote1), { baseRevision: 0, prevOpId: null }));
-    await run('pedido: crear con folio repetido', operation(a, 'order', order2, 'create', orderFields(quote2), { baseRevision: 0, prevOpId: null }));
-    await run('pedido: editar', operation(a, 'order', order1, 'update', { state: 'confirmado' }, { baseRevision: 1, prevOpId: null }));
+    const counter = quoteFields(a, 1000, { entry: 'mostrador', status: 'aceptada', acceptedAt: '2026-11-13T18:00:00Z' });
+    const counterId = id('quo');
+    await run('pedido: venta en tienda', operation(a, 'order', order1, 'create', orderFields(a, counterId, counter, { folio }), {
+      counterQuote: { fields: counter, baseRevision: 0 },
+    }));
+    const properId = id('quo');
+    const accepted = await acceptedQuote(a, properId);
+    await a.engine.sync();
+    await run('pedido: crear con folio repetido', operation(a, 'order', order2, 'create', orderFields(a, properId, accepted, { folio })));
+    await run('pedido: editar', operation(a, 'order', order1, 'update', confirmOrderFields(a), { baseRevision: 1, prevOpId: null }));
 
     const payment = id('pay');
-    await run('pago: anexar', operation(a, 'payment', payment, 'append', { orderId: order1, amountCents: 30000 }));
-    await run('pago: reversa', operation(a, 'payment', id('rev'), 'append', { orderId: order1, amountCents: -30000, reverses: payment }));
+    await run('pago: anexar', operation(a, 'payment', payment, 'append', paymentFields(a, order1, 30000)));
+    await run('pago: reversa', operation(a, 'payment', id('rev'), 'append', paymentFields(a, order1, -30000, { reverses: payment })));
     await run('pedido: borrar', operation(a, 'order', order2, 'delete', {}));
 
     const worst = Math.max(...Object.values(measured));
@@ -87,7 +93,8 @@ describe('presupuesto de consultas de D1 por petición', () => {
   it('un push de 20 pedidos nunca pasa de 50 sentencias por petición y el outbox se vacía en varias', async () => {
     const a = await newClient();
     const quotes = Array.from({ length: 20 }, () => id('quo'));
-    for (const quote of quotes) await a.engine.create('quote', quote, quoteFields(a));
+    const accepted = [];
+    for (const quote of quotes) accepted.push(await acceptedQuote(a, quote));
     expect((await a.engine.sync()).state).toBe('synced');
 
     const statements: number[] = [];
@@ -95,7 +102,7 @@ describe('presupuesto de consultas de D1 por petición', () => {
       if (path === '/api/v1/push') statements.push(Number(response.headers.get('x-d1-statements')));
     };
     const orders = quotes.map(() => id('ord'));
-    for (const [index, order] of orders.entries()) await a.engine.createOrder(order, { quoteId: quotes[index] ?? '', state: 'nuevo' });
+    for (const [index, order] of orders.entries()) await a.engine.createOrder(order, orderFields(a, quotes[index]!, accepted[index]!));
     const report = await a.engine.sync();
 
     expect(report).toMatchObject({ state: 'synced', pending: 0, pushed: 20, failed: 0 });

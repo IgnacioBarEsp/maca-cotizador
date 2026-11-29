@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, type Operation } from '../../shared/src/protocol/types';
 import { QueryBudget } from '../src/db-budget';
 import { push } from '../src/sync';
-import { clientFields, deviceOf, materialFields, newClient, quoteFields, quotePriceFields, serverRecord } from './helpers';
+import { acceptedQuote, orderFields, paymentFields, confirmOrderFields, clientFields, deviceOf, materialFields, newClient, quoteFields, quotePriceFields, serverRecord } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -71,13 +71,13 @@ describe('protocolo v1 contra el Worker', () => {
     const a = await newClient();
     const b = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields(a, 90000));
+    const accepted = await acceptedQuote(a, quote, 90000);
     await a.engine.sync();
     await b.engine.sync();
     const orderA = id('ord');
     const orderB = id('ord');
-    await a.engine.createOrder(orderA, { quoteId: quote, state: 'nuevo' });
-    await b.engine.createOrder(orderB, { quoteId: quote, state: 'nuevo' });
+    await a.engine.createOrder(orderA, orderFields(a, quote, accepted));
+    await b.engine.createOrder(orderB, orderFields(b, quote, accepted));
     await a.engine.sync();
     const report = await b.engine.sync();
     expect(report.conflicts).toBe(1);
@@ -94,21 +94,21 @@ describe('protocolo v1 contra el Worker', () => {
     const b = await newClient();
     const quote = id('quo');
     const order = id('ord');
-    await a.engine.create('quote', quote, quoteFields(a, 90000));
-    await a.engine.createOrder(order, { quoteId: quote, state: 'nuevo' });
+    const accepted = await acceptedQuote(a, quote, 90000);
+    await a.engine.createOrder(order, orderFields(a, quote, accepted));
     await a.engine.sync();
     await b.engine.sync();
     const payA = id('pay');
     const payB = id('pay');
-    await a.engine.appendPayment(payA, { orderId: order, amountCents: 30000, reference: payA });
-    await b.engine.appendPayment(payB, { orderId: order, amountCents: 20000, reference: payB });
+    await a.engine.appendPayment(payA, paymentFields(a, order, 30000));
+    await b.engine.appendPayment(payB, paymentFields(b, order, 20000));
     await a.engine.sync();
     await b.engine.sync();
     const paid = await env.DB.prepare("SELECT COUNT(*) AS n FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?").bind(order).first<{ n: number }>();
     expect(paid?.n).toBe(2);
     await a.engine.sync();
-    await a.engine.appendPayment(id('rev'), { orderId: order, amountCents: -20000, reverses: payB });
-    await b.engine.appendPayment(id('rev'), { orderId: order, amountCents: -20000, reverses: payB });
+    await a.engine.appendPayment(id('rev'), paymentFields(a, order, -20000, { reverses: payB }));
+    await b.engine.appendPayment(id('rev'), paymentFields(b, order, -20000, { reverses: payB }));
     await a.engine.sync();
     expect((await b.engine.sync()).conflicts).toBe(1);
     expect(await b.store.listConflicts()).toHaveLength(1);
@@ -119,14 +119,14 @@ describe('protocolo v1 contra el Worker', () => {
     const b = await newClient();
     const quote = id('quo');
     const order = id('ord');
-    await a.engine.create('quote', quote, quoteFields(a, 90000));
-    await a.engine.createOrder(order, { quoteId: quote, state: 'nuevo' });
+    const accepted = await acceptedQuote(a, quote, 90000);
+    await a.engine.createOrder(order, orderFields(a, quote, accepted));
     await a.engine.sync();
     await b.engine.sync();
     await a.engine.remove('order', order);
-    await b.engine.update('order', order, { state: 'confirmado' });
+    await b.engine.update('order', order, confirmOrderFields(b));
     const payment = id('pay');
-    await b.engine.appendPayment(payment, { orderId: order, amountCents: 10000, reference: payment });
+    await b.engine.appendPayment(payment, paymentFields(b, order, 10000));
     await a.engine.sync();
     const report = await b.engine.sync();
     expect(report.gone).toBe(2);
@@ -202,7 +202,7 @@ describe('protocolo v1 contra el Worker', () => {
   it('rechaza un folio fuera del formato sin romper el push (N4)', async () => {
     const a = await newClient();
     const quote = id('quo');
-    await a.engine.create('quote', quote, quoteFields(a));
+    const accepted = await acceptedQuote(a, quote);
     await a.engine.sync();
     const order = (folio: string): Operation => ({
       opId: crypto.randomUUID(),
@@ -210,7 +210,7 @@ describe('protocolo v1 contra el Worker', () => {
       entity: 'order',
       entityId: id('ord'),
       kind: 'create',
-      fields: { quoteId: quote, state: 'nuevo', folio },
+      fields: orderFields(a, quote, accepted, { folio }),
       baseRevision: 0,
       prevOpId: null,
       protocolVersion: PROTOCOL_VERSION,
@@ -225,19 +225,19 @@ describe('protocolo v1 contra el Worker', () => {
     const a = await newClient();
     const quote1 = id('quo');
     const quote2 = id('quo');
-    await a.engine.create('quote', quote1, quoteFields(a));
-    await a.engine.create('quote', quote2, quoteFields(a, 2000));
+    const firstQuote = await acceptedQuote(a, quote1);
+    const secondQuote = await acceptedQuote(a, quote2, 2000);
     const first = id('ord');
-    await a.engine.createOrder(first, { quoteId: quote1, state: 'nuevo' });
+    await a.engine.createOrder(first, orderFields(a, quote1, firstQuote));
     await a.engine.sync();
     // Simulates app data restored from an old backup: the local folio counter goes back.
     await a.store.setMeta({ folioLocalHigh: '0', folioServerHigh: '0' });
     const second = id('ord');
-    await a.engine.createOrder(second, { quoteId: quote2, state: 'nuevo' });
+    await a.engine.createOrder(second, orderFields(a, quote2, secondQuote));
     await a.engine.sync();
     const firstFolio = (await a.store.getRecord('order', first))?.fields.folio;
     const secondRecord = await a.store.getRecord('order', second);
     expect(secondRecord?.fields.folio).toBe(`${firstFolio}-B`);
-    expect(secondRecord?.fields.folioReview).toBe(1);
+    expect(secondRecord?.fields.folioReview).toBe(true);
   });
 });

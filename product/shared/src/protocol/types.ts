@@ -32,6 +32,8 @@ export interface Operation {
   baseRevision?: number;
   /** Protected entities: the previous still-pending op of this device on the same record. */
   prevOpId?: string | null;
+  /** Complete accepted snapshot for an atomic counter sale, and its draft revision (0 for a new quote). */
+  counterQuote?: { fields: Fields; baseRevision: number; prevOpId?: string | null };
   protocolVersion: number;
 }
 
