@@ -20,7 +20,8 @@ import { MoreScreen } from '../ui/MoreScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker } from '../ui/QuoteLists';
 import { OrderWizard } from '../ui/OrderWizard';
-import { OrderCard, OrdersScreen, PendingOrder } from '../ui/OrdersScreen';
+import { OrdersScreen } from '../ui/OrdersScreen';
+import { OrderDetail } from '../ui/OrderDetail';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
@@ -194,18 +195,16 @@ function Shell({ api }: { api: SessionApi }) {
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
         {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} />}
       </View>
-      {openOrderId ? (
+      {openOrderId ? (openOrder ? (
+        <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)} onBack={() => setOpenOrderId(null)} />
+      ) : (
         <View style={styles.body}>
           <BackBar label="Volver" onPress={() => setOpenOrderId(null)} />
           <Screen>
-            {conflict && <Notice tone="warn">Tu socia ya había convertido esta cotización. Aquí está el pedido que quedó en la cuenta.</Notice>}
-            {openOrder ? <>
-              <PendingOrder order={openOrder} onRetry={() => void api.sync()} />
-              <OrderCard api={api} order={openOrder} onOpen={() => { setOpenOrderId(null); setTab('pedidos'); }} />
-            </> : <Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Más.</Notice>}
+            <Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Más.</Notice>
           </Screen>
         </View>
-      ) : conversion ? (
+      )) : conversion ? (
         <OrderWizard api={api} {...conversion} onBack={() => setConversion(null)} onSaved={finishOrder} />
       ) : counterPicker ? (
         <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={() => setCounterPicker(false)} onPick={(model) => {
