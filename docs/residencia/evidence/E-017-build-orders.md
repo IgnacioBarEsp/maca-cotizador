@@ -58,6 +58,20 @@ La tarjeta «Lista para enviar» es de la misma sesión ficticia de Edge. La col
 | Tus cotizaciones · filtro por estado | ![Tus cotizaciones · filtro por estado](E-017/11-historial.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
 | Ficha de la clienta | ![Ficha de la clienta](E-017/12-ficha.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, idea](E-017/landing-02110-s2.png) |
 
+## Galaxy S21 · Release v0.3.0
+
+Prueba del 29 de noviembre de 2026 en QA. El Worker existente se mantuvo en servicio. Los únicos datos creados para preparar el recorrido fueron «Ramo de prueba ficticio», dos insumos ficticios y «Cliente ficticio S21».
+
+| Comprobación | Resultado |
+|---|---|
+| APK preview arm64 | PASS · GitHub Actions publicó la [pre-release v0.3.0](https://github.com/IgnacioBarEsp/maca-cotizador/releases/tag/v0.3.0). El SHA-256 coincide con el del adjunto publicado: `321EFCDD87D4007AEBF55BA5675DB6B4A8A51ED93F19FF68E62A8943307D44A3`. `apksigner` verificó el mismo certificado que el APK v0.2.0 instalado. `check-16kb-alignment.mjs` verificó las 21 bibliotecas y `zipalign -c -P 16 4` pasó. [Ejecución 46285159116](https://github.com/IgnacioBarEsp/maca-cotizador/actions/runs/46285159116). |
+| Instalación física | FAIL · El S21 estaba conectado durante la preparación. `adb install -r` devolvió `device not found`. El teléfono tampoco apareció en el inventario USB de Windows ni al reiniciar ADB. |
+| Recorrido, avisos, movimiento y rendimiento | SKIP · Sin conexión USB no se pudo abrir la versión del APK, tomar capturas ni medir cuadros lentos. No se crearon pedidos ni cotizaciones para el recorrido. |
+| QA en Edge | SKIP · El control del navegador se detuvo porque no pudo verificar la URL de la ventana de Edge en Windows. Las capturas de Edge anteriores corresponden a la exportación local con datos ficticios. |
+| Contrato visual y vocabulario | PASS · `designContract.test.ts` y `vocabulary.test.ts`, 86 pruebas. La suite completa de la app pasó 237 pruebas de Vitest y 3 del script de exportación. |
+
+El modo avión y la escala del animador quedaron con sus valores iniciales. Al recuperar la conexión USB hay que volver a `stay_on_while_plugged_in=0`, el valor anterior al ajuste temporal para mantener la pantalla encendida mientras se esperaba la descarga.
+
 ## Comprobaciones abiertas
 
 | Tarea | Pendiente |
