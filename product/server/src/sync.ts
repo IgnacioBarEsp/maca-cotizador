@@ -1,4 +1,5 @@
 import {
+  ORDERS_CAPABILITY,
   PULL_PAGE_LIMIT,
   folioNumber,
   isProtected,
@@ -107,6 +108,7 @@ export async function pullBody(env: Env, device: DeviceContext, cursor: number, 
     return `${head.slice(0, -1)},"fields":${row.deleted_at ? '{}' : row.fields}}`;
   });
   const tail = JSON.stringify({
+    capabilities: [ORDERS_CAPABILITY],
     nextCursor: page.at(-1)?.seq ?? cursor,
     hasMore: results.length > page.length,
     folioHighWater: deviceRow?.folio_high ?? 0,

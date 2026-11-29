@@ -2,6 +2,8 @@
 // Ported from the ADR-001 spike; the product deltas are listed in docs/residencia/10-data-model.md §8.
 
 export const PROTOCOL_VERSION = 1;
+export const ORDERS_PROTOCOL_VERSION = 2;
+export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
 
@@ -80,6 +82,7 @@ export interface PullResponse {
   nextCursor: number;
   hasMore: boolean;
   folioHighWater: number;
+  capabilities?: string[];
 }
 
 export interface LinkResponse {

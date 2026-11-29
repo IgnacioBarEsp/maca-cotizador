@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { storedNumbers } from '../../../shared/src/domain/quote';
 import { META, NetworkError, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
-import type { Operation, OpResult, RemoteRecord } from '../../../shared/src/protocol/types';
+import { ORDERS_CAPABILITY, ORDERS_PROTOCOL_VERSION, type Operation, type OpResult, type RemoteRecord } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
@@ -24,19 +24,19 @@ const remote = (op: Operation, patch = {}): RemoteRecord => ({
   revision: 1, lastOpId: op.opId, updatedBy: 'D3', seq: 1, deleted: false,
 });
 
-function fakeTransport(result: (op: Operation) => OpResult | null): Transport {
+function fakeTransport(result: (op: Operation) => OpResult | null, capabilities: string[] | null = [ORDERS_CAPABILITY]): Transport {
   return {
     async push(request) {
       const response = request.ops.slice(0, 1).map(result).filter((entry) => entry !== null);
       return { status: 200, body: { epoch: '', results: response } };
     },
     async pull() {
-      return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } };
+      return { status: 200, body: { epoch: '', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, ...(capabilities && { capabilities }) } };
     },
   };
 }
 
-async function fixture(transport: Transport, code = 'D3') {
+async function fixture(transport: Transport, code = 'D3', negotiated = true) {
   const factory = new IDBFactory();
   const name = 'pedidos-ficticios';
   const make = (store: IndexedDbRecordStore): CatalogDeps => {
@@ -44,10 +44,61 @@ async function fixture(transport: Transport, code = 'D3') {
     return { store, newId, now: () => now, author: 'uid-ficticio', engine: new SyncEngine(store, transport, { deviceId: 'dev-ficticio', deviceCode: code }, newId) };
   };
   const first = await IndexedDbRecordStore.open(name, factory);
+  if (negotiated) await first.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
   return { first, deps: make(first), reopen: async () => make(await IndexedDbRecordStore.open(name, factory)) };
 }
 
 describe('durable order conversion', () => {
+  it('keeps quote writes available on a Worker without orders-v1 and rejects new orders and payments', async () => {
+    const transport = fakeTransport((op) => ({ opId: op.opId, status: 'applied', record: remote(op) }), null);
+    const sent = vi.spyOn(transport, 'push');
+    const { deps } = await fixture(transport, 'D3', false);
+    await deps.engine.sync();
+    expect(await deps.engine.ordersEnabled()).toBe(false);
+    await expect(convertOrder(deps, 'pedido-ficticio', source, delivery)).rejects.toThrow('Pedidos está en pausa');
+    await expect(deps.engine.appendPayment('pago-ficticio', {})).rejects.toThrow('Pedidos está en pausa');
+    expect(await deps.store.listPending()).toEqual([]);
+    await deps.engine.create('quote', 'cotizacion-ficticia', { status: 'borrador' });
+    await deps.engine.sync();
+    expect(sent.mock.calls.map(([request]) => [request.protocolVersion, request.ops.map((op) => op.entity)])).toEqual([[1, ['quote']]]);
+  });
+
+  it('leaves queued orders intact if the old Worker rejects their envelope after rollback', async () => {
+    const transport = fakeTransport((op) => ({ opId: op.opId, status: 'applied', record: remote(op) }), null);
+    const original = transport.push;
+    const sent = vi.spyOn(transport, 'push').mockImplementation((request) => request.protocolVersion === ORDERS_PROTOCOL_VERSION
+      ? Promise.resolve({ status: 426, body: { error: 'protocol_unsupported' } }) : original(request));
+    const { deps } = await fixture(transport);
+    await convertOrder(deps, 'pedido-ficticio', source, delivery);
+    await deps.engine.create('quote', 'cotizacion-ficticia', { status: 'borrador' });
+    expect(await deps.engine.sync()).toMatchObject({ state: 'synced', pushed: 1, pending: 1 });
+    expect(sent.mock.calls.map(([request]) => [request.protocolVersion, request.ops.map((op) => op.entity)]))
+      .toEqual([[2, ['order', 'quote']], [1, ['quote']]]);
+    expect(await deps.engine.ordersEnabled()).toBe(false);
+    expect(await deps.store.listPending()).toMatchObject([{ op: { entity: 'order', entityId: 'pedido-ficticio' } }]);
+  });
+
+  it.each(['applied', 'duplicate'] as const)('retains an advance for review when %s lacks its canonical payment', async (status) => {
+    const transport = fakeTransport((op) => ({ opId: op.opId, status, record: remote(op) }));
+    const { first, deps, reopen } = await fixture(transport);
+    await convertOrder(deps, 'pedido-ficticio', source, {
+      ...delivery, payment: { amountCents: 100, method: 'efectivo', effectiveDate: '2026-11-28' },
+    });
+    expect(await deps.engine.sync()).toMatchObject({ pushed: 0, failed: 1, pending: 0 });
+    first.close();
+    const restored = await reopen();
+    expect(readOrders(await restored.store.listRecords()).payments).toEqual([]);
+    expect(await restored.store.listFailed()).toMatchObject([{ reason: 'missing_order_payment', op: { initialPayment: { fields: { amountCents: 100 } } } }]);
+    expect(paymentReviews(await restored.store.listFailed())).toMatchObject([{ fields: { amountCents: 100 } }]);
+  });
+
+  it('counts unreadable, active orders and payments without adapting historical fields', async () => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    const old = { ...remote({ entity: 'order', entityId: 'antiguo', opId: 'op', kind: 'create', protocolVersion: 1, deviceId: 'D3', fields: { state: 'nuevo' } }) };
+    await deps.store.applyPullPage([old, { ...old, id: 'baja', deleted: true }, { ...old, entity: 'payment', id: 'pago-antiguo', fields: { reference: 'prueba' } }], {});
+    expect(readOrders(await deps.store.listRecords())).toMatchObject({ orders: [], payments: [], unreadable: 2 });
+  });
+
   it('keeps counter acceptance, folio and one intent together through interruption and reopen', async () => {
     let sends = 0;
     let applied: RemoteRecord | null = null;
@@ -56,7 +107,9 @@ describe('durable order conversion', () => {
       ids.push(op.opId);
       applied ??= remote(op, { folio: 'D3-0001-B', folioReview: true });
       if (++sends === 1) throw new NetworkError();
-      return { opId: op.opId, status: 'duplicate', record: applied };
+      const payment = op.initialPayment;
+      const related = payment ? [{ ...remote(op), entity: 'payment' as const, id: payment.id, fields: payment.fields }] : undefined;
+      return { opId: op.opId, status: 'duplicate', record: applied, related };
     });
     const { first, deps, reopen } = await fixture(transport);
     const input = { ...delivery, payment: { amountCents: 100, method: 'efectivo', effectiveDate: '2026-11-28' } } as const;

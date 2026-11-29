@@ -94,6 +94,12 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 | Historial de Cotizar | ![Cotizaciones aceptadas con el cliente ficticio en S21](E-017/s21-11-historial.png) | ![Historial filtrado en Edge](E-017/11-historial.png) |
 | Movimiento reducido | ![Detalle del pedido de mostrador con escala 0 en el S21](E-017/s21-16-movimiento-reducido.png) | [Auditoría de movimiento reducido en Edge](E-017/auditoria-movimiento-reducido.json) |
 
+## Compatibilidad y restauración en QA
+
+- PASS · Consulta D1 de solo lectura del 29 de noviembre. QA tenía 4 pedidos y 6 pagos activos. De ellos, 0 pedidos con estado antiguo, 0 con `folioReview` numérico y 0 pagos con formato anterior. La consulta devolvió conteos agregados.
+- PASS · Las pruebas de compatibilidad cubren cotizaciones de la app v0.2.1 con el Worker nuevo, pausa de escrituras de Pedidos con el Worker anterior y anticipo conservado para revisión ante `applied` o `duplicate` sin su registro canónico.
+- El ensayo manual del 29 de noviembre publicó Pedidos, restauró la versión anterior y volvió a publicar. El historial de despliegues confirma la restauración de una versión previa. Las sondas públicas comprobaron disponibilidad; la comparación de invariantes de Pedidos antes y después de la restauración sigue pendiente. Las sondas autenticadas se registraron como `debt-a8e9fbcb0db3`.
+
 ## Comprobaciones abiertas
 
 | Tarea | Pendiente |

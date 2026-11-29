@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
@@ -230,7 +231,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <Button label={`Ver pedido ${linkedOrder.folio}`} onPress={() => onOrder(linkedOrder.id)} />
         ) : conversion.blocked ? (
           <Notice tone="warn">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
-        ) : <Button label="Convertir en pedido" onPress={() => onConvert(current.id)} disabled={busy} />)}
+        ) : api.ordersEnabled ? <Button label="Convertir en pedido" onPress={() => onConvert(current.id)} disabled={busy} />
+          : <Notice>{ORDERS_PAUSED}</Notice>)}
         {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'quiet'} onPress={copyForEditing} disabled={busy} />}
         {waiting && confirming === null && (
           <View style={styles.actions}>

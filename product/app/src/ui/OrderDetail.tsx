@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { correctionStates, nextOrderState, ORDER_STATES, orderLabel, type OrderState } from '../../../shared/src/domain/order';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import { agendaDateTime } from '../order/agenda';
 import type { OrderRecord } from '../order/repository';
@@ -102,11 +103,12 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         </View>
         {recovered && <Notice tone="warn">Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
         <PendingOrder order={order} onRetry={() => void api.sync()} />
+        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice tone="warn">Confirma el folio {order.folio} con tu cliente.</Notice>}
-        {next && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy} />}
+        {next && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy || !api.ordersEnabled} />}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         <OrderTimeline order={order} tying={tying} />
-        <Button variant="quiet" label="Anotar pago" onPress={() => setMode('payments')} />
+        <Button variant="quiet" label="Anotar pago" disabled={!api.ordersEnabled} onPress={() => setMode('payments')} />
         <Button variant="quiet" label="Comprobante del pedido" onPress={() => setMode('receipt')} />
         <OrderDisclosure label={order.modality === 'envio' ? 'Datos del envío' : 'Datos de recolección'}>
           <Body>{[order.deliveryDate, shift, order.deliveryTime].filter(Boolean).join(' · ')}</Body>
@@ -139,7 +141,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           {typeof order.fields.deliveredAt === 'string' && <Body muted>Entrega · {agendaDateTime(order.fields.deliveredAt)}</Body>}
           {state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
         </OrderDisclosure>
-        {(earlier.length > 0 || state !== 'entregado' && state !== 'cancelado') && <OrderDisclosure label="Más acciones">
+        {api.ordersEnabled && (earlier.length > 0 || state !== 'entregado' && state !== 'cancelado') && <OrderDisclosure label="Más acciones">
           {earlier.length > 0 && <Button variant="quiet" label="Volver a un estado anterior" onPress={() => setMode('correction')} />}
           {state !== 'entregado' && state !== 'cancelado' && <Button variant="quiet" label="Cancelar pedido" onPress={() => setMode('cancel')} />}
         </OrderDisclosure>}

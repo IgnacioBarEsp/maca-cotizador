@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { DELIVERY_MODES, PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, suggestedAdvance } from '../order/payments';
 import { shiftHours } from '../order/agenda';
@@ -70,10 +71,11 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
     <View style={styles.root}>
       <BackBar label={step === 0 ? (source.kind === 'counter' ? 'Pedidos' : 'Cotización') : STEPS[step - 1]!} onPress={back} />
       <Screen scrollKey={step} footer={<View style={styles.footer}><Button label={busy ? 'Guardando…' : step < 2 ? 'Continuar' : source.kind === 'counter' ? 'Guardar venta' : 'Guardar pedido'}
-        disabled={busy || !nextValid || (step === 2 && (invalidDeposit || (withoutAdvance && !input.advanceReason?.trim())))}
+        disabled={busy || !api.ordersEnabled || !nextValid || (step === 2 && (invalidDeposit || (withoutAdvance && !input.advanceReason?.trim())))}
         onPress={() => step < 2 ? setStep(step + 1) : void save()} /></View>}>
         <Eyebrow>{source.kind === 'counter' ? 'Venta en tienda' : 'Convertir en pedido'}</Eyebrow>
         <Title>{HEADLINES[step]}</Title>
+        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         <View accessibilityLabel={STEPS[step] + ', paso ' + (step + 1) + ' de 3'} accessible>
           <GoldRibbon progress={(step + 1) / 3} />
           <Row style={styles.stepNames}>{STEPS.map((name, index) =>

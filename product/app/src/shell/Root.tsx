@@ -174,6 +174,7 @@ function Shell({ api }: { api: SessionApi }) {
     setQuote(record.status === 'borrador' ? draftFromRecord(record) : record);
   };
   const startConversion = (source: OrderSource) => {
+    if (!api.ordersEnabled) return;
     api.setMessage('');
     setConversion({ source, orderId: randomUUID() });
   };

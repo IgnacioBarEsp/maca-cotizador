@@ -451,6 +451,38 @@
         "flow": "build-quoter-remediation",
         "evidence": "product/server/src/sync.ts (quoteDates con FUTURE_DATE_MARGIN_MS de 6 h) y product/server/test/quote.test.ts («rechaza fechas de envío o de respuesta en el futuro, con margen para un reloj un poco adelantado»): sentAt a 48 h y acceptedAt a 30 h se rechazan sin cambiar la revisión; sentAt a 1 h se acepta. Worker 101 de 101 (28 nov 2026)."
       }
+    },
+    {
+      "id": "debt-a8e9fbcb0db3",
+      "title": "Sondas autenticadas de pedidos en el despliegue de QA",
+      "description": "Sondas autenticadas de pedidos en el despliegue de QA",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": ".github/workflows/deploy-qa.yml",
+      "consequence": "Las sondas públicas del despliegue comprueban disponibilidad, sin comprobar conversión, pago ni invariantes después de restaurar.",
+      "remediation": "Agregar una sonda autenticada de conversión y pago ficticios y verificar invariantes de rollback con una cuenta dedicada.",
+      "evidence": [
+        {
+          "type": "code-reference",
+          "ref": ".github/workflows/deploy-qa.yml",
+          "date": "2026-11-29"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "build-orders-remediation",
+          "date": "2026-11-29"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-11-29",
+      "updatedAt": "2026-11-29",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

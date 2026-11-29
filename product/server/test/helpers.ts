@@ -216,8 +216,10 @@ export interface TestClient {
 export async function newClient(uid?: string, random?: Random): Promise<TestClient> {
   const link = await linkDevice(uid);
   const store = new MemoryRecordStore();
-  await store.setMeta({ epoch: link.epoch, folioServerHigh: String(link.folioHighWater) });
   const transport = new WorkerTransport(link.credential, random);
+  const negotiated = await new WorkerTransport(link.credential).pull(0, link.epoch);
+  const capabilities = (negotiated.body as PullResponse).capabilities ?? [];
+  await store.setMeta({ epoch: link.epoch, folioServerHigh: String(link.folioHighWater), ordersCapability: capabilities.includes('orders-v1') ? 'orders-v1' : null });
   const engine = new SyncEngine(store, transport, { deviceId: link.deviceId, deviceCode: link.deviceCode }, () => crypto.randomUUID());
   return { link, store, transport, engine };
 }

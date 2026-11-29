@@ -9,6 +9,8 @@ import {
   type RecordStore,
 } from './store';
 import {
+  ORDERS_CAPABILITY,
+  ORDERS_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
   formatFolio,
@@ -73,6 +75,12 @@ function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
 }
 
+export const ORDERS_PAUSED = 'Pedidos está en pausa un momento; tus cotizaciones siguen funcionando';
+
+function isOrderWrite(entity: EntityName): boolean {
+  return entity === 'order' || entity === 'payment';
+}
+
 export const META = {
   epoch: 'epoch',
   cursor: 'cursor',
@@ -81,6 +89,7 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  ordersCapability: 'ordersCapability',
 } as const;
 
 /**
@@ -97,9 +106,18 @@ export class SyncEngine {
     private readonly newId: () => string,
   ) {}
 
+  async ordersEnabled(): Promise<boolean> {
+    return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
+  }
+
+  private async requireOrders(entity: EntityName): Promise<void> {
+    if (isOrderWrite(entity) && !(await this.ordersEnabled())) throw new Error(ORDERS_PAUSED);
+  }
+
   create(entity: EntityName, id: string, fields: Fields): Promise<Operation> {
     return this.serialize(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
+      await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op);
@@ -110,6 +128,7 @@ export class SyncEngine {
   /** Assigns the display folio in the same local transaction that creates the order. */
   createOrder(id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment']): Promise<Operation> {
     return this.serialize(async () => {
+      await this.requireOrders('order');
       const existing = await this.store.getRecord('order', id);
       if (existing) throw new Error('Este pedido ya estaba guardado.');
       const quoteId = String(fields.quoteId);
@@ -152,6 +171,7 @@ export class SyncEngine {
   update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord) => void): Promise<Operation> {
     return this.serialize(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
+      await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       checkCurrent?.(existing);
@@ -166,6 +186,8 @@ export class SyncEngine {
 
   remove(entity: EntityName, id: string): Promise<Operation> {
     return this.serialize(async () => {
+      if (isAppendOnly(entity)) throw new Error('Un pago no se borra: se registra una reversa.');
+      await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       const op = this.op(entity, id, 'delete', {});
@@ -181,6 +203,7 @@ export class SyncEngine {
   /** Payments are append-only; a correction is a new entry with `reverses` set to the original id. */
   appendPayment(id: string, fields: Fields, check?: () => Promise<void>): Promise<Operation> {
     return this.serialize(async () => {
+      await this.requireOrders('payment');
       if (await this.store.getRecord('payment', id)) throw new Error(`El pago ${id} ya existe.`);
       await check?.();
       const op = this.op('payment', id, 'append', fields);
@@ -243,14 +266,22 @@ export class SyncEngine {
     for (;;) {
       const pending = await this.store.listPending();
       const held = new Set((await this.store.listFailed()).map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
-      const batch = pending.filter((entry) => !held.has(recordKey(entry.op.entity, entry.op.entityId))).slice(0, PUSH_BATCH_LIMIT);
+      const ordersEnabled = await this.ordersEnabled();
+      const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity)) && !held.has(recordKey(op.entity, op.entityId))).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
+      const includesOrders = batch.some(({ op }) => isOrderWrite(op.entity));
       let response: TransportResponse<PushResponse>;
       try {
-        response = await this.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
+        response = await this.transport.push({ protocolVersion: includesOrders ? ORDERS_PROTOCOL_VERSION : PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
       } catch (error) {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
+      }
+      if (includesOrders && response.status === 426 && (response.body as ErrorBody).error === 'protocol_unsupported') {
+        // A rollback can happen between the last pull and this request. The v1 Worker rejects the
+        // entire envelope before it writes anything. Keep these captures and keep syncing quotes.
+        await this.store.setMeta({ [META.ordersCapability]: null });
+        continue;
       }
       if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
       const body = response.body as PushResponse;
@@ -278,6 +309,7 @@ export class SyncEngine {
       const meta: Record<string, string | null> = {
         [META.cursor]: String(body.nextCursor),
         [META.folioServerHigh]: String(serverHigh),
+        [META.ordersCapability]: Array.isArray(body.capabilities) && body.capabilities.includes(ORDERS_CAPABILITY) ? ORDERS_CAPABILITY : null,
         ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString() }),
       };
       // A deletion also removes the copy kept in "recuperados" (D-019), in the same transaction.
@@ -308,8 +340,14 @@ export class SyncEngine {
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
-      if (result.status === 'invalid' || ((entry.op.entity === 'payment' || entry.op.initialPayment) && result.status === 'gone')) {
-        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: result.status === 'gone' ? 'gone' : result.reason ?? 'invalid', record: result.record });
+      const initialPayment = entry.op.initialPayment;
+      const missingInitialPayment = initialPayment && (result.status === 'applied' || result.status === 'duplicate')
+        && !result.related?.some((item) => item.entity === 'payment' && item.id === initialPayment.id && !item.deleted
+          && item.seq > 0 && item.fields.orderId === entry.op.entityId && item.fields.amountCents === initialPayment.fields.amountCents);
+      const goneCapture = result.status === 'gone' && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'));
+      if (missingInitialPayment || result.status === 'invalid' || goneCapture) {
+        const reason = missingInitialPayment ? 'missing_order_payment' : result.status === 'gone' ? 'gone' : result.reason ?? 'invalid';
+        failed.push({ localSeq: entry.localSeq, op: entry.op, reason, record: result.record });
         if (result.status === 'gone') {
           report.gone += 1;
         } else report.failed += 1;
@@ -339,9 +377,8 @@ export class SyncEngine {
         const quoteId = String(entry.op.fields.quoteId);
         latest.set(recordKey('quote', quoteId), tombstone('quote', quoteId));
       }
-      if (entry.op.initialPayment && ['invalid', 'conflict', 'gone'].includes(result.status)) {
-        const paymentId = entry.op.initialPayment.id;
-        latest.set(recordKey('payment', paymentId), tombstone('payment', paymentId));
+      if (initialPayment && (missingInitialPayment || ['invalid', 'conflict', 'gone'].includes(result.status))) {
+        latest.set(recordKey('payment', initialPayment.id), tombstone('payment', initialPayment.id));
       }
     });
 

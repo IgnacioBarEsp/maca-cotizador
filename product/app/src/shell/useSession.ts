@@ -71,6 +71,7 @@ export function useSession() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
   const [orderData, setOrderData] = useState<ReturnType<typeof readOrders> | null>(null);
+  const [ordersEnabled, setOrdersEnabled] = useState(false);
   const [lastPullAt, setLastPullAt] = useState<string | null>(null);
   const [reminderStatus, setReminderStatus] = useState<ReminderStatus>('off');
   const [remindersEnabled, setRemindersEnabled] = useState(false);
@@ -105,12 +106,15 @@ export function useSession() {
   }, []);
 
   const refresh = useCallback(async (current: Session) => {
-    const [records, rejected, pullAt] = await Promise.all([current.store.listRecords(), rejectedPhotos(current.store), current.store.getMeta(META.lastPullAt)]);
+    const [records, rejected, pullAt, canWriteOrders] = await Promise.all([
+      current.store.listRecords(), rejectedPhotos(current.store), current.store.getMeta(META.lastPullAt), current.engine.ordersEnabled(),
+    ]);
     if (sessionRef.current !== current) return;
     setCatalog(readCatalog(records));
     setRejectedPhotoKeys(rejected);
     setQuoteData(readQuotes(records));
     setOrderData(readOrders(records));
+    setOrdersEnabled(canWriteOrders);
     setLastPullAt(pullAt);
     setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
@@ -412,6 +416,7 @@ export function useSession() {
     catalog,
     quoteData,
     orderData,
+    ordersEnabled,
     lastPullAt,
     reminderStatus,
     remindersEnabled,

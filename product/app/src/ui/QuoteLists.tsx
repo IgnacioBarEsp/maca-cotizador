@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { StyleSheet, View } from 'react-native';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { localDate } from '../../../shared/src/domain/quote';
@@ -150,7 +151,8 @@ function QuoteHistoryCard({ api, quote, now, client, onOpen, onConvert, onOrder 
     <Body muted>{authorLabel(quote.createdBy, api.session?.author, LOCAL_AUTHOR)}</Body>
     {quote.finalPriceCents === null ? <Body muted>Sin precio final</Body> : <AmountPanel label="Total" amount={formatMoney(quote.finalPriceCents)} />}
     {linkedOrder ? <Button compact label={'Ver pedido ' + linkedOrder.folio} onPress={() => onOrder(linkedOrder.id)} />
-      : conversion && !conversion.blocked && <Button compact label="Convertir en pedido" onPress={() => onConvert(quote.id)} />}
+      : conversion && !conversion.blocked && (api.ordersEnabled
+        ? <Button compact label="Convertir en pedido" onPress={() => onConvert(quote.id)} /> : <Body muted>{ORDERS_PAUSED}</Body>)}
     <Button compact variant="quiet" label="Ver cotización" onPress={onOpen} />
   </Card>;
 }

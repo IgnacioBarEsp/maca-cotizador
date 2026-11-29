@@ -156,6 +156,9 @@ These decisions supersede any conflicting earlier sentence in this document and 
 
 ## Decisiones de implementación
 
+- La app habilita escrituras de órdenes y pagos tras recibir `orders-v1` en una descarga autenticada. Conserva la capacidad en el dispositivo para la captura sin conexión. Envía las escrituras de Pedidos en un sobre de versión `2`. Un Worker anterior rechaza ese sobre antes de escribir. El dispositivo conserva las capturas y sigue enviando cotizaciones con el sobre `1`. Si una respuesta confirma el pedido sin acreditar el anticipo en `related`, la app guarda el importe para revisión y lo excluye del saldo hasta reconciliarlo.
+- El inventario de QA del 29 de noviembre contó 4 pedidos y 6 pagos activos y detectó cero estados antiguos, `folioReview` numéricos y pagos sin los campos requeridos. Se omite el adaptador para esos formatos y la agenda avisa si recibe registros que no puede mostrar.
+
 - D-049 traslada la confirmación de supuestos reversibles al formulario y a la videollamada. La tarea 0.2 sigue pendiente de la respuesta de MACA.
 - La venta local se guarda con una nueva cotización de mostrador y el pedido. IndexedDB cifra ambos snapshots, incluido el que viaja dentro de la intención. El Worker devuelve el pedido desde el mismo lote para mantener el máximo de 12 sentencias y reserva la conversión incluso tras una baja.
 - Si la florista anota un importe recibido en el asistente, se guardan pago, folio, pedido y, cuando corresponde, la cotización de mostrador en la misma intención local y el mismo lote D1. Si gana otra conversión, el importe queda fuera del saldo y aparece en «Pagos por revisar». En el asistente la fecha del pago es hoy en Ciudad de México. Para fechas anteriores se usa «Anotar pago» desde el pedido.

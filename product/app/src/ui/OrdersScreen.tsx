@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import { AGENDA_TABS, agendaDateTime, agendaOrders, groupAgenda, shiftHours, type AgendaTab } from '../order/agenda';
 import type { OrderRecord } from '../order/repository';
@@ -70,7 +71,9 @@ export function OrdersScreen({ api, header, onSale, onOpen }: {
         </View>
         <PaperSegments options={AGENDA_TABS} value={tab} onChange={setTab} names={DAYS} />
         <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por folio, cliente o ramo" />
-        <Button label="Venta en tienda" onPress={onSale} />
+        {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
+        {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
+        <Button label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
         <PaymentReview api={api} orders={orders} />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
         {api.session?.linkedCode && api.remindersSupported && <>

@@ -17,6 +17,15 @@ async function fixture() {
 const payment = { amountCents: 100, method: 'efectivo', effectiveDate: '2026-11-28' } as const;
 
 describe('order payments', () => {
+  it('rejects local removal of an append-only payment without a tombstone or another queued write', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order', payment, 'realizado');
+    const before = await deps.store.listPending();
+    await expect(deps.engine.remove('payment', 'realizado')).rejects.toThrow('Un pago no se borra');
+    expect(await deps.store.getRecord('payment', 'realizado')).toMatchObject({ deleted: false, fields: { amountCents: 100 } });
+    expect(await deps.store.listPending()).toEqual(before);
+  });
+
   it('tracks overpayment, effective date, author and one reversal despite parallel taps', async () => {
     const deps = await fixture();
     await savePayment(deps, 'order', payment);

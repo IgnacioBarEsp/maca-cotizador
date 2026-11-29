@@ -60,13 +60,18 @@ type Zone = { id: string; name: string; suggestedCents: number };
 
 export function readOrders(records: LocalRecord[]) {
   const settings = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted)?.fields;
+  let unreadable = 0;
   const orders = records.flatMap((record) => {
     const order = readOrder(record);
+    if (!order && record.entity === 'order' && !record.deleted) unreadable += 1;
     return order ? [order] : [];
   });
+  const payments = readPayments(records);
+  unreadable += records.filter((record) => record.entity === 'payment' && !record.deleted).length - payments.length;
   return {
     orders,
-    payments: readPayments(records),
+    payments,
+    unreadable,
     shifts: JSON.parse(String(settings?.shifts ?? SEED_SETTINGS.shifts)) as Shift[],
     zones: JSON.parse(String(settings?.zones ?? SEED_SETTINGS.zones ?? '[]')) as Zone[],
   };
