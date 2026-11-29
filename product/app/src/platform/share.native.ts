@@ -20,10 +20,10 @@ export async function canShareQuoteImage(): Promise<boolean> {
   }
 }
 
-export async function prepareQuoteImage(target: View): Promise<PreparedQuoteImage | ShareProblem> {
+export async function prepareQuoteImage(target: View, options?: { name: string; download?: boolean }): Promise<PreparedQuoteImage | ShareProblem> {
   if (!await canShareQuoteImage()) return { problem: 'Este teléfono no permite compartir imágenes. Puedes compartir el texto.' };
   try {
-    const uri = await captureRef(target, { format: 'png', result: 'tmpfile', fileName: 'cotizacion-maca' });
+    const uri = await captureRef(target, { format: 'png', result: 'tmpfile', fileName: options?.name.replace(/\.png$/, '') ?? 'cotizacion-maca' });
     let shared = false;
     return {
       async share() {

@@ -40,15 +40,28 @@ export async function canShareQuoteImage(): Promise<boolean> {
 }
 
 /** Prepare the file before the press so the share sheet can open on that user gesture. */
-export async function prepareQuoteImage(target: View): Promise<PreparedQuoteImage | ShareProblem> {
-  if (!await canShareQuoteImage()) return FILES_UNAVAILABLE;
+export async function prepareQuoteImage(target: View, options?: { name: string; download?: boolean }): Promise<PreparedQuoteImage | ShareProblem> {
+  if (!options?.download && !await canShareQuoteImage()) return FILES_UNAVAILABLE;
   try {
     const { captureRef } = await import('react-native-view-shot');
     const data = await captureRef(target, { format: 'png', result: 'base64' });
     // Decode locally so the content security policy can keep data: out of connect-src.
     const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
-    const file = new File([bytes], IMAGE_NAME, { type: PNG });
-    if (!canShareFile(file)) return FILES_UNAVAILABLE;
+    const file = new File([bytes], options?.name ?? IMAGE_NAME, { type: PNG });
+    if (!canShareFile(file)) {
+      if (!options?.download) return FILES_UNAVAILABLE;
+      const url = URL.createObjectURL(file);
+      return {
+        async share() {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = file.name;
+          link.click();
+          return 'shared';
+        },
+        release() { URL.revokeObjectURL(url); },
+      };
+    }
     return {
       async share() {
         try {

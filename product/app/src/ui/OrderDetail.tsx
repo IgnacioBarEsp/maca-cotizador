@@ -11,12 +11,13 @@ import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Field, Heading, Noti
 import { OrderStatus, PendingOrder } from './OrdersScreen';
 import { OrderOutcome } from './OrderOutcome';
 import { BalancePanel, OrderPayments } from './OrderPayments';
+import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { color, space } from './theme';
 
 export function OrderDetail({ api, order, onBack, recovered }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean;
 }) {
-  const [mode, setMode] = useState<'correction' | 'advance' | 'delivery' | 'cancel' | 'payments' | null>(null);
+  const [mode, setMode] = useState<'correction' | 'advance' | 'delivery' | 'cancel' | 'payments' | 'receipt' | null>(null);
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ export function OrderDetail({ api, order, onBack, recovered }: {
   const hasAdvance = paymentSummary(order.totalCents, payments).paid > 0;
   const closePanel = () => { setMode(null); setReason(''); setTarget(null); api.setMessage(''); };
   const back = () => { if (!busy) mode ? closePanel() : onBack(); };
-  useBack(back, api.phase === 'lista');
+  useBack(back, api.phase === 'lista' && mode !== 'receipt');
   const run = async (action: () => Promise<boolean | null>) => {
     if (busy) return;
     setBusy(true);
@@ -52,6 +53,8 @@ export function OrderDetail({ api, order, onBack, recovered }: {
     else if (state === 'pendiente_anticipo') void move(next, { hasAdvance });
     else void move(next);
   };
+
+  if (mode === 'receipt') return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
 
   return (
     <View style={styles.root}>
@@ -78,6 +81,7 @@ export function OrderDetail({ api, order, onBack, recovered }: {
         {!mode && earlier.length > 0 && <Button variant="quiet" label="Volver a un estado anterior" onPress={() => setMode('correction')} />}
         {!mode && state !== 'entregado' && state !== 'cancelado' && <Button variant="quiet" label="Cancelar pedido" onPress={() => setMode('cancel')} />}
         {!mode && <Button variant="quiet" label="Anotar pago" onPress={() => setMode('payments')} />}
+        {!mode && <Button variant="quiet" label="Comprobante del pedido" onPress={() => setMode('receipt')} />}
         {(mode === 'delivery' || mode === 'cancel') && <OrderOutcome api={api} order={order} mode={mode} busy={busy} run={(action) => void run(action)} onBack={closePanel} />}
         {mode === 'advance' && <Card>
           <Heading>Confirmar sin anticipo</Heading>
