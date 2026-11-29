@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "add-release-pipeline",
+  "issue": 125,
+  "reviewedOn": "2026-11-28",
+  "evidenceRef": "docs/engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La entrada de la residencia conserva sus enlaces. El README raíz ubica los módulos y enlaza la nueva guía técnica.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Automatizar la entrega de QA conserva los objetivos y entregables del plan de residencia.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La configuración del pipeline corre por cuenta de quien administra el repositorio. La sesión de validación con floristas conserva su guion.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El despliegue y la firma son pasos operativos. Permanecen las actividades previstas para el piloto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El cambio de infraestructura queda trazado en el issue y en OpenSpec. El registro de hitos de producto conserva su alcance.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El pipeline conserva el alcance funcional aprobado y agrega evidencia técnica para las futuras entregas.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    }
+  ]
+}
