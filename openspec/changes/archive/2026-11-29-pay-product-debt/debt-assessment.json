@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "flow": "pay-product-debt",
+  "date": "2026-11-28",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "resolves": [
+    {
+      "id": "debt-2d5ea0e0bcb9",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/quote/repository.test.ts"
+    },
+    {
+      "id": "debt-cf50bba05479",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/ui/motion.test.ts"
+    },
+    {
+      "id": "debt-1aca42491fcd",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/catalog/images.test.ts"
+    }
+  ],
+  "exceptions": [],
+  "notes": "El assessment corregido antes del archivo resuelve tres deudas. La revisión adversarial de #128 (B-01 y M-01, E-018) retiró la limpieza de KV y reabrió debt-bd132967e1a2. Git conserva la captura anterior."
+}

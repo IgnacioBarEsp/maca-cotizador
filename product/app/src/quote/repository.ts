@@ -182,7 +182,7 @@ function editableFields(quote: QuoteValues): Fields {
 
 function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[]): QuoteDraft {
   const { lines } = values;
-  const orderedFactors = [...factors].sort((a, b) => Number(b.isBase) - Number(a.isBase));
+  const orderedFactors = orderedQuoteFactors(factors);
   const numbers = storedNumbers(lines, orderedFactors, null);
   const finalPriceCents = numbers.references[0]?.priceCents ?? null;
   return {
@@ -263,9 +263,25 @@ export function draftStaleLines(quote: Pick<QuoteRecord, 'status' | 'lines' | 'u
   return staleLines(quote.lines, byId, quote.useSeasonPrices);
 }
 
-export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices): QuoteDraft {
+function orderedQuoteFactors(factors: Factor[]): Factor[] {
+  return [...factors].sort((a, b) => Number(b.isBase) - Number(a.isBase));
+}
+
+export function draftPricesChanged(draft: Pick<QuoteDraft, 'references'>, factors: Factor[]): boolean {
+  const previous = factorsOf(draft.references);
+  const current = orderedQuoteFactors(factors);
+  return previous.length !== current.length || current.some((factor, index) => {
+    const before = previous[index];
+    return !before || before.id !== factor.id || before.label !== factor.label
+      || !Rational.fromDecimal(before.multiplier).sub(Rational.fromDecimal(factor.multiplier)).isZero()
+      || before.isBase !== factor.isBase;
+  });
+}
+
+export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices, factors = factorsOf(draft.references)): QuoteDraft {
   const lines = refreshLines(draft.lines, new Map(materials.map((material) => [material.id, material])), useSeasonPrices);
-  return editDraft(draft, { lines, useSeasonPrices });
+  const numbers = storedNumbers(lines, orderedQuoteFactors(factors), draft.finalPriceCents);
+  return editDraft({ ...draft, references: numbers.references }, { lines, useSeasonPrices });
 }
 
 /**

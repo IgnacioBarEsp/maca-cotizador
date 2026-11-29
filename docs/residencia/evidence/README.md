@@ -23,5 +23,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 
 - [E-015 — cotizador desde un ramo](E-015-build-quoter.md) — #112: tarjeta, cotización local, sincronización entre dos cuentas ficticias y CPU en QA. Distingue las comprobaciones de API y el recorrido físico.
 - [E-016 — cargar el catálogo completo](E-016-load-real-catalog.md) — #43: el paquete con ramos, recetas y fotos, su plan antes de cargar, la carga ficticia en QA y la llegada del catálogo real al Galaxy S21, solo con conteos (D-048).
+- [E-018 — deuda de producto y gates de D-041](E-018-pay-product-debt.md) — #128: correcciones y resultados de QA.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
