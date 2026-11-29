@@ -1,6 +1,6 @@
 # E-018 · Deuda de producto y gates de D-041
 
-Ensayo de QA del 28 de noviembre de 2026. Correcciones y comprobaciones locales del 29 de noviembre. Cambio [pay-product-debt](../../../openspec/changes/pay-product-debt/TLDR.md), issue #128.
+Ensayo de QA del 28 de noviembre de 2026. Correcciones y comprobaciones locales del 29 de noviembre. Cambio [pay-product-debt](../../../openspec/changes/archive/2026-11-29-pay-product-debt/TLDR.md), issue #128.
 
 ## Deuda de producto
 

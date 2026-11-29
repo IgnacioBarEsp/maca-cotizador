@@ -105,7 +105,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/pay-product-debt/proposal.md",
+      "ref": "openspec/changes/archive/2026-11-29-pay-product-debt/proposal.md",
       "justification": "Issue #128 comprobado con gh issue view y compuerta de propuesta 13/13.",
       "profileCondition": null
     },
@@ -113,7 +113,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/pay-product-debt/proposal.md",
+      "ref": "openspec/changes/archive/2026-11-29-pay-product-debt/proposal.md",
       "justification": "Documentation, ui y auth-security. git diff origin/main -- product/server queda vacío.",
       "profileCondition": null
     },
@@ -121,7 +121,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/pay-product-debt/residency-state-review.json",
+      "ref": "openspec/changes/archive/2026-11-29-pay-product-debt/residency-state-review.json",
       "justification": "Revisión de seis guías. npm run residency:state:check en PASS.",
       "profileCondition": null
     },
