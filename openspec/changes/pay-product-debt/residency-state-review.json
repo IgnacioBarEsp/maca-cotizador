@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "change": "pay-product-debt",
   "issue": 128,
-  "reviewedOn": "2026-11-28",
+  "reviewedOn": "2026-11-29",
   "evidenceRef": "docs/residencia/evidence/E-018-pay-product-debt.md",
   "reviews": [
     {
@@ -17,7 +17,7 @@
     {
       "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
       "status": "reviewed-no-change",
-      "rationale": "Las cuatro correcciones mantienen los módulos y entregables del plan.",
+      "rationale": "Las tres correcciones mantienen los módulos y entregables del plan.",
       "canonicalSources": [
         "docs/residencia/05-backlog-and-hours.md",
         "docs/residencia/evidence/E-015-build-quoter.md"

@@ -251,12 +251,17 @@
       "planOwner": "product-roadmap",
       "artifact": "product/server/src/images.ts",
       "consequence": "Cada foto reemplazada o de un ramo borrado queda en Workers KV sin uso. Con 400 KB por foto, el plan gratuito de 1 GB alcanza para unas 2,500 fotos, muy por encima de un catálogo de decenas de ramos, pero el espacio crece sin límite si se cambian fotos con frecuencia.",
-      "remediation": "Antes de que el catálogo crezca, agregar una limpieza de llaves huérfanas: comparar las llaves en KV con los photoKey vigentes y borrar las que no estén referenciadas después de un periodo de gracia.",
+      "remediation": "Marcar candidatas solo al reemplazar o eliminar una referencia conocida. Materializar las referencias con un índice por llave. Definir una gracia mayor que la retención de respaldos y Time Travel, respaldar cada foto antes de borrarla y ensayar la restauración conjunta de D1 y KV.",
       "evidence": [
         {
           "type": "review",
-          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Seguridad de las fotos y Pendiente, sin bloquear) y openspec/changes/establish-maca-experience/design.md (Risks / Trade-offs)",
+          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Seguridad de las fotos y Pendiente, sin bloquear) y openspec/changes/archive/2026-11-27-establish-maca-experience/design.md (Risks / Trade-offs)",
           "date": "2026-11-26"
+        },
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-018-pay-product-debt.md · revisión de #128, B-01 y M-01",
+          "date": "2026-11-29"
         }
       ],
       "occurrences": [
@@ -266,14 +271,11 @@
         }
       ],
       "issue": null,
-      "status": "resolved",
+      "status": "open",
       "exception": null,
       "createdAt": "2026-11-27",
       "updatedAt": "2026-11-29",
-      "resolution": {
-        "flow": "pay-product-debt",
-        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/server/test/photo-retirement.test.ts"
-      }
+      "resolution": null
     },
     {
       "id": "debt-1aca42491fcd",

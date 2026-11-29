@@ -15,14 +15,10 @@
       "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/ui/motion.test.ts"
     },
     {
-      "id": "debt-bd132967e1a2",
-      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/server/test/photo-retirement.test.ts"
-    },
-    {
       "id": "debt-1aca42491fcd",
       "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/catalog/images.test.ts"
     }
   ],
   "exceptions": [],
-  "notes": "Las cuatro deudas del plan de producto se resuelven con pruebas. Los gates de D-041 se registran por separado en E-018."
+  "notes": "El assessment corregido antes del archivo resuelve tres deudas. La revisión adversarial de #128 (B-01 y M-01, E-018) retiró la limpieza de KV y reabrió debt-bd132967e1a2. Git conserva la captura anterior."
 }

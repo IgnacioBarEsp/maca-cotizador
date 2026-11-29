@@ -5,56 +5,97 @@
   "surfaces": [
     "documentation",
     "ui",
-    "backend-api",
     "auth-security"
   ],
   "validations": [
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "OpenSpec local valida pay-product-debt --strict.",
+      "evidence": "npm run openspec:validate · 15 válidos, 0 inválidos.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "E-018 y registro del cambio presentes.",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · evidencia, vínculo desde D-041 y entrada directa en el índice de residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · 84 enlaces relativos en 10 Markdown, 0 rotos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · README raíz → docs/residencia/README.md → E-018.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · resultados observados, SKIP de otro proyecto y límites de Edge/Android registrados.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "Suite de app y comprobación cuadro a cuadro del reemplazo de aviso.",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · npm test de app, 188 pruebas y 3 de exportación.",
       "justification": null,
       "profileCondition": null
     },
     {
-      "id": "contract-tests",
+      "id": "accessibility-check",
       "status": "passed",
-      "evidence": "Suite completa del Worker y contrato compartido.",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · Edge: Tab, nombres de botones, región viva polite y 56 px por control.",
       "justification": null,
       "profileCondition": null
     },
     {
-      "id": "error-path-tests",
+      "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "KV simulado con fallo de borrado conserva el retiro y reintenta. El cliente conserva la copia local tras un rechazo.",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · aviso del kit en dos anchos, con crema-dorado de dirección B y medición de opacidad.",
       "justification": null,
       "profileCondition": null
     },
     {
-      "id": "compatibility-tests",
+      "id": "responsive-check-when-configured",
       "status": "passed",
-      "evidence": "Migrations 0001 a 0004 y suite completa workerd. Compatibilidad con borradores previos comprobada con referencias guardadas.",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · Edge a 390 y 1280 px sin desbordamiento horizontal del aviso.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · npm test del Worker, 101 pruebas, incluidas lista permitida y credencial de teléfono.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "session-negative-tests",
       "status": "passed",
-      "evidence": "E-018: token auténtico vencido, 401 en vínculo y pull sin cambios en 13 tablas de D1. Otro proyecto SKIP sin credencial ficticia.",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · 401 en vínculo/pull tras vencer el token y hashes de 13 tablas idénticos. Otro proyecto SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · npm --prefix product/app audit --omit=dev --json: 8 avisos heredados; diff de manifiesto y lockfile vacío.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · barrido local del diff: 0 coincidencias de llaves Firebase, JWT, URL workers.dev, claves privadas o tokens GitHub.",
       "justification": null,
       "profileCondition": null
     }
@@ -65,7 +106,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/pay-product-debt/proposal.md",
-      "justification": "Issue #128 y compuerta de propuesta 13/13.",
+      "justification": "Issue #128 comprobado con gh issue view y compuerta de propuesta 13/13.",
       "profileCondition": null
     },
     {
@@ -73,7 +114,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/pay-product-debt/proposal.md",
-      "justification": "Alcance de documentación, interfaz, API y autenticación.",
+      "justification": "Documentation, ui y auth-security. git diff origin/main -- product/server queda vacío.",
       "profileCondition": null
     },
     {
@@ -81,23 +122,79 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/pay-product-debt/residency-state-review.json",
-      "justification": "Seis guías revisadas.",
+      "justification": "Revisión de seis guías. npm run residency:state:check en PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "La revisión retiró el barrido. D-041 separa la recuperación de escritorio del desalojo real.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "Aviso y acciones del kit bajo el contrato visual de dirección B. Verificación web local en dos anchos.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "Foco por Tab, ambos nombres y región viva en el árbol de accesibilidad de Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "RamoScreen.test.ts muestra aviso y acciones solo para la foto rechazada. Falla de red pendiente. QA recuperó el borrador sin conexión.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "Autenticación y recuperación: límite de confianza entre token de Firebase, credencial del teléfono y D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "Pruebas con cuenta ficticia existente y lectura de D1. Servidor y autenticación de producción coinciden con origin/main.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "Rollback local probado en índice Git temporal. App, shared y server coincidieron con origin/main.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión independiente pendiente.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
+      "justification": "E-018 registra el informe independiente previo y la decisión de retirar el barrido. La verificación independiente de las correcciones sigue pendiente en adversarialReview.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el Worker para detener los barridos. Reponer desde una copia local con una nueva llave de foto.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Sin despliegue del cambio ni ensayo remoto de restauración."
+    "strategy": "Volver al artefacto anterior de la app.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · ensayo local: git apply --reverse --cached y comparación de las tres rutas de producto con origin/main.",
+    "justification": "Diff de servidor vacío. Las solicitudes negativas conservaron D1 y no requirieron restauración."
   },
   "adversarialReview": {
     "status": "pending",

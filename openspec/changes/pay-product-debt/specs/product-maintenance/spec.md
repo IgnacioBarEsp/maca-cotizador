@@ -1,3 +1,7 @@
+## Alcance
+
+La limpieza automática de fotos queda fuera del cambio y `debt-bd132967e1a2` sigue abierta. La revisión adversarial de #128 (B-01 y M-01) identificó riesgos para los borradores sin conexión y los respaldos de D1. [E-018](../../../../../docs/residencia/evidence/E-018-pay-product-debt.md#decisión-de-la-revisión-adversarial)
+
 ## ADDED Requirements
 
 ### Requirement: Avisos de mantenimiento
@@ -23,17 +27,3 @@ El producto SHALL avisar cuando cambien los precios que usa un borrador o cuando
 
 - **WHEN** el servidor rechaza una foto de forma definitiva
 - **THEN** el ramo conserva la copia local y muestra un aviso con acceso a las acciones para cambiarla
-
-### Requirement: Retiro seguro de fotos huérfanas
-
-El Worker SHALL retirar solo llaves de fotos sin referencias tras siete días de gracia observada.
-
-#### Scenario: Candidata referenciada de nuevo
-
-- **WHEN** una llave candidata vuelve a tener una referencia antes del retiro
-- **THEN** el Worker conserva la foto y reinicia el seguimiento de la gracia
-
-#### Scenario: Retiro y reintento
-
-- **WHEN** una llave sigue huérfana tras la gracia y D1 confirma su retiro
-- **THEN** el Worker puede borrarla de KV sin permitir referencias nuevas a la llave retirada y reintenta el borrado si KV falla
