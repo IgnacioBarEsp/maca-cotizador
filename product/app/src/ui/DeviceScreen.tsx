@@ -126,7 +126,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
                 {contract.filter((result) => !result.ok).map((result) => `\n✗ ${result.name}: ${result.error}`).join('')}
               </Body>
             )}
-            <Body muted>Versión 0.2.0 · {Platform.OS}</Body>
+            <Body muted>Versión 0.2.1 · {Platform.OS}</Body>
           </Card>
         )}
       </Screen>

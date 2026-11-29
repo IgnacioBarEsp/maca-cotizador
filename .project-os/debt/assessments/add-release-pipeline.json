@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "add-release-pipeline",
+  "date": "2026-11-28",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "README, despliegue continuo a QA y APK en Releases (#125). Los dos fallos encontrados (sdkmanager fuera del PATH del runner y la falta de disparador manual) se corrigieron antes del merge. El despliegue y el rollback automático se ensayaron en QA; la primera Release se instaló en el S21. Las migraciones D1 son solo hacia adelante y el workflow lo declara."
+}
