@@ -120,4 +120,26 @@ describe('orders on the Worker', () => {
     expect((await send(user, op(user, 'payment', id(), 'append', future))).results[0]?.reason).toBe('bad_fields:effectiveDate:futuro');
     expect((await send(user, op(user, 'payment', id(), 'append', paymentFields(user, oid, 400, { createdBy: 'falso' })))).results[0]?.reason).toBe('bad_fields:createdBy:autor');
   });
+
+  it('allows six hours of skew only in capture instants and validates delivery authorship', async () => {
+    const user = await newClient();
+    const { create, oid } = await ownOrder(user);
+    await send(user, create);
+    const confirmed = confirmOrderFields(user);
+    const at = '2026-11-29T12:00:00Z';
+    const by = user.link.uid;
+    const history = JSON.parse(String(confirmed.stateHistory));
+    await send(user, op(user, 'order', oid, 'update', confirmed, { baseRevision: 1 }));
+    history.push({ from: 'confirmado', to: 'en_produccion', at, by });
+    await send(user, op(user, 'order', oid, 'update', { state: 'en_produccion', stateHistory: JSON.stringify(history) }, { baseRevision: 2 }));
+    history.push({ from: 'en_produccion', to: 'listo', at, by });
+    await send(user, op(user, 'order', oid, 'update', { state: 'listo', stateHistory: JSON.stringify(history) }, { baseRevision: 3 }));
+    history.push({ from: 'listo', to: 'entregado', at, by });
+    const fields = { state: 'entregado', deliveredAt: '2026-11-29T05:55:00Z', deliveryCapturedAt: at, deliveryCapturedBy: by, stateHistory: JSON.stringify(history) };
+    const deliver = (patch: Fields) => send(user, op(user, 'order', oid, 'update', { ...fields, ...patch }, { baseRevision: 4 }));
+    expect((await deliver({ deliveryCapturedBy: 'falso' })).results[0]?.reason).toBe('bad_fields:deliveryCapturedBy:autor');
+    expect((await deliver({ deliveryCapturedAt: '2026-11-29T12:00:01Z' })).results[0]?.reason).toBe('bad_fields:deliveryCapturedAt:futuro');
+    expect((await deliver({ deliveredAt: '2026-11-29T06:00:01Z' })).results[0]?.reason).toBe('bad_fields:deliveredAt:futuro');
+    expect((await deliver({})).results[0]?.status).toBe('applied');
+  });
 });

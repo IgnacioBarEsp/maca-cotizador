@@ -4,7 +4,7 @@ import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { readOrder } from './repository';
-import { moveOrder } from './state';
+import { cancelOrder, deliverOrder, moveOrder } from './state';
 
 async function fixture(patch: Fields = {}) {
   const store = new MemoryRecordStore();
@@ -36,5 +36,26 @@ describe('order transitions', () => {
     await moveOrder(deps, await read(), 'confirmado', { reason: 'Cambio ficticio' });
     expect((await read()).stateHistory).toMatchObject([...confirmed.stateHistory, { to: 'en_produccion' }, { to: 'confirmado', reason: 'Cambio ficticio' }]);
     await expect(moveOrder(deps, confirmed, 'en_produccion')).rejects.toThrow('El pedido cambió');
+  });
+
+  it('stores a late delivery across the Mexico City date boundary and keeps its audit on correction', async () => {
+    const { deps, read } = await fixture({ state: 'listo', pickupByOther: true });
+    const input = { date: '2026-11-28', time: '23:55', name: '', relation: '' };
+    await expect(deliverOrder(deps, await read(), input)).rejects.toThrow('quién recibió');
+    await expect(deliverOrder(deps, await read(), { ...input, date: '2026-11-29', time: '00:10', name: 'Persona ficticia' })).rejects.toThrow('fecha y hora');
+    await deliverOrder(deps, await read(), { ...input, name: 'Persona ficticia' });
+    await moveOrder(deps, await read(), 'listo', { reason: 'Entrega anotada por error' });
+    expect((await read()).fields).toMatchObject({
+      deliveredAt: '2026-11-29T05:55:00.000Z', deliveryCapturedAt: '2026-11-29T06:01:00Z',
+      deliveryCapturedBy: 'autor-b', receiverName: 'Persona ficticia', receiverRelation: null,
+    });
+  });
+
+  it('keeps a cancellation terminal and records the selected agreement', async () => {
+    const { deps, read } = await fixture();
+    await cancelOrder(deps, await read(), 'credito', 'Acuerdo ficticio');
+    const cancelled = await read();
+    expect(cancelled.fields).toMatchObject({ cancelOutcome: 'credito', cancelNote: 'Acuerdo ficticio', state: 'cancelado' });
+    await expect(moveOrder(deps, cancelled, 'confirmado', { reason: 'Cambio' })).rejects.toThrow('estado anterior');
   });
 });

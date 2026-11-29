@@ -54,7 +54,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 
 - [x] 2.1 Construir el detalle del pedido (`P4`) con línea de tiempo, aviso no bloqueante de `folioReview`, botón primario único, «Volver a un estado anterior» con motivo y una entrada concordante en cada transición de `stateHistory`; actor autenticado y captura UTC.
   - **Evidencia:** recorrido automatizado cubriendo transiciones, etiqueta dual de `listo`, autoría y retroceso; prueba rechaza actor falsificado e historial previo perdido (`CA-PED-05`).
-- [ ] 2.2 Construir las hojas de entrega (`D-028`) y cancelación (`D-027`) (`P6`):
+- [x] 2.2 Construir las hojas de entrega (`D-028`) y cancelación (`D-027`) (`P6`):
   - «Marcar entregado» con `deliveredAt` efectivo, `deliveryCapturedAt`/`deliveryCapturedBy` de captura autenticada, `receiverName` y `receiverRelation` en envío (o `receiverName` si `pickupByOther`), sin fotos ni firmas;
   - «Cancelar pedido» con `cancelledAt`, `cancelOutcome` (`credito`, `reembolso`, `ninguno`) y nota.
   - **Evidencia:** pruebas de campos/autoría por modalidad, ausencia de fotos/firmas, captura offline tardía, reloj 6 h adelantado y medianoche de Ciudad de México (`CA-PED-05`, `CA-CAL-07`).

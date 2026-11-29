@@ -4,15 +4,17 @@ import { correctionStates, nextOrderState, orderLabel, type OrderState } from '.
 import { formatMoney } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
 import { moveOrder, NEXT_ACTION } from '../order/state';
+import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
 import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Field, Heading, Notice, RecipeRow, Screen, Title, styles as kit, useBack } from './kit';
 import { OrderStatus, PendingOrder } from './OrdersScreen';
+import { OrderOutcome } from './OrderOutcome';
 import { color, space } from './theme';
 
 export function OrderDetail({ api, order, onBack, recovered }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean;
 }) {
-  const [mode, setMode] = useState<'correction' | 'advance' | null>(null);
+  const [mode, setMode] = useState<'correction' | 'advance' | 'delivery' | 'cancel' | null>(null);
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -24,19 +26,25 @@ export function OrderDetail({ api, order, onBack, recovered }: {
   const closePanel = () => { setMode(null); setReason(''); setTarget(null); api.setMessage(''); };
   const back = () => { if (!busy) mode ? closePanel() : onBack(); };
   useBack(back, api.phase === 'lista');
-  const move = async (to: OrderState, options: Parameters<typeof moveOrder>[3] = {}) => {
+  const run = async (action: () => Promise<boolean | null>) => {
     if (busy) return;
     setBusy(true);
     try {
-      if (await api.change((deps) => moveOrder(deps, order, to, options))) closePanel();
+      if (await action()) {
+        if (mode === 'delivery') successHaptic();
+        closePanel();
+      }
     } finally {
       setBusy(false);
     }
   };
-  const nextLabel = state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
+  const move = (to: OrderState, options: Parameters<typeof moveOrder>[3] = {}) => run(() => api.change((deps) => moveOrder(deps, order, to, options)));
+  const nextLabel = next === 'entregado' ? 'Marcar entregado'
+    : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const goNext = () => {
     if (!next) return;
-    if (state === 'pendiente_anticipo') setMode('advance');
+    if (next === 'entregado') setMode('delivery');
+    else if (state === 'pendiente_anticipo') setMode('advance');
     else void move(next);
   };
 
@@ -60,8 +68,10 @@ export function OrderDetail({ api, order, onBack, recovered }: {
           {typeof order.fields.cardMessage === 'string' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
           <AmountPanel label="Total" amount={formatMoney(order.totalCents)} />
         </Card>
-        {!mode && next && next !== 'entregado' && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy} />}
+        {!mode && next && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy} />}
         {!mode && earlier.length > 0 && <Button variant="quiet" label="Volver a un estado anterior" onPress={() => setMode('correction')} />}
+        {!mode && state !== 'entregado' && state !== 'cancelado' && <Button variant="quiet" label="Cancelar pedido" onPress={() => setMode('cancel')} />}
+        {(mode === 'delivery' || mode === 'cancel') && <OrderOutcome api={api} order={order} mode={mode} busy={busy} run={(action) => void run(action)} onBack={closePanel} />}
         {mode === 'advance' && <Card>
           <Heading>Confirmar sin anticipo</Heading>
           <Field label="¿Por qué confirmas sin anticipo?" value={reason} onChangeText={setReason} />
@@ -86,6 +96,8 @@ export function OrderDetail({ api, order, onBack, recovered }: {
               {change.reason && <Body muted>{change.reason}</Body>}
             </View>
           ))}
+          {typeof order.fields.deliveredAt === 'string' && <Body muted>Entrega · {new Date(order.fields.deliveredAt).toLocaleString('es-MX', { timeZone: 'America/Mexico_City' })}</Body>}
+          {state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
         </Card>
         <Heading>Receta del ramo</Heading>
         <Card style={kit.recipeCard}>
