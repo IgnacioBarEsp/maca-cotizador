@@ -112,6 +112,17 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 - PASS · Las pruebas de componentes renderizan importes vacíos, los tres estados del anillo, el botón de liquidación, la modalidad de recolección y la búsqueda por folio base o sufijo. En envío comprueban colonia y saldo y excluyen la calle completa.
 - PASS · La prueba de la auditoría DOM detecta un sufijo desbordado, una etiqueta recortada y una palabra que ocupa dos rectángulos. La auditoría de v0.3.0 registró 21 vistas. Los tres checks de accesibilidad, visual y responsivo quedan pendientes hasta repetir la auditoría con capturas de la nueva versión. [Auditoría de límites de Pedidos](../../../product/app/scripts/audit-orders-dom.mjs).
 
+### Licencias de compartir
+
+| Dependencia fijada | Licencia y costo | Compatibilidad revisada antes de instalar |
+|---|---|---|
+| `react-native-share` `12.3.1` | MIT, USD 0 | La distribución incluye `RNShareSpec` como TurboModule, un plugin de Expo y una intención Android `ACTION_SEND` que adjunta `EXTRA_STREAM` y `EXTRA_TEXT`. React Native 0.86 conserva `TurboReactPackage`. [Código de la versión](https://github.com/react-native-share/react-native-share/tree/v12.3.1). |
+| `expo-clipboard` `57.0.2` | MIT, USD 0 | La tabla `bundledNativeModules.json` de Expo SDK 57 indica `~57.0.2`. Se usa para el texto de respaldo en Android. [Documentación de Expo](https://docs.expo.dev/versions/v57.0.0/sdk/clipboard/). |
+
+- PASS · La tarjeta y el comprobante renderizados tienen un botón «Compartir». Los centinelas de domicilio, teléfono, nombre de la receptora y notas quedan fuera de ambas vistas. Las pruebas entregan texto y PNG con una llamada de Android o web, prueban el respaldo de texto y la liberación de los temporales.
+- PASS · La prueba del adaptador nativo verifica el canal privado y el contenido completo que se envía a Expo Notifications. El aviso contiene título genérico, conteo y ordinal del turno. Sólo se retiran avisos de Pedidos al limpiar los presentados.
+- SKIP · La inspección física del adjunto real y del aviso en la pantalla bloqueada se repite con el APK de la revisión.
+
 ## Comprobaciones abiertas
 
 | Tarea | Pendiente |

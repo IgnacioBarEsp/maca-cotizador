@@ -9,6 +9,11 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 - **THEN** the quote becomes `enviada`, with its sending instant and a validity date three local days later
 - **AND** its prices are frozen.
 
+#### Scenario: Sharing the customer card
+- **WHEN** the florist chooses «Compartir» from «Lista para enviar»
+- **THEN** the same action offers the PNG and its public caption wherever the destination supports both
+- **AND** a browser with text-only sharing shares the text and downloads the PNG.
+
 #### Scenario: The client answers
 - **WHEN** the florist taps «Ya aceptó» on a sent quote and confirms in the dialog
 - **THEN** the quote becomes `aceptada`, with its acceptance instant

@@ -5,7 +5,8 @@ import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } 
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
-import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem } from '../platform/share';
+import { prepareQuoteImage, shareQuoteText } from '../platform/share';
+import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, transitionQuote, type QuoteRecord } from '../quote/repository';
@@ -142,12 +143,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     return updated;
   };
 
-  const share = (format: 'text' | 'image' | 'manual') => perform(async () => {
+  const share = (manual = false) => perform(async () => {
     if (!shareable || !shared || !canShareQuote(current, new Date())) return;
-    if (format === 'image' && (!prepared || !('share' in prepared))) return;
+    if (!manual && !prepared) return;
     const updated = draft ? await changeStatus('enviada') : current;
     if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
-    if (format === 'manual') {
+    if (manual) {
       setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
       return;
     }
@@ -157,13 +158,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       setFeedback({ tone: 'info', message: 'La cotización quedó guardada. Vuelve a tocar Compartir.' });
       return;
     }
-    const result = format === 'image' && prepared && 'share' in prepared
-      ? await prepared.share()
-      : await shareQuoteText(buildQuoteText(shared));
-    if (result === 'copied') setFeedback({ tone: 'ok', message: 'Copiado: pégalo en el chat de tu cliente' });
+    const text = buildQuoteText(shared);
+    const result = prepared && 'share' in prepared ? await prepared.share(text) : await shareQuoteText(text);
+    const message = shareFeedback(result);
+    if (message) setFeedback({ tone: typeof result === 'object' ? 'error' : 'ok', message });
     else if (result === 'shared' && draft) setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
     else if (result === 'cancelled' && draft) setFeedback({ tone: 'info', message: 'La cotización quedó marcada como enviada. Puedes compartirla de nuevo.' });
-    else if (typeof result === 'object') setFeedback({ tone: 'error', message: result.problem });
   });
 
   const copyForEditing = () => perform(async () => {
@@ -220,10 +220,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {expired && <Notice tone="warn">Ya venció. Haz otra versión para enviarla con una nueva vigencia.</Notice>}
         {shareable && (
           <View style={styles.actions}>
-            <Button label="Compartir por WhatsApp" icon="whatsapp" onPress={() => share('text')} disabled={busy} />
-            <Button label={prepared ? 'Compartir como imagen' : 'Preparando la imagen…'} icon="camera" variant="secondary" onPress={() => share('image')} disabled={busy || !prepared || 'problem' in prepared} />
+            <Button label="Compartir" onPress={() => share()} disabled={busy || !prepared} />
             {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
-            {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
+            {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
           </View>
         )}
         {conversion?.recovered && <Notice tone="info">Esta cotización ya tiene un pedido. Usa el folio que quedó en la cuenta.</Notice>}

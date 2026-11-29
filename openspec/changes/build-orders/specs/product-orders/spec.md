@@ -158,6 +158,12 @@ The product SHALL provide «Comprobante del pedido» with an allowlisted public 
 - **WHEN** an order contains unique sentinel values in phone, recipient, full address, delivery references, card, costs, recipe, overrides, notes and an unconsented image
 - **THEN** none appears in shared text, preview/card or PNG.
 
+#### Scenario: Sharing the order receipt
+- **WHEN** the florist chooses «Compartir»
+- **THEN** one share action carries the PNG and the public text together where supported
+- **AND** a browser with text-only sharing shares the text and downloads the PNG, with visible feedback
+- **AND** the native app removes temporary images after a grace period for the receiving app.
+
 #### Scenario: Generic reminders after sign-out
 - **WHEN** a device schedules reminders and then signs out or revokes notification permission
 - **THEN** scheduled/profile alerts are removed, and any payload before removal contains only counts and shifts.

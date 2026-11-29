@@ -15,6 +15,7 @@ import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
 import { orderNotificationPlatform } from '../platform/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
+import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
@@ -134,6 +135,7 @@ export function useSession() {
 
   const open = useCallback(
     async (passphrase?: string) => {
+      void cleanShareCache().catch(() => {});
       const opened = await openPlatformStore(passphrase);
       // A new database (fresh install, lost key or new passphrase) never reuses an old credential: link again.
       if (opened.freshDatabase) await clearCredential(opened.store);
@@ -212,6 +214,7 @@ export function useSession() {
     setCatalog(null);
     try {
       await updateReminders(false, []);
+      await cleanShareCache(true).catch(() => {});
       await forgetLocalData(open?.store);
       setPassphraseIsNew(true);
       setMessage('Se borró lo de este navegador. Crea una clave nueva y vuelve a entrar con tu cuenta.');
@@ -289,6 +292,7 @@ export function useSession() {
         setReport(result);
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
+          await cleanShareCache(true).catch(() => {});
           await clearCredential(current.store);
           await adopt(await startSession(current.store));
           await updateReminders(false, []);
@@ -335,6 +339,7 @@ export function useSession() {
     }, POLL_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
+        void cleanShareCache().catch(() => {});
         void refreshReminders(session);
         void sync();
       }

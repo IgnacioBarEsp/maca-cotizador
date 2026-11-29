@@ -1,7 +1,43 @@
-import * as Sharing from 'expo-sharing';
-import { Share, type View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as SecureStore from 'expo-secure-store';
+import { Platform, Share, type View } from 'react-native';
+import NativeShare from 'react-native-share';
 import { captureRef, releaseCapture } from 'react-native-view-shot';
-import type { PreparedQuoteImage, ShareProblem, ShareResult } from './share';
+import type { PreparedQuoteImage, ShareProblem, ShareResult } from './share-result';
+
+const SHARE_FILES = 'maca.share.cache';
+const READ_GRACE_MS = 5 * 60_000;
+type Cache = Record<string, number>;
+const live = new Set<string>();
+let cacheWork = Promise.resolve();
+
+function changeCache(change: (paths: Cache) => void): Promise<void> {
+  const next = cacheWork.then(async () => {
+    const paths: Cache = JSON.parse(await SecureStore.getItemAsync(SHARE_FILES) ?? '{}');
+    change(paths);
+    if (Object.keys(paths).length) await SecureStore.setItemAsync(SHARE_FILES, JSON.stringify(paths));
+    else await SecureStore.deleteItemAsync(SHARE_FILES);
+  });
+  cacheWork = next.catch(() => {});
+  return next;
+}
+
+export function cleanShareCache(force = false): Promise<void> {
+  return changeCache((paths) => {
+    for (const [uri, expires] of Object.entries(paths)) {
+      if (!force && (live.has(uri) || expires > Date.now())) continue;
+      releaseCapture(uri);
+      live.delete(uri);
+      delete paths[uri];
+    }
+  });
+}
+
+function forgetCapture(uri: string): void {
+  live.delete(uri);
+  releaseCapture(uri);
+  void changeCache((paths) => { delete paths[uri]; }).catch(() => {});
+}
 
 export async function shareQuoteText(text: string): Promise<ShareResult> {
   try {
@@ -12,34 +48,51 @@ export async function shareQuoteText(text: string): Promise<ShareResult> {
   }
 }
 
-export async function canShareQuoteImage(): Promise<boolean> {
-  try {
-    return await Sharing.isAvailableAsync();
-  } catch {
-    return false;
-  }
-}
-
-export async function prepareQuoteImage(target: View, options?: { name: string; download?: boolean }): Promise<PreparedQuoteImage | ShareProblem> {
-  if (!await canShareQuoteImage()) return { problem: 'Este teléfono no permite compartir imágenes. Puedes compartir el texto.' };
-  try {
+export async function prepareQuoteImage(target: View, options?: { name: string }): Promise<PreparedQuoteImage | ShareProblem> {
+  const capture = async () => {
     const uri = await captureRef(target, { format: 'png', result: 'tmpfile', fileName: options?.name.replace(/\.png$/, '') ?? 'cotizacion-maca' });
-    let shared = false;
+    try {
+      await changeCache((paths) => { paths[uri] = Date.now() + READ_GRACE_MS; });
+      live.add(uri);
+      return uri;
+    } catch (error) {
+      releaseCapture(uri);
+      throw error;
+    }
+  };
+  try {
+    let prepared: string | null = await capture();
     return {
-      async share() {
+      async share(text) {
+        let uri: string | null = null;
+        let chosen = false;
         try {
-          // The selected app may read its attachment after this screen closes.
-          // Keep a shared capture in the OS-managed temporary directory.
-          shared = true;
-          await Sharing.shareAsync(uri, { mimeType: 'image/png', UTI: 'public.png' });
+          uri = prepared ?? await capture();
+          prepared = null;
+          const outgoing = uri;
+          await changeCache((paths) => { paths[outgoing] = Date.now() + READ_GRACE_MS; });
+          const reply = await NativeShare.open({ url: outgoing, type: 'image/png', message: text, failOnCancel: false, useInternalStorage: true });
+          if (!reply.success || reply.dismissedAction) return 'cancelled';
+          chosen = true;
+          await changeCache((paths) => { paths[outgoing] = Date.now() + READ_GRACE_MS; });
+          // Android reports the chosen activity, without saying whether it read the caption.
+          if (Platform.OS === 'android' && !/^com\.whatsapp(?:\.w4b)?[./]/i.test(reply.message ?? '')) {
+            if (await Clipboard.setStringAsync(text)) return 'image-and-copied';
+          }
           return 'shared';
         } catch {
-          shared = false;
-          return { problem: 'No pudimos compartir la imagen. Puedes compartir el texto.' };
+          return chosen ? 'shared' : { problem: 'No pudimos compartir la imagen. Intenta de nuevo.' };
+        } finally {
+          if (uri && !chosen) forgetCapture(uri);
+          if (uri && chosen) {
+            live.delete(uri);
+            setTimeout(() => { void cleanShareCache().catch(() => {}); }, READ_GRACE_MS);
+          }
         }
       },
       release() {
-        if (!shared) releaseCapture(uri);
+        if (prepared) forgetCapture(prepared);
+        prepared = null;
       },
     };
   } catch {

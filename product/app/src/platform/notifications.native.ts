@@ -33,9 +33,10 @@ export const orderNotificationPlatform: ReminderPlatform = {
       .map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)));
   },
   async schedule(reminder) {
+    const { count, shift } = reminder.content.data;
     await Notifications.scheduleNotificationAsync({
       identifier: reminder.id,
-      content: reminder.content,
+      content: { title: reminder.content.title, body: reminder.content.body, data: { count, shift } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: reminder.at,

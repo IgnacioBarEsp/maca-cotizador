@@ -18,6 +18,7 @@ const SOURCES = [
   join('src', 'platform', 'haptics.ts'),
   join('src', 'platform', 'haptics.native.ts'),
   join('src', 'platform', 'share.ts'),
+  join('src', 'platform', 'share-result.ts'),
   join('src', 'platform', 'share.native.ts'),
   join('src', 'platform', 'store.ts'),
   join('src', 'platform', 'store.native.ts'),

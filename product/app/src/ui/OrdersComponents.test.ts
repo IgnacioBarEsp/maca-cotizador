@@ -4,19 +4,25 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
+import { OrderReceiptScreen } from './OrderReceiptScreen';
+import { QuoteShareScreen } from './QuoteShareScreen';
+import type { QuoteRecord } from '../quote/repository';
 import { OrderPayments } from './OrderPayments';
 import { OrderDepositFields } from './OrderWizard';
 import { AgendaResults } from './OrdersScreen';
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
+  Platform: { OS: 'web' },
+  Image: () => null,
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
   View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
-vi.mock('./useImage', () => ({ useImage: () => null }));
+vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./OrderKit', () => ({
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
   PaperSegments: () => null, PaperRow: () => null, PaymentRing: () => null,
+  EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
   OrderWrite: ({ label, placeholder, value }: { label: string; placeholder?: string; value: string }) =>
     createElement('input', { 'aria-label': label, placeholder, defaultValue: value }),
 }));
@@ -80,5 +86,25 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*value=""/);
     expect(markup).toContain('Escribe lo que recibiste.');
     expect(markup).toContain('<button>Usar anticipo de $5.00</button>');
+  });
+
+  it('renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen', () => {
+    const privateFields = { address: 'DOMICILIO_CENTINELA', recipientPhone: 'TELEFONO_CENTINELA',
+      addressRefs: 'REFERENCIA_CENTINELA', cardMessage: 'TARJETA_CENTINELA', notes: 'NOTAS_CENTINELA', receiverName: 'RECEPTORA_CENTINELA' };
+    const quote = { id: 'cotizacion-ficticia', status: 'borrador', clientId: 'cliente-ficticio', title: 'Ramo ficticio',
+      finalPriceCents: 800, shareImage: false, sharePhotoKey: null, ...privateFields } as unknown as QuoteRecord;
+    const privacyApi = { ...api, quoteData: { ...api.quoteData, quotes: [quote], validDays: 3, clients: [
+      { id: 'cliente-ficticio', name: 'Cliente de prueba', phone: 'TELEFONO_CENTINELA', notes: 'NOTAS_CENTINELA' },
+    ] } } as unknown as SessionApi;
+    const receipt = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: privacyApi,
+      order: { ...order, fields: privateFields }, onBack() {} }));
+    const card = renderToStaticMarkup(createElement(QuoteShareScreen, { api: privacyApi, quote, backLabel: 'Cotizar',
+      onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {} }));
+    for (const markup of [receipt, card]) {
+      expect(markup.match(/>Compartir<\/button>/g)).toHaveLength(1);
+      expect(markup).not.toContain('CENTINELA');
+    }
+    expect(receipt).toContain('D4-0142-B');
+    expect(card).toContain('Ramo ficticio');
   });
 });

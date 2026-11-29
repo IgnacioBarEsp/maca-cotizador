@@ -189,6 +189,14 @@
   ],
   "evidence": [
     {
+      "id": "cost-license-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#licencias-de-compartir",
+      "justification": "costLicenseReview: react-native-share 12.3.1 y expo-clipboard 57.0.2, licencias MIT y USD 0. TurboModule y generación de código presentes en la primera; la segunda está en la tabla de Expo SDK 57. La compilación nativa y los 16 KB se verifican por separado.",
+      "profileCondition": null
+    },
+    {
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",

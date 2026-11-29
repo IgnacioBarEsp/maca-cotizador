@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { projectReceipt, receiptPhotoKey, receiptText, type PublicReceipt } from '../order/receipt';
 import type { OrderRecord } from '../order/repository';
-import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem, type ShareResult } from '../platform/share';
+import { prepareQuoteImage, shareQuoteText } from '../platform/share';
+import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import type { SessionApi } from '../shell/useSession';
 import { useImageSource } from './useImage';
 import { AmountPanel, BackBar, Body, Button, Eyebrow, Notice, Screen, Title, Toggle, useBack } from './kit';
@@ -14,6 +15,8 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
   const [layout, setLayout] = useState('');
   const [loadedUri, setLoadedUri] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
   const [prepared, setPrepared] = useState<{ receipt: PublicReceipt; layout: string; uri: string | null; result: PreparedQuoteImage | ShareProblem } | null>(null);
   const card = useRef<View>(null);
   const quote = api.quoteData?.quotes.find((item) => item.id === order.quoteId);
@@ -33,7 +36,7 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
     if (!card.current || !layout || !ready) return;
     let disposed = false;
     let resource: PreparedQuoteImage | null = null;
-    void prepareQuoteImage(card.current, { name: 'comprobante-maca.png', download: true }).then((captured) => {
+    void prepareQuoteImage(card.current, { name: 'comprobante-maca.png' }).then((captured) => {
       if ('share' in captured) resource = captured;
       if (disposed) resource?.release();
       else setPrepared({ receipt, layout, uri: visiblePhoto, result: captured });
@@ -41,11 +44,18 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
     return () => { disposed = true; resource?.release(); };
   }, [receipt, layout, ready, visiblePhoto]);
 
-  const share = async (work: Promise<ShareResult>) => {
-    const outcome = await work;
-    if (outcome === 'copied') setFeedback('Texto copiado. Pégalo en el chat de tu cliente.');
-    else if (typeof outcome === 'object') setFeedback(outcome.problem);
-    else setFeedback('');
+  const share = async () => {
+    if (!result || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    try {
+      const text = receiptText(receipt);
+      const outcome = 'share' in result ? await result.share(text) : await shareQuoteText(text);
+      setFeedback(shareFeedback(outcome));
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
   };
 
   return <View style={styles.root}>
@@ -69,13 +79,10 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
         <Body>{receipt.paid}</Body>
         <Body>{receipt.balance}</Body>
       </View>
-      {photo && <Toggle label="Incluir la foto de referencia" value={selected} onChange={setSelected} />}
+      {photo && <Toggle label="Incluir la foto de referencia" value={selected} onChange={(value) => { if (!sending.current) setSelected(value); }} />}
       {includePhoto && !ready && <Notice tone="info">Abriendo la foto…</Notice>}
-      {includePhoto && <Body muted>Para compartir la foto, usa la imagen del comprobante.</Body>}
       {feedback !== '' && <Notice>{feedback}</Notice>}
-      {!includePhoto && <Button label="Compartir texto" icon="whatsapp" onPress={() => void share(shareQuoteText(receiptText(receipt)))} />}
-      <Button label={Platform.OS === 'web' ? 'Guardar imagen del comprobante' : 'Compartir imagen'} variant={includePhoto ? 'primary' : 'secondary'}
-        disabled={!result || !('share' in result)} onPress={() => { if (result && 'share' in result) void share(result.share()); }} />
+      <Button label="Compartir" disabled={busy || !result || (includePhoto && 'problem' in result)} onPress={() => void share()} />
       {result && 'problem' in result && <Body muted>{result.problem}</Body>}
     </Screen>
   </View>;
