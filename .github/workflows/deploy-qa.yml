@@ -2,8 +2,8 @@ name: Desplegar QA
 
 on:
   push:
-    branches: [main]
-    paths: ['product/**']
+    branches: [main, sdd/issue-125-add-release-pipeline]
+    paths: ['product/**', '.github/workflows/deploy-qa.yml']
   workflow_dispatch:
 
 permissions:
