@@ -84,7 +84,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 
 ## 3. Corte 3 — Agenda, flores e insumos por comprar y pedidos de plataforma (#60, #94)
 
-- [ ] 3.1 Pilotear la agenda `Hoy | Mañana` con búsqueda por folio/base/sufijo, cliente o ramo; mostrar por separado último pull exitoso y hora de captura local. Definir semana lunes–domingo en `America/Mexico_City`, ordenar por fecha/turno/hora y ofrecer historial searchable de cancelados fuera del total activo.
+- [x] 3.1 Pilotear la agenda `Hoy | Mañana` con búsqueda por folio/base/sufijo, cliente o ramo; mostrar por separado último pull exitoso y hora de captura local. Definir semana lunes–domingo en `America/Mexico_City`, ordenar por fecha/turno/hora y ofrecer historial searchable de cancelados fuera del total activo.
   - **Evidencia:** pruebas de cambio de zona/medianoche, límites de semana, orden, estado de sincronización vs captura y búsqueda de cancelados (`CA-SEG-01`, `CA-PED-09`).
 - [ ] 3.2 (Post-piloto, aprobar alcance antes de iniciar) Construir «Flores e insumos por comprar»: agrupar solo unidades de receta compatibles, convertir `unidad`/`paquete` por aritmética racional usando snapshot `unitsPerPackage`, destacar incompatibles; excluir `ajuste` y cancelados.
   - **Evidencia:** cantidades unidad+paquete, cambio posterior del tamaño de paquete sin alterar snapshots, plataforma si está aprobada, ajustes/cancelados excluidos; sin palabra prohibida «materiales» (`CA-SEG-02`).

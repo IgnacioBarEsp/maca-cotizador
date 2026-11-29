@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { formatMoney } from '../catalog/format';
+import { AGENDA_TABS, agendaDateTime, agendaOrders, type AgendaTab } from '../order/agenda';
 import type { OrderRecord } from '../order/repository';
+import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { PaymentReview } from './OrderPayments';
-import { AmountPanel, Body, Button, Card, Empty, Eyebrow, Notice, Row, Screen, Tag, Title } from './kit';
+import { AmountPanel, Body, Button, Card, Empty, Eyebrow, Notice, Row, Screen, SearchBox, Segmented, Tag, Title } from './kit';
 import { color, space } from './theme';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
@@ -30,9 +32,10 @@ export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: Orde
     <Card>
       <Row style={styles.cardHead}><Eyebrow>{order.folio}</Eyebrow><OrderStatus order={order} /></Row>
       <Title size="title">{order.description}</Title>
-      <Body muted>{[client, order.deliveryDate, shift, order.deliveryTime].filter(Boolean).join(' · ')}</Body>
+      <Body muted>{[client, order.deliveryDate.split('-').reverse().join('/'), shift, order.deliveryTime].filter(Boolean).join(' · ')}</Body>
       <AmountPanel label="Total" amount={formatMoney(order.totalCents)} />
       {order.practice ? <Tag tone="neutral">Práctica</Tag> : order.pending && <Body muted>Por guardar en tu cuenta</Body>}
+      <Body muted>{order.createdBy === api.session?.author ? 'Lo anotaste' : 'Tu socia lo anotó'} · {agendaDateTime(order.createdAt)}</Body>
       <Button compact variant="quiet" label="Ver pedido" accessibilityLabel={'Ver pedido ' + order.folio} onPress={onOpen} />
     </Card>
   );
@@ -41,7 +44,13 @@ export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: Orde
 export function OrdersScreen({ api, header, onSale, onOpen }: {
   api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void;
 }) {
+  const [tab, setTab] = useState<AgendaTab>('hoy');
+  const [query, setQuery] = useState('');
+  const now = useQuoteClock();
   const orders = api.orderData?.orders ?? [];
+  const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
+  const shifts = api.orderData?.shifts.map(({ id }) => id) ?? [];
+  const agenda = agendaOrders(orders, tab, now, query, clients, shifts);
   return (
     <View style={styles.root}>
       {header}
@@ -49,8 +58,12 @@ export function OrdersScreen({ api, header, onSale, onOpen }: {
         <Title>Pedidos</Title>
         <Button label="Venta en tienda" onPress={onSale} />
         <PaymentReview api={api} orders={orders} />
-        {orders.length ? orders.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)
-          : <Empty title="Aún no hay pedidos" art={null}><Body muted center>Abre una cotización aceptada o empieza con una venta en tienda.</Body></Empty>}
+        <Segmented options={AGENDA_TABS} value={tab} onChange={setTab} names={{ hoy: 'Hoy', manana: 'Mañana', cancelados: 'Cancelados' }} />
+        <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por folio, cliente o ramo" />
+        {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
+        <Eyebrow>{agenda.total} {tab === 'cancelados' ? 'Cancelados' : agenda.total === 1 ? 'Pedido del día' : 'Pedidos del día'}</Eyebrow>
+        {agenda.orders.length ? agenda.orders.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)
+          : <Empty title={query.trim() ? 'No encontré pedidos' : tab === 'cancelados' ? 'Aún no hay cancelados' : 'No hay pedidos para este día'} art={null} />}
       </Screen>
     </View>
   );
