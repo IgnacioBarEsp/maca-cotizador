@@ -21,9 +21,9 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 ## 3. Calidad y cierre
 
-- [ ] 3.1 Verificar las citas contra sus fichas y cada dato del proyecto contra su evidencia, decisión o cambio archivado.
-- [ ] 3.2 Barrer datos privados de MACA y secretos en los archivos del change: nombres de personas, factores, precios, recetas, teléfonos, correos, identificadores y horas reales.
-- [ ] 3.3 Hacer una revisión adversarial independiente y corregir sus Blockers y Majors.
+- [x] 3.1 Verificar las citas contra sus fichas y cada dato del proyecto contra su evidencia, decisión o cambio archivado. Hecho en la revisión y la re-verificación (28 nov 2026).
+- [x] 3.2 Barrer datos privados de MACA y secretos en los archivos del change: nombres de personas, factores, precios, recetas, teléfonos, correos, identificadores y horas reales. Hecho (28 nov 2026): 0 nombres de personas de MACA, 0 montos y ninguna hora real.
+- [x] 3.3 Hacer una revisión adversarial independiente y corregir sus Blockers y Majors. Hecho (28 nov 2026): primera pasada con 1 Blocker, 9 Majors, 16 Minors y 4 Questions; todo corregido y re-verificado sin Blockers ni Majors nuevos; los 8 Minors de la re-verificación también se corrigieron.
 - [ ] 3.4 Registrar en #122 la aprobación de Ignacio del texto del capítulo.
 - [ ] 3.5 Validar: OpenSpec estricto, `residency:state:check`, enlaces, sync, opsx y doctor; capturar la deuda y pasar `npm run sdd:ready:archive -- --change write-thesis-chapter-4 --run-local` sin FAIL.
 

@@ -14,7 +14,7 @@ El borrador se redactó del 27 al 28 de noviembre de 2026 a partir de fichas de 
 
 ## Decisions
 
-1. **El método se ilustra con hechos del propio proyecto.** El ejemplo de cambio es uno archivado (#110), el gate de deuda de CI ilustra la deuda técnica, y el contrato visual ilustra cómo una observación de la usuaria se vuelve regla verificable.
+1. **El método se ilustra con hechos del propio proyecto.** El ejemplo de cambio es uno archivado (#110), el gate de deuda de CI ilustra la deuda técnica, y el contrato visual ilustra cómo una observación del residente al revisar la app en el teléfono se vuelve regla verificable.
 2. **Lo programado se distingue de lo hecho.** La sesión del 2 o 3 de diciembre, el piloto y la capacitación se presentan como programados; sus resultados van al capítulo VI.
 3. **Las normas que respondieron 403 no se citan como fuente de contenido.** ISO/IEC/IEEE 29148 se omite; ISO 9241-210 se trata como en el capítulo I, solo por título y objeto.
 4. **Las horas reales no se inventan.** El capítulo describe la bitácora privada y el plan de horas sin cifras reales.

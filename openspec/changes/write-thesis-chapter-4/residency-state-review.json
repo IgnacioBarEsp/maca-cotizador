@@ -23,10 +23,11 @@
     },
     {
       "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
-      "status": "reviewed-no-change",
-      "rationale": "El capítulo IV no agrega preguntas para MACA: no usa datos de la empresa más allá de las decisiones ya registradas.",
+      "status": "updated",
+      "rationale": "Se agrega el permiso para citar por rol lo que dijeron sobre el proceso anterior y sus comentarios después de usar la app, y para mostrar el Excel y la app con datos de ejemplo; es la evidencia de antes y después que el capítulo IV planea para el capítulo VI.",
       "canonicalSources": [
-        "docs/residencia/03-decisions.md"
+        "docs/residencia/tesis/capitulo-4-metodologia.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
       ]
     },
     {
