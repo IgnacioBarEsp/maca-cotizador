@@ -65,4 +65,26 @@ describe('contrato visual', () => {
     expect(hasHistoryContract(history + '<Chips options={HISTORY_FILTERS} />')).toBe(false);
     expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
   });
+
+  it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderPayments.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
+    const screen = source(file);
+    expect(screen).toContain('<AmountPanel');
+    expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
+  });
+
+  it('la receta del pedido comparte sus filas con la cotización', () => {
+    expect(source('OrderDetail.tsx')).toContain('style={kit.recipeCard}');
+    expect(source('OrderDetail.tsx')).toContain('<RecipeRow');
+  });
+
+  it('el PNG del comprobante se genera desde la tarjeta de la proyección pública', () => {
+    const receipt = source('OrderReceiptScreen.tsx');
+    expect(receipt).toContain('prepareQuoteImage(card.current');
+    expect(receipt).toContain('receiptText(receipt)');
+    expect(receipt).toContain('<View ref={card}');
+    expect(styleOf('OrderReceiptScreen.tsx', 'card')).toContain('color.paper');
+    const card = receipt.split('<View ref={card}')[1]?.split('{photo &&')[0] ?? '';
+    expect(card).toContain('receipt.total');
+    expect(card).not.toMatch(/order\.(?:fields|lines)|order\.clientId/);
+  });
 });

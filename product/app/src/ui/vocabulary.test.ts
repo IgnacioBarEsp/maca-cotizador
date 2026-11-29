@@ -9,6 +9,7 @@ const SOURCES = [
   ...readdirSync(join(ROOT, 'src', 'ui')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'ui', file)),
   ...readdirSync(join(ROOT, 'src', 'shell')).filter((file) => /\.tsx?$/.test(file)).map((file) => join('src', 'shell', file)),
   ...readdirSync(join(ROOT, 'src', 'quote')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'quote', file)),
+  ...readdirSync(join(ROOT, 'src', 'order')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'order', file)),
   join('src', 'catalog', 'repository.ts'),
   join('src', 'catalog', 'images.ts'),
   join('src', 'catalog', 'package.ts'),
@@ -20,6 +21,9 @@ const SOURCES = [
   join('src', 'platform', 'share.native.ts'),
   join('src', 'platform', 'store.ts'),
   join('src', 'platform', 'store.native.ts'),
+  join('src', 'platform', 'notifications.ts'),
+  join('src', 'platform', 'notifications.native.ts'),
+  join('..', 'shared', 'src', 'domain', 'order.ts'),
   join('src', 'storage', 'sqlite-store.ts'),
   join('..', 'shared', 'src', 'protocol', 'engine.ts'),
   join('src', 'sync', 'identity.ts'),
@@ -72,5 +76,11 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(texts).toContain('Elige un material');
     expect(texts).toContain('Vincula el dispositivo');
     expect(texts).not.toContain('material');
+  });
+
+  it('detecta vocabulario de sistema en avisos y acciones de pedido', () => {
+    const texts = visibleTexts("const title = 'Sincronizar pedidos'; const body = 'Abre el registro en el dispositivo';");
+    const rejected = texts.filter((text) => BANNED.some(({ word }) => word.test(text)));
+    expect(rejected).toEqual(['Sincronizar pedidos', 'Abre el registro en el dispositivo']);
   });
 });
