@@ -11,8 +11,9 @@ import { Button, Eyebrow, Heading, Notice, Row, Screen, Tag, Tap, Title } from '
 import { QuoteList } from './QuoteLists';
 import { color, radius, shadow, space, type } from './theme';
 
-export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: {
-  api: SessionApi; header: ReactNode; onCatalog: () => void; onBouquets: () => void; onOpenQuote: (quote: QuoteRecord) => void;
+export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote, onHistory }: {
+  api: SessionApi; header: ReactNode; onCatalog: () => void; onBouquets: () => void;
+  onOpenQuote: (quote: QuoteRecord) => void; onHistory: () => void;
 }) {
   const [soon, setSoon] = useState(false);
   const hasRamos = (api.catalog?.models.filter((model) => model.active).length ?? 0) > 0;
@@ -68,6 +69,7 @@ export function HomeScreen({ api, header, onCatalog, onBouquets, onOpenQuote }: 
         {drafts.length > 0 && (
           <View style={styles.gap}><Heading>Borradores</Heading><QuoteList quotes={drafts} api={api} onOpen={onOpenQuote} /></View>
         )}
+        <Button variant="secondary" icon="cotizaciones" label="Tus cotizaciones" onPress={onHistory} />
         {!hasRamos && <Button variant="secondary" icon="catalogo" label="Agregar mis ramos" onPress={onCatalog} />}
       </Screen>
     </View>

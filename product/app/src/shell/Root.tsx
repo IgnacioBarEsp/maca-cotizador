@@ -18,7 +18,7 @@ import { BackBar, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Scr
 import { saveStatus } from '../ui/saveStatus';
 import { MoreScreen } from '../ui/MoreScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
-import { BouquetPicker } from '../ui/QuoteLists';
+import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { OrderWizard } from '../ui/OrderWizard';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { OrderDetail } from '../ui/OrderDetail';
@@ -145,6 +145,7 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
 function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [pickingBouquet, setPickingBouquet] = useState(false);
+  const [history, setHistory] = useState(false);
   const [quote, setQuote] = useState<QuoteDraft | QuoteRecord | null>(null);
   const [counterPicker, setCounterPicker] = useState(false);
   const [conversion, setConversion] = useState<{ source: OrderSource; orderId: string } | null>(null);
@@ -180,6 +181,7 @@ function Shell({ api }: { api: SessionApi }) {
     setConversion(null);
     setCounterPicker(false);
     setPickingBouquet(false);
+    setHistory(false);
     setQuote(null);
     setOpenOrderId(order.id);
     setTab('pedidos');
@@ -188,14 +190,20 @@ function Shell({ api }: { api: SessionApi }) {
     && op.entityId !== current.id && (op.entityId === openOrderId || current.id === openOrderId));
   const openOrder = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? openOrderId));
   const innerOpen = quote !== null || pickingBouquet || counterPicker || conversion !== null || openOrderId !== null;
+  const hideTabs = innerOpen || history;
   return (
     <View style={styles.root}>
-      <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
-        {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }} onOpenQuote={openQuote} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
+      <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
+        {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
+          onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
         {tab === 'pedidos' && <OrdersScreen api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} />}
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
         {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
       </View>
+      {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
+        <QuoteHistoryScreen api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote}
+          onConvert={(id) => startConversion({ kind: 'quote', id })} onOrder={setOpenOrderId} />
+      </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)} onBack={() => setOpenOrderId(null)} />
       ) : (
@@ -217,12 +225,12 @@ function Shell({ api }: { api: SessionApi }) {
           }
         }} />
       ) : quote ? (
-        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={pickingBouquet ? 'Desde un ramo' : TABS.find((item) => item.id === tab)?.label ?? 'Cotizar'}
+        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : TABS.find((item) => item.id === tab)?.label ?? 'Cotizar'}
           onBack={() => { api.setMessage(''); setQuote(null); }} onConvert={(id) => startConversion({ kind: 'quote', id })}
           onCounter={(draft) => startConversion({ kind: 'counter', id: randomUUID(), draft })} onOrder={setOpenOrderId} />
       ) : pickingBouquet ? (
         <BouquetPicker api={api} onPick={begin} onBack={() => { api.setMessage(''); setPickingBouquet(false); }} />
-      ) : (
+      ) : history ? null : (
         <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setMoreOpen(null); setTab(next); }} />
       )}
     </View>

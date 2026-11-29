@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
+const hasHistoryContract = (text: string) => ['<Card>', '<Photo', '<Title size="title">', '<AmountPanel', '<Tag', 'Ver pedido ', 'Convertir en pedido']
+  .every((piece) => text.includes(piece)) && !text.includes('<Chips') && text.includes('menuOpen');
 
 describe('contrato visual', () => {
   it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
@@ -54,5 +56,13 @@ describe('contrato visual', () => {
     expect(styleOf('kit.tsx', 'amountPanel')).toContain('color.softGold');
     expect(source('kit.tsx')).toContain('<Text style={type.bigPrice}>{amount}</Text>');
     expect(styleOf('kit.tsx', 'input')).toContain('textInputTarget');
+  });
+
+  it('el historial usa tarjetas de papel con foto, nombre editorial, precio y un solo menú', () => {
+    const history = source('QuoteLists.tsx').split('export function QuoteHistoryScreen')[1] ?? '';
+    expect(hasHistoryContract(history)).toBe(true);
+    expect(hasHistoryContract(history.replaceAll('<AmountPanel', '<Field'))).toBe(false);
+    expect(hasHistoryContract(history + '<Chips options={HISTORY_FILTERS} />')).toBe(false);
+    expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
   });
 });
