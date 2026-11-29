@@ -186,7 +186,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
-      "justification": "E-018 registra el informe independiente previo y la decisión de retirar el barrido. La verificación independiente de las correcciones sigue pendiente en adversarialReview.",
+      "justification": "Revisión independiente (OpenCode, kimi-k3.1-pro): 1 Blocker, 3 Majors, 4 Minors y 1 Question. Se resolvieron retirando la limpieza automática de fotos (la deuda sigue abierta) y con las correcciones m-02, m-03, m-04 y M-03 en 6b99a2d y 5ba0e75. Claude verificó que el diff del servidor contra main está vacío, que el plan queda en 1/5 y que la prueba del aviso de foto rechazada falla si se quita el aviso.",
       "profileCondition": null
     }
   ],
@@ -197,8 +197,8 @@
     "justification": "Diff de servidor vacío. Las solicitudes negativas conservaron D1 y no requirieron restauración."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-018-pay-product-debt.md",
     "blockers": 0,
     "majors": 0
   },
