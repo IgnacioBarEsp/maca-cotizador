@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem } from '../platform/share';
 import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
@@ -22,6 +23,8 @@ interface Props {
   onBack: () => void;
   onUpdated: (quote: QuoteRecord) => void;
   onVersion: (quote: QuoteRecord) => void;
+  onConvert: (id: string) => void;
+  onOrder: (id: string) => void;
 }
 
 const STATUS: Record<QuoteStatus, string> = {
@@ -35,7 +38,7 @@ const STATUS: Record<QuoteStatus, string> = {
 type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 
-export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion }: Props) {
+export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [more, setMore] = useState(false);
   const [closing, setClosing] = useState<ClosingStatus | null>(null);
@@ -60,6 +63,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
   const draft = current.status === 'borrador';
   const waiting = current.status === 'enviada';
+  const conversion = current.status === 'aceptada'
+    ? quoteOrder(current.id, api.orderData?.orders ?? [], api.conflicts, api.failed) : null;
   const confirming = confirmQuoteStatus(closing, current.status);
   const now = useQuoteClock(waiting);
   const expired = isExpired(current, now);
@@ -219,7 +224,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
             {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
           </View>
         )}
-        {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'secondary'} onPress={copyForEditing} disabled={busy} />}
+        {conversion && (conversion.order ? (
+          <Button label={`Ver pedido ${conversion.order.folio}`} onPress={() => onOrder(conversion.order!.id)} />
+        ) : conversion.blocked ? (
+          <Notice tone="warn">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
+        ) : <Button label="Convertir en pedido" onPress={() => onConvert(current.id)} disabled={busy} />)}
+        {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'quiet'} onPress={copyForEditing} disabled={busy} />}
         {waiting && confirming === null && (
           <View style={styles.actions}>
             <Button label={closeQuoteActions.aceptada.label} icon="check" onPress={() => setClosing('aceptada')} disabled={busy} />

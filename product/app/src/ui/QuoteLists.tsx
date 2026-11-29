@@ -36,8 +36,8 @@ function displayState(quote: QuoteRecord, now: Date) {
   return isExpired(quote, now) ? 'vencida' : quote.status;
 }
 
-export function BouquetPicker({ api, onPick, onBack }: {
-  api: SessionApi; onPick: (model: ModelRecord) => void; onBack: () => void;
+export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', backLabel = 'Cotizar' }: {
+  api: SessionApi; onPick: (model: ModelRecord) => void; onBack: () => void; title?: string; backLabel?: string;
 }) {
   const [query, setQuery] = useState('');
   useBack(onBack, api.phase === 'lista');
@@ -48,9 +48,9 @@ export function BouquetPicker({ api, onPick, onBack }: {
 
   return (
     <View style={styles.page}>
-      <BackBar label="Cotizar" onPress={onBack} />
+      <BackBar label={backLabel} onPress={onBack} />
       <Screen>
-        <Title>Desde un ramo</Title>
+        <Title>{title}</Title>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Busca un ramo" />
         {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
         {ramos.length === 0 ? (

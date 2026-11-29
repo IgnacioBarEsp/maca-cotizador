@@ -211,6 +211,15 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
+export function AmountPanel({ label, amount, children }: { label: string; amount: string; children?: ReactNode }) {
+  return (
+    <View style={styles.amountPanel}>
+      <View style={styles.amountCaption}><Text style={type.eyebrow}>{label}</Text>{children}</View>
+      <Text style={type.bigPrice}>{amount}</Text>
+    </View>
+  );
+}
+
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[styles.row, style]}>{children}</View>;
 }
@@ -497,6 +506,7 @@ const TAG_TONES = {
   blue: [color.softBlue, color.ink],
   gold: [color.softGold, color.goldText],
   sage: [color.softSage, color.sageText],
+  danger: [color.softDanger, color.danger],
   neutral: ['rgba(46,74,99,0.07)', color.muted],
 } as const;
 
@@ -745,6 +755,8 @@ export const styles = StyleSheet.create({
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },
+  amountPanel: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
+  amountCaption: { flexGrow: 1, flexShrink: 1, gap: space.xs },
   recipeDetail: { fontFamily: fontAssets.sans, fontSize: 12.5, lineHeight: 17, color: color.muted },
   recipeAction: { fontFamily: fontAssets.sansSemibold, color: color.blue },
   recipeNote: { fontFamily: fontAssets.serifItalic, fontSize: 13, lineHeight: 18, color: color.muted },

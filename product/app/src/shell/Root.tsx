@@ -3,27 +3,31 @@
 import { LibreCaslonText_400Regular, LibreCaslonText_400Regular_Italic } from '@expo-google-fonts/libre-caslon-text';
 import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
+import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ModelRecord } from '../catalog/repository';
+import type { OrderRecord, OrderSource } from '../order/repository';
 import { draftFromRecord, openBouquetQuote, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { HomeScreen } from '../ui/HomeScreen';
-import { BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { BackBar, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
 import { MoreScreen } from '../ui/MoreScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
-import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
+import { BouquetPicker } from '../ui/QuoteLists';
+import { OrderWizard } from '../ui/OrderWizard';
+import { OrderCard, OrdersScreen, PendingOrder } from '../ui/OrdersScreen';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
-type Tab = 'cotizar' | 'cotizaciones' | 'catalogo' | 'mas';
+type Tab = 'cotizar' | 'pedidos' | 'catalogo' | 'mas';
 const TABS: NavItem<Tab>[] = [
   { id: 'cotizar', label: 'Cotizar', icon: 'cotizar' },
-  { id: 'cotizaciones', label: 'Cotizaciones', icon: 'cotizaciones' },
+  { id: 'pedidos', label: 'Pedidos', icon: 'pedidos' },
   { id: 'catalogo', label: 'Catálogo', icon: 'catalogo' },
   { id: 'mas', label: 'Más', icon: 'mas' },
 ];
@@ -141,6 +145,9 @@ function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [pickingBouquet, setPickingBouquet] = useState(false);
   const [quote, setQuote] = useState<QuoteDraft | QuoteRecord | null>(null);
+  const [counterPicker, setCounterPicker] = useState(false);
+  const [conversion, setConversion] = useState<{ source: OrderSource; orderId: string } | null>(null);
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const [catalogKey, setCatalogKey] = useState(0);
   const [moreKey, setMoreKey] = useState(0);
   const [moreOpen, setMoreOpen] = useState<'cuenta' | null>(null);
@@ -164,17 +171,55 @@ function Shell({ api }: { api: SessionApi }) {
     api.setMessage('');
     setQuote(record.status === 'borrador' ? draftFromRecord(record) : record);
   };
-  const innerOpen = quote !== null || pickingBouquet;
+  const startConversion = (source: OrderSource) => {
+    api.setMessage('');
+    setConversion({ source, orderId: randomUUID() });
+  };
+  const finishOrder = (order: OrderRecord) => {
+    setConversion(null);
+    setCounterPicker(false);
+    setPickingBouquet(false);
+    setQuote(null);
+    setOpenOrderId(order.id);
+    setTab('pedidos');
+  };
+  const conflict = api.conflicts.find(({ op, current }) => op.entity === 'order' && op.entityId === openOrderId && current.id !== openOrderId);
+  const openOrder = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? openOrderId));
+  const innerOpen = quote !== null || pickingBouquet || counterPicker || conversion !== null || openOrderId !== null;
   return (
     <View style={styles.root}>
       <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
         {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }} onOpenQuote={openQuote} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-        {tab === 'cotizaciones' && <QuoteHistoryScreen api={api} header={header} onOpen={openQuote} />}
+        {tab === 'pedidos' && <OrdersScreen api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} />}
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
         {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} />}
       </View>
-      {quote ? (
-        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={pickingBouquet ? 'Desde un ramo' : TABS.find((item) => item.id === tab)?.label ?? 'Cotizar'} onBack={() => { api.setMessage(''); setQuote(null); }} />
+      {openOrderId ? (
+        <View style={styles.body}>
+          <BackBar label="Volver" onPress={() => setOpenOrderId(null)} />
+          <Screen>
+            {conflict && <Notice tone="warn">Tu socia ya había convertido esta cotización. Aquí está el pedido que quedó en la cuenta.</Notice>}
+            {openOrder ? <>
+              <PendingOrder order={openOrder} onRetry={() => void api.sync()} />
+              <OrderCard api={api} order={openOrder} onOpen={() => { setOpenOrderId(null); setTab('pedidos'); }} />
+            </> : <Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Más.</Notice>}
+          </Screen>
+        </View>
+      ) : conversion ? (
+        <OrderWizard api={api} {...conversion} onBack={() => setConversion(null)} onSaved={finishOrder} />
+      ) : counterPicker ? (
+        <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={() => setCounterPicker(false)} onPick={(model) => {
+          if (!api.catalog) return;
+          try {
+            startConversion({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors) });
+          } catch {
+            api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
+          }
+        }} />
+      ) : quote ? (
+        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={pickingBouquet ? 'Desde un ramo' : TABS.find((item) => item.id === tab)?.label ?? 'Cotizar'}
+          onBack={() => { api.setMessage(''); setQuote(null); }} onConvert={(id) => startConversion({ kind: 'quote', id })}
+          onCounter={(draft) => startConversion({ kind: 'counter', id: randomUUID(), draft })} onOrder={setOpenOrderId} />
       ) : pickingBouquet ? (
         <BouquetPicker api={api} onPick={begin} onBack={() => { api.setMessage(''); setPickingBouquet(false); }} />
       ) : (

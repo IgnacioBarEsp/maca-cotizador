@@ -40,4 +40,19 @@ describe('contrato visual', () => {
     expect(styleOf('kit.tsx', 'stepHit')).toMatch(/width: TARGET, height: TARGET/);
     expect(styleOf('kit.tsx', 'stepButton')).toMatch(/width: 36, height: 36/);
   });
+
+  it('la barra conserva cuatro pestañas y el puente abre la conversión', () => {
+    const root = source('../shell/Root.tsx');
+    const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
+    expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Catálogo', 'Más']);
+    expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
+  });
+
+  it('el asistente usa el precio compartido de la tarjeta y conserva el área tocable', () => {
+    expect(source('OrderWizard.tsx')).toContain('<AmountPanel');
+    expect(source('OrderWizard.tsx')).not.toMatch(/<Field label="Total del pedido"/);
+    expect(styleOf('kit.tsx', 'amountPanel')).toContain('color.softGold');
+    expect(source('kit.tsx')).toContain('<Text style={type.bigPrice}>{amount}</Text>');
+    expect(styleOf('kit.tsx', 'input')).toContain('textInputTarget');
+  });
 });
