@@ -98,7 +98,7 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 
 - PASS · Consulta D1 de solo lectura del 29 de noviembre. QA tenía 4 pedidos y 6 pagos activos. De ellos, 0 pedidos con estado antiguo, 0 con `folioReview` numérico y 0 pagos con formato anterior. La consulta devolvió conteos agregados.
 - PASS · Las pruebas de compatibilidad cubren cotizaciones de la app v0.2.1 con el Worker nuevo, pausa de escrituras de Pedidos con el Worker anterior y anticipo conservado para revisión ante `applied` o `duplicate` sin su registro canónico.
-- El ensayo manual del 29 de noviembre publicó Pedidos, restauró la versión anterior y volvió a publicar. El historial de despliegues confirma la restauración de una versión previa. Las sondas públicas comprobaron disponibilidad; la comparación de invariantes de Pedidos antes y después de la restauración sigue pendiente. Las sondas autenticadas se registraron como `debt-a8e9fbcb0db3`.
+- El ensayo manual del 29 de noviembre publicó Pedidos a las 10:37:11, restauró la versión anterior a las 10:37:36 y volvió a publicar a las 10:38:17, hora del centro de México según el historial de Wrangler. Las sondas públicas comprobaron disponibilidad. La comparación de invariantes de Pedidos antes y después de la restauración sigue pendiente. Las sondas autenticadas se registraron como `debt-a8e9fbcb0db3`.
 
 ### Pruebas adversariales de integridad
 
@@ -111,6 +111,7 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 
 - PASS · Las pruebas de componentes renderizan importes vacíos, los tres estados del anillo, el botón de liquidación, la modalidad de recolección y la búsqueda por folio base o sufijo. En envío comprueban colonia y saldo y excluyen la calle completa.
 - PASS · La prueba de la auditoría DOM detecta un sufijo desbordado, una etiqueta recortada y una palabra que ocupa dos rectángulos. La auditoría de v0.3.0 registró 21 vistas. Los tres checks de accesibilidad, visual y responsivo quedan pendientes hasta repetir la auditoría con capturas de la nueva versión. [Auditoría de límites de Pedidos](../../../product/app/scripts/audit-orders-dom.mjs).
+- PASS · La pista `0.00` a opacidad 0.78 alcanza una relación calculada de 4.65:1 en crema, 4.68:1 en crema-dorado y 4.96:1 en papel. La auditoría del navegador sobre la nueva exportación sigue pendiente. Edge no estaba disponible por el control interactivo y la revisión automática bloqueó la ejecución de Edge sin interfaz con un perfil de prueba.
 
 ### Licencias de compartir
 
@@ -121,7 +122,11 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 
 - PASS · La tarjeta y el comprobante renderizados tienen un botón «Compartir». Los centinelas de domicilio, teléfono, nombre de la receptora y notas quedan fuera de ambas vistas. Las pruebas entregan texto y PNG con una llamada de Android o web, prueban el respaldo de texto y la liberación de los temporales.
 - PASS · La prueba del adaptador nativo verifica el canal privado y el contenido completo que se envía a Expo Notifications. El aviso contiene título genérico, conteo y ordinal del turno. Sólo se retiran avisos de Pedidos al limpiar los presentados.
+- PASS · El APK arm64 local compiló con ambas dependencias y la arquitectura nueva. `check-16kb-alignment.mjs` verificó las 21 bibliotecas y `zipalign -c -P 16 4` pasó. SHA-256 `FF8CCCACD2BFC8C33781062CF4627780725D15F2249E1DA3D9D3ED697637B1E0`. La compilación local usó una ruta de trabajo corta después de un fallo de regeneración de Ninja en Windows y dejó advertencias de APIs obsoletas.
 - SKIP · La inspección física del adjunto real y del aviso en la pantalla bloqueada se repite con el APK de la revisión.
+
+- PASS · El enlace de «Entregado · moño» ya apuntaba a `E-017/landing-03798-s2.png` en `21bf085`. El nuevo barrido comprobó 84 referencias de imágenes y 6 enlaces locales de E-017, con 0 rutas faltantes.
+- PASS · Las suites finales ejecutaron 93 pruebas en Shared, 114 en Worker y 267 de Vitest más 6 de scripts en App. `tsc --noEmit` pasó en los tres paquetes. OpenSpec estricto, el control de deuda, la paridad de Project OS y la exportación web con configuración ficticia pasaron.
 
 ## Comprobaciones abiertas
 
@@ -129,9 +134,9 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 |---|---|
 | 0.1 | El issue y su pertenencia al proyecto están verificados. La lectura de los 12 issues relacionados mostró que los comentarios de alcance siguen pendientes. |
 | 0.2 | Confirmación de MACA mediante formulario y videollamada según D-049. |
-| 1.5, 2.4 y 2.6 | Las capturas web y el PNG ya están disponibles. Queda la comparación en el Galaxy S21. |
-| 0.3, 4.3, 4.4 y 5.2 | Validar permisos, avisos, TalkBack, movimiento y capturas comparables en el Galaxy S21 y un segundo teléfono. Verificar la instalación del APK preview. |
-| 5.1 | Desplegar primero el Worker en QA. Medir CPU y contención en lotes mixtos con cuentas ficticias y ensayar rollback con Pedidos ya guardados. |
+| 1.5, 2.6 y 4.4 | Capturas y contraste de v0.3.0 disponibles. Tras las correcciones se repiten la auditoría visual, los controles a 360 px y la verificación en S21. |
+| 0.3, 2.4, 4.3 y 5.2 | Instalar la versión que sigue a v0.3.0 en S21 y completar la prueba cruzada. Queda inspeccionar el PNG real compartido, la pantalla bloqueada y TalkBack. |
+| 5.1 | El Worker de QA estaba desplegado y se restauró durante el ensayo. Queda medir CPU y contención y comparar los invariantes de datos antes y después de la restauración. |
 | 6.1 y 6.2 | Revisión adversarial independiente, comprobación de los hallazgos y gate final de archivo. |
 | 3.2, 3.3, 4.1 y 4.2 | Post-piloto. Resumen ampliado, pedidos de plataforma y reglas de operación, con aprobación fechada. |
 

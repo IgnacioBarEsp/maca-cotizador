@@ -1,4 +1,4 @@
-Issue de origen [#123 — Pedidos](https://github.com/IgnacioBarEsp/maca-cotizador/issues/123). Piloto de #55 a #60, #93 y #96, con avance en #54 y #91. #94, #95 y las ampliaciones de agenda y avisos esperan aprobación posterior al piloto.
+Issue de origen [#123 — Pedidos](https://github.com/IgnacioBarEsp/maca-cotizador/issues/123). El cierre del piloto cubre #56, #57, #58, #59 y #93 cuando exista evidencia de aceptación. El cambio avanza #54, #55, #60, #91, #94, #95 y #96.
 
 Dependencias: [#112](https://github.com/IgnacioBarEsp/maca-cotizador/issues/112) (`build-quoter`, cerrado e integrado antes de abrir este change; specs `product-quoting` y `product-experience` sincronizadas).
 
@@ -29,12 +29,12 @@ The quoter (#112) lets the florists price a bouquet and share it, yet accepted o
 | #57 Estados y seguimiento | Closes | 7 product states, timeline, delivery evidence (D-028), cancellation outcomes and backward corrections |
 | #58 Fecha, turno y entrega | Closes | Shifts, Monday rule, pickup/delivery, zones with suggested shipping, address and card message |
 | #59 Pagos informativos | Closes | Append-only payments, effective date, authorship, reversal and derived balance |
-| #60 Agenda y resumen | Advances | Pilot `Hoy`/`Mañana`, search and update semantics; extended weeks/supplies summary after approval |
+| #60 Agenda y resumen | Advances | Pilot `Hoy`/`Mañana`, search and update semantics. Full CA-SEG-01 and expanded weeks/supplies summary are required before closure |
 | #93 Folio y comprobante | Closes for pilot | Offline folio reused from atomic allocator; public-projection receipt in text/card/PNG |
 | #94 Canal externo | Advances | Platform orders deferred until identity/uniqueness decision and explicit scope approval |
 | #95 Reglas configurables | Advances | Full six-rule settings/evaluators post-pilot, with precedence and single deposit authority |
 | #96 Avisos locales | Advances | Generic local reminders in pilot; daily summary and web parity post-pilot |
-| #54 Varios formatos | Advances | Adds order receipt sharing in text and PNG; multi-option quote (`CA-NOT-02`) belongs to next quoter change |
+| #54 Varios formatos | Advances | Adds one combined text and PNG share action. Multi-option quote (`CA-NOT-02`) belongs to the next quoter change |
 | #91 Ficha de cliente | Advances | Shows client orders alongside quotes; merging and deletion on request belong to #97 |
 | #48, #49, #92 Cotizador 2 | Out | By budget, special bouquet, reference image and multi-option message remain in next quoter increment |
 | #97 Retención y fusión | Out | Retention purges, erasure tombstones and two-device client merging remain in security/deploy block |

@@ -120,7 +120,19 @@ Ignacio aprobó el [plan de experiencia](ux/05-plan-de-experiencia-maca.md) y el
 
 | ID | Decisión | Estado | Razón y consecuencia |
 |---|---|---|---|
-| D-049 | **Confirmar a distancia todo lo posible con MACA.** Ignacio decidió enviar un Google Form de unos 15 minutos y un mensaje de WhatsApp, y hacer una videollamada de 40 minutos. | Vigente desde el 28 de noviembre de 2026. **Sustituye en parte a D-027.** | Se envía el formulario y se conserva el acuerdo de trabajar sin pedir acceso al Sheet. Solo se pregunta lo que únicamente MACA puede decidir. Los supuestos reversibles de Pedidos se confirman con el formulario y la videollamada. |
+| D-049 | **Confirmar a distancia todo lo posible con MACA.** Ignacio decidió enviar un Google Form de unos 15 minutos y un mensaje de WhatsApp, y hacer una videollamada de 40 minutos. | Vigente desde el 28 de noviembre de 2026. **Sustituye la decisión histórica de D-027 sobre el formulario.** | Se envía el formulario y se conserva el acuerdo de trabajar sin pedir acceso al Sheet. Ignacio registra la respuesta de MACA y el responsable y fecha de cada alcance diferido durante la sesión del 2–3 de diciembre (#35 y #37). |
+
+Para Pedidos, la tarea [0.2](../../openspec/changes/build-orders/tasks.md#0-preparación) cubre estas confirmaciones en el formulario y la videollamada:
+
+1. Matriz de correcciones terminales Q1, incluidos los casos de «Entregado» y «Cancelado».
+2. Avisos, preferencias y permisos por teléfono Q2.
+3. Identidad, obligatoriedad y unicidad de `originRef` Q3.
+4. Horarios de entrega y corte de cambios de turno.
+5. Etiquetas de los siete estados del pedido.
+6. Detalle de domicilio que aparece en el comprobante de una sorpresa.
+7. Horario del resumen diario y plazos de retención de clientes, destinatarios y cotizaciones abiertas.
+8. iOS nativo o web y tablet personal o compartida.
+9. Aprobación, responsable y fecha del alcance post-piloto de plataforma, agenda ampliada, resumen de insumos, reglas editables y avisos ampliados.
 
 ## Decisiones pendientes
 
@@ -145,4 +157,4 @@ La numeración se conserva porque otros documentos la citan.
 7. **Criterios para las posibilidades condicionadas:** catálogo público y enlace de seguimiento.
 8. **Evidencia de entrega — resuelta** (D-028): se registran el nombre y el parentesco de quien recibe, y la fecha y hora; no se guardan fotos ni firmas.
 
-Ninguna de estas preguntas se convierte en código sin pasar por su issue, su decisión y su especificación. Las que se resolvieron sin MACA (1, 5 y 8) quedan como supuestos reversibles (D-027) y se revisan con ellas en la prueba del prototipo (#35).
+Ninguna de estas preguntas se convierte en código sin pasar por su issue, su decisión y su especificación. Los supuestos reversibles de D-027 se revisan con MACA en la prueba del prototipo (#35). Las confirmaciones de Pedidos siguen el canal remoto de D-049.
