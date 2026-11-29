@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { correctionStates, nextOrderState, ORDER_STATES, orderLabel, type OrderState } from '../../../shared/src/domain/order';
+import { correctionStates, deliveriesOf, nextOrderState, ORDER_STATES, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import { agendaDateTime } from '../order/agenda';
@@ -121,7 +121,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         </OrderDisclosure>
         <OrderDisclosure label="Importes">
           <AmountPanel label="Total" amount={formatMoney(order.totalCents)} />
-          <Body muted>{balance < 0 ? 'Pagado de más' : 'Saldo'} · {formatMoney(Math.abs(balance))}</Body>
+          <Body muted>{balance < 0n ? 'Pagado de más' : 'Saldo'} · {formatMoney(balance < 0n ? -balance : balance)}</Body>
         </OrderDisclosure>
         <OrderDisclosure label="Receta del ramo">
           <Card style={kit.recipeCard}>
@@ -138,7 +138,11 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
             <Body muted>{agendaDateTime(change.at)} · {change.by === api.session?.author ? 'Lo cambiaste tú' : 'Lo cambió tu socia'}</Body>
             {change.reason && <Body muted>{change.reason}</Body>}
           </View>)}
-          {typeof order.fields.deliveredAt === 'string' && <Body muted>Entrega · {agendaDateTime(order.fields.deliveredAt)}</Body>}
+          {deliveriesOf(order.fields).map((delivery, index) => <View style={styles.entry} key={index}>
+            <Body>Entrega · {agendaDateTime(delivery.deliveredAt)}</Body>
+            {delivery.receiverName && <Body muted>{[delivery.receiverName, delivery.receiverRelation].filter(Boolean).join(' · ')}</Body>}
+            <Body muted>{delivery.deliveryCapturedBy === api.session?.author ? 'La anotaste tú' : 'La anotó tu socia'} · {agendaDateTime(delivery.deliveryCapturedAt)}</Body>
+          </View>)}
           {state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
         </OrderDisclosure>
         {api.ordersEnabled && (earlier.length > 0 || state !== 'entregado' && state !== 'cancelado') && <OrderDisclosure label="Más acciones">

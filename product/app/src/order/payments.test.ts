@@ -31,12 +31,12 @@ describe('order payments', () => {
     await savePayment(deps, 'order', payment);
     await savePayment(deps, 'order', payment);
     const payments = readPayments(await deps.store.listRecords());
-    expect(paymentSummary(100, payments)).toEqual({ paid: 200, balance: -100 });
+    expect(paymentSummary(100, payments)).toEqual({ paid: 200n, balance: -100n });
     expect(payments[0]).toMatchObject({ effectiveDate: '2026-11-28', createdAt: deps.now(), createdBy: deps.author });
     const outcomes = await Promise.allSettled([reversePayment(deps, payments[0]!), reversePayment(deps, payments[0]!)]);
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
     expect(outcomes.find((outcome) => outcome.status === 'rejected')).toMatchObject({ reason: { message: 'Ya se anuló este pago.' } });
-    expect(paymentSummary(100, readPayments(await deps.store.listRecords()))).toEqual({ paid: 100, balance: 0 });
+    expect(paymentSummary(100, readPayments(await deps.store.listRecords()))).toEqual({ paid: 100n, balance: 0n });
     await expect(savePayment(deps, 'order', { ...payment, effectiveDate: '2026-11-30' })).rejects.toThrow('No puede ser futura');
   });
 

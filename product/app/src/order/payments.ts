@@ -34,7 +34,7 @@ export function readPayments(records: LocalRecord[]): Payment[] {
 
 export function paymentSummary(totalCents: number, payments: readonly Payment[]) {
   const balance = orderBalance(totalCents, payments);
-  return { balance, paid: totalCents - balance };
+  return { balance, paid: BigInt(totalCents) - balance };
 }
 
 export function suggestedAdvance(cents: number, percent: number): number {
@@ -79,7 +79,7 @@ interface PaymentReviewEntry { opId: string; fields: Fields; trace: 'failed' | '
 export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = []): PaymentReviewEntry[] {
   return [
     ...failed.flatMap(({ op, reason }): PaymentReviewEntry[] => {
-      if (op.initialPayment) return [{ opId: op.opId, fields: op.initialPayment.fields, trace: 'failed' }];
+      if (op.initialPayment && (reason !== 'gone' || op.entity !== 'order')) return [{ opId: op.opId, fields: op.initialPayment.fields, trace: 'failed' }];
       if (op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order')) return [{ opId: op.opId, fields: op.fields, trace: 'failed' }];
       return [];
     }),

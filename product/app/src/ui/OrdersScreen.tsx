@@ -4,12 +4,12 @@ import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import { AGENDA_TABS, agendaDateTime, agendaOrders, groupAgenda, shiftHours, type AgendaTab } from '../order/agenda';
-import type { OrderRecord } from '../order/repository';
+import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { PaymentReview } from './OrderPayments';
-import { AmountPanel, Body, Button, Card, Eyebrow, Notice, Row, Screen, SearchBox, Tag, Title } from './kit';
-import { GoldDrawing, OrderEmpty, PaperSegments } from './OrderKit';
+import { AmountPanel, Body, Button, Card, Eyebrow, Heading, Notice, Row, Screen, SearchBox, Tag, Title } from './kit';
+import { GoldDrawing, OrderDisclosure, OrderEmpty, PaperSegments } from './OrderKit';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
 
@@ -22,10 +22,10 @@ export function OrderStatus({ order }: { order: OrderRecord }) {
 export function PendingOrder({ order, onRetry }: { order: OrderRecord; onRetry: () => void }) {
   if (order.practice) return <Tag tone="neutral">Práctica</Tag>;
   if (!order.pending) return null;
-  return <Notice tone="warn">
-    <Body>Por guardar en tu cuenta</Body>
+  return <View>
+    <Notice tone="warn">Por guardar en tu cuenta</Notice>
     <Button compact variant="quiet" label="Volver a intentar" onPress={onRetry} />
-  </Notice>;
+  </View>;
 }
 
 export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: OrderRecord; onOpen: () => void }) {
@@ -50,8 +50,34 @@ export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: Orde
 
 const DAYS = { hoy: 'Hoy', manana: 'Mañana', cancelados: 'Cancelados' };
 
-export function OrdersScreen({ api, header, onSale, onOpen }: {
-  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void;
+function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order: OrderRecord) => void }) {
+  const [discarding, setDiscarding] = useState<string | null>(null);
+  const captures = api.failed.flatMap((entry) => {
+    const order = rejectedOrderCapture(entry);
+    return order ? [{ order, op: entry.op }] : [];
+  });
+  if (!captures.length) return null;
+  return <Card>
+    <Heading>Pedidos por revisar</Heading>
+    {captures.map(({ order, op }) => <OrderDisclosure key={op.opId} label={order.folio + ' · ' + order.description}>
+      <Body>Se borró la cotización de este pedido. La captura quedó en este teléfono.</Body>
+      <Body muted>{[order.deliveryDate, order.deliveryTime, order.fields.address, order.fields.addressRefs].filter(Boolean).join(' · ')}</Body>
+      {order.fields.recipientName && <Body muted>Recibe {order.fields.recipientName}</Body>}
+      {order.fields.cardMessage && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
+      <AmountPanel label="Total capturado" amount={formatMoney(order.totalCents)} />
+      {op.initialPayment && <Body muted>Anticipo por revisar · {formatMoney(Number(op.initialPayment.fields.amountCents))}</Body>}
+      <Button compact label="Recuperar en una cotización" disabled={!api.catalog} onPress={() => onRecover(order)} />
+      {discarding === op.opId ? <>
+        <Body>¿Descartar la captura de este pedido?</Body>
+        <Row><Button compact variant="danger" label="Sí, descartar" onPress={() => void api.discardFailed(op.opId)} />
+          <Button compact variant="quiet" label="Conservar" onPress={() => setDiscarding(null)} /></Row>
+      </> : <Button compact variant="quiet" label="Descartar captura" onPress={() => setDiscarding(op.opId)} />}
+    </OrderDisclosure>)}
+  </Card>;
+}
+
+export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
+  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
 }) {
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [query, setQuery] = useState('');
@@ -74,6 +100,7 @@ export function OrdersScreen({ api, header, onSale, onOpen }: {
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
         <Button label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
+        <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={orders} />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
         {api.session?.linkedCode && api.remindersSupported && <>

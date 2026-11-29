@@ -181,8 +181,8 @@ export function ClientsScreen({ api, onBack, onOpenQuote, onOpenOrder }: {
               {orders.length === 0 && <Body muted>Todavía no hay pedidos para esta ficha.</Body>}
               {orders.map((order) => {
                 const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
-                const label = balance < 0 ? 'Pagado de más' : 'Saldo';
-                return <ListItem key={order.id} title={order.description} icon="pedidos" detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(Math.abs(balance))}`}
+                const label = balance < 0n ? 'Pagado de más' : 'Saldo';
+                return <ListItem key={order.id} title={order.description} icon="pedidos" detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(balance < 0n ? -balance : balance)}`}
                   onPress={() => onOpenOrder(order.id)} />;
               })}
               <Heading>Cotizaciones</Heading>

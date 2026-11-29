@@ -12,7 +12,7 @@ import {
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
-import { orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
+import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
@@ -260,6 +260,11 @@ async function planOperation(
       const immutable = changedImmutableField(op.entity, before, op.fields);
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
       const merged = { ...before, ...op.fields };
+      if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
+        // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
+        const event = deliveryEvent(merged);
+        if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
+      }
       // The server validates the resulting record, not only the patch (10-data-model §1).
       const mergedProblem = validateRecord(op.entity, merged);
       if (mergedProblem) return invalid(op, mergedProblem, current);
@@ -544,7 +549,12 @@ function orderAuditProblem(before: Fields, after: Fields, uid: string, now: numb
     if (Date.parse(String(after.deliveredAt)) > now) return 'bad_fields:deliveredAt:futuro';
     const problem = auditDateProblem(after, now, 'deliveryCapturedAt');
     if (problem) return problem;
-  } else if (deliveryFields.some((key) => (before[key] ?? null) !== (after[key] ?? null))) {
+    const prior = deliveriesOf(before);
+    const deliveries = deliveriesOf(after);
+    if (typeof after.deliveryHistory !== 'string' || !preservesPrefix(prior, deliveries) || deliveries.length !== prior.length + 1) {
+      return 'bad_fields:deliveryHistory:auditoria';
+    }
+  } else if (deliveryFields.concat('deliveryHistory').some((key) => (before[key] ?? null) !== (after[key] ?? null))) {
     return 'bad_fields:deliveredAt:estado';
   }
   if (cancelling) return auditDateProblem(after, now, 'cancelledAt');
@@ -569,9 +579,11 @@ async function validateOrderChange(env: Env, id: string, before: Fields, after: 
     if (latest.by !== uid || Date.parse(latest.at) > now + FUTURE_DATE_MARGIN_MS) return 'bad_fields:stateHistory:auditoria';
     if (after.state === 'confirmado' && before.state === 'pendiente_anticipo' && !hasAdvanceOverride(overridesOf(before), overridesOf(after))) {
       const paid = await env.DB.prepare(
-        "SELECT SUM(json_extract(fields, '$.amountCents')) AS total FROM records WHERE entity = 'payment' AND deleted_at IS NULL AND json_extract(fields, '$.orderId') = ?",
-      ).bind(id).first<{ total: number | null }>();
-      if (!(Number(paid?.total) > 0)) return 'advance_reason_required';
+        `SELECT 1 FROM records p WHERE p.entity = 'payment' AND p.deleted_at IS NULL
+           AND json_extract(p.fields, '$.orderId') = ? AND json_extract(p.fields, '$.amountCents') > 0
+           AND NOT EXISTS (SELECT 1 FROM payment_reversal r WHERE r.reverses = p.id) LIMIT 1`,
+      ).bind(id).first();
+      if (!paid) return 'advance_reason_required';
     }
   }
   return orderAuditProblem(before, after, uid, now);

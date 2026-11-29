@@ -90,6 +90,11 @@ An order SHALL follow the seven states of the data model (`pendiente_anticipo`, 
 - **THEN** the state returns to `listo`
 - **AND** `stateHistory` records the correction with timestamp, author and reason.
 
+#### Scenario: Recording a delivery again after a correction
+- **WHEN** one florist records a delivery, another corrects the state with a reason and records a second delivery
+- **THEN** the order retains the first effective instant, capture instant, authenticated author, receiver name and relationship in its append-only delivery history
+- **AND** the Worker rejects modifications to any prior event and requires the new event to match the current author.
+
 #### Scenario: Cancelling an order
 - **WHEN** the florist cancels an active order
 - **THEN** the product requires choosing `credito`, `reembolso` or `ninguno` and stores `cancelledAt` without issuing money.
@@ -125,9 +130,14 @@ Payments SHALL be append-only records (`amountCents`, `method`, `effectiveDate`,
 - **THEN** the device retains it in a durable review queue across app restart, excludes it from balance, and asks a person to confirm it was not already recorded before reconciliation.
 
 #### Scenario: Overpayment and zero balance
-- **WHEN** valid concurrent deposits make the derived balance zero or negative
+- **WHEN** valid manual or concurrent payments make the derived balance zero or negative
 - **THEN** the app shows a zero balance or «Pagado de más» with the exact amount
 - **AND** «Liquidar restante» is disabled unless the balance is positive.
+
+#### Scenario: The source quote is deleted while the florist is offline
+- **WHEN** an offline conversion reaches a Worker where its source quote has been deleted
+- **THEN** the device retains the complete rejected order and any recorded advance across restart, excludes the advance from the balance and counts the capture as a notice
+- **AND** Pedidos allows starting a new draft from the recovered quote snapshot or explicitly discarding the capture.
 
 #### Scenario: Payment against a deleted order
 - **WHEN** one device deletes an order and an offline device appends a payment to it before syncing

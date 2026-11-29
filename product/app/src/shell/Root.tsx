@@ -10,7 +10,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ModelRecord } from '../catalog/repository';
 import type { OrderRecord, OrderSource } from '../order/repository';
-import { draftFromRecord, openBouquetQuote, type QuoteDraft, type QuoteRecord } from '../quote/repository';
+import { draftFromRecord, openBouquetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { HomeScreen } from '../ui/HomeScreen';
@@ -178,6 +178,13 @@ function Shell({ api }: { api: SessionApi }) {
     api.setMessage('');
     setConversion({ source, orderId: randomUUID() });
   };
+  const recoverOrder = (order: OrderRecord) => {
+    if (!api.catalog) return;
+    const clientId = api.quoteData?.clients.some((client) => client.id === order.clientId) ? order.clientId : null;
+    setQuote(recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
+      modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
+      lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors));
+  };
   const finishOrder = (order: OrderRecord) => {
     setConversion(null);
     setCounterPicker(false);
@@ -197,7 +204,7 @@ function Shell({ api }: { api: SessionApi }) {
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
           onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-        {tab === 'pedidos' && <OrdersScreen api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} />}
+        {tab === 'pedidos' && <OrdersScreen api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
         {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
       </View>

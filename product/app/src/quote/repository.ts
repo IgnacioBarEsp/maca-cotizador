@@ -212,6 +212,11 @@ export function openBouquetQuote(
   }, factors);
 }
 
+export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[]): QuoteDraft {
+  const { finalPriceCents, ...snapshot } = values;
+  return editDraft(newDraft({ ...snapshot, useSeasonPrices: false }, factors), { finalPriceCents });
+}
+
 export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
   if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
   const reference = quote.references[0]?.priceCents ?? null;

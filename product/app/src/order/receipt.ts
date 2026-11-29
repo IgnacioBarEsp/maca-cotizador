@@ -22,7 +22,7 @@ export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: 
     delivery: [order.modality === 'envio' ? 'Envío' : 'Recogen en tienda', date, shift, order.deliveryTime].filter(Boolean).join(' · '),
     total: formatMoney(order.totalCents),
     paid: 'Pagado · ' + formatMoney(paid),
-    balance: balance === 0 ? 'Liquidado ✓' : (balance < 0 ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(Math.abs(balance)),
+    balance: balance === 0n ? 'Liquidado ✓' : (balance < 0n ? 'Pagado de más · ' : 'Saldo · ') + formatMoney(balance < 0n ? -balance : balance),
     photoKey: chosenPhotoKey || null,
   };
 }

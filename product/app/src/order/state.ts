@@ -1,5 +1,5 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import { orderTransition, type CancelOutcome, type OrderState } from '../../../shared/src/domain/order';
+import { deliveriesOf, orderTransition, type CancelOutcome, type DeliveryEvent, type OrderState } from '../../../shared/src/domain/order';
 import { localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
@@ -56,10 +56,13 @@ export async function deliverOrder(deps: CatalogDeps, order: OrderRecord, input:
   if (!effective || effective.getTime() > Date.parse(capturedAt)) throw new Error('Revisa cuándo lo entregaste. Usa una fecha y hora que ya pasaron.');
   if ((order.modality === 'envio' || order.fields.pickupByOther) && !name) throw new Error('Escribe quién recibió el ramo.');
   if (order.modality === 'envio' && !relation) throw new Error('Escribe la relación de quien recibió el ramo.');
-  return moveOrder(deps, order, 'entregado', { details: {
+  const event: DeliveryEvent = {
     deliveredAt: effective.toISOString(), deliveryCapturedAt: capturedAt, deliveryCapturedBy: deps.author,
     receiverName: name || null, receiverRelation: order.modality === 'envio' ? relation : null,
-  } });
+  };
+  return moveOrder(deps, order, 'entregado', {
+    details: { ...event, deliveryHistory: JSON.stringify([...deliveriesOf(order.fields), event]) },
+  });
 }
 
 export async function cancelOrder(deps: CatalogDeps, order: OrderRecord, outcome: CancelOutcome, note: string) {

@@ -92,6 +92,12 @@ export function readOrder(record: LocalRecord | null): OrderRecord | null {
   };
 }
 
+export function rejectedOrderCapture({ op, reason }: FailedOp): OrderRecord | null {
+  return reason === 'gone' && op.entity === 'order' && op.kind === 'create'
+    ? readOrder({ id: op.entityId, entity: 'order', fields: op.fields, deleted: false, seq: 0, revision: 0, lastOpId: null, updatedBy: null })
+    : null;
+}
+
 export function quoteOrder(
   id: string, orders: readonly OrderRecord[], conflicts: readonly Conflict[], failed: readonly FailedOp[] = [],
 ): { order: OrderRecord | null; blocked: boolean; recovered: boolean } {

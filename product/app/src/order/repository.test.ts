@@ -99,6 +99,18 @@ describe('durable order conversion', () => {
     expect(readOrders(await deps.store.listRecords())).toMatchObject({ orders: [], payments: [], unreadable: 2 });
   });
 
+  it('rejects two local order IDs for the same accepted quote before enqueueing a second write', async () => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    const accepted = { kind: 'quote', id: 'cotizacion-propia' } as const;
+    await deps.store.applyPullPage([{ entity: 'quote', id: accepted.id, fields: {
+      title: draft.title, status: 'aceptada', entry: 'modelo', clientId: 'cliente-ficticio', finalPriceCents: 500, lines: JSON.stringify(lines),
+    }, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false }], {});
+    await convertOrder(deps, 'pedido-a', accepted, delivery);
+    await expect(convertOrder(deps, 'pedido-b', accepted, delivery)).rejects.toThrow('Esta cotización ya se convirtió en pedido.');
+    expect(await deps.store.getRecord('order', 'pedido-b')).toBeNull();
+    expect(await deps.store.listPending()).toMatchObject([{ op: { entityId: 'pedido-a' } }]);
+  });
+
   it('keeps counter acceptance, folio and one intent together through interruption and reopen', async () => {
     let sends = 0;
     let applied: RemoteRecord | null = null;

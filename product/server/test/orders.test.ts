@@ -1,5 +1,7 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
+import { SyncEngine } from '../../shared/src/protocol/engine';
+import { deliveriesOf, type DeliveryEvent, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import type { Fields, Operation } from '../../shared/src/protocol/types';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
@@ -30,6 +32,18 @@ function intercept(run: (next: () => Promise<D1Result[]>, statements: D1Prepared
   });
 }
 
+function raceBeforeBatch() {
+  let arrivals = 0;
+  let release!: () => void;
+  const barrier = new Promise<void>((resolve) => { release = resolve; });
+  return intercept(async (next) => {
+    arrivals += 1;
+    if (arrivals === 2) release();
+    await barrier;
+    return next();
+  });
+}
+
 async function ownOrder(user: TestClient) {
   const quote = id();
   const accepted = await acceptedQuote(user, quote);
@@ -41,6 +55,78 @@ async function ownOrder(user: TestClient) {
 }
 
 describe('orders on the Worker', () => {
+  it('allows only one of two conversions whose batches are prepared before either commits', async () => {
+    const [a, b] = await Promise.all([newClient(), newClient()]);
+    const { quote, create, fields } = await ownOrder(a);
+    const competing = op(b, 'order', id(), 'create', { ...fields, folio: b.link.deviceCode + '-0001', createdBy: b.link.uid });
+    const race = raceBeforeBatch();
+    const results = (await Promise.all([send(a, create, race), send(b, competing, race)])).flatMap(({ results }) => results);
+    const winner = results.find(({ status }) => status === 'applied');
+    expect(winner?.record?.id).toBeDefined();
+    expect(results.find(({ status }) => status === 'conflict')).toMatchObject({ reason: 'order_exists', record: { id: winner?.record?.id } });
+    expect(await count('SELECT COUNT(*) AS n FROM order_quote WHERE quote_id = ?', quote)).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM records WHERE entity='order' AND id IN (?, ?)", create.entityId, competing.entityId)).toBe(1);
+  });
+
+  it('allows only one of two reversals whose batches are prepared before either commits', async () => {
+    const [a, b] = await Promise.all([newClient(), newClient()]);
+    const { create, oid } = await ownOrder(a);
+    await send(a, create);
+    const original = op(a, 'payment', id(), 'append', paymentFields(a, oid, 400));
+    await send(a, original);
+    const reverse = (actor: TestClient) => op(actor, 'payment', id(), 'append', paymentFields(actor, oid, -400, { reverses: original.entityId }));
+    const race = raceBeforeBatch();
+    const left = reverse(a);
+    const right = reverse(b);
+    const results = (await Promise.all([send(a, left, race), send(b, right, race)])).flatMap(({ results }) => results);
+    expect(results.filter(({ status }) => status === 'applied')).toHaveLength(1);
+    expect(results.find(({ status }) => status === 'conflict')).toMatchObject({ reason: 'already_reversed' });
+    expect(await count('SELECT COUNT(*) AS n FROM payment_reversal WHERE reverses = ?', original.entityId)).toBe(1);
+    expect(await count("SELECT COUNT(*) AS n FROM records WHERE entity='payment' AND id IN (?, ?)", left.entityId, right.entityId)).toBe(1);
+  });
+
+  it.each([false, true])('keeps a rejected conversion across engine restart after a second client deletes its quote (advance %s)', async (hasAdvance) => {
+    const [a, b] = await Promise.all([newClient(), newClient()]);
+    const { quote, oid, fields } = await ownOrder(a);
+    const capturedPayment = hasAdvance ? { id: id(), fields: paymentFields(a, oid, 400) } : undefined;
+    await a.engine.createOrder(oid, { ...fields, state: hasAdvance ? 'confirmado' : 'pendiente_anticipo' }, undefined, capturedPayment);
+    await send(b, op(b, 'quote', quote, 'delete', {}));
+    expect(await a.engine.sync()).toMatchObject({ gone: 1, pending: 0 });
+    const restarted = new SyncEngine(a.store, a.transport, { deviceId: a.link.deviceId, deviceCode: a.link.deviceCode }, id);
+    expect(await restarted.sync()).toMatchObject({ pushed: 0, pending: 0 });
+    expect(await a.store.listFailed()).toMatchObject([{ reason: 'gone', op: {
+      entityId: oid, fields: { quoteId: quote, description: fields.description }, ...(capturedPayment && { initialPayment: capturedPayment }),
+    } }]);
+    expect(await a.store.getRecord('order', oid)).toMatchObject({ deleted: true });
+  });
+
+  it('preserves the original shipping delivery when a second florist corrects and delivers again', async () => {
+    const [a, b] = await Promise.all([newClient(), newClient()]);
+    const { create, oid, fields } = await ownOrder(a);
+    expect((await send(a, { ...create, fields: { ...fields, modality: 'envio', address: 'Calle ficticia', shiftId: 'turno1' } })).results[0]?.status).toBe('applied');
+    const history: StateChange[] = [];
+    let revision = 1;
+    let state: OrderState = 'pendiente_anticipo';
+    const at = '2026-11-29T06:00:00Z';
+    const move = async (actor: TestClient, to: OrderState, details: Fields = {}, reason?: string) => {
+      const next = [...history, { from: state, to, at, by: actor.link.uid, ...(reason && { reason }) }];
+      const result = (await send(actor, op(actor, 'order', oid, 'update', { ...details, state: to, stateHistory: JSON.stringify(next) }, { baseRevision: revision }))).results[0];
+      if (result?.status === 'applied') { history.splice(0, history.length, ...next); revision += 1; state = to; }
+      return result;
+    };
+    expect((await move(a, 'confirmado', confirmOrderFields(a)))?.status).toBe('applied');
+    for (const step of ['en_produccion', 'listo', 'en_camino'] as const) expect((await move(a, step))?.status).toBe('applied');
+    const first: DeliveryEvent = { deliveredAt: '2026-11-29T05:49:00Z', deliveryCapturedAt: at, deliveryCapturedBy: a.link.uid, receiverName: 'Receptora ficticia A', receiverRelation: 'Madre' };
+    const second: DeliveryEvent = { ...first, deliveredAt: '2026-11-29T05:59:00Z', deliveryCapturedBy: b.link.uid, receiverName: 'Receptora ficticia B', receiverRelation: 'Hermana' };
+    expect((await move(a, 'entregado', { ...first, deliveryHistory: JSON.stringify([first]) }))?.status).toBe('applied');
+    expect(await move(b, 'pendiente_anticipo')).toMatchObject({ status: 'invalid', reason: 'bad_fields:stateHistory:transicion' });
+    expect((await move(b, 'en_camino', {}, 'Corrección ficticia'))?.status).toBe('applied');
+    expect(await move(b, 'entregado', { ...second, deliveryHistory: JSON.stringify([{ ...first, receiverName: 'Alterado' }, second]) }))
+      .toMatchObject({ status: 'invalid', reason: 'bad_fields:deliveryHistory:auditoria' });
+    expect((await move(b, 'entregado', { ...second, deliveryHistory: JSON.stringify([first, second]) }))?.status).toBe('applied');
+    expect(deliveriesOf(JSON.parse((await serverRecord('order', oid))!.fields))).toEqual([first, second]);
+  });
+
   it('rolls back a failed counter batch and repeats the same canonical order on retry', async () => {
     const user = await newClient();
     const quote = id();

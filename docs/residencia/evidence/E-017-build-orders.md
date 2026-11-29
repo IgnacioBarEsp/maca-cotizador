@@ -100,6 +100,13 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 - PASS · Las pruebas de compatibilidad cubren cotizaciones de la app v0.2.1 con el Worker nuevo, pausa de escrituras de Pedidos con el Worker anterior y anticipo conservado para revisión ante `applied` o `duplicate` sin su registro canónico.
 - El ensayo manual del 29 de noviembre publicó Pedidos, restauró la versión anterior y volvió a publicar. El historial de despliegues confirma la restauración de una versión previa. Las sondas públicas comprobaron disponibilidad; la comparación de invariantes de Pedidos antes y después de la restauración sigue pendiente. Las sondas autenticadas se registraron como `debt-a8e9fbcb0db3`.
 
+### Pruebas adversariales de integridad
+
+- PASS · Dos solicitudes ya planificadas compitieron en D1 por la misma cotización y por la misma reversa. En cada carrera se conservó una sola operación. El caso de envío con dos autoras conserva ambas entregas, rechaza una corrección sin motivo y rechaza editar a la receptora anterior.
+- PASS · Una segunda cuenta borró la cotización antes de la sincronización. Con y sin anticipo, el reinicio conserva la captura para revisión y el pedido rechazado queda fuera de la agenda.
+- PASS · En una copia temporal cada prueba pasó antes de su mutación y falló después. Quitar la guarda local permitió un segundo pedido. Omitir la validación del registro en el Worker permitió corregir «Entregado» sin motivo. Quitar la escritura del índice de reversas permitió aplicar dos anulaciones.
+- PASS · El saldo se conserva en centavos exactos incluso al sumar dos pagos máximos. El saldo negativo muestra sobrepago y se conserva en el comprobante.
+
 ## Comprobaciones abiertas
 
 | Tarea | Pendiente |

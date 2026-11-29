@@ -15,9 +15,11 @@ describe('order domain', () => {
 
   it('derives the remaining balance and keeps positive, zero and excess payments', () => {
     const payments = [{ amountCents: 750 }, { amountCents: 550 }, { amountCents: -550 }];
-    expect(orderBalance(1000, payments.slice(0, 2))).toBe(-300);
-    expect(orderBalance(1300, payments.slice(0, 2))).toBe(0);
-    expect(orderBalance(1000, payments)).toBe(250);
+    expect(orderBalance(1000, payments.slice(0, 2))).toBe(-300n);
+    expect(orderBalance(1300, payments.slice(0, 2))).toBe(0n);
+    expect(orderBalance(1000, payments)).toBe(250n);
+    expect(orderBalance(1, Array.from({ length: 2 }, () => ({ amountCents: Number.MAX_SAFE_INTEGER }))))
+      .toBe(-18_014_398_509_481_981n);
   });
 
   it('orders dates, configured shifts and local times', () => {

@@ -16,7 +16,7 @@ export function BalancePanel({ total, payments }: { total: number; payments: Pay
   return <Card style={styles.balance}>
     <PaymentRing paid={paid} total={total} />
     <View style={styles.flex}>
-      <AmountPanel label={balance < 0 ? 'Pagado de más' : balance === 0 ? 'Liquidado' : 'Saldo por cobrar'} amount={formatMoney(Math.abs(balance))}>
+      <AmountPanel label={balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo por cobrar'} amount={formatMoney(balance < 0n ? -balance : balance)}>
         <Body muted>Pagado · {formatMoney(paid)}</Body>
       </AmountPanel>
     </View>
@@ -65,7 +65,7 @@ export function OrderPayments({ api, order, payments, onBack }: {
       <OrderWrite label="Importe del pago" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={amount} onChangeText={setAmount} />
       <Row>
         <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || advance <= 0} onPress={() => setAmount(moneyInput(advance))} />
-        <Button compact variant="quiet" label="Liquidar restante" disabled={busy || balance <= 0} onPress={() => setAmount(moneyInput(balance))} />
+        <Button compact variant="quiet" label="Liquidar restante" disabled={busy || balance <= 0n} onPress={() => setAmount(moneyInput(Number(balance)))} />
       </Row>
       <Heading>Forma de pago</Heading>
       <PaperSegments options={PAYMENT_METHODS.slice(0, 2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />

@@ -58,4 +58,16 @@ describe('order transitions', () => {
     expect(cancelled.fields).toMatchObject({ cancelOutcome: 'credito', cancelNote: 'Acuerdo ficticio', state: 'cancelado' });
     await expect(moveOrder(deps, cancelled, 'confirmado', { reason: 'Cambio' })).rejects.toThrow('estado anterior');
   });
+
+  it('appends a second shipping delivery and preserves the recipient and author of the first', async () => {
+    const { deps, read } = await fixture({ state: 'en_camino', modality: 'envio', address: 'Calle ficticia', shiftId: 'turno1' });
+    await deliverOrder({ ...deps, author: 'autor-a' }, await read(), { date: '2026-11-28', time: '23:48', name: 'Persona ficticia A', relation: 'Madre' });
+    await moveOrder(deps, await read(), 'en_camino', { reason: 'Revisión ficticia' });
+    await deliverOrder(deps, await read(), { date: '2026-11-28', time: '23:55', name: 'Persona ficticia B', relation: 'Hermana' });
+    const fields = (await read()).fields;
+    expect(JSON.parse(String(fields.deliveryHistory))).toEqual([
+      { deliveredAt: '2026-11-29T05:48:00.000Z', deliveryCapturedAt: deps.now(), deliveryCapturedBy: 'autor-a', receiverName: 'Persona ficticia A', receiverRelation: 'Madre' },
+      { deliveredAt: '2026-11-29T05:55:00.000Z', deliveryCapturedAt: deps.now(), deliveryCapturedBy: 'autor-b', receiverName: 'Persona ficticia B', receiverRelation: 'Hermana' },
+    ]);
+  });
 });

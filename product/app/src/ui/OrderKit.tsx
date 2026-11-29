@@ -61,10 +61,12 @@ export function RibbonStitch({ stitched, mark, tying }: { stitched: boolean; mar
   </View>;
 }
 
-export function PaymentRing({ paid, total }: { paid: number; total: number }) {
-  const fraction = total > 0 ? Math.max(0, paid / total) : 0;
-  const percent = Math.round(fraction * 100);
-  const trace = useTrace(Math.min(fraction, 1), 239);
+export function PaymentRing({ paid, total }: { paid: bigint; total: number }) {
+  const denominator = BigInt(total);
+  const positivePaid = paid > 0n ? paid : 0n;
+  const percent = total > 0 ? ((positivePaid * 100n + denominator / 2n) / denominator).toString() : '0';
+  const fraction = total > 0 ? Number(positivePaid > denominator ? denominator : positivePaid) / total : 0;
+  const trace = useTrace(fraction, 239);
   const arc = 'M 44,6 A 38,38 0 1 1 43.999,6';
   return <View style={styles.ring} accessibilityLabel={percent + ' por ciento pagado'} accessible>
     <View style={StyleSheet.absoluteFill} aria-hidden pointerEvents="none">

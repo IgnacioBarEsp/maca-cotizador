@@ -3,7 +3,7 @@
 
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
-import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, orderTransition, type DeliveryMode, type StateChange } from './order';
+import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
 
 export const SHORT_TEXT_MAX = 120;
 export const NOTE_MAX = 500;
@@ -115,6 +115,13 @@ const isAuditEntry = (entry: unknown): entry is Record<string, unknown> =>
 const isStateChange = (entry: unknown): boolean =>
   isAuditEntry(entry) && Object.keys(entry).every((key) => ['from', 'to', 'at', 'by', 'reason'].includes(key))
   && isState(entry.from) && isState(entry.to) && (entry.reason == null || isShortText(entry.reason, NOTE_MAX));
+const isDeliveryEvent = (entry: unknown): boolean => isObject(entry)
+  && Object.keys(entry).every((key) => ['deliveredAt', 'deliveryCapturedAt', 'deliveryCapturedBy', 'receiverName', 'receiverRelation'].includes(key))
+  && typeof entry.deliveredAt === 'string' && auditInstant(entry.deliveredAt, {}) === null
+  && typeof entry.deliveryCapturedAt === 'string' && auditInstant(entry.deliveryCapturedAt, {}) === null
+  && isShortText(entry.deliveryCapturedBy)
+  && (entry.receiverName === null || isShortText(entry.receiverName))
+  && (entry.receiverRelation === null || isShortText(entry.receiverRelation));
 const isRuleOverride = (entry: unknown): boolean =>
   isAuditEntry(entry) && Object.keys(entry).every((key) => ['rule', 'at', 'by', 'reason'].includes(key))
   && isId(entry.rule) && isShortText(entry.reason, NOTE_MAX);
@@ -293,6 +300,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     deliveredAt: opt(auditInstant),
     deliveryCapturedAt: opt(auditInstant),
     deliveryCapturedBy: opt(text(SHORT_TEXT_MAX)),
+    deliveryHistory: opt(jsonList(isDeliveryEvent)),
     cancelledAt: opt(auditInstant),
     cancelOutcome: opt(oneOf(CANCEL_OUTCOMES)),
     cancelNote: opt(text(NOTE_MAX)),
@@ -352,6 +360,8 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
     if (fields.state === 'entregado') {
       const missing = require('deliveredAt') ?? require('deliveryCapturedAt') ?? require('deliveryCapturedBy');
       if (missing) return missing;
+      const latest = deliveriesOf(fields).at(-1);
+      if (!latest || Object.entries(latest).some(([key, value]) => (fields[key] ?? null) !== value)) return 'bad_fields:deliveryHistory:entrega';
       if (!fields.anonymizedAt && modality === 'envio') return require('receiverName') ?? require('receiverRelation');
       if (!fields.anonymizedAt && fields.pickupByOther) return require('receiverName');
     }

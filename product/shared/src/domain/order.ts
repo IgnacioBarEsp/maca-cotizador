@@ -19,6 +19,28 @@ export interface StateChange {
   reason?: string | null;
 }
 
+export interface DeliveryEvent {
+  deliveredAt: string;
+  deliveryCapturedAt: string;
+  deliveryCapturedBy: string;
+  receiverName: string | null;
+  receiverRelation: string | null;
+}
+
+export function deliveryEvent(fields: Fields): DeliveryEvent | null {
+  const { deliveredAt, deliveryCapturedAt, deliveryCapturedBy, receiverName, receiverRelation } = fields;
+  if (typeof deliveredAt !== 'string' || typeof deliveryCapturedAt !== 'string' || typeof deliveryCapturedBy !== 'string') return null;
+  return { deliveredAt, deliveryCapturedAt, deliveryCapturedBy,
+    receiverName: typeof receiverName === 'string' ? receiverName : null,
+    receiverRelation: typeof receiverRelation === 'string' ? receiverRelation : null };
+}
+
+export function deliveriesOf(fields: Fields): DeliveryEvent[] {
+  if (typeof fields.deliveryHistory === 'string') return JSON.parse(fields.deliveryHistory) as DeliveryEvent[];
+  const first = deliveryEvent(fields);
+  return first ? [first] : [];
+}
+
 export const ORDER_LABELS: Record<OrderState, string> = {
   pendiente_anticipo: 'Falta anticipo',
   confirmado: 'Confirmado',
@@ -54,8 +76,8 @@ export function orderTransition(from: OrderState, to: OrderState, modality: Deli
   return correctionStates(from, modality).includes(to) ? 'correction' : null;
 }
 
-export function orderBalance(totalCents: number, payments: readonly { amountCents: number }[]): number {
-  return totalCents - payments.reduce((sum, payment) => sum + payment.amountCents, 0);
+export function orderBalance(totalCents: number, payments: readonly { amountCents: number }[]): bigint {
+  return payments.reduce((balance, payment) => balance - BigInt(payment.amountCents), BigInt(totalCents));
 }
 
 /** One frozen line at a time; grouping and the supplies screen belong to the post-pilot change. */

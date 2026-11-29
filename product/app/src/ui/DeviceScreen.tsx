@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
 import { paymentReviews } from '../order/payments';
+import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { openScratchStore, storageLabel } from '../platform/store';
@@ -88,7 +89,8 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
             {api.failed.map((entry) => (
               <Row key={entry.op.opId}>
                 <Body>{failedChangeNotice(entry)}</Body>
-                {paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
+                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
                   : <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />}
               </Row>
             ))}
