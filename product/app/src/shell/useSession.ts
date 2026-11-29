@@ -8,6 +8,7 @@ import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readOrders } from '../order/repository';
 import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
@@ -65,6 +66,8 @@ export function useSession() {
   const [session, setSession] = useState<Session | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
+  const [orderData, setOrderData] = useState<ReturnType<typeof readOrders> | null>(null);
+  const [lastPullAt, setLastPullAt] = useState<string | null>(null);
   const [failed, setFailed] = useState<FailedOp[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [pending, setPending] = useState(0);
@@ -78,11 +81,13 @@ export function useSession() {
   const lastActivity = useRef(Date.now());
 
   const refresh = useCallback(async (current: Session) => {
-    const [records, rejected] = await Promise.all([current.store.listRecords(), rejectedPhotos(current.store)]);
+    const [records, rejected, pullAt] = await Promise.all([current.store.listRecords(), rejectedPhotos(current.store), current.store.getMeta(META.lastPullAt)]);
     if (sessionRef.current !== current) return;
     setCatalog(readCatalog(records));
     setRejectedPhotoKeys(rejected);
     setQuoteData(readQuotes(records));
+    setOrderData(readOrders(records));
+    setLastPullAt(pullAt);
     setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
     setConflicts(await current.store.listConflicts());
@@ -367,6 +372,8 @@ export function useSession() {
     session,
     catalog,
     quoteData,
+    orderData,
+    lastPullAt,
     pending,
     rejectedPhotoKeys,
     failed,

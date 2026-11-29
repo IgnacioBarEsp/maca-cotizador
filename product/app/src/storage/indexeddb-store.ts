@@ -129,11 +129,13 @@ export class IndexedDbRecordStore implements RecordStore {
 
   private async sealOp(op: Operation): Promise<Operation> {
     const copy = clone(op);
+    if (copy.counterQuote) copy.counterQuote.fields = await this.sealFields(copy.counterQuote.fields);
     return { ...copy, fields: await this.sealFields(copy.fields) };
   }
 
   private async openOp(op: Operation): Promise<Operation> {
-    return { ...op, fields: await this.openFields(op.fields) };
+    const counterQuote = op.counterQuote && { ...op.counterQuote, fields: await this.openFields(op.counterQuote.fields) };
+    return { ...op, fields: await this.openFields(op.fields), ...(counterQuote && { counterQuote }) };
   }
 
   private async sealRemote(record: RemoteRecord): Promise<RemoteRecord> {
@@ -151,16 +153,17 @@ export class IndexedDbRecordStore implements RecordStore {
 
   // ---------- RecordStore ----------
 
-  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}): Promise<number> {
-    const stored = await this.sealRecord(record);
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}, companions: LocalRecord[] = []): Promise<number> {
+    const records = [record, ...companions];
+    const stored = await Promise.all(records.map((item) => this.sealRecord(item)));
     const sealedOp = await this.sealOp(op);
     const sealedMeta = await this.sealMeta(meta);
     return this.run(['records', 'outbox', 'failed', 'conflicts', 'meta'], 'readwrite', async (tx) => {
       const pending = await request(tx.objectStore('outbox').index('opId').getKey(op.opId));
       const failed = await request(tx.objectStore('failed').getKey(op.opId));
       if (pending !== undefined || failed !== undefined) throw new Error(`Duplicate operation id ${op.opId}`);
-      tx.objectStore('records').put(stored);
-      await purgeTraces(tx, tombstoneKeys([record]));
+      for (const item of stored) tx.objectStore('records').put(item);
+      await purgeTraces(tx, tombstoneKeys(records));
       writeMeta(tx, sealedMeta);
       return Number(await request(tx.objectStore('outbox').add({ opId: op.opId, op: sealedOp } satisfies StoredOp)));
     });

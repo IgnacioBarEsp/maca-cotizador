@@ -184,15 +184,16 @@ export class SqliteRecordStore implements RecordStore {
     return this.serialized(() => this.db.closeAsync());
   }
 
-  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}): Promise<number> {
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}, companions: LocalRecord[] = []): Promise<number> {
     let localSeq = 0;
     // Serialized: no other statement can run on the connection while this transaction is open.
     await this.transaction(async () => {
       if (await this.db.getFirstAsync('SELECT op_id FROM failed WHERE op_id = ?', op.opId)) throw new Error(`Duplicate operation id ${op.opId}`);
       const inserted = await this.db.runAsync('INSERT INTO outbox (op_id, op) VALUES (?, ?)', op.opId, JSON.stringify(op));
       localSeq = inserted.lastInsertRowId;
-      await putRecord(this.db, record);
-      await purgeTraces(this.db, tombstoneKeys([record]));
+      const records = [record, ...companions];
+      for (const item of records) await putRecord(this.db, item);
+      await purgeTraces(this.db, tombstoneKeys(records));
       await writeMeta(this.db, meta);
     });
     return localSeq;

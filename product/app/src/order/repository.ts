@@ -1,0 +1,130 @@
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { orderQuoteSnapshot, type DeliveryMode, type OrderState, type StateChange } from '../../../shared/src/domain/order';
+import { localDate, type QuoteSnapshotLine } from '../../../shared/src/domain/quote';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protocol/store';
+import type { Fields } from '../../../shared/src/protocol/types';
+import type { CatalogDeps } from '../catalog/repository';
+import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
+
+export interface OrderRecord {
+  id: string;
+  quoteId: string;
+  clientId: string | null;
+  modelId: string | null;
+  origin: 'propio' | 'mostrador';
+  description: string;
+  folio: string;
+  folioReview: boolean;
+  itemsCents: number;
+  shippingCents: number;
+  totalCents: number;
+  state: OrderState;
+  stateHistory: StateChange[];
+  modality: DeliveryMode;
+  deliveryDate: string;
+  shiftId: string | null;
+  deliveryTime: string | null;
+  createdAt: string;
+  createdBy: string;
+  pending: boolean;
+  practice: boolean;
+  lines: QuoteSnapshotLine[];
+  fields: Fields;
+}
+
+export interface DeliveryInput {
+  modality: DeliveryMode;
+  deliveryDate: string;
+  shiftId?: string;
+  deliveryTime?: string;
+  zoneId?: string;
+  shippingCents: number;
+  address?: string;
+  addressRefs?: string;
+  recipientName?: string;
+  recipientPhone?: string;
+  cardMessage?: string;
+  pickupByOther?: boolean;
+  advanceReason?: string;
+}
+
+export type OrderSource =
+  | { kind: 'quote'; id: string }
+  | { kind: 'counter'; id: string; draft: QuoteDraft };
+
+type Shift = { id: string; label: string; start: string; end: string; weekdays: number[] };
+type Zone = { id: string; name: string; suggestedCents: number };
+
+export function readOrders(records: LocalRecord[]) {
+  const settings = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted)?.fields;
+  const orders = records.flatMap((record) => {
+    const order = readOrder(record);
+    return order ? [order] : [];
+  });
+  return {
+    orders,
+    shifts: JSON.parse(String(settings?.shifts ?? SEED_SETTINGS.shifts)) as Shift[],
+    zones: JSON.parse(String(settings?.zones ?? SEED_SETTINGS.zones ?? '[]')) as Zone[],
+  };
+}
+
+export function readOrder(record: LocalRecord | null): OrderRecord | null {
+  if (!record || record.entity !== 'order' || record.deleted || validateRecord('order', record.fields)) return null;
+  const f = record.fields;
+  const optional = (key: string) => typeof f[key] === 'string' ? String(f[key]) : null;
+  const folio = String(f.folio);
+  return {
+    id: record.id, quoteId: String(f.quoteId), clientId: optional('clientId'), modelId: optional('modelId'),
+    origin: f.origin as OrderRecord['origin'], state: f.state as OrderState, folio, folioReview: f.folioReview === true,
+    description: String(f.description), totalCents: Number(f.totalCents), itemsCents: Number(f.itemsCents), shippingCents: Number(f.shippingCents),
+    modality: f.modality as DeliveryMode, deliveryDate: String(f.deliveryDate), shiftId: optional('shiftId'), deliveryTime: optional('deliveryTime'),
+    createdAt: String(f.createdAt), createdBy: String(f.createdBy), pending: record.seq === 0, practice: folio.startsWith('L0-'),
+    lines: JSON.parse(String(f.lines)), stateHistory: JSON.parse(String(f.stateHistory)), fields: f,
+  };
+}
+
+export function quoteOrder(
+  id: string, orders: readonly OrderRecord[], conflicts: readonly Conflict[], failed: readonly FailedOp[] = [],
+): { order: OrderRecord | null; blocked: boolean } {
+  const matching = conflicts.find(({ op, current }) =>
+    op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id && current.id !== op.entityId);
+  const order = orders.find((item) => item.id === matching?.current.id)
+    ?? orders.find((item) => item.quoteId === id) ?? null;
+  return { order, blocked: Boolean(matching || failed.some(({ op }) => op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === id)) };
+}
+
+const cleaned = (field?: string) => field?.trim() || null;
+
+export async function convertOrder(deps: CatalogDeps, id: string, source: OrderSource, input: DeliveryInput): Promise<OrderRecord> {
+  const saved = readOrder(await deps.store.getRecord('order', id));
+  if (saved?.quoteId === source.id) return saved;
+  const at = deps.now();
+  const existing = source.kind === 'quote' ? await deps.store.getRecord('quote', source.id) : null;
+  const counter = source.kind === 'counter' ? counterQuoteFields(source.draft, deps.author, at) : undefined;
+  const quote = counter ?? (!existing?.deleted ? existing?.fields : null);
+  if (quote?.status !== 'aceptada' || typeof quote.finalPriceCents !== 'number') {
+    throw new Error('Abre una cotización aceptada para continuar.');
+  }
+  const shipping = input.modality === 'envio';
+  const shippingCents = shipping ? input.shippingCents : 0;
+  const advanceReason = cleaned(input.advanceReason);
+  const fields: Fields = {
+    ...orderQuoteSnapshot(quote), createdAt: at, createdBy: deps.author, quoteId: source.id,
+    origin: quote.entry === 'mostrador' ? 'mostrador' : 'propio',
+    itemsCents: quote.finalPriceCents, shippingCents, totalCents: quote.finalPriceCents + shippingCents,
+    modality: input.modality, deliveryDate: input.deliveryDate, deliveryTime: cleaned(input.deliveryTime),
+    shiftId: cleaned(input.shiftId), zoneId: shipping ? cleaned(input.zoneId) : null,
+    address: shipping ? cleaned(input.address) : null, addressRefs: shipping ? cleaned(input.addressRefs) : null,
+    recipientName: cleaned(input.recipientName), recipientPhone: cleaned(input.recipientPhone),
+    cardMessage: cleaned(input.cardMessage), pickupByOther: !shipping && input.pickupByOther === true,
+    state: advanceReason ? 'confirmado' : 'pendiente_anticipo', stateHistory: '[]',
+    ruleOverrides: advanceReason ? JSON.stringify([{ rule: 'anticipo', reason: advanceReason, at, by: deps.author }]) : null,
+  };
+  const op = await deps.engine.createOrder(id, fields, counter);
+  return readOrder({ entity: 'order', id, fields: op.fields, deleted: false, seq: 0, revision: 0, lastOpId: null, updatedBy: null })!;
+}
+
+export function defaultDelivery(now: Date): DeliveryInput {
+  return { modality: 'recoleccion', deliveryDate: localDate(now), shippingCents: 0 };
+}

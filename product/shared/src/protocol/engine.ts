@@ -24,6 +24,7 @@ import {
   type PushRequest,
   type PushResponse,
 } from './types';
+import { validateRecord } from '../domain/dictionary';
 
 export class NetworkError extends Error {
   constructor(message = 'Sin internet por ahora.') {
@@ -78,6 +79,7 @@ export const META = {
   folioLocalHigh: 'folioLocalHigh',
   folioServerHigh: 'folioServerHigh',
   syncState: 'syncState',
+  lastPullAt: 'lastPullAt',
   recovered: 'recovered',
 } as const;
 
@@ -106,17 +108,30 @@ export class SyncEngine {
   }
 
   /** Assigns the display folio in the same local transaction that creates the order. */
-  createOrder(id: string, fields: Fields): Promise<Operation> {
+  createOrder(id: string, fields: Fields, counterQuote?: Fields): Promise<Operation> {
     return this.serialize(async () => {
-      if (await this.store.getRecord('order', id)) throw new Error(`El pedido ${id} ya existe.`);
+      const existing = await this.store.getRecord('order', id);
+      if (existing) throw new Error('Este pedido ya estaba guardado.');
+      const quoteId = String(fields.quoteId);
+      const existingQuote = await this.store.getRecord('quote', quoteId);
+      const duplicate = (await this.store.listRecords()).some((entry) =>
+        entry.entity === 'order' && !entry.deleted && entry.fields.quoteId === quoteId);
+      const reserved = (await this.store.listConflicts()).some(({ op, current }) =>
+        op.entity === 'order' && op.kind === 'create' && op.fields.quoteId === quoteId && current.id !== op.entityId);
+      if (duplicate || reserved) throw new Error('Esta cotización ya se convirtió en pedido.');
+      if (counterQuote && existingQuote) throw new Error('Esta venta ya se guardó.');
       const localHigh = Number((await this.store.getMeta(META.folioLocalHigh)) ?? '0');
       const serverHigh = Number((await this.store.getMeta(META.folioServerHigh)) ?? '0');
       const next = Math.max(localHigh, serverHigh) + 1;
       const withFolio = { ...fields, folio: formatFolio(this.identity.deviceCode, next) };
+      if (validateRecord('order', withFolio) || (counterQuote && validateRecord('quote', counterQuote))) {
+        throw new Error('Revisa la fecha, la entrega y los datos del pedido.');
+      }
       const op = this.op('order', id, 'create', withFolio, { baseRevision: 0, prevOpId: null });
+      if (counterQuote) op.counterQuote = { fields: counterQuote, baseRevision: 0 };
       await this.store.saveLocalMutation(this.localRecord('order', id, withFolio), op, {
         [META.folioLocalHigh]: String(next),
-      });
+      }, counterQuote ? [this.localRecord('quote', quoteId, counterQuote)] : []);
       return op;
     });
   }
@@ -207,6 +222,7 @@ export class SyncEngine {
       epochChanged: afterEpochChange,
     };
     if ((await this.store.getMeta(META.syncState)) === 'revoked') return this.finish(report, 'revoked');
+    if (this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
@@ -242,12 +258,13 @@ export class SyncEngine {
       if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
       const body = response.body as PullResponse;
       // A record with pending local ops is not overwritten; its ack will carry the server state.
-      const pendingKeys = new Set((await this.store.listPending()).map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+      const pendingKeys = new Set((await this.store.listPending()).flatMap(({ op }) => mutationKeys(op)));
       const records = body.records.filter((record) => !pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
       const serverHigh = Math.max(Number((await this.store.getMeta(META.folioServerHigh)) ?? '0'), body.folioHighWater);
       const meta: Record<string, string | null> = {
         [META.cursor]: String(body.nextCursor),
         [META.folioServerHigh]: String(serverHigh),
+        ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString() }),
       };
       // A deletion also removes the copy kept in "recuperados" (D-019), in the same transaction.
       const deleted = tombstoneKeys(records);
@@ -267,7 +284,7 @@ export class SyncEngine {
   private async applyPushResults(batch: PendingOp[], results: OpResult[], pendingBefore: PendingOp[], report: SyncReport): Promise<void> {
     const resolved = new Set(results.map((result) => result.opId));
     const stillPending = new Set(
-      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).map((entry) => recordKey(entry.op.entity, entry.op.entityId)),
+      pendingBefore.filter((entry) => !resolved.has(entry.op.opId)).flatMap(({ op }) => mutationKeys(op)),
     );
     const removeOpIds: string[] = [];
     const conflicts: Conflict[] = [];
@@ -277,9 +294,11 @@ export class SyncEngine {
     results.forEach((result, index) => {
       const entry = batch[index];
       if (!entry || result.opId !== entry.op.opId) throw new Error('Hubo un problema al guardar en tu cuenta; se vuelve a intentar solo.');
-      if (result.status === 'invalid') {
-        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: result.reason ?? 'invalid', record: result.record });
-        report.failed += 1;
+      if (result.status === 'invalid' || (entry.op.entity === 'payment' && result.status === 'gone')) {
+        failed.push({ localSeq: entry.localSeq, op: entry.op, reason: result.status === 'gone' ? 'gone' : result.reason ?? 'invalid', record: result.record });
+        if (result.status === 'gone') {
+          report.gone += 1;
+        } else report.failed += 1;
       } else {
         removeOpIds.push(entry.op.opId);
         if (result.status === 'conflict' && result.record) {
@@ -297,6 +316,13 @@ export class SyncEngine {
       const neverStored = (result.status === 'conflict' || result.status === 'gone') && result.record?.id !== entry.op.entityId;
       if (neverStored && (entry.op.kind === 'create' || entry.op.kind === 'append' || !result.record)) {
         latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      if (result.status === 'invalid' && !result.record && (entry.op.entity === 'payment' || (entry.op.entity === 'order' && entry.op.kind === 'create'))) {
+        latest.set(recordKey(entry.op.entity, entry.op.entityId), tombstone(entry.op.entity, entry.op.entityId));
+      }
+      if (entry.op.counterQuote && ['invalid', 'conflict', 'gone'].includes(result.status)) {
+        const quoteId = String(entry.op.fields.quoteId);
+        latest.set(recordKey('quote', quoteId), tombstone('quote', quoteId));
       }
     });
 
@@ -418,4 +444,9 @@ export class SyncEngine {
     this.serialWork = next.catch(() => undefined);
     return next;
   }
+}
+
+function mutationKeys(op: Operation): string[] {
+  const primary = recordKey(op.entity, op.entityId);
+  return op.counterQuote ? [primary, recordKey('quote', String(op.fields.quoteId))] : [primary];
 }

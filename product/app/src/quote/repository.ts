@@ -320,6 +320,16 @@ function fieldsChanged(before: Fields, after: Fields): Fields {
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => (before[key] ?? null) !== (value ?? null)));
 }
 
+export function counterQuoteFields(draft: QuoteDraft, author: string, at: string): Fields {
+  const fields = {
+    ...editableFields(draft),
+    modelId: draft.modelId, entry: 'mostrador', status: 'aceptada',
+    createdBy: author, createdAt: at, acceptedAt: at, shareImage: false,
+  };
+  quoteValidation('quote', fields);
+  return fields;
+}
+
 export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<QuoteRecord> {
   const values = editableFields(draft);
   if (draft.id === null) {

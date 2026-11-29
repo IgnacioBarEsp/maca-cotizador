@@ -38,7 +38,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - exigir `createdBy === device.uid` en `create` de `order` y `append` de `payment`;
   - actualizar las fábricas de pruebas del servidor y el simulador de convergencia de 12 semillas.
   - **Evidencia:** suite `workerd` verifica atomicidad de conversión y reintento idempotente; fallo inyectado no deja prefijo ni filas en `applied_ops`, `records`, `order_quote` o `folios`; prueba concurrente pago/baja cubre ambas órdenes y reversa. Cubrir snapshot discrepante, reserva tras baja, sufijo booleano, autoría e historial. Simulador de 12 semillas PASS y máximo 12 sentencias D1 por intento.
-- [ ] 1.4 Extender el repositorio y la transacción local para conversión durable:
+- [x] 1.4 Extender el repositorio y la transacción local para conversión durable:
   - reutilizar `SyncEngine.createOrder` y `formatFolio`, manteniendo folio, high-water y outbox en una transacción local; `L0-NNNN` queda marcado como práctica y no se sincroniza;
   - capturar todos los datos antes de «Guardar venta»; comprometer cotización mostrador aceptada, pedido, folio y una única operación idempotente en un commit local;
   - en interrupción dejar «Pendiente de sincronizar», recuperar al reabrir y reintentar con el mismo ID;
