@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecordStore } from '../../../shared/src/protocol/store';
-import { IMAGE_MAX_BYTES, base64Bytes, keepImage, newImageKey, pendingImages, readImage, resolveImage, sniffType, uploadQueued, type ImageTransport } from './images';
+import { IMAGE_MAX_BYTES, base64Bytes, keepImage, newImageKey, pendingImages, readImage, rejectedPhotos, resolveImage, sniffType, uploadQueued, type ImageTransport } from './images';
 
 function metaStore(): RecordStore {
   const meta = new Map<string, string>();
@@ -40,6 +40,7 @@ describe('fotos de los ramos en el dispositivo', () => {
     await keepImage(store, 'a'.repeat(32), tiny);
     expect(await readImage(store, 'a'.repeat(32))).toEqual(tiny);
     expect(await pendingImages(store)).toBe(1);
+    expect(await rejectedPhotos(store)).toEqual(new Set());
   });
 
   it('rechaza una foto que sigue pesando más de 400 KB', async () => {
@@ -65,6 +66,10 @@ describe('fotos de los ramos en el dispositivo', () => {
     expect(await uploadQueued(store, transport(['rejected']))).toEqual({ uploaded: 0, rejected: 1 });
     expect(await pendingImages(store)).toBe(0);
     expect(await readImage(store, 'd'.repeat(32))).toEqual(tiny);
+    expect(await rejectedPhotos(store)).toEqual(new Set(['d'.repeat(32)]));
+    await keepImage(store, 'e'.repeat(32), tiny);
+    await uploadQueued(store, transport(['ok']));
+    expect(await rejectedPhotos(store)).toEqual(new Set(['d'.repeat(32)]));
   });
 
   it('una foto guardada que no es base64 válido sale de la cola sin detener la subida de las demás (revisión 43)', async () => {

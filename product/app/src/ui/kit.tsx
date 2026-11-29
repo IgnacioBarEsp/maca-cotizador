@@ -5,10 +5,10 @@ import {
   AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
-import Animated, { cubicBezier, Easing, FadeOut, LayoutAnimationConfig, ReduceMotion, useReducedMotion as useInitialReducedMotion } from 'react-native-reanimated';
+import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
-import { canAnimatePress, noticeEntrance } from './motion';
+import { canAnimatePress, noticeAppearance, noticeDuration } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 
@@ -222,19 +222,27 @@ const NOTICE_TONES = {
   error: { backgroundColor: color.softDanger, text: color.danger },
 } as const;
 
-const noticeFadeOut = FadeOut.duration(motion.noticeExit).easing(Easing.bezier(...motion.exit)).reduceMotion(ReduceMotion.Never);
-
-// The entrance is a Reanimated 4 CSS animation, so the notice stays in the layout flow. On the web, layout animations
-// (`entering`/`exiting`) leave the view with `position: absolute`, and a second notice was drawn over the first one.
-// The exit keeps the layout animation only on the phone, where it does not take the view out of the flow.
-const noticeEasing = cubicBezier(...motion.enter);
-const noticeRiseIn = { ...noticeEntrance(false), animationTimingFunction: noticeEasing };
-const noticeOpacityIn = { ...noticeEntrance(true), animationTimingFunction: noticeEasing };
+// Keep the same shared value when the text or tone changes. The wrapper stays in the layout flow.
+const noticeEasing = Easing.bezier(...motion.enter);
+const noticeExitEasing = Easing.bezier(...motion.exit);
 
 function NoticeMotion({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
+  const opacity = useSharedValue(0);
+  const duration = noticeDuration(reduced);
+  useEffect(() => {
+    opacity.value = withTiming(1, { duration, easing: noticeEasing, reduceMotion: ReduceMotion.Never });
+  }, [opacity, duration]);
+  const style = useAnimatedStyle(() => noticeAppearance(opacity.value, reduced), [reduced]);
+  const fadeOut = () => {
+    'worklet';
+    return {
+      initialValues: noticeAppearance(opacity.value, reduced),
+      animations: { opacity: withTiming(0, { duration: motion.noticeExit, easing: noticeExitEasing, reduceMotion: ReduceMotion.Never }) },
+    };
+  };
   return (
-    <Animated.View collapsable={false} style={reduced ? noticeOpacityIn : noticeRiseIn} exiting={Platform.OS === 'web' ? undefined : noticeFadeOut}>
+    <Animated.View collapsable={false} style={style} exiting={Platform.OS === 'web' ? undefined : fadeOut}>
       {children}
     </Animated.View>
   );

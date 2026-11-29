@@ -173,6 +173,9 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
             <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} style={styles.photoButton} />
           </View>
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
+          {photoKey && api.rejectedPhotoKeys.has(photoKey) && (
+            <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
+          )}
           {photoKey && <Button compact variant="quiet" label="Quitar la foto" onPress={() => setPhotoKey(null)} />}
         </View>
 

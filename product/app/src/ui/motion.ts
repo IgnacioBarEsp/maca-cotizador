@@ -10,18 +10,11 @@ export function canAnimatePress({ reduced, wide, instant, disabled, tab }: {
   return !reduced && !wide && !instant && !disabled && !tab;
 }
 
-export function noticeEntrance(reduced: boolean) {
-  if (reduced) {
-    return {
-      animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
-      animationDuration: motion.noticeReducedEnter,
-    } as const;
-  }
-  return {
-    animationName: {
-      from: { opacity: 0, transform: [{ translateY: motion.noticeRise }] },
-      to: { opacity: 1, transform: [{ translateY: 0 }] },
-    },
-    animationDuration: motion.noticeEnter,
-  } as const;
+export function noticeDuration(reduced: boolean): number {
+  return reduced ? motion.noticeReducedEnter : motion.noticeEnter;
+}
+
+export function noticeAppearance(opacity: number, reduced: boolean) {
+  'worklet';
+  return reduced ? { opacity } : { opacity, transform: [{ translateY: motion.noticeRise * (1 - opacity) }] };
 }

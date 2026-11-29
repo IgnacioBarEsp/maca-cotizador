@@ -31,7 +31,9 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
   const name = subject(op.entity, op.fields, record?.fields);
   const [, field, detail] = reason.split(':');
   let recovery = 'Abre lo que estabas editando, revisa tus cambios y vuelve a guardar.';
-  if (reason.startsWith('frozen_quote:') || (op.entity === 'quote' && reason === 'bad_state_transition')) {
+  if (reason === 'photo_key_retired') {
+    recovery = 'Esa foto ya no está disponible. Abre el ramo y elige otra foto antes de volver a guardar.';
+  } else if (reason.startsWith('frozen_quote:') || (op.entity === 'quote' && reason === 'bad_state_transition')) {
     recovery = 'La cotización ya cambió de estado. Ábrela para ver cómo quedó. Si necesitas cambiar el precio o la receta, haz otra versión.';
   } else if (op.entity === 'quote' && reason.startsWith('bad_fields:')) {
     recovery = detail === 'calculo'

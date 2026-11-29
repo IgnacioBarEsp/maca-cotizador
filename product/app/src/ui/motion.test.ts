@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAnimatePress, noticeEntrance } from './motion';
+import { canAnimatePress, noticeAppearance, noticeDuration } from './motion';
 import { motion } from './theme';
 
 describe('feedback de movimiento', () => {
@@ -22,20 +22,15 @@ describe('feedback de movimiento', () => {
   });
 
   it('con movimiento reducido, el aviso solo cambia opacidad hasta 150 ms', () => {
-    expect(noticeEntrance(true)).toEqual({
-      animationName: { from: { opacity: 0 }, to: { opacity: 1 } },
-      animationDuration: 150,
-    });
+    expect(noticeDuration(true)).toBe(150);
+    expect(noticeAppearance(0.4, true)).toEqual({ opacity: 0.4 });
     expect(motion.noticeExit).toBe(150);
   });
 
-  it('sin reducción, el aviso entra con opacidad y un ascenso de 8 px en 200 ms', () => {
-    expect(noticeEntrance(false)).toEqual({
-      animationName: {
-        from: { opacity: 0, transform: [{ translateY: 8 }] },
-        to: { opacity: 1, transform: [{ translateY: 0 }] },
-      },
-      animationDuration: 200,
-    });
+  it('aplica el avance actual de la entrada aunque cambie el contenido del aviso', () => {
+    expect(noticeDuration(false)).toBe(200);
+    expect(noticeAppearance(0, false)).toEqual({ opacity: 0, transform: [{ translateY: 8 }] });
+    expect(noticeAppearance(0.5, false)).toEqual({ opacity: 0.5, transform: [{ translateY: 4 }] });
+    expect(noticeAppearance(1, false)).toEqual({ opacity: 1, transform: [{ translateY: 0 }] });
   });
 });
