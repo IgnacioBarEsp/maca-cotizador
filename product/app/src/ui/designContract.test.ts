@@ -8,7 +8,21 @@ import { describe, expect, it } from 'vitest';
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
 const hasHistoryContract = (text: string) => ['<Card>', '<Photo', '<Title size="title">', '<AmountPanel', '<Tag', 'Ver pedido ', 'Convertir en pedido']
-  .every((piece) => text.includes(piece)) && !text.includes('<Chips') && text.includes('menuOpen');
+  .every((piece) => text.includes(piece)) && !text.includes('<Chips') && text.includes('<PaperSegments') && text.includes('<OrderDisclosure');
+
+const orderScreens = {
+  'OrderWizard.tsx': ['<GoldRibbon', '<OrderWrite', '<PaperSegments', '<AmountPanel'],
+  'OrderDetail.tsx': ['<EditorialFolio', '<RibbonStitch', '<RecipeRow', '<OrderDisclosure'],
+  'OrdersScreen.tsx': ['<GoldDrawing', '<PaperSegments', '<OrderEmpty', '<AmountPanel', 'styles.shiftHours'],
+  'OrderPayments.tsx': ['<PaymentRing', '<AmountPanel', '<OrderDisclosure'],
+  'OrderOutcome.tsx': ['<GoldDrawing', '<OrderWrite', '<PaperSegments'],
+  'OrderReceiptScreen.tsx': ['<EditorialFolio', '<GoldDrawing', '<AmountPanel'],
+};
+
+function usesOriginalOrderPieces(text: string, expected: string[]) {
+  return expected.every((part) => text.includes(part))
+    && !/<(?:Chips|Field|Icon|Empty)\b|\b(?:iconCircle|iconBubble)\b/.test(text);
+}
 
 describe('contrato visual', () => {
   it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
@@ -86,5 +100,23 @@ describe('contrato visual', () => {
     const card = receipt.split('<View ref={card}')[1]?.split('{photo &&')[0] ?? '';
     expect(card).toContain('receipt.total');
     expect(card).not.toMatch(/order\.(?:fields|lines)|order\.clientId/);
+  });
+
+  it.each(Object.entries(orderScreens))('%s usa las piezas de MACA en vez de círculos, chips o campos apilados', (file, pieces) => {
+    const screen = source(file);
+    expect(usesOriginalOrderPieces(screen, pieces)).toBe(true);
+    expect(usesOriginalOrderPieces(screen + '<View style={styles.iconCircle}><Icon name="check" /></View>', pieces)).toBe(false);
+    expect(usesOriginalOrderPieces(screen + '<Chips options={["a", "b", "c", "d"]} />', pieces)).toBe(false);
+    expect(usesOriginalOrderPieces(screen + '<Field label="Dato" /><Field label="Otro dato" />', pieces)).toBe(false);
+    expect(usesOriginalOrderPieces(screen.replaceAll(pieces[0]!, '<View'), pieces)).toBe(false);
+  });
+
+  it('los protagonistas numéricos conservan la serif y el dibujo queda estático con movimiento reducido', () => {
+    for (const [file, style] of [['OrderKit.tsx', 'folio'], ['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day'], ['OrdersScreen.tsx', 'shiftHours']]) {
+      expect(styleOf(file!, style!)).toContain('fontAssets.serif');
+    }
+    expect(source('theme.ts')).toMatch(/bigPrice:\s*\{\s*fontFamily: fontAssets.serif/);
+    expect(source('OrderKit.tsx')).toContain('reduced ? value : withTiming');
+    expect(source('OrderKit.tsx')).toContain('cancelAnimation(completion)');
   });
 });

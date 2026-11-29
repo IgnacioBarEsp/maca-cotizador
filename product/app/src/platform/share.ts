@@ -48,8 +48,7 @@ export async function prepareQuoteImage(target: View, options?: { name: string; 
     // Decode locally so the content security policy can keep data: out of connect-src.
     const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
     const file = new File([bytes], options?.name ?? IMAGE_NAME, { type: PNG });
-    if (!canShareFile(file)) {
-      if (!options?.download) return FILES_UNAVAILABLE;
+    if (options?.download) {
       const url = URL.createObjectURL(file);
       return {
         async share() {
@@ -62,6 +61,7 @@ export async function prepareQuoteImage(target: View, options?: { name: string; 
         release() { URL.revokeObjectURL(url); },
       };
     }
+    if (!canShareFile(file)) return FILES_UNAVAILABLE;
     return {
       async share() {
         try {

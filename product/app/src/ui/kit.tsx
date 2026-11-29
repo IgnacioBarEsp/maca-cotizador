@@ -78,6 +78,7 @@ interface TapProps {
   accessibilityRole?: 'button' | 'tab' | 'link';
   disabled?: boolean;
   selected?: boolean;
+  expanded?: boolean;
   /** Wide surfaces change their background instead of shrinking (motion rules). */
   wide?: boolean;
   /** Frequent actions answer at once, without any animation (motion rule 1). */
@@ -94,7 +95,7 @@ const touchRetention = { top: 12, bottom: 12, left: 12, right: 12 };
 const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_pressDelay: 0 };
 
 /** Move the visual surface while its target remains fixed. */
-export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, wide, instant }: TapProps) {
+export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, wide, instant }: TapProps) {
   const reduced = useReducedMotion();
   const keyboardPress = useRef(false);
   const animatePress = canAnimatePress({ reduced, wide, instant, disabled, tab: accessibilityRole === 'tab' });
@@ -104,6 +105,7 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
       accessibilityLabel={accessibilityLabel}
       aria-disabled={!!disabled}
       aria-selected={accessibilityRole === 'tab' ? !!selected : undefined}
+      aria-expanded={expanded}
       disabled={disabled}
       onPress={onPress}
       onPressIn={(event) => { keyboardPress.current = Platform.OS === 'web' && event.type === 'keydown'; }}
@@ -123,11 +125,15 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
   );
 }
 
-export function Screen({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
+export function Screen({ children, footer, scrollKey }: { children: ReactNode; footer?: ReactNode; scrollKey?: string | number }) {
+  const scroll = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (scrollKey !== undefined) scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollKey]);
   return (
     <LayoutAnimationConfig skipExiting>
       <View style={styles.flex} collapsable={false}>
-        <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
         {footer}

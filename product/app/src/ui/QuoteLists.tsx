@@ -17,6 +17,7 @@ import { AmountPanel, BackBar, Body, BouquetGrid, Button, Card, Empty, ListItem,
 import { basePriceOf, recipeSummary } from './labels';
 import { color, space } from './theme';
 import { useImage } from './useImage';
+import { OrderDisclosure, OrderEmpty, PaperSegments } from './OrderKit';
 
 const STATE_NAMES = {
   todas: 'Todas',
@@ -27,6 +28,8 @@ const STATE_NAMES = {
   cancelada: 'Canceladas',
   vencida: 'Vencidas',
 };
+const QUICK_FILTERS = ['todas', 'enviada', 'aceptada'] as const;
+const OTHER_FILTERS = HISTORY_FILTERS.filter((state) => !QUICK_FILTERS.some((quick) => quick === state));
 const STATUS_LABELS = {
   borrador: 'Borrador',
   enviada: 'Enviada',
@@ -99,7 +102,6 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, onConvert, onO
   onConvert: (id: string) => void; onOrder: (id: string) => void;
 }) {
   const [filter, setFilter] = useState<HistoryFilter>('todas');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const now = useQuoteClock(active);
   useBack(onBack, active && api.phase === 'lista');
@@ -115,14 +117,16 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, onConvert, onO
         <Title>Tus cotizaciones</Title>
         <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por cliente o ramo" />
         {(api.quoteData?.unreadable ?? 0) > 0 && <Notice tone="warn">{unreadableText(api.quoteData?.unreadable ?? 0)}</Notice>}
-        <Button compact variant="secondary" label={menuOpen ? 'Cerrar filtro por estado' : 'Estado · ' + STATE_NAMES[filter]} onPress={() => setMenuOpen(!menuOpen)} />
-        {menuOpen && <Card>{HISTORY_FILTERS.map((option) => <Button key={option} compact variant="quiet"
-          label={STATE_NAMES[option]} onPress={() => { setFilter(option); setMenuOpen(false); }} />)}</Card>}
+        <PaperSegments options={QUICK_FILTERS} value={QUICK_FILTERS.find((state) => state === filter) ?? ''}
+          names={STATE_NAMES} onChange={setFilter} />
+        <OrderDisclosure label={'Más estados' + (OTHER_FILTERS.includes(filter) ? ' · ' + STATE_NAMES[filter] : '')}>
+          {OTHER_FILTERS.map((option) => <Button key={option} compact variant="quiet" label={STATE_NAMES[option]}
+            onPress={() => setFilter(option)} />)}
+        </OrderDisclosure>
         {quotes.length ? quotes.map((quote) => <QuoteHistoryCard key={quote.id} api={api} quote={quote} now={now}
           client={clients.get(quote.clientId ?? '')} onOpen={() => onOpen(quote)} onConvert={onConvert} onOrder={onOrder} />) : (
-          <Empty title={searching ? 'No encontré cotizaciones' : 'Aquí verás tus cotizaciones'} art={null}>
-            <Body muted center>{searching ? 'Prueba otra búsqueda o estado.' : 'Empieza desde un ramo de tu catálogo.'}</Body>
-          </Empty>
+          <OrderEmpty kind="message" title={searching ? 'No encontré cotizaciones' : 'Aquí verás tus cotizaciones'}
+            detail={searching ? 'Prueba otra búsqueda o estado.' : 'Empieza desde un ramo de tu catálogo.'} />
         )}
       </Screen>
     </View>

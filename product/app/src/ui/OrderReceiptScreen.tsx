@@ -6,6 +6,7 @@ import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareP
 import type { SessionApi } from '../shell/useSession';
 import { useImageSource } from './useImage';
 import { AmountPanel, BackBar, Body, Button, Eyebrow, Notice, Screen, Title, Toggle, useBack } from './kit';
+import { EditorialFolio, GoldDrawing } from './OrderKit';
 import { color, fontAssets, radius, space, type } from './theme';
 
 export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; order: OrderRecord; onBack: () => void }) {
@@ -51,16 +52,19 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
     <BackBar label="Pedido" onPress={onBack} />
     <Screen>
       <Title>Comprobante del pedido</Title>
-      <Body muted>Así lo verá tu cliente.</Body>
       <View ref={card} collapsable={false} style={styles.card}
         onLayout={({ nativeEvent: { layout: { width, height } } }) => setLayout(width + 'x' + height)}>
-        <Text style={styles.brand}>{receipt.brand}</Text>
-        <Eyebrow>{receipt.folio}</Eyebrow>
-        <Title size="title">{receipt.title}</Title>
-        <Body>{receipt.state}</Body>
+        <View style={styles.header}>
+          <Text style={styles.brand}>{receipt.brand}</Text>
+          <GoldDrawing kind="gift" size={41} />
+          <Eyebrow>Folio del pedido</Eyebrow>
+          <EditorialFolio value={receipt.folio} />
+          <Title size="title">{receipt.title}</Title>
+          <Body center>{receipt.state}</Body>
+        </View>
         {visiblePhoto && <Image source={{ uri: visiblePhoto }} accessibilityLabel="Foto elegida para el comprobante"
           style={styles.photo} onLoad={() => setLoadedUri(visiblePhoto)} onError={() => { setSelected(false); setFeedback('No pude abrir esa foto.'); }} />}
-        <Body>{receipt.delivery}</Body>
+        <Body center>{receipt.delivery}</Body>
         <AmountPanel label="Total" amount={receipt.total} />
         <Body>{receipt.paid}</Body>
         <Body>{receipt.balance}</Body>
@@ -80,6 +84,7 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   card: { backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, borderRadius: radius.xl, padding: space.lg, gap: space.sm },
+  header: { alignItems: 'center', gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.md },
   brand: { ...type.heading, textAlign: 'center', color: color.ink, fontFamily: fontAssets.serif },
   photo: { width: '100%', height: 160, borderRadius: radius.md },
 });

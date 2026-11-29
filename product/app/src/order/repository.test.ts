@@ -76,10 +76,12 @@ describe('durable order conversion', () => {
     expect(await restored.store.getMeta(META.folioLocalHigh)).toBe('1');
     expect(await convertOrder(restored, 'pedido-ficticio', source, delivery)).toMatchObject({ folio: 'D3-0001', pending: true, deliveryDate: '2026-11-28' });
     expect((await restored.engine.sync()).state).toBe('offline');
+    expect(await restored.store.getMeta(META.lastPullAt)).toBeNull();
     await restored.engine.appendPayment('pago-ficticio', { orderId: 'pedido-ficticio', amountCents: 100 });
     expect((await restored.engine.sync()).pending).toBe(0);
+    expect(await restored.store.getMeta(META.lastPullAt)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(ids[0]).toBe(ids[1]);
-    expect(readOrders(await restored.store.listRecords()).orders).toMatchObject([{ folio: 'D3-0001-B', pending: false }]);
+    expect(readOrders(await restored.store.listRecords()).orders).toMatchObject([{ folio: 'D3-0001-B', pending: false, createdAt: now }]);
   });
 
   it('shows the winning folio and persists an uncounted payment for review after restart', async () => {

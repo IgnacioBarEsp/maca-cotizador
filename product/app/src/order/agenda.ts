@@ -34,3 +34,22 @@ export function agendaOrders(
 export function agendaDateTime(at: string): string {
   return new Date(at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: SHOP_TIME_ZONE });
 }
+
+export function shiftHours(start: string, end: string): string {
+  const hour = (value: string) => {
+    const [hours, minutes] = value.split(':').map(Number);
+    return String((hours ?? 0) % 12 || 12) + (minutes ? ':' + String(minutes).padStart(2, '0') : '');
+  };
+  return hour(start) + ' – ' + hour(end);
+}
+
+export function groupAgenda(orders: OrderRecord[]) {
+  const groups = new Map<string, OrderRecord[]>();
+  for (const order of orders) {
+    const key = order.deliveryDate + ':' + (order.shiftId ?? '');
+    const group = groups.get(key);
+    if (group) group.push(order);
+    else groups.set(key, [order]);
+  }
+  return [...groups.entries()];
+}

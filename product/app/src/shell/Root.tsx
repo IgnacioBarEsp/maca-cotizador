@@ -205,7 +205,10 @@ function Shell({ api }: { api: SessionApi }) {
           onConvert={(id) => startConversion({ kind: 'quote', id })} onOrder={setOpenOrderId} />
       </View>}
       {openOrderId ? (openOrder ? (
-        <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)} onBack={() => setOpenOrderId(null)} />
+        <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
+          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tab === 'mas' ? 'Más' : 'Pedidos'}
+          onBack={() => setOpenOrderId(null)}
+          onAgenda={() => { setOpenOrderId(null); setQuote(null); setHistory(false); setPickingBouquet(false); setTab('pedidos'); }} />
       ) : (
         <View style={styles.body}>
           <BackBar label="Volver" onPress={() => setOpenOrderId(null)} />

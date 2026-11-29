@@ -1,16 +1,19 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { DELIVERY_MODES, PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, suggestedAdvance } from '../order/payments';
+import { shiftHours } from '../order/agenda';
 import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
-import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Field, Heading, Notice, Row, Screen, Segmented, Title, Toggle, useBack } from './kit';
-import { color, space } from './theme';
+import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Notice, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
+import { GoldDrawing, GoldRibbon, OrderDisclosure, OrderWrite, PaperSegments } from './OrderKit';
+import { color, fontAssets, radius, space, TARGET, type } from './theme';
 
 const MODES = { recoleccion: 'Recoger', envio: 'Enviar' };
-const STEPS = ['Entrega', 'Para quién es', 'Anticipo y folio'];
+const STEPS = ['Entrega', 'Destinatario', 'Anticipo'] as const;
+const HEADLINES = ['¿Cuándo lo entregas?', '¿Para quién son las flores?', 'Aparta el ramo'] as const;
 
 export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   api: SessionApi; source: OrderSource; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
@@ -59,73 +62,91 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
       setBusy(false);
     }
   };
-  const shifts = api.orderData?.shifts ?? [];
+  const shippingOrder = input.modality === 'envio';
   const day = new Date(input.deliveryDate + 'T12:00:00Z').getUTCDay();
-  const availableShifts = shifts.filter(({ weekdays }) => weekdays.includes(day));
+  const availableShifts = (api.orderData?.shifts ?? []).filter(({ weekdays }) => weekdays.includes(day));
   const zones = api.orderData?.zones ?? [];
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.root}>
       <BackBar label={step === 0 ? (source.kind === 'counter' ? 'Pedidos' : 'Cotización') : STEPS[step - 1]!} onPress={back} />
-      <Screen footer={<View style={styles.footer}><Button label={busy ? 'Guardando…' : step < 2 ? 'Continuar' : source.kind === 'counter' ? 'Guardar venta' : 'Guardar pedido'}
+      <Screen scrollKey={step} footer={<View style={styles.footer}><Button label={busy ? 'Guardando…' : step < 2 ? 'Continuar' : source.kind === 'counter' ? 'Guardar venta' : 'Guardar pedido'}
         disabled={busy || !nextValid || (step === 2 && (invalidDeposit || (withoutAdvance && !input.advanceReason?.trim())))}
         onPress={() => step < 2 ? setStep(step + 1) : void save()} /></View>}>
-        <Eyebrow>{source.kind === 'counter' ? 'Venta en tienda' : 'Convertir en pedido'} · {step + 1} de 3</Eyebrow>
-        <Title>{STEPS[step]}</Title>
-        <Card>
-          <Heading>{title}</Heading>
-          <AmountPanel label="Total del pedido" amount={formatMoney(total)}>
-            {shippingAmount ? <Body muted>Incluye envío de {formatMoney(shippingAmount)}</Body> : null}
-          </AmountPanel>
-        </Card>
-        {step === 0 && <Card>
-          <Heading>¿Cómo lo entregas?</Heading>
-          <Segmented options={DELIVERY_MODES} names={MODES} value={input.modality} onChange={(mode) => set('modality', mode)} />
-          <Field label="Fecha de entrega" hint="Año-mes-día" value={input.deliveryDate} onChangeText={(date) => setInput((old) => ({ ...old, deliveryDate: date, shiftId: undefined }))} />
-          {availableShifts.length > 0 && <Segmented options={availableShifts.map((item) => item.id)}
-            names={Object.fromEntries(availableShifts.map(({ id, label }) => [id, label]))}
-            value={input.shiftId ?? ''} onChange={(id) => set('shiftId', id)} />}
-          {input.modality === 'envio' && availableShifts.length === 0 && <Notice tone="warn">Elige una fecha con turno de envío.</Notice>}
-          <Field label="Hora acordada" hint="Opcional · 24 horas, por ejemplo 15:30" value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
-          {input.modality === 'envio' && <>
-            {zones.length > 0 && <Segmented options={zones.map((zone) => zone.id)} names={Object.fromEntries(zones.map(({ id, name }) => [id, name]))}
-              value={input.zoneId ?? ''} onChange={(id) => {
-                set('zoneId', id);
-                setShipping(moneyInput(zones.find((zone) => zone.id === id)?.suggestedCents));
-              }} />}
-            <Field label="Costo del envío" inputMode="decimal" keyboardType="decimal-pad" prefix="$" value={shipping} onChangeText={setShipping} />
-            <Field label="Domicilio de entrega" value={input.address ?? ''} onChangeText={(text) => set('address', text)} />
-            <Field label="Cómo llegar" hint="Opcional" value={input.addressRefs ?? ''} onChangeText={(text) => set('addressRefs', text)} />
-          </>}
-        </Card>}
-        {step === 1 && <Card>
-          <Heading>Destinatario y tarjeta</Heading>
-          {input.modality === 'recoleccion' && <Toggle label="Recoge otra persona" value={input.pickupByOther === true} onChange={(value) => set('pickupByOther', value)} />}
-          <Field label="Nombre de quien recibe" hint="Opcional" value={input.recipientName ?? ''} onChangeText={(text) => set('recipientName', text)} />
-          {input.modality === 'envio' && <Field label="Teléfono de quien recibe" hint="Opcional" value={input.recipientPhone ?? ''} inputMode="tel" keyboardType="phone-pad" onChangeText={(text) => set('recipientPhone', text)} />}
-          <Field label="Mensaje de la tarjeta" hint="Opcional" value={input.cardMessage ?? ''} onChangeText={(text) => set('cardMessage', text)} multiline />
-        </Card>}
-        {step === 2 && <Card>
-          <Heading>Reserva del ramo</Heading>
-          <Body>Anticipo sugerido · {formatMoney(advance)}</Body>
-          <Body muted>El folio se asigna al guardar.</Body>
-          {!withoutAdvance && <>
-            <Field label="Importe recibido" hint="Opcional" inputMode="decimal" keyboardType="decimal-pad" prefix="$" value={deposit} onChangeText={setDeposit} />
+        <Eyebrow>{source.kind === 'counter' ? 'Venta en tienda' : 'Convertir en pedido'}</Eyebrow>
+        <Title>{HEADLINES[step]}</Title>
+        <View accessibilityLabel={STEPS[step] + ', paso ' + (step + 1) + ' de 3'} accessible>
+          <GoldRibbon progress={(step + 1) / 3} />
+          <Row style={styles.stepNames}>{STEPS.map((name, index) =>
+            <Text key={name} style={index === step ? styles.currentStep : type.small}>{name}</Text>)}</Row>
+        </View>
+        {step === 0 && <>
+          <Card>
+            <View style={styles.dateHero}>
+              <View style={styles.flex}>
+                <OrderWrite label="Fecha de entrega" emphasis="date" accessibilityHint="Año, mes y día" inputMode="text"
+                  value={input.deliveryDate} onChangeText={(date) => setInput((old) => ({ ...old, deliveryDate: date, shiftId: undefined }))} />
+              </View>
+              <GoldDrawing kind="calendar" />
+            </View>
+            <PaperSegments options={DELIVERY_MODES} names={MODES} value={input.modality} onChange={(mode) => set('modality', mode)} />
+            {availableShifts.map((shift) => <Tap key={shift.id} wide instant style={[styles.shift, input.shiftId === shift.id && styles.shiftOn]}
+              accessibilityLabel={shift.label} accessibilityRole="tab" selected={input.shiftId === shift.id} onPress={() => set('shiftId', shift.id)}>
+              <Text style={styles.shiftHours}>{shiftHours(shift.start, shift.end)}</Text><Text style={type.small}>{shift.label}</Text>
+            </Tap>)}
+            {shippingOrder && availableShifts.length === 0 && <Notice tone="warn">Elige una fecha con turno de envío.</Notice>}
+            {shippingOrder && <OrderWrite label="Domicilio de entrega" value={input.address ?? ''} onChangeText={(text) => set('address', text)} />}
+          </Card>
+          <OrderDisclosure label="Detalles de entrega">
+            <OrderWrite label="Hora acordada" accessibilityHint="24 horas, por ejemplo 15:30" value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
+            {shippingOrder && <>
+              {zones.map((zone) => <Button key={zone.id} compact variant="quiet" label={zone.name + ' · ' + formatMoney(zone.suggestedCents)} onPress={() => {
+                set('zoneId', zone.id);
+                setShipping(moneyInput(zone.suggestedCents));
+              }} />)}
+              <OrderWrite label="Costo del envío" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={shipping} onChangeText={setShipping} />
+              <OrderWrite label="Cómo llegar" value={input.addressRefs ?? ''} onChangeText={(text) => set('addressRefs', text)} />
+            </>}
+          </OrderDisclosure>
+        </>}
+        {step === 1 && <>
+          <Card>
+            <GoldDrawing kind="message" size={66} />
+            <OrderWrite label="Nombre de quien recibe" emphasis="name" placeholder="Nombre (opcional)"
+              value={input.recipientName ?? ''} onChangeText={(text) => set('recipientName', text)} />
+          </Card>
+          <OrderDisclosure label="Escribir una tarjeta">
+            <OrderWrite label="Mensaje de la tarjeta" value={input.cardMessage ?? ''} onChangeText={(text) => set('cardMessage', text)} multiline />
+          </OrderDisclosure>
+          {shippingOrder ? <OrderDisclosure label="Añadir teléfono">
+            <OrderWrite label="Teléfono de quien recibe" value={input.recipientPhone ?? ''} inputMode="tel" keyboardType="phone-pad" onChangeText={(text) => set('recipientPhone', text)} />
+          </OrderDisclosure> : <Toggle label="Recoge otra persona" value={input.pickupByOther === true} onChange={(value) => set('pickupByOther', value)} />}
+        </>}
+        {step === 2 && <>
+          {!withoutAdvance && <View style={styles.depositPaper}>
+            <OrderWrite label="Importe recibido" emphasis="amount" accessibilityHint="Opcional" placeholder={moneyInput(advance)}
+              inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={deposit} onChangeText={setDeposit} />
             <Row>
               <Button compact variant="quiet" label="Usar anticipo" disabled={advance <= 0} onPress={() => setDeposit(moneyInput(advance))} />
               <Button compact variant="quiet" label="Pagó todo" disabled={total <= 0} onPress={() => setDeposit(moneyInput(total))} />
             </Row>
             {paid !== null && paid > 0 && <>
-              <Heading>Forma de pago</Heading>
-              <Segmented options={PAYMENT_METHODS.slice(0, 2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
-              <Segmented options={PAYMENT_METHODS.slice(2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
+              <PaperSegments options={PAYMENT_METHODS.slice(0, 2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
+              <PaperSegments options={PAYMENT_METHODS.slice(2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
             </>}
-          </>}
+          </View>}
           {!paid && <Toggle label="Confirmar sin anticipo" value={withoutAdvance} onChange={(value) => {
             if (value) setDeposit('');
             setWithoutAdvance(value);
           }} />}
-          {withoutAdvance && <Field label="¿Por qué confirmas sin anticipo?" value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} />}
-        </Card>}
+          {withoutAdvance && <OrderWrite label="¿Por qué confirmas sin anticipo?" value={input.advanceReason ?? ''} onChangeText={(text) => set('advanceReason', text)} />}
+          <OrderDisclosure label="Ver total y folio">
+            <AmountPanel label="Total del pedido" amount={formatMoney(total)}>
+              {shippingAmount ? <Body muted>Incluye envío de {formatMoney(shippingAmount)}</Body> : null}
+            </AmountPanel>
+            <Body muted>El folio se asigna al guardar.</Body>
+          </OrderDisclosure>
+        </>}
+        <Body muted>{title}</Body>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
       </Screen>
     </View>
@@ -133,5 +154,14 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: color.cream },
+  flex: { flex: 1 },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  stepNames: { justifyContent: 'space-between' },
+  currentStep: { ...type.strong, color: color.goldText, fontSize: 13 },
+  dateHero: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  shift: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.sm },
+  shiftOn: { borderLeftWidth: 2, borderLeftColor: color.gold },
+  shiftHours: { fontFamily: fontAssets.serif, color: color.ink, fontSize: 24 },
+  depositPaper: { backgroundColor: color.softGold, borderRadius: radius.lg, padding: space.lg, gap: space.md },
 });

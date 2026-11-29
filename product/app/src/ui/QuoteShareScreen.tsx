@@ -244,7 +244,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <Card>
             <Body>{closeQuoteActions[confirming].question}</Body>
             <Row>
-              <Button label={closeQuoteActions[confirming].confirm} variant={confirming === 'aceptada' ? 'primary' : 'danger'} disabled={busy}
+              <Button label={closeQuoteActions[confirming].confirm} variant={confirming === 'cancelada' ? 'danger' : 'primary'} disabled={busy}
                 onPress={() => perform(async () => { await changeStatus(confirming); })} />
               <Button label="No, volver" variant="quiet" disabled={busy} onPress={() => setClosing(null)} />
             </Row>
