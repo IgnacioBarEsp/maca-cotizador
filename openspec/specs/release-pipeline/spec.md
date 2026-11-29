@@ -1,7 +1,7 @@
 # release-pipeline Specification
 
 ## Purpose
-TBD - created by archiving change add-release-pipeline. Update Purpose after archive.
+Entregar el cotizador de forma continua y verificable: un README vigente, un despliegue de QA serializado desde main con sondas de salud y rollback automático del Worker, una compuerta que bloquea migraciones D1 destructivas sin aprobación, y Releases APK arm64 privadas, firmadas fuera del código del repositorio y verificadas (firma, 16 KB y SHA-256), que terminan en SKIP sin publicar nada cuando falta configuración.
 ## Requirements
 ### Requirement: Current repository README
 
