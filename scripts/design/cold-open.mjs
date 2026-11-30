@@ -5,10 +5,15 @@
 // Uso: npm run design:cold-open -- <captura.png> "<propósito esperado>" ["<acción principal esperada>"]
 //      [--model google/gemma-4-12b-qat] [--url http://127.0.0.1:1234] [--context "<pantalla anterior>"]
 //      [--ask "<texto de un control>"]: además pregunta qué cree que pasa al tocar ese control
+//      [--orden "<1.º>|<2.º>|<acción>"]: prueba del primer vistazo. Desenfoca la captura (como entrecerrar
+//      los ojos) y pide las 3 zonas que atrapan primero la mirada. PASA si la primera coincide con la 1.ª
+//      esperada y la acción principal (la última) está entre las tres. Necesita Edge (EDGE_PATH).
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const NEWCOMER_PROMPT = [
   'Eres florista en un taller pequeño de México. Nunca has visto esta aplicación ni te explicaron nada.',
@@ -25,18 +30,65 @@ export const JUDGE_PROMPT = [
   'Responde solo con JSON: {"veredicto": "PASA" | "FALLA", "motivo": "una frase"}',
 ].join('\n');
 
+export const GLANCE_PROMPT = [
+  'Esta captura de un teléfono está desenfocada a propósito: no intentes leer el texto.',
+  'Como si la vieras medio segundo, di qué 3 zonas atrapan primero tu mirada, en orden,',
+  'describiendo cada una por su forma, tamaño, color y posición (por ejemplo «el número grande al centro»).',
+  'Responde solo con JSON: {"orden": ["primera", "segunda", "tercera"]}',
+].join('\n');
+
+export const GLANCE_JUDGE_PROMPT = [
+  'Comparas el orden en que una persona miró una pantalla desenfocada con el orden que el diseño buscaba.',
+  'PASA solo si su primera zona corresponde a la primera esperada y la última esperada (la acción principal)',
+  'aparece entre sus tres zonas. La segunda puede variar. Responde solo con JSON:',
+  '{"veredicto": "PASA" | "FALLA", "motivo": "una frase"}',
+].join('\n');
+
 export function parseArgs(argv) {
-  const out = { positional: [], model: 'google/gemma-4-12b-qat', url: 'http://127.0.0.1:1234', context: '', ask: '' };
+  const out = { positional: [], model: 'google/gemma-4-12b-qat', url: 'http://127.0.0.1:1234', context: '', ask: '', order: '' };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--model') out.model = argv[++i];
     else if (a === '--url') out.url = argv[++i];
     else if (a === '--context') out.context = argv[++i];
     else if (a === '--ask') out.ask = argv[++i];
+    else if (a === '--orden') out.order = argv[++i];
     else out.positional.push(a);
   }
   const [image, purpose, action = ''] = out.positional;
-  return { image, purpose, action, model: out.model, url: out.url.replace(/\/$/, ''), context: out.context, ask: out.ask };
+  const order = out.order ? out.order.split('|').map((s) => s.trim()).filter(Boolean) : [];
+  return { image, purpose, action, model: out.model, url: out.url.replace(/\/$/, ''), context: out.context, ask: out.ask, order };
+}
+
+export function pngSize(bytes) {
+  if (bytes.length < 24 || bytes.readUInt32BE(12) !== 0x49484452) throw new Error('La captura no es un PNG válido');
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+const EDGE_CANDIDATES = [
+  process.env.EDGE_PATH,
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/usr/bin/microsoft-edge',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+].filter(Boolean);
+
+// Desenfoca la captura con Edge sin interfaz: 6 px, el valor habitual de la prueba de entrecerrar los ojos.
+export function blurImage(image, radius = 6) {
+  const edge = EDGE_CANDIDATES.find((p) => fs.existsSync(p));
+  if (!edge) throw new Error('No encontré Edge para desenfocar la captura (EDGE_PATH)');
+  const bytes = fs.readFileSync(image);
+  const { width, height } = pngSize(bytes);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vistazo-'));
+  fs.copyFileSync(image, path.join(dir, 'captura.png'));
+  fs.writeFileSync(path.join(dir, 'vistazo.html'),
+    `<!doctype html><body style="margin:0;overflow:hidden;background:#fff"><img src="captura.png" style="display:block;width:${width}px;height:${height}px;filter:blur(${radius}px)"></body>`);
+  const out = path.join(dir, 'desenfocada.png');
+  const run = spawnSync(edge, ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--window-size=${width},${height}`,
+    '--virtual-time-budget=1500', `--user-data-dir=${path.join(dir, 'perfil')}`, `--screenshot=${out}`,
+    pathToFileURL(path.join(dir, 'vistazo.html')).href], { encoding: 'utf8', windowsHide: true, timeout: 60_000 });
+  if (!fs.existsSync(out)) throw new Error(`Edge no produjo la captura desenfocada: ${(run.stderr || '').trim().slice(0, 160)}`);
+  return out;
 }
 
 export function extractJson(text) {
@@ -55,6 +107,19 @@ async function chat(url, model, messages) {
   if (!res.ok) throw new Error(`El servidor respondió ${res.status}`);
   const body = await res.json();
   return body.choices?.[0]?.message?.content ?? '';
+}
+
+export async function firstGlance({ image, order, model, url }, send = chat, blur = blurImage) {
+  const blurred = blur(image);
+  const dataUrl = `data:image/png;base64,${fs.readFileSync(blurred).toString('base64')}`;
+  const seen = extractJson(await send(url, model, [
+    { role: 'user', content: [{ type: 'text', text: GLANCE_PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }] },
+  ]));
+  const judged = extractJson(await send(url, model, [
+    { role: 'system', content: GLANCE_JUDGE_PROMPT },
+    { role: 'user', content: JSON.stringify({ esperado: order, miro: seen.orden ?? [] }) },
+  ]));
+  return { esperado: order, miro: seen.orden ?? [], veredicto: judged.veredicto === 'PASA' ? 'PASA' : 'FALLA', motivo: judged.motivo ?? '' };
 }
 
 export async function coldOpen({ image, purpose, action, model, url, context, ask = '' }, send = chat) {
@@ -94,9 +159,18 @@ if (isMain) {
   }
   try {
     const result = await coldOpen(args);
+    if (args.order.length) {
+      result.primer_vistazo = await firstGlance(args);
+      if (result.primer_vistazo.veredicto !== 'PASA') result.veredicto = 'FALLA';
+    }
     const out = `${args.image}.frio.json`;
     fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
     console.log(`${result.veredicto} prueba en frío: ${result.captura}`);
+    if (result.primer_vistazo) {
+      const g = result.primer_vistazo;
+      console.log(`  Primer vistazo (${g.veredicto}): ${g.miro.join(' → ')}`);
+      console.log(`  Se buscaba:   ${g.esperado.join(' → ')}`);
+    }
     console.log(`  Entendió: ${result.entendio.proposito}`);
     console.log(`  Acción:   ${result.entendio.accion_principal}`);
     if (result.entendio.al_tocar) console.log(`  Al tocar «${args.ask}»: ${result.entendio.al_tocar}`);

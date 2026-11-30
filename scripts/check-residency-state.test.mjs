@@ -267,7 +267,7 @@ test('no declara éxito si la raíz no es un repositorio Git', () => {
 
 test('un change con superficie ui exige la prueba en frío con PASA en su evidencia (#150)', () => {
   const errors = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío: alguien que no la diseñó | PASA, «calcular el factor» |', errors);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío: alguien que no la diseñó | PASA, «calcular el factor» |\n| Primer vistazo: la cantidad grande primero | PASA |', errors);
   assert.deepEqual(errors, []);
 });
 
@@ -284,4 +284,13 @@ test('no exige la prueba en frío a un change sin superficie ui (#150)', () => {
   const errors = [];
   validateDesignAudit(['documentation', 'infra-deploy'], 'Sin interfaz.', errors);
   assert.deepEqual(errors, []);
+});
+
+test('rechaza un change ui con prueba en frío pero sin primer vistazo, o con el vistazo en FALLA (#150)', () => {
+  const missing = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |', missing);
+  assert.match(missing.join('\n'), /primer vistazo/);
+  const failing = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA: el botón ganó |', failing);
+  assert.match(failing.join('\n'), /primer vistazo, pero ninguna fila dice PASA/);
 });

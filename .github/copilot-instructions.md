@@ -86,8 +86,10 @@ Ignacio. Size and timing do not matter: a small request in the middle of a conve
 
 1. Write the florists' mental model first, with its source.
 2. One task per screen: at most 12 visible elements and no how-to lines.
-3. Cold-open test: someone who did not design it sees only the screenshot and states its purpose and
-   its main action. Record the answer (`npm run design:cold-open`).
+3. Cold-open and first-glance tests: someone who did not design it sees only the screenshot and states
+   its purpose and main action, and on a blurred copy names the three zones seen first; the protagonist
+   must come first and the main action within the three. Record both (`npm run design:cold-open ... --orden`).
+   At most three text sizes besides the title, and only two large elements.
 4. Use the house patterns and keep one gold moment.
 5. Make a prototype with alternatives; Ignacio chooses before any code.
 6. Attach the step-5 audit table.
