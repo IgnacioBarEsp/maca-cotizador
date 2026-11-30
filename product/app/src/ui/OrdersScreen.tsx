@@ -102,12 +102,6 @@ export function OrdersScreen({ api, header, onSale, onOpen, onRecover, initialDa
         <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={api.orderData?.orders ?? []} />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
-        {api.session?.linkedCode && api.remindersSupported && <>
-          <Button compact variant="quiet" label={api.remindersEnabled ? 'Desactivar avisos de pedidos' : 'Activar avisos de pedidos'}
-            onPress={() => void api.setOrderReminders(!api.remindersEnabled)} />
-          {api.reminderStatus === 'denied' && <Notice tone="info">Tu teléfono no permite avisos ahora. La agenda sigue disponible.</Notice>}
-          {api.reminderStatus === 'error' && <Notice tone="info">No pude preparar los avisos. Revisa tus pedidos en la agenda.</Notice>}
-        </>}
         <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={onOpen} />
       </Screen>
     </View>

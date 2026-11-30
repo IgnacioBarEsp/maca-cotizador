@@ -34,5 +34,12 @@
 
 - PASS · «⋯» ofrece agregar un ramo o una flor e insumo según la pestaña y «Cargar desde Excel». El menú se despliega bajo el encabezado para que los controles queden dentro del área táctil en Android. El destino se quitó de Ajustes.
 - PASS · El asistente usa el listón de Pedidos y tres pasos. Un plan vacío o con error general impide avanzar. Catálogo recibe el resultado de la carga. Se conservaron las validaciones, los listados de filas con errores y nombres repetidos y la carga web del catálogo completo.
-- PASS · El selector web conserva CSV, TSV, texto y el catálogo completo. El primer paso móvil conserva el pegado desde Excel que ya tenía la app. El selector nativo requeriría una dependencia para elegir archivos de documentos.
+- PASS · El selector web conserva CSV, TSV, texto y el catálogo completo. En la sección 4 se conectó el selector de documentos incluido en Expo SDK 57 para abrir CSV, TSV o texto en el teléfono. El pegado desde Excel sigue disponible en ambos.
 - PASS · Cinco suites dirigidas, 116 pruebas. App pasó `tsc --noEmit`.
+
+## Preferencias en este teléfono
+
+- PASS · Por defecto vibra, los avisos están apagados y el movimiento sigue al teléfono. Al abrir una instalación anterior se conserva el aviso habilitado leyendo la marca local anterior y escribiéndola en SecureStore. Las pruebas recrean los adaptadores para comprobar la persistencia en SecureStore y `localStorage`.
+- PASS · La preferencia local o la del sistema pueden reducir el movimiento. Con vibración apagada se omiten las llamadas nativas. Apagar los avisos retira los programados y presentados, y evita programar otros. Al activarlos se solicita permiso solo si el sistema todavía no tiene una decisión.
+- PASS · Los tres interruptores usan el guardado local. Las pruebas verifican los tres valores persistidos y que no se generan registros ni operaciones pendientes.
+- PASS · Once suites dirigidas, 115 pruebas. App pasó `tsc --noEmit`. Se probó el adaptador nativo de Excel con datos ficticios y se conservaron los manifiestos y lockfiles.

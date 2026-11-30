@@ -2,10 +2,19 @@ import { DEFAULT_QUOTE_VALID_DAYS } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { formatMoney } from '../catalog/format';
 import { modelCost, type Catalog } from '../catalog/repository';
+import type { DevicePreferences } from '../platform/preferences-store';
 import type { QuoteBook } from '../quote/repository';
 import { baseFactor, basePriceOf } from './labels';
 
 export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
+
+export function preferenceSummary({ vibration, reminders, motion }: DevicePreferences): string {
+  return [
+    vibration ? 'Vibra' : 'Sin vibración',
+    reminders ? 'con avisos' : 'sin avisos',
+    motion === 'reducido' ? 'reducido' : 'del teléfono',
+  ].join(' · ');
+}
 
 export function quoteRuleValues(book: Pick<QuoteBook, 'validDays' | 'depositPercent'> | null) {
   return {

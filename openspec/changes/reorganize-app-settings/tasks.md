@@ -48,14 +48,14 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 4. Preferencias en este teléfono
 
-- [ ] 4.1 Crear `platform/preferences.ts` (web, `localStorage`) y `preferences.native.ts` (`expo-secure-store`) con vibración, avisos y movimiento. Los valores por defecto conservan el comportamiento de hoy.
+- [x] 4.1 Crear `platform/preferences.ts` (web, `localStorage`) y `preferences.native.ts` (`expo-secure-store`) con vibración, avisos y movimiento. Los valores por defecto conservan el comportamiento de hoy.
   - **Evidencia:** pruebas de lectura, escritura, valores por defecto y que se conservan al reiniciar, en PASS.
-- [ ] 4.2 Hacer que la app obedezca las preferencias:
+- [x] 4.2 Hacer que la app obedezca las preferencias:
   - `useReducedMotion()` devuelve verdadero si el teléfono lo pide **o** si la preferencia es «Reducido»;
   - `selectionTick` y `successHaptic` no vibran si la vibración está apagada;
   - apagar los avisos cancela los programados con el controlador existente.
   - **Evidencia:** pruebas de cada caso en PASS.
-- [ ] 4.3 Crear la pantalla «Preferencias» con los 3 interruptores en filas tranquilas, sin tarjetas.
+- [x] 4.3 Crear la pantalla «Preferencias» con los 3 interruptores en filas tranquilas, sin tarjetas.
   - **Evidencia:** prueba de que cambiar una preferencia no agrega nada a la bandeja de sincronización, en PASS.
 
 ## 5. Contrato visual y anti-slop

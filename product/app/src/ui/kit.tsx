@@ -1,14 +1,15 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
-import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
+import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
-import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit } from './motion';
+import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 
@@ -37,6 +38,7 @@ export function useBack(onBack: () => void, enabled = true): void {
 }
 
 export function useReducedMotion(): boolean {
+  const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const initial = useInitialReducedMotion();
   const [reduced, setReduced] = useState(initial);
   useEffect(() => {
@@ -60,7 +62,7 @@ export function useReducedMotion(): boolean {
       subscription.remove();
     };
   }, []);
-  return reduced;
+  return prefersReducedMotion(reduced, preferences.motion);
 }
 
 /** On the web, Space must also toggle switches and select radios (WAI-ARIA); Enter already presses any control. */
@@ -498,9 +500,13 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
   );
 }
 
-export function Toggle({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string }) {
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel }: {
+  label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+}) {
   return (
-    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))} {...immediatePress}>
+    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
+      accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
+      onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       <View style={styles.flexText}>
         <Text style={type.strong}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}

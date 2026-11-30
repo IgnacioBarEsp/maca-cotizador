@@ -212,7 +212,7 @@ function Shell({ api }: { api: SessionApi }) {
   const reminderReady = api.phase === 'lista' && api.orderData !== null;
   const openReminder = useRef<(id: string) => void>(() => {});
   openReminder.current = (id) => {
-    if (!api.orderData) return;
+    if (!api.orderData || !api.preferences.reminders) return;
     const destination = reminderDestination(id, api.orderData.orders, api.orderData.shifts, new Date());
     if (!destination) return;
     setTab('pedidos');

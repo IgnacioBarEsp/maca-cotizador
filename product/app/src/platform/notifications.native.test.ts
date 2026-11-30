@@ -5,12 +5,13 @@ import { listenForOrderReminder, orderNotificationPlatform } from './notificatio
 const mocks = vi.hoisted(() => ({
   schedule: vi.fn(), channel: vi.fn(), getShown: vi.fn(), dismiss: vi.fn(),
   listen: vi.fn(), getLast: vi.fn(), clearLast: vi.fn(),
+  permission: vi.fn(), request: vi.fn(),
 }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('expo-notifications', () => ({
   setNotificationHandler() {}, AndroidImportance: { DEFAULT: 3 }, AndroidNotificationVisibility: { PRIVATE: 0 },
   SchedulableTriggerInputTypes: { DATE: 'date' }, setNotificationChannelAsync: mocks.channel,
-  getPermissionsAsync: async () => ({ granted: true }), scheduleNotificationAsync: mocks.schedule,
+  getPermissionsAsync: mocks.permission, requestPermissionsAsync: mocks.request, scheduleNotificationAsync: mocks.schedule,
   getPresentedNotificationsAsync: mocks.getShown, dismissNotificationAsync: mocks.dismiss,
   DEFAULT_ACTION_IDENTIFIER: 'default', addNotificationResponseReceivedListener: mocks.listen,
   getLastNotificationResponse: mocks.getLast, clearLastNotificationResponse: mocks.clearLast,
@@ -35,6 +36,7 @@ describe('avisos que se entregan a Android', () => {
   });
 
   it('programa sólo conteo y ordinal en el canal privado y limpia sólo los avisos propios', async () => {
+    mocks.permission.mockResolvedValue({ granted: true });
     const now = new Date('2026-11-29T14:00:00Z');
     const privateOrder = { state: 'confirmado', practice: false, deliveryDate: '2026-11-29', shiftId: 'TURNO_CENTINELA',
       clientId: 'CLIENTE_CENTINELA', recipientPhone: 'TELEFONO_CENTINELA', address: 'DOMICILIO_CENTINELA' } as const;
@@ -49,5 +51,18 @@ describe('avisos que se entregan a Android', () => {
     mocks.getShown.mockResolvedValue([{ request: { identifier: reminder!.id } }, { request: { identifier: 'otro-aviso' } }]);
     await orderNotificationPlatform.clearDelivered();
     expect(mocks.dismiss).toHaveBeenCalledExactlyOnceWith(reminder!.id);
+  });
+
+  it('pide permiso al activar únicamente cuando el teléfono aún no decidió', async () => {
+    mocks.permission.mockResolvedValue({ granted: false, status: 'undetermined', canAskAgain: true });
+    mocks.request.mockResolvedValue({ granted: true });
+    await expect(orderNotificationPlatform.permission(false)).resolves.toBe(false);
+    expect(mocks.request).not.toHaveBeenCalled();
+    await expect(orderNotificationPlatform.permission(true)).resolves.toBe(true);
+    mocks.permission.mockResolvedValue({ granted: false, status: 'denied', canAskAgain: true });
+    await expect(orderNotificationPlatform.permission(true)).resolves.toBe(false);
+    mocks.permission.mockResolvedValue({ granted: true, status: 'granted', canAskAgain: true });
+    await expect(orderNotificationPlatform.permission(true)).resolves.toBe(true);
+    expect(mocks.request).toHaveBeenCalledTimes(1);
   });
 });

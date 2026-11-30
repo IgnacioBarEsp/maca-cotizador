@@ -24,6 +24,7 @@ const SOURCES = [
   join('src', 'platform', 'store.native.ts'),
   join('src', 'platform', 'notifications.ts'),
   join('src', 'platform', 'notifications.native.ts'),
+  join('src', 'platform', 'import-files.native.ts'),
   join('..', 'shared', 'src', 'domain', 'order.ts'),
   join('src', 'storage', 'sqlite-store.ts'),
   join('src', 'storage', 'indexeddb-store.ts'),

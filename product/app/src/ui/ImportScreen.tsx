@@ -6,6 +6,7 @@ import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type Ca
 import { formatMoney } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
 import { importMaterials } from '../catalog/repository';
+import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
 import { GoldRibbon } from './OrderKit';
@@ -53,6 +54,18 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
     setStep(importStep(1, 'next', false)!);
   };
 
+  async function readSheet(file: PickedSheetFile, request: number) {
+    if (fileRequest.current !== request) return;
+    if (file.size === null || file.size > SHEET_MAX_BYTES) {
+      setFileError(file.size === null ? 'No pude comprobar cuánto pesa el archivo. Prueba con otro o pega tus celdas.' : 'El archivo pasa de 2 MB. Divídelo en tandas.');
+      return;
+    }
+    const content = await file.text();
+    if (fileRequest.current !== request) return;
+    setText(content);
+    setFileName(file.name);
+  }
+
   function pickFile(wholeCatalog: boolean) {
     const request = ++fileRequest.current;
     setFileError('');
@@ -62,24 +75,28 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file || fileRequest.current !== request) return;
-      if (file.size > (wholeCatalog ? PACKAGE_MAX_BYTES : SHEET_MAX_BYTES)) {
-        if (wholeCatalog) showReview({ kind: 'catalogo', name: file.name, plan: rejectedPlan(TOO_LARGE) });
-        else setFileError('El archivo pasa de 2 MB. Divídelo en tandas.');
-        return;
-      }
       try {
-        const content = await file.text();
-        if (fileRequest.current !== request) return;
-        if (wholeCatalog) showReview({ kind: 'catalogo', name: file.name, plan: planCatalogPackage(content, materials, models) });
-        else {
-          setText(content);
-          setFileName(file.name);
-        }
+        if (!wholeCatalog) return await readSheet(file, request);
+        const plan = file.size > PACKAGE_MAX_BYTES ? rejectedPlan(TOO_LARGE)
+          : planCatalogPackage(await file.text(), materials, models);
+        if (fileRequest.current === request) showReview({ kind: 'catalogo', name: file.name, plan });
       } catch {
         if (fileRequest.current === request) setFileError('No pude leer el archivo. Elígelo otra vez.');
       }
     };
     input.click();
+  }
+
+  async function chooseSheet() {
+    if (web) return pickFile(false);
+    const request = ++fileRequest.current;
+    setFileError('');
+    try {
+      const file = await pickNativeSheet();
+      if (file) await readSheet(file, request);
+    } catch {
+      if (fileRequest.current === request) setFileError('No pude leer el archivo. Elígelo otra vez o pega tus celdas.');
+    }
   }
 
   async function confirm() {
@@ -111,18 +128,16 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
 
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <BackBar label={step === 1 ? 'Catálogo' : step === 2 ? (web ? IMPORT_STEPS[0] : 'Pegar lista') : IMPORT_STEPS[1]} onPress={back} />
+      <BackBar label={step === 1 ? 'Catálogo' : step === 2 ? IMPORT_STEPS[0] : IMPORT_STEPS[1]} onPress={back} />
       <Screen scrollKey={step}>
         <Title>Cargar desde Excel</Title>
         <Body muted>Paso {step} de {IMPORT_STEPS.length}</Body>
         <GoldRibbon progress={step / IMPORT_STEPS.length} />
-        <Heading>{step === 1 && !web ? 'Pegar lista de Excel' : IMPORT_STEPS[step - 1]}</Heading>
+        <Heading>{IMPORT_STEPS[step - 1]}</Heading>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {step === 1 && <>
-          {web && <>
-            <Button label="Elegir archivo CSV" icon="file" variant="secondary" onPress={() => pickFile(false)} />
-            <Button label="Elegir archivo del catálogo completo" icon="file" variant="quiet" onPress={() => pickFile(true)} />
-          </>}
+          <Button label="Elegir archivo CSV" icon="file" variant="secondary" onPress={() => void chooseSheet()} />
+          {web && <Button label="Elegir archivo del catálogo completo" icon="file" variant="quiet" onPress={() => pickFile(true)} />}
           {fileError !== '' && <Notice tone="error">{fileError}</Notice>}
           {fileName !== '' && <Body>Archivo elegido: {fileName}</Body>}
           <Body muted>Copia las celdas de tu hoja con sus títulos. Los cuatro primeros son obligatorios: {IMPORT_COLUMNS.join(', ')}.</Body>

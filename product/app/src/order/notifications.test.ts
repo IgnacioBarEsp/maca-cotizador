@@ -50,6 +50,17 @@ describe('local order reminders', () => {
     expect(platform.clearDelivered).toHaveBeenCalledTimes(2);
   });
 
+  it('no programa un plan nuevo ni pide permiso cuando la preferencia está apagada', async () => {
+    const platform: ReminderPlatform = {
+      supported: true, permission: vi.fn(async () => true), scheduled: async () => [],
+      clear: vi.fn(async () => {}), clearDelivered: vi.fn(async () => {}), schedule: vi.fn(async () => {}),
+    };
+    await expect(createReminderController(platform)(false, planReminders([first], shifts, now))).resolves.toBe('off');
+    expect(platform.permission).not.toHaveBeenCalled();
+    expect(platform.schedule).not.toHaveBeenCalled();
+    expect(platform.clearDelivered).toHaveBeenCalledOnce();
+  });
+
   it('opens the single matching order and sends an ambiguous or expired reminder to the agenda', () => {
     const order = { ...first, id: 'pedido-ficticio', deliveryDate: '2026-11-30' };
     const another = { ...order, id: 'otro-ficticio' };

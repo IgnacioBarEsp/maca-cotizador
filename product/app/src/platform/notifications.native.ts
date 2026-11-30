@@ -31,7 +31,7 @@ export const orderNotificationPlatform: ReminderPlatform = {
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
     });
     const current = await Notifications.getPermissionsAsync();
-    if (current.granted || !request || !current.canAskAgain) return current.granted;
+    if (current.granted || !request || !current.canAskAgain || current.status !== 'undetermined') return current.granted;
     return (await Notifications.requestPermissionsAsync()).granted;
   },
   async scheduled() {
