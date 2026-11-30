@@ -3,14 +3,14 @@ import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { compilePriceDraft, failedPricingDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, priceFormula, priceGainLabel, priceName, pricingExampleInMode, proposedPricing, quoteStaleNotice } from './pricingPreview';
+import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
   ...stamp, id: 'flor', kind: 'flor', name: 'Rosa ficticia', recipeUnit: 'tallo', synonyms: [],
   notes: null, packagePriceCents: 30000, unitsPerPackage: 3, seasonPriceCents: null, applyFactor: true,
 };
-const pricing: WorkshopPricing = { mode: 'percentage', prices: initializePrices(JSON.parse(String(SEED_SETTINGS.factors))) };
+const pricing: WorkshopPricing = { mode: 'independent', prices: initializePrices(JSON.parse(String(SEED_SETTINGS.factors))) };
 const catalog: Catalog = {
   materials: [rose], settingsEditable: true, pricing, factors: resolveFactors(pricing)!,
   models: [{ ...stamp, id: 'ramo', name: 'Ramo ficticio', description: null, photoKey: null, variants: [],
@@ -19,13 +19,13 @@ const catalog: Catalog = {
 };
 
 describe('vista previa de precios', () => {
-  it.each([['percentage', 41600], ['independent', 36000]] as const)('muestra la misma referencia que Cotizar en %s', (mode, amount) => {
+  it('muestra $200 de costo, $360 para Al 80 % y $520 para la base', () => {
     const model = catalog.models[0]!;
-    const quote = openBouquetQuote(model, catalog.materials, resolveFactors({ ...pricing, mode })!, null, false, mode);
-    const preview = pricingExampleInMode(catalog, model, { ...pricing, mode });
-    expect(preview?.costCents).toBe(20000);
-    expect(preview?.references[1]?.priceCents).toBe(amount);
-    expect(quote.references[1]?.priceCents).toBe(amount);
+    const quote = openBouquetQuote(model, catalog.materials, catalog.factors, null, false, 'independent');
+    const preview = firstPricingExample(catalog, catalog.factors);
+    expect(preview?.totals.costCents).toBe(20000);
+    expect(preview?.totals.references[1]?.priceCents).toBe(36000);
+    expect(quote.references[1]?.priceCents).toBe(36000);
     expect(quote.finalPriceCents).toBe(52000);
   });
 
@@ -43,7 +43,7 @@ describe('vista previa de precios', () => {
     expect(quote.references.map((reference) => reference.priceCents)).toEqual(sheetInCents);
   });
 
-  it('omite recetas rotas, separa adicionales y usa ≈ si los costos visibles no reproducen el centavo', () => {
+  it('omite recetas rotas y carga adicionales a su propio precio', () => {
     const model = catalog.models[0]!;
     expect(firstPricingExample({ ...catalog, materials: [] }, catalog.factors)).toBeNull();
     const alternate = { ...model, recipe: [...model.recipe, { ...model.recipe[0]!, materialId: 'extra', qty: '1' }] };
@@ -51,45 +51,27 @@ describe('vista previa de precios', () => {
       ...rose, id: 'extra', packagePriceCents: 5000, unitsPerPackage: 1, applyFactor: false,
     }] };
     const example = firstPricingExample(withExtra, catalog.factors);
-    expect(priceFormula(example!.totals, catalog.factors[0]!)).toEqual({ cost: '$200', extra: '$50', price: '$570', symbol: '=' });
-    const fraction = firstPricingExample({ ...catalog, materials: [{ ...rose, packagePriceCents: 301 }] }, catalog.factors);
-    expect(priceFormula(fraction!.totals, catalog.factors[0]!)?.symbol).toBe('≈');
+    expect(example?.totals.costCents).toBe(25000);
+    expect(example?.totals.references.map(({ priceCents }) => priceCents)).toEqual([57000, 41000, 40000]);
   });
 
-  it('recibe factores decimales y conserva la entrada del otro modo', () => {
-    const independent = { ...pricing, mode: 'independent' as const };
-    const compiled = compilePriceDraft({ pricing: independent, inputs: { f80: '1,85' }, newIds: [] });
-    expect(compiled.prices[1]).toMatchObject({ multiplier: '1.85', percent: '80' });
-    const renamed = { ...pricing, prices: pricing.prices.map((row) => row.id === 'f80' ? { ...row, label: 'Al 90 %' } : row) };
-    const derived = compilePriceDraft({ pricing: renamed, inputs: { f80: '1.65' }, newIds: [], seen: pricing });
-    expect(derived.prices[1]).toMatchObject({ multiplier: '1.8', percent: '90' });
-    expect(resolveFactors(derived)?.[1]?.multiplier).toBe('2.34');
-  });
-
-  it('conserva un porcentaje heredado cuando se edita otra fila', () => {
+  it('conserva un porcentaje heredado al renombrar o ajustar cualquier fila existente', () => {
     const legacy = JSON.parse(String(SEED_SETTINGS.factors));
     legacy[1].label = '0.001 %';
-    const seen: WorkshopPricing = { mode: 'independent', prices: initializePrices(legacy) };
-    const edited = { ...seen, prices: seen.prices.map((row) => row.id === 'f75' ? { ...row, label: 'Eventos' } : row) };
-    expect(compilePriceDraft({ pricing: edited, inputs: {}, newIds: [], seen }).prices[1]).toEqual(seen.prices[1]);
+    const seen: WorkshopPricing = { mode: 'percentage', prices: initializePrices(legacy) };
+    const edited = { ...seen, prices: seen.prices.map((row) => row.id === 'f75' ? { ...row, label: 'Al 90 %', multiplier: '1.60' } : row) };
+    const result = compilePriceDraft({ pricing: edited, newIds: [] });
+    expect(result.mode).toBe('independent');
+    expect(result.prices[1]).toEqual(seen.prices[1]);
+    expect(result.prices[2]).toMatchObject({ label: 'Al 90 %', multiplier: '1.60', percent: '75' });
   });
 
-  it('una fila nueva con factor cero no puede convertirse en precio válido', () => {
-    const independent = { ...pricing, mode: 'independent' as const, prices: [...pricing.prices, {
-      id: 'new', label: '', multiplier: '', percent: '100', isPromo: false, isBase: false,
+  it('inicializa solo el dato de compatibilidad de la fila nueva', () => {
+    const withNew = { ...pricing, prices: [...pricing.prices, {
+      id: 'new', label: '  Eventos ', multiplier: '1.5', percent: '100', isPromo: false, isBase: false,
     }] };
-    expect(resolveFactors(compilePriceDraft({ pricing: independent, inputs: { new: '0' }, newIds: ['new'] }))).toBeNull();
-    independent.prices[3] = { ...independent.prices[3]!, label: 'Fiesta' };
-    expect(compilePriceDraft({ pricing: independent, inputs: { new: '1.5' }, newIds: ['new'] }).prices[3])
-      .toMatchObject({ label: 'Fiesta', multiplier: '1.5', percent: '57.6923076923076923' });
-  });
-
-  it('explica la diferencia histórica con importes reales o con los factores', () => {
-    const historical = pricingExampleInMode(catalog, catalog.models[0]!, { ...pricing, mode: 'independent' });
-    const withAmounts = historicalPricingExplanation(pricing, historical);
-    expect(withAmounts).toContain('«Al 80 %» daba $360, que es el 69 % del precio completo y no el 80 %.');
-    expect(withAmounts).toContain('«Al 75 %» daba $350, que es el 67 % del precio completo y no el 75 %.');
-    expect(historicalPricingExplanation(pricing, null)).toContain('× 1.8, el 69 % de × 2.6');
+    expect(compilePriceDraft({ pricing: withNew, newIds: ['new'] }).prices[3])
+      .toMatchObject({ label: 'Eventos', multiplier: '1.5', percent: '57.6923076923076923' });
   });
 
   it('recupera factores de un par incompleto y conserva la lista si solo llegó un modo', () => {

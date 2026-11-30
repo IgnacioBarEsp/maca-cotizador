@@ -18,55 +18,43 @@ The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotiza
 
 ## ADDED Requirements
 
-### Requirement: Precios y descuentos explains the workshop's calculation
+### Requirement: Precios y descuentos muestra los precios del taller
 
-«Precios y descuentos» SHALL show a computable catalog bouquet, its photo when available, its cost and full price, and the inline editable base factor. The main screen SHALL be understandable without helper text. The formula and editable values SHALL express the calculation. Each secondary row SHALL show its name, the effective factor, the computed amount and the gain or loss. The preview SHALL account for additions charged at their own price and indicate approximation when visible display rounding prevents exact equality.
+«Precios y descuentos» SHALL be understandable without helper text. It SHALL show a demonstration bouquet with its actual cost and its photo when one is available. The principal price SHALL be the first row. Each row SHALL show its name, sale price, gain or loss, and its independent multiplier with two decimal places following «costo ×». A stored promotion flag SHALL display an identified bow. The preview SHALL apply the workshop rules for add-ons charged at their own prices.
 
-The row «Forma de calcular» SHALL open a screen offering «Como en tu Excel» by default and «Porcentajes corregidos». Each option SHALL show the effect on «Al 80 %» when present or the first available secondary price. With «Porcentajes corregidos» active, the mode screen SHALL show the calculated historical differences for 80/75 and the main screen SHALL show the previous amounts struck through where they differ. Saving SHALL apply the mode and edits in one operation for the workshop.
-
-#### Scenario: Two results for Al 80 %
-- **WHEN** the base is × 2.6, a bouquet costs $200 entirely subject to the factor, and «Al 80 %» stores 80 % and × 1.8
-- **THEN** «Como en tu Excel» initially shows × 1.8, $360 and «ganas $160»
-- **AND WHEN** the florist selects «Porcentajes corregidos»
-- **THEN** the preview shows the read-only × 2.08, $416, «ganas $216» and the struck-through previous price of $360
-- **AND** switching back restores the independent price.
+#### Scenario: Pricing the demonstration bouquet
+- **WHEN** the bouquet costs $200 entirely subject to the multiplier and the stored factors are × 2.6, × 1.8 and × 1.75
+- **THEN** «Al 100 %», «Al 80 %» and «Al 75 %» show sale prices of $520, $360 and $350 respectively
+- **AND** the rows show gains of $320, $160 and $150.
 
 #### Scenario: A bouquet includes an add-on charged at its own price
-- **WHEN** a bouquet has $100 under the factor and a $50 add-on at its own price, with × 2.6 as the base
-- **THEN** the price accounts for $100 multiplied by 2.6 and the separate $50, yielding $310
-- **AND** the cost is $150 and the resulting gain is $160.
+- **WHEN** a bouquet has $100 under the multiplier and a $50 add-on at its own price, with × 2.6 as the base
+- **THEN** the first row shows $310 and a gain of $160.
 
-#### Scenario: No sample is eligible
+#### Scenario: No calculable example is available
 - **WHEN** the catalog has no bouquet with a computable cost
-- **THEN** the base appears without sample amounts and the mode remains available to a linked editor.
+- **THEN** the rows remain available without sample amounts.
 
-#### Scenario: Saving the mode offline and switching phones
-- **WHEN** the florist saves a different mode while offline on a linked phone
-- **THEN** that phone uses the mode locally and shows the pending state
-- **AND WHEN** both phones sync
-- **THEN** the mode and references agree.
+### Requirement: The price editor keeps one principal price and previews edits
 
-### Requirement: The price editor previews changes and keeps a complete price
+Selecting a price SHALL highlight only that row, make its name editable, and expose the ruler. A long press SHALL focus the selected name. The ruler SHALL adjust only the selected row, from 1.00 to 5.00 in steps of 0.05, with a 48 px target, keyboard and adjustable actions, and vibration governed by the phone preference. With reduced motion, the panel SHALL use opacity for its entrance. The «Agregar precio» control SHALL insert and focus a blank name, inheriting the preceding factor. The editor SHALL allow removing and undoing changes to secondary rows, keep the principal row and cap the list at ten.
 
-The price editor SHALL add a blank row inline with the «+» control and allow editing the name and decimal factor on the same screen. A secondary price with a valid percentage name SHALL show a read-only derived factor in corrected mode. The principal price SHALL appear and be editable in the formula. A stored promotion flag SHALL display an identified bow on the corresponding row. The editor SHALL preview price and gain or loss while values change, preserve the single principal price and limit the list to ten prices. A secondary row SHALL be removable with an undo option after a swipe or a long press. An untouched blank row SHALL be dropped when the user leaves it. The add control SHALL expose the accessible name «Agregar precio». Each editor SHALL offer a 48 px touch target and an underline with at least 3:1 contrast against the background. The editor SHALL follow keyboard, reduced-motion and accessible naming requirements.
+#### Scenario: Live adjustment
+- **WHEN** the florist selects «Al 80 %» with factor 1.80 and moves the ruler one step higher for a $200 bouquet
+- **THEN** the row shows «costo × 1.85», $370 and «ganas $170».
+- **AND WHEN** the florist selects another row
+- **THEN** the same ruler presents that row's factor.
 
-#### Scenario: An incomplete price
-- **WHEN** the florist adds a row but provides no valid name or positive factor
-- **THEN** the row shows the editable name and factor and cannot be saved.
-
-#### Scenario: Editing the factor
-- **WHEN** the florist enters × 0.875 for a new independent price on a $200 bouquet
-- **THEN** its preview immediately shows a $175 sale and $25 loss
-- **AND** the edit is available for saving when the price has a name.
-
-#### Scenario: Adding an eleventh price
-- **WHEN** the list already contains ten prices including the principal price
-- **THEN** the editor prevents adding an eleventh price.
-
-#### Scenario: Editing without a linked account
-- **WHEN** a florist opens prices without a linked account
-- **THEN** the screen makes the seed prices and mode available for reading.
+#### Scenario: Adding an incomplete price or reaching the limit
+- **WHEN** the florist adds a new row while the list has fewer than ten prices
+- **THEN** the name is editable, the factor starts at the preceding value, and the row requires a name to be saved.
+- **AND WHEN** the list already contains ten rows
+- **THEN** an eleventh row cannot be added.
 
 #### Scenario: Discarding a change
-- **WHEN** the florist changes the mode or a price and discards the edits
-- **THEN** the saved prices and mode return and no operation is queued.
+- **WHEN** the florist edits a price and discards the change
+- **THEN** the stored prices return and no operation is queued.
+
+#### Scenario: Closing a review without an overwrite
+- **WHEN** a newer pair arrives from another phone while the florist is editing
+- **THEN** the editor preserves her draft and refuses to overwrite the newer pair until she reviews it.

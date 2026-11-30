@@ -13,6 +13,8 @@ import { promisify } from 'node:util';
 const app = resolve(import.meta.dirname, '..');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
+const captures = process.env.MACA_PRICE_CAPTURE_DIR;
+const photo = process.env.MACA_PRICE_CAPTURE_PHOTO;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const run = promisify(execFile);
 
@@ -22,6 +24,7 @@ async function buildFixture(folder) {
   for (const file of ['src', 'assets', 'scripts/fixtures', 'public', 'index.ts', 'package.json', 'app.json', 'metro.config.js', 'tsconfig.json']) {
     await cp(join(app, file), join(project, file), { recursive: true });
   }
+  if (photo) await cp(resolve(photo), join(project, 'public/fixture-bouquet.webp'));
   await cp(resolve(app, '../shared/src'), join(project, '../shared/src'), { recursive: true });
   await symlink(join(app, 'node_modules'), join(project, 'node_modules'), 'junction');
   await appendFile(join(project, 'src/shell/Root.tsx'), '\nexport { Gate };\n');
@@ -43,7 +46,7 @@ async function buildFixture(folder) {
 async function serveFixture(web) {
   const fontRoot = join(app, 'node_modules/@expo-google-fonts');
   const fonts = (await readdir(fontRoot, { recursive: true })).filter((file) => file.endsWith('.ttf'));
-  const contentType = { '.html': 'text/html', '.js': 'text/javascript', '.ttf': 'font/ttf', '.png': 'image/png' };
+  const contentType = { '.html': 'text/html', '.js': 'text/javascript', '.ttf': 'font/ttf', '.png': 'image/png', '.webp': 'image/webp' };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
     const file = resolve(web, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
@@ -77,6 +80,8 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
     const tab = (name) => page.getByRole('tab', { name, exact: true });
     const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true }).first();
     const box = (name) => page.getByRole('textbox', { name });
+    const slider = (name) => page.getByRole('slider', { name: 'Ajustar precio de ' + name });
+    const select = (name) => button('Seleccionar ' + name).click();
     const back = async () => assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
     const home = () => tab('Cotizar').and(page.locator('[aria-selected=true]')).waitFor();
     const prices = async (query = '') => {
@@ -117,16 +122,16 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
 
     await suite.test('se puede reutilizar la décima plaza y el control impide agregar la undécima', async () => {
       await prices('?full');
-      const tenth = box('Nombre de Precio 10');
-      await tenth.focus();
       assert.equal(await button('Agregar precio').count(), 0);
-      await page.keyboard.press('Shift+F10');
+      await select('Precio 10');
       await button('Quitar Precio 10').click();
       await button('Agregar precio').click();
       assert.equal(await button('Guardar precios').count(), 0);
       await box('Nombre del precio').fill('Décimo precio');
-      await box('Tu costo por Décimo precio').fill('1.5');
-      await text('ganas $100').waitFor();
+      const ruler = slider('Décimo precio');
+      await ruler.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.getByLabel('ganas $160', { exact: true }).last().waitFor();
       assert.equal(await button('Agregar precio').count(), 0);
       await button('Guardar precios').click();
       await text('Guardé tus precios en este teléfono.').waitFor();
@@ -135,6 +140,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
 
     await suite.test('conserva el borrador al bloquear, cambiar pestaña y recibir una revisión remota', async () => {
       await prices();
+      await select('Al 80 %');
       const name = box('Nombre de Al 80 %');
       await page.getByLabel('ganas $160', { exact: true }).waitFor();
       await name.focus();
@@ -146,9 +152,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await text('MACA se bloqueó').waitFor();
       assert.equal(await proposed.count(), 0);
       assert.equal(await text('Eventos ficticios').count(), 0);
-      assert.equal(await text('$360').count(), 0);
+      assert.equal(await page.getByText(/Lo vendes en \$360/).filter({ visible: true }).count(), 0);
       assert.equal(await page.getByRole('heading', { name: 'Precios y descuentos' }).count(), 0);
-      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), null);
+      assert.equal(await page.evaluate(() => document.activeElement?.closest('[aria-hidden=true]') !== null), false);
       await button('Desbloquear').click();
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await tab('Catálogo').click();
@@ -165,6 +171,76 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await button('Descartar cambios').click();
       const bow = page.getByLabel('Promoción de fecha especial');
       await bow.locator('svg').waitFor();
+    });
+
+    await suite.test('E1 muestra una sola regla, calcula en vivo y conserva la primera fila', async () => {
+      await prices(photo ? '?photo' : '');
+      if (photo) await page.getByAltText('Ramo de demostración', { exact: true }).evaluate((image) => image.decode());
+      assert.equal(await page.getByRole('slider').count(), 0);
+      for (const oldText of ['Forma de calcular', 'Porcentajes corregidos']) assert.equal(await text(oldText).count(), 0);
+      await text('Ramo de demostración · te cuesta $200').waitFor();
+      await text('2.60').waitFor();
+      await page.getByLabel('ganas $160', { exact: true }).waitFor();
+      if (captures) {
+        await mkdir(resolve(captures), { recursive: true });
+        await page.screenshot({ path: join(resolve(captures), 'edge-e1-reposo.png'), animations: 'disabled' });
+      }
+
+      await select('Al 80 %');
+      const ruler = slider('Al 80 %');
+      await ruler.waitFor();
+      await page.waitForFunction(() => {
+        const grip = document.querySelector('[role=slider]');
+        const panel = grip?.parentElement?.parentElement;
+        return grip && panel && grip.getBoundingClientRect().height >= 48 && Number(getComputedStyle(panel).opacity) >= .99;
+      });
+      if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-e1-seleccion.png'), animations: 'disabled' });
+      await ruler.focus();
+      await page.keyboard.press('ArrowRight');
+      await text('1.85').waitFor();
+      await page.getByLabel('ganas $170', { exact: true }).waitFor();
+      const grip = await ruler.boundingBox();
+      await page.mouse.move(grip.x + 80, grip.y + 24);
+      await page.mouse.down();
+      await page.mouse.move(grip.x + 56, grip.y + 24, { steps: 6 });
+      await page.mouse.up();
+      await text('2.00').waitFor();
+      await page.getByLabel('ganas $200', { exact: true }).waitFor();
+
+      await select('Al 100 %');
+      await slider('Al 100 %').waitFor();
+      assert.equal(await button(/^Quitar/).count(), 0);
+      await select('Al 100 %');
+      assert.equal(await page.getByRole('slider').count(), 0);
+      await select('Al 75 %');
+      await button('Quitar Al 75 %').click();
+      await text('Al 75 %').waitFor({ state: 'hidden' });
+      await button('Deshacer').click();
+      await text('Al 75 %').waitFor();
+      await button('Agregar precio').click();
+      const newName = box('Nombre del precio');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre del precio');
+      assert.equal(await newName.getAttribute('placeholder'), 'Nombre');
+      const added = slider('precio nuevo');
+      assert.equal(await added.getAttribute('aria-valuetext'), 'costo × 1.75');
+      await text('Ramo de demostración · te cuesta $200').click();
+      assert.equal(await newName.count(), 0);
+      const row = button('Seleccionar Al 75 %');
+      const point = await row.boundingBox();
+      await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(550);
+      await page.mouse.up();
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al 75 %');
+      await text('Ramo de demostración · te cuesta $200').click();
+      const swipe = await row.boundingBox();
+      await page.mouse.move(swipe.x + swipe.width - 32, swipe.y + swipe.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(swipe.x + swipe.width - 132, swipe.y + swipe.height / 2, { steps: 8 });
+      await page.mouse.up();
+      await row.waitFor({ state: 'detached' });
+      await button('Deshacer').click();
+      await row.waitFor();
     });
 
     assert.deepEqual(errors, []);

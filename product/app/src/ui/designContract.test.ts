@@ -113,7 +113,8 @@ describe('contrato visual', () => {
     expect(screen).not.toMatch(/<Field\s+(?!plain\b)/);
   });
 
-  function addPriceHasBackground(text: string): boolean {
+
+  function renderedBackgrounds(text: string, selected: boolean): { tag: string; label?: string; colors: string[] }[] {
     const file = ts.createSourceFile('pricing.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const declared = new Map<string, ts.Expression>();
     const visitStyles = (node: ts.Node) => {
@@ -126,78 +127,78 @@ describe('contrato visual', () => {
       ts.forEachChild(node, visitStyles);
     };
     visitStyles(file);
-    const hasBackground = (node: ts.Node): boolean => {
+
+    const backgrounds = (node: ts.Node): string[] => {
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+        if (node.left.getText(file) === 'selected') return selected ? backgrounds(node.right) : [];
+        if (node.left.getText(file) === '!selected') return selected ? [] : backgrounds(node.right);
+      }
+      if (ts.isConditionalExpression(node) && node.condition.getText(file) === 'selected') {
+        return backgrounds(selected ? node.whenTrue : node.whenFalse);
+      }
       if (ts.isPropertyAccessExpression(node)) {
         const value = declared.get(node.getText(file));
-        return !!value && hasBackground(value);
+        return value ? backgrounds(value) : [];
       }
       if (ts.isPropertyAssignment(node) && node.name.getText(file).replace(/['"]/g, '') === 'backgroundColor') {
-        return !/^(?:['"]transparent['"]|undefined)$/.test(node.initializer.getText(file));
+        return [node.initializer.getText(file).replace(/['"]/g, '')];
       }
-      return ts.forEachChild(node, hasBackground) ?? false;
+      return node.getChildren(file).flatMap(backgrounds);
     };
-    const visit = (node: ts.Node): boolean => {
+    const result: { tag: string; label?: string; colors: string[] }[] = [];
+    const visit = (node: ts.Node) => {
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
-        if (attrs.some((attr) => ['label', 'accessibilityLabel'].includes(attr.name.getText(file))
-          && attr.initializer && ts.isStringLiteral(attr.initializer) && attr.initializer.text === 'Agregar precio')) {
-          return attrs.some((attr) => attr.name.getText(file) === 'style' && hasBackground(attr));
-        }
+        const label = attrs.find((attr) => ['label', 'accessibilityLabel'].includes(attr.name.getText(file)))?.initializer;
+        const style = attrs.find((attr) => attr.name.getText(file) === 'style');
+        result.push({ tag: node.tagName.getText(file), label: label && ts.isStringLiteral(label) ? label.text : undefined,
+          colors: style ? backgrounds(style) : [] });
       }
-      return ts.forEachChild(node, visit) ?? false;
+      ts.forEachChild(node, visit);
     };
-    return visit(file);
+    visit(file);
+    return result;
   }
 
-  function pricingViolations(text: string): string[] {
-    const violations = reorganizedViolations(text);
-    const gold = text.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bcolor\.(?:gold|goldText|softGold)\b|\btype\.price\b|#(?:C9A227|755B00|FBF2D3)\b/gi) ?? [];
-    if (gold.length > 1) violations.push('más de un acento dorado');
-    const dividers = text.match(/styles\.divider\b/g) ?? [];
-    const guarded = text.match(/index > 0 && rows\.length >= 4 && styles\.divider\b/g) ?? [];
-    if (dividers.length !== guarded.length) {
-      violations.push('divisor fuera de la lista');
-    }
-    if (/<(?:Card|Modal)\b|backgroundColor:\s*(?:color\.paper|['"](?:white|#fff(?:fff)?)['"])/i.test(text)) violations.push('superficie de papel u hoja');
-    if (/\b(?:Toca|Se usará en)\b/.test(text)) violations.push('texto de ayuda');
-    if (/<Button\b[^>]*label="Agregar precio"/s.test(text) || addPriceHasBackground(text)) violations.push('alta con relleno');
-    if (/\b(?:editable|factor|name):\s*\{[^}]*\bborder(?:Width|Color)\s*:/.test(text)) violations.push('borde en campo');
+  function pricingViolations(read: (file: string) => string): string[] {
+    const files = ['SettingsScreen.tsx', 'PriceEditor.tsx', 'PriceRuler.tsx'].map(read);
+    const combined = files.join('\n');
+    const violations = reorganizedViolations(combined);
+    const rest = files.flatMap((file) => renderedBackgrounds(file, false));
+    const selected = files.flatMap((file) => renderedBackgrounds(file, true));
+    const backgrounds = selected.flatMap((item) => item.colors);
+    const isGold = (c: string) => /^(?:color\.(?:priceSelected|gold|goldText|softGold)|#(?:F1E5C3|C9A227|755B00|FBF2D3))$/i.test(c);
+    if (rest.some((item) => item.colors.some(isGold))) violations.push('dorado sin selección');
+    if (backgrounds.filter(isGold).length !== 1) violations.push('cantidad de acentos dorados');
+    if (selected.some(({ tag, colors }) => /^(?:Card|Modal)$/.test(tag)
+      || colors.some((c) => /^(?:color\.paper|white|#fff(?:fff)?|#fffdf9)$/i.test(c)))) violations.push('superficie de papel u hoja');
+    if (selected.some(({ tag, label, colors }) => label === 'Agregar precio' && (
+      tag === 'Button' || colors.some((c) => !['transparent', 'undefined'].includes(c))
+    ))) violations.push('alta con relleno');
+    if (/\b(?:Toca|Se usará en|Desliza para|Arrastra para)\b/.test(combined)) violations.push('texto de ayuda');
+    if (/priceFormula\(|styles\.(?:formula|equation)\b|×\s*\d+(?:\.\d+)?\s*=/i.test(combined)) violations.push('cuenta superior');
     return violations;
   }
 
-  function pricingSource(read: (file: string) => string) {
-    return read('SettingsScreen.tsx') + '\n' + read('PriceEditor.tsx');
-  }
-
-  it('Precios conserva la superficie plana y un acento dorado', () => {
-    const screen = pricingSource(source);
-    expect(pricingViolations(screen)).toEqual([]);
-    expect(screen.match(/\bcolor\.(?:gold|goldText|softGold)\b/g)).toHaveLength(1);
+  it('Precios conserva la superficie plana, la selección dorada y los divisores E1', () => {
+    expect(pricingViolations(source)).toEqual([]);
+    expect(styleOf('PriceEditor.tsx', 'row')).toMatch(/borderBottomColor: color\.line, borderBottomWidth: StyleSheet\.hairlineWidth/);
   });
 
   it.each([
-    ['color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
-    ['divisor fuera de la lista', 'index > 0 && rows.length', 'rows.length'],
-    ['más de un acento dorado', 'borderTopColor: color.line', 'borderTopColor: color.goldText'],
-    ['más de un acento dorado', 'borderTopColor: color.line', "borderTopColor: '#C9A227'"],
-    ['superficie de papel u hoja', '<View style={styles.formula}>', '<Card style={styles.formula}>'],
-    ['superficie de papel u hoja', "photo: { width:", 'photo: { backgroundColor: color.paper, width:'],
-    ['etiqueta sobre el título', '<Title>Precios y descuentos', '<Eyebrow>Favoritos</Eyebrow><Title>Precios y descuentos'],
-    ['texto de ayuda', 'te cuesta</Text>', 'Toca el factor</Text>'],
-    ['superficie de papel u hoja', '<PriceEditor name={name}', '<Modal /><PriceEditor name={name}'],
-    ['alta con relleno', 'plus: { minHeight:', 'plus: { backgroundColor: color.ink, minHeight:'],
-    ['alta con relleno', 'style={styles.plus}', 'style={[styles.plus, { backgroundColor: color.ink }]}'],
-  ])('detecta %s en una mutación de Precios', (rule, before, after) => {
-    withMutatedCopy('SettingsScreen.tsx', before, after,
-      (read) => expect(pricingViolations(pricingSource(read))).toContain(rule));
-  });
-
-  it.each([
-    ['borde en campo', 'editable: { padding:', 'editable: { borderWidth: 1, padding:'],
-    ['superficie de papel u hoja', 'row: { paddingVertical:', 'row: { backgroundColor: color.paper, paddingVertical:'],
-  ])('detecta %s en las filas inline', (rule, before, after) => {
-    withMutatedCopy('PriceEditor.tsx', before, after,
-      (read) => expect(pricingViolations(pricingSource(read))).toContain(rule));
+    ['SettingsScreen.tsx', 'color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
+    ['SettingsScreen.tsx', 'superficie de papel u hoja', 'style={styles.photo}', 'style={[styles.photo, { backgroundColor: color.paper }]}'],
+    ['SettingsScreen.tsx', 'superficie de papel u hoja', '<View style={styles.table}>', '<Card style={styles.table}>'],
+    ['SettingsScreen.tsx', 'etiqueta sobre el título', '<Title>Precios y descuentos', '<Eyebrow>Favoritos</Eyebrow><Title>Precios y descuentos'],
+    ['SettingsScreen.tsx', 'texto de ayuda', 'Ramo de demostración · te cuesta', 'Arrastra para editar'],
+    ['SettingsScreen.tsx', 'alta con relleno', 'plus: { minHeight:', 'plus: { backgroundColor: color.ink, minHeight:'],
+    ['SettingsScreen.tsx', 'alta con relleno', 'style={styles.plus}', 'style={[styles.plus, { backgroundColor: color.ink }]}'],
+    ['SettingsScreen.tsx', 'cuenta superior', '<View style={styles.table}>', '<Text>$200 × 2.60 = $520</Text><View style={styles.table}>'],
+    ['PriceEditor.tsx', 'dorado sin selección', 'selected && styles.selected', 'styles.selected'],
+    ['PriceEditor.tsx', 'dorado sin selección', 'style={styles.cost}', 'style={[styles.cost, {backgroundColor: color.priceSelected}]}'],
+    ['PriceEditor.tsx', 'cantidad de acentos dorados', 'style={styles.cost}', 'style={[styles.cost, selected && {backgroundColor: "#C9A227"}]}'],
+  ])('detecta %s en una mutación efectiva de %s', (file, rule, before, after) => {
+    withMutatedCopy(file, before, after, (read) => expect(pricingViolations(read)).toContain(rule));
   });
 
   it.each([
@@ -231,9 +232,9 @@ describe('contrato visual', () => {
   it('los subrayados y valores de ejemplo contrastan con la crema', () => {
     const inputs = source('PriceEditor.tsx');
     expect(inputs).toContain('textDecorationColor: color.priceEditable');
-    expect(inputs.match(/placeholderTextColor=\{color.pricePlaceholder\}/g)).toHaveLength(2);
+    expect(inputs.match(/placeholderTextColor=\{color.pricePlaceholder\}/g)).toHaveLength(1);
     expect(inputs).toContain('minHeight: TARGET');
-    for (const token of [color.priceEditable, color.pricePlaceholder, color.goldText]) {
+    for (const token of [color.priceEditable, color.pricePlaceholder]) {
       expect(contrast(token, color.cream)).toBeGreaterThanOrEqual(3);
     }
     withMutatedCopy('theme.ts', color.priceEditable, '#C3C7C8', (read) => {

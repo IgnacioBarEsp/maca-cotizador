@@ -1,6 +1,6 @@
 ## Context
 
-El taller es dueño de sus precios en `setting/global`. Catálogo aporta recetas y costos, Cotizar captura las referencias que usó y el Worker arbitra la sincronización entre teléfonos. La marca de promoción pertenece al precio del taller. El prototipo v3.1 fija la jerarquía visual. La decisión posterior de Ignacio en [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121) agrega «Forma de calcular». La [línea base](brownfield-baseline.md) registra la diferencia entre el código actual, D-012 y el alcance aprobado.
+El taller es dueño de sus precios en `setting/global`. Catálogo aporta recetas y costos, Cotizar captura las referencias que usó y el Worker arbitra la sincronización entre teléfonos. La marca de promoción pertenece al precio del taller. Ignacio aprobó E1 (v3.5) para el acomodo y D2 (v3.4) para la selección el 30 de noviembre de 2026, en [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121). La [línea base](brownfield-baseline.md) registra la diferencia entre el código actual, D-012 y el alcance aprobado.
 
 ## Goals / Non-Goals
 
@@ -8,23 +8,26 @@ Explicar cómo cambia el precio y la ganancia de un ramo, conservar los dos valo
 
 ## Decisions
 
-### D1. Un modo para el taller, visible en Ajustes
+### D1. Un factor propio por precio
 
-La pantalla v3.1 abre con la foto y la cuenta del ramo de demostración. El factor de la base se edita en la cuenta. «Forma de calcular» abre las opciones «Como en tu Excel» (independent, por defecto) y «Porcentajes corregidos» (percentage). Para el mismo ramo muestran, por ejemplo, «Al 80 % · $360» y «Al 80 % · $416». Al elegir el modo corregido, la explicación de 80/75 se calcula en esa pantalla y la lista marca los importes anteriores que cambian. Ajustes resume costo, precio y factor de la base. Guardar sincroniza el modo y los precios juntos.
-Alternativas descartadas. El menú «⋯» ocultaría la elección. Una preferencia del teléfono permitiría cotizar el mismo ramo de dos maneras dentro del taller.
+- Las floristas llaman «Al 100 %», «Al 80 %» y «Al 75 %» a sus referencias (D-012 y la hoja validada en E-013).
+- En su Excel parten de un costo en pesos y lo multiplican por el factor propio de cada renglón: 2.60, 1.80 o 1.75.
+- Al comparar un precio miran en cuánto lo venden y cuánto ganan. Al cambiarlo ajustan ese factor y ven ambos importes.
+
+E1 muestra un ramo de demostración y su costo. El factor vive a la derecha de cada fila. La regla aparece con la selección. La app calcula con factores independientes y guarda independent en una edición explícita. El modo histórico, los porcentajes y la forma del par se conservan para leer datos y snapshots de v3. La adopción de E1 no escribe ajustes durante la lectura. La calculadora sigue como decisión aparte.
 
 ### D2. Dos entradas persistidas, una cuantización
 
-Cada precio guarda `id`, `label`, `multiplier`, `isBase`, `percent` e `isPromo`. `multiplier` sigue siendo el factor propio y, en el precio principal, el factor base común. `percent` es texto decimal positivo en puntos porcentuales, con hasta 15 dígitos enteros y 16 decimales. `isPromo` es booleano, con valor inicial falso. El precio base se identifica por `isBase` y siempre representa el 100 % efectivo. El factor base se edita en la cuenta.
+Cada precio guarda `id`, `label`, `multiplier`, `isBase`, `percent` e `isPromo`. `multiplier` sigue siendo el factor propio y, en el precio principal, el factor base común. `percent` es texto decimal positivo en puntos porcentuales, con hasta 15 dígitos enteros y 16 decimales. `isPromo` es booleano, con valor inicial falso. El precio base se identifica por `isBase` y siempre representa el 100 % efectivo. El factor base se ajusta desde la primera fila.
 
-| Precio | Porcentajes corregidos | Como en tu Excel |
+| Precio | Cálculo histórico v3 | Factores independientes de E1 |
 |---|---|---|
 | Principal | Factor base guardado | El mismo factor base |
 | Otro | `Rational(base) × Rational(percent) ÷ 100`, cuantizado a cuatro decimales, medio hacia arriba | Factor propio guardado |
 
-Cada resolución del factor actualizado parte del porcentaje guardado. El factor derivado se cuantiza una vez y alimenta vista previa, cotizador, catálogo y snapshot. Ejemplo: con base 1.2345 y 90 %, el producto exacto 1.11105 se convierte en 1.1111. Al reabrir y al cambiar la base varias veces se conserva 90 %. El factor propio sigue disponible en su forma decimal original. Editar un precio existente cambia únicamente su entrada del modo activo. Editar la base cambia el factor compartido y recalcula las referencias derivadas. Un cambio de modo conserva ambos valores. Al crear una fila se escribe un factor decimal. Se conserva el porcentaje indicado por un nombre reconocido o se obtiene de la proporción del factor con la base.
+El resolvedor de porcentaje se conserva por compatibilidad con datos v3. En E1, renombrar, ajustar el factor o editar otra fila conserva el porcentaje de cada fila existente. Las filas nuevas inicializan el campo de compatibilidad a partir de su factor y la base.
 
-Se preservan 1–10 precios, IDs únicos, una sola base y el contrato positivo del multiplicador con hasta nueve dígitos enteros y cuatro decimales. Al editar la base o guardar un precio, se exige que los dos modos sigan siendo calculables. Un factor efectivo que se redondee a cero o exceda el límite se indica en la fila afectada y bloquea Guardar. Los porcentajes superiores a 100 se admiten si su factor es válido. Los campos reciben factores decimales.
+Se preservan 1–10 precios, IDs únicos, una sola base y el contrato positivo del multiplicador con hasta nueve dígitos enteros y cuatro decimales. Al editar la base o guardar un precio, se exige que los dos modos sigan siendo calculables. Un factor efectivo que se redondee a cero o exceda el límite se indica en la fila afectada y bloquea Guardar. Los porcentajes superiores a 100 se admiten si su factor es válido. La regla acota las nuevas capturas entre 1.00 y 5.00 en pasos de 0.05.
 
 Después de resolver los factores, D-044 sigue rigiendo la valoración. Por separado se acumulan los costos exactos sujetos al factor (`C_f`) y a su propio precio (`C_p`). Cada referencia es `C_f × factor + C_p`. Solo se redondean al centavo el costo total y cada referencia. Ganancia mostrada = referencia en centavos menos costo mostrado en centavos. La pérdida se muestra con «pierdes» y color.
 
@@ -34,9 +37,8 @@ Alternativas descartadas. Reconstruir el porcentaje desde el factor redondeado p
 
 El lector compartido normaliza los registros antiguos al cargar. Para la base inicial guarda 100. Para otra fila reconoce una etiqueta completa como «80 %» o «Al 80 %», sin distinguir mayúsculas y con coma o punto decimal. Conserva literalmente el nombre. Cuando la etiqueta carece de porcentaje válido, calcula `100 × multiplier ÷ base` con `Rational` y lo cuantiza medio hacia arriba a 16 decimales. Si un porcentaje de etiqueta desborda el rango o produce un factor efectivo inválido con la base existente, se usa la misma razón como respaldo. Los 16 decimales cubren el rango de factores existente y permiten recuperar el factor original a cuatro decimales para esa inicialización.
 
-La semilla histórica × 2.6, × 1.8 y × 1.75 inicializa porcentajes 100, 80 y 75. Los factores actualizados quedan en 2.6, 2.08 y 1.95. Un precio «Clienta frecuente» con × 1.8 y base × 2.6 inicializa 69.2307692307692308 %. La inicialización de lectura es determinista y no genera una operación por sí sola. El primer guardado de precios persiste la configuración completa. El modo ausente se interpreta como «Como en tu Excel». La vigencia y el anticipo pueden guardarse con su patch habitual antes o después de la inicialización. Hay migración lógica de JSON y cobertura de reinicio, sin nuevas tablas ni columnas.
+La semilla histórica × 2.6, × 1.8 y × 1.75 inicializa porcentajes 100, 80 y 75. Un precio «Clienta frecuente» con × 1.8 y base × 2.6 inicializa 69.2307692307692308 %. La inicialización de lectura es determinista y no genera una operación por sí sola. El primer guardado de precios persiste la configuración completa. La app usa los factores independientes al leer cualquier registro y preserva en almacenamiento el modo anterior hasta una edición explícita. La vigencia y el anticipo pueden guardarse con su patch habitual antes o después de la inicialización. Hay migración lógica de JSON y cobertura de reinicio, sin nuevas tablas ni columnas.
 
-Alternativa descartada. Inferir 69/67 para todas las filas conservaría los importes del Excel en el modo actualizado, a costa de incumplir los niveles 80/75 que Ignacio eligió.
 
 ### D4. Contrato de sincronización y compatibilidad
 
@@ -56,13 +58,14 @@ Las cotizaciones nuevas y «Hacer otra versión» capturan referencias con los f
 
 Alternativas descartadas. Recalcular en silencio cambiaría borradores negociados. Inferir el modo por el importe fallaría cuando ambos modos dan las mismas referencias. La marca vive en ajustes hasta que #135 defina su captura y uso de cara a la clienta.
 
-### D6. Interacción v3.1
+### D6. Interacción E1
 
-- Se usa el primer ramo calculable del catálogo y su foto cuando existe. La cuenta muestra costo, factor base y precio completo. Los adicionales conservan su precio y se omite la igualdad si hay un componente sin factor. El redondeo visible usa «≈» cuando corresponde.
-- Nombre y factor se editan en la fila y actualizan importe y ganancia o pérdida. Con un nombre porcentual en «Porcentajes corregidos», la fila muestra el factor derivado sin editarlo.
-- «+» agrega una fila vacía. Solo el nombre y el valor del factor tienen color tenue inicial. Guardar requiere nombre y factor positivo. Deslizar a la izquierda o mantener presionada una fila ofrece quitar, con «Deshacer». La fila sin datos se retira al dejarla. Los campos tienen 48 px de toque y subrayado de al menos 3:1.
-- El moño identifica una promoción existente. El dato se conserva y el control pertenece a #135.
-- La edición conserva el par visto al empezar. Una actualización concurrente bloquea el guardado y conserva el borrador. Bloquear el teléfono oculta la edición. Cambiar de pestaña conserva el borrador.
+- Se muestra la foto del primer ramo calculable y «Ramo de demostración · te cuesta $X». Los adicionales conservan su precio en la valoración.
+- La base es la primera fila y permanece en la lista. Cada fila muestra nombre, venta, ganancia o pérdida y «costo ×» con el factor en dos decimales.
+- Seleccionar resalta una fila y muestra abajo una regla. El nombre seleccionado puede editarse. Mantener presionado selecciona y enfoca el nombre. La regla recorre 1.00–5.00 de 0.05 en 0.05, con acciones accesibles, flechas y vibración opcional.
+- «+» selecciona y enfoca un nombre vacío, con el factor inicial del renglón anterior. El borrador vacío sale al dejarlo. Quitar una fila secundaria permite deshacer. La promoción existente lleva un moño.
+- La edición conserva el par visto. Una actualización concurrente bloquea el guardado. Bloquear el teléfono oculta el borrador. Cambiar de pestaña o abrir Cuenta lo conserva.
+
 ### D7. Comparación directa para la tesis
 
 Trabajar sobre una copia privada de `COTIZADOR.xlsx`, en la pestaña principal validada en [E-013](../../../docs/residencia/evidence/E-013-calculation-validation-cases.md). Cargar el mismo ramo ficticio en la app y en la copia, con precios de paquete, unidades por paquete, cantidades y medidas iguales. Cotizar desde el ramo en la app en «Como en tu Excel». Abrir y recalcular la copia con un motor de hoja de cálculo. Usar costo exacto antes de multiplicar y comparación al centavo. En los casos básicos, omitir temporada y cargos externos a la hoja. Probar aparte, en la app, un adicional sin factor conforme a D-044.
@@ -77,13 +80,12 @@ Alternativa descartada. Usar el modo actualizado como prueba de equivalencia alt
 
 ### D8. Recuperación y evidencia
 
-Ante una diferencia de cálculo usar «Como en tu Excel» en v3 para recuperar los factores propios vigentes. Si la sincronización mutila datos, pausar escrituras de precios y usar un Worker de recuperación que mantenga el mínimo v3 y preserve el par y el outbox. Tomar un respaldo privado y ensayar la restauración del par y de pendientes con datos ficticios, incluyendo el caso de una escritura interrumpida. Si se necesita volver a v1/v2, hacerlo solo tras un ensayo de proyección controlada de `setting/global` a su forma anterior, respaldo del par v3 y reconciliación de las bandejas, sin reescribir cotizaciones congeladas. La vuelta a v3 usa el respaldo de precios y reconcilia cambios posteriores. Si cambia la época, cada operación pendiente de precios se coteja con sus recibos del Worker restaurado antes de ofrecerla como propuesta. Los conflictos se revisan con el par restaurado. Un rechazo conserva el parche, su identificador y el motivo original. Revertir solo el binario con el JSON v3 aún escrito dejaría la configuración fuera del diccionario anterior.
+Ante una diferencia de cálculo, cotejar los factores propios y la versión de la app. Si la sincronización mutila datos, pausar escrituras de precios y usar un Worker de recuperación que mantenga el mínimo v3 y preserve el par y el outbox. Tomar un respaldo privado y ensayar la restauración del par y de pendientes con datos ficticios, incluyendo el caso de una escritura interrumpida. Si se necesita volver a v1/v2, hacerlo solo tras un ensayo de proyección controlada de `setting/global` a su forma anterior, respaldo del par v3 y reconciliación de las bandejas, sin reescribir cotizaciones congeladas. La vuelta a v3 usa el respaldo de precios y reconcilia cambios posteriores. Si cambia la época, cada operación pendiente de precios se coteja con sus recibos del Worker restaurado antes de ofrecerla como propuesta. Los conflictos se revisan con el par restaurado. Un rechazo conserva el parche, su identificador y el motivo original. Revertir solo el binario con el JSON v3 aún escrito dejaría la configuración fuera del diccionario anterior.
 
 La entrega usa el SDK, almacenamiento y Worker actuales. La carga de mantenimiento se concentra en el lector dual, las pruebas de protocolo y el procedimiento de recuperación. No hay nuevos proveedores, costos de servicio, licencias ni plataformas.
 
 ## Risks / Trade-offs
 
-- Aumento de 80/75 al elegir «Porcentajes corregidos». La nota de versión y la elección visible dan contexto y salida.
 - Conflicto entre teléfonos o entre una operación antigua y una nueva. Revisión protegida, rechazo explícito y recuperación sin sobreescritura silenciosa.
 - Deriva en los factores, o pérdida mostrada de un centavo por usar costos distintos. Aritmética racional, un factor efectivo común y ganancia calculada desde los centavos visibles.
 - Una discrepancia del Excel puede ser de entrada, fórmula o recálculo. Se conservan los insumos sintéticos y el diagnóstico para replicar el caso.
@@ -92,7 +94,7 @@ La entrega usa el SDK, almacenamiento y Worker actuales. La carga de mantenimien
 
 1. Documentar el diccionario y el contrato v3. Ensayar con formas antiguas en D1, SQLite e IndexedDB, con outbox vacío y pendiente.
 2. Coordinar el corte y activar el Worker v3 antes de distribuir la app. La app nueva acepta registros anteriores y materializa el modo y los datos nuevos al guardar. Verificar push/pull, pedidos y sincronización de dos teléfonos con la evidencia de D4.
-3. Ensayar tanto el retorno al modo de antes como la recuperación técnica de D8. Registrar en E-020 la confirmación del titular de los datos y los resultados del ensayo antes del cierre.
+3. Ensayar la reversión y la recuperación técnica de D8. Registrar en E-020 la confirmación del titular de los datos y los resultados del ensayo antes del cierre.
 
 ## Open Questions
 

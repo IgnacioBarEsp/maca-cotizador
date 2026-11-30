@@ -1,18 +1,13 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import type { Factor, Totals } from '../../../shared/src/domain/pricing';
-import { Rational } from '../../../shared/src/domain/rational';
+import type { Factor } from '../../../shared/src/domain/pricing';
+
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isMultiplier, isPricingMode, namedPricePercent, PERCENT_LABEL, percentOfFactor, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPricingMode, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
-import { formatMoney, parseMultiplier } from '../catalog/format';
+import { formatMoney } from '../catalog/format';
 import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
 import { referenceName } from './labels';
-
-export const PRICING_NAMES: Record<PricingMode, string> = {
-  percentage: 'Porcentajes corregidos',
-  independent: 'Como en tu Excel',
-};
 
 export const pricingMoney = (cents: number | bigint) => formatMoney(cents).replace(/\.00$/, '');
 
@@ -29,27 +24,7 @@ export function firstPricingExample(catalog: Catalog, factors: Factor[]) {
   return null;
 }
 
-export function priceFormula(totals: Totals, base: Factor) {
-  const price = totals.references.find((ref) => ref.factorId === base.id)?.priceCents;
-  if (price === undefined) return null;
-  const cost = totals.factorCost.roundHalfUp();
-  const extra = totals.plainCost.roundHalfUp();
-  const visiblePrice = Rational.of(cost).mul(Rational.fromDecimal(base.multiplier)).add(Rational.of(extra)).roundHalfUp();
-  return {
-    cost: pricingMoney(cost), extra: totals.plainCost.isZero() ? null : pricingMoney(extra),
-    symbol: visiblePrice === BigInt(price) ? '=' : '≈', price: pricingMoney(price),
-  };
-}
-
-export function pricingExampleInMode(catalog: Catalog, model: Catalog['models'][number], pricing: WorkshopPricing) {
-  const factors = resolveFactors(pricing);
-  if (!factors) return null;
-  const totals = modelCost(model, catalog.materials, factors);
-  return totals.ok ? totals.totals : null;
-}
-
 export function priceName(price: WorkshopPrice): string {
-  if (price.isBase && /^\s*(?:al\s+)?100\s*%\s*$/i.test(price.label)) return 'Precio completo';
   const label = referenceName(price);
   if (PERCENT_LABEL.test(price.label.trim())) return label[0]!.toUpperCase() + label.slice(1);
   return label;
@@ -57,57 +32,16 @@ export function priceName(price: WorkshopPrice): string {
 
 export interface PriceDraft {
   pricing: WorkshopPricing;
-  inputs: Record<string, string>;
   newIds: string[];
-  seen?: WorkshopPricing;
 }
 
-export function compilePriceDraft({ pricing, inputs, newIds, seen }: PriceDraft): WorkshopPricing {
+export function compilePriceDraft({ pricing, newIds }: PriceDraft): WorkshopPricing {
   const base = pricing.prices.find((price) => price.isBase);
-  const baseFactor = base && parseMultiplier(inputs[base.id] ?? base.multiplier);
-  return { ...pricing, prices: pricing.prices.map((price) => {
-    const label = price.label.trim();
-    const raw = inputs[price.id];
-    const isNew = newIds.includes(price.id);
-    const entered = raw === undefined ? null : parseMultiplier(raw);
-    if (price.isBase) return { ...price, label, multiplier: baseFactor ?? '' };
-
-    const previous = (seen ?? pricing).prices.find(({ id }) => id === price.id);
-    const fromName = isNew || previous?.label.trim() !== label ? namedPricePercent(label) : null;
-    const named = fromName && factorFromPercent(baseFactor ?? '', fromName) !== null ? fromName : null;
-    const corrected = pricing.mode === 'percentage';
-    const fromFactor = entered && baseFactor ? percentOfFactor(baseFactor, entered) : null;
-    const percent = named ?? (corrected && raw !== undefined
-      ? fromFactor ?? '' : isNew ? fromFactor ?? '' : price.percent);
-    const multiplier = corrected && named && isNew
-      ? factorFromPercent(baseFactor ?? '', named) ?? ''
-      : raw !== undefined && (!corrected || isNew) ? entered ?? '' : price.multiplier;
-    return { ...price, label, percent, multiplier };
-  }) };
-}
-
-export function historicalPricingExplanation(pricing: WorkshopPricing, totals: Totals | null): string | null {
-  const base = pricing.prices.find((price) => price.isBase);
-  if (!base) return null;
-  const full = totals?.references.find(({ factorId }) => factorId === base.id);
-  const sentences = ['80', '75'].flatMap((percent) => {
-    const price = pricing.prices.find((row) => !row.isBase && namedPricePercent(row.label) === percent);
-    if (!price || !isMultiplier(price.multiplier) || !isMultiplier(base.multiplier)) return [];
-    const ref = totals?.references.find(({ factorId }) => factorId === price.id);
-    const ratio = (ref && full && full.priceCents > 0
-      ? Rational.of(ref.priceCents).div(Rational.of(full.priceCents))
-      : Rational.fromDecimal(price.multiplier).div(Rational.fromDecimal(base.multiplier))).mul(Rational.of(100));
-    if (ratio.toFixed(0) === percent) return [];
-    return [ref && full
-      ? '«' + priceName(price) + '» daba ' + pricingMoney(ref.priceCents) + ', que es el ' + ratio.toFixed(0) + ' % del precio completo y no el ' + percent + ' %.'
-      : '«' + priceName(price) + '» usaba × ' + price.multiplier + ', el ' + ratio.toFixed(0) + ' % de × ' + base.multiplier + '.'];
-  });
-  return sentences.length ? 'En tu Excel, ' + sentences.join(' ') + ' Puedes seguir usando esos precios si los prefieres.' : null;
-}
-
-export function moveRadioIndex(current: number, delta: 1 | -1, length: number): number | null {
-  const next = current + delta;
-  return next >= 0 && next < length ? next : null;
+  return { mode: 'independent', prices: pricing.prices.map((price) => ({
+    ...price,
+    label: price.label.trim(),
+    percent: base && isMultiplier(base.multiplier) && isMultiplier(price.multiplier) && newIds.includes(price.id) ? percentOfFactor(base.multiplier, price.multiplier) : price.percent,
+  })) };
 }
 
 export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): string | null {
@@ -125,10 +59,10 @@ export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {
   if (!base) return [];
   if (!isMultiplier(base.multiplier)) return [priceName(base)];
   return pricing.prices.flatMap((price) => {
-    const multiplier = pricing.mode === 'percentage' && !price.isBase
+    const multiplier = !price.isBase
       ? factorFromPercent(base.multiplier, price.percent)
       : price.multiplier;
-    return typeof multiplier === 'string' && isMultiplier(multiplier) ? [] : [priceName(price)];
+    return isMultiplier(price.multiplier) && isMultiplier(multiplier) ? [] : [priceName(price)];
   });
 }
 

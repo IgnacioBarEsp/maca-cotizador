@@ -260,7 +260,11 @@ describe('catálogo de la app', () => {
     await expect(saveFactors(d, { ...pricing, prices: pricing.prices.map((price) => ({ ...price, isBase: true })) })).rejects.toThrow('uno de ellos el principal');
     const prices = pricing.prices.map((price) => price.isBase ? { ...price, multiplier: '2.7' } : price);
     await saveFactors(d, { mode: 'percentage', prices });
-    expect((await loadCatalog(d.store)).factors.map((factor) => factor.multiplier)).toEqual(['2.7', '2.16', '2.025']);
+    const legacyMode = await loadCatalog(d.store);
+    expect(legacyMode.storedPricing?.mode).toBe('percentage');
+    expect(legacyMode.pricing.mode).toBe('independent');
+    expect(legacyMode.factors.map((factor) => factor.multiplier)).toEqual(['2.7', '1.8', '1.75']);
+    expect(await d.store.listPending()).toHaveLength(1);
     expect((await d.store.listPending())[0]?.op.fields).toEqual({ factors: JSON.stringify(prices), pricingMode: 'percentage' });
     await saveFactors(d, { mode: 'independent', prices });
     const switched = readCatalog(await d.store.listRecords());

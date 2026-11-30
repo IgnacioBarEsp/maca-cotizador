@@ -76,7 +76,7 @@ Ignacio lo pidió el 29 de noviembre de 2026 para toda la app, no solo para Ajus
 
 Estas reglas se aplican a Ajustes, Precios y descuentos, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
 
-En v3.1, la foto y la cuenta del ramo muestran el precio completo. Las filas se editan en línea y muestran importe, ganancia o pérdida en vivo. La fila «Forma de calcular» va al pie y abre la comparación de modos. Para un costo de $200 y base ×2.6, «Al 80 %» muestra $360 en «Como en tu Excel» y $416 en «Porcentajes corregidos». [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121) · [E-020](../evidence/E-020-prices-and-discounts.md).
+En E1, la foto del ramo acompaña el costo. Cada fila muestra nombre, venta, ganancia o pérdida y «costo ×» con dos decimales. Solo la selección tiene fondo dorado. La regla aparece debajo de la lista al seleccionar. Para un costo de $200, «Al 80 %» muestra × 1.80 y $360. [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121) · [E-020](../evidence/E-020-prices-and-discounts.md).
 
 | # | Indicador | Regla en MACA |
 |---|---|---|

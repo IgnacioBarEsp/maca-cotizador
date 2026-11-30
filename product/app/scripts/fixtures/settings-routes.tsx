@@ -34,8 +34,9 @@ BackHandler.addEventListener = (_event, listener) => {
 browser.backFixture = () => [...backListeners].reverse().some((listener) => listener({ type: 'hardwareBackPress', timeStamp: performance.now() }));
 
 async function seed() {
+  const flags = new URL(location.href).searchParams;
   const fields = { ...SEED_SETTINGS };
-  if (new URL(location.href).searchParams.has('full')) {
+  if (flags.has('full')) {
     const starter = JSON.parse(String(fields.factors));
     fields.factors = JSON.stringify([...starter, ...Array.from({ length: 7 }, (_, index) => ({
       ...starter[2], id: 'f-extra-' + index, label: 'Precio ' + (index + 4),
@@ -48,8 +49,16 @@ async function seed() {
     name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 3,
     seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
   });
+  const photoKey = flags.has('photo') ? '0123456789abcdef0123456789abcdef' : undefined;
+  if (photoKey) {
+    const response = await fetch('/fixture-bouquet.webp');
+    if (!response.ok) throw new Error('Falta la foto ficticia.');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const base64 = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+    await store.setMeta({ ['img:' + photoKey]: 'image/webp;' + base64 });
+  }
   await saveModel(deps, null, {
-    name: 'Ramo ficticio', description: '', variants: [], active: true,
+    name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey,
     recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
   });
   const catalog = await loadCatalog(store);

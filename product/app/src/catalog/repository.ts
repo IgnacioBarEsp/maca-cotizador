@@ -31,6 +31,8 @@ export interface Catalog {
   models: ModelRecord[];
   factors: Factor[];
   pricing: WorkshopPricing;
+  /** The stored pair can differ from the independent calculation used by the app. */
+  storedPricing?: WorkshopPricing;
   /** False while the device has no `setting/global` (unlinked local mode): the seed factors are shown read-only. */
   settingsEditable: boolean;
 }
@@ -139,12 +141,14 @@ export function readWorkshopPricing(fields: Fields): WorkshopPricing {
 export function readCatalog(records: LocalRecord[]): Catalog {
   const live = records.filter((record) => !record.deleted);
   const setting = live.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
-  const pricing = readWorkshopPricing(setting?.fields ?? SEED_SETTINGS);
+  const storedPricing = readWorkshopPricing(setting?.fields ?? SEED_SETTINGS);
+  const pricing = { ...storedPricing, mode: DEFAULT_PRICING_MODE };
   return {
     materials: live.filter((record) => record.entity === 'material').map(toMaterial).sort(byName),
     models: live.filter((record) => record.entity === 'model').map(toModel).sort(byName),
     factors: resolveFactors(pricing) ?? [],
     pricing,
+    storedPricing,
     settingsEditable: setting !== undefined,
   };
 }

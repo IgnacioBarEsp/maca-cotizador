@@ -2,7 +2,7 @@
 
 ### Requirement: Reference prices and the final price
 
-The quote SHALL show the cost and one reference price for each configured price, using the effective multipliers in the active workshop mode when the quote takes its price snapshot. The final price SHALL be prefilled with the complete price at 100 %, and the florist SHALL be able to edit it. The product SHALL show the effective factor in the florist's words, as «tu costo ×» with two decimals, with its position between the reference prices, and SHALL store it with four decimals. A reason SHALL be optional, chosen from «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» or «Otro» with text. The reason SHALL be required when the final price is below the lowest reference price, or below the cost of the lines charged at their own price. When no line carries the factor, the effective factor SHALL be neither shown nor stored.
+The quote SHALL show the cost and one reference price for each configured price, using the workshop's independent multipliers when the quote takes its price snapshot. The final price SHALL be prefilled with the complete price at 100 %, and the florist SHALL be able to edit it. The product SHALL show the effective factor in the florist's words, as «tu costo ×» with two decimals, with its position between the reference prices, and SHALL store it with four decimals. A reason SHALL be optional, chosen from «Cliente recurrente», «Ramo sencillo», «Flor de temporada barata» or «Otro» with text. The reason SHALL be required when the final price is below the lowest reference price, or below the cost of the lines charged at their own price. When no line carries the factor, the effective factor SHALL be neither shown nor stored.
 
 #### Scenario: References and the effective factor
 - **WHEN** a quote costs 100.00, every line carries the factor, and the prices in «Como en tu Excel» are ×2.6, ×1.8 and ×1.75
@@ -22,9 +22,9 @@ The quote SHALL show the cost and one reference price for each configured price,
 - **WHEN** the final price is below the cost of the lines charged at their own price
 - **THEN** the product warns the florist and requires a reason.
 
-#### Scenario: The configured mode determines the new quote
+#### Scenario: Independent references in a new quote
 - **WHEN** a florist starts a quote for a bouquet costing $200 entirely subject to the factor, with base × 2.6 and «Al 80 %» stored as 80 % and × 1.8
-- **THEN** its 80 % reference is $416 in «Porcentajes corregidos» or $360 in «Como en tu Excel», and its initial final price is $520 in either mode.
+- **THEN** its 80 % reference is $360 and its initial final price is $520.
 
 ### Requirement: Draft snapshot, price notice and freeze
 
@@ -45,11 +45,11 @@ A draft SHALL keep the prices and calculation mode it was built with. When the p
 - **WHEN** an operation changes the lines, the prices or the snapshotted mode of a sent quote
 - **THEN** the server rejects it as invalid and keeps the record unchanged.
 
-#### Scenario: The mode changes while a quote is a draft
-- **WHEN** the workshop changes mode after creating a draft, even if the resulting reference amounts agree
+#### Scenario: A draft has an earlier calculation snapshot
+- **WHEN** a draft was saved with a historical percentage snapshot, even if the resulting reference amounts agree
 - **THEN** the draft shows the price notice and keeps its snapshot across reopening and ordinary edits
 - **AND WHEN** the florist taps «Usar los precios de hoy»
-- **THEN** the draft records the active mode, captures its references and clears the price notice for that change
+- **THEN** the draft records independent, captures its references and clears the price notice for that change
 - **AND** an automatic final price follows the updated suggestion while a manual final price and its reason are preserved.
 
 ## ADDED Requirements

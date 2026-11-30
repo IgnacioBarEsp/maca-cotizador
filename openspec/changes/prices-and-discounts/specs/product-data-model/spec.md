@@ -25,22 +25,22 @@ A quote SHALL keep the prices of its lines at the moment they were added, includ
 
 ### Requirement: Workshop pricing stores both calculation inputs
 
-`setting/global` SHALL own the workshop mode and store every price's percentage, independent multiplier, principal flag, identifier, name and promotion flag after the first pricing write. The list SHALL contain one to ten unique prices and exactly one principal price. In the updated mode the factor for each other price SHALL be derived from the stored percentage and the principal multiplier and rounded half up to four decimal places once. The earlier mode SHALL use the stored independent multiplier of each price. Changing mode SHALL retain both values, and editing a non-principal price SHALL preserve its inactive value. A pricing save SHALL be rejected if either mode would have an out-of-range or zero effective multiplier.
+`setting/global` SHALL own the workshop mode and store every price's percentage, independent multiplier, principal flag, identifier, name and promotion flag after the first pricing write. The list SHALL contain one to ten unique prices and exactly one principal price. The app SHALL use the independent multiplier of each price and write independent on an explicit pricing save. Existing percentages SHALL remain unchanged on edits. The v3 dictionary SHALL continue to accept and validate both representations. A pricing save SHALL be rejected if either mode would have an out-of-range or zero effective multiplier.
 
 Legacy settings SHALL load in independent mode («Como en tu Excel»). Initialization SHALL use 100 for the base, a recognized valid percentage label for another price, or its independent multiplier divided by the base and expressed as a percentage, rounded half up to 16 decimal places. The promotion flag SHALL default to false. Loading a legacy record SHALL be idempotent, with no write on read.
 
 #### Scenario: Starting from the historical seed
 - **WHEN** the legacy configuration has the labels «100 %», «80 %», «75 %» and the factors × 2.6, × 1.8, × 1.75
-- **THEN** it initializes to 100, 80 and 75 and uses the original factors in the default mode. Selecting «Porcentajes corregidos» yields × 2.6, × 2.08 and × 1.95.
+- **THEN** it initializes the compatibility values to 100, 80 and 75 and uses the original independent multipliers.
 
 #### Scenario: Starting from a named reference
 - **WHEN** a legacy price named «Clienta frecuente» has factor 1.8 and base 2.6
 - **THEN** the initial percentage is 69.2307692307692308 and the independent factor stays 1.8.
 
-#### Scenario: Quantizing a derived factor
-- **WHEN** the florist uses 90 % with a base of × 1.2345
-- **THEN** the resolved factor is × 1.1111 in both preview and quote
-- **AND** changing the base repeatedly and returning to × 1.2345 still resolves to × 1.1111 with the saved 90 %.
+#### Scenario: Reading an existing v3 price pair
+- **WHEN** a valid record stores percentage as its mode
+- **THEN** the app uses independent factors and reading the record leaves storage untouched
+- **AND** an explicit price edit retains the existing percentages and stores independent.
 
 #### Scenario: A derived value cannot be stored
 - **WHEN** a proposed save would cause a derived factor to round to zero or overflow the multiplier range
@@ -49,7 +49,7 @@ Legacy settings SHALL load in independent mode («Como en tu Excel»). Initializ
 
 ### Requirement: Versioned and atomic pricing synchronization
 
-The Worker SHALL require sync protocol v3 for push and pull at pricing cutover and SHALL return `protocol_unsupported` with HTTP 426 and minimum version 3 to older clients before a sync write or record response. The older app SHALL reach `update_required` and retain pending work. The new app SHALL accept legacy records and keep pending work if its Worker rejects v3. Pricing writes SHALL atomically update the two pricing fields under the accepted revision or same-device operation chain. Retries SHALL be idempotent and conflicts SHALL retain a recoverable proposed edit. Rule-only writes SHALL preserve the mode and list. The dictionary, protocol contract and convergence simulator SHALL cover the forward transition and a data-preserving recovery.
+The Worker SHALL require sync protocol v3 for push and pull at pricing cutover and SHALL return `protocol_unsupported` with HTTP 426 and minimum version 3 to older clients before a sync write or record response. The older app SHALL reach `update_required` and retain pending work. The new app SHALL accept legacy records and keep pending work if its Worker rejects v3. Pricing writes SHALL atomically update the two pricing fields under the accepted revision or same-device operation chain. Retries SHALL be idempotent and conflicts SHALL retain a recoverable proposed edit. After a restore, the device SHALL compare pending pricing operation IDs with its receipts in the restored epoch. A failed operation SHALL retain its original reason, identifier and patch. Rule-only writes SHALL preserve the mode and list. The dictionary, protocol contract and convergence simulator SHALL cover the forward transition and a data-preserving recovery.
 
 #### Scenario: An old app has a saved price edit
 - **WHEN** an old app pushes a four-field factor list at the cutover

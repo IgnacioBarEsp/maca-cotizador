@@ -1,9 +1,9 @@
 # Precios y descuentos
 
-En Ajustes → Precios y descuentos verás cuánto te cuesta un ramo, en cuánto lo vendes y cuánto ganas. Puedes cambiar el número junto a «×» o agregar un precio con «+». El importe y la ganancia se actualizan al escribir.
+En Ajustes → Precios y descuentos verás cuánto cuesta un ramo y, para cada precio, en cuánto lo vendes y cuánto ganas. «Al 100 %» es el precio completo.
 
-**Como en tu Excel** conserva tus precios al actualizar. En «Forma de calcular» puedes elegir **Porcentajes corregidos**. Si el ramo cuesta $200 y el precio completo usa × 2.6, «Al 80 %» pasa de $360 a $416 y «Al 75 %» pasa de $350 a $390. La pantalla muestra el ejemplo de tu catálogo.
+Elige una fila para ajustar su precio con la regla. El importe y la ganancia se actualizan al moverla. Para un ramo de $200, «costo × 1.80» da $360. Usa «+» para agregar un precio con el factor del renglón anterior.
 
-Para volver a tus factores propios, elige **Como en tu Excel** y guarda. La elección se comparte con el otro teléfono del taller. Los borradores avisan si hay precios nuevos y puedes elegir actualizarlos. Una cotización enviada conserva su precio.
+Los precios se calculan como en tu Excel. Al guardar, el cambio se comparte con el otro teléfono del taller. Los borradores avisan si hay precios para actualizar y las cotizaciones enviadas conservan sus importes.
 
 Si la app te pide actualizar, instala la versión nueva para seguir guardando en tu cuenta. Tus cambios pendientes se conservan.

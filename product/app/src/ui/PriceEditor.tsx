@@ -1,118 +1,80 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
+import { Rational } from '../../../shared/src/domain/rational';
 import { Icon } from './art';
-import { Tap } from './kit';
 import { priceGainLabel, pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';
 
-export function PriceFactor({ label, value, activeLabel, base, editable, onFocus, onChange, onBlur }: {
-  label: string;
-  value: string;
-  activeLabel?: string;
-  base?: boolean;
-  editable: boolean;
-  onFocus?: () => void;
-  onChange?: (value: string) => void;
-  onBlur?: () => void;
-}) {
-  return editable ? (
-    <TextInput accessibilityLabel={activeLabel ?? label} value={value} placeholder="0" placeholderTextColor={color.pricePlaceholder}
-      inputMode="decimal" keyboardType="decimal-pad" selectTextOnFocus onFocus={onFocus} onChangeText={onChange} onBlur={onBlur}
-      style={[base ? styles.baseNumber : styles.factor, styles.editable, styles.factorTarget, base ? styles.baseUnderline : styles.rowUnderline]} />
-  ) : <Text style={base ? styles.baseNumber : styles.factor}>{value || '0'}</Text>;
-}
-
-export function PriceEditor({ name, factor, nameLabel, factorLabel, price, cost, previousPrice, promo, editable,
-  factorEditable, removing, onFocus, onName, onFactor, onBlur, onRevealRemove, onRemove }: {
+export function PriceEditor({ name, multiplier, price, cost, promo, editable, selected, focusRequest, faint,
+  onSelect, onEditName, onName, onRemove }: {
   name: string;
-  factor: string;
-  nameLabel: string;
-  factorLabel: string;
+  multiplier: string;
   price?: number;
-  cost: number | undefined;
-  previousPrice?: number;
+  cost?: number;
   promo: boolean;
   editable: boolean;
-  factorEditable: boolean;
-  removing: boolean;
-  onFocus: () => void;
+  selected: boolean;
+  focusRequest: number;
+  faint: boolean;
+  onSelect: () => void;
+  onEditName: () => void;
   onName: (name: string) => void;
-  onFactor: (factor: string) => void;
-  onBlur: () => void;
-  onRevealRemove: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }) {
-  const removeButton = useRef<View>(null);
+  const nameInput = useRef<TextInput>(null);
+  useEffect(() => {
+    if (selected && focusRequest > 0) nameInput.current?.focus();
+  }, [selected, focusRequest]);
+  const remove = useRef(onRemove);
+  remove.current = onRemove;
   const swipe = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => editable && dx < -24 && Math.abs(dx) > Math.abs(dy) * 1.5,
-    onPanResponderRelease: (_, { dx }) => { if (dx < -42) onRevealRemove(); },
+    onMoveShouldSetPanResponderCapture: (_, { dx, dy }) => !!remove.current && dx < -24 && Math.abs(dx) > Math.abs(dy) * 1.5,
+    onPanResponderRelease: (_, { dx }) => { if (dx < -55) remove.current?.(); },
     onPanResponderTerminationRequest: () => true,
-  }), [editable, onRevealRemove]);
+  }), []);
   const gain = price === undefined || cost === undefined ? undefined : price - cost;
   return (
-    <View style={styles.row} {...swipe.panHandlers}>
-      <Pressable accessible={false} focusable={false}
-        onLongPress={editable ? onRevealRemove : undefined}
-        {...(Platform.OS === 'web' && editable ? { tabIndex: -1 as const, onKeyDownCapture: (event: KeyboardEvent) => {
-          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-            event.preventDefault();
-            onRevealRemove();
-            requestAnimationFrame(() => removeButton.current?.focus());
-          }
-        } } : {})}>
-        <View style={styles.columns}>
-          <View style={styles.nameColumn}>
-            {editable ? (
-              <TextInput accessibilityLabel={nameLabel} placeholder="Nombre del precio" placeholderTextColor={color.pricePlaceholder}
-                value={name} maxLength={SHORT_TEXT_MAX} onChangeText={onName} onFocus={onFocus} onBlur={onBlur}
-                style={[type.heading, styles.editable, styles.rowUnderline, styles.name, !name && styles.emptyName]} />
-            ) : <Text style={type.heading}>{name}</Text>}
-            {promo && <View accessible accessibilityLabel="Promoción de fecha especial"><Icon name="bow" size={16} /></View>}
-          </View>
-          <View style={styles.factorColumn}>
-            <Text style={styles.factor} accessibilityElementsHidden importantForAccessibility="no">×</Text>
-            <PriceFactor label={factorLabel} value={factor} editable={factorEditable}
-              onFocus={onFocus} onChange={onFactor} onBlur={onBlur} />
-          </View>
-          <View style={styles.amountColumn}>
-            {price !== undefined && <Text style={type.heading}>{pricingMoney(price)}</Text>}
-            {previousPrice !== undefined && previousPrice !== price &&
-              <Text style={styles.before}>antes {pricingMoney(previousPrice)}</Text>}
-          </View>
+    <View style={[styles.row, selected && styles.selected]} {...swipe.panHandlers}>
+      <View style={styles.copy}>
+        <View style={styles.nameLine}>
+          {selected && editable ? (
+            <TextInput ref={nameInput} value={name} placeholder="Nombre" placeholderTextColor={color.pricePlaceholder}
+              accessibilityLabel={name ? 'Nombre de ' + name : 'Nombre del precio'} maxLength={SHORT_TEXT_MAX}
+              onChangeText={onName} style={styles.nameInput}
+              {...(Platform.OS === 'android' ? { underlineColorAndroid: 'transparent' } : {})} />
+          ) : <Text style={[type.heading, !name && styles.faint]}>{name || 'Nombre'}</Text>}
+          {promo && <View accessible accessibilityLabel="Promoción de fecha especial"><Icon name="bow" size={16} /></View>}
         </View>
-        <View style={styles.gainLine}>
-          {gain !== undefined && <Text style={[type.small, gain < 0 && styles.loss]}
-            accessibilityLabel={priceGainLabel(price!, cost!)} accessibilityLiveRegion="polite"
-            accessibilityActions={editable ? [{ name: 'showRemove', label: 'Mostrar Quitar' }] : undefined}
-            onAccessibilityAction={editable ? (event) => { if (event.nativeEvent.actionName === 'showRemove') onRevealRemove(); } : undefined}>
-            {gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain)}
-          </Text>}
-          {removing && <Tap ref={removeButton} instant accessibilityLabel={'Quitar ' + (name || 'precio nuevo')} style={styles.remove} onPress={onRemove}>
-            <Text style={type.strong}>Quitar</Text>
-          </Tap>}
-        </View>
-      </Pressable>
+        {gain !== undefined && price !== undefined && cost !== undefined && (
+          <Text style={type.small} accessibilityLiveRegion="polite">
+            Lo vendes en {pricingMoney(price)} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(price, cost)}>
+              {gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain)}
+            </Text>
+          </Text>
+        )}
+      </View>
+      <View style={styles.cost}>
+        <Text style={type.small}>costo ×</Text>
+        <Text style={[type.heading, faint && styles.faint]}>{Rational.fromDecimal(multiplier).toFixed(2)}</Text>
+      </View>
+      {editable && (
+        <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={'Seleccionar ' + (name || 'precio nuevo')}
+          accessibilityState={{ selected }} onPress={onSelect} onLongPress={onEditName} />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { paddingVertical: 1 },
-  columns: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  nameColumn: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, gap: space.xs },
-  name: { flex: 1, minWidth: TARGET },
-  emptyName: { fontSize: 16 },
-  factorColumn: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flex: 0.46, minWidth: 0 },
-  factor: { ...type.heading, fontSize: 16 },
-  amountColumn: { alignItems: 'flex-end', flex: 0.49, minWidth: 0 },
-  before: { ...type.small, textDecorationLine: 'line-through', textAlign: 'right' },
-  editable: { padding: 0, minHeight: TARGET, maxWidth: '100%', alignSelf: 'center' },
-  factorTarget: { minWidth: TARGET },
-  rowUnderline: { textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
-  baseUnderline: { textDecorationLine: 'underline', textDecorationColor: color.goldText },
-  baseNumber: { ...type.display, textAlign: 'center' },
-  gainLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  row: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.xl,
+    paddingVertical: space.sm, borderBottomColor: color.line, borderBottomWidth: StyleSheet.hairlineWidth },
+  selected: { backgroundColor: color.priceSelected },
+  copy: { flex: 1, minWidth: 0 },
+  nameLine: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
+  nameInput: { ...type.heading, minHeight: TARGET, minWidth: TARGET, flex: 1, zIndex: 1, padding: 0,
+    textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
+  cost: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, flexShrink: 0 },
+  faint: { color: color.pricePlaceholder },
   loss: { color: color.danger },
-  remove: { minHeight: 48, justifyContent: 'center', paddingHorizontal: space.sm },
 });
