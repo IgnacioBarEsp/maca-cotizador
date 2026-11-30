@@ -42,13 +42,15 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote, on
         <View>
           {rows.map(({ page, title, detail, value }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
-              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value].filter(Boolean).join('. ')}
+              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'tu ganancia'].filter(Boolean).join('. ')}
                 onPress={() => { api.setMessage(''); selectPage(page); }}>
                 <View style={styles.copy}>
                   <Text style={type.heading}>{title}</Text>
                   {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
                 </View>
-                {value ? <Text style={page === 'precios' ? styles.pricingValue : type.heading}>{value}</Text> : <Icon name="chevron" size={14} tint={color.muted} />}
+                {value && page === 'precios' ? <View style={styles.pricingValue}>
+                  <Text style={type.heading}>{value}</Text><Text style={type.small}>tu ganancia</Text>
+                </View> : <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
             </View>
           ))}
@@ -63,7 +65,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
-  pricingValue: { ...type.small, maxWidth: '36%', textAlign: 'right' },
+  pricingValue: { alignItems: 'flex-end', maxWidth: '36%' },
   preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

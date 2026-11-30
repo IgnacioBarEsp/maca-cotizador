@@ -3,7 +3,7 @@ import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { firstPricingExample, invalidPricingPriceNames, priceFormula, priceGainLabel, priceName, pricingExampleInMode, pricingStep, proposedPricing, quoteStaleNotice } from './pricingPreview';
+import { compilePriceDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, priceFormula, priceGainLabel, priceName, pricingExampleInMode, proposedPricing, quoteStaleNotice } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -56,9 +56,32 @@ describe('vista previa de precios', () => {
     expect(priceFormula(fraction!.totals, catalog.factors[0]!)?.symbol).toBe('≈');
   });
 
-  it.each([100, 90, 80, 75, 50])('vibra cuando cruza %d con permiso y conserva los decimales', (mark) => {
-    expect(pricingStep(String(mark - 2.5), 5, true)).toEqual({ value: String(mark + 2.5), tick: true });
-    expect(pricingStep(String(mark + 5), -5, false)).toEqual({ value: String(mark), tick: false });
+  it('recibe factores decimales y conserva la entrada del otro modo', () => {
+    const independent = { ...pricing, mode: 'independent' as const };
+    const compiled = compilePriceDraft({ pricing: independent, inputs: { f80: '1,85' }, newIds: [] });
+    expect(compiled.prices[1]).toMatchObject({ multiplier: '1.85', percent: '80' });
+    const renamed = { ...pricing, prices: pricing.prices.map((row) => row.id === 'f80' ? { ...row, label: 'Al 90 %' } : row) };
+    const derived = compilePriceDraft({ pricing: renamed, inputs: { f80: '1.65' }, newIds: [] });
+    expect(derived.prices[1]).toMatchObject({ multiplier: '1.8', percent: '90' });
+    expect(resolveFactors(derived)?.[1]?.multiplier).toBe('2.34');
+  });
+
+  it('una fila nueva con factor cero no puede convertirse en precio válido', () => {
+    const independent = { ...pricing, mode: 'independent' as const, prices: [...pricing.prices, {
+      id: 'new', label: '', multiplier: '', percent: '100', isPromo: false, isBase: false,
+    }] };
+    expect(resolveFactors(compilePriceDraft({ pricing: independent, inputs: { new: '0' }, newIds: ['new'] }))).toBeNull();
+    independent.prices[3] = { ...independent.prices[3]!, label: 'Fiesta' };
+    expect(compilePriceDraft({ pricing: independent, inputs: { new: '1.5' }, newIds: ['new'] }).prices[3])
+      .toMatchObject({ label: 'Fiesta', multiplier: '1.5', percent: '57.6923076923076923' });
+  });
+
+  it('explica la diferencia histórica con importes reales o con los factores', () => {
+    const historical = pricingExampleInMode(catalog, catalog.models[0]!, { ...pricing, mode: 'independent' });
+    const withAmounts = historicalPricingExplanation(pricing, historical);
+    expect(withAmounts).toContain('«Al 80 %» daba $360, el 69 % del precio completo.');
+    expect(withAmounts).toContain('«Al 75 %» daba $350, el 67 % del precio completo.');
+    expect(historicalPricingExplanation(pricing, null)).toContain('× 1.8, el 69 % de × 2.6');
   });
 
   it('ofrece revisar una lista anterior conservando las entradas nuevas asociadas a los mismos IDs', () => {

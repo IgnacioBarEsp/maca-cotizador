@@ -27,11 +27,11 @@ A quote SHALL keep the prices of its lines at the moment they were added, includ
 
 `setting/global` SHALL own the workshop mode and store every price's percentage, independent multiplier, principal flag, identifier, name and promotion flag after the first pricing write. The list SHALL contain one to ten unique prices and exactly one principal price. In the updated mode the factor for each other price SHALL be derived from the stored percentage and the principal multiplier and rounded half up to four decimal places once. The earlier mode SHALL use the stored independent multiplier of each price. Changing mode SHALL retain both values, and editing a non-principal price SHALL preserve its inactive value. A pricing save SHALL be rejected if either mode would have an out-of-range or zero effective multiplier.
 
-Legacy settings SHALL load in updated mode. Initialization SHALL use 100 for the base, a recognized valid percentage label for another price, or its independent multiplier divided by the base and expressed as a percentage, rounded half up to 16 decimal places. The promotion flag SHALL default to false. Loading a legacy record SHALL be idempotent, with no write on read.
+Legacy settings SHALL load in independent mode («Como en tu Excel»). Initialization SHALL use 100 for the base, a recognized valid percentage label for another price, or its independent multiplier divided by the base and expressed as a percentage, rounded half up to 16 decimal places. The promotion flag SHALL default to false. Loading a legacy record SHALL be idempotent, with no write on read.
 
 #### Scenario: Starting from the historical seed
 - **WHEN** the legacy configuration has the labels «100 %», «80 %», «75 %» and the factors × 2.6, × 1.8, × 1.75
-- **THEN** it initializes to 100, 80 and 75, uses × 2.6, × 2.08 and × 1.95 in updated mode and preserves the original factors in the earlier mode.
+- **THEN** it initializes to 100, 80 and 75 and uses the original factors in the default mode. Selecting «Porcentajes corregidos» yields × 2.6, × 2.08 and × 1.95.
 
 #### Scenario: Starting from a named reference
 - **WHEN** a legacy price named «Clienta frecuente» has factor 1.8 and base 2.6

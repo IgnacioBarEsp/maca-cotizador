@@ -1,9 +1,9 @@
 import type { Factor } from './pricing';
 import { Rational } from './rational';
 
-export const PRICING_MODES = ['percentage', 'independent'] as const;
+export const PRICING_MODES = ['independent', 'percentage'] as const;
 export type PricingMode = typeof PRICING_MODES[number];
-export const DEFAULT_PRICING_MODE: PricingMode = 'percentage';
+export const DEFAULT_PRICING_MODE: PricingMode = 'independent';
 export const MAX_PRICES = 10;
 
 export interface WorkshopPrice extends Factor {
@@ -19,7 +19,7 @@ export interface WorkshopPricing {
 const HUNDRED = Rational.of(100);
 const MULTIPLIER = /^\d{1,9}(?:\.\d{1,4})?$/;
 const PERCENT = /^\d{1,15}(?:\.\d{1,16})?$/;
-const PERCENT_LABEL = /^(?:al\s+)?(\d+(?:[.,]\d+)?)\s*%$/i;
+export const PERCENT_LABEL = /^(?:al\s+)?(\d+(?:[.,]\d+)?)\s*%$/i;
 
 export const isPricingMode = (value: unknown): value is PricingMode =>
   value === 'percentage' || value === 'independent';
@@ -44,11 +44,16 @@ export function percentOfFactor(base: string, multiplier: string): string {
   return trimFraction(Rational.fromDecimal(multiplier).mul(HUNDRED).div(Rational.fromDecimal(base)).toFixed(16));
 }
 
+export function namedPricePercent(label: string): string | null {
+  const named = PERCENT_LABEL.exec(label.trim())?.[1]?.replace(',', '.');
+  return isPercent(named) ? named : null;
+}
+
 export function initializePrices(prices: Factor[]): WorkshopPrice[] {
   const base = prices.find((price) => price.isBase);
   if (!base) return [];
   return prices.map((price) => {
-    const named = PERCENT_LABEL.exec(price.label.trim())?.[1]?.replace(',', '.');
+    const named = namedPricePercent(price.label);
     const percent = price.isBase ? '100'
       : named && factorFromPercent(base.multiplier, named) !== null ? named
       : percentOfFactor(base.multiplier, price.multiplier);

@@ -1,208 +1,273 @@
 import { randomUUID } from 'expo-crypto';
-import { useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import { MAX_PRICES, PRICING_MODES, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
-import type { SessionApi } from '../shell/useSession';
+import { useEffect, useRef, useState } from 'react';
+import { Image, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { MAX_PRICES, PRICING_MODES, factorFromPercent, namedPricePercent, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
+import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
-import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
-import { BowRule } from './OrderKit';
-import { PriceEditor, PriceGain } from './PriceEditor';
-import { PRICING_NAMES, firstPricingExample, moveRadioIndex, priceFormula, priceGainLabel, priceName, priceValue, pricingExampleInMode, pricingMoney, proposedPricing } from './pricingPreview';
+import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack } from './kit';
+import { PriceEditor, PriceFactor } from './PriceEditor';
+import { PRICING_NAMES, compilePriceDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, moveRadioIndex, priceFormula, priceName, pricingExampleInMode, pricingMoney, proposedPricing, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 
-type Edit = { pricing: WorkshopPricing; seen: WorkshopPricing; conflictId?: string };
-type Editor = { initial: WorkshopPrice; pricing: WorkshopPricing; seen: WorkshopPricing };
+type Edit = PriceDraft & { seen: WorkshopPricing; conflictId?: string };
+type Removed = { price: WorkshopPrice; index: number; factor: string | undefined; isNew: boolean };
+
+const makeEdit = (pricing: WorkshopPricing, seen = pricing, conflictId?: string): Edit => ({
+  pricing, seen, conflictId, inputs: {}, newIds: [],
+});
 
 export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
   const { catalog } = api;
   const [edit, setEdit] = useState<Edit | null>(null);
-  const [editor, setEditor] = useState<Editor | null>(null);
+  const [modeOpen, setModeOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<Removed | null>(null);
   const radioRefs = useRef<Array<View | null>>([]);
-  const reduced = useReducedMotion();
-  useBack(onDone, api.phase === 'lista' && !editor);
+  const sessionVisible = active && api.phase === 'lista';
+  const back = () => modeOpen ? setModeOpen(false) : onDone();
+  useBack(back, sessionVisible);
+  useEffect(() => { if (!sessionVisible) Keyboard.dismiss(); }, [sessionVisible]);
 
   const saved = catalog?.pricing;
   const pricing = edit?.pricing ?? saved;
-  const editable = !!catalog?.settingsEditable && !saving;
-  const base = pricing?.prices.find((price) => price.isBase);
-  const nextPrice = pricing?.prices.find((price) => !price.isBase);
-  const factors = pricing && resolveFactors(pricing);
-  const example = catalog && base ? firstPricingExample(catalog, factors ?? [base]) : null;
+  const compiled = edit ? compilePriceDraft(edit) : pricing;
+  const base = compiled?.prices.find((price) => price.isBase);
+  const focus = () => { if (saved) setEdit((current) => current ?? makeEdit(saved)); };
+  const editable = !!catalog?.settingsEditable && !saving && sessionVisible;
+  const factors = compiled ? compiled.prices.flatMap((price) => {
+    const multiplier = compiled.mode === 'percentage' && !price.isBase
+      ? factorFromPercent(base?.multiplier ?? '', price.percent) : parseMultiplier(price.multiplier);
+    return multiplier ? [{ ...price, multiplier }] : [];
+  }) : [];
+  const example = catalog ? firstPricingExample(catalog, factors) : null;
   const photo = useImage(api, example?.model.photoKey);
   const formula = base && example ? priceFormula(example.totals, base) : null;
-  const equation = base ? (
-    <Text style={type.heading}>
-      {formula ? 'Te cuesta ' + formula.cost + ' ' : 'Tu costo '}
-      <Text style={editable && styles.editableFactor}>× {base.multiplier}</Text>
-      {formula ? `${formula.extra ? ' + ' + formula.extra : ''} ${formula.symbol} ${formula.price}, precio completo` : ''}
-    </Text>
-  ) : null;
 
-  if (!catalog || !pricing || !saved) return <Screen><Loading label="Cargando tus precios" /></Screen>;
-  const choices = PRICING_MODES.map((mode) => {
-    const totals = example && nextPrice ? pricingExampleInMode(catalog, example.model, { ...pricing, mode }) : null;
-    const reference = totals?.references.find((ref) => ref.factorId === nextPrice?.id);
-    return { mode, example: nextPrice && reference ? priceName(nextPrice) + ' · ' + pricingMoney(reference.priceCents) : null };
-  });
-  const sample = base && nextPrice ? [base, nextPrice].map((price) => {
-    const totals = example ? pricingExampleInMode(catalog, example.model, pricing) : null;
-    const reference = totals?.references.find((ref) => ref.factorId === price.id);
-    return reference ? `${priceName(price)} · ${pricingMoney(reference.priceCents)}` : null;
-  }).filter(Boolean).join(' y ') : null;
-  const reviews = api.conflicts.flatMap((conflict) => {
-    const proposed = proposedPricing(conflict, saved);
-    return proposed ? [{ conflictId: conflict.opId, pricing: proposed, seen: saved }] : [];
-  });
+  if (!catalog || !pricing || !saved || !compiled || !base) return <Screen><Loading label="Cargando tus precios" /></Screen>;
 
-  function openEditor(initial: WorkshopPrice) {
-    if (saved && pricing) setEditor({ initial, pricing, seen: edit?.seen ?? saved });
+  const current = saved;
+  const valid = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
+  const changed = !!edit && JSON.stringify(compiled) !== JSON.stringify(edit.seen);
+  const invalidNames = edit && !valid ? invalidPricingPriceNames({ ...compiled, mode: 'percentage' })
+    .filter((name) => name !== '') : [];
+  const historical = compiled.mode === 'percentage' && example
+    ? pricingExampleInMode(catalog, example.model, { mode: 'independent', prices: compiled.prices.filter((row) => parseMultiplier(row.multiplier)) }) : null;
+
+  function patch(update: (draft: Edit) => Edit) {
+    setEdit((existing) => update(existing ?? makeEdit(current)));
+    setNotice('');
+    api.setMessage('');
   }
 
-  function apply(next: WorkshopPricing, seen = edit?.seen ?? saved) {
-    if (!seen) return;
-    setEdit({ ...edit, seen, pricing: next });
-    setNotice('');
-    setEditor(null);
+  function changeName(id: string, label: string) {
+    patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
+      prices: draft.pricing.prices.map((row) => row.id === id ? { ...row, label } : row),
+    } }));
+  }
+
+  function changeFactor(id: string, value: string) {
+    patch((draft) => ({ ...draft, inputs: { ...draft.inputs, [id]: value } }));
+  }
+
+  function chooseMode(mode: PricingMode) {
+    if (!compiled || compiled.mode === mode || !valid || !editable) return;
+    patch((draft) => ({ ...draft, pricing: { ...compiled, mode }, inputs: {}, newIds: [] }));
+  }
+
+  const unfinished = edit?.newIds.some((id) => compiled.prices.some((row) =>
+    row.id === id && (!row.label || !parseMultiplier(row.multiplier))));
+  function addPrice() {
+    if (!editable || !pricing || unfinished || pricing.prices.length >= MAX_PRICES) return;
+    const id = randomUUID();
+    const price: WorkshopPrice = { id, label: '', multiplier: '', percent: '100', isBase: false, isPromo: false };
+    patch((draft) => ({ ...draft, newIds: [...draft.newIds, id],
+      pricing: { ...draft.pricing, prices: [...draft.pricing.prices, price] },
+    }));
+  }
+
+  function removePrice(price: WorkshopPrice) {
+    if (!pricing || price.isBase) return;
+    const index = pricing.prices.findIndex(({ id }) => price.id === id);
+    setRemoved({ price, index, factor: edit?.inputs[price.id], isNew: edit?.newIds.includes(price.id) ?? false });
+    patch((draft) => ({ ...draft, pricing: { ...draft.pricing, prices: draft.pricing.prices.filter(({ id }) => id !== price.id) } }));
+    setRemoveId(null);
+  }
+
+  function undo() {
+    if (!removed || !pricing || pricing.prices.length >= MAX_PRICES) return;
+    patch((draft) => {
+      const prices = [...draft.pricing.prices];
+      prices.splice(removed.index, 0, removed.price);
+      const inputs = removed.factor === undefined ? draft.inputs : { ...draft.inputs, [removed.price.id]: removed.factor };
+      return { ...draft, pricing: { ...draft.pricing, prices }, inputs,
+        newIds: removed.isNew && !draft.newIds.includes(removed.price.id) ? [...draft.newIds, removed.price.id] : draft.newIds };
+    });
+    setRemoved(null);
   }
 
   async function save() {
-    if (!edit || saving) return;
+    if (!edit || !compiled || !valid || saving) return;
     setSaving(true);
-    const ok = await api.change(async (deps) => {
-      await saveFactors(deps, edit.pricing, {}, edit.seen);
-      return true;
-    });
-    if (ok) {
-      setEdit(null);
-      setNotice('Guardé tus precios en este teléfono.');
-      if (edit.conflictId) await api.dismissConflict(edit.conflictId);
+    try {
+      const ok = await api.change(async (deps) => {
+        await saveFactors(deps, compiled, {}, edit.seen);
+        return true;
+      });
+      if (ok) {
+        setEdit(null);
+        setRemoved(null);
+        setNotice('Guardé tus precios en este teléfono.');
+        if (edit.conflictId) await api.dismissConflict(edit.conflictId);
+      }
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
   }
 
-  return (
-    <View style={styles.flex}>
-      <BackBar label="Ajustes" onPress={onDone} />
+  if (modeOpen) {
+    const sample = compiled.prices.find((row) => !row.isBase && namedPricePercent(row.label) === '80') ??
+      compiled.prices.find((row) => !row.isBase);
+    const explanation = compiled.mode === 'percentage' ? historicalPricingExplanation(compiled, historical) : null;
+    return <View style={styles.flex}>
+      <BackBar label="Precios y descuentos" onPress={back} />
       <Screen>
-        <Title>Precios y descuentos</Title>
-        <BowRule />
-        {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        {notice !== '' && <Notice>{notice}</Notice>}
-        {api.pending > 0 && <Body muted>Tienes cambios por enviar.</Body>}
-        {reviews.length > 0 && !edit && editable && reviews.map((review) =>
-          <Button key={review.conflictId} variant="secondary" label="Revisar un cambio de precios pendiente"
-            onPress={() => { setEdit(review); setNotice('Revisa estos precios antes de guardarlos.'); }} />)}
-
-        {base && <View style={styles.hero}>
-          {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo} />}
-          <View style={styles.copy}>
-            {example && <Text style={type.small}>{example.model.name}</Text>}
-            {editable ? <Tap wide instant style={styles.editFormula} onPress={() => openEditor(base)}
-              accessibilityLabel={`Cambiar × ${base.multiplier} del precio completo`}>
-              {equation}
-              <Text style={type.small}>Toca × {base.multiplier} para cambiar el precio completo</Text>
-            </Tap> : equation}
-            {formula?.extra && <Text style={type.small}>{formula.extra} de adicionales a su precio</Text>}
-          </View>
-        </View>}
-
-        <View>
-          {[...pricing.prices].sort((a, b) => Number(b.isBase) - Number(a.isBase)).map((price, index) => {
-            const value = priceValue(price, pricing.mode);
-            const ref = example?.totals.references.find((reference) => reference.factorId === price.id);
-            const belowCost = ref && example && ref.priceCents < example.totals.costCents;
-            const amount = ref ? pricingMoney(ref.priceCents) : undefined;
-            const name = priceName(price);
-            const row = (
-              <>
-                <View style={styles.copy}>
-                  <View style={styles.priceTitle}>
-                    <Text style={type.heading}>{name}{value && ' · ' + value}</Text>
-                    {price.isPromo && <Icon name="bow" size={18} />}
-                  </View>
-                  {ref && example && <PriceGain priceCents={ref.priceCents} costCents={example.totals.costCents} />}
-                  {!editable && price.isPromo && <Text style={type.small}>Promoción de fecha especial · Se usará en Fechas especiales</Text>}
-                </View>
-                {amount && <Text style={[type.title, belowCost && styles.loss]}>{amount}</Text>}
-                {editable && <Icon name="chevron" size={14} tint={color.muted} />}
-              </>
-            );
-            return <View key={price.id} style={index > 0 && pricing.prices.length >= 4 && styles.divider}>
-              {editable ? <Tap wide instant style={styles.row} onPress={() => openEditor(price)}
-                accessibilityLabel={[`Editar ${name}`, value, amount, ref && example ? priceGainLabel(ref.priceCents, example.totals.costCents) : null, price.isPromo && 'Promoción de fecha especial'].filter(Boolean).join('. ')}>
-                {row}
-              </Tap> : <View style={styles.row}>{row}</View>}
-            </View>;
+        <Title>Forma de calcular</Title>
+        {explanation && <Body>{explanation}</Body>}
+        <View role="radiogroup" accessibilityLabel="Forma de calcular">
+          {PRICING_MODES.map((mode, index) => {
+            const selected = mode === compiled.mode;
+            const option = { ...compiled, mode };
+            const totals = example && pricingExampleInMode(catalog, example.model, option);
+            const reference = totals?.references.find(({ factorId }) => factorId === sample?.id);
+            const effective = resolveFactors(option)?.find(({ id }) => id === sample?.id)?.multiplier;
+            const effect = sample && effective ? priceName(sample) + ' · ' + (reference ? pricingMoney(reference.priceCents) : '× ' + effective) : null;
+            return <Tap key={mode} ref={(node) => { radioRefs.current[index] = node; }} wide instant style={styles.modeRow}
+              accessibilityRole="radio" checked={selected} disabled={!editable || !valid}
+              accessibilityLabel={[PRICING_NAMES[mode], effect].filter(Boolean).join('. ')}
+              onPress={() => chooseMode(mode)}
+              onKeyDown={(event) => {
+                const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1
+                  : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : null;
+                if (delta === null) return;
+                event.preventDefault();
+                const next = moveRadioIndex(index, delta, PRICING_MODES.length);
+                if (next !== null) {
+                  radioRefs.current[next]?.focus();
+                  chooseMode(PRICING_MODES[next]!);
+                }
+              }}>
+              <View style={styles.modeCopy}>
+                <Text style={type.heading}>{PRICING_NAMES[mode]}</Text>
+                {effect && <Text style={type.small}>{effect}</Text>}
+              </View>
+              {selected && <Icon name="check" size={18} />}
+            </Tap>;
           })}
         </View>
-
-        {editable && base && pricing.prices.length < MAX_PRICES && <Button label="Agregar precio" onPress={() => openEditor({
-          id: randomUUID(), label: '', multiplier: base.multiplier, percent: '100', isBase: false, isPromo: false,
-        })} />}
-
-        <View style={styles.mode}>
-          <Text style={type.title}>Forma de calcular</Text>
-          <Text style={type.small}>
-            {sample
-              ? `Al pasar a «Porcentajes actualizados», ${sample} suben con el completo. Para volver: «Porcentajes de antes (como en tu Excel)» y «Guardar precios».`
-              : '«Porcentajes actualizados» calcula con el completo (× 1.8 pasa a × 2.08 en 80 %). «Porcentajes de antes (como en tu Excel)» conserva los precios que ya tenías. Para volver: «Porcentajes de antes (como en tu Excel)» y «Guardar precios».'}
-          </Text>
-          <View role="radiogroup" accessibilityLabel="Forma de calcular">
-            {choices.map(({ mode, example: effect }, index) => {
-              const selected = mode === pricing.mode;
-              const move = (delta: 1 | -1) => {
-                const nextIndex = moveRadioIndex(index, delta, choices.length);
-                if (nextIndex === null) return;
-                radioRefs.current[nextIndex]?.focus();
-                const choice = choices[nextIndex];
-                if (choice && editable && choice.mode !== pricing.mode) apply({ ...pricing, mode: choice.mode });
-              };
-              return (
-                <Tap key={mode} ref={(node) => { radioRefs.current[index] = node; }} wide instant style={styles.row} accessibilityRole="radio" checked={selected}
-                  accessibilityLabel={[PRICING_NAMES[mode], effect].filter(Boolean).join('. ')}
-                  disabled={!editable} onPress={() => { if (mode !== pricing.mode) apply({ ...pricing, mode }); }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); move(1); }
-                    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); move(-1); }
-                  }}>
-                  <View style={styles.copy}>
-                    <Text style={type.heading}>{PRICING_NAMES[mode]}</Text>
-                    {effect && <Text style={type.small}>{effect}</Text>}
-                  </View>
-                  {selected && <Icon name="check" size={18} />}
-                </Tap>
-              );
-            })}
-          </View>
-        </View>
-        {edit && <View style={styles.actions}>
-          <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !factors} onPress={() => void save()} />
-          <Button variant="secondary" label="Descartar cambios" disabled={saving}
-            onPress={() => { setEdit(null); setNotice(''); api.setMessage(''); }} />
-        </View>}
       </Screen>
-      {editor && <PriceEditor key={editor.initial.id} initial={editor.initial} pricing={editor.pricing} visible={active && api.phase === 'lista'} catalog={catalog} model={example?.model}
-        reduced={reduced} vibration={api.preferences.vibration} onClose={() => setEditor(null)} onApply={(next) => apply(next, editor.seen)} />}
-    </View>
-  );
+    </View>;
+  }
+
+  const baseValue = edit?.inputs[base.id] ?? base.multiplier;
+  const separateCosts = Boolean(formula?.extra);
+  return <View style={styles.flex}>
+    <BackBar label="Ajustes" onPress={back} />
+    <Screen>
+      <View style={styles.content}>
+      <Title>Precios y descuentos</Title>
+      {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
+      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+      {notice !== '' && <Notice>{notice}</Notice>}
+      {api.pending > 0 && <Body muted>Tienes cambios por enviar.</Body>}
+      {!changed && editable && api.conflicts.map((conflict) => {
+        const proposal = proposedPricing(conflict, current);
+        return proposal && <Button key={conflict.opId} variant="secondary" label="Revisar un cambio de precios pendiente"
+          onPress={() => { setEdit(makeEdit(proposal, current, conflict.opId)); setNotice('Revisa estos precios antes de guardarlos.'); }} />;
+      })}
+      {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo}
+        accessibilityLabel="Ramo de demostración" accessibilityRole="image" />}
+      {example && <Text style={styles.caption}>Ramo de demostración para calcular tus precios</Text>}
+      <View style={styles.formula}>
+        <View style={styles.formulaPart}>
+          {formula && <Text style={type.display}>{separateCosts && example ? pricingMoney(example.totals.costCents) : formula.cost}</Text>}
+          <Text style={type.small}>te cuesta</Text>
+        </View>
+        {!separateCosts && <Text style={styles.operator}>×</Text>}
+        <View style={styles.formulaPart}>
+          <PriceFactor base label="Tu ganancia del precio completo" value={baseValue} editable={editable}
+            onFocus={focus} onChange={(value) => changeFactor(base.id, value)} />
+          <Text style={type.small}>tu ganancia</Text>
+        </View>
+        {!separateCosts && <Text style={styles.operator}>{formula?.symbol ?? ''}</Text>}
+        <View style={styles.formulaPart}>
+          {formula && <Text style={type.display}>{formula.price}</Text>}
+          <Text style={type.small}>lo vendes</Text>
+        </View>
+      </View>
+      <View>
+        {pricing.prices.filter((price) => !price.isBase).map((price, index, rows) => {
+          const resolved = factors.find(({ id }) => id === price.id);
+          const currentPrice = example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents;
+          const originalPrice = historical?.references.find(({ factorId }) => factorId === price.id)?.priceCents;
+          const name = priceName(price);
+          const isNew = edit?.newIds.includes(price.id) ?? false;
+          const blank = isNew && !resolved;
+          const factorEditable = editable && (pricing.mode === 'independent' || !namedPricePercent(price.label));
+          return <View key={price.id} style={index > 0 && rows.length >= 4 && styles.divider}>
+            <PriceEditor name={name} factor={(factorEditable ? edit?.inputs[price.id] : undefined) ?? resolved?.multiplier ?? ''}
+              nameLabel={name ? 'Nombre de ' + name : 'Nombre del precio'} factorLabel={name ? 'Tu costo por ' + name : 'Tu costo por el precio nuevo'}
+              price={blank ? 0 : currentPrice} cost={blank ? 0 : example?.totals.costCents} previousPrice={originalPrice}
+              promo={price.isPromo} editable={editable} factorEditable={factorEditable} removing={editable && removeId === price.id}
+              onFocus={focus} onName={(value) => changeName(price.id, value)} onFactor={(value) => changeFactor(price.id, value)}
+              onBlur={() => {}} onRevealRemove={() => setRemoveId(price.id)} onRemove={() => removePrice(price)} />
+          </View>;
+        })}
+      </View>
+      {editable && pricing.prices.length < MAX_PRICES && <Tap instant accessibilityLabel="Agregar precio" style={styles.plus} onPress={addPrice}>
+        <Icon name="plus" size={22} weight={1.65} />
+      </Tap>}
+      {removed && <Button compact variant="quiet" label="Deshacer" onPress={undo} />}
+      <Tap wide instant style={[styles.modeRow, styles.modeLink]} onPress={() => { focus(); setModeOpen(true); }}
+        accessibilityLabel={'Forma de calcular. ' + PRICING_NAMES[pricing.mode]}>
+        <View style={styles.modeCopy}>
+          <Text style={type.heading}>Forma de calcular</Text>
+          <Text style={type.small}>{PRICING_NAMES[pricing.mode]}</Text>
+        </View>
+        <Icon name="chevron" size={15} tint={color.muted} />
+      </Tap>
+      {invalidNames.length > 0 && <Notice tone="error">
+        {invalidNames.length === 1 ? 'Revisa este precio: ' : 'Revisa estos precios: '}{invalidNames.join(', ')}{invalidNames.length === 1 ? ' queda fuera del rango.' : ' quedan fuera del rango.'}
+      </Notice>}
+      {edit && (edit.conflictId || (changed && !unfinished)) && <View style={styles.actions}>
+        <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid}
+          onPress={() => void save()} />
+        <Button variant="secondary" label="Descartar cambios" disabled={saving}
+          onPress={() => { setEdit(null); setRemoved(null); setRemoveId(null); setNotice(''); api.setMessage(''); }} />
+      </View>}
+      </View>
+    </Screen>
+  </View>;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  hero: { flexDirection: 'row', backgroundColor: color.paper, padding: space.sm, borderRadius: radius.lg, gap: space.md },
-  photo: { width: 66, height: 66, borderRadius: radius.md },
-  copy: { flex: 1, minWidth: 0, gap: space.xs },
-  editFormula: { minHeight: TARGET, justifyContent: 'center', gap: space.xs },
-  editableFactor: { textDecorationLine: 'underline' },
-  row: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
-  priceTitle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
+  content: { gap: space.sm },
+  photo: { width: '100%', height: 150, borderRadius: radius.lg },
+  caption: { ...type.small, textAlign: 'center' },
+  formula: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.sm },
+  formulaPart: { alignItems: 'center', flex: 1 },
+  operator: { ...type.heading, color: color.muted, alignSelf: 'flex-start', marginTop: space.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  loss: { color: color.danger },
-  mode: { backgroundColor: color.paper, padding: space.md, borderRadius: radius.md },
+  plus: { minHeight: TARGET, width: TARGET, alignItems: 'center', justifyContent: 'center' },
+  modeRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  modeCopy: { flex: 1, minWidth: 0 },
+  modeLink: { marginTop: space.xl },
   actions: { gap: space.sm },
 });

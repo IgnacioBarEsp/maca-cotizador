@@ -4,7 +4,7 @@ import type { Catalog } from '../catalog/repository';
 import type { DevicePreferences } from '../platform/preferences-store';
 import type { QuoteBook } from '../quote/repository';
 import { baseFactor } from './labels';
-import { PRICING_NAMES, firstPricingExample, pricingMoney } from './pricingPreview';
+import { firstPricingExample, pricingMoney } from './pricingPreview';
 
 export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
 
@@ -12,7 +12,7 @@ export function preferenceSummary({ vibration, reminders, motion }: DevicePrefer
   return [
     vibration ? 'Vibra' : 'Sin vibrar',
     reminders && remindersReady ? 'con avisos' : 'sin avisos',
-    motion === 'reducido' ? 'menos movimiento' : 'movimiento como el teléfono',
+    motion === 'reducido' ? 'menos movimiento' : 'según el teléfono',
   ].join(' · ');
 }
 
@@ -27,13 +27,11 @@ function priceExample(catalog: Catalog | null) {
   const base = baseFactor(catalog?.factors ?? []);
   if (!catalog || !base) return { detail: 'Define tu costo ×' };
 
-  const mode = catalog.pricing.mode;
-  const modeName = mode === 'independent' ? 'Porcentajes de antes' : PRICING_NAMES[mode];
-  const value = '× ' + base.multiplier + ' · ' + modeName.toLowerCase();
+  const value = '× ' + base.multiplier;
   const example = firstPricingExample(catalog, catalog.factors);
   const price = example?.totals.references.find((reference) => reference.factorId === base.id);
   return price && example
-    ? { value, detail: pricingMoney(example.totals.costCents) + ' de costo → ' + pricingMoney(price.priceCents) }
+    ? { value, detail: 'Te cuesta ' + pricingMoney(example.totals.costCents) + ', lo vendes en ' + pricingMoney(price.priceCents) }
     : { value };
 }
 

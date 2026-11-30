@@ -74,9 +74,9 @@ Ignacio lo pidió el 29 de noviembre de 2026 para toda la app, no solo para Ajus
 
 ## Indicadores de diseño genérico
 
-Estas reglas se aplican a Ajustes, Precios y descuentos, la hoja Agregar precio, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
+Estas reglas se aplican a Ajustes, Precios y descuentos, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
 
-En las pantallas 2 y 3 del prototipo v4, el ramo del catálogo explica el precio completo y cada fila muestra importe y ganancia. «Forma de calcular» va al pie y cada opción muestra el primer precio secundario del mismo ramo. En el ejemplo de $200, costo ×2.6, se leen «Al 80 % · $416» y «Al 80 % · $360». La hoja usa nombres sugeridos como texto tocable, cambio de cinco puntos y una vista previa de la ganancia. El aviso de pérdida se lee además de verse en rojo. [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121) · [E-020](../evidence/E-020-prices-and-discounts.md).
+En v3.1, la foto y la cuenta del ramo muestran el precio completo. Las filas se editan en línea y muestran importe, ganancia o pérdida en vivo. La fila «Forma de calcular» va al pie y abre la comparación de modos. Para un costo de $200 y base ×2.6, «Al 80 %» muestra $360 en «Como en tu Excel» y $416 en «Porcentajes corregidos». [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121) · [E-020](../evidence/E-020-prices-and-discounts.md).
 
 | # | Indicador | Regla en MACA |
 |---|---|---|

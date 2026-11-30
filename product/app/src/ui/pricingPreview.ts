@@ -2,16 +2,16 @@ import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor, Totals } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isMultiplier, isPercent, isPricingMode, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPricingMode, namedPricePercent, PERCENT_LABEL, percentOfFactor, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, parseMultiplier } from '../catalog/format';
 import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
-import { PERCENT_LABEL, referenceName } from './labels';
+import { referenceName } from './labels';
 
 export const PRICING_NAMES: Record<PricingMode, string> = {
-  percentage: 'Porcentajes actualizados',
-  independent: 'Porcentajes de antes (como en tu Excel)',
+  percentage: 'Porcentajes corregidos',
+  independent: 'Como en tu Excel',
 };
 
 export const pricingMoney = (cents: number | bigint) => formatMoney(cents).replace(/\.00$/, '');
@@ -55,36 +55,51 @@ export function priceName(price: WorkshopPrice): string {
   return label;
 }
 
-export function priceValue(price: WorkshopPrice, mode: PricingMode): string {
-  if (price.isBase) return '100 %';
-  if (mode === 'independent') return '× ' + price.multiplier;
-  const percent = Rational.fromDecimal(price.percent);
-  const discount = Rational.of(100).sub(percent);
-  const percentText = (value: Rational) => value.toFixed(16).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-  if (PERCENT_LABEL.test(price.label.trim())) {
-    const named = price.label.match(/\d+(?:[.,]\d+)?/)?.[0]?.replace(',', '.');
-    if (named && percent.compare(Rational.fromDecimal(named)) === 0) return '';
-  }
-  return discount.compare(Rational.of(0)) > 0 ? '−' + percentText(discount) + ' %' : percentText(percent) + ' %';
+export interface PriceDraft {
+  pricing: WorkshopPricing;
+  inputs: Record<string, string>;
+  newIds: string[];
 }
 
-export function parsePricePercent(value: string): string | null {
-  const parsed = value.trim().replace(',', '.').replace(/^0+(?=\d)/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-  return isPercent(parsed) ? parsed : null;
+export function compilePriceDraft({ pricing, inputs, newIds }: PriceDraft): WorkshopPricing {
+  const base = pricing.prices.find((price) => price.isBase);
+  const baseFactor = base && parseMultiplier(inputs[base.id] ?? base.multiplier);
+  return { ...pricing, prices: pricing.prices.map((price) => {
+    const label = price.label.trim();
+    const raw = inputs[price.id];
+    const isNew = newIds.includes(price.id);
+    const entered = raw === undefined ? null : parseMultiplier(raw);
+    if (price.isBase) return { ...price, label, multiplier: baseFactor ?? '' };
+
+    const named = namedPricePercent(label);
+    const corrected = pricing.mode === 'percentage';
+    const fromFactor = entered && baseFactor ? percentOfFactor(baseFactor, entered) : null;
+    const percent = named ?? (corrected && raw !== undefined
+      ? fromFactor ?? '' : isNew ? fromFactor ?? '' : price.percent);
+    const multiplier = corrected && named && isNew
+      ? factorFromPercent(baseFactor ?? '', named) ?? ''
+      : raw !== undefined && (!corrected || isNew) ? entered ?? '' : price.multiplier;
+    return { ...price, label, percent, multiplier };
+  }) };
 }
 
-export function pricingStep(value: string, change: -5 | 5, vibration: boolean) {
-  const previous = parsePricePercent(value);
-  if (previous === null) return null;
-  const before = Rational.fromDecimal(previous);
-  const after = before.add(Rational.of(change));
-  const next = parsePricePercent(after.toFixed(16));
-  if (next === null) return null;
-  const tick = vibration && [100, 90, 80, 75, 50].some((level) => {
-    const mark = Rational.of(level);
-    return change > 0 ? before.compare(mark) < 0 && after.compare(mark) >= 0 : before.compare(mark) > 0 && after.compare(mark) <= 0;
+export function historicalPricingExplanation(pricing: WorkshopPricing, totals: Totals | null): string | null {
+  const base = pricing.prices.find((price) => price.isBase);
+  if (!base) return null;
+  const full = totals?.references.find(({ factorId }) => factorId === base.id);
+  const sentences = ['80', '75'].flatMap((percent) => {
+    const price = pricing.prices.find((row) => !row.isBase && namedPricePercent(row.label) === percent);
+    if (!price || !isMultiplier(price.multiplier) || !isMultiplier(base.multiplier)) return [];
+    const ref = totals?.references.find(({ factorId }) => factorId === price.id);
+    const ratio = (ref && full && full.priceCents > 0
+      ? Rational.of(ref.priceCents).div(Rational.of(full.priceCents))
+      : Rational.fromDecimal(price.multiplier).div(Rational.fromDecimal(base.multiplier))).mul(Rational.of(100));
+    if (ratio.toFixed(0) === percent) return [];
+    return [ref && full
+      ? '«' + priceName(price) + '» daba ' + pricingMoney(ref.priceCents) + ', el ' + ratio.toFixed(0) + ' % del precio completo.'
+      : '«' + priceName(price) + '» usaba × ' + price.multiplier + ', el ' + ratio.toFixed(0) + ' % de × ' + base.multiplier + '.'];
   });
-  return { value: next, tick };
+  return sentences.length ? 'En tu Excel, ' + sentences.join(' ') + ' Puedes seguir usando esos precios si los prefieres.' : null;
 }
 
 export function moveRadioIndex(current: number, delta: 1 | -1, length: number): number | null {

@@ -46,13 +46,15 @@ export function useReducedMotion(): boolean {
 }
 
 /** On the web, Space must also toggle switches and select radios (WAI-ARIA); Enter already presses any control. */
-function spaceKey(action: () => void): object {
+function spaceKey(action: () => void, onKeyDown?: (event: KeyboardEvent) => void): object {
   if (Platform.OS !== 'web') return {};
   return {
-    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+    onKeyDown: (event: KeyboardEvent) => {
       if (event.key === ' ' || event.key === 'Spacebar') {
         event.preventDefault();
         action();
+      } else {
+        onKeyDown?.(event);
       }
     },
   };
@@ -108,7 +110,7 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
       hitSlop={4}
       pressRetentionOffset={touchRetention}
       {...immediatePress}
-      {...(accessibilityRole === 'radio' && !disabled ? spaceKey(onPress) : {})}
+      {...(accessibilityRole === 'radio' && !disabled ? spaceKey(onPress, onKeyDown) : {})}
     >
       {({ pressed }) => (
         <Animated.View style={[
@@ -305,7 +307,6 @@ interface ButtonProps {
   /** Spoken name when the visible label is not enough, e.g. "Quitar la rosa de la receta". */
   accessibilityLabel?: string;
   compact?: boolean;
-  instant?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }
@@ -318,13 +319,12 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   quiet: { bg: 'transparent', fg: color.blue },
 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, instant, icon, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
   const palette = BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
       disabled={disabled}
-      instant={instant}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,

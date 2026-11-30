@@ -106,10 +106,8 @@ function usesOriginalOrderPieces(text: string, expected: string[]) {
 describe('contrato visual', () => {
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);
-    expect(reorganizedViolations(screen).filter((rule) => file !== 'PriceEditor.tsx' || rule !== 'color no sólido')).toEqual([]);
-    if (file === 'PriceEditor.tsx') {
-      expect(screen.match(/color: color\.goldText/g)).toHaveLength(1);
-    } else if (file !== 'CatalogMenu.tsx') {
+    expect(reorganizedViolations(screen)).toEqual([]);
+    if (!['CatalogMenu.tsx', 'PriceEditor.tsx', 'SettingsScreen.tsx'].includes(file)) {
       expect(screen.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"/g)).toHaveLength(1);
     }
     expect(screen).not.toMatch(/<Field\s+(?!plain\b)/);
@@ -119,25 +117,47 @@ describe('contrato visual', () => {
     const violations = reorganizedViolations(text);
     const gold = text.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bcolor\.(?:gold|goldText|softGold)\b/g) ?? [];
     if (gold.length > 1) violations.push('más de un acento dorado');
-    if (text.includes('styles.divider') && !text.includes('index > 0 && pricing.prices.length >= 4 && styles.divider')) {
+    if (text.includes('styles.divider') && !text.includes('index > 0 && rows.length >= 4 && styles.divider')) {
       violations.push('divisor fuera de la lista');
     }
+    if (/<(?:Card|Modal)\b|backgroundColor:\s*(?:color\.paper|['"](?:white|#fff(?:fff)?)['"])/i.test(text)) violations.push('superficie de papel u hoja');
+    if (/\b(?:Toca|Se usará en)\b/.test(text)) violations.push('texto de ayuda');
+    if (/<Button\b[^>]*label="Agregar precio"|plus:\s*\{[^}]*backgroundColor\s*:/s.test(text)) violations.push('alta con relleno');
+    if (/\b(?:editable|factor|name):\s*\{[^}]*\bborder(?:Width|Color)\s*:/.test(text)) violations.push('borde en campo');
     return violations;
   }
 
-  it.each([
-    ['color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
-    ['divisor fuera de la lista', 'index > 0 && pricing.prices.length', 'pricing.prices.length'],
-    ['más de un acento dorado', 'borderTopColor: color.line', 'borderTopColor: color.goldText'],
-  ])('detecta %s en una mutación de Precios', (rule, before, after) => {
-    expect(pricingViolations(source('SettingsScreen.tsx'))).toEqual([]);
-    withMutatedCopy('SettingsScreen.tsx', before, after,
-      (read) => expect(pricingViolations(read('SettingsScreen.tsx'))).toContain(rule));
+  function pricingSource(read: (file: string) => string) {
+    return read('SettingsScreen.tsx') + '\n' + read('PriceEditor.tsx');
+  }
+
+  it('Precios conserva la superficie plana y un acento dorado', () => {
+    const screen = pricingSource(source);
+    expect(pricingViolations(screen)).toEqual([]);
+    expect(screen.match(/\bcolor\.(?:gold|goldText|softGold)\b/g)).toHaveLength(1);
   });
 
-  it('detecta si la hoja de precios cambia un nombre tocable por un chip', () => {
-    withMutatedCopy('PriceEditor.tsx', '<Text style={styles.suggestionText}>', '<Chips style={styles.suggestionText}>',
-      (read) => expect(reorganizedViolations(read('PriceEditor.tsx'))).toContain('píldora'));
+  it.each([
+    ['color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
+    ['divisor fuera de la lista', 'index > 0 && rows.length', 'rows.length'],
+    ['más de un acento dorado', 'borderTopColor: color.line', 'borderTopColor: color.goldText'],
+    ['superficie de papel u hoja', '<View style={styles.formula}>', '<Card style={styles.formula}>'],
+    ['superficie de papel u hoja', "photo: { width:", 'photo: { backgroundColor: color.paper, width:'],
+    ['etiqueta sobre el título', '<Title>Precios y descuentos', '<Eyebrow>Favoritos</Eyebrow><Title>Precios y descuentos'],
+    ['texto de ayuda', 'te cuesta</Text>', 'Toca el factor</Text>'],
+    ['superficie de papel u hoja', '<PriceEditor name={name}', '<Modal /><PriceEditor name={name}'],
+    ['alta con relleno', 'plus: { minHeight:', 'plus: { backgroundColor: color.ink, minHeight:'],
+  ])('detecta %s en una mutación de Precios', (rule, before, after) => {
+    withMutatedCopy('SettingsScreen.tsx', before, after,
+      (read) => expect(pricingViolations(pricingSource(read))).toContain(rule));
+  });
+
+  it.each([
+    ['borde en campo', 'editable: { padding:', 'editable: { borderWidth: 1, padding:'],
+    ['superficie de papel u hoja', 'row: { paddingVertical:', 'row: { backgroundColor: color.paper, paddingVertical:'],
+  ])('detecta %s en las filas inline', (rule, before, after) => {
+    withMutatedCopy('PriceEditor.tsx', before, after,
+      (read) => expect(pricingViolations(pricingSource(read))).toContain(rule));
   });
 
   it.each([

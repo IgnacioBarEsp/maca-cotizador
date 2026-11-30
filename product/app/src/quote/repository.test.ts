@@ -106,7 +106,7 @@ describe('cotizaciones y clientes de la app', () => {
     expect(repriced.references[0]?.pricingMode).toBe('independent');
     expect(draftPricesChanged(repriced, catalog.factors, 'independent')).toBe(false);
     const copy = await anotherVersion(deps, stored);
-    expect(copy.references[0]?.pricingMode).toBe('percentage');
+    expect(copy.references[0]?.pricingMode).toBe('independent');
   });
 
   it('cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike', async () => {
