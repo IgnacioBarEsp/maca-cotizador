@@ -2,11 +2,11 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 
 ## 1. Preparación y cálculo compartido
 
-- [ ] 1.1 Incorporar la referencia del gate DoR y registrar la base de pruebas de shared, server y app. Confirmar la revisión de este diseño y preparar un ramo ficticio reproducible de $200.
+- [x] 1.1 Incorporar la referencia del gate DoR y registrar la base de pruebas de shared, server y app. Confirmar la revisión de este diseño y preparar un ramo ficticio reproducible de $200.
   - **Evidencia E-020 (1.1)**: gate de #121, revisión, commit del punto de partida y resultados de las tres suites.
-- [ ] 1.2 Implementar el modelo de precios con dos entradas y el resolvedor común de factores efectivos. Validar límites, porcentajes, base y promoción en el diccionario compartido.
+- [x] 1.2 Implementar el modelo de precios con dos entradas y el resolvedor común de factores efectivos. Validar límites, porcentajes, base y promoción en el diccionario compartido.
   - **Evidencia E-020 (1.2)**: 80/75 de la semilla, etiqueta libre, razón fraccionaria, nombre con coma, 1.11105 → 1.1111, repetición de cambios de base, factor redondeado a cero y desborde, base única, 11 precios, IDs repetidos y marca inválida. Probar adicional sin factor y redondeo al centavo.
-- [ ] 1.3 Aplicar la inicialización de registros antiguos a semilla y almacenamiento. Reutilizar el cálculo resuelto en catálogo, rutas de cotización y previsualización.
+- [x] 1.3 Aplicar la inicialización de registros antiguos a semilla y almacenamiento. Reutilizar el cálculo resuelto en catálogo, rutas de cotización y previsualización.
   - **Evidencia E-020 (1.3)**: la lectura antigua es idempotente al reiniciar, el guardado materializa ambos valores, el otro modo conserva el factor original, y el catálogo y la cotización calculan con los mismos factores que la pantalla.
 
 ## 2. Persistencia, contrato y transición

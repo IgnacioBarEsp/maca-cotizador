@@ -413,8 +413,8 @@ describe('cotizaciones y clientes de la app', () => {
     };
     await deps.store.applyPullPage([setting], {});
     expect(await loadQuotes(deps.store)).toMatchObject({ validDays: 3, depositPercent: 50 });
-    await saveFactors(deps, catalog.factors, { quoteValidDays: 7 });
-    await expect(saveFactors(deps, catalog.factors, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    await saveFactors(deps, catalog.pricing, { quoteValidDays: 7 });
+    await expect(saveFactors(deps, catalog.pricing, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
     const clientId = await addClient(deps);
     const quote = await saveDraft(deps, editDraft(draft, { clientId }));
     expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ validUntil: '2026-12-03' });

@@ -217,7 +217,7 @@ describe('catálogo de la app', () => {
     const model = catalog.models.find((entry) => entry.id === id);
     if (!model) throw new Error('modelo no guardado');
     const base = modelCost(model, catalog.materials, catalog.factors);
-    expect(base.ok && base.totals.references.map((reference) => reference.priceCents)).toEqual([31000, 23000, 22500]);
+    expect(base.ok && base.totals.references.map((reference) => reference.priceCents)).toEqual([31000, 25800, 24500]);
     const jumbo = modelCost(model, catalog.materials, catalog.factors, 'jumbo');
     expect(jumbo.ok && jumbo.totals.costCents).toBe(30000);
   });
@@ -233,8 +233,8 @@ describe('catálogo de la app', () => {
     const d = deps();
     const catalog = await loadCatalog(d.store);
     expect(catalog.settingsEditable).toBe(false);
-    expect(catalog.factors.map((factor) => factor.multiplier)).toEqual(['2.6', '1.8', '1.75']);
-    await expect(saveFactors(d, catalog.factors)).rejects.toThrow('Entra con tu cuenta');
+    expect(catalog.factors.map((factor) => factor.multiplier)).toEqual(['2.6', '2.08', '1.95']);
+    await expect(saveFactors(d, catalog.pricing)).rejects.toThrow('Entra con tu cuenta');
   });
 
   it('importa una lista pegada: crea los materiales válidos con su autor y reporta lo demás (CA-CAT-07)', async () => {
@@ -253,12 +253,18 @@ describe('catálogo de la app', () => {
   it('edita los factores y exige exactamente un factor base', async () => {
     const d = deps();
     await d.store.applyPullPage([{ entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields: { ...SEED_SETTINGS } }], {});
-    const { factors } = await loadCatalog(d.store);
-    await expect(saveFactors(d, factors.map((factor) => ({ ...factor, isBase: true })))).rejects.toThrow('uno de ellos el principal');
-    await saveFactors(d, factors.map((factor) => (factor.id === 'f100' ? { ...factor, multiplier: '2.7' } : factor)));
-    const after = readCatalog(await d.store.listRecords());
-    expect(after.factors.find((factor) => factor.isBase)?.multiplier).toBe('2.7');
-    expect(Object.keys((await d.store.listPending())[0]?.op.fields ?? {})).toEqual(['factors']);
+    const { pricing } = await loadCatalog(d.store);
+    expect((await loadCatalog(d.store)).pricing).toEqual(pricing);
+    expect(await d.store.listPending()).toHaveLength(0);
+    await expect(saveFactors(d, { ...pricing, prices: pricing.prices.map((price) => ({ ...price, isBase: true })) })).rejects.toThrow('uno de ellos el principal');
+    const prices = pricing.prices.map((price) => price.isBase ? { ...price, multiplier: '2.7' } : price);
+    await saveFactors(d, { ...pricing, prices });
+    expect((await loadCatalog(d.store)).factors.map((factor) => factor.multiplier)).toEqual(['2.7', '2.16', '2.025']);
+    expect((await d.store.listPending())[0]?.op.fields).toEqual({ factors: JSON.stringify(prices), pricingMode: 'percentage' });
+    await saveFactors(d, { mode: 'independent', prices });
+    const switched = readCatalog(await d.store.listRecords());
+    expect(switched.pricing.prices).toEqual(prices);
+    expect(switched.factors.map((factor) => factor.multiplier)).toEqual(['2.7', '1.8', '1.75']);
   });
 
   it('guardar solo la vigencia conserva un cambio de precios de la otra cuenta', async () => {

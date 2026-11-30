@@ -19,6 +19,7 @@ const broken = { ...model, id: 'incompleto', recipe: [{ ...model.recipe[0]!, mat
 const catalog: Catalog = {
   models: [broken, model, { ...model, id: 'otro', recipe: [{ ...model.recipe[0]!, qty: '2' }] }],
   materials: [flower], settingsEditable: true,
+  pricing: { mode: 'percentage', prices: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true, percent: '100', isPromo: false }] },
   factors: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true }],
 };
 const summary = preferenceSummary({ vibration: true, reminders: false, motion: 'reducido' }, true);

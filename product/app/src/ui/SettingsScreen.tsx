@@ -1,7 +1,7 @@
 // The reference prices (D-012) named as MACA names them: al 100 %, al 80 %, al 75 %.
 import { useState } from 'react';
 import { View } from 'react-native';
-import type { Factor } from '../../../shared/src/domain/pricing';
+import { DEFAULT_PRICING_MODE, percentOfFactor, type WorkshopPrice } from '../../../shared/src/domain/workshop-pricing';
 import type { SessionApi } from '../shell/useSession';
 import { parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
@@ -13,16 +13,16 @@ const MAX_FACTORS = 10;
 let counter = 0;
 
 export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
-  const saved = api.catalog?.factors ?? [];
+  const saved = api.catalog?.pricing.prices ?? [];
   const editable = api.catalog?.settingsEditable ?? false;
-  const [editedFactors, setEditedFactors] = useState<Factor[] | null>(null);
+  const [editedFactors, setEditedFactors] = useState<WorkshopPrice[] | null>(null);
   const factors = editedFactors ?? saved;
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   useBack(onDone, api.phase === 'lista');
 
-  const setFactors = (edit: (current: Factor[]) => Factor[]) => setEditedFactors((current) => edit(current ?? saved));
-  const update = (id: string, patch: Partial<Factor>) => setFactors((current) => current.map((factor) => (factor.id === id ? { ...factor, ...patch } : factor)));
+  const setFactors = (edit: (current: WorkshopPrice[]) => WorkshopPrice[]) => setEditedFactors((current) => edit(current ?? saved));
+  const update = (id: string, patch: Partial<WorkshopPrice>) => setFactors((current) => current.map((factor) => (factor.id === id ? { ...factor, ...patch } : factor)));
   const valid = factors.length > 0 && factors.every((factor) => factor.label.trim() !== '' && parseMultiplier(factor.multiplier) !== null) && factors.filter((factor) => factor.isBase).length === 1;
 
   const save = async () => {
@@ -32,7 +32,10 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
     }
     setSaving(true);
     const ok = await api.change(async (deps) => {
-      const prices = editedFactors?.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier }));
+      const prices = editedFactors ? {
+        mode: api.catalog?.pricing.mode ?? DEFAULT_PRICING_MODE,
+        prices: editedFactors.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier })),
+      } : undefined;
       await saveFactors(deps, prices);
       return true;
     });
@@ -71,7 +74,10 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
       ))}
       {editable && (
         <Row>
-          {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false }])} />}
+          {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => {
+            const base = parseMultiplier(current.find((price) => price.isBase)?.multiplier ?? '') ?? '1';
+            return [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false, percent: percentOfFactor(base, '1'), isPromo: false }];
+          })} />}
           <Button label={saving ? 'Guardando…' : 'Guardar precios'} onPress={() => void save()} disabled={saving} />
           <Button variant="secondary" label="Descartar cambios" onPress={() => { setEditedFactors(null); setNotice(''); }} />
         </Row>
