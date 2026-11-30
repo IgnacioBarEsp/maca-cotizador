@@ -108,6 +108,7 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
               <PriceGain priceCents={ref.priceCents} costCents={result.costCents} />
             </View>}
             <Toggle label="Es promoción de fecha especial" value={price.isPromo}
+              hint="Se usará en Fechas especiales"
               onChange={(isPromo) => setPrice((current) => ({ ...current, isPromo }))} />
             {existing && !initial.isBase && <Toggle label="Es el precio completo" value={price.isBase}
               onChange={(isBase) => setPrice((current) => ({ ...current, isBase }))} />}

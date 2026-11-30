@@ -116,7 +116,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
                     {price.isPromo && <Icon name="bow" size={18} />}
                   </View>
                   {ref && example && <PriceGain priceCents={ref.priceCents} costCents={example.totals.costCents} />}
-                  {!editable && price.isPromo && <Text style={type.small}>Promoción de fecha especial</Text>}
+                  {!editable && price.isPromo && <Text style={type.small}>Promoción de fecha especial · Se usará en Fechas especiales</Text>}
                 </View>
                 {amount && <Text style={[type.title, belowCost && styles.loss]}>{amount}</Text>}
                 {editable && <Icon name="chevron" size={14} tint={color.muted} />}
