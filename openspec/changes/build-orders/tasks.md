@@ -64,12 +64,13 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - «Liquidar restante» solo con saldo positivo; sobrepago se conserva y se muestra como «Pagado de más»; segunda reversa informa «Ya se anuló este pago»;
   - pago rechazado porque ganó la baja queda persistido para revisión humana, no afecta saldo y reaparece tras reiniciar; reconciliar requiere confirmar que no se anotó previamente.
   - **Evidencia:** `CA-PED-06`–`08`, dos órdenes de carrera, doble reversa, sobrepago, saldo cero y restauración de cola de rechazados tras cierre/reapertura; ficha de cliente.
-- [ ] 2.4 Construir `OrderReceiptScreen` y `product/app/src/order/receipt.ts` (`P7`):
+- [x] 2.4 Construir `OrderReceiptScreen` y `product/app/src/order/receipt.ts` (`P7`):
   - tarjeta dirección B y texto WhatsApp con folio, estado, entrega, total, pagado y saldo/«Liquidado ✓»;
   - una proyección pública allowlist única para texto, tarjeta, vista previa y PNG; excluir teléfono, receptor, domicilio completo, referencias de entrega y tarjeta personal;
   - foto apagada por defecto, solo con consentimiento vigente; la vista previa muestra exactamente la salida de todos los formatos (`CA-NOT-04`) y permite reenvío después de cambio de estado (`CA-NOT-05`).
   - **Evidencia:** centinelas en texto, árbol de la tarjeta, vista previa y contenido/PNG real en Edge y S21; ningún costo, margen, receta, motivo, dato excluido o imagen sin consentimiento aparece.
-  - **Avance físico:** vista previa y hoja nativa de imagen comprobadas. Falta inspeccionar el archivo PNG emitido por Android.
+  - **Edge v0.3.1:** el botón único entregó un PNG real y el texto público juntos al receptor de prueba de Web Share. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#repetición-con-v031--29-de-noviembre-de-2026).
+  - **Galaxy S21 v0.3.1:** el compositor de WhatsApp mostró la imagen del comprobante y el pie público del pedido ficticio. Se canceló antes de enviar. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 
 - [x] 2.5 Actualizar el puente de `QuoteShareScreen` y la prueba de Cotizaciones:
   - conservar la confirmación explícita de «Ya aceptó»/«No le interesó» y dejar la cotización intacta al cancelar;
@@ -102,9 +103,11 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 - [ ] 4.3 Pilotear avisos locales genéricos, recalculados tras sincronización y al volver al frente; avisos siempre usan conteos/turnos. El resumen diario y la paridad de avisos web quedan post-piloto hasta aprobación:
   - límite menor de 64; cero PII en payload persistido/oculto; cancelar al cerrar sesión o revocar permiso;
   - **Evidencia:** pruebas de payload, recálculo, reinicio, salida/revocación y permiso denegado; prueba física en S21/dos dispositivos.
+  - **Avance físico:** el S21 programó la alarma del siguiente turno y se desactivaron los avisos al terminar. Falta observar el aviso entregado en la pantalla bloqueada. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 - [x] 4.4 Extender `vocabulary.test.ts` a pedidos/avisos y `designContract.test.ts` a asistente, agenda, pagos y comprobante; capturar esas vistas junto a dirección B/contrato visual en S21.
   - **Evidencia:** `vocabulary.test.ts` en verde (incluyendo su caso negativo).
   - **Verificación física:** asistente, agenda, anillo y comprobante comparados con Edge en [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
+  - **Repetición en Edge v0.3.1:** 21 vistas comparadas a 360 × 800. Se registró el contorno negro de foco y el recorte del inicio de textos largos. [Auditoría DOM](../../../docs/residencia/evidence/E-017/edge-v031/auditoria-dom.json).
 
 ## 5. Entorno QA, Galaxy S21 y documentación
 
@@ -116,6 +119,7 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - avisos locales genéricos en S21 sin datos personales; resumen diario solo si queda aprobado y entra en su corte.
   - TalkBack completo y revisión de movimiento `D-047` (10× escala e interrupción).
   - **Evidencia:** capturas S21, medición de latencias, salida 16 KB PASS y hallazgos de TalkBack en `E-017`, sin datos reales de MACA.
+  - **Avance v0.3.1:** conversión y mostrador en modo avión, folios canónicos confirmados en S21 y Edge QA, compositor de WhatsApp sin envío y `gfxinfo` de agenda y detalle. Falta la entrega en bloqueo, el flujo bidireccional y la revisión completa de TalkBack y movimiento. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 - [x] 5.3 Redactar `docs/residencia/evidence/E-017-build-orders.md` (capturas lado a lado, licencias, seguridad, pruebas), actualizar `04-history.md`, `05-backlog-and-hours.md`, `03-decisions.md` (si aplica) y revisar las seis guías en `residency-state-review.json`.
   - **Evidencia:** `npm run residency:state:check` PASS.
 

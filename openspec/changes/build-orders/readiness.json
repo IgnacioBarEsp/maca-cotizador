@@ -56,22 +56,22 @@
     {
       "id": "accessibility-check",
       "status": "pending",
-      "evidence": "docs/residencia/evidence/E-017/auditoria-dom.json · 21 vistas de la v0.3.0, anteriores a la corrección.",
-      "justification": "Volver a verificar objetivos, foco visible y lectura completa en Edge y Galaxy S21 con la siguiente versión.",
+      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom.json · 21 vistas y 166 observaciones de objetivos de al menos 48 × 48 px.",
+      "justification": "Edge superpone un contorno negro al foco dorado en 8 observaciones. Falta volver a comprobar el foco y la lectura completa.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
-      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Comparaciones y hallazgos visuales de la v0.3.0.",
-      "justification": "Capturar de nuevo asistente, anillo, agenda y comprobante y compararlos con el contrato visual.",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · 21 vistas de Edge v0.3.1 y comparaciones con la tarjeta y la landing.",
+      "justification": "El contorno negro y el recorte en campos largos siguen visibles en las capturas de Edge.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
       "status": "pending",
-      "evidence": "product/app/scripts/audit-orders-dom.mjs · Comprobación de límites de la fila, el panel y el viewport.",
-      "justification": "Repetir las capturas a 360 × 800 con textos largos y revisar los estados del panel del anillo en S21.",
+      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom.json · 21 vistas a 360 × 800, sin desborde de filas ni palabras partidas en paneles visibles.",
+      "justification": "Al terminar de escribir, el inicio de cuatro textos largos queda parcialmente oculto dentro del campo. Falta la repetición con esos valores.",
       "profileCondition": null
     },
     {

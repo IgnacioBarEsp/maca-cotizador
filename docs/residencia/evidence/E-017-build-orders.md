@@ -25,6 +25,19 @@ El mismo recorrido de 21 vistas pasó con la preferencia de [movimiento reducido
 
 El comprobante visible y el [PNG que generó Edge](E-017/09b-comprobante-generado.png) muestran el mismo folio, estado, entrega, total, pagado y saldo. La prueba del navegador ingresó centinelas ficticios en domicilio, referencias, destinataria, teléfono y tarjeta. Ninguno aparece en la vista previa ni en la imagen inspeccionada. La prueba automatizada de la proyección cubre además receta, motivos, notas, costos e imagen sin consentimiento.
 
+### Repetición con v0.3.1 · 29 de noviembre de 2026
+
+Edge 158.0.4370.45 recorrió la exportación web local a 360 × 800 en una sesión de práctica con catálogo y clienta ficticios. Se capturaron las **21 vistas** de E-017 de nuevo. La [auditoría DOM ampliada](E-017/edge-v031/auditoria-dom.json) registró 166 observaciones de controles, un mínimo de 48 × 48 px y cero errores de consola. Las filas y su sufijo quedaron dentro de su contenedor. La auditoría excluyó las pestañas ocultas bajo una hoja.
+
+| Comprobación | Resultado |
+|---|---|
+| Anillo de pagos | PASS · «Saldo por cobrar» al 50 % y «Liquidado» al 100 %. Ninguna palabra se partió ni salió del panel. [Saldo pendiente](E-017/edge-v031/08-pago.png) · [Liquidado](E-017/edge-v031/08b-anillo-actualizado.png). |
+| Anticipo y agenda | PASS · «Anotar anticipo» fue la acción principal. Se vio la pista `0.00` en el asistente y en pagos, «Usar anticipo de $225.00» llenó el importe y el importe largo conservó `MXN` a la vista. La agenda mostró turno, modalidad, colonia ficticia y saldo sin la calle. [Anticipo](E-017/edge-v031/04-anticipo.png) · [Importe largo](E-017/edge-v031/foco-importe-recibido.png) · [Envío en agenda](E-017/edge-v031/10g-agenda-envio.png). |
+| Comprobante | PASS en Edge · Un solo «Compartir» entregó al receptor de prueba de Web Share un PNG real y el texto público en la misma llamada. Los centinelas de privacidad quedaron fuera del texto, la vista previa y el PNG inspeccionado. [Vista previa](E-017/edge-v031/09-comprobante.png) · [PNG generado](E-017/edge-v031/09b-comprobante-generado.png). |
+| Foco y textos largos | FAIL · Se detectó el contorno negro de Edge en 8 observaciones de foco, con borde dorado en la fila. Al terminar de escribir, el inicio de 4 textos largos quedó parcialmente oculto dentro de su propio campo desplazable. Se conservó su valor completo. [Destinataria](E-017/edge-v031/foco-nombre-de-quien-recibe.png) · [Motivo](E-017/edge-v031/foco-por-que-confirmas-sin-anticipo.png) · [Domicilio](E-017/edge-v031/foco-domicilio-de-entrega.png) · [Mensaje](E-017/edge-v031/foco-mensaje-de-la-tarjeta.png). |
+
+Las validaciones de accesibilidad, visual y responsiva siguen pendientes de una repetición que resuelva ambos hallazgos de Edge. Las capturas comparativas de abajo corresponden a v0.3.1. El recorrido incluye la [cotización](E-017/edge-v031/06-cotizacion.png) y su [tarjeta para la clienta](E-017/edge-v031/06b-tarjeta-cliente.png).
+
 ## Android arm64 local
 
 - PASS · Expo prebuild y el ensamblado Gradle de `5e09f3b` produjeron `MACA-Pedidos-123-arm64.apk` (42,505,542 bytes). Se utilizó el SDK de QA ya instalado y la firma de desarrollo local. Se conservó fuera del repositorio.
@@ -38,25 +51,25 @@ La tarjeta «Lista para enviar» es de la misma sesión ficticia de Edge. La col
 
 | Vista de Pedidos | Edge a 360 × 800 | Tarjeta del cliente | Paso de la landing |
 |---|---|---|---|
-| Estado vacío de Pedidos | ![Estado vacío de Pedidos](E-017/01-pedidos.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 02532-s2](E-017/landing-02532-s2.png) |
-| Asistente · fecha y turno | ![Asistente · fecha y turno](E-017/02-entrega.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 02532-s2](E-017/landing-02532-s2.png) |
-| Asistente · destinatario | ![Asistente · destinatario](E-017/03-destinatario.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 02110-s2](E-017/landing-02110-s2.png) |
-| Asistente · anticipo | ![Asistente · anticipo](E-017/04-anticipo.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
-| Confirmar sin anticipo | ![Confirmar sin anticipo](E-017/05b-confirmar-sin-anticipo.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, anticipo](E-017/landing-03376-s2.png) |
-| Mostrador · folio y seguimiento | ![Mostrador · folio y seguimiento](E-017/05-mostrador.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Puente desde una cotización aceptada | ![Puente desde una cotización aceptada](E-017/07-puente.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Pagos · anillo antes de abonar | ![Pagos · anillo antes de abonar](E-017/08-pago.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
-| Pagos · anillo después de abonar | ![Pagos · anillo después de abonar](E-017/08b-anillo-actualizado.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
-| Historial de pagos | ![Historial de pagos](E-017/08c-historial-pagos.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, anticipo](E-017/landing-03376-s2.png) |
-| Comprobante · vista previa | ![Comprobante · vista previa](E-017/09-comprobante.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Agenda · Mañana y turno | ![Agenda · Mañana y turno](E-017/10-agenda.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 05486-s3](E-017/landing-05486-s3.png) |
-| Hoja de entrega | ![Hoja de entrega](E-017/10b-hoja-entrega.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Entregado · moño | ![Entregado · moño](E-017/10c-liston-entregado.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Volver a un estado anterior | ![Volver a un estado anterior](E-017/10f-corregir-estado.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, entrega](E-017/landing-03798-s2.png) |
-| Hoja de cancelación | ![Hoja de cancelación](E-017/10d-hoja-cancelar.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Cancelado · corte del listón | ![Cancelado · corte del listón](E-017/10e-liston-cancelado.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
-| Tus cotizaciones · filtro por estado | ![Tus cotizaciones · filtro por estado](E-017/11-historial.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
-| Ficha de la clienta | ![Ficha de la clienta](E-017/12-ficha.png) | ![Tarjeta ficticia Lista para enviar](E-017/06b-tarjeta-cliente.png) | ![Cómo pedir, idea](E-017/landing-02110-s2.png) |
+| Estado vacío de Pedidos | ![Estado vacío de Pedidos](E-017/edge-v031/01-pedidos.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 02532-s2](E-017/landing-02532-s2.png) |
+| Asistente · fecha y turno | ![Asistente · fecha y turno](E-017/edge-v031/02-entrega.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 02532-s2](E-017/landing-02532-s2.png) |
+| Asistente · destinatario | ![Asistente · destinatario](E-017/edge-v031/03-destinatario.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 02110-s2](E-017/landing-02110-s2.png) |
+| Asistente · anticipo | ![Asistente · anticipo](E-017/edge-v031/04-anticipo.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
+| Confirmar sin anticipo | ![Confirmar sin anticipo](E-017/edge-v031/05b-confirmar-sin-anticipo.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, anticipo](E-017/landing-03376-s2.png) |
+| Mostrador · folio y seguimiento | ![Mostrador · folio y seguimiento](E-017/edge-v031/05-mostrador.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Puente desde una cotización aceptada | ![Puente desde una cotización aceptada](E-017/edge-v031/07-puente.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Pagos · anillo antes de abonar | ![Pagos · anillo antes de abonar](E-017/edge-v031/08-pago.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
+| Pagos · anillo después de abonar | ![Pagos · anillo después de abonar](E-017/edge-v031/08b-anillo-actualizado.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
+| Historial de pagos | ![Historial de pagos](E-017/edge-v031/08c-historial-pagos.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, anticipo](E-017/landing-03376-s2.png) |
+| Comprobante · vista previa | ![Comprobante · vista previa](E-017/edge-v031/09-comprobante.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Agenda · Mañana y turno | ![Agenda · Mañana y turno](E-017/edge-v031/10-agenda.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 05486-s3](E-017/landing-05486-s3.png) |
+| Hoja de entrega | ![Hoja de entrega](E-017/edge-v031/10b-hoja-entrega.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Entregado · moño | ![Entregado · moño](E-017/edge-v031/10c-liston-entregado.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Volver a un estado anterior | ![Volver a un estado anterior](E-017/edge-v031/10f-corregir-estado.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, entrega](E-017/landing-03798-s2.png) |
+| Hoja de cancelación | ![Hoja de cancelación](E-017/edge-v031/10d-hoja-cancelar.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Cancelado · corte del listón | ![Cancelado · corte del listón](E-017/edge-v031/10e-liston-cancelado.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03798-s2](E-017/landing-03798-s2.png) |
+| Tus cotizaciones · filtro por estado | ![Tus cotizaciones · filtro por estado](E-017/edge-v031/11-historial.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, referencia 03376-s2](E-017/landing-03376-s2.png) |
+| Ficha de la clienta | ![Ficha de la clienta](E-017/edge-v031/12-ficha.png) | ![Tarjeta ficticia Lista para enviar](E-017/edge-v031/06b-tarjeta-cliente.png) | ![Cómo pedir, idea](E-017/landing-02110-s2.png) |
 
 ## Galaxy S21 · Release v0.3.0
 
@@ -94,6 +107,20 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 | Historial de Cotizar | ![Cotizaciones aceptadas con el cliente ficticio en S21](E-017/s21-11-historial.png) | ![Historial filtrado en Edge](E-017/11-historial.png) |
 | Movimiento reducido | ![Detalle del pedido de mostrador con escala 0 en el S21](E-017/s21-16-movimiento-reducido.png) | [Auditoría de movimiento reducido en Edge](E-017/auditoria-movimiento-reducido.json) |
 
+## Galaxy S21 · Release v0.3.1
+
+Prueba del 29 de noviembre de 2026 en el Galaxy S21. El ensayo retomó la [Release v0.3.1](https://github.com/IgnacioBarEsp/maca-cotizador/releases/tag/v0.3.1) después de que Claude verificara el SHA-256 e instalara el APK. ADB detectó el teléfono y «Este teléfono y tu cuenta» mostró «Versión 0.3.1 · android» con la sesión vinculada. La prueba usó un ramo, un cliente y destinatarios ficticios.
+
+| Comprobación | Resultado |
+|---|---|
+| Anillo y anticipo | PASS · «Saldo por cobrar» al 50 % y «Liquidado» al 100 % se ven completos. El asistente muestra `0.00` y «Usar anticipo de $52.00». Un pedido sin anticipo muestra «Anotar anticipo» como acción principal. [Saldo](E-017/s21-v031/s21-08-anillo-saldo.png) · [Liquidado](E-017/s21-v031/s21-08b-anillo-liquidado.png) · [Asistente](E-017/s21-v031/s21-04-anticipo-y-pista.png) · [Acción principal](E-017/s21-v031/s21-08c-accion-principal-anticipo.png). |
+| Agenda y segunda entrega | PASS · La tarjeta mostró modalidad «Envío», colonia ficticia y saldo de $72.00. Tras corregir «Entregado» a «En camino» y volver a entregar, el historial del mismo folio ficticio `D39-0005` conservó ambos registros con destinatarias y relaciones distintas. [Agenda](E-017/s21-v031/s21-10-agenda-envio.png) · [Dos entregas](E-017/s21-v031/s21-10b-dos-entregas.png). |
+| Compartir | PASS · El botón único abrió la hoja de Android. En el compositor de WhatsApp se vieron la imagen del comprobante y su pie de foto para `D39-0005`. Se canceló con Atrás antes de elegir un chat o enviar. La captura del compositor excluye los controles ajenos al contenido de prueba. [Comprobante](E-017/s21-v031/s21-09-comprobante.png) · [Imagen y pie en WhatsApp](E-017/s21-v031/s21-whatsapp-compositor.png). |
+| Sin conexión y QA web | PASS · El S21 creó `D39-0006` desde una cotización aceptada y `D39-0007` desde mostrador en modo avión. Ambos mostraron «Por guardar en tu cuenta». Al volver la red, a los 10.5 s se comprobó que el mostrador ya había salido de la cola. Los dos folios canónicos coincidieron en el S21 y la web de QA autenticada. [Cotización sin red](E-017/s21-v031/s21-14-cotizacion-sin-red.png) · [Mostrador sin red](E-017/s21-v031/s21-14b-mostrador-sin-red.png) · [Cotización sincronizada](E-017/s21-v031/s21-15-cotizacion-sincronizada.png) · [Mostrador sincronizado](E-017/s21-v031/s21-15b-mostrador-sincronizado.png). |
+| Avisos | PASS de programación · Se activaron los avisos con permiso concedido y Android registró una alarma de Expo para el 30 de noviembre a las 12:00, hora del centro de México. SKIP de entrega en pantalla bloqueada · La alarma vencía después de la prueba. Se desactivaron los avisos al terminar. |
+| Rendimiento | PASS de medición · Se reinició `gfxinfo` y se hicieron cuatro desplazamientos por vista. Agenda, 111 fotogramas, 1 con tirón (0.90 %) y p95 de 10 ms. Detalle, 110 fotogramas, 1 con tirón (0.91 %) y p95 de 9 ms. [Salida de gfxinfo](E-017/s21-v031/gfxinfo.txt). |
+| Restauración | PASS · ADB confirmó `stay_on_while_plugged_in=0`, `animator_duration_scale=1` y modo avión apagado. |
+
 ## Compatibilidad y restauración en QA
 
 - PASS · Consulta D1 de solo lectura del 29 de noviembre. QA tenía 4 pedidos y 6 pagos activos. De ellos, 0 pedidos con estado antiguo, 0 con `folioReview` numérico y 0 pagos con formato anterior. La consulta devolvió conteos agregados.
@@ -110,8 +137,8 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 ### Captura y agenda tras la revisión
 
 - PASS · Las pruebas de componentes renderizan importes vacíos, los tres estados del anillo, el botón de liquidación, la modalidad de recolección y la búsqueda por folio base o sufijo. En envío comprueban colonia y saldo y excluyen la calle completa.
-- PASS · La prueba de la auditoría DOM detecta un sufijo desbordado, una etiqueta recortada y una palabra que ocupa dos rectángulos. La auditoría de v0.3.0 registró 21 vistas. Los tres checks de accesibilidad, visual y responsivo quedan pendientes hasta repetir la auditoría con capturas de la nueva versión. [Auditoría de límites de Pedidos](../../../product/app/scripts/audit-orders-dom.mjs).
-- PASS · La pista `0.00` a opacidad 0.78 alcanza una relación calculada de 4.65:1 en crema, 4.68:1 en crema-dorado y 4.96:1 en papel. La auditoría del navegador sobre la nueva exportación sigue pendiente. Edge no estaba disponible por el control interactivo y la revisión automática bloqueó la ejecución de Edge sin interfaz con un perfil de prueba.
+- PASS · La prueba de la auditoría DOM detecta un sufijo desbordado, una etiqueta recortada y una palabra que ocupa dos rectángulos. Antes de la repetición de v0.3.1, los tres checks de accesibilidad, visual y responsivo habían quedado pendientes. [Auditoría de límites de Pedidos](../../../product/app/scripts/audit-orders-dom.mjs).
+- PASS · La pista `0.00` a opacidad 0.78 alcanza una relación calculada de 4.65:1 en crema, 4.68:1 en crema-dorado y 4.96:1 en papel. La repetición en Edge confirmó que la pista está presente en el asistente y en pagos.
 
 ### Licencias de compartir
 
@@ -123,7 +150,7 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 - PASS · La tarjeta y el comprobante renderizados tienen un botón «Compartir». Los centinelas de domicilio, teléfono, nombre de la receptora y notas quedan fuera de ambas vistas. Las pruebas entregan texto y PNG con una llamada de Android o web, prueban el respaldo de texto y la liberación de los temporales.
 - PASS · La prueba del adaptador nativo verifica el canal privado y el contenido completo que se envía a Expo Notifications. El aviso contiene título genérico, conteo y ordinal del turno. Sólo se retiran avisos de Pedidos al limpiar los presentados.
 - PASS · El APK arm64 local compiló con ambas dependencias y la arquitectura nueva. `check-16kb-alignment.mjs` verificó las 21 bibliotecas y `zipalign -c -P 16 4` pasó. SHA-256 `FF8CCCACD2BFC8C33781062CF4627780725D15F2249E1DA3D9D3ED697637B1E0`. La compilación local usó una ruta de trabajo corta después de un fallo de regeneración de Ninja en Windows y dejó advertencias de APIs obsoletas.
-- SKIP · La inspección física del adjunto real y del aviso en la pantalla bloqueada se repite con el APK de la revisión.
+- PASS · En el APK v0.3.1 WhatsApp mostró el adjunto y el pie antes del envío. La entrega de un aviso en pantalla bloqueada queda pendiente. [Prueba física](#galaxy-s21--release-v031).
 
 - PASS · El enlace de «Entregado · moño» ya apuntaba a `E-017/landing-03798-s2.png` en `21bf085`. El nuevo barrido comprobó 84 referencias de imágenes y 6 enlaces locales de E-017, con 0 rutas faltantes.
 - PASS · Las suites finales ejecutaron 93 pruebas en Shared, 114 en Worker y 267 de Vitest más 6 de scripts en App. `tsc --noEmit` pasó en los tres paquetes. OpenSpec estricto, el control de deuda, la paridad de Project OS y la exportación web con configuración ficticia pasaron.
@@ -134,8 +161,8 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 |---|---|
 | 0.1 | El issue y su pertenencia al proyecto están verificados. La lectura de los 12 issues relacionados mostró que los comentarios de alcance siguen pendientes. |
 | 0.2 | Confirmación de MACA mediante formulario y videollamada según D-049. |
-| 1.5, 2.6 y 4.4 | Capturas y contraste de v0.3.0 disponibles. Tras las correcciones se repiten la auditoría visual, los controles a 360 px y la verificación en S21. |
-| 0.3, 2.4, 4.3 y 5.2 | Instalar la versión que sigue a v0.3.0 en S21 y completar la prueba cruzada. Queda inspeccionar el PNG real compartido, la pantalla bloqueada y TalkBack. |
+| 1.5, 2.6 y 4.4 | Capturas comparativas v0.3.1 y auditoría de 21 vistas a 360 px disponibles. Queda resolver los hallazgos de foco y textos largos. |
+| 0.3, 4.3 y 5.2 | v0.3.1 comprobada en S21, con folios cotejados en Edge QA y comprobante visto en WhatsApp antes del envío. Queda observar la entrega en pantalla bloqueada y completar el flujo bidireccional, TalkBack y el ensayo de movimiento del piloto. |
 | 5.1 | El Worker de QA estaba desplegado y se restauró durante el ensayo. Queda medir CPU y contención y comparar los invariantes de datos antes y después de la restauración. |
 | 6.1 y 6.2 | Revisión adversarial independiente, comprobación de los hallazgos y gate final de archivo. |
 | 3.2, 3.3, 4.1 y 4.2 | Post-piloto. Resumen ampliado, pedidos de plataforma y reglas de operación, con aprobación fechada. |
