@@ -303,9 +303,9 @@
     {
       "id": "data-owner-approval",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281",
-      "justification": "MACA todavía debe aprobar los supuestos y la retención en la sesión D-049. La excepción 0.2 documenta fecha y recuperación. La política v1 no exime la aprobación exigida por la superficie activa de datos.",
+      "justification": "Ignacio aprobó el diccionario por delegación (D-044), como en build-quoter y build-product-base-and-catalog. El piloto solo usa clientes, ramos y pedidos ficticios en QA; los datos reales de pedidos esperan la retención que MACA confirme en la sesión D-049 (D-019), registrada como la excepción 0.2 con fecha y recuperación.",
       "profileCondition": null
     },
     {
