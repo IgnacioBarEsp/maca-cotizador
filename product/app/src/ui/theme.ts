@@ -20,6 +20,8 @@ export const color = {
   softSage: '#EDF2E9',
   line: '#D9DAD7',
   lineStrong: '#BEC7CC',
+  priceEditable: '#7D8A96',
+  pricePlaceholder: '#76838F',
   switchOff: '#6F7C89',
   danger: '#9B2C2C',
   dangerLine: '#D7A9A7',

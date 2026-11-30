@@ -35,9 +35,9 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
   - **Evidencia E-020 (4.2)**: matriz campo/tipo/obligación/dato personal/validación para el modo, precio y referencia, revisión de las fuentes vigentes y enlaces a dos saltos.
 - [ ] 4.3 Registrar la comparación visual de precios, modo y portada en Galaxy S21 y Edge con datos ficticios. Comprobar controles de teclado y lector de pantalla, escala del texto, movimiento reducido y estados cargando, vacío, error y sin conexión.
   - **Evidencia E-020 (4.3)**: capturas, contraste, tamaños de toque, comparación con prototipo y resultados de recorridos en ambos dispositivos.
-  - Edge a 360 px registrado. Pendiente el S21 y el cierre de la revisión visual.
+  - Edge v3.1 a 360 px registrado. Pendiente Galaxy S21 y lector físico.
 - [ ] 4.4 Ejecutar la validación estricta y las suites completas de shared, server y app con typecheck. Obtener la revisión adversarial independiente y corregir todos los Blockers y Majors.
   - **Evidencia E-020 (4.4)**: comandos, resultados y referencia a la revisión con hallazgos clasificados.
-  - Validación y suites registradas. Pendiente la revisión adversarial independiente.
+  - Validación y suites registradas. Queda pendiente confirmar M-05 con lector nativo antes de declarar cero Major.
 - [ ] 4.5 Cerrar las evidencias del plan, dejar `readiness.json` verificable y ejecutar `npm run sdd:ready:archive -- --change prices-and-discounts --run-local`. Resolver cada FAIL antes de archivar y sincronizar las specs.
   - **Evidencia E-020 (4.5)**: referencias y veredicto del gate, ensayo del orden de despliegue, archivo y trazabilidad del PR de cierre.

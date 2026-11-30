@@ -35,13 +35,13 @@
 La ventana aprobada en [f5e2a62](https://github.com/IgnacioBarEsp/maca-cotizador/commit/f5e2a62) es una sesión de QA para activar primero el Worker v3 y actualizar después la app del S21. La ventana de los teléfonos de MACA corresponde al piloto.
 
 1. Registrar versión del Worker y de la app, revisar bandejas y respaldar en privado los ajustes y las capturas pendientes. Verificar el mínimo 3 y la recepción de pedidos y cotizaciones con datos de QA.
-2. Ante un problema de importes, guardar «Porcentajes de antes» con el Worker v3. Ante pérdida de datos, suspender las escrituras de precios y recuperar el par en v3. Las operaciones pendientes de precios heredadas se revisan desde su propuesta, a partir del estado vigente.
+2. Ante un problema de importes, guardar «Como en tu Excel» con el Worker v3. Ante pérdida de datos, suspender las escrituras de precios y recuperar el par en v3. Las operaciones pendientes de precios heredadas se revisan desde su propuesta, a partir del estado vigente.
 3. Para volver al Worker anterior, mantener las escrituras detenidas, respaldar el par completo y proyectar únicamente `setting/global` a los cuatro campos anteriores. Verificar los factores propios y las bandejas antes de reabrir. Los snapshots enviados se conservan. Al volver a v3, restaurar los valores respaldados y conciliar las ediciones posteriores antes de reabrir.
 
 ## Pantalla y cotizaciones
 
 - PASS · 3.1. `pricingPreview.test.ts` y `settingsRows.test.ts` verifican que cada opción muestre el mismo resultado que Cotizar ($416/$360), que Ajustes muestre el modo, que los adicionales se sumen aparte y que sin un ramo calculable se conserve el modo sin presentar importes de muestra. La persistencia local se comprueba con `catalog/repository.test.ts`, incluido el rechazo de un formulario abierto sobre precios anteriores.
-- PASS · 3.2. La hoja admite alta, edición, quitar una referencia secundaria y reasignar el precio completo. El contrato visual se ejecutó con una mutación que introduce un chip. Se probaron los cinco cruces hápticos con vibración y con la preferencia desactivada, sin redondear el porcentaje de partida.
+- PASS · 3.2 en el diseño anterior. La hoja admite alta, edición, quitar una referencia secundaria y reasignar el precio completo. El contrato visual se ejecutó con una mutación que introduce un chip. Se probaron los cinco cruces hápticos con vibración y con la preferencia desactivada, sin redondear el porcentaje de partida.
 - PASS · 3.3. App prueba la procedencia de modo guardada en la primera referencia y el aviso con factores iguales. Recalcular respeta los materiales de temporada, mantiene importe y motivo manuales y actualiza la sugerencia automática. «Hacer otra versión» captura el modo vigente. El Worker local rechaza reescribir las referencias de una enviada.
 - PASS · App: 363 pruebas de Vitest y 9 de Node más typecheck. Server: 18 pruebas dirigidas de precios y cotizaciones más typecheck.
 
@@ -64,7 +64,7 @@ La ventana aprobada en [f5e2a62](https://github.com/IgnacioBarEsp/maca-cotizador
 
 - PASS · 4.2. Los campos, tipos, obligación, datos personales y validaciones del par de precios y de las referencias están en el [diccionario](../10-data-model.md). D-012 y D-035 recogen los modos y el cambio de protocolo en las [decisiones del producto](../03-decisions.md). Los [criterios de aceptación](../11-acceptance-criteria.md), el [contrato visual](../ux/07-contrato-visual.md) y la [nota de versión](../nota-version-121.md) describen lo que se ve y cómo volver al cálculo de antes. Se verificaron enlaces nuevos y la ruta en dos saltos desde el [README raíz](../../../README.md) por el [índice de residencia](../README.md).
 
-## Edge a 360 px
+## Edge a 360 px · evidencia del diseño anterior
 
 - PASS · Parte web de 4.3. Se exportó la app web local y se ejecutaron sus componentes en Edge 158.0.4370.45, con viewport 360 × 800, un catálogo ficticio y un almacén local sin llamadas a QA. Se verificaron el nombre y el efecto de las opciones, el cambio por teclado, descartar, agregar y marcar una promoción, elegir el precio completo, guardar como pendiente, lectura sin cuenta y recuperación tras un error simulado. La inspección frente a las pantallas 2 y 3 del prototipo v4 comprobó orden, jerarquía y ausencia de texto recortado al ancho probado.
 - Revisión de controles · La inspección de las capturas permitió identificar el efecto de editar el número subrayado, comparar los modos, agregar un precio, usar un nombre sugerido, sumar o restar cinco puntos y marcar una promoción. La prueba del recién llegado independiente y la evidencia en S21 quedan abiertas en 4.3.
@@ -92,7 +92,7 @@ Se ejecutaron `npm test` y `npm run typecheck` en cada paquete de producto. El W
 
 ## Correcciones de la revisión adversarial (parte A)
 
-- PASS · B-04. `SettingsScreen.tsx` explica en «Forma de calcular» el efecto de pasar a «Porcentajes actualizados»: con ramo calculable muestra los importes del ejemplo (80 % y el segundo precio); sin ramo muestra la diferencia por factores (× 1.8 pasa a × 2.08 en 80 %) y el paso para volver («Porcentajes de antes (como en tu Excel)» → «Guardar precios»). Commit `7a75ca6`.
+- PASS · B-04 en el diseño anterior. `SettingsScreen.tsx` explica en «Forma de calcular» el efecto de pasar a «Porcentajes corregidos»: con ramo calculable muestra los importes del ejemplo (80 % y el segundo precio); sin ramo muestra la diferencia por factores (× 1.8 pasa a × 2.08 en 80 %) y el paso para volver («Como en tu Excel» → «Guardar precios»). Commit `7a75ca6`.
 - PASS · M-01. `PriceEditor.tsx` y `pricingPreview.ts` nombran la fila que queda fuera de rango al cambiar la base (`invalidPricingPriceNames`) y muestran un error accesible con el nombre. `pricingPreview.test.ts` cubre cero cuantizado y desborde. Commit `6e5bdbe`.
 - PASS · M-03. `pricingPreview.ts` agrega `quoteStaleNotice` y `QuoteFlow.tsx` muestra aviso combinado cuando coinciden cambio de modo y cambios de catálogo, con conteo de líneas. `pricingPreview.test.ts` cubre el caso combinado. Commit `ce73957`.
 - PASS · M-05. `SettingsScreen.tsx` incluye ganancia o pérdida en `accessibilityLabel` de cada fila editable mediante `priceGainLabel`; `pricingPreview.test.ts` lo cubre. Commit `eef3ab4`.
@@ -101,3 +101,18 @@ Se ejecutaron `npm test` y `npm run typecheck` en cada paquete de producto. El W
 - PASS · m-04. `kit.tsx` acepta `ref` y `onKeyDown` en `Tap`; `SettingsScreen.tsx` mueve foco/selección con flechas en el radiogrupo de «Forma de calcular» usando `moveRadioIndex`. `settingsRows.test.ts` cubre la navegación. Commit `607aa39`.
 
 Validación ejecutada en `product/app`: `npm test` 370 Vitest + 9 Node = 379 pruebas, `npm run typecheck` PASS.
+
+
+## Correcciones de la revisión adversarial (parte B)
+
+- PASS · B-01, B-02 y m-03. Edge monta el árbol real de la app con un catálogo ficticio. Se editó «Al 80 %», se recibió otra revisión con × 1.65 y promoción, y se comprobó el rechazo antes de guardar. El borrador sobrevivió al bloqueo y al cambio de pestaña. Durante el bloqueo, los campos quedaron fuera del árbol accesible. El par remoto y el moño se conservaron.
+- PASS · B-03. La prueba del Worker restaura una época con una operación pendiente, una fallida y una en conflicto. Cada propuesta reaparece con su ID y el par canónico restaurado. La siguiente sincronización conserva las propuestas disponibles sin repetirlas.
+- PASS · M-02. `node --test test/pricing-transition.mjs` en Server ejecuta motor y Worker anteriores de `cb76c4b` y motor y Worker v3 sobre D1 persistido. La bandeja se cierra y reabre con los dos adaptadores IndexedDB. Se pierde el ACK de una escritura real en v1, el motor anterior envía un lote v2 con pedido y pago, ambos cortes rechazan el protocolo incompatible y v3 recupera los IDs originales. El simulador somete pares de precios concurrentes a fallas de red. El ensayo de reversión proyecta los ajustes como nueva revisión para un cursor que ya avanzó y comprueba la vuelta a v3.
+- PASS · M-04. El contrato falla con mutaciones de color con alfa, divisores sin guarda, dorado adicional, tarjetas, campos con borde, ayuda, hojas y alta con relleno. En Edge 158.0.4370.45, las dos opciones ocupan dos líneas cada una a 360 px con texto al 100 %, 150 % y 200 %.
+- PASS · M-06 y M-07. Los pasos −/+ usaron pulsación instantánea hasta su retiro en v3.1. El [ensayo de rutas en Edge](../../../product/app/scripts/test-settings-routes.mjs) abre Cuenta desde la marca, recorre Atrás desde cotización a ficha y de las raíces a Cotizar, entra a un pedido por su ID y comprueba el límite de diez desde los controles, incluyendo reutilizar la décima plaza. Usa el adaptador de prueba del botón Atrás y del aviso de pedido.
+- PASS · Parte A y v3.1. El cálculo y la identificación de filas inválidas usan los dos modos de validación. Los nombres porcentuales comparten un solo patrón. La edición en línea sustituye la hoja y sus ayudas. Las flechas cambian selección y foco sin perder el acceso con Espacio. Se verificaron × 1.8, $360 y «ganas $160» por defecto, × 2.08, $416 y «ganas $216» al elegir «Porcentajes corregidos», y la vista previa inmediata de una fila nueva. #135 conserva el diseño del control de promoción.
+- PASS · Auditoría web A-1 a A-4. Sobre crema, el subrayado gris mide 3.14:1, el dorado 5.73:1 y el valor de ejemplo 3.45:1. Solo nombre y factor reciben el color tenue. En Edge se midieron objetivos de 156 × 48 px para el nombre, 60 × 48 px para el factor secundario y 100 × 48 px para el principal. «Agregar precio» tiene nombre accesible. La fila vacía se retira al dejarla. El gesto, la pulsación larga y el teclado revelan «Quitar» y se probó «Deshacer».
+- PASS · Punto 5. La spec exige que la pantalla principal se entienda con su cuenta y sus valores editables. Los datos históricos aparecen en «Forma de calcular».
+- PASS · Suites completas y typecheck. Shared 97, Server 120 y App 382 Vitest + 9 Node. El ensayo D4/D8 pasó aparte. OpenSpec estricto registró 18 válidos y 0 fallidos.
+- WARN · Metro informó que `FORCE_COLOR` prevalecía sobre `NO_COLOR`. La exportación local y los recorridos de Edge terminaron.
+- SKIP · La comparación de Edge usa capturas locales del prototipo privado con datos ficticios. Quedan pendientes la prueba con una persona que vea el diseño por primera vez, la comprobación de M-05 con TalkBack y la evidencia en Galaxy S21. La validación física de los dos teléfonos queda para el piloto.

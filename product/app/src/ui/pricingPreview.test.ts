@@ -79,8 +79,8 @@ describe('vista previa de precios', () => {
   it('explica la diferencia histórica con importes reales o con los factores', () => {
     const historical = pricingExampleInMode(catalog, catalog.models[0]!, { ...pricing, mode: 'independent' });
     const withAmounts = historicalPricingExplanation(pricing, historical);
-    expect(withAmounts).toContain('«Al 80 %» daba $360, el 69 % del precio completo.');
-    expect(withAmounts).toContain('«Al 75 %» daba $350, el 67 % del precio completo.');
+    expect(withAmounts).toContain('«Al 80 %» daba $360, que es el 69 % del precio completo y no el 80 %.');
+    expect(withAmounts).toContain('«Al 75 %» daba $350, que es el 67 % del precio completo y no el 75 %.');
     expect(historicalPricingExplanation(pricing, null)).toContain('× 1.8, el 69 % de × 2.6');
   });
 

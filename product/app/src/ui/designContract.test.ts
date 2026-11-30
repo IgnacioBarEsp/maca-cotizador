@@ -115,9 +115,11 @@ describe('contrato visual', () => {
 
   function pricingViolations(text: string): string[] {
     const violations = reorganizedViolations(text);
-    const gold = text.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bcolor\.(?:gold|goldText|softGold)\b/g) ?? [];
+    const gold = text.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bcolor\.(?:gold|goldText|softGold)\b|\btype\.price\b|#(?:C9A227|755B00|FBF2D3)\b/gi) ?? [];
     if (gold.length > 1) violations.push('más de un acento dorado');
-    if (text.includes('styles.divider') && !text.includes('index > 0 && rows.length >= 4 && styles.divider')) {
+    const dividers = text.match(/styles\.divider\b/g) ?? [];
+    const guarded = text.match(/index > 0 && rows\.length >= 4 && styles\.divider\b/g) ?? [];
+    if (dividers.length !== guarded.length) {
       violations.push('divisor fuera de la lista');
     }
     if (/<(?:Card|Modal)\b|backgroundColor:\s*(?:color\.paper|['"](?:white|#fff(?:fff)?)['"])/i.test(text)) violations.push('superficie de papel u hoja');
@@ -141,6 +143,7 @@ describe('contrato visual', () => {
     ['color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
     ['divisor fuera de la lista', 'index > 0 && rows.length', 'rows.length'],
     ['más de un acento dorado', 'borderTopColor: color.line', 'borderTopColor: color.goldText'],
+    ['más de un acento dorado', 'borderTopColor: color.line', "borderTopColor: '#C9A227'"],
     ['superficie de papel u hoja', '<View style={styles.formula}>', '<Card style={styles.formula}>'],
     ['superficie de papel u hoja', "photo: { width:", 'photo: { backgroundColor: color.paper, width:'],
     ['etiqueta sobre el título', '<Title>Precios y descuentos', '<Eyebrow>Favoritos</Eyebrow><Title>Precios y descuentos'],
@@ -186,6 +189,20 @@ describe('contrato visual', () => {
     ['OrderKit.tsx', 'stroke={color.line}', 'stroke="rgba(74,109,140,0.32)"'],
   ])('detecta un color con opacidad en una copia modificada de %s', (file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(solidColorViolations(read)).toEqual([file]));
+  });
+
+  it('los subrayados y valores de ejemplo contrastan con la crema', () => {
+    const inputs = source('PriceEditor.tsx');
+    expect(inputs).toContain('textDecorationColor: color.priceEditable');
+    expect(inputs.match(/placeholderTextColor=\{color.pricePlaceholder\}/g)).toHaveLength(2);
+    expect(inputs).toContain('minHeight: TARGET');
+    for (const token of [color.priceEditable, color.pricePlaceholder, color.goldText]) {
+      expect(contrast(token, color.cream)).toBeGreaterThanOrEqual(3);
+    }
+    withMutatedCopy('theme.ts', color.priceEditable, '#C3C7C8', (read) => {
+      const weak = /priceEditable: '(#[0-9A-F]{6})'/.exec(read('theme.ts'))?.[1];
+      expect(weak && contrast(weak, color.cream)).toBeLessThan(3);
+    });
   });
 
   it('la pista apagada contrasta al menos 3 a 1 con la crema y el pulgar de papel', () => {

@@ -96,7 +96,7 @@ export function historicalPricingExplanation(pricing: WorkshopPricing, totals: T
       : Rational.fromDecimal(price.multiplier).div(Rational.fromDecimal(base.multiplier))).mul(Rational.of(100));
     if (ratio.toFixed(0) === percent) return [];
     return [ref && full
-      ? '«' + priceName(price) + '» daba ' + pricingMoney(ref.priceCents) + ', el ' + ratio.toFixed(0) + ' % del precio completo.'
+      ? '«' + priceName(price) + '» daba ' + pricingMoney(ref.priceCents) + ', que es el ' + ratio.toFixed(0) + ' % del precio completo y no el ' + percent + ' %.'
       : '«' + priceName(price) + '» usaba × ' + price.multiplier + ', el ' + ratio.toFixed(0) + ' % de × ' + base.multiplier + '.'];
   });
   return sentences.length ? 'En tu Excel, ' + sentences.join(' ') + ' Puedes seguir usando esos precios si los prefieres.' : null;
@@ -119,7 +119,8 @@ export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): st
 
 export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {
   const base = pricing.prices.find((price) => price.isBase);
-  if (!base || !isMultiplier(base.multiplier)) return [];
+  if (!base) return [];
+  if (!isMultiplier(base.multiplier)) return [priceName(base)];
   return pricing.prices.flatMap((price) => {
     const multiplier = pricing.mode === 'percentage' && !price.isBase
       ? factorFromPercent(base.multiplier, price.percent)

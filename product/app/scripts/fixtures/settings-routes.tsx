@@ -1,0 +1,113 @@
+// Offline fixture used by test-settings-routes.mjs. The only substituted services are storage, auth and the notification platform.
+import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
+import { useFonts } from 'expo-font';
+import { useEffect, useState, type ComponentType } from 'react';
+import { BackHandler, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
+import { readOrders, type OrderRecord } from '../../src/order/repository';
+import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
+import type { SessionApi } from '../../src/shell/useSession';
+import { UnlinkedTransport } from '../../src/sync/http-transport';
+import { color } from '../../src/ui/theme';
+
+const transport = new UnlinkedTransport();
+const store = new MemoryRecordStore();
+const newId = () => crypto.randomUUID();
+const deps: CatalogDeps = {
+  store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',
+  engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
+};
+const browser = globalThis as typeof globalThis & Record<string, unknown>;
+const backListeners: Array<Parameters<typeof BackHandler.addEventListener>[1]> = [];
+BackHandler.addEventListener = (_event, listener) => {
+  backListeners.push(listener);
+  return { remove() {
+    const index = backListeners.indexOf(listener);
+    if (index !== -1) backListeners.splice(index, 1);
+  } };
+};
+browser.backFixture = () => [...backListeners].reverse().some((listener) => listener({ type: 'hardwareBackPress', timeStamp: performance.now() }));
+
+async function seed() {
+  const fields = { ...SEED_SETTINGS };
+  if (new URL(location.href).searchParams.has('full')) {
+    const starter = JSON.parse(String(fields.factors));
+    fields.factors = JSON.stringify([...starter, ...Array.from({ length: 7 }, (_, index) => ({
+      ...starter[2], id: 'f-extra-' + index, label: 'Precio ' + (index + 4),
+    }))]);
+  }
+  await store.applyPullPage([{
+    entity: 'setting', id: SETTING_ID, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false, fields,
+  }], {});
+  const { id } = await saveMaterial(deps, null, {
+    name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 3,
+    seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+  });
+  await saveModel(deps, null, {
+    name: 'Ramo ficticio', description: '', variants: [], active: true,
+    recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
+  });
+  const catalog = await loadCatalog(store);
+  const client = await saveClient(deps, null, { name: 'Florista ficticia', channel: 'whatsapp', phone: '', notes: '' });
+  if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
+  const clientId = client.id;
+  const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
+  const quote = await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
+  const order = (id: string, folio: string, description: string): OrderRecord => ({
+    id, folio, quoteId: quote.id, clientId, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
+    totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: '2026-11-30', shiftId: null,
+    deliveryTime: null, createdAt: deps.now(), createdBy: deps.author, pending: false, practice: false, lines: draft.lines,
+    fields: {}, folioReview: false,
+  });
+  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };
+  return { catalog, quoteData: await loadQuotes(store), orderData };
+}
+
+let initial: ReturnType<typeof seed> | null = null;
+const session = { store, images: transport, linkedCode: null };
+
+export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
+  const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
+  const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
+  const [phase, setPhase] = useState('lista');
+  const [message, setMessage] = useState('');
+  const [pending, setPending] = useState(0);
+  useEffect(() => { void (initial ??= seed()).then(setData); }, []);
+  browser.lockFixture = () => setPhase('bloqueada');
+  browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
+  browser.priceFromOtherPhone = async () => {
+    const existing = (await store.getRecord('setting', SETTING_ID))!;
+    const pricing = readWorkshopPricing(existing.fields);
+    const fields = { ...existing.fields, pricingMode: 'independent', factors: JSON.stringify(pricing.prices.map((row) =>
+      row.id === 'f80' ? { ...row, multiplier: '1.65', isPromo: true } : row)) };
+    await store.applyPullPage([{ ...existing, revision: 2, seq: 2, fields }], {});
+    const catalog = await loadCatalog(store);
+    setData((current) => current && { ...current, catalog });
+  };
+  if (!fonts || !data) return null;
+  const api = {
+    ...data, phase, session, message, setMessage, pending, ordersEnabled: true,
+    preferences: { vibration: false, reminders: true, motion: 'reducido' },
+    failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
+    requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
+    change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
+      try {
+        const result = await action(deps);
+        const catalog = await loadCatalog(store);
+        const quoteData = await loadQuotes(store);
+        setData((current) => current && { ...current, catalog, quoteData });
+        setPending(1);
+        return result;
+      } catch (error) {
+        setMessage(String(error));
+        return null;
+      }
+    },
+  } as unknown as SessionApi;
+  return <SafeAreaProvider><View style={{ flex: 1, backgroundColor: color.cream }}><Gate api={api} /></View></SafeAreaProvider>;
+}

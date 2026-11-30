@@ -60,7 +60,7 @@ Alternativas descartadas. Recalcular en silencio cambiaría borradores negociado
 
 - Se usa el primer ramo calculable del catálogo y su foto cuando existe. La cuenta muestra costo, factor base y precio completo. Los adicionales conservan su precio y se omite la igualdad si hay un componente sin factor. El redondeo visible usa «≈» cuando corresponde.
 - Nombre y factor se editan en la fila y actualizan importe y ganancia o pérdida. Con un nombre porcentual en «Porcentajes corregidos», la fila muestra el factor derivado sin editarlo.
-- «+» agrega una fila vacía. Solo el nombre y el valor del factor tienen color tenue inicial. Guardar requiere nombre y factor positivo. Deslizar a la izquierda ofrece quitar, con «Deshacer».
+- «+» agrega una fila vacía. Solo el nombre y el valor del factor tienen color tenue inicial. Guardar requiere nombre y factor positivo. Deslizar a la izquierda o mantener presionada una fila ofrece quitar, con «Deshacer». La fila sin datos se retira al dejarla. Los campos tienen 48 px de toque y subrayado de al menos 3:1.
 - El moño identifica una promoción existente. El dato se conserva y el control pertenece a #135.
 - La edición conserva el par visto al empezar. Una actualización concurrente bloquea el guardado y conserva el borrador. Bloquear el teléfono oculta la edición. Cambiar de pestaña conserva el borrador.
 ### D7. Comparación directa para la tesis
