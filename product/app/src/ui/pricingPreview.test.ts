@@ -3,7 +3,7 @@ import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { firstPricingExample, priceFormula, pricingExampleInMode, pricingStep, proposedPricing } from './pricingPreview';
+import { firstPricingExample, invalidPricingPriceNames, priceFormula, priceGainLabel, priceName, pricingExampleInMode, pricingStep, proposedPricing, quoteStaleNotice } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -69,5 +69,50 @@ describe('vista previa de precios', () => {
       opId: op.opId, op, current: { entity: 'setting', id: 'global', revision: 2, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields },
     }, current);
     expect(restored).toMatchObject({ mode: 'independent', prices: current.prices });
+  });
+
+  it('agrega «Al» solo a etiquetas que son un porcentaje completo', () => {
+    const base = { id: 'x', multiplier: '1.8', percent: '80', isBase: false, isPromo: false };
+    expect(priceName({ ...base, label: '80 %' })).toBe('Al 80 %');
+    expect(priceName({ ...base, label: '80,5 %' })).toBe('Al 80,5 %');
+    expect(priceName({ ...base, label: '14 de febrero' })).toBe('14 de febrero');
+    expect(priceName({ ...base, label: '2x1 mayo' })).toBe('2x1 mayo');
+  });
+
+  it('describe la ganancia o pérdida para la fila accesible', () => {
+    expect(priceGainLabel(41600, 20000)).toBe('ganas $216');
+    expect(priceGainLabel(16000, 20000)).toBe('queda $40 debajo de tu costo');
+  });
+
+  it('combina cambio de modo y conteo de líneas del catálogo en el aviso', () => {
+    expect(quoteStaleNotice(true, 2)).toBe(
+      'Este borrador usa precios anteriores de «Precios y descuentos» y hay 2 precios para revisar en tu cotización.',
+    );
+    expect(quoteStaleNotice(true, 1)).toBe(
+      'Este borrador usa precios anteriores de «Precios y descuentos» y hay un precio para revisar en tu cotización.',
+    );
+    expect(quoteStaleNotice(true, 0)).toBe('Este borrador usa precios anteriores de «Precios y descuentos».');
+    expect(quoteStaleNotice(false, 3)).toBe('Hay 3 precios para revisar en tu cotización.');
+  });
+
+  it('nombra la fila que queda fuera de rango al cambiar la base', () => {
+    const tiny: WorkshopPricing = {
+      mode: 'percentage',
+      prices: [
+        { id: 'base', label: 'Completo', multiplier: '2.6', percent: '100', isBase: true, isPromo: false },
+        { id: 'promo', label: 'Clienta frecuente', multiplier: '0.0001', percent: '0.01', isBase: false, isPromo: false },
+      ],
+    };
+    expect(invalidPricingPriceNames({ ...tiny, prices: tiny.prices.map((p) => p.isBase ? { ...p, multiplier: '0.1' } : p) }))
+      .toEqual(['Clienta frecuente']);
+    const overflow: WorkshopPricing = {
+      mode: 'percentage',
+      prices: [
+        { id: 'base', label: 'Completo', multiplier: '2.6', percent: '100', isBase: true, isPromo: false },
+        { id: 'high', label: 'San Valentín', multiplier: '9999999', percent: '9999999', isBase: false, isPromo: false },
+      ],
+    };
+    expect(invalidPricingPriceNames({ ...overflow, prices: overflow.prices.map((p) => p.isBase ? { ...p, multiplier: '9999999' } : p) }))
+      .toEqual(['San Valentín']);
   });
 });

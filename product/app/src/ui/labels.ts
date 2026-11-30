@@ -59,9 +59,12 @@ export function baseFactor(factors: Factor[]): Factor | undefined {
   return factors.find((factor) => factor.isBase) ?? factors[0];
 }
 
+const PERCENT_LABEL = /^(?:al\s+)?\d+(?:[.,]\d+)?\s*%$/i;
+
 /** «al 100 %» from the factor label «100 %», or the label as is when it has another form. */
 export function referenceName(factor: Pick<Factor, 'label'>): string {
-  return /^\d/.test(factor.label.trim()) ? `al ${factor.label.trim()}` : factor.label.trim();
+  const label = factor.label.trim();
+  return PERCENT_LABEL.test(label) ? `al ${label.replace(/^(?:al\s+)?/i, '')}` : label;
 }
 
 export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], factors: Factor[]): number | null {

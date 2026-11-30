@@ -2,7 +2,7 @@ import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor, Totals } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isPercent, isPricingMode, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPercent, isPricingMode, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
@@ -15,6 +15,11 @@ export const PRICING_NAMES: Record<PricingMode, string> = {
 };
 
 export const pricingMoney = (cents: number | bigint) => formatMoney(cents).replace(/\.00$/, '');
+
+export function priceGainLabel(priceCents: number, costCents: number): string {
+  const gain = priceCents - costCents;
+  return gain < 0 ? `queda ${pricingMoney(-gain)} debajo de tu costo` : `ganas ${pricingMoney(gain)}`;
+}
 
 export function firstPricingExample(catalog: Catalog, factors: Factor[]) {
   for (const model of catalog.models) {
@@ -43,10 +48,13 @@ export function pricingExampleInMode(catalog: Catalog, model: Catalog['models'][
   return totals.ok ? totals.totals : null;
 }
 
+const PERCENT_LABEL = /^(?:al\s+)?\d+(?:[.,]\d+)?\s*%$/i;
+
 export function priceName(price: WorkshopPrice): string {
   if (price.isBase && /^\s*(?:al\s+)?100\s*%\s*$/i.test(price.label)) return 'Precio completo';
   const label = referenceName(price);
-  return /^al\s/i.test(label) ? label[0]!.toUpperCase() + label.slice(1) : label;
+  if (PERCENT_LABEL.test(price.label.trim())) return label[0]!.toUpperCase() + label.slice(1);
+  return label;
 }
 
 export function priceValue(price: WorkshopPrice, mode: PricingMode): string {
@@ -79,6 +87,32 @@ export function pricingStep(value: string, change: -5 | 5, vibration: boolean) {
     return change > 0 ? before.compare(mark) < 0 && after.compare(mark) >= 0 : before.compare(mark) > 0 && after.compare(mark) <= 0;
   });
   return { value: next, tick };
+}
+
+export function moveRadioIndex(current: number, delta: 1 | -1, length: number): number | null {
+  const next = current + delta;
+  return next >= 0 && next < length ? next : null;
+}
+
+export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): string | null {
+  if (pricesChanged && staleCount > 0) {
+    return `Este borrador usa precios anteriores de «Precios y descuentos» y hay ${staleCount === 1 ? 'un precio' : `${staleCount} precios`} para revisar en tu cotización.`;
+  }
+  if (pricesChanged) return 'Este borrador usa precios anteriores de «Precios y descuentos».';
+  if (staleCount === 1) return 'Hay un precio para revisar en tu cotización.';
+  if (staleCount > 1) return `Hay ${staleCount} precios para revisar en tu cotización.`;
+  return null;
+}
+
+export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {
+  const base = pricing.prices.find((price) => price.isBase);
+  if (!base || !isMultiplier(base.multiplier)) return [];
+  return pricing.prices.flatMap((price) => {
+    const multiplier = pricing.mode === 'percentage' && !price.isBase
+      ? factorFromPercent(base.multiplier, price.percent)
+      : price.multiplier;
+    return typeof multiplier === 'string' && isMultiplier(multiplier) ? [] : [priceName(price)];
+  });
 }
 
 export function proposedPricing(conflict: Conflict, current: WorkshopPricing): WorkshopPricing | null {
