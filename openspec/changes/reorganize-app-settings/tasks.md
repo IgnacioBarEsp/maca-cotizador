@@ -74,7 +74,7 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
   - **Evidencia:** la comparación lado a lado en E-019.
 - [x] 6.2 Pruebas completas de `product/app` y `product/shared`, más `typecheck` y `openspec:validate` estricto.
   - **Evidencia:** cifras en E-019, sin pruebas perdidas respecto a 0.2.
-- [ ] 6.3 Revisión adversarial independiente, con 0 Blocker y 0 Major abiertos.
+- [x] 6.3 Revisión adversarial independiente, con 0 Blocker y 0 Major abiertos.
   - **Evidencia:** `docs/residencia/evidence/E-019-revision-adversarial.md`.
 - [ ] 6.4 Escribir `readiness.json`, correr `npm run sdd:ready:archive -- --change reorganize-app-settings --run-local` y archivar. Después de archivar:
   - actualizar el Purpose de `product-maintenance`, que nombra «Mis precios»;
