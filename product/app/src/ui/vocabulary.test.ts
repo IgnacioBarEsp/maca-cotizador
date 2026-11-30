@@ -35,6 +35,9 @@ const SOURCES = [
 
 /** Glossary «no se usa» → «se usa» (plan de experiencia, plan 3). */
 const BANNED: { word: RegExp; instead: string }[] = [
+  { word: /\bMás\b/, instead: 'Ajustes u otro nombre que describa la acción' },
+  { word: /mis precios/i, instead: 'Precios y descuentos' },
+  { word: /este teléfono y tu cuenta/i, instead: 'Tu cuenta y este teléfono' },
   { word: /\bmateriales?\b/i, instead: 'flores e insumos' },
   { word: /\bmodelos?\b/i, instead: 'ramos' },
   { word: /\bfactor(es)?\b/i, instead: 'precio al 100 %' },
@@ -82,6 +85,11 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(texts).toContain('Elige un material');
     expect(texts).toContain('Vincula el dispositivo');
     expect(texts).not.toContain('material');
+  });
+
+  it('detecta los nombres antiguos en títulos, etiquetas y avisos', () => {
+    const texts = visibleTexts('<Title>Más</Title><BackBar label="Más opciones" /><Notice>Revisa «Mis precios» en «Este teléfono y tu cuenta».</Notice>');
+    expect(texts.flatMap((text) => BANNED.slice(0, 3).filter(({ word }) => word.test(text)))).toHaveLength(4);
   });
 
   it('detecta vocabulario de sistema en avisos y acciones de pedido', () => {

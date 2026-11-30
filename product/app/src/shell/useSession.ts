@@ -299,7 +299,7 @@ export function useSession() {
           setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
-        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Este teléfono y tu cuenta». Lo pendiente se conserva.');
+        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
       }, { background: true });
     } finally {

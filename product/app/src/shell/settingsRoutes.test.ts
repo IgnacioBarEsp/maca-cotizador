@@ -8,7 +8,7 @@ const clients = readFileSync(join(__dirname, '../ui/ClientsScreen.tsx'), 'utf8')
 describe('rutas de las cinco pestañas', () => {
   it.each([
     ['cotizar', 'HomeScreen'], ['pedidos', 'OrdersScreen'], ['clientes', 'ClientsScreen'],
-    ['catalogo', 'CatalogScreen'], ['ajustes', 'MoreScreen|AjustesScreen'],
+    ['catalogo', 'CatalogScreen'], ['ajustes', 'AjustesScreen'],
   ])('%s tiene una pantalla de entrada', (tab, screen) => {
     expect(root).toMatch(new RegExp("tab === '" + tab + "' && <(?:" + screen + ")\\b"));
   });

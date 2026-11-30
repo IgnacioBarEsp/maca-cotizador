@@ -174,7 +174,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
       {status.needsAction ? (
-        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
+        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Tu cuenta y este teléfono»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
           <View style={[styles.savedPill, styles.savedPillWarn]}>{pill}</View>
         </Pressable>
       ) : (
@@ -371,6 +371,8 @@ interface FieldProps {
   multiline?: boolean;
   onSubmitEditing?: () => void;
   prefix?: string;
+  plain?: boolean;
+  editable?: boolean;
 }
 
 const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
@@ -379,13 +381,13 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
   'phone-pad': 'tel',
 };
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable }: FieldProps) {
   return (
     <View style={styles.field}>
-      <Text style={type.label}>{label}</Text>
+      <Text style={plain ? type.strong : type.label}>{label}</Text>
       <View
         {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
-        style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}
+        style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, error ? styles.inputError : null]}
       >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
@@ -394,6 +396,7 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           accessibilityHint={hint}
           style={[styles.input, multiline && styles.inputMultiline]}
           value={value}
+          editable={editable}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={color.muted}
@@ -734,6 +737,7 @@ export const styles = StyleSheet.create({
   pressedWide: { backgroundColor: '#F2ECE2' },
   field: { gap: 6 },
   inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  plainInputBox: { borderColor: color.muted },
   input: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
   prefix: { fontFamily: fontAssets.serif, fontSize: 17, color: color.muted, marginRight: 4 },
   multiline: { minHeight: 92, alignItems: 'flex-start' },

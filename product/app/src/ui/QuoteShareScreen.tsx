@@ -237,7 +237,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <View style={styles.actions}>
             <Button label={closeQuoteActions.aceptada.label} icon="check" onPress={() => setClosing('aceptada')} disabled={busy} />
             <Button label={closeQuoteActions.rechazada.label} variant="secondary" onPress={() => setClosing('rechazada')} disabled={busy} />
-            <Button label="Más opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
+            <Button label="Otras opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
             {more && <Button label={closeQuoteActions.cancelada.label} variant="danger" onPress={() => setClosing('cancelada')} disabled={busy} />}
           </View>
         )}

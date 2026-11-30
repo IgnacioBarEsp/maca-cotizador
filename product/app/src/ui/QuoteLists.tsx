@@ -120,7 +120,7 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, onConvert, onO
         {(api.quoteData?.unreadable ?? 0) > 0 && <Notice tone="warn">{unreadableText(api.quoteData?.unreadable ?? 0)}</Notice>}
         <PaperSegments options={QUICK_FILTERS} value={QUICK_FILTERS.find((state) => state === filter) ?? ''}
           names={STATE_NAMES} onChange={setFilter} />
-        <OrderDisclosure label={'Más estados' + (OTHER_FILTERS.includes(filter) ? ' · ' + STATE_NAMES[filter] : '')}>
+        <OrderDisclosure label={'Otros estados' + (OTHER_FILTERS.includes(filter) ? ' · ' + STATE_NAMES[filter] : '')}>
           {OTHER_FILTERS.map((option) => <Button key={option} compact variant="quiet" label={STATE_NAMES[option]}
             onPress={() => setFilter(option)} />)}
         </OrderDisclosure>

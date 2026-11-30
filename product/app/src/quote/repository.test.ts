@@ -420,6 +420,19 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ validUntil: '2026-12-03' });
   });
 
+  it('una cotización nueva aplica las reglas guardadas sin volver a escribir los precios', async () => {
+    const { deps, draft } = await fixture();
+    await deps.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, fields: SEED_SETTINGS, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false,
+    }], {});
+    await saveFactors(deps, undefined, { quoteValidDays: 10, depositPercent: 0 });
+    const setting = (await deps.store.getRecord('setting', SETTING_ID))!;
+    expect(setting.fields).toMatchObject({ factors: SEED_SETTINGS.factors, quoteValidDays: 10, depositPercent: 0 });
+    const clientId = await addClient(deps);
+    const quote = await saveDraft(deps, editDraft(draft, { clientId }));
+    expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ shareDepositPercent: 0, validUntil: '2026-12-06' });
+  });
+
   it('al volver a compartir conserva la descripción y el anticipo que vio el cliente', async () => {
     const { deps, draft, model } = await fixture();
     const setting: LocalRecord = {

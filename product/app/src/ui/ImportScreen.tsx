@@ -86,7 +86,7 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
 
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-    <BackBar label="Más" onPress={() => onDone('')} />
+    <BackBar label="Catálogo" onPress={() => onDone('')} />
     <Screen>
       <Title>Cargar mi lista de Excel</Title>
       <Body muted>

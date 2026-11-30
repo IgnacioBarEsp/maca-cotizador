@@ -19,7 +19,7 @@ import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackBar, BackScope, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, useBack, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
-import { MoreScreen } from '../ui/MoreScreen';
+import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { OrderWizard } from '../ui/OrderWizard';
@@ -238,7 +238,7 @@ function Shell({ api }: { api: SessionApi }) {
         {tab === 'pedidos' && <OrdersScreen key={agenda.key} initialDay={agenda.day} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
         {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
         {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
-        {tab === 'ajustes' && <MoreScreen key={settingsKey} api={api} header={header} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
+        {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} header={header} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>

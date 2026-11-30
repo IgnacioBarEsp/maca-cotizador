@@ -305,7 +305,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
         {canLeave && <Button variant="secondary" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
         {(pricesChanged || stale.length > 0) && (
           <Card>
-            <Notice animated tone="warn">{pricesChanged ? 'Este borrador usa precios anteriores de «Mis precios».' : stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
+            <Notice animated tone="warn">{pricesChanged ? 'Este borrador usa precios anteriores de «Precios y descuentos».' : stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
             <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials, undefined, api.catalog?.factors))} />
           </Card>
         )}

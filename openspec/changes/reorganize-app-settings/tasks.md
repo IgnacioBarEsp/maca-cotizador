@@ -24,7 +24,7 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 2. Ajustes
 
-- [ ] 2.1 Reemplazar `MoreScreen.tsx` por `AjustesScreen.tsx`, en el estilo 1B del prototipo v4:
+- [x] 2.1 Reemplazar `MoreScreen.tsx` por `AjustesScreen.tsx`, en el estilo 1B del prototipo v4:
   - un detalle de listón dorado y filas con el nombre, el dato a la derecha y una línea como máximo;
   - Precios y descuentos lleva `× {base}` y `{costo} de costo → {precio}` con el primer ramo calculable del catálogo, o solo `Tu costo × {base}` si no hay ninguno;
   - Reglas de tus cotizaciones lleva la vigencia y el anticipo;
@@ -32,11 +32,11 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
   - Tu cuenta y este teléfono lleva el estado de guardado;
   - Ayuda.
   - **Evidencia:** pruebas de los datos de cada fila (con y sin ramo calculable) en PASS.
-- [ ] 2.2 Renombrar «Mis precios» a «Precios y descuentos» en `SettingsScreen.tsx` (título y regreso «Ajustes»), en `deviceNotices.ts` y en el aviso de borrador de `QuoteFlow.tsx`. Sacar de esa pantalla la vigencia y el anticipo.
+- [x] 2.2 Renombrar «Mis precios» a «Precios y descuentos» en `SettingsScreen.tsx` (título y regreso «Ajustes»), en `deviceNotices.ts` y en el aviso de borrador de `QuoteFlow.tsx`. Sacar de esa pantalla la vigencia y el anticipo.
   - **Evidencia:** pruebas de precios y del aviso de borrador en PASS.
-- [ ] 2.3 Crear «Reglas de tus cotizaciones», que guarda la vigencia y el anticipo en el mismo registro `setting`, con la misma validación.
+- [x] 2.3 Crear «Reglas de tus cotizaciones», que guarda la vigencia y el anticipo en el mismo registro `setting`, con la misma validación.
   - **Evidencia:** prueba de que una cotización nueva usa el anticipo cambiado, en PASS.
-- [ ] 2.4 Renombrar «Este teléfono y tu cuenta» a «Tu cuenta y este teléfono» (en `DeviceScreen.tsx`, `useSession.ts` y `kit.tsx`) y mover la ayuda técnica a la pantalla «Ayuda».
+- [x] 2.4 Renombrar «Este teléfono y tu cuenta» a «Tu cuenta y este teléfono» (en `DeviceScreen.tsx`, `useSession.ts` y `kit.tsx`) y mover la ayuda técnica a la pantalla «Ayuda».
   - **Evidencia:** pruebas de cuenta en PASS. `vocabulary.test.ts` falla si vuelven «Más», «Mis precios» o «Este teléfono y tu cuenta».
 
 ## 3. Catálogo con «Cargar desde Excel»

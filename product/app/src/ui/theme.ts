@@ -19,6 +19,7 @@ export const color = {
   softGold: '#FBF2D3',
   softSage: '#EDF2E9',
   line: 'rgba(46, 74, 99, 0.14)',
+  lineOnCream: '#D9DAD7',
   lineStrong: 'rgba(74, 109, 140, 0.32)',
   danger: '#9B2C2C',
   softDanger: '#FBEAEA',

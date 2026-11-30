@@ -22,3 +22,10 @@
 - PASS · La barra de marca abre la cuenta dentro de Ajustes. Las pruebas cubren el despacho de avisos al iniciar y con la app abierta, el pedido único y la agenda cuando el aviso agrupa varios pedidos. La implementación de partida programaba avisos y carecía de un manejador de pulsaciones. El destino ahora se resuelve con los datos locales, usando el identificador existente del aviso.
 - PASS · Se comprobaron las rutas de Atrás, incluida la prioridad de la vista visible sobre la raíz de la pestaña. Las cinco suites dirigidas ejecutaron 63 pruebas y App pasó `tsc --noEmit`.
 - SKIP · La comprobación física de Atrás de 1.2 queda pendiente. El SDK local respondió a `adb devices -l` sin dispositivos conectados.
+
+## Ajustes
+
+- PASS · Las cinco filas usan los datos de la app. Con un catálogo ficticio, se omite un ramo sin receta calculable y el siguiente muestra «$200 de costo → $500» con «× 2.5». Sin ramo calculable aparece «Tu costo × 2.5».
+- PASS · Precios y descuentos conserva el límite de diez referencias. El aviso de mantenimiento y el de borrador usan el nombre nuevo. El guardado de reglas conserva las referencias y una cotización nueva toma la vigencia de 10 días y el anticipo de 0 % de la prueba.
+- PASS · El estado de guardado y los avisos permanecen en la cuenta. La revisión local del guardado está en Ayuda. La prueba de vocabulario detecta los tres nombres anteriores en títulos, etiquetas y avisos.
+- PASS · Siete suites dirigidas, 136 pruebas. App pasó `tsc --noEmit`.

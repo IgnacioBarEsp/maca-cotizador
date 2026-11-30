@@ -149,7 +149,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           </View>)}
           {state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
         </OrderDisclosure>
-        {api.ordersEnabled && (earlier.length > 0 || state !== 'entregado' && state !== 'cancelado') && <OrderDisclosure label="Más acciones">
+        {api.ordersEnabled && (earlier.length > 0 || state !== 'entregado' && state !== 'cancelado') && <OrderDisclosure label="Otras acciones">
           {earlier.length > 0 && <Button variant="quiet" label="Volver a un estado anterior" onPress={() => setMode('correction')} />}
           {state !== 'entregado' && state !== 'cancelado' && <Button variant="quiet" label="Cancelar pedido" onPress={() => setMode('cancel')} />}
         </OrderDisclosure>}

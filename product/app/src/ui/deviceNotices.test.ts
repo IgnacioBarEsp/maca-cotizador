@@ -25,3 +25,8 @@ it('identifica la versión guardada en un conflicto sin atribuirla a una cuenta'
     'Cotización «Ramo de prueba». Se guardó la versión que llegó primero. Ábrela para revisar qué quedó.',
   );
 });
+
+it('un aviso de precios usa el nombre Precios y descuentos', () => {
+  expect(failedChangeNotice({ localSeq: 3, op: { ...op, entity: 'setting', entityId: 'global' }, record: null, reason: 'bad_fields:factors:lista' }))
+    .toMatch(/^Precios y descuentos\b/);
+});

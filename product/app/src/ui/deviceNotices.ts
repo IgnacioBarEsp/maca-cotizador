@@ -4,7 +4,7 @@ import { describeProblem } from '../catalog/repository';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Mis precios', order: 'Pedido', payment: 'Pago',
+  setting: 'Precios y descuentos', order: 'Pedido', payment: 'Pago',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {

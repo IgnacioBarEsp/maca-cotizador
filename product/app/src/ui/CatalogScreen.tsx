@@ -55,7 +55,7 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
         {tab === 'ramos' && (
           materials.length === 0 ? (
             <Empty title="Primero, tus flores e insumos">
-              <Body muted center>Un ramo se arma con lo que tienes en «Flores e insumos». Puedes cargarlos desde tu lista de Excel en «Más».</Body>
+              <Body muted center>Un ramo se arma con lo que tienes en «Flores e insumos».</Body>
             </Empty>
           ) : models.length === 0 ? (
             <Empty title="Aún no hay ramos" art="rose">
@@ -77,7 +77,7 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
         {tab === 'insumos' && (
           materials.length === 0 ? (
             <Empty title="Tu catálogo está vacío" art="cream">
-              <Body muted center>Agrega tus flores e insumos uno por uno, o cárgalos de tu lista de Excel en «Más».</Body>
+              <Body muted center>Agrega las flores e insumos que usas en tus ramos.</Body>
             </Empty>
           ) : insumos.length === 0 ? (
             <Empty title="No lo encontré" art={null}>
