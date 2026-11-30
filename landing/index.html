@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#7998B5">
+  <title>MACA D'tallitos florales — Ramos hechos a mano en Zamora y Jacona</title>
+  <meta name="description" content="Ramos hechos a mano para cada momento. Conoce nuestros ramos, gíralos en 3D, revisa cómo pedir, políticas y reseñas reales, y pide por WhatsApp en Zamora y Jacona, Michoacán.">
+  <meta property="og:title" content="MACA D'tallitos florales — Ramos hechos a mano en Zamora y Jacona">
+  <meta property="og:description" content="Ramos hechos a mano para cada momento. Conoce nuestros ramos, gíralos en 3D, revisa cómo pedir, políticas y reseñas, y pide el tuyo por WhatsApp.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237998B5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='34' fill='%23F3D27A'%3EM%3C/text%3E%3C/svg%3E">
+  <link rel="preload" as="image" href="assets/ramos-norm/frida.webp" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/maca-wordmark-440.webp" type="image/webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="styles.css?v=20261129g">
+  <link rel="stylesheet" href="landings.css?v=20261129v">
+  <script>
+    (() => {
+      try {
+        const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+        if (nav && nav.type === "back_forward") return;
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const subHashes = new Set(["#como-pedir", "#pasos-reserva", "#horarios-envios", "#pagos-liquidacion", "#politicas", "#politicas-oficiales", "#resenas", "#redes", "#nosotras"]);
+        if (reduced || subHashes.has(window.location.hash)) {
+          document.documentElement.dataset.intro = "reduced";
+        } else {
+          let seenAt = 0;
+          try {
+            seenAt = Number(window.sessionStorage.getItem("maca_intro_seen_at") || "0");
+            window.sessionStorage.setItem("maca_intro_seen_at", String(Date.now()));
+          } catch (_e) {}
+          const isShort = seenAt > 0 && Date.now() - seenAt < 300000;
+          document.documentElement.dataset.intro = isShort ? "short" : "full";
+        }
+        window.__macaIntroFailsafe = window.setTimeout(() => {
+          delete document.documentElement.dataset.intro;
+          delete document.documentElement.dataset.introSkip;
+        }, 2200);
+      } catch (_err) {
+        // Sin bloquear si falla el arranque de animación
+      }
+    })();
+  </script>
+</head>
+<body data-section="hero" data-mood="" data-active-view="home">
+  <div id="intro-veil" class="intro-veil" aria-hidden="true"></div>
+  <div id="cp-ambient" class="cp-ambient" aria-hidden="true"><div></div><div></div></div>
+  <div id="scroll-progress" class="scroll-progress-bar" aria-hidden="true"></div>
+  <a class="skip-link" href="#contenido">Ir al contenido</a>
+
+  <!-- Cortina botánica cinematográfica para cambiar entre landings -->
+  <div id="view-curtain" class="view-curtain" aria-hidden="true">
+    <div class="curtain-wave curtain-wave-back"></div>
+    <div class="curtain-wave curtain-wave-front"></div>
+    <div id="curtain-petals" class="curtain-petals"></div>
+    <div class="curtain-center">
+      <svg class="curtain-emblem" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
+        <circle cx="32" cy="18" r="10" fill="#F3D27A" opacity="0.9"/>
+        <circle cx="45" cy="28" r="10" fill="#FFFDF9" opacity="0.92"/>
+        <circle cx="40" cy="43" r="10" fill="#EFE5D8" opacity="0.92"/>
+        <circle cx="24" cy="43" r="10" fill="#EFE5D8" opacity="0.92"/>
+        <circle cx="19" cy="28" r="10" fill="#FFFDF9" opacity="0.92"/>
+        <circle cx="32" cy="32" r="7" fill="#C9A227"/>
+      </svg>
+      <p id="curtain-eyebrow" class="curtain-eyebrow">MACA D'tallitos florales</p>
+      <p id="curtain-title" class="curtain-title">Catálogo</p>
+    </div>
+  </div>
+
+  <!-- Pétalos sutiles con parallax y respuesta a velocidad de scroll -->
+  <div class="petals-layer" aria-hidden="true">
+    <svg class="petal petal-1" data-speed="0.06" viewBox="0 0 40 56" width="34" height="48">
+      <path d="M20 2C31 12 38 26 34 40C30 51 23 54 20 54C17 54 10 51 6 40C2 26 9 12 20 2Z" fill="#EFE5D8"/>
+    </svg>
+    <svg class="petal petal-2" data-speed="-0.05" viewBox="0 0 40 56" width="26" height="36">
+      <path d="M20 2C31 12 38 26 34 40C30 51 23 54 20 54C17 54 10 51 6 40C2 26 9 12 20 2Z" fill="#F3D27A"/>
+    </svg>
+    <svg class="petal petal-3" data-speed="0.08" viewBox="0 0 40 56" width="30" height="42">
+      <path d="M20 2C31 12 38 26 34 40C30 51 23 54 20 54C17 54 10 51 6 40C2 26 9 12 20 2Z" fill="#7A8B6F"/>
+    </svg>
+    <svg class="petal petal-4" data-speed="-0.07" viewBox="0 0 40 56" width="28" height="40">
+      <path d="M20 2C31 12 38 26 34 40C30 51 23 54 20 54C17 54 10 51 6 40C2 26 9 12 20 2Z" fill="#EFE5D8"/>
+    </svg>
+    <svg class="petal petal-5" data-speed="0.05" viewBox="0 0 40 56" width="22" height="32">
+      <path d="M20 2C31 12 38 26 34 40C30 51 23 54 20 54C17 54 10 51 6 40C2 26 9 12 20 2Z" fill="#C9A227"/>
+    </svg>
+  </div>
+
+  <header class="site-header">
+    <div class="header-bg" aria-hidden="true">
+      <!-- Motivo floral discreto alineado con el encabezado de la app -->
+      <svg class="header-botanical" viewBox="0 0 180 96" width="180" height="96" aria-hidden="true" focusable="false">
+        <ellipse cx="44" cy="86" rx="22" ry="9" transform="rotate(-32 44 86)" fill="#4F5E45"/>
+        <ellipse cx="102" cy="88" rx="18" ry="8" transform="rotate(24 102 88)" fill="#7A8B6F"/>
+        <g transform="translate(74 68)">
+          <circle cx="-18" cy="-8" r="17" fill="#FFFDF9"/>
+          <circle cx="0" cy="-20" r="18" fill="#FFFDF9"/>
+          <circle cx="18" cy="-8" r="17" fill="#FFFDF9"/>
+          <circle cx="12" cy="12" r="17" fill="#FFFDF9"/>
+          <circle cx="-12" cy="12" r="17" fill="#FFFDF9"/>
+          <circle cx="0" cy="0" r="14" fill="#EFE5D8"/>
+          <circle cx="0" cy="0" r="6" fill="#C9A227" opacity="0.55"/>
+        </g>
+        <g transform="translate(142 42)">
+          <circle cx="-11" cy="-5" r="11" fill="#F5F1EA"/>
+          <circle cx="0" cy="-12" r="11" fill="#F5F1EA"/>
+          <circle cx="11" cy="-5" r="11" fill="#F5F1EA"/>
+          <circle cx="7" cy="8" r="11" fill="#F5F1EA"/>
+          <circle cx="-7" cy="8" r="11" fill="#F5F1EA"/>
+          <circle cx="0" cy="0" r="9" fill="#EFE5D8"/>
+          <circle cx="0" cy="0" r="4" fill="#C9A227" opacity="0.5"/>
+        </g>
+      </svg>
+    </div>
+    <div class="container header-inner">
+      <a href="#inicio" class="brand-link" data-switch-view="home" aria-label="MACA D'tallitos florales — Ir al catálogo">
+        <picture>
+          <source srcset="assets/maca-wordmark-440.webp" type="image/webp">
+          <img
+            class="brand-wordmark"
+            src="assets/maca-wordmark.png"
+            alt="MACA D'tallitos florales"
+            width="440"
+            height="191"
+            decoding="async"
+          >
+        </picture>
+        <span class="brand-scan-line" aria-hidden="true"></span>
+      </a>
+
+      <nav class="view-nav" aria-label="Apartados de MACA">
+        <button type="button" class="view-nav-pill is-active" data-switch-view="home" aria-current="page">Catálogo</button>
+        <button type="button" class="view-nav-pill" data-switch-view="como-pedir">Cómo pedir</button>
+        <button type="button" class="view-nav-pill" data-switch-view="resenas">Reseñas</button>
+        <button type="button" class="view-nav-pill" data-switch-view="redes">Redes</button>
+        <button type="button" class="view-nav-pill" data-switch-view="nosotras">Nosotras</button>
+      </nav>
+
+      <div class="sound-control-wrap">
+        <button
+          type="button"
+          id="sound-toggle"
+          class="sound-toggle"
+          aria-pressed="false"
+          aria-label="Sonido: activar sonidos suaves de florería"
+        >
+          <svg class="sound-icon sound-icon-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+          <svg class="sound-icon sound-icon-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <span class="sound-label">Sonido</span>
+        </button>
+        <p id="sound-status" class="sr-only" aria-live="polite"></p>
+      </div>
+    </div>
+  </header>
+  <script>
+    (() => {
+      try {
+        const mode = document.documentElement.dataset.intro;
+        if (mode !== "full" && mode !== "short") return;
+        const brand = document.querySelector(".site-header .brand-link");
+        if (!brand) return;
+        brand.style.animation = "none";
+        const r = brand.getBoundingClientRect();
+        const isShort = mode === "short";
+        const dx = isShort
+          ? (window.innerWidth / 2 - (r.left + r.width / 2)) * 0.35
+          : window.innerWidth / 2 - (r.left + r.width / 2);
+        const dy = isShort
+          ? Math.max(40, window.innerHeight * 0.24 - (r.top + r.height / 2))
+          : window.innerHeight * 0.44 - (r.top + r.height / 2);
+        const scale = isShort ? 1.16 : window.innerWidth >= 960 ? 1.48 : 1.38;
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty("--intro-logo-x", dx.toFixed(1) + "px");
+        rootStyle.setProperty("--intro-logo-y", dy.toFixed(1) + "px");
+        rootStyle.setProperty("--intro-logo-scale", String(scale));
+        rootStyle.setProperty("--intro-logo-w", Math.max(120, Math.round(r.width)) + "px");
+        brand.style.animation = "";
+      } catch (_e) {}
+    })();
+  </script>
+
+  <main id="contenido">
+    <!-- Vista 1: Home original con el catálogo -->
+    <div id="view-home" class="landing-view is-active" data-view="home">
+      <section class="hero story-section" data-story="hero">
+        <div class="container hero-layout">
+          <div class="hero-content">
+            <h1>Ramos hechos a mano para cada momento</h1>
+            <p class="hero-lead">Armamos tu ramo al gusto en Zamora y Jacona, Michoacán.</p>
+            <div class="hero-actions">
+              <a
+                class="btn-primary"
+                data-whatsapp-cta
+                href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20pedir%20un%20ramo%20de%20MACA"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Pide tu ramo por WhatsApp</a>
+              <a class="btn-secondary" href="#catalogo">Ver ramos</a>
+              <button type="button" class="btn-secondary" data-switch-view="como-pedir">Guía, políticas y reseñas</button>
+            </div>
+          </div>
+
+          <div class="hero-stage" id="hero-stage" aria-label="Muestra de ramos de MACA">
+            <div class="hero-backdrop" aria-hidden="true"></div>
+            <div class="hero-floor-shadow" aria-hidden="true"></div>
+            <div class="hero-parallax-layer hero-layer-left">
+              <button type="button" class="hero-cutout hero-cutout-left" data-open-ramo="evy" aria-label="Ver detalle del ramo Evy">
+                <img
+                  src="assets/ramos-norm/evy.webp"
+                  alt="Ramo Evy, bouquet abierto con gerberas pomposas, lisianthus blanco, rosas y delphinium azul"
+                  width="720"
+                  height="720"
+                  decoding="async"
+                >
+              </button>
+            </div>
+            <div class="hero-parallax-layer hero-layer-center">
+              <button type="button" class="hero-cutout hero-cutout-center" data-open-ramo="frida" aria-label="Ver detalle del ramo Frida">
+                <img
+                  src="assets/ramos-norm/frida.webp"
+                  alt="Ramo Frida, ramo redondo con rosas hermosas, gerberas rosa pastel y orquídea"
+                  width="720"
+                  height="720"
+                  decoding="async"
+                  fetchpriority="high"
+                >
+              </button>
+            </div>
+            <div class="hero-parallax-layer hero-layer-right">
+              <button type="button" class="hero-cutout hero-cutout-right" data-open-ramo="scarlett" aria-label="Ver detalle del ramo Scarlett">
+                <img
+                  src="assets/ramos-norm/scarlett.webp"
+                  alt="Ramo Scarlett, bouquet abierto con rosas rojas y gerberas naranjas"
+                  width="720"
+                  height="720"
+                  decoding="async"
+                >
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="catalogo" class="section catalog story-section" data-story="catalogo" aria-labelledby="ramos-titulo">
+        <div class="container">
+          <div class="catalog-head">
+            <h2 id="ramos-titulo">Nuestros ramos</h2>
+            <p class="catalog-hint">Toca cualquier ramo para verlo de cerca y pedirlo por WhatsApp.</p>
+          </div>
+
+          <div class="filter-bar" role="group" aria-label="Filtrar ramos por estilo">
+            <button type="button" class="filter-pill is-active" data-filter="todos" aria-pressed="true">
+              Todos <span class="filter-count" data-count="todos">(22)</span>
+            </button>
+            <button type="button" class="filter-pill" data-filter="redondo" aria-pressed="false">
+              Ramo redondo <span class="filter-count" data-count="redondo">(14)</span>
+            </button>
+            <button type="button" class="filter-pill" data-filter="bouquet" aria-pressed="false">
+              Bouquet abierto <span class="filter-count" data-count="bouquet">(7)</span>
+            </button>
+          </div>
+
+          <p id="catalog-status" class="sr-only" aria-live="polite">Mostrando 22 ramos.</p>
+
+          <div id="bouquet-grid" class="bouquet-grid"></div>
+        </div>
+      </section>
+
+      <!-- Vitrina «Gíralo en 3D» (carga perezosa al entrar en pantalla) -->
+      <section id="vitrina-3d" class="section showcase-3d story-section" data-story="vitrina" aria-labelledby="vitrina-titulo" hidden>
+        <div class="container">
+          <div class="showcase-head">
+            <h2 id="vitrina-titulo">Gíralo en 3D</h2>
+            <p class="showcase-hint">Da la vuelta completa a cada ramo, míralo desde arriba o cambia entre modelos disponibles.</p>
+          </div>
+
+          <div class="showcase-card">
+            <div class="showcase-stage-col studio-surface">
+              <div class="showcase-stage">
+                <div id="showcase-photo-wrap" class="showcase-photo-wrap">
+                  <img id="showcase-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Ramo Lyla" width="720" height="720" loading="lazy" decoding="async">
+                </div>
+                <div id="showcase-model-wrap" class="showcase-model-wrap">
+                  <div id="showcase-model-slot" class="showcase-model-slot"></div>
+                </div>
+                <div id="showcase-scan-beam" class="scan-beam" aria-hidden="true"></div>
+                <p id="showcase-drag-hint" class="drag-hint" hidden>Arrastra para girar</p>
+                <p id="showcase-status" class="dialog-3d-status" aria-live="polite" hidden></p>
+              </div>
+              <div id="showcase-3d-controls" class="viewer-controls" role="toolbar" aria-label="Controles de cámara en 3D" hidden>
+                <button type="button" class="viewer-ctrl-btn" data-viewer-action="front" aria-label="Frente: centrar vista frontal en 3D">Frente</button>
+                <button type="button" class="viewer-ctrl-btn" data-viewer-action="top" aria-label="Desde arriba: ver el ramo desde arriba en 3D">Desde arriba</button>
+                <button type="button" class="viewer-ctrl-btn" data-viewer-action="toggle-rotate" aria-pressed="true" aria-label="Pausar: detener giro automático en 3D">Pausar</button>
+              </div>
+              <p class="dialog-3d-caption">Vista 3D ilustrativa</p>
+            </div>
+
+            <div class="showcase-info-col">
+              <p id="showcase-announce" class="sr-only" aria-live="polite"></p>
+              <p id="showcase-style" class="dialog-style"></p>
+              <h3 id="showcase-name" class="showcase-name"></h3>
+              <p id="showcase-desc" class="showcase-desc"></p>
+              <p id="showcase-jumbo" class="dialog-jumbo" hidden>También en versión jumbo</p>
+              <div class="showcase-actions">
+                <a
+                  id="showcase-whatsapp"
+                  class="btn-primary"
+                  data-whatsapp-cta
+                  href="https://wa.me/523512035945?text=Hola%2C%20me%20interesa%20el%20ramo%20Lyla.%20%C2%BFMe%20podr%C3%ADas%20dar%20informaci%C3%B3n%3F"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Pedir este ramo por WhatsApp</a>
+              </div>
+              <div id="showcase-thumbs" class="showcase-thumbs" role="group" aria-label="Elegir ramo en 3D"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="home-nosotras" class="section home-nosotras" aria-labelledby="home-nosotras-titulo">
+        <div class="container">
+          <div class="home-nosotras-card">
+            <figure class="home-nosotras-media">
+              <img class="maca-team-photo" src="assets/fotos/maca-ig/web/taller-b-1.webp" alt="Mayra Daniela y Stephanie sentadas juntas en el mostrador de MACA, rodeadas de flores" width="1305" height="1600" loading="lazy" decoding="async">
+            </figure>
+            <div class="home-nosotras-copy">
+              <h2 id="home-nosotras-titulo">Así se hace un d'tallito</h2>
+              <p>Armamos cada ramo a mano en nuestro taller en Zamora.</p>
+              <button type="button" class="btn-secondary" data-switch-view="nosotras">Conócenos →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section steps story-section" data-story="pasos" aria-labelledby="como-pedir-titulo">
+        <div class="container">
+          <h2 id="como-pedir-titulo">¿Cómo pedir?</h2>
+          <ol class="steps-list">
+            <li class="step-card">
+              <span class="step-number" aria-hidden="true">1</span>
+              <p>Elige un ramo o mándanos tu idea con mínimo 2 días de anticipación.</p>
+            </li>
+            <li class="step-card">
+              <span class="step-number" aria-hidden="true">2</span>
+              <p>Te cotizamos por WhatsApp de 10:30 am a 6:00 pm o con asesoría sin costo.</p>
+            </li>
+            <li class="step-card">
+              <span class="step-number" aria-hidden="true">3</span>
+              <p>Apartas con 50% de anticipo y lo enviamos en dos turnos o recoges en tienda.</p>
+            </li>
+          </ol>
+
+          <div class="home-portal-strip" aria-label="Explora más apartados de MACA">
+            <button type="button" class="portal-pill" data-switch-view="como-pedir">
+              <span>Cómo pedir, pagos y políticas</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="portal-pill" data-switch-view="como-pedir" data-focus-target="#politicas-oficiales">
+              <span>Políticas oficiales</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="portal-pill" data-switch-view="resenas">
+              <span>Reseñas reales (15)</span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="portal-pill" data-switch-view="redes">
+              <span>Día a día en Instagram</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section id="zonas" class="section zones story-section" data-story="zonas" aria-labelledby="zonas-titulo">
+        <div class="container">
+          <div class="zones-panel">
+            <div class="zones-copy">
+              <h2 id="zonas-titulo">Zamora y Jacona</h2>
+              <p>Envíos a domicilio en Zamora y zona centro de Jacona en dos turnos, o recolección en Amado Nervo Poniente 79, Col. Centro.</p>
+            </div>
+            <div class="zones-action">
+              <a
+                class="btn-primary"
+                data-whatsapp-cta
+                href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20cotizar%20un%20ramo%20con%20entrega%20en%20Zamora%20o%20Jacona"
+                target="_blank"
+                rel="noopener noreferrer"
+              >Pide tu ramo por WhatsApp</a>
+              <button type="button" class="btn-secondary" data-switch-view="como-pedir" data-focus-target="#horarios-envios">Dónde y cuándo</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Vista 2: Landing Cómo pedir, reservar, formas de pago, envíos y políticas -->
+    <div id="view-como-pedir" class="landing-view" data-view="como-pedir" hidden></div>
+
+    <!-- Vista 3: Landing Reseñas reales de clientes -->
+    <div id="view-resenas" class="landing-view" data-view="resenas" hidden></div>
+
+    <!-- Vista 4: Landing Feed de Instagram -->
+    <div id="view-redes" class="landing-view" data-view="redes" hidden></div>
+
+    <!-- Vista 5: Landing Nosotras (historia, visión, Mayra y Stephanie) -->
+    <div id="view-nosotras" class="landing-view" data-view="nosotras" hidden></div>
+  </main>
+
+  <p id="view-announce" class="sr-only" aria-live="polite"></p>
+
+  <nav class="mobile-view-dock" aria-label="Cambiar entre apartados">
+    <button type="button" class="dock-btn is-active" data-switch-view="home" aria-current="page">Ramos</button>
+    <button type="button" class="dock-btn" data-switch-view="como-pedir">Cómo pedir</button>
+    <button type="button" class="dock-btn" data-switch-view="resenas">Reseñas</button>
+    <button type="button" class="dock-btn" data-switch-view="redes">Redes</button>
+    <button type="button" class="dock-btn" data-switch-view="nosotras">Nosotras</button>
+  </nav>
+
+  <a
+    id="wa-fab"
+    class="wa-fab"
+    data-whatsapp-cta
+    href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20pedir%20un%20ramo%20de%20MACA"
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Pedir ramo por WhatsApp"
+  >
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.86 9.86 0 0 0 4.74 1.2h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2Zm5.76 14.01c-.24.68-1.42 1.3-1.95 1.38-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.93-4.37-.14-.2-1.18-1.57-1.18-2.99 0-1.42.74-2.12 1.01-2.41.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.66.5.24.58.82 2 .89 2.14.07.15.12.32.02.51-.1.2-.14.32-.29.49-.14.17-.3.38-.43.51-.14.14-.29.3-.12.59.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.28 2.3 1.42.29.14.46.12.63-.07.17-.2.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.38Z"/>
+    </svg>
+    <span class="wa-fab-label">WhatsApp</span>
+  </a>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <p class="footer-brand">MACA D'tallitos florales</p>
+        <p class="footer-notice">Amado Nervo Poniente 79, Col. Centro, Zamora, Mich. · WhatsApp 351 203 5945 · Tienda 10:30 am – 7:00 pm · Atención en línea 10:30 am – 6:00 pm.</p>
+      </div>
+      <nav class="footer-links" aria-label="Redes, ubicación y apartados">
+        <a href="https://www.instagram.com/maca_dtallitos?jplx=emFhb3BqMW40amI0" target="_blank" rel="noopener noreferrer">Instagram</a>
+        <a href="https://www.facebook.com/profile.php?id=61556287291037" target="_blank" rel="noopener noreferrer">Facebook</a>
+        <a data-whatsapp-cta href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20pedir%20un%20ramo%20de%20MACA" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a href="https://maps.app.goo.gl/C8BBvnu9SMW4dmGR6" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+        <button type="button" class="footer-view-link" data-switch-view="como-pedir">Cómo pedir</button>
+        <button type="button" class="footer-view-link" data-switch-view="como-pedir" data-focus-target="#politicas-oficiales">Políticas</button>
+        <button type="button" class="footer-view-link" data-switch-view="resenas">Reseñas</button>
+        <button type="button" class="footer-view-link" data-switch-view="redes">Redes</button>
+        <button type="button" class="footer-view-link" data-switch-view="nosotras">Nosotras</button>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Detalle de ramo -->
+  <dialog id="ramo-dialog" class="ramo-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-desc">
+    <div id="dialog-petal-burst" class="dialog-petal-burst" aria-hidden="true"></div>
+    <div class="dialog-shell">
+      <button type="button" id="dialog-close" class="dialog-close" aria-label="Cerrar detalle">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+
+      <div class="dialog-media studio-surface">
+        <div class="dialog-media-stage">
+          <div id="dialog-photo-wrap" class="dialog-photo-wrap">
+            <img id="dialog-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" width="720" height="720" decoding="async">
+          </div>
+          <div id="dialog-3d-wrap" class="dialog-3d-wrap" hidden>
+            <div id="dialog-3d-slot" class="dialog-3d-slot"></div>
+          </div>
+          <div id="dialog-scan-beam" class="scan-beam" aria-hidden="true"></div>
+          <p id="dialog-drag-hint" class="drag-hint" hidden>Arrastra para girar</p>
+          <p id="dialog-3d-status" class="dialog-3d-status" aria-live="polite" hidden></p>
+        </div>
+        <div id="dialog-3d-controls" class="viewer-controls" role="toolbar" aria-label="Controles de cámara en 3D" hidden>
+          <button type="button" class="viewer-ctrl-btn" data-viewer-action="front" aria-label="Frente: centrar vista frontal en 3D">Frente</button>
+          <button type="button" class="viewer-ctrl-btn" data-viewer-action="top" aria-label="Desde arriba: ver el ramo desde arriba en 3D">Desde arriba</button>
+          <button type="button" class="viewer-ctrl-btn" data-viewer-action="toggle-rotate" aria-pressed="true" aria-label="Pausar: detener giro automático en 3D">Pausar</button>
+        </div>
+        <p id="dialog-3d-caption" class="dialog-3d-caption" hidden>Vista 3D ilustrativa</p>
+        <button
+          type="button"
+          id="dialog-3d-toggle"
+          class="dialog-3d-toggle"
+          aria-pressed="false"
+          hidden
+        >Ver en 3D</button>
+      </div>
+
+      <div class="dialog-body">
+        <p id="dialog-style" class="dialog-style"></p>
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-desc" class="dialog-desc"></p>
+        <p id="dialog-jumbo" class="dialog-jumbo" hidden>También en versión jumbo</p>
+        <div class="dialog-actions">
+          <a
+            id="dialog-whatsapp"
+            class="btn-primary"
+            data-whatsapp-cta
+            href="https://wa.me/523512035945?text=Hola%2C%20me%20gustar%C3%ADa%20pedir%20un%20ramo%20de%20MACA"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Pedir este ramo por WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Visor de captura real de reseña -->
+  <dialog id="proof-dialog" class="proof-dialog" aria-labelledby="proof-dialog-title">
+    <div class="proof-shell">
+      <button type="button" id="proof-close" class="dialog-close" aria-label="Cerrar captura">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <line x1="6" y1="6" x2="18" y2="18"/>
+          <line x1="18" y1="6" x2="6" y2="18"/>
+        </svg>
+      </button>
+
+      <div class="proof-stage">
+        <div class="proof-frame-wrap">
+          <img id="proof-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="" decoding="async">
+        </div>
+      </div>
+
+      <div class="proof-body">
+        <span id="proof-tag" class="review-tag"></span>
+        <h2 id="proof-dialog-title" class="proof-title"></h2>
+        <blockquote id="proof-quote" class="proof-quote"></blockquote>
+        <p id="proof-reply" class="proof-reply"></p>
+        <p id="proof-context" class="proof-context"></p>
+        <div class="proof-nav-row" role="group" aria-label="Navegar entre capturas reales">
+          <button type="button" id="proof-prev" class="viewer-ctrl-btn" aria-label="Captura anterior">← Anterior</button>
+          <span id="proof-counter" class="proof-counter">1 / 15</span>
+          <button type="button" id="proof-next" class="viewer-ctrl-btn" aria-label="Siguiente captura">Siguiente →</button>
+        </div>
+        <div class="dialog-actions">
+          <a
+            id="proof-whatsapp"
+            class="btn-primary"
+            data-whatsapp-cta
+            href="https://wa.me/523512035945?text=Hola%2C%20vi%20las%20rese%C3%B1as%20de%20MACA%20y%20me%20gustar%C3%ADa%20cotizar%20un%20ramo"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Cotizar un ramo así por WhatsApp</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="app.js?v=20261129z" defer></script>
+  <script src="landings.js?v=20261129x" defer></script>
+</body>
+</html>

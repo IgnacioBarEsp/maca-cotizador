@@ -7,6 +7,19 @@ export const PRIVATE_SOURCE_DIRS = [
   'docs/Residencia documentos tal cual',
   'docs/residencia/private',
   'residencia-sources',
+  // Material de MACA que usa la landing local (#148, D-048): fotos, 3D derivado y reseñas.
+  'landing/assets/ramos',
+  'landing/assets/ramos-norm',
+  'landing/assets/3d-web-v2',
+  'landing/assets/resenas',
+  'landing/assets/fotos/maca-ig',
+  'landing/assets/3d-crudo',
+  'landing/assets/3d-proyectado',
+  'landing/assets/3d-proyectado-v3',
+  'landing/assets/3d-armado',
+  'landing/assets/3d-web',
+  'landing/assets/3d-web-v3',
+  'landing/capturas',
 ];
 
 const PRIVACY_SENTINEL = '.privacy-sentinel';
