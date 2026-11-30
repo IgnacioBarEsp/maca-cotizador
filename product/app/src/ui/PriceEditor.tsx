@@ -47,6 +47,7 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
     : [...pricing.prices, candidate];
   const next = { ...pricing, prices };
   const validFactors = multiplier !== null && percent !== null && resolveFactors({ ...next, mode: 'percentage' }) !== null;
+  const invalidNames = validFactors ? [] : invalidPricingPriceNames(next);
   const validName = candidate.label.length > 0 && candidate.label.length <= SHORT_TEXT_MAX;
   const result = model && validFactors ? pricingExampleInMode(catalog, model, next) : null;
   const ref = result?.references.find((reference) => reference.factorId === price.id);
@@ -102,7 +103,13 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
             </View>}
             {showFactor && <Field plain label="Tu costo ×" prefix="×" keyboardType="decimal-pad"
               value={usesPercent ? multiplier ?? '' : price.multiplier} onChangeText={changeFactor} />}
-            {!validFactors && <Text accessibilityLiveRegion="polite" style={styles.loss}>Revisa este precio: uno de los importes queda fuera del rango.</Text>}
+            {!validFactors && <Text accessibilityLiveRegion="polite" style={styles.loss}>
+              {invalidNames.length === 1
+                ? `Revisa este precio: ${invalidNames[0]} queda fuera del rango.`
+                : invalidNames.length > 1
+                  ? `Revisa estos precios: ${invalidNames.join(', ')} quedan fuera del rango.`
+                  : 'Revisa este precio: uno de los importes queda fuera del rango.'}
+            </Text>}
             {ref && result && <View style={styles.preview} accessibilityLiveRegion="polite">
               <Text style={styles.amount}>{pricingMoney(ref.priceCents)}</Text>
               <PriceGain priceCents={ref.priceCents} costCents={result.costCents} />
