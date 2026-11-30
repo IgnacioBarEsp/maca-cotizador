@@ -190,8 +190,10 @@ export class WorkerTransport implements Transport {
     return response;
   }
 
-  pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>> {
-    return this.call(`/api/v1/pull?cursor=${cursor}&epoch=${encodeURIComponent(epoch)}`, { method: 'GET' });
+  pull(cursor: number, epoch: string, pricingReceipts: readonly string[] = []): Promise<TransportResponse<PullResponse>> {
+    const query = new URLSearchParams({ cursor: String(cursor), epoch });
+    for (const id of pricingReceipts) query.append('pricingReceipt', id);
+    return this.call(`/api/v1/pull?${query}`, { method: 'GET' });
   }
 
   private async call<T>(path: string, init: RequestInit): Promise<TransportResponse<T>> {

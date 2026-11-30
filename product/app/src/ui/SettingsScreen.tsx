@@ -7,14 +7,16 @@ import { MAX_PRICES, PRICING_MODES, factorFromPercent, namedPricePercent, resolv
 import { parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
+import { changesPricing } from '../../../shared/src/protocol/types';
+import { failedChangeNotice } from './deviceNotices';
 import { Icon } from './art';
 import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack } from './kit';
 import { PriceEditor, PriceFactor } from './PriceEditor';
-import { PRICING_NAMES, compilePriceDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, moveRadioIndex, priceFormula, priceName, pricingExampleInMode, pricingMoney, proposedPricing, type PriceDraft } from './pricingPreview';
+import { PRICING_NAMES, compilePriceDraft, failedPricingDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, moveRadioIndex, priceFormula, priceName, pricingExampleInMode, pricingMoney, proposedPricing, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 
-type Edit = PriceDraft & { seen: WorkshopPricing; conflictId?: string };
+type Edit = PriceDraft & { seen: WorkshopPricing; conflictId?: string; failedId?: string };
 type Removed = { price: WorkshopPrice; index: number; factor: string | undefined; isNew: boolean };
 
 const makeEdit = (pricing: WorkshopPricing, seen = pricing, conflictId?: string): Edit => ({
@@ -138,6 +140,7 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
         setRemoved(null);
         setNotice('Guardé tus precios en este teléfono.');
         if (edit.conflictId) await api.dismissConflict(edit.conflictId);
+        if (edit.failedId) await api.discardFailed(edit.failedId);
       }
     } finally {
       setSaving(false);
@@ -204,6 +207,12 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
           return proposal && <Button key={conflict.opId} variant="secondary" label="Revisar un cambio de precios pendiente"
             onPress={() => { setEdit(makeEdit(proposal, current, conflict.opId)); setNotice('Revisa estos precios antes de guardarlos.'); }} />;
         })}
+        {!edit?.failedId && !changed && editable && api.failed.filter(({ op }) => changesPricing(op.entity, op.fields)).map((entry) =>
+          <Button key={entry.op.opId} variant="secondary" label="Revisar un precio que no se guardó"
+            onPress={() => {
+              setEdit({ ...makeEdit(failedPricingDraft(entry, current), current), failedId: entry.op.opId });
+              setNotice(failedChangeNotice(entry));
+            }} />)}
         {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo}
           accessibilityLabel="Ramo de demostración" accessibilityRole="image" />}
         {example && <Text style={styles.caption}>Ramo de demostración para calcular tus precios</Text>}
@@ -258,7 +267,7 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
         {invalidNames.length > 0 && <Notice tone="error">
           {invalidNames.length === 1 ? 'Revisa este precio: ' : 'Revisa estos precios: '}{invalidNames.join(', ')}{invalidNames.length === 1 ? ' queda fuera del rango.' : ' quedan fuera del rango.'}
         </Notice>}
-        {edit && (edit.conflictId || (changed && !unfinished)) && <View style={styles.actions}>
+        {edit && (edit.conflictId || edit.failedId || (changed && !unfinished)) && <View style={styles.actions}>
           <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid}
             onPress={() => void save()} />
           <Button variant="secondary" label="Descartar cambios" disabled={saving}

@@ -136,6 +136,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
     await suite.test('conserva el borrador al bloquear, cambiar pestaña y recibir una revisión remota', async () => {
       await prices();
       const name = box('Nombre de Al 80 %');
+      await page.getByLabel('ganas $160', { exact: true }).waitFor();
       await name.focus();
       await page.evaluate(() => globalThis.priceFromOtherPhone());
       await name.fill('Eventos ficticios');
@@ -144,10 +145,16 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await page.evaluate(() => globalThis.lockFixture());
       await text('MACA se bloqueó').waitFor();
       assert.equal(await proposed.count(), 0);
+      assert.equal(await text('Eventos ficticios').count(), 0);
+      assert.equal(await text('$360').count(), 0);
+      assert.equal(await page.getByRole('heading', { name: 'Precios y descuentos' }).count(), 0);
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), null);
       await button('Desbloquear').click();
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await tab('Catálogo').click();
-      await tab('Ajustes').click();
+      await button(/Abrir.*Tu cuenta y este teléfono/).click();
+      await text('Tu cuenta y este teléfono').waitFor();
+      await back();
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await button('Guardar precios').click();
       await page.getByText(/Los precios cambiaron mientras los editabas/).waitFor();
@@ -155,6 +162,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(state.prices.find(({ id }) => id === 'f80').multiplier, '1.65');
       assert.equal(state.prices.find(({ id }) => id === 'f80').isPromo, true);
       await proposed.waitFor();
+      await button('Descartar cambios').click();
+      const bow = page.getByLabel('Promoción de fecha especial');
+      await bow.locator('svg').waitFor();
     });
 
     assert.deepEqual(errors, []);

@@ -3,7 +3,7 @@ import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { compilePriceDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, priceFormula, priceGainLabel, priceName, pricingExampleInMode, proposedPricing, quoteStaleNotice } from './pricingPreview';
+import { compilePriceDraft, failedPricingDraft, firstPricingExample, historicalPricingExplanation, invalidPricingPriceNames, priceFormula, priceGainLabel, priceName, pricingExampleInMode, proposedPricing, quoteStaleNotice } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -61,9 +61,17 @@ describe('vista previa de precios', () => {
     const compiled = compilePriceDraft({ pricing: independent, inputs: { f80: '1,85' }, newIds: [] });
     expect(compiled.prices[1]).toMatchObject({ multiplier: '1.85', percent: '80' });
     const renamed = { ...pricing, prices: pricing.prices.map((row) => row.id === 'f80' ? { ...row, label: 'Al 90 %' } : row) };
-    const derived = compilePriceDraft({ pricing: renamed, inputs: { f80: '1.65' }, newIds: [] });
+    const derived = compilePriceDraft({ pricing: renamed, inputs: { f80: '1.65' }, newIds: [], seen: pricing });
     expect(derived.prices[1]).toMatchObject({ multiplier: '1.8', percent: '90' });
     expect(resolveFactors(derived)?.[1]?.multiplier).toBe('2.34');
+  });
+
+  it('conserva un porcentaje heredado cuando se edita otra fila', () => {
+    const legacy = JSON.parse(String(SEED_SETTINGS.factors));
+    legacy[1].label = '0.001 %';
+    const seen: WorkshopPricing = { mode: 'independent', prices: initializePrices(legacy) };
+    const edited = { ...seen, prices: seen.prices.map((row) => row.id === 'f75' ? { ...row, label: 'Eventos' } : row) };
+    expect(compilePriceDraft({ pricing: edited, inputs: {}, newIds: [], seen }).prices[1]).toEqual(seen.prices[1]);
   });
 
   it('una fila nueva con factor cero no puede convertirse en precio válido', () => {
@@ -82,6 +90,14 @@ describe('vista previa de precios', () => {
     expect(withAmounts).toContain('«Al 80 %» daba $360, que es el 69 % del precio completo y no el 80 %.');
     expect(withAmounts).toContain('«Al 75 %» daba $350, que es el 67 % del precio completo y no el 75 %.');
     expect(historicalPricingExplanation(pricing, null)).toContain('× 1.8, el 69 % de × 2.6');
+  });
+
+  it('recupera factores de un par incompleto y conserva la lista si solo llegó un modo', () => {
+    const prices = pricing.prices.map((row) => row.id === 'f80' ? { ...row, multiplier: '1.65' } : row);
+    const op = { opId: 'incomplete', entity: 'setting', entityId: 'global', kind: 'update', deviceId: 'test', protocolVersion: 3 } as const;
+    const failure = { localSeq: 1, reason: 'bad_fields:factors:par', record: null };
+    expect(failedPricingDraft({ ...failure, op: { ...op, fields: { factors: JSON.stringify(prices) } } }, pricing).prices).toEqual(prices);
+    expect(failedPricingDraft({ ...failure, op: { ...op, fields: { pricingMode: 'independent' } } }, pricing)).toBe(pricing);
   });
 
   it('ofrece revisar una lista anterior conservando las entradas nuevas asociadas a los mismos IDs', () => {

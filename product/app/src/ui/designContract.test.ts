@@ -113,6 +113,42 @@ describe('contrato visual', () => {
     expect(screen).not.toMatch(/<Field\s+(?!plain\b)/);
   });
 
+  function addPriceHasBackground(text: string): boolean {
+    const file = ts.createSourceFile('pricing.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const declared = new Map<string, ts.Expression>();
+    const visitStyles = (node: ts.Node) => {
+      if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'styles' && node.initializer
+        && ts.isCallExpression(node.initializer) && ts.isObjectLiteralExpression(node.initializer.arguments[0]!)) {
+        for (const prop of node.initializer.arguments[0].properties) {
+          if (ts.isPropertyAssignment(prop)) declared.set('styles.' + prop.name.getText(file), prop.initializer);
+        }
+      }
+      ts.forEachChild(node, visitStyles);
+    };
+    visitStyles(file);
+    const hasBackground = (node: ts.Node): boolean => {
+      if (ts.isPropertyAccessExpression(node)) {
+        const value = declared.get(node.getText(file));
+        return !!value && hasBackground(value);
+      }
+      if (ts.isPropertyAssignment(node) && node.name.getText(file).replace(/['"]/g, '') === 'backgroundColor') {
+        return !/^(?:['"]transparent['"]|undefined)$/.test(node.initializer.getText(file));
+      }
+      return ts.forEachChild(node, hasBackground) ?? false;
+    };
+    const visit = (node: ts.Node): boolean => {
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
+        if (attrs.some((attr) => ['label', 'accessibilityLabel'].includes(attr.name.getText(file))
+          && attr.initializer && ts.isStringLiteral(attr.initializer) && attr.initializer.text === 'Agregar precio')) {
+          return attrs.some((attr) => attr.name.getText(file) === 'style' && hasBackground(attr));
+        }
+      }
+      return ts.forEachChild(node, visit) ?? false;
+    };
+    return visit(file);
+  }
+
   function pricingViolations(text: string): string[] {
     const violations = reorganizedViolations(text);
     const gold = text.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bcolor\.(?:gold|goldText|softGold)\b|\btype\.price\b|#(?:C9A227|755B00|FBF2D3)\b/gi) ?? [];
@@ -124,7 +160,7 @@ describe('contrato visual', () => {
     }
     if (/<(?:Card|Modal)\b|backgroundColor:\s*(?:color\.paper|['"](?:white|#fff(?:fff)?)['"])/i.test(text)) violations.push('superficie de papel u hoja');
     if (/\b(?:Toca|Se usará en)\b/.test(text)) violations.push('texto de ayuda');
-    if (/<Button\b[^>]*label="Agregar precio"|plus:\s*\{[^}]*backgroundColor\s*:/s.test(text)) violations.push('alta con relleno');
+    if (/<Button\b[^>]*label="Agregar precio"/s.test(text) || addPriceHasBackground(text)) violations.push('alta con relleno');
     if (/\b(?:editable|factor|name):\s*\{[^}]*\bborder(?:Width|Color)\s*:/.test(text)) violations.push('borde en campo');
     return violations;
   }
@@ -150,6 +186,7 @@ describe('contrato visual', () => {
     ['texto de ayuda', 'te cuesta</Text>', 'Toca el factor</Text>'],
     ['superficie de papel u hoja', '<PriceEditor name={name}', '<Modal /><PriceEditor name={name}'],
     ['alta con relleno', 'plus: { minHeight:', 'plus: { backgroundColor: color.ink, minHeight:'],
+    ['alta con relleno', 'style={styles.plus}', 'style={[styles.plus, { backgroundColor: color.ink }]}'],
   ])('detecta %s en una mutación de Precios', (rule, before, after) => {
     withMutatedCopy('SettingsScreen.tsx', before, after,
       (read) => expect(pricingViolations(pricingSource(read))).toContain(rule));

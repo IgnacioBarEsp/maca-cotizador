@@ -91,9 +91,10 @@ describe('configuración de precios en el Worker v3', () => {
     await second.engine.update('setting', SETTING_ID, pair('percentage', '1.9'));
     await second.engine.sync();
     expect(await client.engine.sync()).toMatchObject({ conflicts: 1 });
-    const failed = await client.engine.update('setting', SETTING_ID, pair('independent', '1.55'));
-    await client.store.applyPushResults({ removeOpIds: [], records: [], conflicts: [],
-      failed: [{ op: failed, localSeq: 2, reason: 'fallo ficticio', record: null }] });
+    const failed = await client.engine.update('setting', SETTING_ID, { pricingMode: 'independent' });
+    expect(await client.engine.sync()).toMatchObject({ failed: 1 });
+    const rejected = (await client.store.listFailed())[0];
+    expect(rejected).toMatchObject({ op: failed, reason: 'bad_fields:factors:par' });
     const pending = await client.engine.update('setting', SETTING_ID, pair('percentage', '1.45'));
     await env.DB.batch([
       env.DB.prepare("UPDATE records SET revision = ?, seq = ?, last_op_id = ?, fields = ? WHERE entity = 'setting' AND id = ?")
@@ -101,13 +102,36 @@ describe('configuración de precios en el Worker v3', () => {
       env.DB.prepare("UPDATE meta SET value = 'epoch-prices-restored' WHERE key = 'epoch'"),
       env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'restored_at_seq'").bind(String(before.seq)),
     ]);
-    expect(await client.engine.sync()).toMatchObject({ state: 'synced', epochChanged: true, conflicts: 3, pending: 0 });
-    expect(await client.store.listFailed()).toEqual([]);
+    expect(await client.engine.sync()).toMatchObject({ state: 'synced', epochChanged: true, conflicts: 2, pending: 0 });
+    expect(await client.store.listFailed()).toEqual([rejected]);
     expect(await readLocal(client)).toMatchObject({ fields: before.fields, revision: before.revision });
-    expect(await client.store.listConflicts()).toEqual(expect.arrayContaining([pending, failed, conflict].map((op) =>
+    expect(await client.store.listConflicts()).toEqual(expect.arrayContaining([pending, conflict].map((op) =>
       expect.objectContaining({ opId: op.opId, op, current: expect.objectContaining({ fields: before.fields, revision: before.revision }) }))));
     expect(await client.store.getMeta('restoredPricingOps')).toBeNull();
     expect(await client.engine.sync()).toMatchObject({ conflicts: 0, pending: 0 });
+  });
+
+  it.each([true, false])('consulta el recibo de un ACK perdido que sobrevivió a la restauración: %s', async (survived) => {
+    const first = await device();
+    const second = await device();
+    const op = await first.engine.update('setting', SETTING_ID, pair('independent', '1.6'));
+    first.transport.faults.afterResponse = 1;
+    expect(await first.engine.sync()).toMatchObject({ state: 'offline', pending: 1 });
+    first.transport.faults.afterResponse = 0;
+    await second.engine.sync();
+    const newer = await second.engine.update('setting', SETTING_ID, pair('percentage', '1.9'));
+    await second.engine.sync();
+    const current = (await readLocal(second))!;
+    const receipts = await first.transport.pull(Number.MAX_SAFE_INTEGER, first.link.epoch, [op.opId, newer.opId]);
+    expect(receipts.body).toMatchObject({ acknowledgedPricingOps: [op.opId] });
+    if (!survived) await env.DB.prepare('DELETE FROM applied_ops WHERE op_id = ?').bind(op.opId).run();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'epoch'").bind(crypto.randomUUID()),
+      env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'restored_at_seq'").bind(String(current.seq)),
+    ]);
+    expect(await first.engine.sync()).toMatchObject({ state: 'synced', epochChanged: true, conflicts: survived ? 0 : 1, pending: 0 });
+    expect(await readLocal(first)).toEqual(current);
+    expect((await first.store.listConflicts()).map(({ opId }) => opId)).toEqual(survived ? [] : [op.opId]);
   });
 
   it('da 426 a push/pull antiguos y reconcilia operaciones heredadas al actualizar', async () => {

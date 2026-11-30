@@ -49,7 +49,11 @@ export default {
         if (url.searchParams.get('epoch') !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
         const cursor = Number(url.searchParams.get('cursor') ?? '0');
         if (!Number.isInteger(cursor) || cursor < 0) throw new HttpError('bad_request', { message: 'Cursor inválido.' });
-        const body = await pullBody(env, device, cursor, epoch);
+        const pricingReceipts = url.searchParams.getAll('pricingReceipt');
+        if (pricingReceipts.length > PUSH_BATCH_LIMIT || pricingReceipts.some((id) => !hasOpId({ opId: id }))) {
+          throw new HttpError('bad_request', { message: 'Recibos de precios inválidos.' });
+        }
+        const body = await pullBody(env, device, cursor, epoch, pricingReceipts);
         return new Response(body, {
           status: 200,
           headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...diagnostics() },
@@ -81,6 +85,6 @@ function requireProtocol(version: unknown): void {
   if (version !== PROTOCOL_VERSION) throw new HttpError('protocol_unsupported', { minProtocolVersion: PROTOCOL_VERSION });
 }
 
-function hasOpId(op: Operation): boolean {
+function hasOpId(op: Pick<Operation, 'opId'>): boolean {
   return typeof op === 'object' && op !== null && typeof op.opId === 'string' && op.opId.length > 0 && op.opId.length <= 64;
 }

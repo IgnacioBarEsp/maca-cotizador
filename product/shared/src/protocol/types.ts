@@ -82,6 +82,8 @@ export interface PullResponse {
   hasMore: boolean;
   folioHighWater: number;
   capabilities?: string[];
+  /** Present only when the requesting device asks for its pricing receipts. */
+  acknowledgedPricingOps?: string[];
 }
 
 export interface LinkResponse {

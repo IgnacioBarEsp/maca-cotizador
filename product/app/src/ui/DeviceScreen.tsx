@@ -70,6 +70,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
             {api.failed.map((entry) => (
               <Row key={entry.op.opId}>
                 <Body>{failedChangeNotice(entry)}</Body>
+                {changesPricing(entry.op.entity, entry.op.fields) && <Button compact variant="secondary" label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
                 {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
                   : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
                   : <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />}

@@ -16,6 +16,7 @@ import {
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
+import { SETTING_ID } from '../../shared/src/domain/seed';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
@@ -82,7 +83,7 @@ export async function pull(env: Env, device: DeviceContext, cursor: number, epoc
  * Serialized pull page. The stored fields text goes into the body as is, without parsing it again, and the page
  * stops at PULL_PAGE_LIMIT records or PULL_PAGE_MAX_BYTES of fields, whichever comes first (always one record).
  */
-export async function pullBody(env: Env, device: DeviceContext, cursor: number, epoch: string): Promise<string> {
+export async function pullBody(env: Env, device: DeviceContext, cursor: number, epoch: string, pricingReceipts: string[] = []): Promise<string> {
   const { results } = await env.DB.prepare(
     'SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields FROM records WHERE seq > ? ORDER BY seq LIMIT ?',
   )
@@ -110,7 +111,11 @@ export async function pullBody(env: Env, device: DeviceContext, cursor: number, 
     });
     return `${head.slice(0, -1)},"fields":${row.deleted_at ? '{}' : row.fields}}`;
   });
+  const received = pricingReceipts.length ? await env.DB.prepare(
+    `SELECT op_id FROM applied_ops WHERE device_id = ? AND entity = 'setting' AND entity_id = ? AND op_id IN (${pricingReceipts.map(() => '?').join(',')})`,
+  ).bind(device.id, SETTING_ID, ...pricingReceipts).all<{ op_id: string }>() : null;
   const tail = JSON.stringify({
+    ...(received && { acknowledgedPricingOps: received.results.map(({ op_id }) => op_id) }),
     capabilities: [ORDERS_CAPABILITY],
     nextCursor: page.at(-1)?.seq ?? cursor,
     hasMore: results.length > page.length,

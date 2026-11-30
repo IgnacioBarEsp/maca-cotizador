@@ -177,6 +177,10 @@ test('D4/D8: corte y reversión con los dos binarios y capturas persistidas', as
         db.prepare("UPDATE records SET fields = ?, seq = (SELECT MAX(seq) FROM change_log), revision = revision + 1 WHERE entity = 'setting' AND id = 'global'").bind(JSON.stringify(fields)),
       ]);
     }
+    const pendingV3 = await updated.update('setting', 'global', {
+      pricingMode: 'independent', factors: JSON.stringify(JSON.parse(full.factors).map((row) =>
+        row.id === 'f80' ? { ...row, multiplier: '1.55' } : row)),
+    });
     await publish(projection);
     await runtime.setOptions(await options(old.worker));
     db = await runtime.getD1Database('DB');
@@ -185,12 +189,22 @@ test('D4/D8: corte y reversión con los dos binarios y capturas persistidas', as
     assert.deepEqual((await readerStore.getRecord('setting', 'global')).fields, projection);
     assert.equal((await readerStore.getRecord('order', order.entityId))?.fields.quoteId, 'quote-fixture');
     assert.equal((await updated.sync()).state, 'update_required');
-
-    await publish(full);
+    assert.deepEqual(await outbox(), [pendingV3.opId]);
+    const oldEdit = await reader.update('setting', 'global', { factors: JSON.stringify(factors.map((row) =>
+      row.id === 'f80' ? { ...row, multiplier: '1.85' } : row)) });
+    assert.equal((await reader.sync()).pushed, 1);
+    assert.ok(await db.prepare('SELECT op_id FROM applied_ops WHERE op_id = ?').bind(oldEdit.opId).first());
+    const legacyRows = JSON.parse((await readerStore.getRecord('setting', 'global')).fields.factors);
+    const reconciled = { ...full, factors: JSON.stringify(JSON.parse(full.factors).map((row) => ({
+      ...row, multiplier: legacyRows.find(({ id }) => id === row.id).multiplier,
+    }))) };
+    await publish(reconciled);
     await runtime.setOptions(await options(current.worker));
-    assert.equal((await updated.sync()).state, 'synced');
-    assert.deepEqual((await store.getRecord('setting', 'global')).fields, full);
-    assert.equal((await store.listConflicts())[0]?.opId, pendingPrice.opId);
+    const returned = await updated.sync();
+    assert.equal(returned.state, 'synced');
+    assert.equal(returned.conflicts, 1);
+    assert.deepEqual((await store.getRecord('setting', 'global')).fields, reconciled);
+    assert.deepEqual((await store.listConflicts()).map(({ opId }) => opId).sort(), [pendingPrice.opId, pendingV3.opId].sort());
     assert.deepEqual(await outbox(), []);
     store.close();
   } finally {

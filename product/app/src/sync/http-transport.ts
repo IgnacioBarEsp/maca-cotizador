@@ -14,8 +14,10 @@ export class HttpTransport implements Transport, ImageTransport {
     return this.call('/api/v1/push', { method: 'POST', body: JSON.stringify(request) });
   }
 
-  pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>> {
-    return this.call(`/api/v1/pull?cursor=${cursor}&epoch=${encodeURIComponent(epoch)}`, { method: 'GET' });
+  pull(cursor: number, epoch: string, pricingReceipts: readonly string[] = []): Promise<TransportResponse<PullResponse>> {
+    const query = new URLSearchParams({ cursor: String(cursor), epoch });
+    for (const id of pricingReceipts) query.append('pricingReceipt', id);
+    return this.call(`/api/v1/pull?${query}`, { method: 'GET' });
   }
 
   /** Uploads one photo: 'ok' when stored, 'retry' when offline or the server failed, 'rejected' when refused. */

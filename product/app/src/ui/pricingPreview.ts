@@ -3,7 +3,7 @@ import type { Factor, Totals } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { factorFromPercent, isMultiplier, isPricingMode, namedPricePercent, PERCENT_LABEL, percentOfFactor, resolveFactors, type PricingMode, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
-import type { Conflict } from '../../../shared/src/protocol/store';
+import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney, parseMultiplier } from '../catalog/format';
 import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
@@ -59,9 +59,10 @@ export interface PriceDraft {
   pricing: WorkshopPricing;
   inputs: Record<string, string>;
   newIds: string[];
+  seen?: WorkshopPricing;
 }
 
-export function compilePriceDraft({ pricing, inputs, newIds }: PriceDraft): WorkshopPricing {
+export function compilePriceDraft({ pricing, inputs, newIds, seen }: PriceDraft): WorkshopPricing {
   const base = pricing.prices.find((price) => price.isBase);
   const baseFactor = base && parseMultiplier(inputs[base.id] ?? base.multiplier);
   return { ...pricing, prices: pricing.prices.map((price) => {
@@ -71,7 +72,9 @@ export function compilePriceDraft({ pricing, inputs, newIds }: PriceDraft): Work
     const entered = raw === undefined ? null : parseMultiplier(raw);
     if (price.isBase) return { ...price, label, multiplier: baseFactor ?? '' };
 
-    const named = namedPricePercent(label);
+    const previous = (seen ?? pricing).prices.find(({ id }) => id === price.id);
+    const fromName = isNew || previous?.label.trim() !== label ? namedPricePercent(label) : null;
+    const named = fromName && factorFromPercent(baseFactor ?? '', fromName) !== null ? fromName : null;
     const corrected = pricing.mode === 'percentage';
     const fromFactor = entered && baseFactor ? percentOfFactor(baseFactor, entered) : null;
     const percent = named ?? (corrected && raw !== undefined
@@ -129,7 +132,15 @@ export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {
   });
 }
 
-export function proposedPricing(conflict: Conflict, current: WorkshopPricing): WorkshopPricing | null {
+export function failedPricingDraft(entry: FailedOp, current: WorkshopPricing): WorkshopPricing {
+  const proposed = proposedPricing(entry, current);
+  if (proposed) return proposed;
+  const fields = { ...SEED_SETTINGS, pricingMode: current.mode, ...entry.op.fields };
+  if (typeof entry.op.fields.factors === 'string' && !validateRecord('setting', fields)) return readWorkshopPricing(fields);
+  return current;
+}
+
+export function proposedPricing(conflict: Conflict | FailedOp, current: WorkshopPricing): WorkshopPricing | null {
   if (!changesPricing(conflict.op.entity, conflict.op.fields)) return null;
   const fields = { ...SEED_SETTINGS, ...conflict.op.fields };
   if (validateRecord('setting', fields)) return null;

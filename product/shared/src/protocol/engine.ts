@@ -44,7 +44,7 @@ export interface TransportResponse<T> {
 /** Sends protocol requests. Throws NetworkError when the server cannot be reached or the response is lost. */
 export interface Transport {
   push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
-  pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>>;
+  pull(cursor: number, epoch: string, pricingReceipts?: readonly string[]): Promise<TransportResponse<PullResponse>>;
 }
 
 export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -318,9 +318,27 @@ export class SyncEngine {
       const conflicts: Conflict[] = [];
       if (restored) {
         const proposals = JSON.parse((await this.store.getMeta(META.restoredPricingOps)) ?? '[]') as Operation[];
-        for (const op of proposals) {
-          if (!restored.deleted && restored.lastOpId !== op.opId) {
-            conflicts.push({ opId: op.opId, op, current: restored });
+        if (!restored.deleted && proposals.length) {
+          const acknowledged = new Set<string>();
+          for (let offset = 0; offset < proposals.length; offset += PUSH_BATCH_LIMIT) {
+            const ids = proposals.slice(offset, offset + PUSH_BATCH_LIMIT).map((op) => op.opId);
+            let receipts: TransportResponse<PullResponse>;
+            try {
+              receipts = await this.transport.pull(Number.MAX_SAFE_INTEGER, epoch, ids);
+            } catch (error) {
+              if (error instanceof NetworkError) return this.finish(report, 'offline');
+              throw error;
+            }
+            if (receipts.status !== 200) return this.handleRequestError(receipts.body as ErrorBody, report, afterEpochChange);
+            const matched = (receipts.body as PullResponse).acknowledgedPricingOps;
+            // A Worker without receipt support cannot distinguish a missing ACK from a lost write.
+            if (!Array.isArray(matched)) return this.finish(report, 'backoff');
+            for (const opId of matched) acknowledged.add(opId);
+          }
+          for (const op of proposals) {
+            if (restored.lastOpId !== op.opId && !acknowledged.has(op.opId)) {
+              conflicts.push({ opId: op.opId, op, current: restored });
+            }
           }
         }
         if (proposals.length) meta[META.restoredPricingOps] = null;
@@ -441,7 +459,9 @@ export class SyncEngine {
     const conflicts = await this.store.listConflicts();
     const lost = records.filter((record) => record.seq > restoredAtSeq);
     const lostKeys = new Set(lost.map((record) => recordKey(record.entity, record.id)));
-    const operations = [...pending, ...failed, ...conflicts].map(({ op }) => op);
+    // A rejected price write stays in the failed list with its original reason and patch.
+    const discardedFailures = failed.filter(({ op }) => !changesPricing(op.entity, op.fields));
+    const operations = [...pending, ...discardedFailures, ...conflicts].map(({ op }) => op);
     // Pricing writes are reviewed against the restored pair, even if that record's old sequence survived.
     const previousProposals = JSON.parse((await this.store.getMeta(META.restoredPricingOps)) ?? '[]') as Operation[];
     const pricing = operations.filter((op) => changesPricing(op.entity, op.fields));
