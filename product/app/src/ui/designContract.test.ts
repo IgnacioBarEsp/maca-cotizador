@@ -7,6 +7,22 @@ import { describe, expect, it } from 'vitest';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
+const hasHistoryContract = (text: string) => ['<Card>', '<Photo', '<Title size="title">', '<AmountPanel', '<Tag', 'Ver pedido ', 'Convertir en pedido']
+  .every((piece) => text.includes(piece)) && !text.includes('<Chips') && text.includes('<PaperSegments') && text.includes('<OrderDisclosure');
+
+const orderScreens = {
+  'OrderWizard.tsx': ['<GoldRibbon', '<OrderWrite', '<PaperSegments', '<AmountPanel'],
+  'OrderDetail.tsx': ['<EditorialFolio', '<RibbonStitch', '<RecipeRow', '<OrderDisclosure'],
+  'OrdersScreen.tsx': ['<GoldDrawing', '<PaperSegments', '<OrderEmpty', '<AmountPanel', 'styles.shiftHours'],
+  'OrderPayments.tsx': ['<PaymentRing', '<AmountPanel', '<OrderDisclosure'],
+  'OrderOutcome.tsx': ['<GoldDrawing', '<OrderWrite', '<PaperSegments'],
+  'OrderReceiptScreen.tsx': ['<EditorialFolio', '<GoldDrawing', '<AmountPanel'],
+};
+
+function usesOriginalOrderPieces(text: string, expected: string[]) {
+  return expected.every((part) => text.includes(part))
+    && !/<(?:Chips|Field|Icon|Empty)\b|\b(?:iconCircle|iconBubble)\b/.test(text);
+}
 
 describe('contrato visual', () => {
   it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
@@ -39,5 +55,68 @@ describe('contrato visual', () => {
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {
     expect(styleOf('kit.tsx', 'stepHit')).toMatch(/width: TARGET, height: TARGET/);
     expect(styleOf('kit.tsx', 'stepButton')).toMatch(/width: 36, height: 36/);
+  });
+
+  it('la barra conserva cuatro pestañas y el puente abre la conversión', () => {
+    const root = source('../shell/Root.tsx');
+    const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
+    expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Catálogo', 'Más']);
+    expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
+  });
+
+  it('el asistente usa el precio compartido de la tarjeta y conserva el área tocable', () => {
+    expect(source('OrderWizard.tsx')).toContain('<AmountPanel');
+    expect(source('OrderWizard.tsx')).not.toMatch(/<Field label="Total del pedido"/);
+    expect(styleOf('kit.tsx', 'amountPanel')).toContain('color.softGold');
+    expect(source('kit.tsx')).toContain('<Text style={type.bigPrice}>{amount}</Text>');
+    expect(styleOf('kit.tsx', 'input')).toContain('textInputTarget');
+  });
+
+  it('el historial usa tarjetas de papel con foto, nombre editorial, precio y un solo menú', () => {
+    const history = source('QuoteLists.tsx').split('export function QuoteHistoryScreen')[1] ?? '';
+    expect(hasHistoryContract(history)).toBe(true);
+    expect(hasHistoryContract(history.replaceAll('<AmountPanel', '<Field'))).toBe(false);
+    expect(hasHistoryContract(history + '<Chips options={HISTORY_FILTERS} />')).toBe(false);
+    expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
+  });
+
+  it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderPayments.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
+    const screen = source(file);
+    expect(screen).toContain('<AmountPanel');
+    expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
+  });
+
+  it('la receta del pedido comparte sus filas con la cotización', () => {
+    expect(source('OrderDetail.tsx')).toContain('style={kit.recipeCard}');
+    expect(source('OrderDetail.tsx')).toContain('<RecipeRow');
+  });
+
+  it('el PNG del comprobante se genera desde la tarjeta de la proyección pública', () => {
+    const receipt = source('OrderReceiptScreen.tsx');
+    expect(receipt).toContain('prepareQuoteImage(card.current');
+    expect(receipt).toContain('receiptText(receipt)');
+    expect(receipt).toContain('<View ref={card}');
+    expect(styleOf('OrderReceiptScreen.tsx', 'card')).toContain('color.paper');
+    const card = receipt.split('<View ref={card}')[1]?.split('{photo &&')[0] ?? '';
+    expect(card).toContain('receipt.total');
+    expect(card).not.toMatch(/order\.(?:fields|lines)|order\.clientId/);
+  });
+
+  it.each(Object.entries(orderScreens))('%s usa las piezas de MACA en vez de círculos, chips o campos apilados', (file, pieces) => {
+    const screen = source(file);
+    expect(usesOriginalOrderPieces(screen, pieces)).toBe(true);
+    expect(usesOriginalOrderPieces(screen + '<View style={styles.iconCircle}><Icon name="check" /></View>', pieces)).toBe(false);
+    expect(usesOriginalOrderPieces(screen + '<Chips options={["a", "b", "c", "d"]} />', pieces)).toBe(false);
+    expect(usesOriginalOrderPieces(screen + '<Field label="Dato" /><Field label="Otro dato" />', pieces)).toBe(false);
+    expect(usesOriginalOrderPieces(screen.replaceAll(pieces[0]!, '<View'), pieces)).toBe(false);
+  });
+
+  it('los protagonistas numéricos conservan la serif y el dibujo queda estático con movimiento reducido', () => {
+    for (const [file, style] of [['OrderKit.tsx', 'folio'], ['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day'], ['OrdersScreen.tsx', 'shiftHours']]) {
+      expect(styleOf(file!, style!)).toContain('fontAssets.serif');
+    }
+    expect(source('theme.ts')).toMatch(/bigPrice:\s*\{\s*fontFamily: fontAssets.serif/);
+    expect(source('OrderKit.tsx')).toContain('reduced ? value : withTiming');
+    expect(source('OrderKit.tsx')).toContain('cancelAnimation(completion)');
   });
 });

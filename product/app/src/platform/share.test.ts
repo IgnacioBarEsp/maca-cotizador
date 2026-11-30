@@ -1,6 +1,6 @@
 import type { View } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canShareQuoteImage, prepareQuoteImage, shareQuoteText } from './share';
+import { prepareQuoteImage, shareQuoteText } from './share';
 
 const { captureRef } = vi.hoisted(() => ({ captureRef: vi.fn() }));
 vi.mock('react-native-view-shot', () => ({ captureRef }));
@@ -28,7 +28,7 @@ describe('compartir en el navegador', () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it('prepara el PNG por separado y lo comparte como archivo', async () => {
+  it('abre una sola acción con el PNG y su pie de foto', async () => {
     const share = vi.fn();
     const canShare = vi.fn().mockReturnValue(true);
     vi.stubGlobal('navigator', { share, canShare });
@@ -39,19 +39,26 @@ describe('compartir en el navegador', () => {
     expect(captureRef).toHaveBeenCalledWith(view, { format: 'png', result: 'base64' });
     expect(share).not.toHaveBeenCalled();
     if ('problem' in prepared) throw new Error(prepared.problem);
-    await expect(prepared.share()).resolves.toBe('shared');
-    expect(share).toHaveBeenCalledWith({ files: [expect.objectContaining({ name: 'cotizacion-maca.png', type: 'image/png', size: 8 })] });
+    await expect(prepared.share('Cotización de prueba')).resolves.toBe('shared');
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(share).toHaveBeenCalledWith({ files: [expect.objectContaining({ name: 'cotizacion-maca.png', type: 'image/png', size: 8 })], text: 'Cotización de prueba' });
   });
 
-  it('no captura si el navegador solo comparte texto', async () => {
+  it('comparte el texto y descarga el PNG cuando el navegador solo comparte texto', async () => {
     const share = vi.fn();
     const canShare = vi.fn(({ files }: ShareData) => !files);
+    const link = { href: '', download: '', click: vi.fn() };
     vi.stubGlobal('navigator', { share, canShare });
+    vi.stubGlobal('document', { createElement: () => link });
+    captureRef.mockResolvedValue('iVBORw0KGgo=');
 
-    await expect(canShareQuoteImage()).resolves.toBe(false);
-    await expect(prepareQuoteImage({} as View)).resolves.toHaveProperty('problem');
-    expect(captureRef).not.toHaveBeenCalled();
-    await expect(shareQuoteText('Cotización de prueba')).resolves.toBe('shared');
+    const prepared = await prepareQuoteImage({} as View, { name: 'comprobante-maca.png' });
+    if ('problem' in prepared) throw new Error(prepared.problem);
+    await expect(prepared.share('Texto público')).resolves.toBe('downloaded');
+    expect(share).toHaveBeenCalledExactlyOnceWith({ text: 'Texto público' });
+    expect(link.download).toBe('comprobante-maca.png');
+    expect(link.click).toHaveBeenCalledTimes(1);
+    prepared.release();
   });
 
   it('deja disponible el texto si falla la captura', async () => {

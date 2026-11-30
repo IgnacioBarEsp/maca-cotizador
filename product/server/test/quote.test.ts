@@ -25,6 +25,22 @@ async function quoteDraft(client: TestClient, patch: Fields = {}) {
 }
 
 describe('cotizaciones y clientes en el Worker', () => {
+  it('accepts the v0.2.1 quote envelope and sends its frozen quote on a v1 pull', async () => {
+    const client = await newClient();
+    const id = crypto.randomUUID();
+    const fields = quoteFields(client, 1000, { clientId: 'cliente-ficticio' });
+    const created = await client.transport.push({ protocolVersion: 1, epoch: client.link.epoch, ops: [{
+      protocolVersion: 1, opId: crypto.randomUUID(), deviceId: client.link.deviceId,
+      entity: 'quote', entityId: id, kind: 'create', fields, baseRevision: 0, prevOpId: null,
+    }] });
+    expect(created).toMatchObject({ status: 200, body: { results: [{ status: 'applied' }] } });
+    expect(await pushOne(client, 'quote', id, 'update', { status: 'enviada', sentAt, validUntil }, 1))
+      .toMatchObject({ status: 'applied' });
+    expect(await client.transport.pull(0, client.link.epoch)).toMatchObject({ status: 200, body: {
+      capabilities: ['orders-v1'], records: expect.arrayContaining([expect.objectContaining({ id, fields: expect.objectContaining({ status: 'enviada', finalPriceCents: 1000 }) })]),
+    } });
+  });
+
   it('exige comenzar como borrador y rechaza saltar a aceptada salvo en mostrador', async () => {
     const client = await newClient();
     expect(await pushOne(client, 'quote', crypto.randomUUID(), 'create', quoteFields(client, 1000, {

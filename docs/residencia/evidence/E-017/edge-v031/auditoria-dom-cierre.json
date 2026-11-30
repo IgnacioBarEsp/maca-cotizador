@@ -1,0 +1,1398 @@
+{
+  "errors": [],
+  "dimensions": [
+    {
+      "name": "01-pedidos",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Hoy",
+          "height": 48,
+          "width": 101.328125
+        },
+        {
+          "name": "Mañana",
+          "height": 48,
+          "width": 101.34375
+        },
+        {
+          "name": "Cancelados",
+          "height": 48,
+          "width": 101.328125
+        },
+        {
+          "name": "Busca por folio, cliente o ramo",
+          "height": 48,
+          "width": 264
+        },
+        {
+          "name": "Venta en tienda",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Cotizar",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Pedidos",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Catálogo",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Más",
+          "height": 56,
+          "width": 90
+        }
+      ]
+    },
+    {
+      "name": "02-entrega",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedidos",
+          "height": 48,
+          "width": 97.84375
+        },
+        {
+          "name": "Fecha de entrega",
+          "height": 49,
+          "width": 218
+        },
+        {
+          "name": "Recoger",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Enviar",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Turno 1 (lunes)",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Turno 2",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Añadir tarjeta o quien recoge",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Detalles de entrega",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Continuar",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "03-destinatario",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Entrega",
+          "height": 48,
+          "width": 95
+        },
+        {
+          "name": "Nombre de quien recibe",
+          "height": 49,
+          "width": 282
+        },
+        {
+          "name": "Escribir una tarjeta",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Recoge otra persona",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Continuar",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "04-anticipo",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Destinatario",
+          "height": 48,
+          "width": 126.625
+        },
+        {
+          "name": "Importe recibido",
+          "height": 62,
+          "width": 228.703125
+        },
+        {
+          "name": "Usar anticipo de $195.00",
+          "height": 48,
+          "width": 201.21875
+        },
+        {
+          "name": "Pagó todo",
+          "height": 48,
+          "width": 102.875
+        },
+        {
+          "name": "Confirmar sin anticipo",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Guardar venta",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "05b-confirmar-sin-anticipo",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "¿Por qué confirmas sin anticipo?",
+          "height": 84,
+          "width": 316
+        },
+        {
+          "name": "Confirmar pedido",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "05-mostrador",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedidos",
+          "height": 48,
+          "width": 97.84375
+        },
+        {
+          "name": "Pasar a producción",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Anotar pago",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Comprobante del pedido",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Datos de recolección",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Importes",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Receta del ramo",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Historial del pedido",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Más acciones",
+          "height": 48,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "06-cotizacion",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Desde un ramo",
+          "height": 48,
+          "width": 145.75
+        },
+        {
+          "name": "Tu precio final, lo que vas a cobrar",
+          "height": 48,
+          "width": 190
+        },
+        {
+          "name": "Usar precios de temporada",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Cambiar o quitar Rosa ficticia",
+          "height": 48,
+          "width": 146
+        },
+        {
+          "name": "Quitar uno de Rosa ficticia",
+          "height": 48,
+          "width": 48
+        },
+        {
+          "name": "Cantidad de Rosa ficticia en tallos",
+          "height": 48,
+          "width": 48
+        },
+        {
+          "name": "Agregar uno de Rosa ficticia",
+          "height": 48,
+          "width": 48
+        },
+        {
+          "name": "Agregar flor o insumo",
+          "height": 52,
+          "width": 318
+        },
+        {
+          "name": "Nombre del ramo en la tarjeta",
+          "height": 48,
+          "width": 290
+        },
+        {
+          "name": "¿Para quién es?, Elige o agrega un cliente",
+          "height": 66,
+          "width": 320
+        },
+        {
+          "name": "Venta en tienda",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Guardar como ramo nuevo",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Lista para enviar",
+          "height": 56,
+          "width": 328
+        }
+      ]
+    },
+    {
+      "name": "06b-tarjeta-cliente",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Editar cotización",
+          "height": 48,
+          "width": 159.046875
+        },
+        {
+          "name": "Compartir",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Ya la envié",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "07-puente",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Desde un ramo",
+          "height": 48,
+          "width": 145.75
+        },
+        {
+          "name": "Convertir en pedido",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Hacer otra versión",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "08-pago",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 1,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Importe del pago",
+          "height": 48,
+          "width": 226.703125
+        },
+        {
+          "name": "Anticipo sugerido",
+          "height": 48,
+          "width": 153.15625
+        },
+        {
+          "name": "Liquidar restante",
+          "height": 48,
+          "width": 147.09375
+        },
+        {
+          "name": "Efectivo",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Transferencia",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Depósito",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Tarjeta",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Fecha y nota del pago",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Guardar pago",
+          "height": 56,
+          "width": 286
+        },
+        {
+          "name": "Volver al pedido",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Historial de pagos",
+          "height": 48,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "08b-anillo-actualizado",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 1,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Importe del pago",
+          "height": 48,
+          "width": 226.703125
+        },
+        {
+          "name": "Anticipo sugerido",
+          "height": 48,
+          "width": 153.15625
+        },
+        {
+          "name": "Liquidar restante",
+          "height": 48,
+          "width": 147.09375
+        },
+        {
+          "name": "Efectivo",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Transferencia",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Depósito",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Tarjeta",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Fecha y nota del pago",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Guardar pago",
+          "height": 56,
+          "width": 286
+        },
+        {
+          "name": "Volver al pedido",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Historial de pagos",
+          "height": 48,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "08c-historial-pagos",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 1,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Importe del pago",
+          "height": 48,
+          "width": 226.703125
+        },
+        {
+          "name": "Anticipo sugerido",
+          "height": 48,
+          "width": 153.15625
+        },
+        {
+          "name": "Liquidar restante",
+          "height": 48,
+          "width": 147.09375
+        },
+        {
+          "name": "Efectivo",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Transferencia",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Depósito",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Tarjeta",
+          "height": 48,
+          "width": 139
+        },
+        {
+          "name": "Fecha y nota del pago",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Guardar pago",
+          "height": 56,
+          "width": 286
+        },
+        {
+          "name": "Volver al pedido",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Historial de pagos",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Anular pago",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Anular pago",
+          "height": 48,
+          "width": 286
+        }
+      ]
+    },
+    {
+      "name": "09-comprobante",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Compartir",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "10-agenda",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 2,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Hoy",
+          "height": 48,
+          "width": 101.328125
+        },
+        {
+          "name": "Mañana",
+          "height": 48,
+          "width": 101.34375
+        },
+        {
+          "name": "Cancelados",
+          "height": 48,
+          "width": 101.328125
+        },
+        {
+          "name": "Busca por folio, cliente o ramo",
+          "height": 48,
+          "width": 264
+        },
+        {
+          "name": "Venta en tienda",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Ver pedido L0-0001",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Ver pedido L0-0002",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Cotizar",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Pedidos",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Catálogo",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Más",
+          "height": 56,
+          "width": 90
+        }
+      ]
+    },
+    {
+      "name": "10b-hoja-entrega",
+      "dom": {
+        "viewport": 360,
+        "fields": 4,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Quién recibió el ramo",
+          "height": 49,
+          "width": 282
+        },
+        {
+          "name": "Relación con la persona destinataria",
+          "height": 48,
+          "width": 282
+        },
+        {
+          "name": "Fecha de entrega",
+          "height": 48,
+          "width": 178.671875
+        },
+        {
+          "name": "Hora",
+          "height": 49,
+          "width": 87.328125
+        },
+        {
+          "name": "Confirmar entrega",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Volver al pedido",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "10c-liston-entregado",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedidos",
+          "height": 48,
+          "width": 97.84375
+        },
+        {
+          "name": "Anotar pago",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Comprobante del pedido",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Datos del envío",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Importes",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Receta del ramo",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Historial del pedido",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Más acciones",
+          "height": 48,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "10f-corregir-estado",
+      "dom": {
+        "viewport": 360,
+        "fields": 1,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Falta anticipo",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Confirmado",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "En preparación",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Listo, falta enviarlo",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "En camino",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Motivo del cambio",
+          "height": 72,
+          "width": 282
+        },
+        {
+          "name": "Guardar cambio",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "10d-hoja-cancelar",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedido",
+          "height": 48,
+          "width": 90.15625
+        },
+        {
+          "name": "Crédito",
+          "height": 48,
+          "width": 90
+        },
+        {
+          "name": "Reembolso",
+          "height": 48,
+          "width": 90
+        },
+        {
+          "name": "Ninguno",
+          "height": 48,
+          "width": 90
+        },
+        {
+          "name": "Añadir nota del acuerdo",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Confirmar cancelación",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Volver al pedido",
+          "height": 56,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "10e-liston-cancelado",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Pedidos",
+          "height": 48,
+          "width": 97.84375
+        },
+        {
+          "name": "Anotar pago",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Comprobante del pedido",
+          "height": 56,
+          "width": 320
+        },
+        {
+          "name": "Datos de recolección",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Importes",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Receta del ramo",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Historial del pedido",
+          "height": 48,
+          "width": 320
+        }
+      ]
+    },
+    {
+      "name": "11-historial",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Cotizar",
+          "height": 48,
+          "width": 90.078125
+        },
+        {
+          "name": "Busca por cliente o ramo",
+          "height": 48,
+          "width": 264
+        },
+        {
+          "name": "Todas",
+          "height": 48,
+          "width": 101.328125
+        },
+        {
+          "name": "Enviadas",
+          "height": 48,
+          "width": 101.34375
+        },
+        {
+          "name": "Aceptadas",
+          "height": 48,
+          "width": 101.328125
+        },
+        {
+          "name": "Más estados",
+          "height": 48,
+          "width": 320
+        },
+        {
+          "name": "Ver pedido L0-0002",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Ver cotización",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Ver pedido L0-0001",
+          "height": 48,
+          "width": 286
+        },
+        {
+          "name": "Ver cotización",
+          "height": 48,
+          "width": 286
+        }
+      ]
+    },
+    {
+      "name": "12-ficha",
+      "dom": {
+        "viewport": 360,
+        "fields": 0,
+        "labels": 0,
+        "issues": []
+      },
+      "targets": [
+        {
+          "name": "Regresar a Clientes",
+          "height": 48,
+          "width": 97.796875
+        },
+        {
+          "name": "Editar ficha",
+          "height": 56,
+          "width": 286
+        },
+        {
+          "name": "Ramo Aurora ficticio, L0-0002 · 2026-11-30\n$450.00 · Saldo $0.00",
+          "height": 83,
+          "width": 320
+        },
+        {
+          "name": "Ramo Aurora ficticio, Aceptada · $390.00",
+          "height": 64,
+          "width": 320
+        },
+        {
+          "name": "Cotizar",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Pedidos",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Catálogo",
+          "height": 56,
+          "width": 90
+        },
+        {
+          "name": "Más",
+          "height": 56,
+          "width": 90
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "label": "Fecha de entrega",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "2026-11-30",
+      "placeholder": "",
+      "tag": "INPUT",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Nombre de quien recibe",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "Destinataria ficticia María Alejandra de las Flores de Prueba",
+      "placeholder": "Nombre (opcional)",
+      "tag": "INPUT",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Nombre de quien recibe después de Tab",
+      "initialHeight": 49,
+      "scrollTop": 0,
+      "scrollLeft": 0,
+      "caret": 0,
+      "height": 49,
+      "lineHeight": null,
+      "padding": 16,
+      "hasFocus": false,
+      "value": "Destinataria ficticia María Alejandra de las Flores de Prueba",
+      "sizing": "fixed",
+      "passed": true
+    },
+    {
+      "label": "Importe recibido",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "",
+      "placeholder": "0.00",
+      "tag": "INPUT",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Importe recibido",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "1234567890.12",
+      "placeholder": "0.00",
+      "tag": "INPUT",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Anotar anticipo es la acción principal",
+      "passed": true
+    },
+    {
+      "label": "¿Por qué confirmas sin anticipo?",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 25,
+      "extent": 34,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "Acuerdo ficticio de mostrador escrito para documentar un trato largo con la clienta de prueba",
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "¿Por qué confirmas sin anticipo? después de Tab",
+      "initialHeight": 72,
+      "scrollTop": 0,
+      "scrollLeft": 0,
+      "caret": 93,
+      "height": 152,
+      "lineHeight": 34,
+      "padding": 16,
+      "hasFocus": false,
+      "value": "Acuerdo ficticio de mostrador escrito para documentar un trato largo con la clienta de prueba",
+      "sizing": "content",
+      "passed": true
+    },
+    {
+      "label": "Domicilio de entrega",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "DOMICILIO PRIVADO FICTICIO Avenida de las Flores de Prueba 123, colonia Jardines Inventados, edificio de prueba, acceso norte",
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Domicilio de entrega después de Tab",
+      "initialHeight": 72,
+      "scrollTop": 0,
+      "scrollLeft": 0,
+      "caret": 125,
+      "height": 104,
+      "lineHeight": 22,
+      "padding": 16,
+      "hasFocus": false,
+      "value": "DOMICILIO PRIVADO FICTICIO Avenida de las Flores de Prueba 123, colonia Jardines Inventados, edificio de prueba, acceso norte",
+      "sizing": "content",
+      "passed": true
+    },
+    {
+      "label": "Mensaje de la tarjeta",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "TARJETA PRIVADA Mensaje largo de prueba escrito para la destinataria ficticia; con cariño y muchas flores imaginadas.",
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Mensaje de la tarjeta después de Tab",
+      "initialHeight": 72,
+      "scrollTop": 0,
+      "scrollLeft": 0,
+      "caret": 117,
+      "height": 104,
+      "lineHeight": 22,
+      "padding": 16,
+      "hasFocus": false,
+      "value": "TARJETA PRIVADA Mensaje largo de prueba escrito para la destinataria ficticia; con cariño y muchas flores imaginadas.",
+      "sizing": "content",
+      "passed": true
+    },
+    {
+      "label": "Usar anticipo de $225.00",
+      "value": "225.00",
+      "passed": true
+    },
+    {
+      "label": "Importe del pago",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 0,
+      "extent": 0,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "",
+      "placeholder": "0.00",
+      "tag": "INPUT",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Nota del pago",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 57,
+      "extent": 66,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "NOTA FICTICIA LÍNEA UNO\nDos\nTres\nCuatro\nCinco\nSeis, para comprobar el límite de cuatro líneas.",
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Nota del pago después de Tab",
+      "initialHeight": 72,
+      "scrollTop": 0,
+      "scrollLeft": 0,
+      "caret": 94,
+      "height": 104,
+      "lineHeight": 22,
+      "padding": 16,
+      "hasFocus": false,
+      "value": "NOTA FICTICIA LÍNEA UNO\nDos\nTres\nCuatro\nCinco\nSeis, para comprobar el límite de cuatro líneas.",
+      "sizing": "content",
+      "passed": true
+    },
+    {
+      "label": "Saldo por cobrar en el anillo",
+      "passed": true
+    },
+    {
+      "label": "Liquidado en el anillo",
+      "passed": true
+    },
+    {
+      "label": "Un solo botón Compartir",
+      "passed": true
+    },
+    {
+      "label": "Compartir entrega PNG y texto público juntos a Web Share",
+      "passed": true,
+      "name": "comprobante-maca.png",
+      "type": "image/png",
+      "size": 37850
+    },
+    {
+      "label": "Nota del acuerdo",
+      "outline": "rgb(16, 16, 16)",
+      "outlineWidth": "0px",
+      "outlineStyle": "none",
+      "scrollTop": 13,
+      "extent": 22,
+      "focus": "rgb(117, 91, 0)",
+      "sides": [
+        "rgb(117, 91, 0)",
+        "rgb(117, 91, 0)"
+      ],
+      "underline": "rgb(117, 91, 0)",
+      "borderWidth": "2px",
+      "visible": true,
+      "value": "ACUERDO FICTICIO LÍNEA UNO\nDos\nTres\nCuatro\nCinco: una nota larga de prueba.",
+      "placeholder": "",
+      "tag": "TEXTAREA",
+      "unfocused": "rgba(0, 0, 0, 0)",
+      "passed": true
+    },
+    {
+      "label": "Nota del acuerdo después de Tab",
+      "initialHeight": 72,
+      "scrollTop": 0,
+      "scrollLeft": 0,
+      "caret": 75,
+      "height": 104,
+      "lineHeight": 22,
+      "padding": 16,
+      "hasFocus": false,
+      "value": "ACUERDO FICTICIO LÍNEA UNO\nDos\nTres\nCuatro\nCinco: una nota larga de prueba.",
+      "sizing": "content",
+      "passed": true
+    }
+  ],
+  "auditIssues": [],
+  "targetIssues": [],
+  "reduced": false,
+  "browser": "158.0.4370.45",
+  "viewport": {
+    "width": 360,
+    "height": 800
+  }
+}

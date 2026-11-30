@@ -1,0 +1,259 @@
+# product-orders Specification
+
+## Purpose
+Convertir una cotización aceptada o una venta en tienda en un pedido con folio único, seguir su camino por los estados de Ignacio con correcciones motivadas y entregas que no se borran, anotar anticipos y pagos con saldo exacto, compartir un comprobante público sin datos privados, ver la agenda de Hoy y Mañana y recibir avisos genéricos, sin perder una venta aunque falle la conexión o el servidor regrese a una versión anterior.
+## Requirements
+### Requirement: Convert accepted quote to order and counter sale
+
+The product SHALL let the florist capture order details in a guided flow without re-capturing an accepted quote's recipe, frozen item price or client. It SHALL derive/copy the inherited lines, client, bouquet/model/size and internal image references from the accepted quote on the server, and reject any mismatching client-supplied snapshot. Delivery, schedule, recipient/card, shipping and payment are order-specific inputs. The final «Guardar venta» SHALL create a durable idempotent local intent: quote acceptance for a counter sale, order, folio and outbox commit in one local transaction. The Worker SHALL apply conversion and its idempotency marker, quote/order records, `order_quote`, `folios` and folio high-water in one D1 `batch()` transaction; a failure SHALL roll back all writes and a retry with the same operation ID SHALL return the same canonical order. No partial prefix SHALL be presented as a completed sale. If remote sync is pending, the product SHALL show a durable pending/recovery state. A quote SHALL produce at most one order, including after soft deletion; the reservation SHALL remain. If two offline devices convert the same quote, the loser SHALL show «Ver pedido» with the winner's canonical folio, schedule, instructions and agenda link. Any losing-device payment SHALL remain in human review and SHALL NOT be automatically relinked. A counter sale SHALL create and accept a `mostrador` quote, even without a client, and open an order prefilled for in-store pickup.
+
+#### Scenario: Converting an accepted quote
+- **WHEN** the florist taps «Convertir en pedido» on an accepted quote, picks delivery date, shift, address and initial deposit, and saves
+- **THEN** an order is created with `origin` `propio`, the quote's frozen lines and total plus shipping, and an assigned folio
+- **AND** the florist does not re-enter the recipe or the price.
+- **AND** the server derives or exactly matches the inherited snapshot against that quote.
+
+#### Scenario: Counter sale in one action
+- **WHEN** the florist enters all required details in «Venta en tienda» and taps «Guardar venta»
+- **THEN** a `mostrador` quote is created and moved directly to `aceptada` in one step
+- **AND** the order flow opens ready to record pickup and payment.
+- **AND** quote acceptance, order, folio and outbox intent are one local transaction and one idempotent Worker conversion.
+
+#### Scenario: Conversion batch fails and retries
+- **WHEN** one statement in the Worker conversion batch fails, or its response is lost and the same operation is retried
+- **THEN** the failed batch leaves no partial quote/order, `applied_ops`, `order_quote` or `folios` writes
+- **AND** retry returns exactly one canonical order and folio without duplicating a payment.
+
+#### Scenario: Quote snapshot is forged
+- **WHEN** a client submits an accepted quote's ID with changed lines, item price, client, model, size or internal image references
+- **THEN** the Worker rejects the mismatch without storing the order
+- **AND** schedule, delivery, recipient/card and shipping inputs remain editable order fields.
+
+#### Scenario: Offline duplicate conversion of the same quote
+- **WHEN** two devices convert the same accepted quote while offline and later sync
+- **THEN** the server creates only one order in `order_quote`
+- **AND** the second device receives the existing order as a conflict notice without losing data in silence.
+- **AND** its «Ver pedido» action opens the canonical order and preserves any payment capture for explicit review.
+
+#### Scenario: Duplicate conversion after soft deletion
+- **WHEN** the florist attempts to convert a quote whose order was soft-deleted
+- **THEN** its `order_quote` reservation still prevents a second order from that quote
+- **AND** a new accepted quote version is required to create another order.
+
+### Requirement: Unique offline folio and suffix review
+
+Every order SHALL receive a folio composed of the linked device code and a strictly increasing sequence number (`D<code>-NNNN`) so orders created without an internet connection never collide locally. If a restored device repeats an already-used folio on sync, the server SHALL accept the order with a letter suffix (`-B`, `-C`) and set `folioReview` to `true`, which the product SHALL display as a non-blocking notice on the order detail. Search in «Pedidos» SHALL match folios with or without suffixes.
+The product SHALL reuse `SyncEngine.createOrder` and `formatFolio`; folio, local high-water and outbox SHALL persist in the same local transaction. The `L0-NNNN` folio SHALL be marked «Práctica», SHALL never sync to a linked account, and SHALL be cleared on first link as the session flow currently does.
+
+#### Scenario: Offline folio generation
+- **WHEN** a linked device creates two orders while offline
+- **THEN** they receive consecutive folios using the device's code and persisted sequence counter.
+
+#### Scenario: Repeated folio after device restore
+- **WHEN** a restored device sends an order with folio `D3-0142` that already exists on the server
+- **THEN** the server stores `D3-0142-B` with `folioReview: true`
+- **AND** the order detail warns the florist to confirm the final folio with the client
+- **AND** typing `D3-0142-B` in the «Pedidos» search finds the order.
+- **AND** searching `D3-0142` also finds its suffixed canonical folio.
+
+#### Scenario: Practice-only folio
+- **WHEN** an unlinked practice store creates an order with `L0-NNNN` and later links an account
+- **THEN** the folio is labeled as practice-only, is never uploaded, and the practice store is cleared on link.
+
+### Requirement: External platform orders
+
+External-platform capture is post-pilot and SHALL be enabled only after explicit scope approval and a recorded identity decision for `originRef`. When enabled, the product SHALL let the florist capture an external platform order (`origin` `plataforma`) manually without an associated quote (`quoteId` omitted or `null`) and without a deposit. The order SHALL store its platform reference, own recipe lines, delivery schedule, card message and item price, start in state `confirmado`, and appear in the agenda and confirmed supplies summary.
+
+#### Scenario: Capturing an approved platform order
+- **WHEN** the florist creates a platform order from «Pedido de plataforma» without selecting any quote or entering a deposit
+- **THEN** the order saves in state `confirmado` with `origin: 'plataforma'` and `quoteId: null`
+- **AND** the server accepts it without writing to `order_quote`.
+
+#### Scenario: Optional platform reference and possible duplicate
+- **WHEN** the florist enters a platform reference that may already be in use
+- **THEN** the product shows a duplicate warning for review but does not enforce global uniqueness
+- **AND** the reference can be edited or left empty before save.
+
+### Requirement: Order states, transitions, delivery and cancellation
+
+An order SHALL follow the seven states of the data model (`pendiente_anticipo`, `confirmado`, `en_produccion`, `listo`, `en_camino`, `entregado`, `cancelado`). In the UI the states SHALL use the florists' words chosen with Ignacio on 2026-11-28: «Falta anticipo», «Confirmado», «En preparación» (with the hint «Se está armando»), «Listo para recoger» on pickup or «Listo, falta enviarlo» on delivery, «En camino», «Entregado» and «Cancelado»; `en_camino` SHALL apply only to `envio`. Moving backward to an earlier state SHALL require a non-empty reason appended to `stateHistory`. Marking an order `entregado` SHALL require the effective `deliveredAt` instant and `receiverName` (plus `receiverRelation` on `envio`, or `receiverName` when `pickupByOther` is true on `recoleccion`) without capturing photos or signatures (D-028). Marking an order `cancelado` SHALL require `cancelledAt` and `cancelOutcome` (`credito`, `reembolso` or `ninguno`) without processing refunds.
+
+#### Scenario: Delivery evidence without photos or signatures
+- **WHEN** the florist marks a delivery order as `entregado`
+- **THEN** the product requires the effective delivery date/time, receiver name and receiver relationship
+- **AND** it never asks for a photo or signature.
+
+#### Scenario: States in the florists' words
+- **WHEN** an order moves from `confirmado` to `en_produccion` and then to `listo` on a delivery
+- **THEN** its tag reads «En preparación» with «Se está armando» and then «Listo, falta enviarlo»
+- **AND** no screen shows the internal state names.
+
+#### Scenario: Backward state correction
+- **WHEN** a delivery fails and the florist moves an order from `en_camino` back to `listo` with a reason
+- **THEN** the state returns to `listo`
+- **AND** `stateHistory` records the correction with timestamp, author and reason.
+
+#### Scenario: Recording a delivery again after a correction
+- **WHEN** one florist records a delivery, another corrects the state with a reason and records a second delivery
+- **THEN** the order retains the first effective instant, capture instant, authenticated author, receiver name and relationship in its append-only delivery history
+- **AND** the Worker rejects modifications to any prior event and requires the new event to match the current author.
+
+#### Scenario: Cancelling an order
+- **WHEN** the florist cancels an active order
+- **THEN** the product requires choosing `credito`, `reembolso` or `ninguno` and stores `cancelledAt` without issuing money.
+
+#### Scenario: Continue without an advance
+- **WHEN** a pending order has no advance payment
+- **THEN** the primary action is «Anotar anticipo» and saving returns to the order with «Confirmar pedido» available
+- **AND** «Continuar sin anticipo» opens the reason field and records that exception if confirmed
+- **AND** the visible action labels remain Ignacio's seven names, with «En camino» available only for shipping.
+
+### Requirement: Append-only informative payments and derived balance
+
+Payments SHALL be append-only records (`amountCents`, `method`, `effectiveDate`, `note`, `createdAt`, `createdBy`) that never process real charges or bank reconciliation. A normal payment SHALL be a positive safe integer in cents. A negative amount SHALL be accepted only as the exact negative of the original positive payment on the same order with `reverses` set to the original ID; each original SHALL have at most one reversal. Order balance SHALL be derived as `totalCents` minus all linked payments and never stored. Editing/deleting SHALL NOT be permitted. Two offline deposits on separate devices SHALL both be kept even when their sum exceeds the total; the UI SHALL show «Pagado de más» and disable «Liquidar restante» unless balance is positive. A second reversal SHALL explain «Ya se anuló este pago». Payment insertion SHALL conditionally verify inside the same D1 batch that its order is active. If deletion wins, the entire payment batch SHALL roll back, and the rejected capture SHALL persist in a review queue across app restart, remain excluded from balance, and require human confirmation before reconciliation. If payment wins first, it SHALL remain recorded before deletion. A losing-device payment SHALL never be automatically relinked.
+
+#### Scenario: Cash payment received by store staff
+- **WHEN** the florist records a cash payment received at the shop the previous day
+- **THEN** the payment keeps yesterday's `effectiveDate`, today's `createdAt` and her `uid` in `createdBy`
+- **AND** the order's derived balance decreases immediately.
+
+#### Scenario: Two concurrent offline payments and single reversal
+- **WHEN** two offline devices each append a deposit for the same order and later sync
+- **THEN** both payments remain applied and the balance equals total minus both deposits
+- **AND WHEN** a reversal is submitted twice for the same payment
+- **THEN** the server rejects the second reversal as a conflict (`already_reversed`).
+- **AND** the product explains that the payment was already annulled.
+
+#### Scenario: Concurrent payment and deletion
+- **WHEN** a payment append and order deletion race on the server
+- **THEN** if the payment's active-order conditional batch wins, the payment is committed before deletion
+- **AND** if deletion wins, the complete payment batch rolls back and no payment, reversal index, log or applied-op prefix remains.
+
+#### Scenario: Rejected payment survives restart
+- **WHEN** deletion wins and an offline payment is rejected as `gone`
+- **THEN** the device retains it in a durable review queue across app restart, excludes it from balance, and asks a person to confirm it was not already recorded before reconciliation.
+
+#### Scenario: Overpayment and zero balance
+- **WHEN** valid manual or concurrent payments make the derived balance zero or negative
+- **THEN** the app shows a zero balance or «Pagado de más» with the exact amount
+- **AND** «Liquidar restante» is disabled unless the balance is positive.
+
+#### Scenario: The source quote is deleted while the florist is offline
+- **WHEN** an offline conversion reaches a Worker where its source quote has been deleted
+- **THEN** the device retains the complete rejected order and any recorded advance across restart, excludes the advance from the balance and counts the capture as a notice
+- **AND** Pedidos allows starting a new draft from the recovered quote snapshot or explicitly discarding the capture.
+
+#### Scenario: Payment against a deleted order
+- **WHEN** one device deletes an order and an offline device appends a payment to it before syncing
+- **THEN** the server rejects the payment as `gone` and surfaces the notice to the florist.
+
+### Requirement: Safe shareable order receipt
+
+The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL show brand, folio, state, bouquet title, delivery date/shift/modality and payment summary; it SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. A reference image SHALL be off by default and eligible only when sharing consent exists; the preview SHALL show exactly which photo and fields will leave the device, identically across text/card/PNG. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. Full local-notification payloads SHALL contain counts/shifts only, never personal data, and SHALL be removed on sign-out or permission revocation.
+
+#### Scenario: Re-sharing after a state change without leaking internal fields
+- **WHEN** an order with internal recipe lines, costs and rule override reasons transitions from `confirmado` to `listo` and the florist opens «Comprobante del pedido»
+- **THEN** the card and generated text reflect the new status and current balance
+- **AND** no cost, recipe line, rule override or unselected reference image leaves the phone.
+- **AND** the text, preview/card and PNG are generated from the same public projection.
+
+#### Scenario: Receipt sentinels across all outputs
+- **WHEN** an order contains unique sentinel values in phone, recipient, full address, delivery references, card, costs, recipe, overrides, notes and an unconsented image
+- **THEN** none appears in shared text, preview/card or PNG.
+
+#### Scenario: Sharing the order receipt
+- **WHEN** the florist chooses «Compartir»
+- **THEN** one share action carries the PNG and the public text together where supported
+- **AND** a browser with text-only sharing shares the text and downloads the PNG, with visible feedback
+- **AND** the native app removes temporary images after a grace period for the receiving app.
+
+#### Scenario: Generic reminders after sign-out
+- **WHEN** a device schedules reminders and then signs out or revokes notification permission
+- **THEN** scheduled/profile alerts are removed, and any payload before removal contains only counts and shifts.
+
+### Requirement: Agenda and confirmed supplies summary
+
+For the pilot, the «Pedidos» tab SHALL open on `Hoy` and provide `Mañana`, with search by folio/base/suffix, client or bouquet. The full agenda SHALL define `Semana` as Monday–Sunday in `America/Mexico_City`, sort by local date then shift/time, distinguish last successful pull from local capture time, and expose cancelled orders in searchable history without counting them active. When the post-pilot supplies summary is approved, it SHALL group `type: 'material'` quantities for `confirmado`, `en_produccion` and `listo` by compatible recipe unit only, using exact rational conversion and each line's frozen `unitsPerPackage`; it SHALL flag incompatible units, exclude `ajuste` and cancelled orders, and state that it does not deduct store stock.
+
+#### Scenario: Supplies summary includes platform orders and excludes adjustments
+- **WHEN** today has one converted order and one platform order in `confirmado`, plus one `cancelado` order and one free-amount `ajuste` line
+- **THEN** «Flores e insumos por comprar» sums only the `material` lines of the converted and platform orders
+- **AND** uses florist headings without displaying the banned word «materiales».
+
+#### Scenario: Mixed package and unit quantities
+- **WHEN** the approved supplies summary contains package and unit lines for the same material with a saved `unitsPerPackage` snapshot
+- **THEN** it converts them exactly into the recipe unit and sums them
+- **AND** a later catalog package-size edit does not change the historical order quantity.
+
+#### Scenario: Incompatible recipe units
+- **WHEN** two lines cannot be converted to a common recipe unit
+- **THEN** the summary keeps them separate and visibly flags the incompatibility instead of adding unlike quantities.
+
+#### Scenario: Agenda timezone and cancelled history
+- **WHEN** a week boundary or delivery time crosses midnight in `America/Mexico_City`
+- **THEN** the Monday–Sunday view and date/shift/time ordering use that local calendar
+- **AND** cancelled orders are findable in history but excluded from active totals.
+
+#### Scenario: Operational details on an agenda card
+- **WHEN** the florist reads a card in Hoy or Mañana or finds it by folio with or without a suffix
+- **THEN** the card shows pickup or delivery, «Recoge en tienda» or the abbreviated delivery area, and the exact remaining or overpaid amount.
+
+### Requirement: Configurable operational rules with non-blocking warnings
+
+The post-pilot configurable-rules feature SHALL require explicit scope approval. When enabled, linked users SHALL edit `setting/global` under «Mis reglas de entrega y pagos» (`depositPercent`, `leadTimeHours`, `shifts`, `noDeliveryWeekdays`, `noDeliveryDates`, `specialDates`, `shiftChangeCutoff`, `cancelWindowHours`, `settleBeforeShipping`, `zones`); that setting SHALL be the sole authority for deposit percent. Precedence SHALL be special-date override, then date/weekday closure, then ordinary zone/shift availability. A shift change after cutoff SHALL apply to the next eligible shift. Rule violations SHALL warn and allow continuing with a reason in `order.ruleOverrides`. The pilot SHALL still let the florist explicitly record why she continues without an advance payment.
+
+#### Scenario: Shipping an order with remaining balance
+- **WHEN** `settleBeforeShipping` is enabled and the florist moves a delivery order with remaining balance > 0 to `en_camino`
+- **THEN** the product shows a non-blocking warning and lets her proceed once she selects or writes a reason recorded in `order.ruleOverrides`.
+- **AND** the configured `setting/global` deposit percent remains the only source of the suggested advance.
+
+#### Scenario: Suggested shipping corrected by florist
+- **WHEN** an enabled post-pilot rule suggests a delivery fee from a zone and the florist edits that fee manually
+- **THEN** the order records the corrected amount and the preview shows it before saving
+- **AND** the rule evaluation follows special-date > closure > ordinary zone/shift precedence.
+
+### Requirement: Local reminders, daily summary and web alerts
+
+Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits; every payload, including hidden fields, SHALL contain counts/shifts only. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled/profile alerts.
+
+#### Scenario: Recalculating generic reminders after sync
+- **WHEN** a mobile device finishes syncing new confirmed orders for today and tomorrow
+- **THEN** pilot local reminders are rescheduled using counts and shifts only
+- **AND** no client name, address or phone appears in any notification payload.
+
+#### Scenario: Permission denied
+- **WHEN** the operating system denies local-notification permission
+- **THEN** the app keeps the agenda usable, explains the limitation calmly and schedules no personal data.
+
+#### Scenario: Cross-device duplicate notification preference
+- **WHEN** the same user has notifications enabled on two phones
+- **THEN** each device applies its own preference and permissions; the pilot does not promise cross-device deduplication.
+
+### Requirement: Server and shared dictionary validation of orders and payments
+
+The shared dictionary (`dictionary.ts`) SHALL validate `order` and `payment` on device and Worker after merging, including field types, line limits, total equality, delivery requirements, immutable fields, server-only fields, positive safe-integer payments and exact reversal constraints. The Worker SHALL bind authors to `device.uid`, validate every state transition/history entry, verify the accepted quote snapshot, and enforce order/payment invariants inside atomic D1 batches. Conversion and payment/delete races SHALL fit within 12 D1 statements per attempt, and the 12-seed convergence simulator SHALL pass. Existing `batch()` transaction behavior and the `order_quote`, `folios` and `payment_reversal` tables SHALL be reused; no new schema migration is required for these guarantees.
+
+#### Scenario: Invalid total or missing backward-correction reason on server
+- **WHEN** an operation submits an `order` whose `totalCents` does not equal `itemsCents + shippingCents`, or moves backward to a prior state without a reason in `stateHistory`
+- **THEN** the Worker rejects the operation as invalid without mutating D1 records.
+
+#### Scenario: Every transition records its authenticated actor
+- **WHEN** a state transition is saved, including a backward correction
+- **THEN** `stateHistory` preserves earlier entries and appends matching from/to, capture instant and authenticated actor
+- **AND** the server rejects a mismatched actor or a missing reason on a correction.
+
+#### Scenario: Effective and captured delivery times
+- **WHEN** a delivery is recorded offline after it happened
+- **THEN** `deliveredAt` preserves its effective UTC instant and `deliveryCapturedAt`/`deliveryCapturedBy` preserve the later capture
+- **AND** `deliveryDate` and payment `effectiveDate` are local calendar values in `America/Mexico_City`, while audit instants are UTC
+- **AND** audit capture instants allow at most six hours of device-clock skew, while effective delivery instants and payment dates cannot be future.
+
+#### Scenario: Atomic payment active-order guard
+- **WHEN** the order is already deleted at the payment's conditional insert in the D1 batch
+- **THEN** the batch aborts and leaves no `applied_ops`, payment, reversal index or change-log prefix.
+
+#### Scenario: Pilot boundary
+- **WHEN** the pilot acceptance gate is reviewed
+- **THEN** it includes counter sale, own conversion, folio, named states, payments/balance, receipt, `Hoy`/`Mañana` agenda and generic local alerts
+- **AND** platform capture, expanded supplies summary, full configurable rules, daily summary and web-alert parity require an explicit dated approval before they are represented as pilot scope.
+

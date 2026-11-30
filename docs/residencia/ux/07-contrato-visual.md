@@ -28,6 +28,29 @@ Las pantallas usan estas piezas en lugar de rearmarlas:
 | `BouquetGrid` y `useGridWidth` | `product/app/src/ui/kit.tsx` | Cualquier lista de ramos con foto |
 | `FinalPrice` | `product/app/src/ui/QuoteFlow.tsx` | El precio final, escrito en el panel crema-dorado |
 
+## Filosofía: nada genérico, todo único
+
+Ignacio fijó esta dirección el 29 de noviembre de 2026 para Pedidos (#123) y los rediseños #126, #127, #116 y #121. La referencia es «Cómo pedir» de la landing, junto a la tarjeta «Lista para enviar».
+
+1. **Un protagonista por pantalla.** Dale el espacio principal a la foto, el precio, el folio o la hora. El resto de la información acompaña.
+2. **Poco texto, revelado por intención.** Una frase breve por bloque. Los detalles se abren al tocarlos.
+3. **Piezas propias de MACA.** Usa papel y separadores finos, `FinalPrice` o el panel crema-dorado, `RecipeRow` y `BouquetGrid` donde correspondan. Reserva hasta tres segmentos visibles para filtros frecuentes. Los demás estados se ofrecen en un panel de opciones. Se evitan las filas de píldoras, los iconos decorativos en círculos, las pilas de campos idénticos, las tarjetas grises y los estados vacíos con icono gris.
+4. **Ilustración de trazo dorado.** El globo de mensaje, el calendario, el anillo, la caja y el listón llevan el lenguaje de la landing a la app.
+5. **Movimiento con propósito.** El anillo, el listón y las cifras indican avance. El movimiento es breve e interrumpible. Con movimiento reducido, la información se ve estática. Las pestañas y las pantallas cambian al instante según D-047.
+6. **Paleta y tipografía de la marca.** Tinta `#2E4A63`, crema `#F5F1EA`, papel `#FFFDF9`, dorado `#C9A227` y `#FBF2D3`, salvia `#7A8B6F` y `#EDF2E9`, y azul del logo `#7998B5`. Libre Caslon Text en nombres, títulos, precios y folios. Plus Jakarta Sans en texto de interfaz. Rojo para cancelaciones y errores.
+
+| Vista | Aplicación en Pedidos |
+|---|---|
+| Detalle y estados | Folio grande en serif. Un listón dorado une los estados y forma un moño en «Entregado». Si el pedido se cancela, el trazo se corta. |
+| Pagos | Anillo proporcional a lo pagado. Saldo en serif sobre crema-dorado. Historial que se abre al tocar. |
+| Agenda | «Hoy» y «Mañana» en serif. Horas de turno en cifras grandes. Tarjetas de papel con foto, nombre editorial y estado. |
+| Asistente | La fecha y el turno, la persona que recibe y el anticipo protagonizan sus respectivos pasos. El listón muestra el avance. |
+| Comprobante | Papel, folio en serif y panel crema-dorado. Comparte la misma composición que se ve en la tarjeta del cliente. |
+| Tus cotizaciones | Tarjetas de papel con foto, nombre en serif, precio y estado. Control segmentado y opciones de estado adicionales bajo demanda. |
+| Estados vacíos | Ilustración de trazo dorado y una frase de florista, como «Hoy no hay entregas. Buen día para preparar flores». |
+
+El [registro E-017](../evidence/E-017-build-orders.md) compara las pantallas de Pedidos con la tarjeta y los pasos de la landing.
+
 ## La prueba que lo vigila
 
 `product/app/src/ui/designContract.test.ts` falla si:

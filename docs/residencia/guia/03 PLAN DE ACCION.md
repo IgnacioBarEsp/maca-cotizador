@@ -13,7 +13,7 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 | 26 nov | Dirección B, catálogo con fotos y receta con − y + | #110, #42 |
 | 27 nov a 1 dic | Cotizar desde un ramo con precio final, cliente, compartir e historial. Preparar entorno de prueba, catálogo ficticio y prueba con dos dispositivos con el Galaxy S21 | #112, #45 a #47, #50, #51, #53, #54, #91 |
 | 2 o 3 dic | Sesión con MACA para medir los mismos cinco encargos con dos métodos. Si la sesión de cuentas no alcanza, una llamada antes del 5 de diciembre | #35, #23, #37, #34 |
-| 3 a 8 dic | Pedidos, pagos, comprobante, agenda, reglas y avisos | #56 a #60, #93 a #96 |
+| 3 a 8 dic | Piloto de Pedidos, pagos, comprobante, agenda Hoy y Mañana y avisos locales | #123, #56 a #60, #93 a #96 |
 | 8 a 11 dic | Pruebas, seguridad, reportes de temporada, despliegue en las cuentas de MACA, gates de D-041, ensayo de restauración, carga real del catálogo y arranque del piloto | #62, #64, #65, #66 (reportes), #97, #43 |
 | 11 a 18 dic | Piloto, manuales, capacitación con la medición posterior y la prueba de tareas reales, reporte final y entrega | #63, #66 (medición), #68 a #72 |
 
@@ -21,8 +21,11 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 - Por presupuesto, ramo especial e imagen de referencia quedan en el siguiente incremento del cotizador (#48, #49, #92). [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
 - Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas compara sus capturas con la referencia (D-045).
 - Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.
+- El recorrido local de Pedidos está en [E-017](../evidence/E-017-build-orders.md). El Worker se verifica primero en QA. El S21 y el segundo teléfono pertenecen a la comprobación del piloto.
 
 ## La sesión con MACA (2 o 3 de diciembre)
+
+Ignacio recaba primero por formulario y videollamada las decisiones reversibles de Pedidos que dependen de MACA. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
 
 1. **Prueba de usabilidad** en la app (#35, #34). Cronometrar cinco cotizaciones desde un ramo con la hoja y repetir esos encargos con la app (#23). Después revisar los valores precargados de la [guía 02](<02 PREGUNTAS PARA MACA.md#revisar-lo-precargado>). MACA también:
    - confirma la retención (D-039);

@@ -45,12 +45,13 @@ export class MemoryRecordStore implements RecordStore {
     return result;
   }
 
-  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}): Promise<number> {
+  async saveLocalMutation(record: LocalRecord, op: Operation, meta: Record<string, string> = {}, companions: LocalRecord[] = []): Promise<number> {
     return this.transaction((draft) => {
       const known = [...draft.outbox, ...draft.failed].some((entry) => entry.op.opId === op.opId);
       if (known) throw new Error(`Duplicate operation id ${op.opId}`);
-      draft.records.set(recordKey(record.entity, record.id), clone(record));
-      purgeTraces(draft, tombstoneKeys([record]));
+      const records = [record, ...companions];
+      for (const item of records) draft.records.set(recordKey(item.entity, item.id), clone(item));
+      purgeTraces(draft, tombstoneKeys(records));
       const localSeq = draft.nextLocalSeq++;
       draft.outbox.push({ localSeq, op: clone(op) });
       for (const [key, value] of Object.entries(meta)) draft.meta.set(key, value);

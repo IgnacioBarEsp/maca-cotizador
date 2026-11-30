@@ -7,11 +7,12 @@ const QUANTITY = /^\d{1,9}(?:\.\d{1,3})?$/;
 const MULTIPLIER = /^\d{1,9}(?:\.\d{1,4})?$/;
 
 /** 125050 → "$1,250.50". */
-export function formatMoney(cents: number): string {
-  const sign = cents < 0 ? '-' : '';
-  const absolute = Math.abs(cents);
-  const whole = Math.floor(absolute / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `${sign}$${whole}.${String(absolute % 100).padStart(2, '0')}`;
+export function formatMoney(cents: number | bigint): string {
+  const value = BigInt(cents);
+  const sign = value < 0n ? '-' : '';
+  const absolute = value < 0n ? -value : value;
+  const whole = (absolute / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${sign}$${whole}.${String(absolute % 100n).padStart(2, '0')}`;
 }
 
 /** Cents as the text an input shows: 125050 → "1250.50". */

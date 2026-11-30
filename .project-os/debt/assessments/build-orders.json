@@ -1,0 +1,11 @@
+{
+  "result": "clean",
+  "resolves": [],
+  "candidates": [],
+  "flow": "build-orders",
+  "schemaVersion": 1,
+  "exceptions": [],
+  "notes": "Evaluación local de #123. El piloto usa el asignador, el esquema D1 y el kit existentes. Los extras post-piloto ya están en #60 y #94 a #96. Las alertas npm previas conservan su línea base. La revisión adversarial, QA y el S21 se completan antes del archivo.",
+  "date": "2026-11-29",
+  "kind": "feature"
+}

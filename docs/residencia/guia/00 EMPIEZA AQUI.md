@@ -18,7 +18,7 @@ Actualizado: **27 de noviembre de 2026**. Esta es la entrada práctica para Igna
 
   El enlace público de seguimiento queda como posibilidad condicionada.
 - **Decisiones D-027 a D-030:**
-  - preguntas mínimas a MACA, sin Google Form;
+  - preguntas mínimas a MACA. La confirmación usa el formulario y la videollamada de D-049.
   - evidencia de entrega con nombre, parentesco, fecha y hora;
   - plazos de retención propuestos;
   - validación del cálculo con cinco casos.
@@ -37,7 +37,7 @@ Actualizado: **27 de noviembre de 2026**. Esta es la entrada práctica para Igna
   - el constructor del repositorio pasó a la versión 1.0.0, que pide Node 22 o 24;
   - los perfiles técnicos todavía no se activan en todo el repositorio, porque esa versión no puede verificar su evidencia;
   - cada change de producto declara las superficies de producto que toca, y el gate le exige la evidencia de esos perfiles ([E-010](../evidence/E-010-constructor-upgrade-profile-evidence.md)).
-- **Base del producto:** la app tiene catálogo, recetas e importación ([E-012](../evidence/E-012-product-base-and-catalog.md)). Pedidos, comprobante, reportes y despliegue de producción permanecen en el plan de cierre.
+- **Base del producto:** la app tiene catálogo, recetas e importación ([E-012](../evidence/E-012-product-base-and-catalog.md)). El piloto de Pedidos y su comprobante tienen evidencia local en [E-017](../evidence/E-017-build-orders.md). Reportes y despliegue de producción permanecen en el plan de cierre.
 - Cada perfil técnico se activará en todo el repositorio cuando una versión publicada del constructor pueda verificar su evidencia y el perfil tenga evidencia real del trabajo de producto (D-042, #104).
 - **Retoma (13 de noviembre de 2026):** el trabajo estuvo detenido desde el 5 de octubre. El plan de cierre (D-043) ordena los bloques por valor hasta el 18 de diciembre, con la app funcional como prototipo y una sola sesión con MACA. El modelo de datos y los criterios de aceptación están en [10-data-model](../10-data-model.md) y [11-acceptance-criteria](../11-acceptance-criteria.md).
 - **Rediseño (14 a 26 de noviembre de 2026):** la interfaz de C4 no se parecía al deck y se rehízo. El deck y el prototipo alfa son la verdad visual (D-045). Ignacio eligió la dirección de diseño B, «Marca del logo» (D-046). La app ya tiene la marca de MACA, el lenguaje de florería, el catálogo con fotos y la receta con − y + ([plan de experiencia](../ux/05-plan-de-experiencia-maca.md), [E-014](../evidence/E-014-maca-experience.md)).

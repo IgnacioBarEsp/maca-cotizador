@@ -1,7 +1,7 @@
 import { SELF, env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import type { LinkResponse } from '../../shared/src/protocol/types';
-import { BASE_URL, callLink, clientFields, materialFields, newClient, quoteFields, signToken } from './helpers';
+import { BASE_URL, callLink, clientFields, materialFields, newClient, acceptedQuote, orderFields, signToken } from './helpers';
 
 const id = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 
@@ -166,8 +166,8 @@ describe('sesión del dispositivo, época y versión', () => {
     const restorePoint = (await env.DB.prepare('SELECT MAX(seq) AS seq FROM change_log').first<{ seq: number }>())?.seq ?? 0;
     const quote = id('quo');
     const order = id('ord');
-    await a.engine.create('quote', quote, quoteFields(a));
-    await a.engine.createOrder(order, { quoteId: quote, state: 'nuevo' });
+    const accepted = await acceptedQuote(a, quote);
+    await a.engine.createOrder(order, orderFields(a, quote, accepted));
     await a.engine.sync();
     await a.engine.update('order', order, { state: 'estado-inexistente' });
     expect((await a.engine.sync()).failed).toBe(1);

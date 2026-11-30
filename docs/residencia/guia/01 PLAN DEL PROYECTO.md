@@ -68,7 +68,7 @@ La distribución cambió el 29 de septiembre de 2026 para dar horas a los issues
 4. Catálogo, materiales, adicionales, modelos y recetas.
 5. Cotizador por incrementos. #112 cubre la entrada desde un ramo, el precio final, la ficha mínima, la tarjeta compartible y el historial. Por presupuesto, ramo especial e imagen de referencia siguen previstos en el siguiente incremento (#48, #49, #92).
 6. Comprobante del pedido con folio.
-7. Pedidos: canal externo, reglas con aviso, pagos informativos, agenda y avisos.
+7. Pedidos: conversión, pagos informativos, comprobante, agenda y avisos locales en el piloto. El canal externo y las reglas ampliadas pasan por la aprobación posterior al piloto. [E-017](../evidence/E-017-build-orders.md).
 8. Calidad, seguridad, retención, respaldo y despliegue.
 9. Manuales, capacitación, reporte y entrega.
 

@@ -30,15 +30,16 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
-export function QuoteFlow({ api, initial, backLabel, onBack }: {
+export function QuoteFlow({ api, initial, backLabel, onBack, onConvert, onCounter, onOrder }: {
   api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
+  onConvert: (id: string) => void; onCounter: (draft: QuoteDraft) => void; onOrder: (id: string) => void;
 }) {
   const [screen, setScreen] = useState<ViewState>(() => 'base' in initial
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
-    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={backLabel} onBack={onBack} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
+    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={backLabel} onBack={onBack} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
   }
   const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
   const edit = () => {
@@ -55,12 +56,15 @@ export function QuoteFlow({ api, initial, backLabel, onBack }: {
       onBack={edit}
       onUpdated={(quote) => setScreen({ kind: 'preview', quote })}
       onVersion={(quote) => setScreen({ kind: 'draft', quote: draftFromRecord(quote) })}
+      onConvert={onConvert}
+      onOrder={onOrder}
     />
   );
 }
 
-function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
+function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: {
   api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: () => void; onPreview: (quote: QuoteRecord) => void;
+  onCounter: (draft: QuoteDraft) => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
@@ -355,6 +359,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
             if (next !== null && next !== draftRef.current.title) update(editDraft(draftRef.current, { title: next }));
           }} />
         <ListItem title={client?.name ?? '¿Para quién es?'} detail={client ? 'Cambiar cliente' : 'Elige o agrega un cliente'} onPress={() => setPickingClient(true)} />
+        <Button variant="quiet" label="Venta en tienda" disabled={busy || invalidTitle || invalidPrice || invalidQty || invalidReason}
+          onPress={() => onCounter(draftRef.current)} />
         {copyName === null ? <Button variant="quiet" label="Guardar como ramo nuevo" onPress={() => { setCopyDone(false); setCopyName(draft.title); }} /> : (
           <Card>
             <Field label="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName} />

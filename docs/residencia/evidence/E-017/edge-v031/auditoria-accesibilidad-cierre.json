@@ -1,0 +1,115 @@
+{
+  "browser": "158.0.4370.45",
+  "accessible": [
+    {
+      "view": "01-pedidos",
+      "role": "tab",
+      "label": "Pedidos",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "01-pedidos",
+      "role": "tab",
+      "label": "Cotizar",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "01-pedidos",
+      "role": "button",
+      "label": "Venta en tienda",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "03-destinatario",
+      "role": "textbox",
+      "label": "Nombre de quien recibe",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "03-destinatario",
+      "role": "button",
+      "label": "Escribir una tarjeta",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "04-anticipo",
+      "role": "textbox",
+      "label": "Importe recibido",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "04-anticipo",
+      "role": "button",
+      "label": "Guardar venta",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "08-pago",
+      "role": "textbox",
+      "label": "Importe del pago",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "08-pago",
+      "role": "button",
+      "label": "Liquidar restante",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "09-comprobante",
+      "role": "button",
+      "label": "Compartir",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "10-agenda",
+      "role": "tab",
+      "label": "Mañana",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "10-agenda",
+      "role": "button",
+      "label": "Ver pedido L0-0002",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "10f-corregir-estado",
+      "role": "radiogroup",
+      "label": "Estado anterior",
+      "visibleInAccessibilityTree": true
+    },
+    {
+      "view": "10f-corregir-estado",
+      "role": "textbox",
+      "label": "Motivo del cambio",
+      "visibleInAccessibilityTree": true
+    }
+  ],
+  "testsAfterTab": [
+    {
+      "label": "Nombre de quien recibe después de Tab",
+      "passed": true
+    },
+    {
+      "label": "¿Por qué confirmas sin anticipo? después de Tab",
+      "passed": true
+    },
+    {
+      "label": "Domicilio de entrega después de Tab",
+      "passed": true
+    },
+    {
+      "label": "Mensaje de la tarjeta después de Tab",
+      "passed": true
+    },
+    {
+      "label": "Nota del pago después de Tab",
+      "passed": true
+    },
+    {
+      "label": "Nota del acuerdo después de Tab",
+      "passed": true
+    }
+  ]
+}

@@ -38,6 +38,8 @@ El reporte final se escribe como tesis con el plan de la [tesis de residencia](.
 
 Para el cotizador, el reporte puede citar los casos privados comprobados, el recorrido local en Edge, el arranque del APK x86_64 en el emulador y los resultados de la API de QA con dos cuentas ficticias, incluida la CPU del Worker. El recorrido en Galaxy S21 y la sesión con las floristas requieren su propia evidencia, fechada y con el entorno identificado. [E-015](../evidence/E-015-build-quoter.md).
 
+Para Pedidos, el reporte puede citar las pruebas locales y las comparaciones visuales de #123. QA, S21 y segundo teléfono requieren constancia propia. [E-017](../evidence/E-017-build-orders.md).
+
 Antes del documento final se comprobará:
 
 - que ninguna promesa ni decisión aparezca como terminada sin evidencia;

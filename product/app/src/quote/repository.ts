@@ -212,6 +212,11 @@ export function openBouquetQuote(
   }, factors);
 }
 
+export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[]): QuoteDraft {
+  const { finalPriceCents, ...snapshot } = values;
+  return editDraft(newDraft({ ...snapshot, useSeasonPrices: false }, factors), { finalPriceCents });
+}
+
 export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
   if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
   const reference = quote.references[0]?.priceCents ?? null;
@@ -318,6 +323,16 @@ function quoteValidation(entity: 'client' | 'quote', fields: Fields): void {
 
 function fieldsChanged(before: Fields, after: Fields): Fields {
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => (before[key] ?? null) !== (value ?? null)));
+}
+
+export function counterQuoteFields(draft: QuoteDraft, author: string, at: string): Fields {
+  const fields = {
+    ...editableFields(draft),
+    modelId: draft.modelId, entry: 'mostrador', status: 'aceptada',
+    createdBy: author, createdAt: at, acceptedAt: at, shareImage: false,
+  };
+  quoteValidation('quote', fields);
+  return fields;
 }
 
 export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<QuoteRecord> {
