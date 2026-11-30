@@ -163,11 +163,14 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 // evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
 export function validateDesignAudit(surfaces, evidenceText, errors) {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
-  const rows = String(evidenceText ?? '').split(/\r?\n/).filter((line) => /prueba en fr[ií]o/i.test(line));
-  if (rows.length === 0) {
-    errors.push('El change declara la superficie ui: su evidencia debe registrar la prueba en frío (protocolo 08, #150).');
-  } else if (!rows.some((line) => /\bPASA\b/.test(line))) {
-    errors.push('La evidencia registra la prueba en frío, pero ninguna fila dice PASA (protocolo 08, #150).');
+  const lines = String(evidenceText ?? '').split(/\r?\n/);
+  for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {
+    const rows = lines.filter((line) => pattern.test(line));
+    if (rows.length === 0) {
+      errors.push(`El change declara la superficie ui: su evidencia debe registrar ${label} (protocolo 08, #150).`);
+    } else if (!rows.some((line) => /\bPASA\b/.test(line))) {
+      errors.push(`La evidencia registra ${label}, pero ninguna fila dice PASA (protocolo 08, #150).`);
+    }
   }
 }
 
