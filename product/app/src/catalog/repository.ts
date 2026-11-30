@@ -129,14 +129,17 @@ function toModel(record: LocalRecord): ModelRecord {
 
 const byName = <T extends { name: string }>(a: T, b: T) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es');
 
+export function readWorkshopPricing(fields: Fields): WorkshopPricing {
+  const prices = list<WorkshopPrice>(fields.factors);
+  return isPricingMode(fields.pricingMode)
+    ? { mode: fields.pricingMode, prices }
+    : { mode: DEFAULT_PRICING_MODE, prices: initializePrices(prices) };
+}
+
 export function readCatalog(records: LocalRecord[]): Catalog {
   const live = records.filter((record) => !record.deleted);
   const setting = live.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
-  const fields = setting?.fields ?? SEED_SETTINGS;
-  const prices = list<WorkshopPrice>(fields.factors);
-  const pricing: WorkshopPricing = isPricingMode(fields.pricingMode)
-    ? { mode: fields.pricingMode, prices }
-    : { mode: DEFAULT_PRICING_MODE, prices: initializePrices(prices) };
+  const pricing = readWorkshopPricing(setting?.fields ?? SEED_SETTINGS);
   return {
     materials: live.filter((record) => record.entity === 'material').map(toMaterial).sort(byName),
     models: live.filter((record) => record.entity === 'model').map(toModel).sort(byName),
@@ -377,6 +380,7 @@ export async function saveFactors(
   deps: CatalogDeps,
   pricing?: WorkshopPricing,
   { quoteValidDays, depositPercent }: { quoteValidDays?: number; depositPercent?: number } = {},
+  expectedPricing?: WorkshopPricing,
 ): Promise<void> {
   const existing = await deps.store.getRecord('setting', SETTING_ID);
   if (!existing || existing.deleted) throw new Error('Entra con tu cuenta para cambiar tus precios; así también los ve tu socia.');
@@ -393,6 +397,9 @@ export async function saveFactors(
   if (depositPercent !== undefined && existing.fields.depositPercent !== depositPercent) patch.depositPercent = depositPercent;
   if (Object.keys(patch).length === 0) return;
   await deps.engine.update('setting', SETTING_ID, patch, (current) => {
+    if (expectedPricing && JSON.stringify(readWorkshopPricing(current.fields)) !== JSON.stringify(expectedPricing)) {
+      throw new Error('Los precios cambiaron mientras los editabas. Descarta los cambios y ábrelos de nuevo para revisar lo que quedó.');
+    }
     const problem = validateRecord('setting', { ...current.fields, ...patch });
     if (problem) throw new ValidationError(problem);
   });

@@ -4,7 +4,7 @@ import { color } from './theme';
 
 export type IconName =
   | 'cotizar' | 'cotizaciones' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes' | 'mas' | 'back' | 'search' | 'check' | 'plus' | 'minus'
-  | 'camera' | 'chevron' | 'whatsapp' | 'lock' | 'cloud' | 'file' | 'tag';
+  | 'camera' | 'chevron' | 'whatsapp' | 'lock' | 'cloud' | 'file' | 'tag' | 'bow';
 
 const PATHS: Record<IconName, string[]> = {
   cotizar: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 12h6M9 16h4'],
@@ -30,6 +30,7 @@ const PATHS: Record<IconName, string[]> = {
   cloud: ['M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.25 4.25 0 0 0 7 18z'],
   file: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 13l2 2 4-4'],
   tag: ['M3 12V4h8l9 9-8 8z', 'M7.5 8.5h.01'],
+  bow: ['M12 11C7 5 2 6 3 10c1 3 5 4 9 1 4 3 8 2 9-1 1-4-4-5-9 1Z', 'M12 12c0 3-2 5-5 6m5-6c0 3 2 5 5 6'],
 };
 
 export function Icon({ name, size = 22, tint = color.ink, weight = 1.8 }: { name: IconName; size?: number; tint?: string; weight?: number }) {

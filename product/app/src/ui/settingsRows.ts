@@ -1,10 +1,10 @@
 import { DEFAULT_QUOTE_VALID_DAYS } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { formatMoney } from '../catalog/format';
-import { modelCost, type Catalog } from '../catalog/repository';
+import type { Catalog } from '../catalog/repository';
 import type { DevicePreferences } from '../platform/preferences-store';
 import type { QuoteBook } from '../quote/repository';
-import { baseFactor, basePriceOf } from './labels';
+import { baseFactor } from './labels';
+import { PRICING_NAMES, firstPricingExample, pricingMoney } from './pricingPreview';
 
 export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
 
@@ -27,16 +27,14 @@ function priceExample(catalog: Catalog | null) {
   const base = baseFactor(catalog?.factors ?? []);
   if (!catalog || !base) return { detail: 'Define tu costo ×' };
 
-  const multiplier = '× ' + base.multiplier;
-  for (const model of catalog.models) {
-    const price = basePriceOf(model, catalog.materials, catalog.factors);
-    if (price === null) continue;
-    const cost = modelCost(model, catalog.materials, catalog.factors);
-    if (!cost.ok) continue;
-    const amount = (cents: number) => formatMoney(cents).replace(/\.00$/, '');
-    return { value: multiplier, detail: amount(cost.totals.costCents) + ' de costo → ' + amount(price) };
-  }
-  return { detail: 'Tu costo ' + multiplier };
+  const mode = catalog.pricing.mode;
+  const modeName = mode === 'independent' ? 'Porcentajes de antes' : PRICING_NAMES[mode];
+  const value = '× ' + base.multiplier + ' · ' + modeName.toLowerCase();
+  const example = firstPricingExample(catalog, catalog.factors);
+  const price = example?.totals.references.find((reference) => reference.factorId === base.id);
+  return price && example
+    ? { value, detail: pricingMoney(example.totals.costCents) + ' de costo → ' + pricingMoney(price.priceCents) }
+    : { value };
 }
 
 export function settingsRows(

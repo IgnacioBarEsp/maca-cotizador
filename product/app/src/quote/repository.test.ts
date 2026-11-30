@@ -89,6 +89,26 @@ describe('cotizaciones y clientes de la app', () => {
     expect(changedPriceSuggestion(manual)).toBe(35000);
   });
 
+  it('avisa aunque los dos modos den el mismo importe y preserva la procedencia hasta actualizar', async () => {
+    const { deps, draft, catalog, model } = await fixture();
+    expect(draftPricesChanged(draft, catalog.factors, 'independent')).toBe(false);
+    expect(draftPricesChanged(draft, catalog.factors, 'percentage')).toBe(true);
+    const updated = openBouquetQuote(model, catalog.materials, catalog.factors, null, false, 'percentage');
+    const stored = await saveDraft(deps, updated);
+    const reopened = draftFromRecord(stored);
+    expect(reopened.references[0]?.pricingMode).toBe('percentage');
+    expect(reopened.references.slice(1).some((ref) => ref.pricingMode)).toBe(false);
+    expect(draftPricesChanged(reopened, catalog.factors, 'independent')).toBe(true);
+    const manual = editDraft(reopened, { finalPriceCents: 25000, finalReason: 'Precio acordado' });
+    expect(manual.references[0]?.pricingMode).toBe('percentage');
+    const repriced = repriceDraft(manual, catalog.materials, undefined, catalog.factors, 'independent');
+    expect(repriced).toMatchObject({ finalPriceCents: 25000, finalReason: 'Precio acordado' });
+    expect(repriced.references[0]?.pricingMode).toBe('independent');
+    expect(draftPricesChanged(repriced, catalog.factors, 'independent')).toBe(false);
+    const copy = await anotherVersion(deps, stored);
+    expect(copy.references[0]?.pricingMode).toBe('percentage');
+  });
+
   it('cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike', async () => {
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, editDraft(draft, { finalPriceCents: 26000 }));

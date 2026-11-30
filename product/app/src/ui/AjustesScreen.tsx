@@ -22,7 +22,7 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: 
   if (open === 'precios') return <SettingsScreen api={api} onDone={close} />;
   if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
   if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
-  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} />;
+  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => setOpen('precios')} />;
   if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
 
   const pending = api.failed.length + api.conflicts.length;
@@ -46,7 +46,7 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: 
                   <Text style={type.heading}>{title}</Text>
                   {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
                 </View>
-                {value ? <Text style={type.heading}>{value}</Text> : <Icon name="chevron" size={14} tint={color.muted} />}
+                {value ? <Text style={page === 'precios' ? styles.pricingValue : type.heading}>{value}</Text> : <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
             </View>
           ))}
@@ -61,6 +61,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
+  pricingValue: { ...type.small, maxWidth: '48%', textAlign: 'right' },
   preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

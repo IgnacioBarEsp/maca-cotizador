@@ -168,7 +168,8 @@ const isQuoteLine = (entry: unknown): boolean => {
 const isReference = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.factorId) && isShortText(entry.label) && typeof entry.multiplier === 'string'
   && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier)
-  && isSafeCents(entry.priceCents);
+  && isSafeCents(entry.priceCents)
+  && (!Object.hasOwn(entry, 'pricingMode') || isPricingMode(entry.pricingMode));
 
 const uniqueFactorIds = (items: unknown[]): boolean => new Set(items.map((item) => (isObject(item) ? item.factorId : undefined))).size === items.length;
 
@@ -341,6 +342,7 @@ const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
   quote: (fields) => {
     const lines = JSON.parse(fields.lines as string) as QuoteSnapshotLine[];
     const references = JSON.parse(fields.references as string) as QuoteReference[];
+    if (references.slice(1).some((reference) => reference.pricingMode !== undefined)) return 'bad_fields:references:modo';
     const finalPriceCents = typeof fields.finalPriceCents === 'number' ? fields.finalPriceCents : null;
     const effectiveFactor = typeof fields.effectiveFactor === 'string' ? fields.effectiveFactor : null;
     const wrong = inconsistentNumbers({ lines, references, costCents: fields.costCents as number, finalPriceCents, effectiveFactor });

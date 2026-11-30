@@ -171,7 +171,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     ? quoteNumbers(draft.lines, factorsOf(draft.references), draft.finalPriceCents).check : null;
   const belowCost = draft.finalPriceCents !== null && draft.finalPriceCents < draft.costCents;
   const stale = draftStaleLines(draft, materials);
-  const pricesChanged = api.catalog !== null && draftPricesChanged(draft, api.catalog.factors);
+  const pricesChanged = api.catalog !== null && draftPricesChanged(draft, api.catalog.factors, api.catalog.pricing.mode);
   const beforePreview = async () => {
     setShowChecks(true);
     if (invalidQty || invalidPrice || invalidReason || invalidTitle || busyRef.current) return;
@@ -306,7 +306,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
         {(pricesChanged || stale.length > 0) && (
           <Card>
             <Notice animated tone="warn">{pricesChanged ? 'Este borrador usa precios anteriores de «Precios y descuentos».' : stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
-            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials, undefined, api.catalog?.factors))} />
+            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials, undefined, api.catalog?.factors, api.catalog?.pricing.mode))} />
           </Card>
         )}
         <Heading>¿Qué lleva este ramo?</Heading>

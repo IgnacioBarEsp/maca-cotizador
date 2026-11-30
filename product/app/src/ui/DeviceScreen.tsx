@@ -1,6 +1,7 @@
 // Account access, saving state and changes that need review.
 import { useState } from 'react';
 import { View } from 'react-native';
+import { changesPricing } from '../../../shared/src/protocol/types';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -18,7 +19,9 @@ const STATE_NAMES: Record<string, string> = {
   update_required: 'hay que actualizar la app',
 };
 
-export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void }) {
+export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
+  api: SessionApi; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenPrices: () => void;
+}) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   useBack(onDone, api.phase === 'lista');
@@ -84,6 +87,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
                 <Row key={entry.opId}>
                   <Body>{conflictNotice(entry)}</Body>
                   {quote && <Button compact variant="secondary" label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
+                  {changesPricing(entry.op.entity, entry.op.fields) && <Button compact variant="secondary" label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
                   {paymentsToReview.has(entry.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
                     : <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />}
                 </Row>

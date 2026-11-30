@@ -68,7 +68,10 @@ describe('cotizaciones y clientes en el Worker', () => {
     expect(await pushOne(client, 'quote', draft.id, 'update', sent, 1))
       .toMatchObject({ status: 'applied', record: { revision: 2, fields: sent } });
 
+    const references = JSON.parse(String(draft.fields.references));
+    references[0].pricingMode = 'percentage';
     for (const [key, patch] of [
+      ['references', { references: JSON.stringify(references) }],
       ['finalPriceCents', quotePriceFields(1200)],
       ['validUntil', { validUntil: '2026-11-30' }],
       ['clientId', { clientId: 'otro-cliente-ficticio' }],

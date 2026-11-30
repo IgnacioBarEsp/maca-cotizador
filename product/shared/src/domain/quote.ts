@@ -55,6 +55,7 @@ export interface QuoteReference {
   label: string;
   multiplier: string;
   priceCents: number;
+  pricingMode?: import('./workshop-pricing').PricingMode;
 }
 
 /** Snapshot lines of a bouquet, with the size and season options; the bouquet itself is never changed. */
@@ -104,9 +105,11 @@ export function quoteNumbers(lines: QuoteSnapshotLine[], factors: Factor[], fina
 }
 
 /** The stored numbers of a quote, computed from its lines (cost, references and effective factor). */
-export function storedNumbers(lines: QuoteSnapshotLine[], factors: Factor[], finalPriceCents: number | null): { costCents: number; references: QuoteReference[]; effectiveFactor: string | null } {
+export function storedNumbers(lines: QuoteSnapshotLine[], factors: Factor[], finalPriceCents: number | null, pricingMode?: QuoteReference['pricingMode']): { costCents: number; references: QuoteReference[]; effectiveFactor: string | null } {
   const { totals: result, check } = quoteNumbers(lines, factors, finalPriceCents);
-  return { costCents: result.costCents, references: result.references, effectiveFactor: check?.effectiveFactor ?? null };
+  const references: QuoteReference[] = result.references;
+  if (pricingMode && references[0]) references[0].pricingMode = pricingMode;
+  return { costCents: result.costCents, references, effectiveFactor: check?.effectiveFactor ?? null };
 }
 
 /**

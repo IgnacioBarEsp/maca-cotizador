@@ -24,6 +24,7 @@ const orderScreens = {
 
 const reorganizedScreens = [
   'AjustesScreen.tsx', 'PreferencesScreen.tsx', 'QuoteRulesScreen.tsx', 'HelpScreen.tsx', 'CatalogMenu.tsx', 'ImportScreen.tsx',
+  'SettingsScreen.tsx', 'PriceEditor.tsx',
 ];
 const reorganizedRules = [
   ['mayúsculas', /\btextTransform\s*:\s*['"`]uppercase['"`]/],
@@ -105,10 +106,17 @@ describe('contrato visual', () => {
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);
     expect(reorganizedViolations(screen)).toEqual([]);
-    if (file !== 'CatalogMenu.tsx') {
+    if (file === 'PriceEditor.tsx') {
+      expect(screen.match(/color: color\.goldText/g)).toHaveLength(1);
+    } else if (file !== 'CatalogMenu.tsx') {
       expect(screen.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"/g)).toHaveLength(1);
     }
     expect(screen).not.toMatch(/<Field\s+(?!plain\b)/);
+  });
+
+  it('detecta si la hoja de precios cambia un nombre tocable por un chip', () => {
+    withMutatedCopy('PriceEditor.tsx', '<Text style={styles.suggestionText}>', '<Chips style={styles.suggestionText}>',
+      (read) => expect(reorganizedViolations(read('PriceEditor.tsx'))).toContain('píldora'));
   });
 
   it.each([

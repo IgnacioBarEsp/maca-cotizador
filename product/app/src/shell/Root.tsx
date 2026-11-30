@@ -174,7 +174,7 @@ function Shell({ api }: { api: SessionApi }) {
   const begin = (model: ModelRecord) => {
     if (!api.catalog) return;
     try {
-      setQuote(openBouquetQuote(model, api.catalog.materials, api.catalog.factors));
+      setQuote(openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode));
       api.setMessage('');
     } catch {
       api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
@@ -194,7 +194,7 @@ function Shell({ api }: { api: SessionApi }) {
     const clientId = api.quoteData?.clients.some((client) => client.id === order.clientId) ? order.clientId : null;
     setQuote(recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
       modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
-      lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors));
+      lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors, api.catalog.pricing.mode));
   };
   const finishOrder = (order: OrderRecord) => {
     setConversion(null);
@@ -263,7 +263,7 @@ function Shell({ api }: { api: SessionApi }) {
         <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={() => setCounterPicker(false)} onPick={(model) => {
           if (!api.catalog) return;
           try {
-            startConversion({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors) });
+            startConversion({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode) });
           } catch {
             api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
           }

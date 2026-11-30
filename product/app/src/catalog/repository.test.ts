@@ -265,6 +265,8 @@ describe('catálogo de la app', () => {
     const switched = readCatalog(await d.store.listRecords());
     expect(switched.pricing.prices).toEqual(prices);
     expect(switched.factors.map((factor) => factor.multiplier)).toEqual(['2.7', '1.8', '1.75']);
+    await expect(saveFactors(d, { ...pricing, prices }, {}, pricing)).rejects.toThrow('cambiaron mientras los editabas');
+    expect((await loadCatalog(d.store)).pricing).toEqual(switched.pricing);
   });
 
   it('guardar solo la vigencia conserva un cambio de precios de la otra cuenta', async () => {

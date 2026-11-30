@@ -20,11 +20,11 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 
 ## 3. Pantalla y cotizaciones
 
-- [ ] 3.1 Mostrar el modo en la portada y construir la pantalla 2 con el ejemplo real del catálogo, editor de base, ganancia o pérdida y la fila «Forma de calcular».
+- [x] 3.1 Mostrar el modo en la portada y construir la pantalla 2 con el ejemplo real del catálogo, editor de base, ganancia o pérdida y la fila «Forma de calcular».
   - **Evidencia E-020 (3.1)**: prueba de $416 ↔ $360, modo reflejado en Ajustes, adicional a su propio precio, falta de ramo, modo lectura, error al guardar, descarte y cambios offline.
-- [ ] 3.2 Construir la hoja de la pantalla 3 con nombre, sugerencias, controles porcentuales, factor propio, promociones y estados de guardado. Aplicar el contrato visual y de navegación por teclado.
+- [x] 3.2 Construir la hoja de la pantalla 3 con nombre, sugerencias, controles porcentuales, factor propio, promociones y estados de guardado. Aplicar el contrato visual y de navegación por teclado.
   - **Evidencia E-020 (3.2)**: alta, edición, baja, reasignación de base, límite, avisos de costo, vibración en los cinco hitos y ausencia de vibración al desactivarla. Prueba positiva y negativa de `designContract.test.ts`.
-- [ ] 3.3 Capturar en nuevas cotizaciones el modo con las referencias efectivas. Conservar el snapshot al editar, avisar al cambiar de modo y vincular «Usar los precios de hoy» al refresco explícito.
+- [x] 3.3 Capturar en nuevas cotizaciones el modo con las referencias efectivas. Conservar el snapshot al editar, avisar al cambiar de modo y vincular «Usar los precios de hoy» al refresco explícito.
   - **Evidencia E-020 (3.3)**: borrador viejo y nuevo, cambio de modo con factores iguales, actualización con precio manual y automático, motivo preservado, «Hacer otra versión» y rechazo de un cambio en una enviada.
 
 ## 4. Excel, documentación y cierre

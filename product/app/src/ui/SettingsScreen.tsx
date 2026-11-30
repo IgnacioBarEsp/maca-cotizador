@@ -1,88 +1,168 @@
-// The reference prices (D-012) named as MACA names them: al 100 %, al 80 %, al 75 %.
+import { randomUUID } from 'expo-crypto';
 import { useState } from 'react';
-import { View } from 'react-native';
-import { DEFAULT_PRICING_MODE, percentOfFactor, type WorkshopPrice } from '../../../shared/src/domain/workshop-pricing';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { MAX_PRICES, PRICING_MODES, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { SessionApi } from '../shell/useSession';
-import { parseMultiplier } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
-import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle, useBack } from './kit';
-import { referenceName } from './labels';
-import { color } from './theme';
+import { Icon } from './art';
+import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
+import { BowRule } from './OrderKit';
+import { PriceEditor, PriceGain } from './PriceEditor';
+import { PRICING_NAMES, firstPricingExample, priceFormula, priceName, priceValue, pricingExampleInMode, pricingMoney, proposedPricing } from './pricingPreview';
+import { color, radius, space, TARGET, type } from './theme';
+import { useImage } from './useImage';
 
-const MAX_FACTORS = 10;
-let counter = 0;
+type Edit = { pricing: WorkshopPricing; seen: WorkshopPricing; conflictId?: string };
 
 export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
-  const saved = api.catalog?.pricing.prices ?? [];
-  const editable = api.catalog?.settingsEditable ?? false;
-  const [editedFactors, setEditedFactors] = useState<WorkshopPrice[] | null>(null);
-  const factors = editedFactors ?? saved;
+  const { catalog } = api;
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [editor, setEditor] = useState<WorkshopPrice | null>(null);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  useBack(onDone, api.phase === 'lista');
+  const reduced = useReducedMotion();
+  useBack(onDone, api.phase === 'lista' && !editor);
 
-  const setFactors = (edit: (current: WorkshopPrice[]) => WorkshopPrice[]) => setEditedFactors((current) => edit(current ?? saved));
-  const update = (id: string, patch: Partial<WorkshopPrice>) => setFactors((current) => current.map((factor) => (factor.id === id ? { ...factor, ...patch } : factor)));
-  const valid = factors.length > 0 && factors.every((factor) => factor.label.trim() !== '' && parseMultiplier(factor.multiplier) !== null) && factors.filter((factor) => factor.isBase).length === 1;
+  const saved = catalog?.pricing;
+  const pricing = edit?.pricing ?? saved;
+  const editable = !!catalog?.settingsEditable && !saving;
+  const base = pricing?.prices.find((price) => price.isBase);
+  const nextPrice = pricing?.prices.find((price) => !price.isBase);
+  const factors = pricing && resolveFactors(pricing);
+  const example = catalog && base ? firstPricingExample(catalog, factors ?? [base]) : null;
+  const photo = useImage(api, example?.model.photoKey);
+  const formula = base && example ? priceFormula(example.totals, base) : null;
 
-  const save = async () => {
-    if (!valid) {
-      setNotice('Revisa los nombres y los precios antes de guardar.');
-      return;
-    }
+  if (!catalog || !pricing || !saved) return <Screen><Loading label="Cargando tus precios" /></Screen>;
+  const choices = PRICING_MODES.map((mode) => {
+    const totals = example && nextPrice ? pricingExampleInMode(catalog, example.model, { ...pricing, mode }) : null;
+    const reference = totals?.references.find((ref) => ref.factorId === nextPrice?.id);
+    return { mode, example: nextPrice && reference ? priceName(nextPrice) + ' · ' + pricingMoney(reference.priceCents) : null };
+  });
+  const reviews = api.conflicts.flatMap((conflict) => {
+    const proposed = proposedPricing(conflict, saved);
+    return proposed ? [{ conflictId: conflict.opId, pricing: proposed, seen: saved }] : [];
+  });
+
+  function apply(next: WorkshopPricing) {
+    if (!saved) return;
+    setEdit({ ...edit, seen: edit?.seen ?? saved, pricing: next });
+    setNotice('');
+    setEditor(null);
+  }
+
+  async function save() {
+    if (!edit || saving) return;
     setSaving(true);
     const ok = await api.change(async (deps) => {
-      const prices = editedFactors ? {
-        mode: api.catalog?.pricing.mode ?? DEFAULT_PRICING_MODE,
-        prices: editedFactors.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier })),
-      } : undefined;
-      await saveFactors(deps, prices);
+      await saveFactors(deps, edit.pricing, {}, edit.seen);
       return true;
     });
-    setSaving(false);
     if (ok) {
-      setEditedFactors((current) => current === editedFactors ? null : current);
-      setNotice('Listo. Guardé tus precios.');
+      setEdit(null);
+      setNotice('Guardé tus precios en este teléfono.');
+      if (edit.conflictId) await api.dismissConflict(edit.conflictId);
     }
-  };
+    setSaving(false);
+  }
 
   return (
-    <View style={{ flex: 1, backgroundColor: color.cream }}>
-    <BackBar label="Ajustes" onPress={onDone} />
-    <Screen>
-      <Title>Precios y descuentos</Title>
-      <Body muted>Así se calcula el precio de cada ramo: lo que te cuesta × el número de cada precio. Los regalos y adicionales se suman a su precio.</Body>
-      {!editable && <Notice tone="warn">Estos son los precios de tu hoja. Para cambiarlos, primero entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
-      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      {notice !== '' && <Notice>{notice}</Notice>}
-      {factors.map((factor, index) => (
-        <Card key={factor.id}>
-          {editable ? (
-            <>
-              <Field label={`Nombre del precio ${index + 1}`} value={factor.label} onChangeText={(label) => update(factor.id, { label })} error={factor.label.trim() === '' ? 'Escribe el nombre.' : null} />
-              <Field label="Tu costo ×" value={factor.multiplier} onChangeText={(multiplier) => update(factor.id, { multiplier })} keyboardType="decimal-pad" error={parseMultiplier(factor.multiplier) === null ? 'Un número mayor que cero, como 2.6.' : null} />
-              <Toggle label="Es el precio principal" value={factor.isBase} onChange={(isBase) => setFactors((current) => current.map((entry) => ({ ...entry, isBase: entry.id === factor.id ? isBase : isBase ? false : entry.isBase })))} hint="El que ves en grande en cada ramo; solo puede haber uno." />
-              {factors.length > 1 && <Button compact variant="danger" label="Quitar este precio" onPress={() => setFactors((current) => current.filter((entry) => entry.id !== factor.id))} accessibilityLabel={`Quitar el precio ${factor.label || index + 1}`} />}
-            </>
-          ) : (
-            <Body>
-              Precio {referenceName(factor)}: tu costo ×{factor.multiplier}
-              {factor.isBase ? ' · el principal' : ''}
-            </Body>
-          )}
-        </Card>
-      ))}
-      {editable && (
-        <Row>
-          {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => {
-            const base = parseMultiplier(current.find((price) => price.isBase)?.multiplier ?? '') ?? '1';
-            return [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false, percent: percentOfFactor(base, '1'), isPromo: false }];
-          })} />}
-          <Button label={saving ? 'Guardando…' : 'Guardar precios'} onPress={() => void save()} disabled={saving} />
-          <Button variant="secondary" label="Descartar cambios" onPress={() => { setEditedFactors(null); setNotice(''); }} />
-        </Row>
-      )}
-    </Screen>
+    <View style={styles.flex}>
+      <BackBar label="Ajustes" onPress={onDone} />
+      <Screen>
+        <Title>Precios y descuentos</Title>
+        <BowRule />
+        {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+        {notice !== '' && <Notice>{notice}</Notice>}
+        {api.pending > 0 && <Body muted>Tienes cambios por enviar.</Body>}
+        {reviews.length > 0 && !edit && editable && reviews.map((review) =>
+          <Button key={review.conflictId} variant="secondary" label="Revisar un cambio de precios pendiente"
+            onPress={() => { setEdit(review); setNotice('Revisa estos precios antes de guardarlos.'); }} />)}
+
+        {base && <View style={styles.hero}>
+          {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo} />}
+          <View style={styles.copy}>
+            {example && <Text style={type.small}>{example.model.name}</Text>}
+            {formula ? <Text style={type.heading}>
+              Te cuesta {formula.cost} × {base.multiplier}{formula.extra ? ' + ' + formula.extra : ''} {formula.symbol} {formula.price}, precio completo
+            </Text> : <Text style={type.heading}>Tu costo × {base.multiplier}</Text>}
+            {formula?.extra && <Text style={type.small}>{formula.extra} de adicionales a su precio</Text>}
+            {editable && <Button compact variant="quiet" label={`Cambiar × ${base.multiplier} del precio completo`} onPress={() => setEditor(base)} />}
+          </View>
+        </View>}
+
+        <View>
+          {[...pricing.prices].sort((a, b) => Number(b.isBase) - Number(a.isBase)).map((price, index) => {
+            const value = priceValue(price, pricing.mode);
+            const ref = example?.totals.references.find((reference) => reference.factorId === price.id);
+            const belowCost = ref && example && ref.priceCents < example.totals.costCents;
+            const amount = ref ? pricingMoney(ref.priceCents) : undefined;
+            const name = priceName(price);
+            const row = (
+              <>
+                <View style={styles.copy}>
+                  <View style={styles.priceTitle}>
+                    <Text style={type.heading}>{name}{value && ' · ' + value}</Text>
+                    {price.isPromo && <Icon name="bow" size={18} />}
+                  </View>
+                  {ref && example && <PriceGain priceCents={ref.priceCents} costCents={example.totals.costCents} />}
+                  {!editable && price.isPromo && <Text style={type.small}>Promoción de fecha especial</Text>}
+                </View>
+                {amount && <Text style={[type.title, belowCost && styles.loss]}>{amount}</Text>}
+                {editable && <Icon name="chevron" size={14} tint={color.muted} />}
+              </>
+            );
+            return <View key={price.id} style={index > 0 && pricing.prices.length >= 4 && styles.divider}>
+              {editable ? <Tap wide instant style={styles.row} onPress={() => setEditor(price)}
+                accessibilityLabel={[`Editar ${name}`, value, amount, price.isPromo && 'Promoción de fecha especial'].filter(Boolean).join('. ')}>
+                {row}
+              </Tap> : <View style={styles.row}>{row}</View>}
+            </View>;
+          })}
+        </View>
+
+        {editable && base && pricing.prices.length < MAX_PRICES && <Button label="Agregar precio" onPress={() => setEditor({
+          id: randomUUID(), label: '', multiplier: base.multiplier, percent: '100', isBase: false, isPromo: false,
+        })} />}
+
+        <View style={styles.mode}>
+          <Text style={type.title}>Forma de calcular</Text>
+          <View role="radiogroup" accessibilityLabel="Forma de calcular">
+            {choices.map(({ mode, example: effect }) => (
+              <Tap key={mode} wide instant style={styles.row} accessibilityRole="radio" checked={mode === pricing.mode}
+                accessibilityLabel={[PRICING_NAMES[mode], effect].filter(Boolean).join('. ')}
+                disabled={!editable} onPress={() => { if (mode !== pricing.mode) apply({ ...pricing, mode }); }}>
+                <View style={styles.copy}>
+                  <Text style={type.heading}>{PRICING_NAMES[mode]}</Text>
+                  {effect && <Text style={type.small}>{effect}</Text>}
+                </View>
+                {mode === pricing.mode && <Icon name="check" size={18} />}
+              </Tap>
+            ))}
+          </View>
+        </View>
+        {edit && <View style={styles.actions}>
+          <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !factors} onPress={() => void save()} />
+          <Button variant="secondary" label="Descartar cambios" disabled={saving}
+            onPress={() => { setEdit(null); setNotice(''); api.setMessage(''); }} />
+        </View>}
+      </Screen>
+      {editor && <PriceEditor key={editor.id} initial={editor} pricing={pricing} catalog={catalog} model={example?.model}
+        reduced={reduced} vibration={api.preferences.vibration} onClose={() => setEditor(null)} onApply={apply} />}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: color.cream },
+  hero: { flexDirection: 'row', backgroundColor: color.paper, padding: space.sm, borderRadius: radius.lg, gap: space.md },
+  photo: { width: 66, height: 66, borderRadius: radius.md },
+  copy: { flex: 1, minWidth: 0, gap: space.xs },
+  row: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
+  priceTitle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  loss: { color: color.danger },
+  mode: { backgroundColor: color.paper, padding: space.md, borderRadius: radius.md },
+  actions: { gap: space.sm },
+});
