@@ -8,7 +8,7 @@ import { Icon } from './art';
 import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
 import { BowRule } from './OrderKit';
 import { PriceEditor, PriceGain } from './PriceEditor';
-import { PRICING_NAMES, firstPricingExample, priceFormula, priceGainLabel, priceName, priceValue, pricingExampleInMode, pricingMoney, proposedPricing } from './pricingPreview';
+import { PRICING_NAMES, firstPricingExample, moveRadioIndex, priceFormula, priceGainLabel, priceName, priceValue, pricingExampleInMode, pricingMoney, proposedPricing } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 
@@ -151,11 +151,11 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
             {choices.map(({ mode, example: effect }, index) => {
               const selected = mode === pricing.mode;
               const move = (delta: 1 | -1) => {
-                const next = moveRadioIndex(index, delta, choices.length);
-                if (next === null) return;
-                radioRefs.current[next]?.focus();
-                const choice = choices[next];
-                if (editable && choice.mode !== pricing.mode) apply({ ...pricing, mode: choice.mode });
+                const nextIndex = moveRadioIndex(index, delta, choices.length);
+                if (nextIndex === null) return;
+                radioRefs.current[nextIndex]?.focus();
+                const choice = choices[nextIndex];
+                if (choice && editable && choice.mode !== pricing.mode) apply({ ...pricing, mode: choice.mode });
               };
               return (
                 <Tap key={mode} ref={(node) => { radioRefs.current[index] = node; }} wide instant style={styles.row} accessibilityRole="radio" checked={selected}

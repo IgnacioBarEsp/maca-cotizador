@@ -6,7 +6,7 @@ import { parseMultiplier } from '../catalog/format';
 import type { Catalog } from '../catalog/repository';
 import { selectionTick } from '../platform/haptics';
 import { Body, Button, Field, Tap, Title, Toggle } from './kit';
-import { parsePricePercent, pricingExampleInMode, pricingMoney, priceGainLabel, pricingStep } from './pricingPreview';
+import { invalidPricingPriceNames, parsePricePercent, pricingExampleInMode, pricingMoney, priceGainLabel, pricingStep } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 
 const SUGGESTED_NAMES = ['Temporada alta', 'San Valentín', 'Día de las Madres', 'Clienta frecuente', 'Eventos'];

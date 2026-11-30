@@ -3,7 +3,7 @@
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
+  Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
@@ -104,7 +104,7 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
       disabled={disabled}
       onPress={onPress}
       onPressIn={(event) => { keyboardPress.current = Platform.OS === 'web' && event.type === 'keydown'; }}
-      onKeyDown={onKeyDown}
+      {...(Platform.OS === 'web' && onKeyDown ? { onKeyDown } : {})}
       hitSlop={4}
       pressRetentionOffset={touchRetention}
       {...immediatePress}

@@ -84,8 +84,20 @@ Se ejecutaron `npm test` y `npm run typecheck` en cada paquete de producto. El W
 |---|---:|---:|---:|---|
 | Shared | 10 | 97 | — | PASS |
 | Server | 14 | 119 | — | PASS |
-| App | 41 | 366 | 9 | PASS |
+| App | 41 | 370 | 9 | PASS |
 
 - PASS · `npm run openspec:validate`, 18 válidos y 0 fallidos.
 - Pendiente · La parte automática de 4.4 pasó. La revisión adversarial independiente y su cierre mantienen abierta la casilla.
 - Pendiente · Capturas y revisión física en Galaxy S21, despliegue de QA del Worker y archivo (4.5).
+
+## Correcciones de la revisión adversarial (parte A)
+
+- PASS · B-04. `SettingsScreen.tsx` explica en «Forma de calcular» el efecto de pasar a «Porcentajes actualizados»: con ramo calculable muestra los importes del ejemplo (80 % y el segundo precio); sin ramo muestra la diferencia por factores (× 1.8 pasa a × 2.08 en 80 %) y el paso para volver («Porcentajes de antes (como en tu Excel)» → «Guardar precios»). Commit `7a75ca6`.
+- PASS · M-01. `PriceEditor.tsx` y `pricingPreview.ts` nombran la fila que queda fuera de rango al cambiar la base (`invalidPricingPriceNames`) y muestran un error accesible con el nombre. `pricingPreview.test.ts` cubre cero cuantizado y desborde. Commit `6e5bdbe`.
+- PASS · M-03. `pricingPreview.ts` agrega `quoteStaleNotice` y `QuoteFlow.tsx` muestra aviso combinado cuando coinciden cambio de modo y cambios de catálogo, con conteo de líneas. `pricingPreview.test.ts` cubre el caso combinado. Commit `ce73957`.
+- PASS · M-05. `SettingsScreen.tsx` incluye ganancia o pérdida en `accessibilityLabel` de cada fila editable mediante `priceGainLabel`; `pricingPreview.test.ts` lo cubre. Commit `eef3ab4`.
+- PASS · m-01. `labels.ts` y `pricingPreview.ts` reservan el prefijo «Al» para etiquetas que son porcentaje completo; nombres libres como «14 de febrero» no lo reciben. `pricingPreview.test.ts` lo cubre. Commit `1831bde`.
+- PASS · m-02. `PriceEditor.tsx` indica «Se usará en Fechas especiales» en el toggle de promoción; `SettingsScreen.tsx` muestra el moño y la misma aclaración en filas no editables. Sin implementar #135. Commit `e45c778`.
+- PASS · m-04. `kit.tsx` acepta `ref` y `onKeyDown` en `Tap`; `SettingsScreen.tsx` mueve foco/selección con flechas en el radiogrupo de «Forma de calcular» usando `moveRadioIndex`. `settingsRows.test.ts` cubre la navegación. Commit `607aa39`.
+
+Validación ejecutada en `product/app`: `npm test` 370 Vitest + 9 Node = 379 pruebas, `npm run typecheck` PASS.
