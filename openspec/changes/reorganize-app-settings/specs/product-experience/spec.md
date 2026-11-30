@@ -107,7 +107,7 @@ Validity days and deposit percent SHALL be edited in «Reglas de tus cotizacione
 
 ### Requirement: Preferences stay on this phone
 
-«Preferencias» SHALL let the florist turn vibration on or off, turn order reminders on or off, and choose motion «Igual que el teléfono» or «Reducido». Preferences SHALL be stored only on this phone, SHALL never be synced or sent to the server, SHALL apply across the app at once, and SHALL be kept after the app restarts.
+«Preferencias» SHALL let the florist turn vibration on or off and choose motion «Igual que el teléfono» or «Reducido». The order reminders switch SHALL be available only in a supported mobile app with a linked account. Otherwise it SHALL be disabled and explain why. The Ajustes summary SHALL reflect whether reminders can actually be delivered. Preferences SHALL be stored only on this phone, SHALL never be synced or sent to the server, SHALL apply across the app at once, and SHALL be kept after the app restarts.
 
 #### Scenario: Turning vibration off
 - **WHEN** the florist turns vibration off and then taps − or + in a quote

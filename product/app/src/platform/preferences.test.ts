@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { saveSessionPreferences, LEGACY_REMINDERS_META } from '../shell/sessionPreferences';
+import { UnlinkedTransport } from '../sync/http-transport';
 import { DEFAULT_PREFERENCES, PREFERENCES_KEY, createPreferenceStore } from './preferences-store';
 
 const secureValues = vi.hoisted(() => new Map<string, string>());
@@ -66,19 +67,52 @@ describe('preferencias de este teléfono', () => {
     expect(local.getSnapshot()).toEqual({ vibration: false, reminders: true, motion: 'reducido' });
   });
 
-  it('la ruta de Preferencias guarda los tres valores sin escribir cambios para enviar', async () => {
+  it('el manejador de sesión guarda preferencias sin escribir registros, bandeja ni red', async () => {
     const data = new MemoryRecordStore();
+    const engine = new SyncEngine(data, new UnlinkedTransport(), { deviceId: 'ficticio', deviceCode: 'L0' }, () => 'ficticio');
+    const sync = vi.spyOn(engine, 'sync');
+    const push = vi.spyOn(engine, 'update');
+    const putMeta = vi.spyOn(data, 'setMeta');
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const before = { records: await data.listRecords(), pending: await data.listPending() };
     const write = vi.fn(async () => {});
     const local = createPreferenceStore({ read: async () => null, write });
-    const screen = readFileSync(join(__dirname, '../ui/PreferencesScreen.tsx'), 'utf8');
-    const session = readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8');
-    const handler = session.split('const savePhonePreferences =')[1]?.split('return {')[0] ?? '';
-    expect(screen).toContain('await api.savePhonePreferences(patch)');
-    expect(handler).toContain('await phonePreferences.save(patch)');
-    expect(handler).not.toMatch(/\b(?:run|change|setMeta)\(|\.engine\b/);
-    await local.save({ vibration: false, reminders: true, motion: 'reducido' });
+    const session = { linkedCode: 'L0', store: data, engine };
+    const refresh = vi.fn(async () => {});
+    await saveSessionPreferences({ vibration: false, reminders: true, motion: 'reducido' }, local, session, true, refresh);
+    expect(refresh).toHaveBeenCalledWith(session, true);
     expect(write).toHaveBeenCalledOnce();
+    expect(putMeta).not.toHaveBeenCalled();
+    expect(sync).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await data.listPending()).toEqual(before.pending);
+    expect(await data.listRecords()).toEqual(before.records);
+  });
+
+  it('actualiza, apaga el aviso y la versión anterior también lo lee apagado', async () => {
+    const data = new MemoryRecordStore();
+    await data.setMeta({ [LEGACY_REMINDERS_META]: 'yes' });
+    const local = createPreferenceStore({ read: async () => null, write: async () => {} });
+    await local.load(async () => (await data.getMeta(LEGACY_REMINDERS_META)) === 'yes');
+    expect(local.getSnapshot().reminders).toBe(true);
+    const session = { linkedCode: 'L0', store: data };
+    const refresh = vi.fn(async () => {});
+    await saveSessionPreferences({ reminders: false }, local, session, true, refresh);
+    expect(local.getSnapshot().reminders).toBe(false);
+    expect(await data.getMeta(LEGACY_REMINDERS_META)).toBe('no');
+    expect(refresh).toHaveBeenCalledWith(session, false);
     expect(await data.listPending()).toEqual([]);
-    expect(await data.listRecords()).toEqual([]);
+  });
+
+  it.each([[false, 'L0'], [true, null]] as const)('omite la activación con soporte %s y cuenta %s', async (supported, linkedCode) => {
+    const data = new MemoryRecordStore();
+    const device = { save: vi.fn(async () => {}) };
+    const request = vi.fn(async () => {});
+    await saveSessionPreferences({ reminders: true, vibration: false }, device, { linkedCode, store: data }, supported, request);
+    expect(device.save).toHaveBeenCalledExactlyOnceWith({ vibration: false });
+    expect(request).not.toHaveBeenCalled();
+    expect(await data.getMeta(LEGACY_REMINDERS_META)).toBeNull();
   });
 });

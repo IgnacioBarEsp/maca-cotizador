@@ -17,7 +17,8 @@ import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
-import { BackBar, BackScope, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, useBack, type NavItem } from '../ui/kit';
+import { BackScope, TabRootBack, useBack } from '../ui/back';
+import { BackBar, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
@@ -212,7 +213,7 @@ function Shell({ api }: { api: SessionApi }) {
   const reminderReady = api.phase === 'lista' && api.orderData !== null;
   const openReminder = useRef<(ids: readonly string[]) => void>(() => {});
   openReminder.current = (ids) => {
-    if (!api.orderData || !api.preferences.reminders) return;
+    if (!api.orderData || !api.remindersAvailable || !api.preferences.reminders) return;
     setTab('pedidos');
     setAgendaKey((key) => key + 1);
     setOpenOrderId(reminderDestination(ids, api.orderData.orders));
@@ -228,7 +229,7 @@ function Shell({ api }: { api: SessionApi }) {
   const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
   return (
     <View style={styles.root}>
-      <TabBack enabled={api.phase === 'lista' && !hideTabs && tab !== 'cotizar'} onBack={() => setTab('cotizar')} />
+      <TabRootBack tab={tab} active={api.phase === 'lista' && !hideTabs} onSelect={setTab} />
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         <BackScope active={!hideTabs}>
           {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}

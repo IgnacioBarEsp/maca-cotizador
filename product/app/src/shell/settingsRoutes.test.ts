@@ -32,8 +32,8 @@ describe('rutas de las cinco pestañas', () => {
   });
 
   it('Atrás cierra la vista de la pestaña antes de volver a Cotizar', () => {
-    expect(root.indexOf('<TabBack enabled=')).toBeLessThan(root.indexOf('<BackScope active='));
-    expect(root).toContain("!hideTabs && tab !== 'cotizar'} onBack={() => setTab('cotizar')}");
+    expect(root.indexOf('<TabRootBack tab=')).toBeLessThan(root.indexOf('<BackScope active='));
+    expect(root).toContain("active={api.phase === 'lista' && !hideTabs} onSelect={setTab}");
     expect(clients).toContain("api.phase === 'lista' && view.kind !== 'list' && !formOpen");
     expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/\{header\}\s*<Screen>\s*<Title size="title">Clientes<\/Title>/);
   });

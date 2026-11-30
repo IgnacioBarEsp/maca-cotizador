@@ -28,8 +28,8 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
     }
   }
 
-  const reminderHint = !api.remindersSupported ? 'Disponibles en la app del teléfono'
-    : !api.session?.linkedCode ? 'Entra con tu cuenta para recibirlos'
+  const reminderHint = !api.remindersSupported ? 'Solo en la app del teléfono'
+    : !api.remindersAvailable ? 'Entra con tu cuenta para recibirlos'
     : 'Antes del próximo turno';
   return (
     <View style={styles.flex}>
@@ -40,7 +40,7 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
         <View style={styles.rows}>
           <Toggle label="Vibración" hint="Respuesta suave al tocar botones" value={vibration} disabled={saving}
             onChange={(value) => void save({ vibration: value })} />
-          <Toggle label="Avisos de pedidos" hint={reminderHint} value={reminders} disabled={saving}
+          <Toggle label="Avisos de pedidos" hint={reminderHint} value={api.remindersAvailable && reminders} disabled={saving || !api.remindersAvailable}
             onChange={(value) => void save({ reminders: value })} />
           <Toggle label="Reducir movimiento" accessibilityLabel="Reducir movimiento"
             hint={motion === 'reducido' ? 'Menos animaciones en toda la app' : 'Igual que el teléfono'} value={motion === 'reducido'} disabled={saving}

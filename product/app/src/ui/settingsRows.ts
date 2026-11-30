@@ -8,11 +8,11 @@ import { baseFactor, basePriceOf } from './labels';
 
 export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
 
-export function preferenceSummary({ vibration, reminders, motion }: DevicePreferences): string {
+export function preferenceSummary({ vibration, reminders, motion }: DevicePreferences, remindersReady: boolean): string {
   return [
     vibration ? 'Con vibración' : 'Sin vibración',
-    reminders ? 'con avisos' : 'sin avisos',
-    motion === 'reducido' ? 'menos movimiento' : 'movimiento normal',
+    reminders && remindersReady ? 'con avisos' : 'sin avisos',
+    motion === 'reducido' ? 'menos movimiento' : 'movimiento como el teléfono',
   ].join(' · ');
 }
 

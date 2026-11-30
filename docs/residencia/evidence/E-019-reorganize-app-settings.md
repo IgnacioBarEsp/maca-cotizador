@@ -20,8 +20,7 @@
 
 - PASS · Las cinco etiquetas están en el orden aprobado y cada pestaña tiene una pantalla de entrada. La ficha conserva su lista, búsqueda, alta y edición. La cotización vuelve a la ficha en Clientes.
 - PASS · La barra de marca abre la cuenta dentro de Ajustes. La corrección R-01 agrega la identidad del pedido a los datos internos del aviso. Su texto sigue siendo genérico. Las pruebas cubren el despacho al iniciar y en primer plano, A sustituido por B, turnos reordenados y retiro de avisos presentados obsoletos. Los avisos sin un único pedido activo abren la agenda.
-- PASS · Se comprobaron las rutas de Atrás, incluida la prioridad de la vista visible sobre la raíz de la pestaña. Las cinco suites dirigidas ejecutaron 63 pruebas y App pasó `tsc --noEmit`.
-- SKIP · La comprobación física de Atrás de 1.2 queda pendiente. El SDK local respondió a `adb devices -l` sin dispositivos conectados.
+- PASS · R-03 ejecuta los listeners reales que registra la app en un `BackHandler` simulado. Comprueba Preferencias → Ajustes → Cotizar y Desde un ramo → Cotizar. El siguiente recorrido físico queda registrado en la sección de capturas.
 
 ## Ajustes
 
@@ -41,7 +40,11 @@
 
 - PASS · Por defecto vibra, los avisos están apagados y el movimiento sigue al teléfono. Al abrir una instalación anterior se conserva el aviso habilitado leyendo la marca local anterior y escribiéndola en SecureStore. Las pruebas recrean los adaptadores para comprobar la persistencia en SecureStore y `localStorage`.
 - PASS · La preferencia local o la del sistema pueden reducir el movimiento. Con vibración apagada se omiten las llamadas nativas. Apagar los avisos retira los programados y presentados, y evita programar otros. Al activarlos se solicita permiso solo si el sistema todavía no tiene una decisión.
-- PASS · Los tres interruptores usan el guardado local. Las pruebas verifican los tres valores persistidos y que no se generan registros ni operaciones pendientes.
+- PASS · R-03 prueba el manejador de sesión con almacén, motor y red espiados. Conserva los registros y la bandeja, y no llama a la red. R-08 y Q-02 desactivan los avisos en web y sin cuenta, muestran el motivo y excluyen avisos inactivos del resumen.
+- PASS · m-01 cubre cuatro combinaciones de reducción de movimiento. m-02 conserva el apagado al volver a la versión anterior con la marca local `orderReminders`. R-07 comprueba que rechazos y conflictos nombran Reglas de tus cotizaciones o Precios y descuentos según los campos.
+- PASS · Cinco suites dirigidas de preferencias, Atrás y avisos de cuenta, 37 pruebas. App pasó `tsc --noEmit`.
+- Pendiente #127 · R-02, animaciones del pulgar y del indicador de carga durante la hidratación.
+- Q-01 · Se conserva el selector nativo con su aviso y el pegado si falta el módulo. El cambio a la API pública con dependencia declarada queda para otro issue.
 - PASS · Once suites dirigidas, 115 pruebas. App pasó `tsc --noEmit`. Se probó el adaptador nativo de Excel con datos ficticios y se conservaron los manifiestos y lockfiles.
 
 ## Contrato visual

@@ -26,7 +26,8 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: 
   if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
 
   const pending = api.failed.length + api.conflicts.length;
-  const rows = settingsRows(api.catalog, api.quoteData, preferenceSummary(api.preferences), status.label);
+  const rows = settingsRows(api.catalog, api.quoteData,
+    preferenceSummary(api.preferences, api.remindersAvailable && api.reminderStatus === 'ready'), status.label);
   return (
     <View style={styles.flex}>
       <Screen>

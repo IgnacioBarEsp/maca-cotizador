@@ -2,7 +2,7 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -15,27 +15,7 @@ import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
-const BackActive = createContext(true);
-
-export function BackScope({ active, children }: { active: boolean; children: ReactNode }) {
-  return <BackActive.Provider value={active}>{children}</BackActive.Provider>;
-}
-
-/** Android Back closes the current view, as a router would; react-native-web ships a no-op BackHandler. */
-export function useBack(onBack: () => void, enabled = true): void {
-  const active = useContext(BackActive) && enabled;
-  const latest = useRef(onBack);
-  latest.current = onBack;
-  useEffect(() => {
-    // Disabled under the lock screen: the view stays mounted there and Back must not discard it (review N1).
-    if (!active) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      latest.current();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [active]);
-}
+export { useBack } from './back';
 
 export function useReducedMotion(): boolean {
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);

@@ -23,6 +23,7 @@ import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import { runSessionAction } from './session-action';
+import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -30,7 +31,6 @@ const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const UID_META = 'uid';
-const LEGACY_REMINDERS_META = 'orderReminders';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
@@ -97,7 +97,7 @@ export function useSession() {
     if (!orderNotificationPlatform.supported) return;
     const version = ++reminderVersion.current;
     try {
-      const enabled = phonePreferences.getSnapshot().reminders && Boolean(current.linkedCode || requestReminderPermission.current);
+      const enabled = phonePreferences.getSnapshot().reminders && Boolean(current.linkedCode);
       const book = enabled && current.linkedCode ? readOrders(await current.store.listRecords()) : null;
       if (sessionRef.current !== current || reminderVersion.current !== version) return;
       const request = enabled && requestReminderPermission.current;
@@ -418,13 +418,13 @@ export function useSession() {
 
   const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
   const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
-  const savePhonePreferences = useCallback(async (patch: Partial<DevicePreferences>) => {
-    await phonePreferences.save(patch);
-    if (patch.reminders !== undefined) {
-      requestReminderPermission.current = patch.reminders;
-      if (sessionRef.current) await refreshReminders(sessionRef.current);
-    }
-  }, [refreshReminders]);
+  const savePhonePreferences = useCallback((patch: Partial<DevicePreferences>) => saveSessionPreferences(
+    patch, phonePreferences, sessionRef.current, orderNotificationPlatform.supported, async (current, enabled) => {
+      if (sessionRef.current !== current) return;
+      requestReminderPermission.current = enabled;
+      await refreshReminders(current);
+    },
+  ), [refreshReminders]);
 
   return {
     phase,
@@ -438,6 +438,7 @@ export function useSession() {
     reminderStatus,
     preferences,
     remindersSupported: orderNotificationPlatform.supported,
+    remindersAvailable: orderNotificationPlatform.supported && Boolean(session?.linkedCode),
     savePhonePreferences,
     pending,
     rejectedPhotoKeys,

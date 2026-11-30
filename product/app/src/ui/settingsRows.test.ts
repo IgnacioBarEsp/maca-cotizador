@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Catalog, MaterialRecord, ModelRecord } from '../catalog/repository';
 import { preferenceSummary, settingsRows } from './settingsRows';
+import { prefersReducedMotion } from './motion';
 
 const stamp = { createdBy: 'florista-ficticia', createdAt: '2026-11-29T00:00:00Z', active: true };
 const flower: MaterialRecord = {
@@ -20,10 +21,20 @@ const catalog: Catalog = {
   materials: [flower], settingsEditable: true,
   factors: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true }],
 };
-const summary = preferenceSummary({ vibration: true, reminders: false, motion: 'reducido' });
+const summary = preferenceSummary({ vibration: true, reminders: false, motion: 'reducido' }, true);
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 describe('portada y pantallas de Ajustes', () => {
+  it.each([
+    [false, 'sistema', 'movimiento como el teléfono', false],
+    [true, 'sistema', 'movimiento como el teléfono', true],
+    [false, 'reducido', 'menos movimiento', true],
+    [true, 'reducido', 'menos movimiento', true],
+  ] as const)('resume movimiento con el sistema en %s y la app en %s', (system, motion, label, reduced) => {
+    expect(preferenceSummary({ vibration: false, reminders: true, motion }, false)).toBe('Sin vibración · sin avisos · ' + label);
+    expect(preferenceSummary({ vibration: false, reminders: true, motion }, true)).toBe('Sin vibración · con avisos · ' + label);
+    expect(prefersReducedMotion(system, motion)).toBe(reduced);
+  });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
     expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, summary, 'Todo guardado')).toEqual([
       { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: '$200 de costo → $500' },
