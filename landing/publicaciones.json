@@ -1,0 +1,95 @@
+{
+  "nota": "Las 9 publicaciones recientes del día a día de MACA en Instagram y Facebook (3 fotos únicas en Facebook + 6 carruseles y reels en Instagram, excluyendo políticas fijadas y cuentas externas). Cada tarjeta muestra su vista previa oficial y conserva el enlace directo exacto.",
+  "publicaciones": [
+    {
+      "id": "ig-dia-hombre",
+      "red": "instagram",
+      "tipo": "Carrusel",
+      "categoria": "ramos",
+      "fecha": "2026-11-19",
+      "titulo": "Ramo Día del Hombre y caja de regalo",
+      "texto": "Rosas rojas, crisantemos y eucalipto en papel azul rey acompañados de caja de regalo.",
+      "url": "https://www.instagram.com/p/Df8n7FHmehS/"
+    },
+    {
+      "id": "fb-hortensias-azules",
+      "red": "facebook",
+      "tipo": "Foto",
+      "categoria": "ramos",
+      "fecha": "2026-11-16",
+      "titulo": "Ramo de hortensias azules y rosas blancas",
+      "texto": "Combinación de hortensias azules, rosas blancas y claveles durazno en papel kraft y blanco.",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid02oY2H7etpKVyJdQzksYQjjLjoWcNcKZGdu1Hms8Uh4mm9Nem16T8gQJPmLsGdfPS4l&id=61556287291037"
+    },
+    {
+      "id": "ig-ramo-carla",
+      "red": "instagram",
+      "tipo": "Carrusel",
+      "categoria": "ramos",
+      "fecha": "2026-11-07",
+      "titulo": "Versión especial del ramo Carla",
+      "texto": "Gerberas, rosas y claveles en papel salvia y crema con listón personalizado de cumpleaños.",
+      "url": "https://www.instagram.com/p/DfdOkveGVAp/"
+    },
+    {
+      "id": "fb-lilis-delirio",
+      "red": "facebook",
+      "tipo": "Foto",
+      "categoria": "ramos",
+      "fecha": "2026-11-06",
+      "titulo": "Lirios para mi delirio",
+      "texto": "Lirios blancos y rosados con claveles en papel rosa pastel y beige con listón dorado de Feliz cumpleaños.",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid036EAqgJctK9ngJHuvnirrabEixim1V7yzes9hCgzK7eRzz84qrh2GU6T5RVA63wK4l&id=61556287291037"
+    },
+    {
+      "id": "ig-reel-equipo",
+      "red": "instagram",
+      "tipo": "Reel",
+      "categoria": "reels",
+      "fecha": "2026-11-02",
+      "titulo": "Detrás de cámaras con el equipo de MACA",
+      "texto": "Un momento de humor del equipo entre pedidos y jornadas en la florería.",
+      "url": "https://www.instagram.com/reel/DfQ6_WQudjs/"
+    },
+    {
+      "id": "ig-semana-lilis",
+      "red": "instagram",
+      "tipo": "Carrusel",
+      "categoria": "ramos",
+      "fecha": "2026-10-31",
+      "titulo": "Semana de lilis blancas y eucalipto",
+      "texto": "Lilis frescas con eucalipto en papel rosa rubor hechas bajo pedido.",
+      "url": "https://www.instagram.com/p/DfK-cY9GaJW/"
+    },
+    {
+      "id": "ig-reel-habitaciones",
+      "red": "instagram",
+      "tipo": "Reel",
+      "categoria": "reels",
+      "fecha": "2026-10-25",
+      "titulo": "Detrás de cámaras: decoración de habitaciones",
+      "texto": "Preparando una sorpresa especial con decoración de habitación para cumpleaños.",
+      "url": "https://www.instagram.com/reel/De73osjt35P/"
+    },
+    {
+      "id": "ig-ramo-tematico",
+      "red": "instagram",
+      "tipo": "Carrusel",
+      "categoria": "ramos",
+      "fecha": "2026-10-24",
+      "titulo": "Ramo temático en azul y negro",
+      "texto": "Diseño personalizado en flores azules y blancas con papel negro, azul marino y siluetas de dragón.",
+      "url": "https://www.instagram.com/p/De5s6nZDD2U/"
+    },
+    {
+      "id": "fb-ramo-graduacion",
+      "red": "facebook",
+      "tipo": "Foto",
+      "categoria": "ramos",
+      "fecha": "2026-10-20",
+      "titulo": "Ramo de graduación con rosas blancas",
+      "texto": "Rosas blancas, eucalipto y birrete de graduación en papel azul grisáceo con listón blanco hechos bajo pedido.",
+      "url": "https://www.facebook.com/permalink.php?story_fbid=pfbid0qrF5VC16ZAmaTzuAXKvkNYw7hW9DDg6jmtWEcRjd7mcGN8b3St5jJFUaNjNMwZYFl&id=61556287291037"
+    }
+  ]
+}
