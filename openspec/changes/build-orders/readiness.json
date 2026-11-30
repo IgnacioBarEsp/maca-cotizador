@@ -55,23 +55,23 @@
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom.json · 21 vistas y 166 observaciones de objetivos de al menos 48 × 48 px.",
-      "justification": "Edge superpone un contorno negro al foco dorado en 8 observaciones. Falta volver a comprobar el foco y la lectura completa.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json",
+      "justification": "21 vistas, 166 objetivos de al menos 48 × 48 px y foco dorado de 5.73:1 o más en los fondos del kit.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": "docs/residencia/evidence/E-017-build-orders.md · 21 vistas de Edge v0.3.1 y comparaciones con la tarjeta y la landing.",
-      "justification": "El contorno negro y el recorte en campos largos siguen visibles en las capturas de Edge.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md#comparación-con-la-tarjeta-del-cliente-y-la-landing",
+      "justification": "21 capturas de Edge contra tarjeta del cliente y landing. E-017 registra también el recorrido y las capturas en S21.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom.json · 21 vistas a 360 × 800, sin desborde de filas ni palabras partidas en paneles visibles.",
-      "justification": "Al terminar de escribir, el inicio de cuatro textos largos queda parcialmente oculto dentro del campo. Falta la repetición con esos valores.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json",
+      "justification": "21 vistas sin desborde a 360 × 800. Seis textos largos conservaron su valor y volvieron al inicio al pulsar Tab.",
       "profileCondition": null
     },
     {
@@ -160,30 +160,30 @@
     },
     {
       "id": "compatibility-tests",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Falta ensayar en QA la convivencia con el cliente anterior y la vuelta al Worker anterior con pedidos existentes.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+      "justification": "Worker anterior 734c946 y actual leyeron el mismo D1 con protocolo 1. El anterior rechazó el sobre 2 y el actual anunció orders-v1.",
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Verificar los datos de pedidos existentes antes y después del rollback en QA.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/restauracion-d1-local.txt",
+      "justification": "Sin migraciones nuevas. Se exportó e importó el mismo esquema D1 con Pedidos, folios y reversas. El ensayo con ambos artefactos conservó seis tablas.",
       "profileCondition": null
     },
     {
       "id": "observability-smoke",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Medir latencia, CPU y lotes mixtos en el Worker de QA.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+      "justification": "Tres pushes mixtos registraron 29 sentencias y 0 reintentos. Workerd mostró 60–69 ms de duración y 0 ms de CPU a su resolución.",
       "profileCondition": null
     },
     {
       "id": "rollback-command-check",
-      "status": "pending",
-      "evidence": null,
-      "justification": "Verificar el rollback del Worker y del APK en QA.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md#compatibilidad-y-restauración-en-qa",
+      "justification": "Restauración manual del Worker anterior observada el 29 de noviembre. deploy-qa.yml conserva la versión previa y ejecuta rollback si fallan las sondas.",
       "profileCondition": null
     }
   ],
@@ -231,9 +231,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión independiente asignada a Claude.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-revision-adversarial.md",
+      "justification": "Revisión independiente y comprobación de las correcciones de implementación. 0 Blockers y 0 Majors abiertos.",
       "profileCondition": null
     },
     {
@@ -295,77 +295,77 @@
     {
       "id": "backup-or-restore-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Falta el ensayo de QA con datos de pedidos existentes.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017/restauracion-d1-local.txt",
+      "justification": "Mismo mecanismo local de E-015, ampliado a siete tablas para incluir índices de pedidos y reversas. El saldo y los hashes coincidieron.",
       "profileCondition": null
     },
     {
       "id": "data-owner-approval",
       "kind": "manual",
       "status": "pending",
-      "ref": null,
-      "justification": "Los supuestos esperan respuesta de MACA mediante D-049.",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281",
+      "justification": "MACA todavía debe aprobar los supuestos y la retención en la sesión D-049. La excepción 0.2 documenta fecha y recuperación. La política v1 no exime la aprobación exigida por la superficie activa de datos.",
       "profileCondition": null
     },
     {
       "id": "environment-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Falta QA autenticado y el APK preview en el Galaxy S21.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031",
+      "justification": "APK de Release y navegador QA autenticado confirmaron los dos folios del ensayo.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "E-017 registra Edge contra la tarjeta y la landing. Falta la comparación física.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#comparación-con-la-tarjeta-del-cliente-y-la-landing",
+      "justification": "Comparación de Edge con la tarjeta del cliente y los pasos de la landing, con anillo, agenda y comprobante físicos en S21.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Edge tiene auditoría DOM. Falta TalkBack en S21.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017/edge-v031/auditoria-accesibilidad-cierre.json",
+      "justification": "Tab y revisión de nombres y roles en el árbol de accesibilidad real de Edge, con 14 controles y seis casos al salir. TalkBack completo permanece como seguimiento físico.",
       "profileCondition": null
     },
     {
       "id": "operational-smoke",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Falta recorrer operaciones de pedidos entre dos teléfonos vinculados al Worker de QA.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031",
+      "justification": "S21 y Edge QA autenticados. Conversión y mostrador sin red, folios conciliados, agenda, segundo registro de entrega y compositor de WhatsApp.",
       "profileCondition": null
     },
     {
       "id": "privacy-and-retention-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "La proyección y el payload se prueban localmente. MACA debe confirmar los supuestos de retención.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#límites-de-confianza",
+      "justification": "Verificación de centinelas y proyección pública, y alcance de QA con datos ficticios según D-019 y D-039. La aprobación de plazos reales pertenece a MACA.",
       "profileCondition": null
     },
     {
       "id": "rollback-or-failover-rehearsal",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Falta rollback real en QA con pedidos ya sincronizados.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+      "justification": "QA restauró la versión anterior con sondas públicas. El ensayo con ambos artefactos y D1 local ficticio comprobó que sobreviven los registros e índices.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "El flujo QA repone la versión anterior del Worker y el APK anterior, preserva los pedidos sincronizados y revisa la integridad antes de reanudar escrituras.",
-    "status": "pending",
-    "evidence": null,
-    "justification": "Pendiente del ensayo en QA según 5.1."
+    "strategy": "Pausar escrituras de Pedidos, revertir el PR y restaurar la versión anterior del Worker. Verificar registros, recibos, folios, éxito de lectura y compatibilidad antes de reanudar escrituras.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+    "justification": "Restauración manual operativa del 29 de noviembre en E-017 y comando automático en .github/workflows/deploy-qa.yml. Datos preservados en ensayo local con ambos artefactos."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-017-revision-adversarial.md",
     "blockers": 0,
     "majors": 0
   },

@@ -40,6 +40,8 @@ Edge 158.0.4370.45 recorrió la exportación web local a 360 × 800 en una sesi�
 
 PASS · Edge 158.0.4370.45 repitió las 21 vistas a 360 × 800, con 166 observaciones de controles, mínimo de 48 × 48 px, sin incidencias de auditoría ni errores de consola. El foco de los campos del kit conserva el borde dorado con contraste superior a 3:1. Las seis pruebas de textos largos confirmaron que Tab conserva el valor y devuelve la vista al inicio. Los campos de texto libre crecen hasta cuatro líneas y se pueden desplazar si el contenido supera ese límite. [Auditoría de cierre](E-017/edge-v031/auditoria-dom-cierre.json) · [Foco](E-017/edge-v031/foco-por-que-confirmas-sin-anticipo.png) · [Nombre al salir](E-017/edge-v031/lectura-nombre-de-quien-recibe.png) · [Nota al salir](E-017/edge-v031/lectura-nota-del-pago.png).
 
+PASS · En siete vistas, el árbol de accesibilidad de Chromium expuso los nombres y roles esperados en 14 controles. El foco dorado midió de 5.73:1 a 6.35:1 según el fondo. La comprobación completa de TalkBack en Galaxy S21 sigue pendiente de piloto. [Árbol y teclado de Edge](E-017/edge-v031/auditoria-accesibilidad-cierre.json).
+
 El recorrido incluye la [cotización](E-017/edge-v031/06-cotizacion.png) y su [tarjeta para la clienta](E-017/edge-v031/06b-tarjeta-cliente.png).
 
 ## Android arm64 local
@@ -171,6 +173,8 @@ El adjunto de la Release coincidió con el SHA-256 publicado `045FD30875AE1399F0
 - PASS · Tres pushes mixtos locales consumieron 29 sentencias D1 cada uno, con 0 reintentos y los mismos resultados. Workerd registró 0 ms de CPU a su resolución y 60–69 ms de duración de pared. [Trazas locales de rollback y CPU](E-017/rollback-worker-local.txt).
 - PASS · El barrido de 105 archivos de texto cambiados quedó sin coincidencias de los patrones de credenciales y la revisión sanitizada se conserva sin rutas locales ni datos personales.
 - La [revisión adversarial sanitizada](E-017-revision-adversarial.md) conserva los hallazgos iniciales y el registro de correcciones.
+
+El gate de archivo informó **15 PASS, 1 FAIL y 2 EXCEPTION**. La única evidencia requerida pendiente es `data-owner-approval`, que corresponde a MACA. La política v1 conserva esa exigencia por la superficie activa de datos. Las excepciones manuales de confirmación 0.2 y comprobación de bloqueo 4.3b quedan visibles en [readiness.json](../../../openspec/changes/build-orders/readiness.json).
 
 ## Comprobaciones abiertas
 
