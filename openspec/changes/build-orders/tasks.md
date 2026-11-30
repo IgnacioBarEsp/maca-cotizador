@@ -6,10 +6,11 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 
 ## 0. Preparación
 
-- [ ] 0.1 Crear el issue del change a partir de `issue-pedidos.md` con Historia Original, Enriquecida y el bloque `project-os-readiness:pre-propose` (`change: build-orders`, `dependencies: [112]`, superficies `documentation`, `ui`, `auth-security`, `backend-api`, `data-migration-sync` e `infra-deploy`). Agregarlo al Project y comentar alcance en #55–#60, #91, #93–#96 y #54.
-  - **Evidencia:** salida de `npm run sdd:ready:propose -- --issue <n>` con 0 `FAIL`.
-- [ ] 0.2 Confirmar con MACA mediante el formulario y la videollamada de [D-049](../../../docs/residencia/03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026) (#35, #37) la matriz de correcciones terminales Q1, los avisos y permisos por teléfono Q2, la identidad y unicidad de `originRef` Q3, horarios de entrega y corte de cambios, etiquetas de estados, detalle de domicilio en el comprobante de sorpresa, horario del resumen diario, plazos de retención, iOS nativo o web, tablet personal o compartida y alcance post-piloto. Ignacio registra aprobación, responsable y fecha en la sesión del 2–3 de diciembre.
-  - **Evidencia:** actualización en `03-decisions.md` y `seed.ts` (o nota de confirmación sin cambios).
+- [x] 0.1 Verificar la Historia Original, la Enriquecida y el bloque `project-os-readiness:pre-propose` en [#123](https://github.com/IgnacioBarEsp/maca-cotizador/issues/123), que figura en [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
+  - **Evidencia:** `sdd:ready:propose` registró 13 PASS y 0 FAIL en [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#alcance-comprobado). Los issues de alcance siguen como referencias del piloto.
+
+La confirmación de MACA (0.2) se registra como excepción manual en [readiness.json](readiness.json) y en [#35](https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281).
+
 - [ ] 0.3 Si los avisos nativos entran al piloto, instalar y fijar `expo-notifications` `57.0.21` (MIT) y generar el APK preview en el primer corte; no dejar la compilación nativa hasta el final.
   - **Evidencia:** versión exacta, `npm ls` sin conflictos, `tsc` limpio, APK preview instalado, alineación de 16 KB PASS y prueba física en dos dispositivos/Galaxy S21 registrada en `E-017`.
 
@@ -85,21 +86,13 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
   - ampliar `designContract.test.ts` para comprobar las tarjetas, filtros, CTA y navegación de cuatro pestañas.
   - **Evidencia:** capturas del historial en Galaxy S21 comparadas con el contrato visual y guardadas en `E-017`; prueba de contrato ampliada en verde, incluyendo el caso de que siete píldoras o una tarjeta genérica fallen.
 
-## 3. Corte 3 — Agenda, flores e insumos por comprar y pedidos de plataforma (#60, #94)
+## 3. Corte 3 — Agenda piloto (#60)
 
 - [x] 3.1 Pilotear la agenda `Hoy | Mañana` con búsqueda por folio/base/sufijo, cliente o ramo; mostrar por separado último pull exitoso y hora de captura local. Definir semana lunes–domingo en `America/Mexico_City`, ordenar por fecha/turno/hora y ofrecer historial searchable de cancelados fuera del total activo.
   - **Evidencia:** pruebas de cambio de zona/medianoche, límites de semana, orden, estado de sincronización vs captura y búsqueda de cancelados. La agenda piloto renderizada comprueba colonia, recolección, saldo y búsqueda por folio o sufijo. `CA-SEG-01` completo y el cierre de #60 esperan la evidencia de alcance ampliado.
-- [ ] 3.2 (Post-piloto, aprobar alcance antes de iniciar) Construir «Flores e insumos por comprar»: agrupar solo unidades de receta compatibles, convertir `unidad`/`paquete` por aritmética racional usando snapshot `unitsPerPackage`, destacar incompatibles; excluir `ajuste` y cancelados.
-  - **Evidencia:** cantidades unidad+paquete, cambio posterior del tamaño de paquete sin alterar snapshots, plataforma si está aprobada, ajustes/cancelados excluidos; sin palabra prohibida «materiales» (`CA-SEG-02`).
-- [ ] 3.3 (Post-piloto, aprobación/identidad antes de guardar) Construir «Pedido de plataforma» solo después de decidir unicidad de `originRef`; por defecto opcional, aviso de posible duplicado y edición/revisión antes de guardar.
-  - **Evidencia:** `CA-PED-04`, ausencia de unicidad impuesta, aviso duplicado revisable; ruta directa sin `quoteId` solo si el alcance está aprobado.
 
-## 4. Corte 4 — Reglas configurables con avisos y avisos locales/web (#95, #96)
+## 4. Corte 4 — Avisos locales del piloto (#96)
 
-- [ ] 4.1 (Post-piloto, aprobación registrada) Construir «Mis reglas de entrega y pagos» en `Más`; `setting/global` es la autoridad única del anticipo. Precedencia: fecha especial > cierre por fecha/día > zona/turno ordinarios; un cambio posterior al corte aplica al siguiente turno elegible.
-  - **Evidencia:** prueba de guardado/sync, precedencia, corte de turno y única fuente del anticipo; shipping sugerido/corregido a mano (`CA-SEG-05`, `CA-PED-10`) y captura en 360 px.
-- [ ] 4.2 (Post-piloto, aprobación registrada) Conectar las seis reglas no bloqueantes. En el piloto conservar únicamente el aviso/motivo necesario al continuar sin anticipo; mostrar CTA por etiquetas de Ignacio y «En camino» solo para envíos.
-  - **Evidencia:** pruebas cubriendo los 6 avisos con motivo obligatorio y registro en `ruleOverrides` (`CA-SEG-05`, `CA-CAL-07`).
 - [ ] 4.3 Pilotear avisos locales genéricos, recalculados tras sincronización y al volver al frente; avisos siempre usan conteos/turnos. El resumen diario y la paridad de avisos web quedan post-piloto hasta aprobación:
   - límite menor de 64; cero PII en payload persistido/oculto; cancelar al cerrar sesión o revocar permiso;
   - **Evidencia:** pruebas de payload, recálculo, reinicio, salida/revocación y permiso denegado; prueba física en S21/dos dispositivos.

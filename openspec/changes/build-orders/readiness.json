@@ -369,5 +369,14 @@
     "blockers": 0,
     "majors": 0
   },
-  "exceptions": []
+  "exceptions": [
+    {
+      "field": "manual-evidence",
+      "reason": "0.2 · Confirmación de MACA posterior al cierre técnico, en la videollamada D-049. El piloto usa datos ficticios, corrige estados terminales con motivo y preserva entregas, mantiene turnos y etiquetas del piloto y excluye domicilio y destinatario del comprobante público. Los avisos son opcionales por dispositivo y contienen conteos y turnos. Quedan sujetos a aprobación originRef y plataforma, corte y reglas ampliadas, resumen diario, retención real y alcance iOS/tablet. Registro: https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281.",
+      "owner": "Ignacio",
+      "approvedBy": "Ignacio",
+      "expiresOn": "2026-12-05",
+      "recovery": "Registrar la decisión y el responsable en #35 o #37, corregir los configurables y volver a ensayar. Ante riesgo de privacidad o integridad, pausar escrituras de Pedidos, restaurar el Worker anterior y comprobar que los pedidos sincronizados siguen íntegros."
+    }
+  ]
 }

@@ -61,7 +61,7 @@ The quoter (#112) lets the florists price a bouquet and share it, yet accepted o
 - **New dependency:** `expo-notifications` `57.0.21` (MIT, pinned from installed `expo` 57.0.26 `bundledNativeModules.json`; already validated in E-009 spike). Adds native code, requiring a rebuilt preview APK and 16 KB alignment check.
 - **Data:** zero D1 schema migrations (`order_quote`, `folios`, `payment_reversal` and `records` already exist in `0001_init.sql`). Worker MUST deploy before the app (`10-data-model.md` §8). QA uses fictitious data only until MACA confirms retention (`D-019`, `D-039`).
 - **Deployment & Rollback:** deploy updated Worker, web bundle and rebuilt APK to QA first; rollback restores the prior Worker and APK with synced orders preserved, and is verified against those records.
-- **Non-goals:** inventory stock deduction, supplier purchasing, automated client messaging, payment processing/refunds, client merge/anonymization (`#97`), public tracking link (`#98`), real MACA accounts or real personal data (`D-019`).
+- **Non-goals:** inventory stock deduction, supplier purchasing, automated client messaging, payment processing/refunds, client merge/anonymization (`#97`), public tracking link (`#98`), real MACA accounts or real personal data (`D-019`). The supplies summary, external-platform capture and the two configurable-rule tasks are tracked in [#132 — Seguimiento post-piloto de Pedidos](https://github.com/IgnacioBarEsp/maca-cotizador/issues/132), pending explicit approval.
 
 ## Pilot boundary and safety gates
 
