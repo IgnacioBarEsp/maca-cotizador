@@ -75,7 +75,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         {mode === 'advance' && <>
           <Title>Continuar sin anticipo</Title>
           <GoldDrawing kind="message" />
-          <OrderWrite label="¿Por qué confirmas sin anticipo?" emphasis="name" value={reason} onChangeText={setReason} />
+          <OrderWrite label="¿Por qué confirmas sin anticipo?" emphasis="name" multiline value={reason} onChangeText={setReason} />
           <Button label="Confirmar pedido" disabled={busy || !api.ordersEnabled || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
         </>}
         {mode === 'correction' && <>

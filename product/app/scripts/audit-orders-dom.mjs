@@ -1,4 +1,4 @@
-export function auditOrdersDom(doc = document) {
+export function auditOrdersDom(doc = document, { blurredField } = {}) {
   const issues = [];
   const visible = (node) => !node.closest('[aria-hidden="true"], [hidden], [inert]')
     && node.getClientRects().length > 0
@@ -11,6 +11,22 @@ export function auditOrdersDom(doc = document) {
     || inner.right > Math.min(outer.right, viewport) + tolerance;
   const exceedsHeight = (inner, outer) => inner.top < outer.top - tolerance
     || inner.bottom > outer.bottom + tolerance;
+  const luminance = (rgb) => rgb.match(/\d+(?:\.\d+)?/g).slice(0, 3)
+    .map((channel) => Number(channel) / 255)
+    .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index], 0);
+  const background = (node) => {
+    for (let parent = node; parent; parent = parent.parentElement) {
+      const color = doc.defaultView.getComputedStyle(parent).backgroundColor;
+      if (/^rgb\(/.test(color)) return color;
+    }
+    return 'rgb(255, 255, 255)';
+  };
+  const contrast = (left, right) => {
+    const a = luminance(left) + 0.05;
+    const b = luminance(right) + 0.05;
+    return Math.max(a, b) / Math.min(a, b);
+  };
   for (const row of rows) {
     const field = row.querySelector('input,textarea');
     if (!field) continue;
@@ -30,12 +46,14 @@ export function auditOrdersDom(doc = document) {
       const extraOutline = outline.outlineStyle === 'auto'
         || (outline.outlineStyle !== 'none' && parseFloat(outline.outlineWidth) > 0);
       if (style.borderTopColor !== 'rgb(117, 91, 0)' || parseFloat(style.borderTopWidth) < 1
+        || contrast(style.borderTopColor, background(row)) < 3
         || !row.contains(target) || (extraOutline && outline.outlineColor !== style.borderTopColor)) {
         issues.push({ label, problem: 'foco dorado ausente, tapado o superpuesto por otro contorno' });
       }
-      if (field.tagName === 'TEXTAREA' && field.scrollTop > tolerance) {
-        issues.push({ label, problem: 'el inicio del texto largo queda oculto al terminar de escribir' });
-      }
+    }
+    if (label === blurredField && (doc.activeElement === field || field.scrollTop > tolerance
+      || field.scrollLeft > tolerance || (field.tagName === 'INPUT' && field.selectionStart !== 0))) {
+      issues.push({ label, problem: 'el inicio del texto largo queda oculto o la selección no volvió al inicio al salir' });
     }
   }
   for (const stack of stacks) {

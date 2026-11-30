@@ -156,6 +156,8 @@ These decisions supersede any conflicting earlier sentence in this document and 
 
 ## Decisiones de implementación
 
+El kit de escritura de Pedidos mantiene el foco dorado de dos píxeles. En web suprime el contorno del navegador solo en esas filas. Los campos de texto libre crecen hasta cuatro líneas y vuelven al inicio al perder el foco. Los nombres conservan una sola línea y vuelven a mostrar el principio en web sin cambiar su valor.
+
 - La app habilita escrituras de órdenes y pagos tras recibir `orders-v1` en una descarga autenticada. Conserva la capacidad en el dispositivo para la captura sin conexión. Envía las escrituras de Pedidos en un sobre de versión `2`. Un Worker anterior rechaza ese sobre antes de escribir. El dispositivo conserva las capturas y sigue enviando cotizaciones con el sobre `1`. Si una respuesta confirma el pedido sin acreditar el anticipo en `related`, la app guarda el importe para revisión y lo excluye del saldo hasta reconciliarlo.
 - El inventario de QA del 29 de noviembre contó 4 pedidos y 6 pagos activos y detectó cero estados antiguos, `folioReview` numéricos y pagos sin los campos requeridos. Se omite el adaptador para esos formatos y la agenda avisa si recibe registros que no puede mostrar.
 - El Worker sirve un solo negocio, MACA. La lista permitida de cuentas MACA delimita qué identidades pueden leer y operar en su espacio compartido. La autoría de cada pedido, pago y evento identifica a la persona autenticada que actuó, y la colaboración entre las socias está prevista.

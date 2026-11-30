@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
@@ -97,19 +97,35 @@ export function PaperSegments<T extends string>({ options, value, names, onChang
   </View>;
 }
 
-export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, ...props }: TextInputProps & {
+// React Native Web forwards these CSS properties. They are only applied on web.
+const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
+const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
+
+export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
   label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string;
 }) {
   const [focused, setFocused] = useState(false);
-  const multiline = props.multiline ?? emphasis === 'name';
   const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
+  const web = Platform.OS === 'web';
+  const blur: NonNullable<TextInputProps['onBlur']> = (event) => {
+    if (web && (multiline || emphasis === 'name')) {
+      const input = event.target as unknown as HTMLInputElement | HTMLTextAreaElement;
+      if (!multiline) input.setSelectionRange(0, 0);
+      input.scrollLeft = 0;
+      input.scrollTop = 0;
+    }
+    setFocused(false);
+    onBlur?.(event);
+  };
   return <View style={styles.write}>
     <Eyebrow>{label}</Eyebrow>
     <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, focused && styles.writeFocused]}>
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
-        onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={(event) => { setFocused(false); onBlur?.(event); }}
-        style={[styles.writeInput, Platform.OS === 'web' && styles.writeWeb, emphasis && styles.editorialInput,
-          emphasis === 'amount' && styles.amountInput, longAmount && styles.longAmount, multiline && styles.writeMultiline]} />
+        onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
+        style={[styles.writeInput, web && webWriteStyle, emphasis && styles.editorialInput,
+          emphasis === 'amount' && styles.amountInput, longAmount && styles.longAmount,
+          multiline && styles.writeMultiline, multiline && emphasis === 'name' && styles.writeMultilineSerif,
+          multiline && web && webMultilineStyle]} />
       {suffix && <Text style={styles.suffix}>{suffix}</Text>}
     </View>
   </View>;
@@ -162,14 +178,14 @@ const styles = StyleSheet.create({
   segmentTextSelected: { color: color.goldText },
   write: { gap: 2, minWidth: 0 },
   writeRow: { minWidth: 0, flexDirection: 'row', gap: space.sm, alignItems: 'center', borderWidth: 2, borderColor: 'transparent', borderBottomColor: color.lineStrong, borderRadius: radius.sm },
-  writeFocused: { borderColor: color.goldText },
+  writeFocused: { borderColor: color.goldText, borderBottomColor: color.goldText },
   writeTop: { alignItems: 'flex-start' },
   writeInput: { ...textInputTarget, flex: 1, minWidth: 0, paddingVertical: space.sm, paddingHorizontal: space.xs, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
-  writeWeb: { outlineWidth: 0 },
   editorialInput: { fontFamily: fontAssets.serif, fontSize: 27 },
   amountInput: { fontFamily: fontAssets.serif, fontSize: 37, lineHeight: 46 },
   longAmount: { fontSize: 21 },
-  writeMultiline: { minHeight: 72, textAlignVertical: 'top' },
+  writeMultiline: { minHeight: 72, maxHeight: 4 * 22 + 2 * space.sm, lineHeight: 22, textAlignVertical: 'top' },
+  writeMultilineSerif: { maxHeight: 4 * 34 + 2 * space.sm, lineHeight: 34 },
   suffix: { ...type.heading, flexShrink: 0, color: color.goldText },
   paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
     paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },

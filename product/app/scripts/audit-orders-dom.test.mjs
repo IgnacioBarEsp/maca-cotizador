@@ -5,9 +5,10 @@ import { auditOrdersDom } from './audit-orders-dom.mjs';
 const box = (left, right, top = 0, bottom = 50) => ({ left, right, top, bottom, height: bottom - top });
 
 function scan({ wordRects = [box(145, 253, 10, 23)], suffix = box(260, 320),
-  hiddenStack = false, focused = false, outlineColor, scrollTop = 0 } = {}) {
+  hiddenStack = false, focused = false, outlineColor, scrollTop = 0,
+  scrollLeft = 0, blurred = false, tagName = 'TEXTAREA', selectionStart = 0, backgroundColor = 'rgb(255, 255, 255)' } = {}) {
   const visible = { closest: () => null, getClientRects: () => [box(20, 340)] };
-  const field = { getAttribute: () => 'Importe recibido', getBoundingClientRect: () => box(24, 250), tagName: 'TEXTAREA', scrollTop };
+  const field = { getAttribute: () => 'Importe recibido', getBoundingClientRect: () => box(24, 250), tagName, scrollTop, scrollLeft, selectionStart };
   const row = { ...visible, children: [field, { getBoundingClientRect: () => suffix }],
     contains: (node) => node === field, querySelector: () => field, getBoundingClientRect: () => box(20, 340) };
   const label = { firstChild: { nodeType: 3, textContent: 'Liquidado' }, textContent: 'Liquidado' };
@@ -20,8 +21,8 @@ function scan({ wordRects = [box(145, 253, 10, 23)], suffix = box(260, 320),
     elementFromPoint: () => field,
     defaultView: { getComputedStyle: (node) => node === field
       ? { outlineStyle: outlineColor ? 'auto' : 'none', outlineWidth: '0px', outlineColor }
-      : { visibility: 'visible', borderTopColor: 'rgb(117, 91, 0)', borderTopWidth: '2px' } },
-  });
+      : { visibility: 'visible', borderTopColor: 'rgb(117, 91, 0)', borderTopWidth: '2px', backgroundColor } },
+  }, { blurredField: blurred ? 'Importe recibido' : undefined });
 }
 
 test('contiene el sufijo en su fila y permite acomodar una palabra completa', () => {
@@ -41,9 +42,15 @@ test('omite las etiquetas de la agenda oculta al abrir una hoja', () => {
   assert.deepEqual(scan({ hiddenStack: true, wordRects: [] }), { viewport: 360, fields: 1, labels: 0, issues: [] });
 });
 
-test('comprueba el foco visible y registra el contorno superpuesto o el texto desplazado', () => {
+test('comprueba el foco visible y registra contornos superpuestos o con contraste insuficiente', () => {
   assert.deepEqual(scan({ focused: true }).issues, []);
-  const { issues } = scan({ focused: true, outlineColor: 'rgb(0, 0, 0)', scrollTop: 15 });
+  const { issues } = scan({ focused: true, outlineColor: 'rgb(0, 0, 0)' });
   assert.match(issues[0].problem, /contorno/);
-  assert.match(issues[1].problem, /inicio del texto largo/);
+  assert.match(scan({ focused: true, backgroundColor: 'rgb(117, 91, 0)' }).issues[0].problem, /foco dorado/);
+});
+
+test('relee el inicio al salir de un campo largo sin aceptar scroll ni caret residuales', () => {
+  assert.deepEqual(scan({ blurred: true, tagName: 'INPUT' }).issues, []);
+  assert.match(scan({ blurred: true, scrollTop: 24 }).issues[0].problem, /al salir/);
+  assert.match(scan({ blurred: true, tagName: 'INPUT', scrollLeft: 70, selectionStart: 39 }).issues[0].problem, /al salir/);
 });

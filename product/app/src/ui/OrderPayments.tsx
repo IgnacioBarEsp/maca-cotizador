@@ -73,7 +73,7 @@ export function OrderPayments({ api, order, payments, onBack, onPaymentSaved }: 
       <PaperSegments options={PAYMENT_METHODS.slice(2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
       <OrderDisclosure label="Fecha y nota del pago">
         <OrderWrite label="Fecha en que se recibió" accessibilityHint="Año, mes y día" value={date} onChangeText={setDate} />
-        <OrderWrite label="Nota del pago" accessibilityHint="Opcional" value={note} onChangeText={setNote} />
+        <OrderWrite label="Nota del pago" accessibilityHint="Opcional" multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
       <Button label={onPaymentSaved ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
         onPress={() => { if (cents) void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note }))); }} />
