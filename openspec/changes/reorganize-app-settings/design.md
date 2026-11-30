@@ -24,7 +24,7 @@
 
 `Tab` becomes `'cotizar' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes'`, with labels `Cotizar, Pedidos, Clientes, Catálogo, Ajustes` and thin-stroke icons in `art.tsx`. A person outline marks Clientes and a small gear marks Ajustes; neither sits in a circle or squircle. Navigation stays plain state; no router is added.
 - The brand bar's saving state opens Ajustes → «Tu cuenta y este teléfono» (it replaces `moreOpen`).
-- Order reminders keep opening the order in `pedidos`.
+- A reminder opens its single still-active order in `pedidos` using the opaque ID in local notification data. Grouped, obsolete and older reminders open the agenda. Reprogramming dismisses obsolete presented reminders. Lock-screen text remains generic.
 - A quote opened from a client file returns to «Clientes».
 
 **Alternative rejected:** clients inside Pedidos. It mixes two destinations again, which is exactly what Ignacio objected to.

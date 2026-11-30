@@ -159,7 +159,7 @@ function Shell({ api }: { api: SessionApi }) {
   const [counterPicker, setCounterPicker] = useState(false);
   const [conversion, setConversion] = useState<{ source: OrderSource; orderId: string } | null>(null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
-  const [agenda, setAgenda] = useState({ key: 0, day: 'hoy' as 'hoy' | 'manana' });
+  const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
   const [settingsKey, setSettingsKey] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState<'cuenta' | null>(null);
@@ -210,14 +210,12 @@ function Shell({ api }: { api: SessionApi }) {
   const innerOpen = quote !== null || pickingBouquet || counterPicker || conversion !== null || openOrderId !== null;
   const hideTabs = innerOpen || history;
   const reminderReady = api.phase === 'lista' && api.orderData !== null;
-  const openReminder = useRef<(id: string) => void>(() => {});
-  openReminder.current = (id) => {
+  const openReminder = useRef<(ids: readonly string[]) => void>(() => {});
+  openReminder.current = (ids) => {
     if (!api.orderData || !api.preferences.reminders) return;
-    const destination = reminderDestination(id, api.orderData.orders, api.orderData.shifts, new Date());
-    if (!destination) return;
     setTab('pedidos');
-    setAgenda(({ key }) => ({ key: key + 1, day: destination.day }));
-    setOpenOrderId(destination.orderId);
+    setAgendaKey((key) => key + 1);
+    setOpenOrderId(reminderDestination(ids, api.orderData.orders));
     setQuote(null);
     setConversion(null);
     setCounterPicker(false);
@@ -225,7 +223,7 @@ function Shell({ api }: { api: SessionApi }) {
     setHistory(false);
   };
   useEffect(() => {
-    if (reminderReady) return listenForOrderReminder((id) => openReminder.current(id));
+    if (reminderReady) return listenForOrderReminder((ids) => openReminder.current(ids));
   }, [reminderReady]);
   const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
   return (
@@ -235,7 +233,7 @@ function Shell({ api }: { api: SessionApi }) {
         <BackScope active={!hideTabs}>
           {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-          {tab === 'pedidos' && <OrdersScreen key={agenda.key} initialDay={agenda.day} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
           {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}

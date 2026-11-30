@@ -1,6 +1,6 @@
 import type { ReminderPlatform } from '../order/notifications';
 
-export function listenForOrderReminder(_onOpen: (id: string) => void): () => void {
+export function listenForOrderReminder(_onOpen: (ids: readonly string[]) => void): () => void {
   return () => {};
 }
 

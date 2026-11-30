@@ -39,7 +39,7 @@ describe('rutas de las cinco pestañas', () => {
   });
 
   it('la respuesta a un aviso abre Pedidos y carga el destino calculado', () => {
-    expect(root).toMatch(/const destination = reminderDestination[\s\S]*?setTab\('pedidos'\);[\s\S]*?setOpenOrderId\(destination.orderId\);/);
-    expect(root).toContain('listenForOrderReminder((id) => openReminder.current(id))');
+    expect(root).toMatch(/setTab\('pedidos'\);[\s\S]*?setOpenOrderId\(reminderDestination\(ids, api.orderData.orders\)\);/);
+    expect(root).toContain('listenForOrderReminder((ids) => openReminder.current(ids))');
   });
 });

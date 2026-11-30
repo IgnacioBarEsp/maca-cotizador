@@ -19,7 +19,7 @@
 ## Barra de cinco pestañas y rutas
 
 - PASS · Las cinco etiquetas están en el orden aprobado y cada pestaña tiene una pantalla de entrada. La ficha conserva su lista, búsqueda, alta y edición. La cotización vuelve a la ficha en Clientes.
-- PASS · La barra de marca abre la cuenta dentro de Ajustes. Las pruebas cubren el despacho de avisos al iniciar y con la app abierta, el pedido único y la agenda cuando el aviso agrupa varios pedidos. La implementación de partida programaba avisos y carecía de un manejador de pulsaciones. El destino ahora se resuelve con los datos locales, usando el identificador existente del aviso.
+- PASS · La barra de marca abre la cuenta dentro de Ajustes. La corrección R-01 agrega la identidad del pedido a los datos internos del aviso. Su texto sigue siendo genérico. Las pruebas cubren el despacho al iniciar y en primer plano, A sustituido por B, turnos reordenados y retiro de avisos presentados obsoletos. Los avisos sin un único pedido activo abren la agenda.
 - PASS · Se comprobaron las rutas de Atrás, incluida la prioridad de la vista visible sobre la raíz de la pestaña. Las cinco suites dirigidas ejecutaron 63 pruebas y App pasó `tsc --noEmit`.
 - SKIP · La comprobación física de Atrás de 1.2 queda pendiente. El SDK local respondió a `adb devices -l` sin dispositivos conectados.
 

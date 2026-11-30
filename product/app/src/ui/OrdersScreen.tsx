@@ -80,10 +80,10 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   </Card>;
 }
 
-export function OrdersScreen({ api, header, onSale, onOpen, onRecover, initialDay = 'hoy' }: {
-  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void; initialDay?: AgendaTab;
+export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
+  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
 }) {
-  const [tab, setTab] = useState<AgendaTab>(initialDay);
+  const [tab, setTab] = useState<AgendaTab>('hoy');
   const [query, setQuery] = useState('');
   const now = useQuoteClock();
   return (

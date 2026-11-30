@@ -102,7 +102,10 @@ export function useSession() {
       if (sessionRef.current !== current || reminderVersion.current !== version) return;
       const request = enabled && requestReminderPermission.current;
       if (request) requestReminderPermission.current = false;
-      const status = await updateReminders(enabled, book ? planReminders(book.orders, book.shifts, new Date()) : [], request);
+      const now = new Date();
+      const future = book ? planReminders(book.orders, book.shifts, now) : [];
+      const presented = book ? planReminders(book.orders, book.shifts, now, true) : [];
+      const status = await updateReminders(enabled, future, request, presented);
       if (sessionRef.current === current && reminderVersion.current === version) {
         setReminderStatus(status);
       }
