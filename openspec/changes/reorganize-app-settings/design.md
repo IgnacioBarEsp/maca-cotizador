@@ -65,7 +65,7 @@ The defaults are vibration on, reminders as they are today and motion `sistema`.
 How the app obeys them:
 - `useReducedMotion()` returns true when the phone asks for reduced motion **or** the preference is `reducido`.
 - `selectionTick` and `successHaptic` do nothing when vibration is off.
-- Turning reminders off cancels the scheduled reminders through the existing controller. Turning them on asks for permission only if it was never granted.
+- The reminder switch is available in the mobile app after linking an account. Turning it off cancels scheduled and presented reminders through the existing controller and writes the local opt-out flag read by the previous version. Turning it on asks for permission only while the system has no decision.
 
 **Alternative rejected:** a synced setting. Vibration and motion belong to a person and a phone, not to the shop, and syncing them would need a shared-model change.
 

@@ -66,9 +66,10 @@ None.
   - «Accessible and calm interaction» adds the app's own vibration and motion preferences and the renamed account screen;
   - new requirements set one place per destination, Ajustes explained with real data, preferences on this phone and the anti-slop rules for the reorganized screens.
 - `product-maintenance`: «Avisos de mantenimiento» names «Precios y descuentos» instead of «Mis precios».
+- `product-orders`: a notification keeps generic visible text and uses opaque order IDs in its hidden local data to open the intended order.
 
 ## Impact
 
 - **Code:** only `product/app`, as listed in [the baseline](brownfield-baseline.md#2-superficie-tocada). No change to `product/shared`, `product/server`, D1 or sync.
 - **Docs:** `docs/residencia/ux/07-contrato-visual.md` (approved order and anti-slop rules) and evidence E-019.
-- **Rollback:** revert the PR and publish the previous app version. Local preferences are ignored by older versions, and no stored data changes shape.
+- **Rollback:** revert the PR and publish the previous app version. The previous version reads the local reminder flag, which is cleared when reminders are disabled. Vibration and motion preferences stay stored for a later upgrade.

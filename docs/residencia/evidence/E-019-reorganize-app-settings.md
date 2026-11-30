@@ -51,20 +51,48 @@
 
 - PASS · Se resolvieron los dos enlaces desde el [README principal](../../../README.md) al [índice de residencia](../README.md) y de ahí al [contrato visual](../ux/07-contrato-visual.md). También se resolvió el enlace del contrato a E-019.
 - PASS · R-04 usa líneas sólidas calculadas sobre la crema. El contrato revisa los tokens y los componentes y estilos del kit que usan las pantallas nuevas. Doce mutaciones sobre copias de archivos detectan mayúsculas, etiquetas sobre el título, opacidad, interletrado negativo, punto final, píldoras o recortes.
-- PASS · R-09 verifica el contraste de la pista apagada frente a la crema y al pulgar de papel. R-10 agrega el listón de MACA a Reglas y Ayuda, con acciones principales en tinta.
-- PASS · Tres suites dirigidas, 121 pruebas. App pasó `tsc --noEmit`.
+- PASS · R-09 verifica que la pista apagada tiene contraste de 3.79:1 frente a la crema y 4.20:1 frente al pulgar de papel. R-10 agrega el listón de MACA a Reglas y Ayuda, con acciones principales en tinta.
+- PASS · Contrato visual y vocabulario, 119 pruebas dirigidas. App pasó `tsc --noEmit`.
 
 ## Galaxy S21 y Edge a 360 px
 
-- WARN · Se retiraron las cuatro capturas anteriores porque incluían la configuración operativa del catálogo sembrado. Las tareas 1.2 y 6.1 se quedaron abiertas para repetir el recorrido y la comparación con datos inventados.
+- WARN · R-05 y R-06. Se retiraron del árbol de la rama las cuatro capturas anteriores porque incluían la configuración operativa sembrada. Las imágenes retiradas siguen en el historial Git.
+
+Las compilaciones de QA usan el código de `b2bbddc` y una semilla aislada con un ramo de costo $200, precio completo $500 (× 2.5), vigencia de 10 días y anticipo de 30 %. La ficha y el CSV son ficticios. En el S21 solo se instaló y operó `com.residencia.maca.settingsqa`. Edge 158.0.4370.45 se ejecutó a 360 × 800 px con la exportación web local. La referencia del prototipo conserva su composición. Se retiraron sus fotos y se aplicó el anticipo ficticio.
+
+| Vista | Evidencia |
+|---|---|
+| Ajustes y barra de cinco pestañas | [Prototipo 1, Galaxy S21 y Edge](E-019/qa-01-ajustes.png) |
+| Preferencias con vibración apagada y movimiento reducido | [Prototipo 7, Galaxy S21 y Edge](E-019/qa-02-preferencias.png) |
+| Catálogo con «⋯» abierto | [Prototipo 12, Galaxy S21 y Edge](E-019/qa-03-catalogo.png) |
+| Reglas de tus cotizaciones | [Galaxy S21 y Edge](E-019/qa-04-reglas.png) |
+| Preferencias con vibración apagada y movimiento del sistema | [Galaxy S21 y Edge](E-019/qa-05-preferencias-apagada.png) |
+| Ayuda | [Galaxy S21 y Edge](E-019/qa-06-ayuda.png) |
+| Clientes como pestaña | [Galaxy S21 y Edge](E-019/qa-07-clientes.png) |
+| Asistente, elegir archivo | [Galaxy S21 y Edge](E-019/qa-08-carga-archivo.png) |
+| Asistente, revisar el plan | [Galaxy S21 y Edge](E-019/qa-09-carga-plan.png) |
+| Asistente, confirmar la carga | [Galaxy S21 y Edge](E-019/qa-10-carga-confirmar.png) |
+
+- PASS · El gesto desde el borde del S21 volvió de Preferencias y Cuenta a Ajustes, de la cotización ficticia a su ficha y luego a Clientes, y de Pedidos, Desde un ramo y las raíces a Cotizar. En Catálogo cerró «⋯» antes de salir.
+- PASS · El asistente recorrió tres pasos y mostró el resultado en Catálogo en ambos entornos. La prueba usó el pegado de un CSV ficticio.
+- PASS · Se abrieron los diez PNG y se comprobaron todos sus enlaces.
+- Respecto al prototipo, «Reducir movimiento» es un interruptor, los avisos aparecen desactivados en la prueba sin cuenta y el menú de Catálogo se despliega bajo el encabezado. Fechas especiales y Sonidos conservan sus issues propios.
+- SKIP · No se tocó un aviso real en el S21. La instalación de QA se mantuvo sin cuenta. El destino del aviso y la reconciliación se verificaron en las pruebas automatizadas.
 
 ## Pruebas completas
 
-Ejecutadas el 29 de noviembre de 2026 sobre la rama, con las correcciones de esta revisión.
+Ejecutadas el 29 de noviembre de 2026 sobre `b2bbddc`, después de las correcciones de la revisión adversarial.
 
-| Paquete | Archivos de Vitest | Pruebas de Vitest | Pruebas de Node | Resultado |
-|---|---:|---:|---:|---|
-| App | 38 | 320 | 9 | PASS |
-| Shared | 9 | 93 | — | PASS |
+| Paquete | Línea base | Antes de las correcciones | Después |
+|---|---:|---:|---:|
+| App · Vitest | 267 | 320 | 345 |
+| App · Node | 9 | 9 | 9 |
+| Shared · Vitest | 93 | 93 | 93 |
 
-- PASS · App pasó `tsc --noEmit`. `npm run openspec:validate` validó 18 de 18. Frente a la línea base no se perdió ninguna prueba: App pasó de 267 a 320 en Vitest y Shared quedó en 93.
+- PASS · `npm test` y `npm run typecheck` en App y Shared. Vitest ejecutó 39 archivos en App y 9 en Shared. OpenSpec estricto validó 18 de 18 elementos. Se conservaron las pruebas de la línea base.
+
+## Decisiones de la revisión
+
+- Corregidos en la rama · R-01, R-03, R-04, R-05, R-06, R-07, R-08, R-09, R-10, m-01, m-02 y Q-02.
+- Q-03 · La spec conserva la excepción de Ayuda como entrada sin dato, tal como aparece en el prototipo.
+- Pendientes · R-02 pasa a #127. La API pública del selector nativo, Q-01, queda para otro issue. La revisión independiente de las correcciones (6.3) y el archivo (6.4) siguen abiertos.
