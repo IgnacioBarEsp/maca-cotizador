@@ -43,3 +43,9 @@
 - PASS · La preferencia local o la del sistema pueden reducir el movimiento. Con vibración apagada se omiten las llamadas nativas. Apagar los avisos retira los programados y presentados, y evita programar otros. Al activarlos se solicita permiso solo si el sistema todavía no tiene una decisión.
 - PASS · Los tres interruptores usan el guardado local. Las pruebas verifican los tres valores persistidos y que no se generan registros ni operaciones pendientes.
 - PASS · Once suites dirigidas, 115 pruebas. App pasó `tsc --noEmit`. Se probó el adaptador nativo de Excel con datos ficticios y se conservaron los manifiestos y lockfiles.
+
+## Contrato visual
+
+- PASS · Se resolvieron los dos enlaces desde el [README principal](../../../README.md) al [índice de residencia](../README.md) y de ahí al [contrato visual](../ux/07-contrato-visual.md). También se resolvió el enlace del contrato a E-019.
+- PASS · Seis pantallas y nueve casos negativos. Las mutaciones introducen mayúsculas de estilo, etiquetas sobre el título, colores con opacidad, interletrado negativo, punto final, píldoras o recortes. Cada mutación incumple la regla esperada.
+- PASS · Tres suites dirigidas, 121 pruebas. App pasó `tsc --noEmit`.

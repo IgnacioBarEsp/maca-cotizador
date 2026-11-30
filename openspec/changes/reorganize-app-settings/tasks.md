@@ -60,12 +60,12 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 5. Contrato visual y anti-slop
 
-- [ ] 5.1 Escribir en `docs/residencia/ux/07-contrato-visual.md`:
+- [x] 5.1 Escribir en `docs/residencia/ux/07-contrato-visual.md`:
   - el orden aprobado de la app;
   - las reglas anti-slop: los 20 indicadores con su regla para MACA, dorado como acento, tokens sólidos y divisores solo en listas de 4 filas o más;
   - la referencia al prototipo v4.
   - **Evidencia:** el documento a dos enlaces o menos del README, con la revisión de enlaces en E-019.
-- [ ] 5.2 Ampliar `designContract.test.ts` para las pantallas reorganizadas. Falla con `textTransform: 'uppercase'`, `type.eyebrow` o `type.label`, `rgba(`, `letterSpacing` negativo o títulos con punto final.
+- [x] 5.2 Ampliar `designContract.test.ts` para las pantallas reorganizadas. Falla con `textTransform: 'uppercase'`, `type.eyebrow` o `type.label`, `rgba(`, `letterSpacing` negativo o títulos con punto final.
   - **Evidencia:** la prueba en PASS, y una prueba negativa que demuestra que falla.
 
 ## 6. Evidencia, revisión y cierre

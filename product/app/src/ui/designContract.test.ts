@@ -19,12 +19,47 @@ const orderScreens = {
   'OrderReceiptScreen.tsx': ['<EditorialFolio', '<GoldDrawing', '<AmountPanel'],
 };
 
+const reorganizedScreens = [
+  'AjustesScreen.tsx', 'PreferencesScreen.tsx', 'QuoteRulesScreen.tsx', 'HelpScreen.tsx', 'CatalogMenu.tsx', 'ImportScreen.tsx',
+];
+const reorganizedRules = [
+  ['mayúsculas', /\btextTransform\s*:\s*['"`]uppercase['"`]/],
+  ['etiqueta sobre el título', /\btype\s*\.\s*(?:eyebrow|label)\b|<Eyebrow\b/],
+  ['color no sólido', /\brgba\s*\(/i],
+  ['interletrado negativo', /\bletterSpacing\s*:\s*-\s*(?:\d|\.\d)/],
+  ['título con punto', /<(Title|Heading)\b[^>]*>\s*(?:[^<{}]*\.|\{\s*['"`][^<{}]*\.\s*['"`]\s*\})\s*<\/\1>|\btitle\s*=\s*['"][^'"]*\.\s*['"]/],
+  ['píldora', /<(?:Chips|Tag)\b|\bradius\.pill\b/],
+  ['texto cortado', /\b(?:numberOfLines|ellipsizeMode)\s*=/],
+] as const;
+
+function reorganizedViolations(text: string): string[] {
+  return reorganizedRules.filter(([, pattern]) => pattern.test(text)).map(([label]) => label);
+}
+
 function usesOriginalOrderPieces(text: string, expected: string[]) {
   return expected.every((part) => text.includes(part))
     && !/<(?:Chips|Field|Icon|Empty)\b|\b(?:iconCircle|iconBubble)\b/.test(text);
 }
 
 describe('contrato visual', () => {
+  it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
+    expect(reorganizedViolations(source(file))).toEqual([]);
+  });
+
+  it.each([
+    ['mayúsculas', "textTransform: 'uppercase'"],
+    ['etiqueta sobre el título', '<Text style={type.eyebrow}>Ayuda</Text>'],
+    ['etiqueta sobre el título', '<Text style={type.label}>Ayuda</Text>'],
+    ['color no sólido', "color: 'rgba(46,74,99,0.6)'"],
+    ['interletrado negativo', 'letterSpacing: -0.5'],
+    ['título con punto', '<Title size="title">Preferencias.</Title>'],
+    ['título con punto', '<Heading>{"Ayuda."}</Heading>'],
+    ['píldora', '<Tag tone="gold">Aviso</Tag>'],
+    ['texto cortado', '<Text numberOfLines={1}>Texto largo</Text>'],
+  ])('la prueba detecta %s en una pantalla válida con la regla rota', (rule, broken) => {
+    expect(reorganizedViolations(source('AjustesScreen.tsx') + '\n' + broken)).toEqual([rule]);
+  });
+
   it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
     const text = source(file);
     expect(text).toContain('<RecipeRow');

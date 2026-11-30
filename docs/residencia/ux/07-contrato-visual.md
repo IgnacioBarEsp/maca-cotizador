@@ -51,6 +51,41 @@ Ignacio fijó esta dirección el 29 de noviembre de 2026 para Pedidos (#123) y l
 
 El [registro E-017](../evidence/E-017-build-orders.md) compara las pantallas de Pedidos con la tarjeta y los pasos de la landing.
 
+## Orden de la app
+
+La barra abre cinco destinos, en este orden: **Cotizar · Pedidos · Clientes · Catálogo · Ajustes**. Clientes abre su lista y sus fichas. El menú «⋯» de Catálogo ofrece agregar y «Cargar desde Excel». Ajustes reúne «Precios y descuentos», «Reglas de tus cotizaciones», «Preferencias», «Tu cuenta y este teléfono» y «Ayuda». La barra de marca abre la cuenta. Las reglas de cotización contienen la vigencia y el anticipo.
+
+Ignacio aprobó el prototipo v4 el 29 de noviembre de 2026. La pantalla 1 fija el tablero 1B de Ajustes, la 7 las filas de Preferencias y la 12 el menú de Catálogo. Las referencias de aprobación están en el [issue #126](https://github.com/IgnacioBarEsp/maca-cotizador/issues/126). Las verificaciones se registran en [E-019](../evidence/E-019-reorganize-app-settings.md).
+
+## Indicadores de diseño genérico
+
+Estas reglas se aplican a Ajustes, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
+
+| # | Indicador | Regla en MACA |
+|---|---|---|
+| 1 | Píldoras, chips y distintivos | Pon el estado en el texto de la fila, en la sección o en su posición. |
+| 2 | Cursivas decorativas | Usa tipografía en redonda. |
+| 3 | Serif condensada de moda | Usa Libre Caslon en redonda y a tamaño de lectura para títulos, nombres e importes. La sans queda para la interfaz y los detalles. |
+| 4 | Interletrado negativo | Mantén el interletrado en cero o más. |
+| 5 | Exceso de detalles | Procura de cuatro a seis elementos por vista a 360 × 800. Quita microetiquetas y contadores decorativos. |
+| 6 | Demasiados divisores | Separa con aire y tipografía. Reserva los divisores para listas de al menos cuatro filas equivalentes. |
+| 7 | Tonos de marca con opacidad | Usa tokens sólidos. El dorado aparece en un único acento por pantalla. |
+| 8 | Contenedores con borde | Usa superficie plana por defecto. Reserva la tarjeta para un grupo interactivo que necesita contenedor. |
+| 9 | Diagramas cargados | El anillo de pagos usa el trazo y la cifra. |
+| 10 | Texto redundante | Borra el texto prescindible. Deja visibles el título y el dato que ayudan a decidir. Abre la ayuda al tocar. |
+| 11 | Migas tipo código | Omite prefijos como `// datos`. |
+| 12 | Numeración decorativa | Muestra números con significado, como folios, importes, turnos o pasos reales. |
+| 13 | Etiqueta sobre el título | Usa un título principal sin etiqueta superior. |
+| 14 | Tramados | Usa superficies planas. |
+| 15 | Imágenes ASCII | Usa las fotos y las ilustraciones de la marca. |
+| 16 | Iconos en círculos o cuadrados redondeados | Usa pocos iconos de trazo fino y deja visible su función. |
+| 17 | Tipografía monoespaciada | Usa las fuentes de marca. El folio va en serif. |
+| 18 | Mayúsculas espaciadas | Usa altas y bajas en etiquetas y subtítulos. Un sello real del comprobante puede revisarse por separado. |
+| 19 | Degradados | Usa fondos planos, incluido el panel crema del total. |
+| 20 | Punto al final del título | Escribe títulos sin punto final ni frases de eslogan. |
+
+El detalle de identidad puede ser la foto del ramo, el listón o un trazo de MACA. Evita franjas decorativas de color y emojis como iconos. Para las pantallas clave, compara tres alternativas antes de elegir.
+
 ## La prueba que lo vigila
 
 `product/app/src/ui/designContract.test.ts` falla si:
@@ -60,7 +95,8 @@ El [registro E-017](../evidence/E-017-build-orders.md) compara las pantallas de 
 - vuelven los botones sueltos de «Cambiar por…»;
 - el precio final regresa a un campo de formulario o pierde la serif y el panel crema-dorado;
 - una lista de ramos deja de usar `BouquetGrid`;
-- la tarjeta de ramo fija un ancho.
+- la tarjeta de ramo fija un ancho;
+- una pantalla reorganizada usa mayúsculas de estilo, `type.eyebrow`, `type.label`, `rgba`, interletrado negativo, títulos con punto final o texto recortado.
 
 Contra el diseño anterior, las 7 comprobaciones fallaron; con el corregido, pasan.
 

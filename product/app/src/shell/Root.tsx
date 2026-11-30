@@ -233,12 +233,12 @@ function Shell({ api }: { api: SessionApi }) {
       <TabBack enabled={api.phase === 'lista' && !hideTabs && tab !== 'cotizar'} onBack={() => setTab('cotizar')} />
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         <BackScope active={!hideTabs}>
-        {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
-          onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-        {tab === 'pedidos' && <OrdersScreen key={agenda.key} initialDay={agenda.day} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
-        {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
-        {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
-        {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} header={header} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
+          {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
+            onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
+          {tab === 'pedidos' && <OrdersScreen key={agenda.key} initialDay={agenda.day} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
+          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
+          {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -14,8 +14,8 @@ import { preferenceSummary, settingsRows, type SettingsPage } from './settingsRo
 import { SettingsScreen } from './SettingsScreen';
 import { color, space, TARGET, type } from './theme';
 
-export function AjustesScreen({ api, header, status, initialOpen = null, onOpenQuote }: {
-  api: SessionApi; header: ReactNode; status: SaveStatus; initialOpen?: SettingsPage | null; onOpenQuote: (quote: QuoteRecord) => void;
+export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: {
+  api: SessionApi; status: SaveStatus; initialOpen?: SettingsPage | null; onOpenQuote: (quote: QuoteRecord) => void;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen);
   const close = () => { api.setMessage(''); setOpen(null); };
@@ -29,10 +29,12 @@ export function AjustesScreen({ api, header, status, initialOpen = null, onOpenQ
   const rows = settingsRows(api.catalog, api.quoteData, preferenceSummary(api.preferences), status.label);
   return (
     <View style={styles.flex}>
-      {header}
       <Screen>
-        <Title>Ajustes</Title>
-        {pending > 0 && <Notice tone="warn">{pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Tu cuenta y este teléfono».</Notice>}
+        <View style={styles.header}>
+          <Title>Ajustes</Title>
+          <Text style={type.small}>Taller MACA</Text>
+        </View>
+        {pending > 0 && <Notice>{pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Tu cuenta y este teléfono».</Notice>}
         <BowRule />
         <View>
           {rows.map(({ page, title, detail, value }, index) => (
@@ -55,6 +57,7 @@ export function AjustesScreen({ api, header, status, initialOpen = null, onOpenQ
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
+  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.lineOnCream },
