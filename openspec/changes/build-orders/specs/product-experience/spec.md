@@ -24,6 +24,8 @@ The app SHALL open on the quoting tab. The tab SHALL ask «¿Qué vamos a cotiza
 - **THEN** the quote history opens with search and filters by state
 - **AND** «Borradores» and «Por responder» remain available below the three quoting paths on «Cotizar».
 
+## ADDED Requirements
+
 ### Requirement: Order screens follow the visual contract and the pilot boundary
 
 Order screens SHALL use the shared `RecipeRow`, `Stepper` and cream-gold price panel patterns where applicable, with paper cards, editorial serif for bouquet names/amounts and one primary action per screen as defined by `docs/residencia/ux/07-contrato-visual.md`. The design-contract test SHALL cover the order wizard, agenda, payments and receipt, and screenshots SHALL be compared with Direction B on a Galaxy S21. The first pilot SHALL include own-quote conversion, counter sale, folio, named order states, payments and balance, receipt, `Hoy`/`Mañana` agenda and generic local alerts. Platform capture, expanded supplies summary, full configurable rules, daily summary and web-alert parity SHALL NOT be represented as pilot-ready without explicit dated scope approval.
