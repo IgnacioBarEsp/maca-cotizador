@@ -184,3 +184,10 @@ El gate de archivo informó **15 PASS, 1 FAIL y 2 EXCEPTION**. La única evidenc
 | 4.3b y seguimiento de QA físico | Entrega en pantalla bloqueada, prueba bidireccional y revisión completa de TalkBack y movimiento del piloto. |
 | Cotejo histórico de QA | La restauración manual de QA tiene sondas de servicio. El cotejo de filas antes y después se hizo con ambos artefactos en D1 local ficticio. |
 | Post-piloto | Resumen ampliado, pedidos de plataforma, configuración y reglas de operación en [#132](https://github.com/IgnacioBarEsp/maca-cotizador/issues/132). |
+
+## Aviso en pantalla bloqueada (4.3b)
+
+Comprobado el 29 de noviembre de 2026 a las 23:07 en el Galaxy S21 con la release v0.3.1 (`com.residencia.maca`), la misma instalación que programó la alarma.
+
+- PASS · Para no esperar al día siguiente, se apagó la hora automática del teléfono y se adelantó el reloj al 30 de noviembre a las 13:01, pasada la ventana de una hora que Android le da a la alarma de las 12:00. La alarma de Expo se disparó al instante y el aviso apareció en la pantalla bloqueada: «Pedidos de MACA · 3 pedidos en el próximo turno.» El texto es genérico, sin cliente, dirección ni importe, como pide D-016. Después se restauró la hora automática. [Captura recortada](E-017/s21-13-aviso-pantalla-bloqueada.png), sin las notificaciones de otras apps.
+- La excepción 4.3b del gate de archivo queda resuelta. Siguen pendientes la prueba bidireccional y la revisión completa de TalkBack y del movimiento del piloto.
