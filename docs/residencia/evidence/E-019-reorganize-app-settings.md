@@ -29,3 +29,10 @@
 - PASS · Precios y descuentos conserva el límite de diez referencias. El aviso de mantenimiento y el de borrador usan el nombre nuevo. El guardado de reglas conserva las referencias y una cotización nueva toma la vigencia de 10 días y el anticipo de 0 % de la prueba.
 - PASS · El estado de guardado y los avisos permanecen en la cuenta. La revisión local del guardado está en Ayuda. La prueba de vocabulario detecta los tres nombres anteriores en títulos, etiquetas y avisos.
 - PASS · Siete suites dirigidas, 136 pruebas. App pasó `tsc --noEmit`.
+
+## Catálogo y carga desde Excel
+
+- PASS · «⋯» ofrece agregar un ramo o una flor e insumo según la pestaña y «Cargar desde Excel». El menú se despliega bajo el encabezado para que los controles queden dentro del área táctil en Android. El destino se quitó de Ajustes.
+- PASS · El asistente usa el listón de Pedidos y tres pasos. Un plan vacío o con error general impide avanzar. Catálogo recibe el resultado de la carga. Se conservaron las validaciones, los listados de filas con errores y nombres repetidos y la carga web del catálogo completo.
+- PASS · El selector web conserva CSV, TSV, texto y el catálogo completo. El primer paso móvil conserva el pegado desde Excel que ya tenía la app. El selector nativo requeriría una dependencia para elegir archivos de documentos.
+- PASS · Cinco suites dirigidas, 116 pruebas. App pasó `tsc --noEmit`.

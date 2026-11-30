@@ -7,9 +7,10 @@ import { formatMoney } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
+import { CatalogMenu } from './CatalogMenu';
 import { ImportScreen } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { Body, BouquetGrid, Empty, Fab, ListItem, Notice, Photo, Screen, SearchBox, Segmented, Tag, Tap, Title, Toggle, useGridWidth } from './kit';
+import { Body, BouquetGrid, Empty, ListItem, Notice, Photo, Screen, SearchBox, Segmented, Tag, Tap, Toggle, useGridWidth } from './kit';
 import { KIND_GROUPS, basePriceOf, describeInsumo, recipeSummary } from './labels';
 import { RamoScreen } from './RamoScreen';
 import { color, radius, shadow, space, type } from './theme';
@@ -47,7 +48,10 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
     <View style={styles.flex}>
       {header}
       <Screen>
-        <Title>Tu catálogo</Title>
+        <CatalogMenu addLabel={tab === 'ramos' ? 'Agregar un ramo' : 'Agregar flor o insumo'}
+          active={api.phase === 'lista'}
+          onAdd={() => { setNotice(''); setOpen(tab === 'ramos' ? { kind: 'ramo', model: null } : { kind: 'insumo', material: null }); }}
+          onImport={() => { setNotice(''); setOpen({ kind: 'importar' }); }} />
         {notice !== '' && <Notice tone="ok">{notice}</Notice>}
         <Segmented options={['ramos', 'insumos'] as const} value={tab} onChange={(value) => { setTab(value); setNotice(''); }} names={{ ramos: 'Ramos', insumos: 'Flores e insumos' }} />
         <SearchBox value={query} onChangeText={setQuery} placeholder={tab === 'ramos' ? 'Busca un ramo' : 'Busca una flor o un insumo'} />
@@ -55,7 +59,7 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
         {tab === 'ramos' && (
           materials.length === 0 ? (
             <Empty title="Primero, tus flores e insumos">
-              <Body muted center>Un ramo se arma con lo que tienes en «Flores e insumos».</Body>
+              <Body muted center>Un ramo se arma con lo que tienes en «Flores e insumos». Puedes traer tu lista con «Cargar desde Excel».</Body>
             </Empty>
           ) : models.length === 0 ? (
             <Empty title="Aún no hay ramos" art="rose">
@@ -77,7 +81,7 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
         {tab === 'insumos' && (
           materials.length === 0 ? (
             <Empty title="Tu catálogo está vacío" art="cream">
-              <Body muted center>Agrega las flores e insumos que usas en tus ramos.</Body>
+              <Body muted center>Agrega las flores e insumos que usas en tus ramos o trae tu lista con «Cargar desde Excel».</Body>
             </Empty>
           ) : insumos.length === 0 ? (
             <Empty title="No lo encontré" art={null}>
@@ -100,7 +104,6 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
         )}
         <Toggle label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} />
       </Screen>
-      <Fab label={tab === 'ramos' ? 'Agregar un ramo' : 'Agregar flor o insumo'} onPress={() => { setNotice(''); setOpen(tab === 'ramos' ? { kind: 'ramo', model: null } : { kind: 'insumo', material: null }); }} />
     </View>
   );
 }

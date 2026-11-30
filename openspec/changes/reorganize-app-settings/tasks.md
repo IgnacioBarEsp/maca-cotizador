@@ -41,9 +41,9 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 3. Catálogo con «Cargar desde Excel»
 
-- [ ] 3.1 Agregar a `CatalogScreen.tsx` el menú «⋯» con la acción de agregar y «Cargar desde Excel».
+- [x] 3.1 Agregar a `CatalogScreen.tsx` el menú «⋯» con la acción de agregar y «Cargar desde Excel».
   - **Evidencia:** prueba de que el menú ofrece la carga y de que Ajustes no la ofrece, en PASS.
-- [ ] 3.2 Pasar `ImportScreen.tsx` a 3 pasos (elegir archivo, revisar el plan y cargar) con el listón de Pedidos como progreso. Regresa a Catálogo con el aviso del resultado.
+- [x] 3.2 Pasar `ImportScreen.tsx` a 3 pasos (elegir archivo, revisar el plan y cargar) con el listón de Pedidos como progreso. Regresa a Catálogo con el aviso del resultado.
   - **Evidencia:** las pruebas existentes de carga siguen en PASS, más una prueba de los pasos.
 
 ## 4. Preferencias en este teléfono
