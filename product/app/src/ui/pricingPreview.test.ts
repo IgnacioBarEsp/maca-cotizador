@@ -29,6 +29,20 @@ describe('vista previa de precios', () => {
     expect(quote.finalPriceCents).toBe(52000);
   });
 
+  it.each([
+    [['2.6', '1.8', '1.75'], [52000, 36000, 35000]],
+    [['2.6', '2.34', '1.56'], [52000, 46800, 31200]],
+    [['2.5', '2.34', '1.56'], [50000, 46800, 31200]],
+  ] as const)('cotiza el ramo ficticio de E-020 con los factores %j', (multipliers, sheetInCents) => {
+    const independent: WorkshopPricing = {
+      mode: 'independent',
+      prices: pricing.prices.map((price, index) => ({ ...price, multiplier: multipliers[index]! })),
+    };
+    const quote = openBouquetQuote(catalog.models[0]!, catalog.materials, resolveFactors(independent)!, null, false, independent.mode);
+    expect(quote.costCents).toBe(20000);
+    expect(quote.references.map((reference) => reference.priceCents)).toEqual(sheetInCents);
+  });
+
   it('omite recetas rotas, separa adicionales y usa ≈ si los costos visibles no reproducen el centavo', () => {
     const model = catalog.models[0]!;
     expect(firstPricingExample({ ...catalog, materials: [] }, catalog.factors)).toBeNull();

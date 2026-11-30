@@ -32,6 +32,13 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
   const example = catalog && base ? firstPricingExample(catalog, factors ?? [base]) : null;
   const photo = useImage(api, example?.model.photoKey);
   const formula = base && example ? priceFormula(example.totals, base) : null;
+  const equation = base ? (
+    <Text style={type.heading}>
+      {formula ? 'Te cuesta ' + formula.cost + ' ' : 'Tu costo '}
+      <Text style={editable && styles.editableFactor}>× {base.multiplier}</Text>
+      {formula ? `${formula.extra ? ' + ' + formula.extra : ''} ${formula.symbol} ${formula.price}, precio completo` : ''}
+    </Text>
+  ) : null;
 
   if (!catalog || !pricing || !saved) return <Screen><Loading label="Cargando tus precios" /></Screen>;
   const choices = PRICING_MODES.map((mode) => {
@@ -84,11 +91,12 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
           {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo} />}
           <View style={styles.copy}>
             {example && <Text style={type.small}>{example.model.name}</Text>}
-            {formula ? <Text style={type.heading}>
-              Te cuesta {formula.cost} × {base.multiplier}{formula.extra ? ' + ' + formula.extra : ''} {formula.symbol} {formula.price}, precio completo
-            </Text> : <Text style={type.heading}>Tu costo × {base.multiplier}</Text>}
+            {editable ? <Tap wide instant style={styles.editFormula} onPress={() => setEditor(base)}
+              accessibilityLabel={`Cambiar × ${base.multiplier} del precio completo`}>
+              {equation}
+              <Text style={type.small}>Toca × {base.multiplier} para cambiar el precio completo</Text>
+            </Tap> : equation}
             {formula?.extra && <Text style={type.small}>{formula.extra} de adicionales a su precio</Text>}
-            {editable && <Button compact variant="quiet" label={`Cambiar × ${base.multiplier} del precio completo`} onPress={() => setEditor(base)} />}
           </View>
         </View>}
 
@@ -159,6 +167,8 @@ const styles = StyleSheet.create({
   hero: { flexDirection: 'row', backgroundColor: color.paper, padding: space.sm, borderRadius: radius.lg, gap: space.md },
   photo: { width: 66, height: 66, borderRadius: radius.md },
   copy: { flex: 1, minWidth: 0, gap: space.xs },
+  editFormula: { minHeight: TARGET, justifyContent: 'center', gap: space.xs },
+  editableFactor: { textDecorationLine: 'underline' },
   row: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   priceTitle: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexWrap: 'wrap' },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },

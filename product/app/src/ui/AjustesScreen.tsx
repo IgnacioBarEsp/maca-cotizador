@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
-  pricingValue: { ...type.small, maxWidth: '48%', textAlign: 'right' },
+  pricingValue: { ...type.small, maxWidth: '36%', textAlign: 'right' },
   preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

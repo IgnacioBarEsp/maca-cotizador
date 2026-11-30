@@ -29,13 +29,15 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 
 ## 4. Excel, documentación y cierre
 
-- [ ] 4.1 Cotizar el mismo ramo ficticio en la app y en la copia privada recalculada. Registrar los tres casos de D7 y llevar la tabla sintética al capítulo de resultados de la tesis.
+- [x] 4.1 Cotizar el mismo ramo ficticio en la app y en la copia privada recalculada. Registrar los tres casos de D7 y llevar la tabla sintética al capítulo de resultados de la tesis.
   - **Evidencia E-020 (4.1)**: identificación de copia y versión de app, insumos, factores, importes, diferencias, diagnóstico y enlace al capítulo. El estado queda pendiente si falta la comparación directa.
-- [ ] 4.2 Actualizar el contrato visual, el diccionario, la decisión D-012, el delta de D-035, los criterios de aceptación y la nota de versión. Revisar la claridad, vigencia, enlaces y acceso a E-020 desde el índice.
+- [x] 4.2 Actualizar el contrato visual, el diccionario, la decisión D-012, el delta de D-035, los criterios de aceptación y la nota de versión. Revisar la claridad, vigencia, enlaces y acceso a E-020 desde el índice.
   - **Evidencia E-020 (4.2)**: matriz campo/tipo/obligación/dato personal/validación para el modo, precio y referencia, revisión de las fuentes vigentes y enlaces a dos saltos.
 - [ ] 4.3 Registrar la comparación visual de pantallas 2 y 3 y la portada en Galaxy S21 y Edge con datos ficticios. Comprobar controles de teclado y lector de pantalla, escala del texto, movimiento reducido y estados cargando, vacío, error y sin conexión.
   - **Evidencia E-020 (4.3)**: capturas, contraste, tamaños de toque, comparación con prototipo y resultados de recorridos en ambos dispositivos.
+  - Edge a 360 px registrado. Pendiente el S21 y el cierre de la revisión visual.
 - [ ] 4.4 Ejecutar la validación estricta y las suites completas de shared, server y app con typecheck. Obtener la revisión adversarial independiente y corregir todos los Blockers y Majors.
   - **Evidencia E-020 (4.4)**: comandos, resultados y referencia a la revisión con hallazgos clasificados.
+  - Validación y suites registradas. Pendiente la revisión adversarial independiente.
 - [ ] 4.5 Cerrar las evidencias del plan, dejar `readiness.json` verificable y ejecutar `npm run sdd:ready:archive -- --change prices-and-discounts --run-local`. Resolver cada FAIL antes de archivar y sincronizar las specs.
   - **Evidencia E-020 (4.5)**: referencias y veredicto del gate, ensayo del orden de despliegue, archivo y trazabilidad del PR de cierre.

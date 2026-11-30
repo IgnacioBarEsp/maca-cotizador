@@ -7,7 +7,7 @@
 
 ## 1. Cómo se guardan los datos
 
-- **En el servidor:** cada registro de producto vive en la tabla genérica `records` del protocolo v1 (entidad, id, revisión, último `opId`, quién lo cambió, `seq` y campos en JSON), igual que en el spike. El Worker valida el **registro resultante** de cada operación (después de la fusión por campo) contra este diccionario, y rechaza con `invalid` lo que no cumple.
+- **En el servidor:** cada registro vive en la tabla genérica `records` introducida en el spike v1 (entidad, id, revisión, último `opId`, quién lo cambió, `seq` y campos en JSON). El Worker valida el **registro resultante** de cada operación contra este diccionario y rechaza con `invalid` lo que no cumple. La sección 8 documenta el sobre v3 de #121.
 - **En el dispositivo:** la misma forma de registro, en SQLCipher (móvil) o en IndexedDB cifrado (web). El dispositivo valida con las mismas reglas antes de escribir en su outbox, así que una operación inválida no sale del dispositivo.
 - **Qué valida cada lado:** el servidor valida forma, tipos, tamaños, enumeraciones, campos inmutables y las unicidades de las tablas auxiliares. Solo lee los registros que nombra la operación (el pedido de un pago, el pago que revierte una reversa, la cotización que se convierte y la otra ficha de una fusión), dentro del presupuesto de 12 sentencias de D1 por operación (D-035). Las referencias dentro de listas JSON (por ejemplo, el `materialId` de una línea) no las valida el servidor, sino el dispositivo.
 - **Tablas auxiliares del servidor** (no se sincronizan como registros): `devices`, `allowlist`, `folios`, `order_quote`, `payment_reversal`, `client_alias`, `applied_ops`, `change_log` y `meta`. Garantizan unicidad e idempotencia aun con dos dispositivos sin conexión.
@@ -38,10 +38,10 @@
 
 ## 3. Clases de sincronización
 
-| Clase (protocolo v1) | Entidades | Qué pasa con dos cambios sobre el mismo registro |
+| Clase | Entidades | Qué pasa con dos cambios sobre el mismo registro |
 |---|---|---|
-| Información editable, fusión por campo | `setting`, `material`, `model`, `client` | Cada campo conserva el último cambio que el servidor acepta. Las listas en JSON (receta, variantes) se tratan como un solo campo |
-| Protegida por revisión | `quote`, `order` | El cambio debe partir de la revisión que vio el dispositivo o encadenarse a su operación pendiente; si no, es un conflicto visible para la usuaria |
+| Información editable, fusión por campo | Reglas de `setting`, `material`, `model`, `client` | Cada campo conserva el último cambio que el servidor acepta. Las listas en JSON (receta, variantes) se tratan como un solo campo |
+| Protegida por revisión | `quote`, `order` y el par de precios de `setting/global` | El cambio parte de la revisión que vio el dispositivo o encadena una operación propia aceptada. Una revisión desactualizada queda como conflicto recuperable |
 | Solo anexión | `payment` | Nunca se edita ni se borra. Un error se corrige con un pago de reversa, y el servidor impide revertir dos veces el mismo pago |
 
 En las entidades que se pueden borrar (`material`, `model`, `client`, `quote` y `order`) el borrado gana (tombstone) y ninguna fusión lo revive. `setting` no se crea ni se borra desde un dispositivo: solo admite `update`, y `payment` solo `append`.
@@ -58,7 +58,8 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 
 | Campo | Tipo | Ob. | Regla |
 |---|---|---|---|
-| `factors` | Lista `[{id, label, multiplier, isBase}]` | Sí | Al menos uno, con exactamente un `isBase`. Precarga: "100 %" ×2.6 (base), "80 %" ×1.8 y "75 %" ×1.75 (D-012) |
+| `factors` | Lista JSON de precios | Sí | 1–10, IDs únicos y una sola base. El guardado de precios envía la lista completa con `pricingMode` |
+| `pricingMode` | `percentage` o `independent` | En toda escritura de precios | Sin el campo, la forma antigua carga como `percentage`. Un patch de vigencia o anticipo conserva el par |
 | `depositPercent` | Entero 0–100 | Sí | Precarga 50 |
 | `quoteValidDays` | Entero 1–60 | No | Cuando falta, la vigencia es de 3 días locales desde el envío ([diseño del cotizador](../../openspec/changes/archive/2026-11-28-build-quoter/design.md#decisions)) |
 | `leadTimeHours` | Entero ≥ 0 | Sí | Precarga 48 |
@@ -73,6 +74,20 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 | `retentionClientMonths` | Entero ≥ 1 | Sí | Propuesta 24 (D-029), pendiente de confirmar por MACA |
 | `retentionRecipientDays` | Entero ≥ 1 | Sí | Propuesta 30 (D-029), pendiente de confirmar por MACA |
 | `retentionOpenQuoteDays` | Entero ≥ 1 | Sí | Propuesta 90 (D-044), pendiente de confirmar por MACA: días tras los cuales una cotización enviada sin respuesta, o un borrador, pierde sus imágenes |
+
+Campos de precios compartidos entre teléfonos:
+
+| Campo | Tipo | Ob. | PD | Validación y uso |
+|---|---|---|---|---|
+| `pricingMode` | Enumeración | Al escribir precios | No | `percentage` calcula desde el completo. `independent` usa los factores propios |
+| `factors[].id` | Texto | Sí | No | 1–64 caracteres de ID, único en la lista |
+| `factors[].label` | Texto | Sí | No | Nombre libre de 1–120 caracteres |
+| `factors[].multiplier` | Decimal positivo como texto | Sí | No | Hasta 9 dígitos enteros y 4 decimales. Factor propio y base compartida para el principal |
+| `factors[].isBase` | Booleano | Sí | No | Exactamente un verdadero |
+| `factors[].percent` | Decimal positivo como texto | Con modo explícito | No | Puntos porcentuales, hasta 15 dígitos enteros y 16 decimales. El factor derivado debe quedar en el rango de `multiplier` |
+| `factors[].isPromo` | Booleano | Con modo explícito | No | Marca interna. Inicializa en falso y se conserva en ambos modos |
+
+La forma antigua de cuatro campos se normaliza al leer y se materializa al guardar precios. La base inicial recibe 100. Para los demás se toma una etiqueta porcentual válida o `100 × multiplier ÷ base`, redondeado a 16 decimales. La precarga ×2.6, ×1.8 y ×1.75 inicializa 100/80/75. El modo actualizado cuantiza `base × percent ÷ 100` a cuatro decimales, medio hacia arriba. El cálculo monetario mantiene su redondeo final al centavo.
 
 ### 4.2 `material` — flores, insumos y adicionales
 
@@ -139,7 +154,7 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 | `lines` | Lista de líneas de cotización | Sí | No | Entre 1 y 60 líneas. Snapshot de precios (abajo) |
 | `useSeasonPrices` | Booleano | Sí | No | Usa el precio de temporada de los materiales que lo tienen |
 | `costCents` | Dinero | Sí | No | Suma de todas las líneas, redondeada al final |
-| `references` | Lista `[{factorId, label, multiplier, priceCents}]` | Sí | No | Precio de referencia por factor configurado |
+| `references` | Lista `[{factorId, label, multiplier, priceCents, pricingMode?}]` | Sí | No | ID, nombre, factor efectivo y precio por referencia. `pricingMode` admite `percentage` o `independent` solo en la primera referencia. Ausente en cotizaciones históricas significa factores propios |
 | `budgetCents` | Dinero | No | No | Presupuesto del cliente, en la entrada por presupuesto |
 | `finalPriceCents` | Dinero | No | No | Lo escribe la usuaria; obligatorio para enviar o aceptar |
 | `effectiveFactor` | Factor | No | No | Se calcula al fijar el precio final (abajo) |
@@ -162,6 +177,8 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 - **Ajuste especial:** `{type: "ajuste", label, amountCents, applyFactor}`. Un monto libre, por ejemplo mano de obra o un extra, con o sin factor (E-007, resolución de las preguntas sin MACA). Falso por omisión.
 
 **Precios de referencia.** Si `C_f` es el costo de las líneas con `applyFactor` y `C_p` el de las demás, cada referencia es `C_f × multiplicador + C_p`, redondeada al centavo.
+
+Las referencias nuevas guardan el modo vigente. El borrador compara el modo y los factores efectivos, y actualiza mediante «Usar los precios de hoy». El precio final manual y su motivo se conservan. La sugerencia automática sigue el nuevo completo. Al enviar se congela toda la lista con su modo.
 
 **Factor efectivo** = `(precio final − C_p) ÷ C_f`, calculado con `C_f` y `C_p` sin redondear, guardado con 4 decimales y mostrado con 2 (al medio hacia arriba).
 - Si `C_f` es 0 (por ejemplo, una venta de solo un regalo de otra marca), el factor queda vacío y no se muestra.
@@ -289,11 +306,14 @@ El modelo conserva las reglas de D-035 (clases de sincronización, idempotencia,
 | Teléfono | Últimos 10 dígitos | E.164 completo |
 | Fusión de clientes | Solo con el mismo teléfono; la ficha absorbida queda vacía | También manual; la absorbida conserva `mergedInto` |
 | `setting` | — | Lo siembra una migración del servidor (`0003`) |
+| Precios y versión | Sobre v1 | #121 lleva push y pull a v3 en las mismas rutas `/api/v1/`. El par `factors` y `pricingMode` tiene revisión protegida. Con v1/v2 el Worker responde 426 antes de aplicar o devolver registros. Las operaciones heredadas reconocidas por `opId` se confirman. Una escritura antigua de precios aún pendiente queda como propuesta para revisión |
 | Imágenes | — | Subida al Worker, llave del servidor y URL firmadas |
 | Página de pull | Hasta 500 registros | Hasta 500 registros y 256 KB en bytes UTF-8, lo que se alcance primero; los campos viajan como el texto guardado, sin volver a interpretarlos, y una prueba con registros grandes comprueba que cada página queda bajo 256 KB y que llegan todos; el tiempo de CPU se mide en el entorno de prueba desplegado, porque Miniflare no lo mide |
 | Vínculo | Devuelve dispositivo, credencial y código | Devuelve también el `uid` de la usuaria, que el dispositivo usa en `createdBy` |
 
 **Orden de despliegue.** Como el servidor rechaza los campos que no conoce, un campo nuevo se despliega primero en el Worker y después en la app (build o EAS Update).
+
+El corte de v3 y la recuperación local de una escritura interrumpida quedan en [E-020](evidence/E-020-prices-and-discounts.md#corte-y-recuperación-en-qa).
 
 ## 9. Lo que este modelo no incluye
 

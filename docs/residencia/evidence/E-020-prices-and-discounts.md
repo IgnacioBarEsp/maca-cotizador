@@ -44,3 +44,48 @@ La ventana aprobada en [f5e2a62](https://github.com/IgnacioBarEsp/maca-cotizador
 - PASS · 3.2. La hoja admite alta, edición, quitar una referencia secundaria y reasignar el precio completo. El contrato visual se ejecutó con una mutación que introduce un chip. Se probaron los cinco cruces hápticos con vibración y con la preferencia desactivada, sin redondear el porcentaje de partida.
 - PASS · 3.3. App prueba la procedencia de modo guardada en la primera referencia y el aviso con factores iguales. Recalcular respeta los materiales de temporada, mantiene importe y motivo manuales y actualiza la sugerencia automática. «Hacer otra versión» captura el modo vigente. El Worker local rechaza reescribir las referencias de una enviada.
 - PASS · App: 363 pruebas de Vitest y 9 de Node más typecheck. Server: 18 pruebas dirigidas de precios y cotizaciones más typecheck.
+
+## Comparación con Excel
+
+- PASS · 4.1. En la pestaña principal de una copia temporal de `COTIZADOR.xlsx` (SHA-256 de ingreso `0868CE560C57…`), se sustituyeron las entradas por el ramo de dos tallos del fixture y se dejaron en cero las demás cantidades y adicionales. Se recalcularon nueve archivos con LibreOffice 26.8.2.2 en modo headless. El libro fuente conservó su hash. La app se verificó mediante `openBouquetQuote` en la versión 0.4.0 de la rama, código de `3a6139d`.
+- Método · Se leyó el costo de la celda N8 y cada referencia de N4, con su propio factor en Q28 y un recálculo por referencia. N4 conserva la operación original. Para la base del caso 3 se agregó a la copia una celda de prueba con `N8 + N8 × (Q28 − 1)`. Los resultados se compararon al centavo y se verificaron en `pricingPreview.test.ts`.
+
+| Caso | Factores | Costo hoja / app | Referencias hoja | Referencias app | Diferencia por costo y referencia |
+|---|---|---|---|---|---|
+| 1. Factores de partida | 2.6 / 1.8 / 1.75 | $200.00 / $200.00 | $520.00 / $360.00 / $350.00 | $520.00 / $360.00 / $350.00 | $0.00 / $0.00 / $0.00 / $0.00 |
+| 2. Niveles 100/90/60 | 2.6 / 2.34 / 1.56 | $200.00 / $200.00 | $520.00 / $468.00 / $312.00 | $520.00 / $468.00 / $312.00 | $0.00 / $0.00 / $0.00 / $0.00 |
+| 3. Completo con costo más margen | 2.5 / 2.34 / 1.56 | $200.00 / $200.00 | $500.00 / $468.00 / $312.00 | $500.00 / $468.00 / $312.00 | $0.00 / $0.00 / $0.00 / $0.00 |
+
+- WARN · La pestaña principal conserva una relación entre sus tres columnas originales: la base suma las otras dos. Por eso tres factores independientes no se pueden ajustar a la vez en esas columnas. En un diagnóstico adicional con el mismo ramo ficticio, se fijaron la base en ×2.6 y una referencia en ×1.8. La columna acoplada dio $160.00 frente a $350.00 con el factor independiente ×1.75. La comparación por referencia usa la fórmula original con el factor equivalente, y el diagnóstico conserva la diferencia sin modificar el libro fuente.
+- WARN · El runtime de hojas avisó que cargó WebAssembly por ArrayBuffer tras detectar un tipo de contenido distinto de `application/wasm`. Los valores de la tabla se leyeron después del recálculo en LibreOffice.
+- La tabla y la interpretación quedaron en el [capítulo VI de la tesis](../tesis/capitulo-6-resultados.md#comparación-del-cálculo-con-la-hoja-del-taller).
+
+## Documentación de producto
+
+- PASS · 4.2. Los campos, tipos, obligación, datos personales y validaciones del par de precios y de las referencias están en el [diccionario](../10-data-model.md). D-012 y D-035 recogen los modos y el cambio de protocolo en las [decisiones del producto](../03-decisions.md). Los [criterios de aceptación](../11-acceptance-criteria.md), el [contrato visual](../ux/07-contrato-visual.md) y la [nota de versión](../nota-version-121.md) describen lo que se ve y cómo volver al cálculo de antes. Se verificaron enlaces nuevos y la ruta en dos saltos desde el [README raíz](../../../README.md) por el [índice de residencia](../README.md).
+
+## Edge a 360 px
+
+- PASS · Parte web de 4.3. Se exportó la app web local y se ejecutaron sus componentes en Edge 158.0.4370.45, con viewport 360 × 800, un catálogo ficticio y un almacén local sin llamadas a QA. Se verificaron el nombre y el efecto de las opciones, el cambio por teclado, descartar, agregar y marcar una promoción, elegir el precio completo, guardar como pendiente, lectura sin cuenta y recuperación tras un error simulado. La inspección frente a las pantallas 2 y 3 del prototipo v4 comprobó orden, jerarquía y ausencia de texto recortado al ancho probado.
+- Revisión de controles · La inspección de las capturas permitió identificar el efecto de editar el número subrayado, comparar los modos, agregar un precio, usar un nombre sugerido, sumar o restar cinco puntos y marcar una promoción. La prueba del recién llegado independiente y la evidencia en S21 quedan abiertas en 4.3.
+- WARN · Metro informó que `FORCE_COLOR` prevalecía sobre `NO_COLOR`. El bundle se generó y el recorrido de Edge terminó sin excepciones de página.
+
+| Vista | Captura |
+|---|---|
+| Ajustes y modo activo | [Edge · portada](E-020/edge-01-ajustes.png) |
+| Precios y descuentos con los dos resultados | [Edge · pantalla 2](E-020/edge-02-forma-de-calcular.png) |
+| Hoja de alta y pérdida visible | [Edge · pantalla 3](E-020/edge-03-agregar-precio.png) |
+
+## Validación automática
+
+Se ejecutaron `npm test` y `npm run typecheck` en cada paquete de producto. El Worker se probó en Miniflare.
+
+| Paquete | Archivos Vitest | Pruebas Vitest | Pruebas Node | Typecheck |
+|---|---:|---:|---:|---|
+| Shared | 10 | 97 | — | PASS |
+| Server | 14 | 119 | — | PASS |
+| App | 41 | 366 | 9 | PASS |
+
+- PASS · `npm run openspec:validate`, 18 válidos y 0 fallidos.
+- Pendiente · La parte automática de 4.4 pasó. La revisión adversarial independiente y su cierre mantienen abierta la casilla.
+- Pendiente · Capturas y revisión física en Galaxy S21, despliegue de QA del Worker y archivo (4.5).

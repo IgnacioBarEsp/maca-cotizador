@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { factorFromPercent, percentOfFactor, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import { parseMultiplier } from '../catalog/format';
@@ -90,8 +90,12 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
               <Button compact variant="secondary" label="− 5" accessibilityLabel="Restar 5 puntos al porcentaje"
                 disabled={!step(-5)} onPress={() => applyStep(-5)} />
               <View style={styles.input}>
-                <Field plain label="Porcentaje del completo" value={stepValue}
-                  prefix="%" keyboardType="decimal-pad" onChangeText={changePercent} />
+                <Text style={type.strong}>Porcentaje del completo</Text>
+                <View style={styles.percentField}>
+                  <TextInput accessibilityLabel="Porcentaje del completo" value={stepValue}
+                    inputMode="decimal" keyboardType="decimal-pad" onChangeText={changePercent} style={styles.percentValue} />
+                  <Text style={type.title}>%</Text>
+                </View>
               </View>
               <Button compact variant="secondary" label="+ 5" accessibilityLabel="Sumar 5 puntos al porcentaje"
                 disabled={!step(5)} onPress={() => applyStep(5)} />
@@ -128,6 +132,9 @@ const styles = StyleSheet.create({
   suggestionText: { ...type.small, color: color.ink, textDecorationLine: 'underline' },
   stepper: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   input: { flex: 1, minWidth: 0 },
+  percentField: { minHeight: TARGET, marginTop: space.xs, paddingHorizontal: space.sm, gap: space.xs, borderWidth: 1,
+    borderColor: color.lineStrong, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center' },
+  percentValue: { ...type.title, minWidth: 0, flex: 1, minHeight: TARGET, padding: 0 },
   preview: { alignItems: 'center', gap: space.xs },
   amount: { ...type.display, color: color.goldText },
   loss: { ...type.small, color: color.danger },
