@@ -149,7 +149,7 @@ Payments SHALL be append-only records (`amountCents`, `method`, `effectiveDate`,
 
 ### Requirement: Safe shareable order receipt
 
-The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL show brand, folio, state, bouquet title, delivery date/shift/modality and payment summary; it SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. A reference image SHALL be off by default and eligible only when sharing consent exists; the preview SHALL show exactly which photo and fields will leave the device, identically across text/card/PNG. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. Full local-notification payloads SHALL contain counts/shifts only, never personal data, and SHALL be removed on sign-out or permission revocation.
+The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL show brand, folio, state, bouquet title, delivery date/shift/modality and payment summary. It SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. A reference image SHALL be off by default and eligible only when sharing consent exists. The preview SHALL show exactly which photo and fields will leave the device, identically across text/card/PNG. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. Local notifications SHALL show only generic counts and shifts. Their hidden local data SHALL contain only counts, shifts and opaque order IDs, and SHALL be removed on sign-out or permission revocation.
 
 #### Scenario: Re-sharing after a state change without leaking internal fields
 - **WHEN** an order with internal recipe lines, costs and rule override reasons transitions from `confirmado` to `listo` and the florist opens «Comprobante del pedido»
@@ -169,7 +169,7 @@ The product SHALL provide «Comprobante del pedido» with an allowlisted public 
 
 #### Scenario: Generic reminders after sign-out
 - **WHEN** a device schedules reminders and then signs out or revokes notification permission
-- **THEN** scheduled/profile alerts are removed, and any payload before removal contains only counts and shifts.
+- **THEN** scheduled and presented reminders are removed.
 
 ### Requirement: Agenda and confirmed supplies summary
 
@@ -214,12 +214,20 @@ The post-pilot configurable-rules feature SHALL require explicit scope approval.
 
 ### Requirement: Local reminders, daily summary and web alerts
 
-Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits; every payload, including hidden fields, SHALL contain counts/shifts only. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled/profile alerts.
+Pilot mobile local reminders SHALL be generic and scheduled after successful sync and foreground resume, capped below OS limits. Visible text SHALL use generic counts and shifts. Hidden local data SHALL contain only counts, shifts and opaque order IDs. Reprogramming SHALL dismiss obsolete presented reminders. The expanded daily summary and equivalent web alerts are post-pilot and require approved scope. If permission is denied, the app SHALL explain calmly and keep the agenda usable. Sign-out or permission revocation SHALL clear scheduled and presented reminders.
 
 #### Scenario: Recalculating generic reminders after sync
 - **WHEN** a mobile device finishes syncing new confirmed orders for today and tomorrow
-- **THEN** pilot local reminders are rescheduled using counts and shifts only
+- **THEN** it reconciles scheduled and presented reminders with the current order IDs.
 - **AND** no client name, address or phone appears in any notification payload.
+
+#### Scenario: Opening the order named in a reminder
+- **WHEN** the florist opens a reminder with exactly one order ID that still belongs to an active order
+- **THEN** it opens that order in «Pedidos» regardless of how the shifts are ordered.
+
+#### Scenario: Opening a reminder without a single active order
+- **WHEN** the florist opens an old, grouped or obsolete reminder without exactly one still-active order ID
+- **THEN** it opens the agenda without selecting a different order by date, shift or ordinal.
 
 #### Scenario: Permission denied
 - **WHEN** the operating system denies local-notification permission
@@ -227,7 +235,7 @@ Pilot mobile local reminders SHALL be generic and scheduled after successful syn
 
 #### Scenario: Cross-device duplicate notification preference
 - **WHEN** the same user has notifications enabled on two phones
-- **THEN** each device applies its own preference and permissions; the pilot does not promise cross-device deduplication.
+- **THEN** each device applies its own preference and permissions. The pilot does not promise cross-device deduplication.
 
 ### Requirement: Server and shared dictionary validation of orders and payments
 
