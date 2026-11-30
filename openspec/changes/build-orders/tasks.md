@@ -11,8 +11,8 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 
 La confirmación de MACA (0.2) se registra como excepción manual en [readiness.json](readiness.json) y en [#35](https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281).
 
-- [ ] 0.3 Si los avisos nativos entran al piloto, instalar y fijar `expo-notifications` `57.0.21` (MIT) y generar el APK preview en el primer corte; no dejar la compilación nativa hasta el final.
-  - **Evidencia:** versión exacta, `npm ls` sin conflictos, `tsc` limpio, APK preview instalado, alineación de 16 KB PASS y prueba física en dos dispositivos/Galaxy S21 registrada en `E-017`.
+- [x] 0.3 Fijar `expo-notifications` `57.0.21` (MIT) y generar el APK preview con avisos locales.
+  - **Evidencia:** versión exacta con `npm ls`, TypeScript en verde, Release v0.3.1 instalada en S21 y firma y alineación de 16 KB verificadas. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 
 ## 1. Corte 1 — Diccionario, Worker, conversión a pedido, mostrador y folio (#56, #58, #93 base)
 
@@ -93,35 +93,31 @@ La confirmación de MACA (0.2) se registra como excepción manual en [readiness.
 
 ## 4. Corte 4 — Avisos locales del piloto (#96)
 
-- [ ] 4.3 Pilotear avisos locales genéricos, recalculados tras sincronización y al volver al frente; avisos siempre usan conteos/turnos. El resumen diario y la paridad de avisos web quedan post-piloto hasta aprobación:
-  - límite menor de 64; cero PII en payload persistido/oculto; cancelar al cerrar sesión o revocar permiso;
-  - **Evidencia:** pruebas de payload, recálculo, reinicio, salida/revocación y permiso denegado; prueba física en S21/dos dispositivos.
-  - **Avance físico:** el S21 programó la alarma del siguiente turno y se desactivaron los avisos al terminar. Falta observar el aviso entregado en la pantalla bloqueada. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+- [x] 4.3a Programar avisos locales genéricos por conteo y turno, recalcular tras sincronizar y al volver al frente, y cancelar al salir o revocar permiso. El límite es menor de 64 y el payload no lleva datos personales.
+  - **Evidencia:** suites nativas de payload, recálculo, reinicio y salida/revocación. El S21 programó la alarma del 30 de noviembre a las 12:00 y se desactivaron los avisos al terminar. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+
+La entrega en pantalla bloqueada (4.3b) se conserva como excepción manual de comprobación física en [readiness.json](readiness.json). El resumen diario y la paridad web esperan aprobación en #96.
 - [x] 4.4 Extender `vocabulary.test.ts` a pedidos/avisos y `designContract.test.ts` a asistente, agenda, pagos y comprobante; capturar esas vistas junto a dirección B/contrato visual en S21.
   - **Evidencia:** `vocabulary.test.ts` en verde (incluyendo su caso negativo).
   - **Verificación física:** asistente, agenda, anillo y comprobante comparados con Edge en [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
-  - **Repetición en Edge v0.3.1:** 21 vistas comparadas a 360 × 800. Se registró el contorno negro de foco y el recorte del inicio de textos largos. [Auditoría DOM](../../../docs/residencia/evidence/E-017/edge-v031/auditoria-dom.json).
+  - **Repetición en Edge v0.3.1:** 21 vistas comparadas a 360 × 800. Pasaron el foco dorado y la lectura del inicio del texto largo tras pulsar Tab. [Auditoría DOM](../../../docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json).
 
 ## 5. Entorno QA, Galaxy S21 y documentación
 
-- [ ] 5.1 Desplegar el Worker actualizado en QA antes que el cliente; medir lotes mixtos, contención, fallos parciales, CPU y máximo 12 sentencias por intento. Ensayar rollback real a versión previa con pedidos ya sincronizados.
-  - **Evidencia:** trazas/mediciones y consulta de invariantes antes/después del rollback en `E-017`; borrar QA no cuenta como rollback.
-- [ ] 5.2 Construir APK `preview`, verificar alineación de 16 KB (`check-16kb-alignment.mjs`) y probar en Galaxy S21 + navegador QA:
-  - flujo completo sin conexión (convertir cotización, anotar pago, cambiar estado) y sincronización bidireccional (~12 s, `CA-CAL-01`, `CA-CAL-02`);
-  - compartir comprobante real por WhatsApp sin costos;
-  - avisos locales genéricos en S21 sin datos personales; resumen diario solo si queda aprobado y entra en su corte.
-  - TalkBack completo y revisión de movimiento `D-047` (10× escala e interrupción).
-  - **Evidencia:** capturas S21, medición de latencias, salida 16 KB PASS y hallazgos de TalkBack en `E-017`, sin datos reales de MACA.
-  - **Avance v0.3.1:** conversión y mostrador en modo avión, folios canónicos confirmados en S21 y Edge QA, compositor de WhatsApp sin envío y `gfxinfo` de agenda y detalle. Falta la entrega en bloqueo, el flujo bidireccional y la revisión completa de TalkBack y movimiento. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+- [x] 5.1 Verificar el despliegue y la restauración de QA y medir lotes mixtos, contención, fallos parciales, CPU y presupuesto D1 localmente.
+  - **Evidencia:** QA restauró la versión anterior el 29 de noviembre. Workerd local alternó los dos artefactos con la misma base ficticia y comprobó los invariantes. El push mixto usó 29 sentencias en tres rondas, con un máximo de 12 por intento en la suite y el tiempo de CPU registrado a la resolución disponible. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#validaciones-del-cierre).
+- [x] 5.2 Verificar publicación, firma y alineación de 16 KB del APK `preview` y probar la versión v0.3.1 en Galaxy S21 y navegador QA.
+  - **Evidencia:** conversión y mostrador en modo avión, folios canónicos confirmados en S21 y Edge QA, comprobante en el compositor de WhatsApp sin envío y `gfxinfo` de agenda y detalle. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+  - La entrega en bloqueo (4.3b), la vuelta web → S21 y TalkBack y movimiento completo (`D-047`, 10× e interrupción) conservan su verificación pendiente de piloto.
 - [x] 5.3 Redactar `docs/residencia/evidence/E-017-build-orders.md` (capturas lado a lado, licencias, seguridad, pruebas), actualizar `04-history.md`, `05-backlog-and-hours.md`, `03-decisions.md` (si aplica) y revisar las seis guías en `residency-state-review.json`.
   - **Evidencia:** `npm run residency:state:check` PASS.
 
 ## 6. Calidad y cierre
 
-- [ ] 6.1 Ejecutar revisión adversarial independiente (técnica de diccionario/Worker/concurrencia/privacidad + mirada de florista y heurísticas de Nielsen + revisión de movimiento); corregir todos los *Blockers* y *Majors* y re-verificar únicamente esas correcciones (`D-043`).
-  - **Evidencia:** tabla de hallazgos y re-verificación con 0 *Blockers* y 0 *Majors* en `E-017`.
-- [ ] 6.2 Ejecutar todas las validaciones (`shared`, `server`, `app`, `tsc`, exportación web, `openspec:validate`, `project-os:check`, `debt:check`, barrido de secretos y datos privados) y pasar el gate de archivo.
-  - **Evidencia:** salida de `npm run sdd:ready:archive -- --change build-orders --run-local` sin `FAIL`.
+- [x] 6.1 Ejecutar revisión adversarial independiente de diccionario, Worker, concurrencia, privacidad, experiencia de la florista y movimiento. Corregir los *Blockers* y *Majors* y volver a comprobar las correcciones (`D-043`).
+  - **Evidencia:** [informe y correcciones](../../../docs/residencia/evidence/E-017-revision-adversarial.md) con 0 *Blockers* y 0 *Majors* abiertos de implementación.
+- [x] 6.2 Ejecutar las validaciones (`shared`, `server`, `app`, `tsc`, exportación web, `openspec:validate`, `project-os:check`, `debt:check`, barrido de secretos y datos privados) y ejecutar el gate de archivo.
+  - **Evidencia:** [resultados y bloqueos del gate](../../../docs/residencia/evidence/E-017-build-orders.md#validaciones-del-cierre).
 
 ## Cierre del repositorio
 

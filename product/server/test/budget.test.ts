@@ -114,4 +114,37 @@ describe('presupuesto de consultas de D1 por petición', () => {
       .first<{ n: number }>();
     expect(stored?.n).toBe(20);
   });
+
+  it('un lote mixto conserva la venta y el pago aunque rechace otra operación', async () => {
+    const a = await newClient();
+    const order = id('ord');
+    const counterId = id('quo');
+    const counter = quoteFields(a, 1000, { entry: 'mostrador', status: 'aceptada', acceptedAt: '2026-11-13T18:00:00Z' });
+    const quote = id('quo');
+    const payment = id('pay');
+    let statements = 0;
+    a.transport.observe = (path, response) => {
+      if (path === '/api/v1/push') statements = Number(response.headers.get('x-d1-statements'));
+    };
+    const ops = [
+      operation(a, 'quote', quote, 'create', quoteFields(a), { baseRevision: 0, prevOpId: null }),
+      operation(a, 'order', order, 'create', orderFields(a, counterId, counter, { folio: a.link.deviceCode + '-0001', state: 'confirmado' }), {
+        counterQuote: { fields: counter, baseRevision: 0 },
+        initialPayment: { id: id('pay'), fields: paymentFields(a, order, 250) },
+      }),
+      operation(a, 'material', id('mat'), 'create', materialFields({ notes: 'x'.repeat(501) })),
+      operation(a, 'payment', payment, 'append', paymentFields(a, order, 125)),
+    ];
+    const result = await a.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: a.link.epoch, ops });
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      results: [{ status: 'applied' }, { status: 'applied' }, { status: 'invalid' }, { status: 'applied' }],
+    });
+    expect(statements).toBeGreaterThan(0);
+    expect(statements).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+    const paid = await env.DB.prepare(
+      "SELECT SUM(json_extract(fields, '$.amountCents')) AS cents FROM records WHERE entity = 'payment' AND json_extract(fields, '$.orderId') = ?",
+    ).bind(order).first<{ cents: number }>();
+    expect(paid?.cents).toBe(375);
+  });
 });

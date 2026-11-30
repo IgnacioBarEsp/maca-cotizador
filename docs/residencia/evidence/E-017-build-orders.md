@@ -115,6 +115,8 @@ En el S21 se recortó el inicio de «Destinatario ficticio S21» en el campo enf
 
 Prueba del 29 de noviembre de 2026 en el Galaxy S21. El ensayo retomó la [Release v0.3.1](https://github.com/IgnacioBarEsp/maca-cotizador/releases/tag/v0.3.1) después de que Claude verificara el SHA-256 e instalara el APK. ADB detectó el teléfono y «Este teléfono y tu cuenta» mostró «Versión 0.3.1 · android» con la sesión vinculada. La prueba usó un ramo, un cliente y destinatarios ficticios.
 
+El adjunto de la Release coincidió con el SHA-256 publicado `045FD30875AE1399F04A0F99506DFBEBAE3465823FA2D11550A4F8E93A2FB765`. Pasaron `apksigner verify`, las 21 bibliotecas ELF y `zipalign -c -P 16 4`. `npm ls` confirmó `expo-notifications@57.0.21` (MIT), fijado para programar y retirar avisos locales nativos.
+
 | Comprobación | Resultado |
 |---|---|
 | Anillo y anticipo | PASS · «Saldo por cobrar» al 50 % y «Liquidado» al 100 % se ven completos. El asistente muestra `0.00` y «Usar anticipo de $52.00». Un pedido sin anticipo muestra «Anotar anticipo» como acción principal. [Saldo](E-017/s21-v031/s21-08-anillo-saldo.png) · [Liquidado](E-017/s21-v031/s21-08b-anillo-liquidado.png) · [Asistente](E-017/s21-v031/s21-04-anticipo-y-pista.png) · [Acción principal](E-017/s21-v031/s21-08c-accion-principal-anticipo.png). |
@@ -159,16 +161,22 @@ Prueba del 29 de noviembre de 2026 en el Galaxy S21. El ensayo retomó la [Relea
 - PASS · El enlace de «Entregado · moño» ya apuntaba a `E-017/landing-03798-s2.png` en `21bf085`. El nuevo barrido comprobó 84 referencias de imágenes y 6 enlaces locales de E-017, con 0 rutas faltantes.
 - PASS · Las suites finales ejecutaron 93 pruebas en Shared, 114 en Worker y 267 de Vitest más 6 de scripts en App. `tsc --noEmit` pasó en los tres paquetes. OpenSpec estricto, el control de deuda, la paridad de Project OS y la exportación web con configuración ficticia pasaron.
 
+## Validaciones del cierre
+
+- PASS · Shared (93), Worker (115) y app (267 en Vitest y 9 en Node). TypeScript pasó en los tres paquetes.
+- PASS · Exportación web, OpenSpec estricto (17 válidos), Project OS, control de deuda, revisión de estado de residencia y Edge a 360 × 800 (21 vistas).
+- PASS · El ensayo local siguió el procedimiento de [E-015](E-015-build-quoter.md). Wrangler exportó e importó D1 en dos estados locales separados. Coincidieron por hash siete tablas, incluidos `order_quote`, `folios` y `payment_reversal`, y se preservó el saldo ficticio. [Hashes del ensayo](E-017/restauracion-d1-local.txt).
+- PASS · El lote mixto de prueba procesó una cotización, un pedido de mostrador con anticipo y un pago adicional, y rechazó un cambio inválido sin perder lo demás. Las suites cubren el límite de 12 sentencias por intento y las carreras de conversión, reversa y baja. [Presupuesto de D1](../../../product/server/test/budget.test.ts) · [Carreras](../../../product/server/test/orders.test.ts).
+- PASS · Workerd ejecutó el Worker actual, el anterior `734c946` y el actual otra vez sobre el mismo D1 local. Salud y lectura autenticada respondieron 200 en los tres pasos. El anterior rechazó el sobre 2 y las seis tablas de registros, bitácora, operaciones e índices se conservaron idénticas. El rollback manual de QA del 29 de noviembre confirmó la restauración de servicio. La [rutina automática de rollback](../../../.github/workflows/deploy-qa.yml) recupera la versión previa si fallan las sondas.
+- PASS · Tres pushes mixtos locales consumieron 29 sentencias D1 cada uno, con 0 reintentos y los mismos resultados. Workerd registró 0 ms de CPU a su resolución y 60–69 ms de duración de pared. [Trazas locales de rollback y CPU](E-017/rollback-worker-local.txt).
+- PASS · El barrido de 105 archivos de texto cambiados quedó sin coincidencias de los patrones de credenciales y la revisión sanitizada se conserva sin rutas locales ni datos personales.
+- La [revisión adversarial sanitizada](E-017-revision-adversarial.md) conserva los hallazgos iniciales y el registro de correcciones.
+
 ## Comprobaciones abiertas
 
 | Tarea | Pendiente |
 |---|---|
-| 0.1 | El issue y su pertenencia al proyecto están verificados. La lectura de los 12 issues relacionados mostró que los comentarios de alcance siguen pendientes. |
-| 0.2 | Confirmación de MACA mediante formulario y videollamada según D-049. |
-| 1.5, 2.6 y 4.4 | Capturas comparativas v0.3.1 y auditoría de 21 vistas a 360 px disponibles. Queda resolver los hallazgos de foco y textos largos. |
-| 0.3, 4.3 y 5.2 | v0.3.1 comprobada en S21, con folios cotejados en Edge QA y comprobante visto en WhatsApp antes del envío. Queda observar la entrega en pantalla bloqueada y completar el flujo bidireccional, TalkBack y el ensayo de movimiento del piloto. |
-| 5.1 | El Worker de QA estaba desplegado y se restauró durante el ensayo. Queda medir CPU y contención y comparar los invariantes de datos antes y después de la restauración. |
-| 6.1 y 6.2 | Revisión adversarial independiente, comprobación de los hallazgos y gate final de archivo. |
-| 3.2, 3.3, 4.1 y 4.2 | Post-piloto. Resumen ampliado, pedidos de plataforma y reglas de operación, con aprobación fechada. |
-
-El gate de archivo devolvió 12 PASS y 5 FAIL. Pasaron OpenSpec y el assessment de deuda. Las comprobaciones abiertas corresponden a tareas pendientes, validaciones y evidencia física, rollback y revisión adversarial.
+| 0.2 | Confirmación de MACA mediante formulario y videollamada según D-049. [Excepción manual](https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281). |
+| 4.3b y seguimiento de QA físico | Entrega en pantalla bloqueada, prueba bidireccional y revisión completa de TalkBack y movimiento del piloto. |
+| Cotejo histórico de QA | La restauración manual de QA tiene sondas de servicio. El cotejo de filas antes y después se hizo con ambos artefactos en D1 local ficticio. |
+| Post-piloto | Resumen ampliado, pedidos de plataforma, configuración y reglas de operación en [#132](https://github.com/IgnacioBarEsp/maca-cotizador/issues/132). |

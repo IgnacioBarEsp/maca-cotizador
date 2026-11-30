@@ -1,0 +1,8 @@
+meta: 2 filas, sha256=b50014dedd0f7283e7866de5904cfd3fc4d3e33d08a1160b8c79c544892ee0ee
+records: 5 filas, sha256=b6e97911f0bbfeb17fee2d2ee0a7f19ba3885203abee0cb6c38fcc8d3d3d70c6
+change_log: 5 filas, sha256=e2f90e3633a02b975cebb91137e6bd92a8660a0294ff847f3292bcc341c71363
+applied_ops: 4 filas, sha256=47d5d317c1e8159ecde13162736055501ac86c87f60061cbe6c81c0e07cf3019
+order_quote: 1 filas, sha256=c88aedef764513262bc00d56459a26655e0ed682f919d4d974306a88887be632
+folios: 1 filas, sha256=fdff92239a981293035aeb623815e93ba2aaddd3c6569ce8bf3e17dc28e8a8e8
+payment_reversal: 1 filas, sha256=6077f2a7c23472a1a921bc47d90a16bf287333ab60f0eb04a3b4291d5ede62b2
+PASS: saldo ficticio 10000 centavos e integrity_check=ok.

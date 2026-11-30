@@ -377,6 +377,14 @@
       "approvedBy": "Ignacio",
       "expiresOn": "2026-12-05",
       "recovery": "Registrar la decisión y el responsable en #35 o #37, corregir los configurables y volver a ensayar. Ante riesgo de privacidad o integridad, pausar escrituras de Pedidos, restaurar el Worker anterior y comprobar que los pedidos sincronizados siguen íntegros."
+    },
+    {
+      "field": "manual-evidence",
+      "reason": "4.3b · Entrega nativa en pantalla bloqueada. En el S21 quedó programada una alarma para el 30 de noviembre de 2026 a las 12:00, hora del centro de México. El ensayo concluyó antes y dejó apagada la preferencia. Evidencia: docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031.",
+      "owner": "Ignacio",
+      "approvedBy": "Ignacio",
+      "expiresOn": "2026-12-01",
+      "recovery": "El 30 de noviembre, activar avisos antes de las 12:00 y bloquear el S21 con un pedido ficticio del turno. Capturar solo el título y el conteo/turno del aviso de Pedidos. Desactivar avisos después. Si el contenido contiene datos personales, retirar avisos del piloto hasta verificar la corrección."
     }
   ]
 }
