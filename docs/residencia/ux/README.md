@@ -15,6 +15,7 @@ Actualizado: **27 de noviembre de 2026**. El plan de experiencia de #110 incorpo
 | [05 Plan de experiencia](05-plan-de-experiencia-maca.md) | Dirección B, glosario, flujos, definición de terminado y guion de la prueba con MACA | D-045 a D-047 |
 | [06 Evaluación de herramientas de diseño](06-evaluacion-herramientas-diseno.md) | Decisiones de movimiento, hápticos y web móvil aplicadas al cotizador | D-047 |
 | [07 Contrato visual](07-contrato-visual.md) | La tarjeta del cliente como norma, las piezas compartidas y la prueba que impide volver a un diseño genérico | D-046 |
+| [08 Protocolo de diseño](08-protocolo-de-diseno.md) | Cómo se diseña toda pantalla: modelo mental primero, una tarea por pantalla, presupuesto de elementos, «se entiende al verlo», prototipo con elección de Ignacio, autoauditoría y la mitad de diseño de la revisión adversarial |
 
 El [guion de cinco encargos desde un ramo](05-plan-de-experiencia-maca.md#plan-10--validación-con-maca) compara la hoja y la app. [E-015](../evidence/E-015-build-quoter.md) registra las pruebas locales, la API de QA con dos cuentas y la CPU del Worker.
 

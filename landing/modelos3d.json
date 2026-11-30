@@ -1,0 +1,178 @@
+{
+ "lyla": {
+  "glb": "assets/3d-web-v2/lyla.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.034m",
+   "target": "0.002m 0.528m 0m",
+   "fov": "8deg"
+  }
+ },
+ "alexia": {
+  "glb": "assets/3d-web-v2/alexia.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.254m",
+   "target": "0.001m 0.531m 0m",
+   "fov": "8deg"
+  }
+ },
+ "yudith": {
+  "glb": "assets/3d-web-v2/yudith.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.156m",
+   "target": "-0.001m 0.528m 0m",
+   "fov": "8deg"
+  }
+ },
+ "favorito": {
+  "glb": "assets/3d-web-v2/favorito.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.355m",
+   "target": "0.000m 0.525m 0m",
+   "fov": "8deg"
+  }
+ },
+ "dany": {
+  "glb": "assets/3d-web-v2/dany.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.182m",
+   "target": "-0.003m 0.523m 0m",
+   "fov": "8deg"
+  }
+ },
+ "joyce": {
+  "glb": "assets/3d-web-v2/joyce.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.230m",
+   "target": "-0.004m 0.532m 0m",
+   "fov": "8deg"
+  }
+ },
+ "carla": {
+  "glb": "assets/3d-web-v2/carla.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.181m",
+   "target": "0.000m 0.526m 0m",
+   "fov": "8deg"
+  }
+ },
+ "roses-y-lilys": {
+  "glb": "assets/3d-web-v2/roses-y-lilys.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.205m",
+   "target": "-0.001m 0.528m 0m",
+   "fov": "8deg"
+  }
+ },
+ "docena-de-rosas": {
+  "glb": "assets/3d-web-v2/docena-de-rosas.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.188m",
+   "target": "0.000m 0.529m 0m",
+   "fov": "8deg"
+  }
+ },
+ "scarlett": {
+  "glb": "assets/3d-web-v2/scarlett.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.279m",
+   "target": "0.000m 0.526m 0m",
+   "fov": "8deg"
+  }
+ },
+ "zugey": {
+  "glb": "assets/3d-web-v2/zugey.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.205m",
+   "target": "-0.001m 0.528m 0m",
+   "fov": "8deg"
+  }
+ },
+ "alessandro": {
+  "glb": "assets/3d-web-v2/alessandro.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.131m",
+   "target": "0.000m 0.529m 0m",
+   "fov": "8deg"
+  }
+ },
+ "evy": {
+  "glb": "assets/3d-web-v2/evy.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.230m",
+   "target": "-0.004m 0.523m 0m",
+   "fov": "8deg"
+  }
+ },
+ "berenice": {
+  "glb": "assets/3d-web-v2/berenice.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.166m",
+   "target": "-0.001m 0.529m 0m",
+   "fov": "8deg"
+  }
+ },
+ "aurora": {
+  "glb": "assets/3d-web-v2/aurora.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.304m",
+   "target": "0.001m 0.525m 0m",
+   "fov": "8deg"
+  }
+ },
+ "maite": {
+  "glb": "assets/3d-web-v2/maite.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.206m",
+   "target": "0.000m 0.525m 0m",
+   "fov": "8deg"
+  }
+ },
+ "frida": {
+  "glb": "assets/3d-web-v2/frida.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.330m",
+   "target": "0.003m 0.526m 0m",
+   "fov": "8deg"
+  }
+ },
+ "gerberas-pastel": {
+  "glb": "assets/3d-web-v2/gerberas-pastel.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.279m",
+   "target": "-0.001m 0.526m 0m",
+   "fov": "8deg"
+  }
+ },
+ "gerberas-redondo": {
+  "glb": "assets/3d-web-v2/gerberas-redondo.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.328m",
+   "target": "0.005m 0.526m 0m",
+   "fov": "8deg"
+  }
+ },
+ "gerbera-corazn": {
+  "glb": "assets/3d-web-v2/gerbera-corazn.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.328m",
+   "target": "0.002m 0.526m 0m",
+   "fov": "8deg"
+  }
+ },
+ "noche-estrellada": {
+  "glb": "assets/3d-web-v2/noche-estrellada.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.181m",
+   "target": "0.000m 0.529m 0m",
+   "fov": "8deg"
+  }
+ },
+ "mary": {
+  "glb": "assets/3d-web-v2/mary.glb",
+  "encuadre": {
+   "orbit": "0deg 90deg 8.107m",
+   "target": "0.002m 0.534m 0m",
+   "fov": "8deg"
+  }
+ }
+}

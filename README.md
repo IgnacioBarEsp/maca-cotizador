@@ -11,8 +11,25 @@ Aplicación web y Android para mantener un catálogo floral, calcular precios y 
 | Experiencia de florista | Navegación, catálogo y ajustes de precio. [E-014](docs/residencia/evidence/E-014-maca-experience.md) |
 | Cotizador, clientes y sincronización | Flujo de borrador, envío y seguimiento. [E-015](docs/residencia/evidence/E-015-build-quoter.md) |
 | Carga del catálogo completo | Importación de insumos, ramos y fotos. [E-016](docs/residencia/evidence/E-016-load-real-catalog.md) |
+| Pedidos | Agenda, estados, entrega y recordatorios. [E-017](docs/residencia/evidence/E-017-build-orders.md) |
+| Nuevo orden de la app y Ajustes | Cinco pestañas y la importación de Excel en Catálogo. [E-019](docs/residencia/evidence/E-019-reorganize-app-settings.md) |
 
-Pedidos queda fuera de los módulos implementados en esta base. El [índice de residencia](docs/residencia/README.md) reúne el plan y la evidencia.
+El [índice de residencia](docs/residencia/README.md) reúne el plan y la evidencia. La visión y la hoja de ruta al 18 de diciembre están en el issue [#144](https://github.com/IgnacioBarEsp/maca-cotizador/issues/144).
+
+## Estructura de la carpeta MACA
+
+Todo el proyecto vive en una sola carpeta, `MACA`, y los agentes empiezan siempre ahí.
+
+| Carpeta | Qué contiene | ¿En Git? |
+| --- | --- | --- |
+| [product/](product) | La app cotizadora: `app` (Expo web y Android), `server` (Worker) y `shared` | Sí |
+| [landing/](landing) | La landing de MACA, un sitio estático que todavía no se publica (#142) | El código sí; el material de MACA no ([landing/README.md](landing/README.md)) |
+| [docs/](docs) | La residencia, la tesis, las decisiones, la evidencia y la ingeniería | Sí |
+| [openspec/](openspec) | Los changes SDD y las especificaciones vigentes | Sí |
+| `.worktrees/` | Los worktrees de los agentes, uno por rama (`MACA/.worktrees/<nombre>`) | No |
+| `docs/residencia/private/` | Lo privado: prototipos de diseño, revisiones, traspasos y fuentes de MACA | No |
+
+Fuera de la carpeta, por el límite de longitud de las rutas de Windows, quedan los checkouts cortos que compilan el APK (`C:\mqa-112`, `C:\mqa123r`, `C:\mg-112` y `AppData\Local\MacaAndroidQA`). Las pruebas de una rama en el teléfono usan un release de la CI, no un APK local.
 
 ## Desarrollo local
 

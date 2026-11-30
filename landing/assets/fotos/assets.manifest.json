@@ -1,0 +1,89 @@
+{
+  "base_prompt": "professional product photograph of a hand-tied florist bouquet wrapped in cream and kraft paper with a thin satin ribbon, the bouquet fills most of the frame, centered, seamless pale warm beige backdrop, soft diffused window light from the left, gentle soft shadow, 50mm lens, shallow depth of field, editorial flower shop catalog photo, unbranded, no text, no logos, no people, no hands",
+  "assets": [
+    {
+      "file": "demo-rosas-rojas.webp",
+      "workflow": "imagen-producto-flux (FLUX.1 dev FP8)",
+      "params": {
+        "prompt": "<BASE>, bouquet of two dozen deep red roses with eucalyptus leaves",
+        "width": 1024,
+        "height": 768,
+        "seed": 201,
+        "steps": 20,
+        "guidance": 3.5
+      },
+      "generated": "2026-11-27",
+      "notes": "Ramo ficticio generado con IA; no es un producto real de MACA."
+    },
+    {
+      "file": "demo-rosas-pastel.webp",
+      "workflow": "imagen-producto-flux (FLUX.1 dev FP8)",
+      "params": {
+        "prompt": "<BASE>, bouquet of pastel pink roses, white lisianthus and baby's breath",
+        "width": 1024,
+        "height": 768,
+        "seed": 202,
+        "steps": 20,
+        "guidance": 3.5
+      },
+      "generated": "2026-11-27",
+      "notes": "Ramo ficticio generado con IA; no es un producto real de MACA."
+    },
+    {
+      "file": "demo-girasoles.webp",
+      "workflow": "imagen-producto-flux (FLUX.1 dev FP8)",
+      "params": {
+        "prompt": "<BASE>, bouquet of bright sunflowers with white chamomile and dried wheat",
+        "width": 1024,
+        "height": 768,
+        "seed": 203,
+        "steps": 20,
+        "guidance": 3.5
+      },
+      "generated": "2026-11-27",
+      "notes": "Ramo ficticio generado con IA; no es un producto real de MACA."
+    },
+    {
+      "file": "demo-blanco-hortensia.webp",
+      "workflow": "imagen-producto-flux (FLUX.1 dev FP8)",
+      "params": {
+        "prompt": "<BASE>, bouquet of white roses and soft blue hydrangea with eucalyptus",
+        "width": 1024,
+        "height": 768,
+        "seed": 204,
+        "steps": 20,
+        "guidance": 3.5
+      },
+      "generated": "2026-11-27",
+      "notes": "Ramo ficticio generado con IA; no es un producto real de MACA."
+    },
+    {
+      "file": "demo-tulipanes.webp",
+      "workflow": "imagen-producto-flux (FLUX.1 dev FP8)",
+      "params": {
+        "prompt": "<BASE>, bouquet of yellow tulips with green ruscus leaves",
+        "width": 1024,
+        "height": 768,
+        "seed": 205,
+        "steps": 20,
+        "guidance": 3.5
+      },
+      "generated": "2026-11-27",
+      "notes": "Ramo ficticio generado con IA; no es un producto real de MACA."
+    },
+    {
+      "file": "demo-silvestres.webp",
+      "workflow": "imagen-producto-flux (FLUX.1 dev FP8)",
+      "params": {
+        "prompt": "<BASE>, bouquet of lavender, white daisies and blue delphinium wildflowers",
+        "width": 1024,
+        "height": 768,
+        "seed": 206,
+        "steps": 20,
+        "guidance": 3.5
+      },
+      "generated": "2026-11-27",
+      "notes": "Ramo ficticio generado con IA; no es un producto real de MACA."
+    }
+  ]
+}

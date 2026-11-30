@@ -13,6 +13,7 @@ Estado: inactiva.
 
 - Review from an independent or clean context.
 - Classify findings as Blocker, Major, Minor, or Question.
+- When the change touches anything visible, review both halves, code and design (docs/residencia/ux/08-protocolo-de-diseno.md), including the cold-open test.
 - Correct all Blockers and Majors before closure.
 - Use the adversarial checklist in AGENTS.md when the harness cannot invoke this skill.
 

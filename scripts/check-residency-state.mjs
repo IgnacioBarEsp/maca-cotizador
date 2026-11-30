@@ -7,6 +7,19 @@ export const PRIVATE_SOURCE_DIRS = [
   'docs/Residencia documentos tal cual',
   'docs/residencia/private',
   'residencia-sources',
+  // Material de MACA que usa la landing local (#148, D-048): fotos, 3D derivado y reseñas.
+  'landing/assets/ramos',
+  'landing/assets/ramos-norm',
+  'landing/assets/3d-web-v2',
+  'landing/assets/resenas',
+  'landing/assets/fotos/maca-ig',
+  'landing/assets/3d-crudo',
+  'landing/assets/3d-proyectado',
+  'landing/assets/3d-proyectado-v3',
+  'landing/assets/3d-armado',
+  'landing/assets/3d-web',
+  'landing/assets/3d-web-v3',
+  'landing/capturas',
 ];
 
 const PRIVACY_SENTINEL = '.privacy-sentinel';
@@ -141,6 +154,20 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 
   if (!isObject(readiness) || !Array.isArray(readiness.surfaces) || !readiness.surfaces.includes('documentation')) {
     errors.push('readiness.json debe declarar la superficie documentation (D-042).');
+    return null;
+  }
+  return readiness.surfaces;
+}
+
+// #150, protocolo 08: un change con superficie ui no se archiva sin la prueba en frío registrada en su
+// evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
+export function validateDesignAudit(surfaces, evidenceText, errors) {
+  if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
+  const rows = String(evidenceText ?? '').split(/\r?\n/).filter((line) => /prueba en fr[ií]o/i.test(line));
+  if (rows.length === 0) {
+    errors.push('El change declara la superficie ui: su evidencia debe registrar la prueba en frío (protocolo 08, #150).');
+  } else if (!rows.some((line) => /\bPASA\b/.test(line))) {
+    errors.push('La evidencia registra la prueba en frío, pero ninguna fila dice PASA (protocolo 08, #150).');
   }
 }
 
@@ -275,7 +302,9 @@ export function validateResidencyState({ root = process.cwd(), change: requested
     errors.push(`reviews debe contener exactamente ${REQUIRED_GUIDES.length} entradas.`);
   }
 
-  validateDeclaredSurfaces(repositoryRoot, change, errors);
+  const surfaces = validateDeclaredSurfaces(repositoryRoot, change, errors);
+  const evidenceFile = evidencePath ? evidencePath.split('#')[0] : null;
+  validateDesignAudit(surfaces, evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '', errors);
 
   const rootReadme = path.join(repositoryRoot, 'README.md');
   const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');

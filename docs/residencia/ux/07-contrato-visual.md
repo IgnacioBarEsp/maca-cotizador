@@ -119,6 +119,9 @@ Contra el diseño anterior, las 7 comprobaciones fallaron; con el corregido, pas
 
 ## Antes de cerrar un cambio de pantallas
 
+Antes de diseñar, sigue el [protocolo de diseño](08-protocolo-de-diseno.md): modelo mental, presupuesto de elementos, prototipo con elección de Ignacio y autoauditoría.
+
+
 1. Capturar la pantalla en el S21 y ponerla junto a la tarjeta del cliente o a la pantalla de la dirección B que le corresponde.
 2. Si se ve como un formulario genérico, corregirla antes de justificar la diferencia.
 3. Si aparece una pieza nueva que otras pantallas van a repetir, llevarla al kit y agregar su comprobación a la prueba de contrato.
