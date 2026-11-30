@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { MAX_PRICES, PRICING_MODES, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { SessionApi } from '../shell/useSession';
@@ -20,6 +20,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
   const [editor, setEditor] = useState<WorkshopPrice | null>(null);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
+  const radioRefs = useRef<Array<View | null>>([]);
   const reduced = useReducedMotion();
   useBack(onDone, api.phase === 'lista' && !editor);
 
@@ -137,17 +138,31 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
         <View style={styles.mode}>
           <Text style={type.title}>Forma de calcular</Text>
           <View role="radiogroup" accessibilityLabel="Forma de calcular">
-            {choices.map(({ mode, example: effect }) => (
-              <Tap key={mode} wide instant style={styles.row} accessibilityRole="radio" checked={mode === pricing.mode}
-                accessibilityLabel={[PRICING_NAMES[mode], effect].filter(Boolean).join('. ')}
-                disabled={!editable} onPress={() => { if (mode !== pricing.mode) apply({ ...pricing, mode }); }}>
-                <View style={styles.copy}>
-                  <Text style={type.heading}>{PRICING_NAMES[mode]}</Text>
-                  {effect && <Text style={type.small}>{effect}</Text>}
-                </View>
-                {mode === pricing.mode && <Icon name="check" size={18} />}
-              </Tap>
-            ))}
+            {choices.map(({ mode, example: effect }, index) => {
+              const selected = mode === pricing.mode;
+              const move = (delta: 1 | -1) => {
+                const next = moveRadioIndex(index, delta, choices.length);
+                if (next === null) return;
+                radioRefs.current[next]?.focus();
+                const choice = choices[next];
+                if (editable && choice.mode !== pricing.mode) apply({ ...pricing, mode: choice.mode });
+              };
+              return (
+                <Tap key={mode} ref={(node) => { radioRefs.current[index] = node; }} wide instant style={styles.row} accessibilityRole="radio" checked={selected}
+                  accessibilityLabel={[PRICING_NAMES[mode], effect].filter(Boolean).join('. ')}
+                  disabled={!editable} onPress={() => { if (mode !== pricing.mode) apply({ ...pricing, mode }); }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ArrowDown' || event.key === 'ArrowRight') { event.preventDefault(); move(1); }
+                    if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') { event.preventDefault(); move(-1); }
+                  }}>
+                  <View style={styles.copy}>
+                    <Text style={type.heading}>{PRICING_NAMES[mode]}</Text>
+                    {effect && <Text style={type.small}>{effect}</Text>}
+                  </View>
+                  {selected && <Icon name="check" size={18} />}
+                </Tap>
+              );
+            })}
           </View>
         </View>
         {edit && <View style={styles.actions}>
