@@ -10,7 +10,7 @@ Explicar cómo cambia el precio y la ganancia de un ramo, conservar los dos valo
 
 ### D1. Un modo para el taller, visible en Ajustes
 
-La pantalla 2 termina con «Forma de calcular», debajo de «Agregar precio», con «Porcentajes actualizados» (`percentage`, por defecto) y «Porcentajes de antes (como en tu Excel)» (`independent`). La portada conserva costo → precio cuando hay un ramo y añade el modo junto a la base, por ejemplo «× 2.6 · porcentajes actualizados». La selección actualiza la vista previa. Guardar confirma la edición de precios y modo en una sola operación local y sincronizable. Descartar repone los datos guardados. Los importes del otro teléfono cambian cuando recibe la operación. La nota de versión y la pantalla explican el aumento de 80/75 con los valores de la semilla y cómo volver al cálculo de antes.
+La pantalla 2 termina con «Forma de calcular», debajo de «Agregar precio», con «Porcentajes actualizados» (`percentage`, por defecto) y «Porcentajes de antes (como en tu Excel)» (`independent`). La portada conserva costo → precio cuando hay un ramo y añade el modo junto a la base, por ejemplo «× 2.6 · porcentajes actualizados». Cada opción muestra, con el ramo del encabezado, cuánto costaría el primer precio que no es la base («Al 80 % · $416» y «Al 80 % · $360»), según la regla «Se entiende al verlo» del contrato visual. La selección actualiza la vista previa. Guardar confirma la edición de precios y modo en una sola operación local y sincronizable. Descartar repone los datos guardados. Los importes del otro teléfono cambian cuando recibe la operación. La nota de versión y la pantalla explican el aumento de 80/75 con los valores de la semilla y cómo volver al cálculo de antes.
 
 Alternativas descartadas. El menú «⋯» ocultaría la elección. Una preferencia del teléfono permitiría cotizar el mismo ramo de dos maneras dentro del taller.
 
@@ -100,5 +100,7 @@ La entrega usa el SDK, almacenamiento y Worker actuales. La carga de mantenimien
 
 ## Open Questions
 
-- Falta fijar con Ignacio la ventana de actualización de los dos teléfonos, para acotar la pausa de sincronización de v1/v2.
-- Falta identificar la versión de la copia privada del libro para registrar la comparación directa. El método y el criterio de aprobación quedan fijados en D7.
+Resueltas el 29 de noviembre de 2026:
+
+- **Ventana de actualización.** Ningún teléfono de MACA usa la app todavía. El corte se hace en QA: se despliega el Worker v3 y la app nueva se instala en el Galaxy S21 en la misma sesión. La ventana para los teléfonos de MACA se fija con el piloto.
+- **Copia del libro.** Es `docs/Residencia documentos tal cual/Informacion proporcionada por la floreria/COTIZADOR.xlsx`, privada y sin versionar. La comparación se hace sobre una copia temporal fuera del repositorio; el original no se toca.
