@@ -15,6 +15,7 @@ import { bouquetFor } from './art';
 import { ClientPicker } from './ClientsScreen';
 import { BackBar, Body, Button, Card, Chips, Eyebrow, Field, Heading, ListItem, Notice, Photo, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Title, Toggle, useBack, styles as kit } from './kit';
 import { describeInsumo, referenceName, unitPriceCents, unitWord } from './labels';
+import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, radius, space, textInputTarget, type } from './theme';
 import { useImage } from './useImage';
@@ -303,9 +304,9 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
         {problem !== '' && <Notice animated tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {canLeave && <Button variant="secondary" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
-        {(pricesChanged || stale.length > 0) && (
+        {quoteStaleNotice(pricesChanged, stale.length) && (
           <Card>
-            <Notice animated tone="warn">{pricesChanged ? 'Este borrador usa precios anteriores de «Precios y descuentos».' : stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
+            <Notice animated tone="warn">{quoteStaleNotice(pricesChanged, stale.length)}</Notice>
             <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials, undefined, api.catalog?.factors, api.catalog?.pricing.mode))} />
           </Card>
         )}
