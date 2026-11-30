@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 126,
+  "change": "reorganize-app-settings",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate · 18 válidos, 0 inválidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · E-019, su revisión adversarial y el contrato visual con el orden de la app y las reglas anti-slop.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · 206 enlaces relativos en 14 Markdown del diff y de los índices, 0 rotos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · README raíz → docs/residencia/README.md → E-019 y su revisión adversarial.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · separa PASS, WARN, SKIP y lo que pasa a #127 y a otro issue.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · npm test de app: 39 archivos, 345 pruebas Vitest y 9 de Node, incluidas las de BackHandler y del manejador de preferencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-revision-adversarial.md · nombres accesibles, objetivos de 48 px y contraste del interruptor apagado de 3.79:1 y 4.20:1 (R-09).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · diez pantallas lado a lado con las pantallas 1, 7 y 12 del prototipo v4 en el S21 y Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-019-reorganize-app-settings.md · Edge a 360 × 800 y Galaxy S21 a 1080 × 2400 sin textos cortados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "git diff origin/main -- product/*/package.json product/app/package-lock.json · vacío; sin dependencias nuevas.",
+      "justification": "El selector nativo usa el módulo FileSystem que Expo SDK 57 ya incluye (Q-01).",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "barrido del diff contra origin/main · 0 coincidencias de llaves Firebase, JWT, URL workers.dev, claves privadas o tokens de GitHub.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/reorganize-app-settings/proposal.md",
+      "justification": "Issue #126 en el proyecto Residencia MACA 2026; npm run sdd:ready:propose con 13 PASS y 0 FAIL.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/reorganize-app-settings/proposal.md",
+      "justification": "Documentation y ui. git diff origin/main -- product/server product/shared queda vacío.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/reorganize-app-settings/residency-state-review.json",
+      "justification": "Seis guías revisadas sin cambios; ninguna describe la navegación de la app.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-019-revision-adversarial.md",
+      "justification": "R-02 pasa a #127 por ser anterior al change; Q-01 se acepta con salvaguarda; Q-03 queda en la spec.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-019-reorganize-app-settings.md",
+      "justification": "Prototipo v4 aprobado por Ignacio el 29 de noviembre; comparación lado a lado en el S21 y Edge con valores inventados.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-019-revision-adversarial.md",
+      "justification": "Nombres accesibles por inspección y pruebas; el interruptor «Reducir movimiento» se nombra igual que su etiqueta.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-019-reorganize-app-settings.md",
+      "justification": "Ajustes sin ramo calculable, avisos sin cuenta o en web, catálogo vacío y fallo del selector nativo con pegado como respaldo.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-019-revision-adversarial.md",
+      "justification": "OpenCode kimi-k3.1-pro en contexto limpio: 10 Major corregidos y verificados; 0 Blocker y 0 Major abiertos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y publicar la versión anterior de la app.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-019-revision-adversarial.md · sin cambios de Worker, D1 ni modelo compartido; las preferencias locales se ignoran en la versión anterior y la marca orderReminders queda coherente (m-02).",
+    "justification": "Change solo de app y documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-019-revision-adversarial.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

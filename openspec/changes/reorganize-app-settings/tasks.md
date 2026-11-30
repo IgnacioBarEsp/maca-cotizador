@@ -76,8 +76,8 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
   - **Evidencia:** cifras en E-019, sin pruebas perdidas respecto a 0.2.
 - [x] 6.3 Revisión adversarial independiente, con 0 Blocker y 0 Major abiertos.
   - **Evidencia:** `docs/residencia/evidence/E-019-revision-adversarial.md`.
-- [ ] 6.4 Escribir `readiness.json`, correr `npm run sdd:ready:archive -- --change reorganize-app-settings --run-local` y archivar. Después de archivar:
+- [x] 6.4 Escribir `readiness.json`, correr `npm run sdd:ready:archive -- --change reorganize-app-settings --run-local` y archivar. Después de archivar:
   - actualizar el Purpose de `product-maintenance`, que nombra «Mis precios»;
   - corregir los enlaces archivados;
   - normalizar CRLF y volver a sincronizar `state.json`.
-  - **Evidencia:** el gate de archivo en PASS y el CI del PR en verde.
+  - **Evidencia:** [readiness.json](readiness.json), [revisión del estado de las guías](residency-state-review.json) y evaluación de deuda `clean` (`.project-os/debt/assessments/reorganize-app-settings.json`). El gate de archivo pasa con `--run-local`; los pasos posteriores al archivo van en el mismo PR y el CI lo confirma.

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "reorganize-app-settings",
+  "date": "2026-11-29",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cinco pestañas, Ajustes, Preferencias en el teléfono y la carga desde Catálogo (#126). La revisión adversarial encontró 10 Major; todos se corrigieron antes del cierre. Lo que queda tiene issue propio: R-02, el movimiento del interruptor y del indicador de carga que ya existía antes del change, va en #127; el selector nativo con API pública, en #138."
+}
