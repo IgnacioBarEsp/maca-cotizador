@@ -7,12 +7,12 @@ Orden de entrega corregido por M7: primero se valida el mínimo de piloto con do
 ## 0. Preparación
 
 - [x] 0.1 Verificar la Historia Original, la Enriquecida y el bloque `project-os-readiness:pre-propose` en [#123](https://github.com/IgnacioBarEsp/maca-cotizador/issues/123), que figura en [Residencia MACA 2026](https://github.com/users/IgnacioBarEsp/projects/2).
-  - **Evidencia:** `sdd:ready:propose` registró 13 PASS y 0 FAIL en [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#alcance-comprobado). Los issues de alcance siguen como referencias del piloto.
+  - **Evidencia:** `sdd:ready:propose` registró 13 PASS y 0 FAIL en [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#alcance-comprobado). Los issues de alcance siguen como referencias del piloto.
 
 La confirmación de MACA (0.2) se registra como excepción manual en [readiness.json](readiness.json) y en [#35](https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281).
 
 - [x] 0.3 Fijar `expo-notifications` `57.0.21` (MIT) y generar el APK preview con avisos locales.
-  - **Evidencia:** versión exacta con `npm ls`, TypeScript en verde, Release v0.3.1 instalada en S21 y firma y alineación de 16 KB verificadas. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+  - **Evidencia:** versión exacta con `npm ls`, TypeScript en verde, Release v0.3.1 instalada en S21 y firma y alineación de 16 KB verificadas. [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 
 ## 1. Corte 1 — Diccionario, Worker, conversión a pedido, mostrador y folio (#56, #58, #93 base)
 
@@ -50,7 +50,7 @@ La confirmación de MACA (0.2) se registra como excepción manual en [readiness.
   - asistente «Convertir en pedido» en 3 pasos (`P2`: entrega/turno/envío, receptor/tarjeta y anticipo/folio);
   - barra de cuatro pestañas en `Root.tsx`: `Cotizar`, `Pedidos`, `Catálogo`, `Más`; `Pedidos` reemplaza `Cotizaciones`, con lista inicial, variante `danger` en `Tag` y altura mínima ≥ 48 px en campos numéricos (cerrando los dos menores de `E-015`).
   - **Evidencia:** capturas a 360 × 800 px del puente, los pasos y `Pedidos` comparadas con dirección B/prototipo; abrir `docs/residencia/ux/07-contrato-visual.md` antes de construir. Extender `designContract.test.ts` para asistente, agenda, pagos y comprobante; auditoría DOM ≥ 48 px y cero errores de consola en Edge, con contraste S21 en `E-017`.
-  - **Verificación física:** instalación, cuatro pestañas, tres pasos y folio en el [Galaxy S21](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
+  - **Verificación física:** instalación, cuatro pestañas, tres pasos y folio en el [Galaxy S21](../../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
 
 ## 2. Corte 2 — Seguimiento de estados, entrega, cancelación, pagos y comprobante (#57, #59, #93 cierre)
 
@@ -70,8 +70,8 @@ La confirmación de MACA (0.2) se registra como excepción manual en [readiness.
   - una proyección pública allowlist única para texto, tarjeta, vista previa y PNG; excluir teléfono, receptor, domicilio completo, referencias de entrega y tarjeta personal;
   - foto apagada por defecto, solo con consentimiento vigente; la vista previa muestra exactamente la salida de todos los formatos (`CA-NOT-04`) y permite reenvío después de cambio de estado (`CA-NOT-05`).
   - **Evidencia:** centinelas en texto, árbol de la tarjeta, vista previa y contenido/PNG real en Edge y S21; ningún costo, margen, receta, motivo, dato excluido o imagen sin consentimiento aparece.
-  - **Edge v0.3.1:** el botón único entregó un PNG real y el texto público juntos al receptor de prueba de Web Share. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#repetición-con-v031--29-de-noviembre-de-2026).
-  - **Galaxy S21 v0.3.1:** el compositor de WhatsApp mostró la imagen del comprobante y el pie público del pedido ficticio. Se canceló antes de enviar. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+  - **Edge v0.3.1:** el botón único entregó un PNG real y el texto público juntos al receptor de prueba de Web Share. [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#repetición-con-v031--29-de-noviembre-de-2026).
+  - **Galaxy S21 v0.3.1:** el compositor de WhatsApp mostró la imagen del comprobante y el pie público del pedido ficticio. Se canceló antes de enviar. [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 
 - [x] 2.5 Actualizar el puente de `QuoteShareScreen` y la prueba de Cotizaciones:
   - conservar la confirmación explícita de «Ya aceptó»/«No le interesó» y dejar la cotización intacta al cancelar;
@@ -94,20 +94,20 @@ La confirmación de MACA (0.2) se registra como excepción manual en [readiness.
 ## 4. Corte 4 — Avisos locales del piloto (#96)
 
 - [x] 4.3a Programar avisos locales genéricos por conteo y turno, recalcular tras sincronizar y al volver al frente, y cancelar al salir o revocar permiso. El límite es menor de 64 y el payload no lleva datos personales.
-  - **Evidencia:** suites nativas de payload, recálculo, reinicio y salida/revocación. El S21 programó la alarma del 30 de noviembre a las 12:00 y se desactivaron los avisos al terminar. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+  - **Evidencia:** suites nativas de payload, recálculo, reinicio y salida/revocación. El S21 programó la alarma del 30 de noviembre a las 12:00 y se desactivaron los avisos al terminar. [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
 
 La entrega en pantalla bloqueada (4.3b) se conserva como excepción manual de comprobación física en [readiness.json](readiness.json). El resumen diario y la paridad web esperan aprobación en #96.
 - [x] 4.4 Extender `vocabulary.test.ts` a pedidos/avisos y `designContract.test.ts` a asistente, agenda, pagos y comprobante; capturar esas vistas junto a dirección B/contrato visual en S21.
   - **Evidencia:** `vocabulary.test.ts` en verde (incluyendo su caso negativo).
-  - **Verificación física:** asistente, agenda, anillo y comprobante comparados con Edge en [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
-  - **Repetición en Edge v0.3.1:** 21 vistas comparadas a 360 × 800. Pasaron el foco dorado y la lectura del inicio del texto largo tras pulsar Tab. [Auditoría DOM](../../../docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json).
+  - **Verificación física:** asistente, agenda, anillo y comprobante comparados con Edge en [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v030).
+  - **Repetición en Edge v0.3.1:** 21 vistas comparadas a 360 × 800. Pasaron el foco dorado y la lectura del inicio del texto largo tras pulsar Tab. [Auditoría DOM](../../../../docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json).
 
 ## 5. Entorno QA, Galaxy S21 y documentación
 
 - [x] 5.1 Verificar el despliegue y la restauración de QA y medir lotes mixtos, contención, fallos parciales, CPU y presupuesto D1 localmente.
-  - **Evidencia:** QA restauró la versión anterior el 29 de noviembre. Workerd local alternó los dos artefactos con la misma base ficticia y comprobó los invariantes. El push mixto usó 29 sentencias en tres rondas, con un máximo de 12 por intento en la suite y el tiempo de CPU registrado a la resolución disponible. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#validaciones-del-cierre).
+  - **Evidencia:** QA restauró la versión anterior el 29 de noviembre. Workerd local alternó los dos artefactos con la misma base ficticia y comprobó los invariantes. El push mixto usó 29 sentencias en tres rondas, con un máximo de 12 por intento en la suite y el tiempo de CPU registrado a la resolución disponible. [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#validaciones-del-cierre).
 - [x] 5.2 Verificar publicación, firma y alineación de 16 KB del APK `preview` y probar la versión v0.3.1 en Galaxy S21 y navegador QA.
-  - **Evidencia:** conversión y mostrador en modo avión, folios canónicos confirmados en S21 y Edge QA, comprobante en el compositor de WhatsApp sin envío y `gfxinfo` de agenda y detalle. [E-017](../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
+  - **Evidencia:** conversión y mostrador en modo avión, folios canónicos confirmados en S21 y Edge QA, comprobante en el compositor de WhatsApp sin envío y `gfxinfo` de agenda y detalle. [E-017](../../../../docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031).
   - La entrega en bloqueo (4.3b), la vuelta web → S21 y TalkBack y movimiento completo (`D-047`, 10× e interrupción) conservan su verificación pendiente de piloto.
 - [x] 5.3 Redactar `docs/residencia/evidence/E-017-build-orders.md` (capturas lado a lado, licencias, seguridad, pruebas), actualizar `04-history.md`, `05-backlog-and-hours.md`, `03-decisions.md` (si aplica) y revisar las seis guías en `residency-state-review.json`.
   - **Evidencia:** `npm run residency:state:check` PASS.
@@ -115,9 +115,9 @@ La entrega en pantalla bloqueada (4.3b) se conserva como excepción manual de co
 ## 6. Calidad y cierre
 
 - [x] 6.1 Ejecutar revisión adversarial independiente de diccionario, Worker, concurrencia, privacidad, experiencia de la florista y movimiento. Corregir los *Blockers* y *Majors* y volver a comprobar las correcciones (`D-043`).
-  - **Evidencia:** [informe y correcciones](../../../docs/residencia/evidence/E-017-revision-adversarial.md) con 0 *Blockers* y 0 *Majors* abiertos de implementación.
+  - **Evidencia:** [informe y correcciones](../../../../docs/residencia/evidence/E-017-revision-adversarial.md) con 0 *Blockers* y 0 *Majors* abiertos de implementación.
 - [x] 6.2 Ejecutar las validaciones (`shared`, `server`, `app`, `tsc`, exportación web, `openspec:validate`, `project-os:check`, `debt:check`, barrido de secretos y datos privados) y ejecutar el gate de archivo.
-  - **Evidencia:** [resultados y bloqueos del gate](../../../docs/residencia/evidence/E-017-build-orders.md#validaciones-del-cierre).
+  - **Evidencia:** [resultados y bloqueos del gate](../../../../docs/residencia/evidence/E-017-build-orders.md#validaciones-del-cierre).
 
 ## Cierre del repositorio
 

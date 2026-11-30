@@ -2,7 +2,7 @@ Issue de origen [#123 — Pedidos](https://github.com/IgnacioBarEsp/maca-cotizad
 
 Dependencias: [#112](https://github.com/IgnacioBarEsp/maca-cotizador/issues/112) (`build-quoter`, cerrado e integrado antes de abrir este change; specs `product-quoting` y `product-experience` sincronizadas).
 
-Plan maestro afectado: Residencia MACA 2026 ([plan de cierre](../../../docs/residencia/05-backlog-and-hours.md#plan-de-cierre-d-043), bloque del 3 al 10 de diciembre). Las horas oficiales viven en #56 a #60 y #93 a #96.
+Plan maestro afectado: Residencia MACA 2026 ([plan de cierre](../../../../docs/residencia/05-backlog-and-hours.md#plan-de-cierre-d-043), bloque del 3 al 10 de diciembre). Las horas oficiales viven en #56 a #60 y #93 a #96.
 
 ## Why
 

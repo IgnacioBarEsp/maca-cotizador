@@ -208,7 +208,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/build-orders/proposal.md",
+      "ref": "openspec/changes/archive/2026-11-30-build-orders/proposal.md",
       "justification": "Las superficies autorizadas están declaradas en el issue y se corresponden con el diff local.",
       "profileCondition": null
     },
@@ -216,7 +216,7 @@
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/build-orders/residency-state-review.json",
+      "ref": "openspec/changes/archive/2026-11-30-build-orders/residency-state-review.json",
       "justification": "Se revisaron y actualizaron las seis guías.",
       "profileCondition": null
     },
@@ -224,7 +224,7 @@
       "id": "recorded-drift-decisions",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/build-orders/design.md",
+      "ref": "openspec/changes/archive/2026-11-30-build-orders/design.md",
       "justification": "D-049, avisos del piloto y contrato visual ampliado.",
       "profileCondition": null
     },

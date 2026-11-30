@@ -122,7 +122,7 @@ Ignacio aprobó el [plan de experiencia](ux/05-plan-de-experiencia-maca.md) y el
 |---|---|---|---|
 | D-049 | **Confirmar a distancia todo lo posible con MACA.** Ignacio decidió enviar un Google Form de unos 15 minutos y un mensaje de WhatsApp, y hacer una videollamada de 40 minutos. | Vigente desde el 28 de noviembre de 2026. **Sustituye la decisión histórica de D-027 sobre el formulario.** | Se envía el formulario y se conserva el acuerdo de trabajar sin pedir acceso al Sheet. Ignacio registra la respuesta de MACA y el responsable y fecha de cada alcance diferido durante la sesión del 2–3 de diciembre (#35 y #37). |
 
-Para Pedidos, la tarea [0.2](../../openspec/changes/build-orders/tasks.md#0-preparación) cubre estas confirmaciones en el formulario y la videollamada:
+Para Pedidos, la tarea [0.2](../../openspec/changes/archive/2026-11-30-build-orders/tasks.md#0-preparación) cubre estas confirmaciones en el formulario y la videollamada:
 
 1. Matriz de correcciones terminales Q1, incluidos los casos de «Entregado» y «Cancelado».
 2. Avisos, preferencias y permisos por teléfono Q2.

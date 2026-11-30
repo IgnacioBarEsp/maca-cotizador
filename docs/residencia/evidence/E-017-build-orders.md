@@ -174,7 +174,7 @@ El adjunto de la Release coincidió con el SHA-256 publicado `045FD30875AE1399F0
 - PASS · El barrido de 105 archivos de texto cambiados quedó sin coincidencias de los patrones de credenciales y la revisión sanitizada se conserva sin rutas locales ni datos personales.
 - La [revisión adversarial sanitizada](E-017-revision-adversarial.md) conserva los hallazgos iniciales y el registro de correcciones.
 
-El gate de archivo informó **15 PASS, 1 FAIL y 2 EXCEPTION**. La única evidencia requerida pendiente es `data-owner-approval`, que corresponde a MACA. La política v1 conserva esa exigencia por la superficie activa de datos. Las excepciones manuales de confirmación 0.2 y comprobación de bloqueo 4.3b quedan visibles en [readiness.json](../../../openspec/changes/build-orders/readiness.json).
+El gate de archivo informó **15 PASS, 1 FAIL y 2 EXCEPTION**. La única evidencia requerida pendiente es `data-owner-approval`, que corresponde a MACA. La política v1 conserva esa exigencia por la superficie activa de datos. Las excepciones manuales de confirmación 0.2 y comprobación de bloqueo 4.3b quedan visibles en [readiness.json](../../../openspec/changes/archive/2026-11-30-build-orders/readiness.json).
 
 ## Comprobaciones abiertas
 

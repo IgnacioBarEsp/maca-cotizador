@@ -33,7 +33,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-02. Corregir y volver a entregar reescribe la evidencia de la primera entrega
 
-**Archivos:** `product/shared/src/domain/order.ts:36-54`; `product/server/src/sync.ts:257-281,536-546`; `product/app/src/order/state.ts:41-62`; contrato en `openspec/changes/build-orders/design.md:143,153`.
+**Archivos:** `product/shared/src/domain/order.ts:36-54`; `product/server/src/sync.ts:257-281,536-546`; `product/app/src/order/state.ts:41-62`; contrato en `openspec/changes/archive/2026-11-30-build-orders/design.md:143,153`.
 
 **Escenario concreto:** A registra una entrega; B retrocede a `listo` con motivo y vuelve a marcar `entregado`. El Worker exige correctamente que la nueva captura sea de B, pero sustituye en el mismo JSON `deliveredAt`, `deliveryCapturedAt` y `deliveryCapturedBy` de A. La prueba actual sólo comprueba que esos campos sobreviven al retroceso, no la segunda entrega. Se pierde la fecha efectiva/captura y el actor original que M5/Q1 ordenan preservar.
 
@@ -41,7 +41,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-03. La compuerta de QA puede dar PASS sin probar compatibilidad ni integridad del rollback
 
-**Archivos:** `.github/workflows/deploy-qa.yml:71-80,118-186`; `openspec/changes/build-orders/readiness.json:162-186,343-356`.
+**Archivos:** `.github/workflows/deploy-qa.yml:71-80,118-186`; `openspec/changes/archive/2026-11-30-build-orders/readiness.json:162-186,343-356`.
 
 **Escenario concreto:** el workflow exporta, despliega y sondea sólo `/health` y `/`. Ambas respuestas pueden ser 200 con B-01/M-01 presentes. El rollback reactivo de `:180-186` reactiva la versión anterior, pero no vuelve a comprobar pedidos, pagos, saldos, `order_quote`, `folios` o `payment_reversal`; tampoco hay una etapa app-vieja/Worker-nuevo y app-nueva/Worker-viejo.
 
@@ -49,7 +49,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-04. Los campos desbordan 360 px y el gate responsivo/visual declara `passed` con contraevidencia
 
-**Archivos:** `product/app/src/ui/OrderKit.tsx:101-107,143-148`; `docs/residencia/evidence/E-017/auditoria-dom.json:130-140,185-195,668-685`; `docs/residencia/evidence/E-017/05b-confirmar-sin-anticipo.png`; `openspec/changes/build-orders/readiness.json:56-75`.
+**Archivos:** `product/app/src/ui/OrderKit.tsx:101-107,143-148`; `docs/residencia/evidence/E-017/auditoria-dom.json:130-140,185-195,668-685`; `docs/residencia/evidence/E-017/05b-confirmar-sin-anticipo.png`; `openspec/changes/archive/2026-11-30-build-orders/readiness.json:56-75`.
 
 **Escenario concreto:** la auditoría a 360 px registra 467 px para «Importe recibido» y 347 px para el motivo, nombre de receptor y hora, aunque el contenido útil es de 320 px. En `05b` el motivo aparece cortado al inicio/final y con el foco rectangular negro; en `04-anticipo.png` queda fuera `MXN`. La florista no puede releer el motivo o el importe completo antes de confirmar. Aun así, `responsive-check-when-configured`, `visual-check-when-configured` y `accessibility-check` figuran como `passed`; la referencia de accesibilidad habla además de 17 vistas frente a las 21 de E-017.
 
@@ -65,7 +65,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-06. «Confirmar con anticipo» abre el flujo contrario y obliga a un circuito evitable
 
-**Archivos:** `product/app/src/order/state.ts:8-14`; `product/app/src/ui/OrderDetail.tsx:56-78`; `openspec/changes/build-orders/design.md:61-63,148`; `openspec/changes/build-orders/specs/product-orders/spec.md:97-100`.
+**Archivos:** `product/app/src/order/state.ts:8-14`; `product/app/src/ui/OrderDetail.tsx:56-78`; `openspec/changes/archive/2026-11-30-build-orders/design.md:61-63,148`; `openspec/changes/archive/2026-11-30-build-orders/specs/product-orders/spec.md:97-100`.
 
 **Escenario concreto:** sin un pago previo, el CTA «Confirmar con anticipo» abre una pantalla titulada «Confirmar sin anticipo» y exige un motivo; la acción coherente, «Anotar anticipo», queda secundaria. Para hacer lo que anuncia el CTA hay que entrar en esa pantalla contraria, elegir la acción secundaria, guardar el pago, volver y pulsar otra vez el CTA. La contradicción está tanto en la implementación como en el diseño/spec.
 
@@ -73,7 +73,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-07. La agenda se marca completa sin los datos operativos ni la prueba de componente citados
 
-**Archivos:** `product/app/src/ui/OrdersScreen.tsx:30-46`; `product/app/src/order/agenda.test.ts:22-31`; `openspec/changes/build-orders/tasks.md:87-88`; `docs/residencia/11-acceptance-criteria.md:57,60-65`; `docs/residencia/ux/04-historias-de-usuario.md:61-65`.
+**Archivos:** `product/app/src/ui/OrdersScreen.tsx:30-46`; `product/app/src/order/agenda.test.ts:22-31`; `openspec/changes/archive/2026-11-30-build-orders/tasks.md:87-88`; `docs/residencia/11-acceptance-criteria.md:57,60-65`; `docs/residencia/ux/04-historias-de-usuario.md:61-65`.
 
 **Escenario concreto:** con varios envíos en un turno, la tarjeta muestra foto, folio, estado, nombre, total, autoría y fecha, pero no modalidad, domicilio/recolección ni saldo. Hay que abrir cada pedido para saber adónde va y cuánto falta. La tarea 3.1 está `[x]` invocando CA-SEG-01/CA-PED-09, pero la prueba citada es sólo una función pura de filtro/orden; CA-SEG-01 exige componente y esos datos, y CA-PED-09 también exige componente. `Semana` sí está diferido y no se contabiliza aquí como defecto del piloto.
 
@@ -81,7 +81,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-08. El plan de cierre cierra issues cuyo alcance sigue diferido o incompleto
 
-**Archivos:** `openspec/changes/build-orders/tasks.md:1,87-103,126-132`; `openspec/changes/build-orders/proposal.md:1,23-38,66-70`.
+**Archivos:** `openspec/changes/archive/2026-11-30-build-orders/tasks.md:1,87-103,126-132`; `openspec/changes/archive/2026-11-30-build-orders/proposal.md:1,23-38,66-70`.
 
 **Escenario concreto:** `tasks.md` dice que #123 cierra #55–#60 y #93–#96, y el cierre del PR repite ese rango. Sin embargo, la propuesta marca #55, #60, #94, #95 y #96 sólo como «Advances»; plataforma, resumen ampliado, reglas y avisos ampliados están pendientes de aprobación. Fusionar con ese texto cerraría automáticamente trabajo no entregado y contradiría el límite del piloto.
 
@@ -101,7 +101,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Major — M-10. No se inspeccionan todas las superficies de privacidad exigidas por la spec
 
-**Archivos:** `product/app/src/order/receipt.test.ts:21-46`; `product/app/src/ui/designContract.test.ts:94-103`; `product/app/src/platform/share.test.ts:31-43`; `product/app/src/order/notifications.test.ts:22-51`; `openspec/changes/build-orders/specs/product-orders/spec.md:136-152`; `docs/residencia/evidence/E-017-build-orders.md:26,67-69`.
+**Archivos:** `product/app/src/order/receipt.test.ts:21-46`; `product/app/src/ui/designContract.test.ts:94-103`; `product/app/src/platform/share.test.ts:31-43`; `product/app/src/order/notifications.test.ts:22-51`; `openspec/changes/archive/2026-11-30-build-orders/specs/product-orders/spec.md:136-152`; `docs/residencia/evidence/E-017-build-orders.md:26,67-69`.
 
 **Escenario concreto:** una modificación puede renderizar `order.fields.address` en la tarjeta, añadir PII a una notificación nativa o dejar una notificación presentada tras revocar permiso y las suites seguir verdes: recibo comprueba proyección/texto, el contrato lee fuente, el PNG está mockeado y avisos usa una plataforma simulada. Edge sí aporta inspección manual del PNG, pero S21, avisos físicos y pantalla bloqueada siguen abiertos en E-017. **No encontré una fuga directa en la proyección o el payload actual; el hallazgo es la cobertura obligatoria ausente.**
 
@@ -173,7 +173,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Question — Q-01. «Saldo no negativo» no es la invariante aprobada y las pruebas fijan lo contrario
 
-**Archivos:** `openspec/changes/build-orders/design.md:65-68,142`; `openspec/changes/build-orders/specs/product-orders/spec.md:102-104,127-130`; `product/shared/test/order.test.ts:16-20`; `product/app/src/order/payments.test.ts:20-30`; `product/app/src/order/payments.ts:53-62`.
+**Archivos:** `openspec/changes/archive/2026-11-30-build-orders/design.md:65-68,142`; `openspec/changes/archive/2026-11-30-build-orders/specs/product-orders/spec.md:102-104,127-130`; `product/shared/test/order.test.ts:16-20`; `product/app/src/order/payments.test.ts:20-30`; `product/app/src/order/payments.ts:53-62`.
 
 **Escenario concreto:** dos pagos de 750 y 550 contra un total de 1000 producen deliberadamente `-300`; la UI debe decir «Pagado de más». Incluso dos capturas normales secuenciales en el mismo teléfono están aceptadas por las pruebas, no sólo el caso concurrente. Cambiar `orderBalance` a `Math.max(0, …)` haría fallar las pruebas, como debe ser para la regla actual.
 
@@ -189,7 +189,7 @@ Que todo pase no refuta los hallazgos siguientes: faltan pruebas cruzadas de ver
 
 ### Question — Q-03. D-049 es coherente con D-027 en el canal, pero «demás defaults» no es auditable
 
-**Archivos:** `docs/residencia/03-decisions.md:47,121-124`; `openspec/changes/build-orders/tasks.md:11-12`.
+**Archivos:** `docs/residencia/03-decisions.md:47,121-124`; `openspec/changes/archive/2026-11-30-build-orders/tasks.md:11-12`.
 
 **Escenario concreto:** D-027 ya declara que D-049 sustituye la decisión sobre el formulario, por lo que no hay contradicción sustancial entre enviarlo ahora y la política anterior. Sin embargo, la tarea 0.2 añade horarios, corte, estados, alcance y «demás defaults» sin enlazar el cuestionario o cerrar la lista. No se puede comprobar que el formulario siga limitado a lo que únicamente MACA puede decidir.
 

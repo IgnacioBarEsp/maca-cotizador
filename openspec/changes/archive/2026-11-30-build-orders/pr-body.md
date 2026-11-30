@@ -1,6 +1,6 @@
 ## Piloto de Pedidos
 
-Incluye conversión de cotizaciones y ventas en tienda, folio, entrega y cancelación, saldo y comprobante. La agenda Hoy y Mañana y los avisos genéricos son el primer alcance de sus respectivos issues. [Evidencia de aceptación](../../../docs/residencia/evidence/E-017-build-orders.md).
+Incluye conversión de cotizaciones y ventas en tienda, folio, entrega y cancelación, saldo y comprobante. La agenda Hoy y Mañana y los avisos genéricos son el primer alcance de sus respectivos issues. [Evidencia de aceptación](../../../../docs/residencia/evidence/E-017-build-orders.md).
 
 ### Closes
 
