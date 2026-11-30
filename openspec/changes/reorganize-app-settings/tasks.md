@@ -4,9 +4,9 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 0. Preparación
 
-- [ ] 0.1 Verificar la Historia Original, la Enriquecida y el bloque `project-os-readiness:pre-propose` de #126 en el proyecto Residencia MACA 2026.
+- [x] 0.1 Verificar la Historia Original, la Enriquecida y el bloque `project-os-readiness:pre-propose` de #126 en el proyecto Residencia MACA 2026.
   - **Evidencia:** `npm run sdd:ready:propose -- --issue 126` con 13 PASS y 0 FAIL, registrado en E-019.
-- [ ] 0.2 Registrar la línea base de pruebas de `product/app` y `product/shared` en la rama antes de tocar código.
+- [x] 0.2 Registrar la línea base de pruebas de `product/app` y `product/shared` en la rama antes de tocar código.
   - **Evidencia:** las cifras de `npm test` en E-019.
 
 ## 1. Barra de 5 pestañas y rutas
