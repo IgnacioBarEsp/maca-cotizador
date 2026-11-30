@@ -8,7 +8,7 @@ import { Icon } from './art';
 import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
 import { BowRule } from './OrderKit';
 import { PriceEditor, PriceGain } from './PriceEditor';
-import { PRICING_NAMES, firstPricingExample, priceFormula, priceName, priceValue, pricingExampleInMode, pricingMoney, proposedPricing } from './pricingPreview';
+import { PRICING_NAMES, firstPricingExample, priceFormula, priceGainLabel, priceName, priceValue, pricingExampleInMode, pricingMoney, proposedPricing } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 
@@ -123,7 +123,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
             );
             return <View key={price.id} style={index > 0 && pricing.prices.length >= 4 && styles.divider}>
               {editable ? <Tap wide instant style={styles.row} onPress={() => setEditor(price)}
-                accessibilityLabel={[`Editar ${name}`, value, amount, price.isPromo && 'Promoción de fecha especial'].filter(Boolean).join('. ')}>
+                accessibilityLabel={[`Editar ${name}`, value, amount, ref && example ? priceGainLabel(ref.priceCents, example.totals.costCents) : null, price.isPromo && 'Promoción de fecha especial'].filter(Boolean).join('. ')}>
                 {row}
               </Tap> : <View style={styles.row}>{row}</View>}
             </View>;
