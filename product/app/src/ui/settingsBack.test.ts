@@ -1,0 +1,106 @@
+import { isValidElement, type ReactElement } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SessionApi } from '../shell/useSession';
+import { AjustesScreen } from './AjustesScreen';
+import { TabRootBack } from './back';
+import { PreferencesScreen } from './PreferencesScreen';
+import { BouquetPicker } from './QuoteLists';
+
+const harness = vi.hoisted(() => ({
+  listeners: [] as Array<() => boolean>,
+  cleanups: [] as Array<() => void>,
+  state: vi.fn(),
+}));
+
+vi.mock('react', async (original) => ({
+  ...await original<typeof import('react')>(),
+  useContext: () => true,
+  useEffect: (effect: () => (() => void) | undefined) => {
+    const cleanup = effect();
+    if (cleanup) harness.cleanups.push(cleanup);
+  },
+  useRef: <T,>(value: T) => ({ current: value }),
+  useState: <T,>(value: T) => [value, harness.state],
+}));
+vi.mock('react-native', () => ({
+  StyleSheet: { create: (styles: object) => styles }, View: 'div', Text: 'span',
+  BackHandler: {
+    addEventListener(name: string, listener: () => boolean) {
+      if (name !== 'hardwareBackPress') throw new Error(name);
+      harness.listeners.push(listener);
+      return { remove: () => { harness.listeners = harness.listeners.filter((entry) => entry !== listener); } };
+    },
+  },
+}));
+vi.mock('./kit', async () => ({
+  useBack: (await import('./back')).useBack,
+  BackBar: 'back-bar', Screen: 'main', Body: 'span', Empty: 'empty-view',
+  Title: 'h1', SearchBox: 'input', Notice: 'span', Tap: 'button', Toggle: 'qa-switch',
+}));
+vi.mock('./art', () => ({ Icon: 'i' }));
+vi.mock('./CatalogScreen', () => ({}));
+vi.mock('./OrderKit', () => ({ BowRule: 'bow-rule' }));
+vi.mock('./DeviceScreen', () => ({}));
+vi.mock('./HelpScreen', () => ({}));
+vi.mock('./SettingsScreen', () => ({}));
+vi.mock('./QuoteRulesScreen', () => ({}));
+vi.mock('../shell/useSession', () => ({ LOCAL_AUTHOR: 'local' }));
+vi.mock('./useImage', () => ({}));
+
+const api = {
+  phase: 'lista', remindersAvailable: false, remindersSupported: false, preferences: { vibration: false, reminders: true, motion: 'reducido' },
+  catalog: { models: [], materials: [], factors: [] }, failed: [], conflicts: [],
+  setMessage: vi.fn(),
+} as unknown as SessionApi;
+
+function androidBack() {
+  return [...harness.listeners].reverse().some((listener) => listener());
+}
+
+function elements(node: unknown): ReactElement<Record<string, unknown>>[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement<Record<string, unknown>>(node)) return [];
+  return [node, ...elements(node.props.children)];
+}
+
+beforeEach(() => {
+  harness.listeners = [];
+  harness.cleanups = [];
+  harness.state.mockReset();
+});
+
+describe('listeners de Atrás en Android', () => {
+  it('cierra Preferencias primero y después vuelve de Ajustes a Cotizar', () => {
+    const onSelect = vi.fn();
+    TabRootBack({ tab: 'ajustes', active: true, onSelect });
+    const route = AjustesScreen({ api, status: { label: 'Guardado solo aquí', tone: 'calm', needsAction: false },
+      initialOpen: 'preferencias', onOpenQuote() {} });
+    expect(route.type).toBe(PreferencesScreen);
+    PreferencesScreen(route.props);
+    expect(androidBack()).toBe(true);
+    expect(harness.state).toHaveBeenCalledWith(null);
+    expect(onSelect).not.toHaveBeenCalled();
+    harness.cleanups.pop()?.();
+    expect(androidBack()).toBe(true);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('cotizar');
+  });
+
+  it('cierra Desde un ramo con su listener y deja Cotizar como raíz', () => {
+    const onBack = vi.fn();
+    TabRootBack({ tab: 'cotizar', active: false, onSelect: vi.fn() });
+    const view = BouquetPicker({ api, onBack, onPick: vi.fn() });
+    expect(elements(view).find((element) => element.props.label === 'Cotizar')).toBeDefined();
+    expect(androidBack()).toBe(true);
+    expect(onBack).toHaveBeenCalledOnce();
+    harness.cleanups.pop()?.();
+    expect(androidBack()).toBe(false);
+  });
+
+  it.each([[false, 'Solo en la app del teléfono'], [true, 'Entra con tu cuenta para recibirlos']])(
+    'inhabilita Avisos con soporte %s y sin cuenta', (remindersSupported, hint) => {
+      const view = PreferencesScreen({ api: { ...api, remindersSupported }, onDone() {} });
+      const toggle = elements(view).find((element) => element.props.label === 'Avisos de pedidos');
+      expect(toggle?.props).toMatchObject({ disabled: true, value: false, hint });
+    },
+  );
+});

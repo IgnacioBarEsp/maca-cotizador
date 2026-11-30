@@ -1,36 +1,24 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
-import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, BackHandler, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
+import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
-import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit } from './motion';
+import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
-
-/** Android Back closes the current view, as a router would; react-native-web ships a no-op BackHandler. */
-export function useBack(onBack: () => void, enabled = true): void {
-  const latest = useRef(onBack);
-  latest.current = onBack;
-  useEffect(() => {
-    // Disabled under the lock screen: the view stays mounted there and Back must not discard it (review N1).
-    if (!enabled) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      latest.current();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [enabled]);
-}
+export { useBack } from './back';
 
 export function useReducedMotion(): boolean {
+  const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const initial = useInitialReducedMotion();
   const [reduced, setReduced] = useState(initial);
   useEffect(() => {
@@ -54,7 +42,7 @@ export function useReducedMotion(): boolean {
       subscription.remove();
     };
   }, []);
-  return reduced;
+  return prefersReducedMotion(reduced, preferences.motion);
 }
 
 /** On the web, Space must also toggle switches and select radios (WAI-ARIA); Enter already presses any control. */
@@ -152,7 +140,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
     <>
       <Icon name={status.tone === 'ok' ? 'check' : status.tone === 'warn' ? 'lock' : 'cloud'} size={14} tint={tint} weight={2.4} />
       <Text style={[styles.savedText, { color: tint }]}>{status.label}</Text>
-      {status.needsAction ? <Icon name="chevron" size={13} tint={tint} weight={2.4} /> : null}
+      <Icon name="chevron" size={13} tint={tint} weight={2.4} />
     </>
   );
   // The pill hangs over the bar's edge. The wrapper reaches below it, so on Android the whole 48 px target sits inside
@@ -167,15 +155,9 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         </View>
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
-      {status.needsAction ? (
-        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Este teléfono y tu cuenta»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
-          <View style={[styles.savedPill, styles.savedPillWarn]}>{pill}</View>
-        </Pressable>
-      ) : (
-        <View style={styles.savedTarget} pointerEvents="none">
-          <View style={styles.savedPill} accessibilityLiveRegion="polite">{pill}</View>
-        </View>
-      )}
+      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Tu cuenta y este teléfono»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
+        <View style={[styles.savedPill, status.needsAction && styles.savedPillWarn]}>{pill}</View>
+      </Pressable>
     </View>
   );
 }
@@ -325,7 +307,7 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   primary: { bg: color.ink, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
-  danger: { bg: color.paper, fg: color.danger, border: 'rgba(155,44,44,0.4)' },
+  danger: { bg: color.paper, fg: color.danger, border: color.dangerLine },
   quiet: { bg: 'transparent', fg: color.blue },
 };
 
@@ -365,6 +347,8 @@ interface FieldProps {
   multiline?: boolean;
   onSubmitEditing?: () => void;
   prefix?: string;
+  plain?: boolean;
+  editable?: boolean;
 }
 
 const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
@@ -373,13 +357,13 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
   'phone-pad': 'tel',
 };
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix }: FieldProps) {
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable }: FieldProps) {
   return (
     <View style={styles.field}>
-      <Text style={type.label}>{label}</Text>
+      <Text style={plain ? type.strong : type.label}>{label}</Text>
       <View
         {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
-        style={[styles.inputBox, multiline && styles.multiline, error ? styles.inputError : null]}
+        style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, error ? styles.inputError : null]}
       >
         {prefix ? <Text style={styles.prefix}>{prefix}</Text> : null}
         <TextInput
@@ -388,6 +372,7 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           accessibilityHint={hint}
           style={[styles.input, multiline && styles.inputMultiline]}
           value={value}
+          editable={editable}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={color.muted}
@@ -489,16 +474,23 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
   );
 }
 
-export function Toggle({ label, value, onChange, hint }: { label: string; value: boolean; onChange: (value: boolean) => void; hint?: string }) {
+// React Native Web paints the thumb of a switched-on Switch teal unless activeThumbColor is given (web-only prop).
+const webThumb = Platform.OS === 'web' ? ({ activeThumbColor: color.paper } as object) : {};
+
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel }: {
+  label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+}) {
   return (
-    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value} accessibilityLabel={label} accessibilityHint={hint} onPress={() => onChange(!value)} {...spaceKey(() => onChange(!value))} {...immediatePress}>
+    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
+      accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
+      onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       <View style={styles.flexText}>
         <Text style={type.strong}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: color.blue, false: '#D9D4CC' }} thumbColor={color.paper} />
+        <Switch value={value} trackColor={{ true: color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
       </View>
     </Pressable>
   );
@@ -728,6 +720,7 @@ export const styles = StyleSheet.create({
   pressedWide: { backgroundColor: '#F2ECE2' },
   field: { gap: 6 },
   inputBox: { minHeight: TARGET, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong, backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  plainInputBox: { borderColor: color.muted },
   input: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink, paddingVertical: 10 },
   prefix: { fontFamily: fontAssets.serif, fontSize: 17, color: color.muted, marginRight: 4 },
   multiline: { minHeight: 92, alignItems: 'flex-start' },
@@ -784,7 +777,7 @@ export const styles = StyleSheet.create({
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
-  navMarkOn: { backgroundColor: color.gold },
+  navMarkOn: { backgroundColor: color.ink },
   navText: { fontFamily: fontAssets.sansSemibold, fontSize: 11, color: color.muted },
   navTextOn: { color: color.ink },
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },

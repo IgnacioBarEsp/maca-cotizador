@@ -1,0 +1,66 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import type { QuoteRecord } from '../quote/repository';
+import type { SessionApi } from '../shell/useSession';
+import { Icon } from './art';
+import { DeviceScreen } from './DeviceScreen';
+import { HelpScreen } from './HelpScreen';
+import { Notice, Screen, Tap, Title } from './kit';
+import { BowRule } from './OrderKit';
+import { PreferencesScreen } from './PreferencesScreen';
+import { QuoteRulesScreen } from './QuoteRulesScreen';
+import type { SaveStatus } from './saveStatus';
+import { preferenceSummary, settingsRows, type SettingsPage } from './settingsRows';
+import { SettingsScreen } from './SettingsScreen';
+import { color, space, TARGET, type } from './theme';
+
+export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: {
+  api: SessionApi; status: SaveStatus; initialOpen?: SettingsPage | null; onOpenQuote: (quote: QuoteRecord) => void;
+}) {
+  const [open, setOpen] = useState<SettingsPage | null>(initialOpen);
+  const close = () => { api.setMessage(''); setOpen(null); };
+  if (open === 'precios') return <SettingsScreen api={api} onDone={close} />;
+  if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
+  if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
+  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} />;
+  if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
+
+  const pending = api.failed.length + api.conflicts.length;
+  const rows = settingsRows(api.catalog, api.quoteData,
+    preferenceSummary(api.preferences, api.remindersAvailable && api.reminderStatus === 'ready'), status.label);
+  return (
+    <View style={styles.flex}>
+      <Screen>
+        <View style={styles.header}>
+          <Title>Ajustes</Title>
+          <Text style={type.small}>Taller MACA</Text>
+        </View>
+        {pending > 0 && <Notice>{pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Tu cuenta y este teléfono».</Notice>}
+        <BowRule />
+        <View>
+          {rows.map(({ page, title, detail, value }, index) => (
+            <View key={page} style={index > 0 ? styles.divider : undefined}>
+              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value].filter(Boolean).join('. ')}
+                onPress={() => { api.setMessage(''); setOpen(page); }}>
+                <View style={styles.copy}>
+                  <Text style={type.heading}>{title}</Text>
+                  {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
+                </View>
+                {value ? <Text style={type.heading}>{value}</Text> : <Icon name="chevron" size={14} tint={color.muted} />}
+              </Tap>
+            </View>
+          ))}
+        </View>
+      </Screen>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: color.cream },
+  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
+  row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  copy: { flex: 1, gap: 2 },
+  preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+});

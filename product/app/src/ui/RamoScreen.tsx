@@ -258,7 +258,7 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
         {problem !== '' && <Notice tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
-        <Button variant="quiet" label={more ? 'Ocultar más opciones' : 'Más opciones'} onPress={() => setMore(!more)} />
+        <Button variant="quiet" label={more ? 'Ocultar opciones' : 'Otras opciones'} onPress={() => setMore(!more)} />
         {more && (
           <Card>
             <Field label="Descripción para la cotización (opcional)" value={description} onChangeText={setDescription} multiline placeholder="Por ejemplo, rosas rojas envueltas en papel coreano" />

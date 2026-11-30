@@ -1,4 +1,9 @@
+import type { DevicePreferences } from '../platform/preferences-store';
 import { motion } from './theme';
+
+export function prefersReducedMotion(system: boolean, motion: DevicePreferences['motion']): boolean {
+  return system || motion === 'reducido';
+}
 
 export function canAnimatePress({ reduced, wide, instant, disabled, tab }: {
   reduced: boolean;

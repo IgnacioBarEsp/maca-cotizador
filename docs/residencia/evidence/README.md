@@ -25,5 +25,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-016 — cargar el catálogo completo](E-016-load-real-catalog.md) — #43: el paquete con ramos, recetas y fotos, su plan antes de cargar, la carga ficticia en QA y la llegada del catálogo real al Galaxy S21, solo con conteos (D-048).
 - [E-017 — Pedidos](E-017-build-orders.md) — #123: conversión, pagos, agenda, avisos y comparaciones visuales del piloto.
 - [E-018 — deuda de producto y gates de D-041](E-018-pay-product-debt.md) — #128: correcciones y resultados de QA.
+- [E-019 — «Más» pasa a «Ajustes»](E-019-reorganize-app-settings.md) — #126: cinco pestañas, Ajustes, Preferencias, carga desde Catálogo y su [revisión adversarial](E-019-revision-adversarial.md).
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

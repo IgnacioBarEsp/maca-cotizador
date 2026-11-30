@@ -5,18 +5,22 @@ import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_
 import { useFonts } from 'expo-font';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { ModelRecord } from '../catalog/repository';
+import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
+import { listenForOrderReminder } from '../platform/notifications';
 import { draftFromRecord, openBouquetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
+import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
+import { BackScope, TabRootBack, useBack } from '../ui/back';
 import { BackBar, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
-import { MoreScreen } from '../ui/MoreScreen';
+import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { OrderWizard } from '../ui/OrderWizard';
@@ -25,12 +29,13 @@ import { OrderDetail } from '../ui/OrderDetail';
 import { color, fontAssets, space, type } from '../ui/theme';
 import { useSession, type SessionApi } from './useSession';
 
-type Tab = 'cotizar' | 'pedidos' | 'catalogo' | 'mas';
+type Tab = 'cotizar' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes';
 const TABS: NavItem<Tab>[] = [
   { id: 'cotizar', label: 'Cotizar', icon: 'cotizar' },
   { id: 'pedidos', label: 'Pedidos', icon: 'pedidos' },
+  { id: 'clientes', label: 'Clientes', icon: 'clientes' },
   { id: 'catalogo', label: 'Catálogo', icon: 'catalogo' },
-  { id: 'mas', label: 'Más', icon: 'mas' },
+  { id: 'ajustes', label: 'Ajustes', icon: 'ajustes' },
 ];
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
 
@@ -142,6 +147,11 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
   );
 }
 
+function TabBack({ enabled, onBack }: { enabled: boolean; onBack: () => void }) {
+  useBack(onBack, enabled);
+  return null;
+}
+
 function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [pickingBouquet, setPickingBouquet] = useState(false);
@@ -150,14 +160,15 @@ function Shell({ api }: { api: SessionApi }) {
   const [counterPicker, setCounterPicker] = useState(false);
   const [conversion, setConversion] = useState<{ source: OrderSource; orderId: string } | null>(null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
+  const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
-  const [moreKey, setMoreKey] = useState(0);
-  const [moreOpen, setMoreOpen] = useState<'cuenta' | null>(null);
+  const [settingsKey, setSettingsKey] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState<'cuenta' | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
   const openAccount = () => {
-    setMoreOpen('cuenta');
-    setMoreKey((key) => key + 1);
-    setTab('mas');
+    setSettingsOpen('cuenta');
+    setSettingsKey((key) => key + 1);
+    setTab('ajustes');
   };
   const header = <BrandBar status={status} onPress={openAccount} />;
   const begin = (model: ModelRecord) => {
@@ -199,14 +210,35 @@ function Shell({ api }: { api: SessionApi }) {
   const openOrder = api.orderData?.orders.find((item) => item.id === (conflict?.current.id ?? openOrderId));
   const innerOpen = quote !== null || pickingBouquet || counterPicker || conversion !== null || openOrderId !== null;
   const hideTabs = innerOpen || history;
+  const reminderReady = api.phase === 'lista' && api.orderData !== null;
+  const openReminder = useRef<(ids: readonly string[]) => void>(() => {});
+  openReminder.current = (ids) => {
+    if (!api.orderData || !api.remindersAvailable || !api.preferences.reminders) return;
+    setTab('pedidos');
+    setAgendaKey((key) => key + 1);
+    setOpenOrderId(reminderDestination(ids, api.orderData.orders));
+    setQuote(null);
+    setConversion(null);
+    setCounterPicker(false);
+    setPickingBouquet(false);
+    setHistory(false);
+  };
+  useEffect(() => {
+    if (reminderReady) return listenForOrderReminder((ids) => openReminder.current(ids));
+  }, [reminderReady]);
+  const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
   return (
     <View style={styles.root}>
+      <TabRootBack tab={tab} active={api.phase === 'lista' && !hideTabs} onSelect={setTab} />
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
-        {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
-          onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-        {tab === 'pedidos' && <OrdersScreen api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
-        {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
-        {tab === 'mas' && <MoreScreen key={moreKey} api={api} header={header} initialOpen={moreOpen} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
+        <BackScope active={!hideTabs}>
+          {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet(true); }}
+            onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
+          {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
+          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
+          {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
+        </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
         <QuoteHistoryScreen api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote}
@@ -214,14 +246,15 @@ function Shell({ api }: { api: SessionApi }) {
       </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
-          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tab === 'mas' ? 'Más' : 'Pedidos'}
+          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tabLabel}
           onBack={() => setOpenOrderId(null)}
           onAgenda={() => { setOpenOrderId(null); setQuote(null); setHistory(false); setPickingBouquet(false); setTab('pedidos'); }} />
       ) : (
         <View style={styles.body}>
+          <TabBack enabled={api.phase === 'lista'} onBack={() => setOpenOrderId(null)} />
           <BackBar label="Volver" onPress={() => setOpenOrderId(null)} />
           <Screen>
-            <Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Más.</Notice>
+            <Notice tone="warn">El pedido ya no está disponible. Revisa tus avisos en Ajustes.</Notice>
           </Screen>
         </View>
       )) : conversion ? (
@@ -236,13 +269,13 @@ function Shell({ api }: { api: SessionApi }) {
           }
         }} />
       ) : quote ? (
-        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : TABS.find((item) => item.id === tab)?.label ?? 'Cotizar'}
+        <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : tabLabel}
           onBack={() => { api.setMessage(''); setQuote(null); }} onConvert={(id) => startConversion({ kind: 'quote', id })}
           onCounter={(draft) => startConversion({ kind: 'counter', id: randomUUID(), draft })} onOrder={setOpenOrderId} />
       ) : pickingBouquet ? (
         <BouquetPicker api={api} onPick={begin} onBack={() => { api.setMessage(''); setPickingBouquet(false); }} />
       ) : history ? null : (
-        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setMoreOpen(null); setTab(next); }} />
+        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setSettingsOpen(null); setTab(next); }} />
       )}
     </View>
   );

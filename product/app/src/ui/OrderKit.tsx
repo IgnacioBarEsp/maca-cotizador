@@ -37,6 +37,14 @@ export function GoldDrawing({ kind, size = 52, draw = false }: { kind: keyof typ
   </View>;
 }
 
+export function BowRule() {
+  return <View style={styles.bowRule} aria-hidden pointerEvents="none">
+    <View style={styles.bowLine} />
+    <GoldDrawing kind="bow" size={28} />
+    <View style={styles.bowLine} />
+  </View>;
+}
+
 export function GoldRibbon({ progress, ending }: { progress: number; ending?: 'bow' | 'cut' }) {
   const path = 'M 2,17 C 45,1 66,36 111,19 S 180,6 213,17 S 260,27 296,11';
   const length = 320;
@@ -165,6 +173,8 @@ export function OrderEmpty({ title, detail, kind = 'gift' }: { title: string; de
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  bowRule: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
+  bowLine: { flex: 1, height: 1, backgroundColor: color.gold },
   ribbon: { minHeight: 30, flexDirection: 'row', alignItems: 'center' },
   stitch: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 36, alignItems: 'center', justifyContent: 'center' },
   ring: { width: 88, height: 88, justifyContent: 'center', alignItems: 'center' },

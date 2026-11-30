@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit } from './motion';
+import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import { motion } from './theme';
 
 describe('feedback de movimiento', () => {
+  it('respeta la reducción de movimiento del teléfono o de Preferencias', () => {
+    expect(prefersReducedMotion(false, 'sistema')).toBe(false);
+    expect(prefersReducedMotion(true, 'sistema')).toBe(true);
+    expect(prefersReducedMotion(false, 'reducido')).toBe(true);
+    expect(prefersReducedMotion(true, 'reducido')).toBe(true);
+  });
+
   it('usa la escala y curva de pulsación solo en controles elegibles', () => {
     expect(canAnimatePress({ reduced: false, tab: false })).toBe(true);
     expect(motion.pressScale).toBe(0.97);
