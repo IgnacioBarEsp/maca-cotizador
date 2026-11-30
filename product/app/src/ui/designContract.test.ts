@@ -57,10 +57,10 @@ describe('contrato visual', () => {
     expect(styleOf('kit.tsx', 'stepButton')).toMatch(/width: 36, height: 36/);
   });
 
-  it('la barra conserva cuatro pestañas y el puente abre la conversión', () => {
+  it('la barra conserva cinco pestañas y el puente abre la conversión', () => {
     const root = source('../shell/Root.tsx');
     const tabs = root.split('const TABS:')[1]?.split('];')[0] ?? '';
-    expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Catálogo', 'Más']);
+    expect(Array.from(tabs.matchAll(/label: '([^']+)'/g), (match) => match[1])).toEqual(['Cotizar', 'Pedidos', 'Clientes', 'Catálogo', 'Ajustes']);
     expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
   });
 

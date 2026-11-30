@@ -51,6 +51,26 @@ export function planReminders(
   }));
 }
 
+export function reminderDestination(
+  id: string,
+  orders: readonly Pick<OrderRecord, 'id' | 'state' | 'deliveryDate' | 'shiftId' | 'practice'>[],
+  shifts: readonly { id: string }[],
+  now: Date,
+): { day: 'hoy' | 'manana'; orderId: string | null } | null {
+  if (!id.startsWith(REMINDER_PREFIX)) return null;
+  const fields = /^(\d{13})-(\d+)-([1-9]\d*)$/.exec(id.slice(REMINDER_PREFIX.length));
+  if (!fields) return null;
+  const [, at, shift, count] = fields;
+  // The notification carries the start minus 30 minutes, which can fall on the previous date.
+  const date = localDate(new Date(Number(at) + 30 * 60_000));
+  const matches = count === '1' ? orders.filter((order) => !order.practice && reminderStates.has(order.state)
+    && order.deliveryDate === date && shifts.findIndex(({ id }) => id === order.shiftId) + 1 === Number(shift)) : [];
+  return {
+    day: date === addDays(localDate(now), 1) ? 'manana' : 'hoy',
+    orderId: matches.length === 1 ? matches[0]!.id : null,
+  };
+}
+
 export type ReminderStatus = 'unavailable' | 'off' | 'ready' | 'denied' | 'error';
 
 export function createReminderController(platform: ReminderPlatform) {

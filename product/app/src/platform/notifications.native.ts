@@ -10,6 +10,19 @@ Notifications.setNotificationHandler({
   },
 });
 
+export function listenForOrderReminder(onOpen: (id: string) => void): () => void {
+  const handle = (response: Notifications.NotificationResponse) => {
+    const { identifier } = response.notification.request;
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER || !identifier.startsWith(REMINDER_PREFIX)) return;
+    Notifications.clearLastNotificationResponse();
+    onOpen(identifier);
+  };
+  const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+  const last = Notifications.getLastNotificationResponse();
+  if (last) handle(last);
+  return () => subscription.remove();
+}
+
 export const orderNotificationPlatform: ReminderPlatform = {
   supported: true,
   async permission(request) {

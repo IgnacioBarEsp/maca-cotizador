@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createReminderController, planReminders, REMINDER_LIMIT, type ReminderPlatform } from './notifications';
+import { createReminderController, planReminders, reminderDestination, REMINDER_LIMIT, type ReminderPlatform } from './notifications';
 
 const now = new Date('2026-11-29T14:00:00Z');
 const first = { deliveryDate: '2026-11-29', shiftId: 'SENTINELA_PRIVADO', state: 'confirmado', practice: false,
@@ -48,5 +48,18 @@ describe('local order reminders', () => {
     expect(await update(false, [])).toBe('off');
     expect([...saved]).toEqual(['unrelated']);
     expect(platform.clearDelivered).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the single matching order and sends an ambiguous or expired reminder to the agenda', () => {
+    const order = { ...first, id: 'pedido-ficticio', deliveryDate: '2026-11-30' };
+    const another = { ...order, id: 'otro-ficticio' };
+    const single = planReminders([order], shifts, now)[0]!;
+    const multiple = planReminders([order, another], shifts, now)[0]!;
+    expect(reminderDestination(single.id, [order, { ...another, practice: true }], shifts, now))
+      .toEqual({ day: 'manana', orderId: order.id });
+    expect(reminderDestination(single.id, [order, another], shifts, now)).toEqual({ day: 'manana', orderId: null });
+    expect(reminderDestination(single.id, [{ ...order, state: 'entregado' }], shifts, now)).toEqual({ day: 'manana', orderId: null });
+    expect(reminderDestination(multiple.id, [order], shifts, now)).toEqual({ day: 'manana', orderId: null });
+    expect(reminderDestination('otro-aviso', [order], shifts, now)).toBeNull();
   });
 });

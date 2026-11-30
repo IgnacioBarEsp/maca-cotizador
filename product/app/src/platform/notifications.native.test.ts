@@ -1,17 +1,39 @@
 import { describe, expect, it, vi } from 'vitest';
 import { planReminders } from '../order/notifications';
-import { orderNotificationPlatform } from './notifications.native';
+import { listenForOrderReminder, orderNotificationPlatform } from './notifications.native';
 
-const mocks = vi.hoisted(() => ({ schedule: vi.fn(), channel: vi.fn(), getShown: vi.fn(), dismiss: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  schedule: vi.fn(), channel: vi.fn(), getShown: vi.fn(), dismiss: vi.fn(),
+  listen: vi.fn(), getLast: vi.fn(), clearLast: vi.fn(),
+}));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('expo-notifications', () => ({
   setNotificationHandler() {}, AndroidImportance: { DEFAULT: 3 }, AndroidNotificationVisibility: { PRIVATE: 0 },
   SchedulableTriggerInputTypes: { DATE: 'date' }, setNotificationChannelAsync: mocks.channel,
   getPermissionsAsync: async () => ({ granted: true }), scheduleNotificationAsync: mocks.schedule,
   getPresentedNotificationsAsync: mocks.getShown, dismissNotificationAsync: mocks.dismiss,
+  DEFAULT_ACTION_IDENTIFIER: 'default', addNotificationResponseReceivedListener: mocks.listen,
+  getLastNotificationResponse: mocks.getLast, clearLastNotificationResponse: mocks.clearLast,
 }));
 
 describe('avisos que se entregan a Android', () => {
+  it('entrega al abrir la app y al tocar un aviso propio, e ignora el resto', () => {
+    const response = (identifier: string, actionIdentifier = 'default') => ({ actionIdentifier, notification: { request: { identifier } } });
+    const remove = vi.fn();
+    const onOpen = vi.fn();
+    mocks.listen.mockReturnValue({ remove });
+    mocks.getLast.mockReturnValue(response('maca-pedidos-1795971600000-1-1'));
+    const stop = listenForOrderReminder(onOpen);
+    const notify = mocks.listen.mock.calls[0]![0];
+    notify(response('otro-aviso'));
+    notify(response('maca-pedidos-1795971600000-1-2', 'descartar'));
+    notify(response('maca-pedidos-1795971600000-1-3'));
+    expect(onOpen.mock.calls).toEqual([['maca-pedidos-1795971600000-1-1'], ['maca-pedidos-1795971600000-1-3']]);
+    expect(mocks.clearLast).toHaveBeenCalledTimes(2);
+    stop();
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
   it('programa sólo conteo y ordinal en el canal privado y limpia sólo los avisos propios', async () => {
     const now = new Date('2026-11-29T14:00:00Z');
     const privateOrder = { state: 'confirmado', practice: false, deliveryDate: '2026-11-29', shiftId: 'TURNO_CENTINELA',

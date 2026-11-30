@@ -14,20 +14,26 @@ import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
+const BackActive = createContext(true);
+
+export function BackScope({ active, children }: { active: boolean; children: ReactNode }) {
+  return <BackActive.Provider value={active}>{children}</BackActive.Provider>;
+}
 
 /** Android Back closes the current view, as a router would; react-native-web ships a no-op BackHandler. */
 export function useBack(onBack: () => void, enabled = true): void {
+  const active = useContext(BackActive) && enabled;
   const latest = useRef(onBack);
   latest.current = onBack;
   useEffect(() => {
     // Disabled under the lock screen: the view stays mounted there and Back must not discard it (review N1).
-    if (!enabled) return;
+    if (!active) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       latest.current();
       return true;
     });
     return () => subscription.remove();
-  }, [enabled]);
+  }, [active]);
 }
 
 export function useReducedMotion(): boolean {
@@ -784,7 +790,7 @@ export const styles = StyleSheet.create({
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
-  navMarkOn: { backgroundColor: color.gold },
+  navMarkOn: { backgroundColor: color.ink },
   navText: { fontFamily: fontAssets.sansSemibold, fontSize: 11, color: color.muted },
   navTextOn: { color: color.ink },
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },

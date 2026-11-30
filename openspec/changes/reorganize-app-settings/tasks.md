@@ -11,7 +11,7 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 1. Barra de 5 pestañas y rutas
 
-- [ ] 1.1 Cambiar `Tab` en `Root.tsx` a `cotizar | pedidos | clientes | catalogo | ajustes`, con las etiquetas Cotizar, Pedidos, Clientes, Catálogo y Ajustes. Agregar en `art.tsx` íconos de trazo fino para Clientes y Ajustes, sin círculos ni squircles.
+- [x] 1.1 Cambiar `Tab` en `Root.tsx` a `cotizar | pedidos | clientes | catalogo | ajustes`, con las etiquetas Cotizar, Pedidos, Clientes, Catálogo y Ajustes. Agregar en `art.tsx` íconos de trazo fino para Clientes y Ajustes, sin círculos ni squircles.
   - **Evidencia:** prueba del modelo de pestañas (orden, etiquetas y ninguna pestaña vacía) en PASS.
 - [ ] 1.2 Rutas:
   - la barra de marca abre Ajustes → «Tu cuenta y este teléfono» (reemplaza `moreOpen`);
@@ -19,7 +19,7 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
   - una cotización abierta desde una ficha regresa a «Clientes»;
   - el gesto de regresar de Android funciona en cada pestaña.
   - **Evidencia:** pruebas de rutas en PASS y prueba en el S21 en E-019.
-- [ ] 1.3 Llevar `ClientsScreen` a la pestaña Clientes como raíz, sin `BackBar` a «Más», con la función actual intacta.
+- [x] 1.3 Llevar `ClientsScreen` a la pestaña Clientes como raíz, sin `BackBar` a «Más», con la función actual intacta.
   - **Evidencia:** las pruebas existentes de clientes siguen en PASS.
 
 ## 2. Ajustes

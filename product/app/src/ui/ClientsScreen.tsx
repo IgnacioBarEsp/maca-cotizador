@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { CLIENT_CHANNELS, isExpired, type ClientChannel, type QuoteStatus } from '../../../shared/src/domain/quote';
@@ -142,8 +142,8 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
 
 type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile' | 'edit'; id: string };
 
-export function ClientsScreen({ api, onBack, onOpenQuote, onOpenOrder }: {
-  api: SessionApi; onBack: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void;
+export function ClientsScreen({ api, header, onOpenQuote, onOpenOrder }: {
+  api: SessionApi; header: ReactNode; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ClientView>({ kind: 'list' });
@@ -153,7 +153,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote, onOpenOrder }: {
   const showList = () => setView({ kind: 'list' });
   const showProfile = (id: string) => setView({ kind: 'profile', id });
   const formOpen = view.kind === 'new' || (view.kind === 'edit' && client !== undefined);
-  useBack(view.kind === 'list' ? onBack : showList, api.phase === 'lista' && !formOpen);
+  useBack(showList, api.phase === 'lista' && view.kind !== 'list' && !formOpen);
 
   if (view.kind === 'new') {
     return <ClientForm api={api} backLabel="Clientes" onBack={showList} onSaved={showProfile} onUseExisting={showProfile} />;
@@ -205,7 +205,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote, onOpenOrder }: {
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Más" onPress={onBack} />
+      {header}
       <Screen>
         <Title size="title">Clientes</Title>
         <ClientList clients={clients} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />
