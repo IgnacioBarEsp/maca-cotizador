@@ -32,6 +32,8 @@ GoogleService-Info.plist
 # Carpeta MACA (#148): worktrees de los agentes, configuración local y referencias de terceros.
 /.worktrees/
 .claude/launch.json
+.claude/settings.local.json
+.claude/design-gate.json
 __pycache__/
 docs/residencia/guia/*.pdf
 

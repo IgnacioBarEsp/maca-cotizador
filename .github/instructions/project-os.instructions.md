@@ -9,6 +9,7 @@ Reglas por ruta: se aplican cuando coinciden sus patrones; el índice no activa 
 - [documentation](project-os-documentation.instructions.md): `**/*.md`, `docs/**/*`
 - [governance](project-os-governance.instructions.md): `.project-os/**/*`, `.project-constructor/**/*`, `openspec/**/*`, `.github/**/*`
 - [tests](project-os-tests.instructions.md): `**/*.test.*`, `**/*.spec.*`, `test/**/*`, `tests/**/*`
+- [ui-design](project-os-ui-design.instructions.md): `product/app/src/ui/**/*`, `product/app/src/shell/**/*`, `**/prototipo-*.html`, `docs/residencia/ux/**/*`, `landing/**/*.html`, `landing/**/*.css`, `landing/**/*.js`
 - [universal](project-os-universal.instructions.md): `**/*`
 
 - `allow` `read:workspace`, `git:status`, `validate:local`, `test:local`

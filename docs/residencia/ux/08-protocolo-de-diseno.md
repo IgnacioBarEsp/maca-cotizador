@@ -22,7 +22,7 @@ Escribe en 3 líneas cómo piensan las floristas la tarea: qué palabras usan, q
 
 - **Una tarea = una pantalla.** No se reparte en hojas, pasos ni pantallas extra salvo que la tarea de verdad tenga pasos (como el asistente de pedidos).
 - **Presupuesto:** 12 elementos visibles como máximo en 360 × 800, contando filas, controles, textos y la imagen protagonista.
-- **0 líneas de ayuda por defecto.** Cada una se justifica por escrito, y solo si ninguna alternativa de diseño lo resuelve.
+- **0 líneas de ayuda por defecto.** Una línea de ayuda dice cómo usar algo («toca aquí», «desliza para…»). Cada una se justifica por escrito, y solo si ninguna alternativa de diseño lo resuelve. No se confunde con la línea de propósito del paso 2.
 - **Nada redundante.** Si algo ya se ve (por ejemplo, el factor base en la cuenta de arriba), no se repite en otra fila.
 
 ## Paso 2. Que se entienda al verlo, sin instrucciones
@@ -32,6 +32,10 @@ Escribe en 3 líneas cómo piensan las floristas la tarea: qué palabras usan, q
 - **Fila nueva:** solo se ven tenues los valores que se escriben (nombre, factor). Lo calculado (precio, «ganas $0») y las etiquetas («ganas», «×», «$») van normales y se recalculan en vivo.
 - **Se explica con un dato,** no con un párrafo: «Te cuesta $200, lo vendes en $520».
 - **Lenguaje de florería,** nunca de sistema.
+- **Prueba en frío.** La pantalla se entiende sola, sin la pantalla anterior. A alguien que no la diseñó se le muestra solo la captura. Debe poder decir en una frase para qué sirve y qué pasa al tocar la acción principal. Si no puede, primero se cambia el título o el dato protagonista: «El 80 % de $520 es $416» se entiende; «Porcentaje 80 %» no.
+  - Una pantalla que muestra datos propios (una clienta, un pedido, la lista de precios) suele pasar sola, porque sus datos dicen de qué se trata.
+  - **Una herramienta** (calcula, importa, compara) puede llevar **una línea de propósito** bajo el título. Dice para qué sirve en palabras de florería y nunca cómo se usa: «Elige qué porcentaje de tu precio completo quieres cobrar y te digo qué factor ponerle».
+- **Una acción, un efecto.** El botón dice lo que hace y no se adelanta a decisiones de las floristas. En la calculadora de #121, «Agregar este precio» agrega; no ofrece cambiar el precio que ya tienen.
 
 ## Paso 3. Patrones de la casa
 
@@ -43,7 +47,7 @@ Escribe en 3 líneas cómo piensan las floristas la tarea: qué palabras usan, q
   - el listón o la foto real como detalle de identidad;
   - **un solo momento dorado**;
   - filas de 2 líneas como máximo;
-  - divisores solo en listas de 4 filas o más.
+  - divisores solo en listas de 4 filas o más. **Excepción:** la tabla de «Precios y descuentos» lleva divisores entre cada precio, aunque tenga menos filas (Ignacio, 30 de noviembre de 2026).
 
 ## Paso 4. Prototipo con alternativas y elección de Ignacio
 
@@ -64,6 +68,8 @@ Cada pantalla lleva esta tabla en su prototipo o en su evidencia:
 | Píldoras, chips, badges o eyebrows | 0 |
 | Datos repetidos | 0 |
 | Prueba del recién llegado (nombrar en 5 s qué hace cada cosa) | Pasa |
+| Prueba en frío: alguien que no la diseñó ve solo la captura y dice para qué sirve y qué hace la acción principal | Pasa, con su respuesta escrita |
+| Línea de propósito | 0, o 1 en una herramienta |
 | Contraste del texto 4.5:1 y de los indicadores de control 3:1 | Pasa |
 | Objetivos de 48 px | Pasa |
 
@@ -103,10 +109,23 @@ La regla para cada uno está en el [contrato visual](07-contrato-visual.md#indic
 - **Galerías:** Mobbin y Screenlane, para estudiar pantallas reales antes de proponer.
 - **Movimiento** (Emil Kowalski): lo frecuente sin animación; ease-out de 150 a 250 ms; 0.97 al tocar; nunca desde `scale(0)`; «Reducir movimiento» deja solo la opacidad.
 
+## Cuándo se aplica: siempre (el arnés)
+
+El protocolo se aplica **cada vez** que se crea o cambia algo visible: una pantalla, un prototipo, un botón, un texto o un color. Da igual que el pedido sea pequeño o que llegue a mitad de un chat ya empezado. Para que ningún agente dependa de acordarse, hay cuatro recordatorios (#150):
+
+1. **`AGENTS.md` y sus espejos** (Claude Code, Codex, Cursor, Copilot y OpenCode) traen la sección «Design gate», que remite a este archivo.
+2. **La regla por ruta `ui-design`** aparece en cuanto un agente lee o edita la interfaz, los prototipos o la landing.
+3. **Los hooks de Claude Code:**
+   - recuerdan este protocolo cuando un pedido habla de diseño;
+   - no dejan terminar un turno si se tocó un prototipo y falta su prueba en frío.
+4. **`npm run design:cold-open -- <captura> "<propósito esperado>"`** hace la prueba en frío con un modelo de visión local que nunca vio el diseño. Su respuesta se guarda junto a la captura.
+
 ## La revisión adversarial tiene dos mitades
 
 La mitad de código y la mitad de diseño tienen la misma severidad. La de diseño aplica los pasos 0 a 5 a cada pantalla tocada.
 
+- **Ninguna mitad se recorta.** Quien encarga la revisión no puede pedir «solo la mitad de código» si el cambio toca algo visible. Si el diseño se está rehaciendo, se revisa el diseño vigente igual.
 - **Blocker:** interfaz programada sin diseño aprobado.
+- **Major:** una pantalla que no pasa la prueba en frío.
 - **Major:** romper la familia de Ajustes, un indicador anti-slop, el presupuesto o «Se entiende al verlo».
 - **Minor o Question:** se justifican con la referencia de calidad que aplica.
