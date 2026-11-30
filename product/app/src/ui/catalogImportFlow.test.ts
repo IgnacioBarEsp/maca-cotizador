@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { importStep, IMPORT_STEPS } from './ImportScreen';
+import { importStep, IMPORT_STEPS, sheetImportNotice } from './ImportScreen';
 
 vi.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 vi.mock('expo-crypto', () => ({}));
@@ -38,5 +38,7 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain('<ImportScreen api={api} onDone={finish} />');
     expect(catalog).toMatch(/const finish = \(text: string\) => \{\s*setNotice\(text\);\s*setOpen\(null\);/);
     expect(catalog).toContain('<Notice tone="ok">{notice}</Notice>');
+    expect(sheetImportNotice(1, 0)).toBe('Se cargó 1 flor o insumo.');
+    expect(sheetImportNotice(2, 1)).toBe('Se cargaron 2 flores e insumos. 1 fila quedó por corregir.');
   });
 });

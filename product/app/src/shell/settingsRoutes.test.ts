@@ -17,6 +17,10 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toMatch(/const openAccount = \(\) => \{\s*setSettingsOpen\('cuenta'\);[\s\S]*?setTab\('ajustes'\);/);
     expect(root).toContain('onPress={openAccount}');
     expect(root).toContain('initialOpen={settingsOpen}');
+    const brand = readFileSync(join(__dirname, '../ui/kit.tsx'), 'utf8').split('export function BrandBar')[1]?.split('export function BackBar')[0];
+    expect(brand).toContain('<Pressable accessibilityRole="button"');
+    expect(brand).toContain('Abrir «Tu cuenta y este teléfono»');
+    expect(brand).not.toMatch(/status\.needsAction\s*\?\s*\(\s*<Pressable/);
   });
 
   it('una cotización vuelve a la ficha sin sacar a la florista de Clientes', () => {

@@ -10,7 +10,7 @@ export interface SaveInput {
 export interface SaveStatus {
   label: string;
   tone: 'ok' | 'calm' | 'warn';
-  /** True when tapping the state should open «Tu cuenta y este teléfono». */
+  /** True when something needs the florist's attention. */
   needsAction: boolean;
 }
 

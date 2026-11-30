@@ -160,7 +160,7 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
     <>
       <Icon name={status.tone === 'ok' ? 'check' : status.tone === 'warn' ? 'lock' : 'cloud'} size={14} tint={tint} weight={2.4} />
       <Text style={[styles.savedText, { color: tint }]}>{status.label}</Text>
-      {status.needsAction ? <Icon name="chevron" size={13} tint={tint} weight={2.4} /> : null}
+      <Icon name="chevron" size={13} tint={tint} weight={2.4} />
     </>
   );
   // The pill hangs over the bar's edge. The wrapper reaches below it, so on Android the whole 48 px target sits inside
@@ -175,15 +175,9 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
         </View>
         <Image source={WORDMARK} style={styles.wordmark} resizeMode="contain" accessibilityRole="image" accessibilityLabel="MACA D'tallitos florales" />
       </View>
-      {status.needsAction ? (
-        <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Tu cuenta y este teléfono»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
-          <View style={[styles.savedPill, styles.savedPillWarn]}>{pill}</View>
-        </Pressable>
-      ) : (
-        <View style={styles.savedTarget} pointerEvents="none">
-          <View style={styles.savedPill} accessibilityLiveRegion="polite">{pill}</View>
-        </View>
-      )}
+      <Pressable accessibilityRole="button" accessibilityLiveRegion="polite" accessibilityLabel={`${status.label}. Abrir «Tu cuenta y este teléfono»`} onPress={onPress} style={({ pressed }) => [styles.savedTarget, pressed && styles.pressedInstant]} {...immediatePress}>
+        <View style={[styles.savedPill, status.needsAction && styles.savedPillWarn]}>{pill}</View>
+      </Pressable>
     </View>
   );
 }

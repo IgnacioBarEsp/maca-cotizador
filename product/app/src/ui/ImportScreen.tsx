@@ -22,6 +22,12 @@ export function importStep(step: Step, direction: 'back' | 'next', canLoad: bool
   return step === 1 ? 2 : step === 2 && canLoad ? 3 : step;
 }
 
+export function sheetImportNotice(created: number, invalid: number): string {
+  const count = created === 1 ? 'Se cargó 1 flor o insumo.' : `Se cargaron ${created} flores e insumos.`;
+  if (invalid === 0) return count;
+  return count + (invalid === 1 ? ' 1 fila quedó por corregir.' : ` ${invalid} filas quedaron por corregir.`);
+}
+
 export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice: string) => void }) {
   const [step, setStep] = useState<Step>(1);
   const [text, setText] = useState('');
@@ -113,7 +119,7 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
       } else {
         const created = await api.change((deps) => importMaterials(deps, review.result.drafts));
         if (created !== null) {
-          onDone(`Se cargaron ${created} flores e insumos.${review.result.invalid.length > 0 ? ` ${review.result.invalid.length} filas no se cargaron. Corrígelas y cárgalas aparte.` : ''}`);
+          onDone(sheetImportNotice(created, review.result.invalid.length));
           return;
         }
       }
