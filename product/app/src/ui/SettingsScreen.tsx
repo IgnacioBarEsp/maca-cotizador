@@ -47,6 +47,11 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
     const reference = totals?.references.find((ref) => ref.factorId === nextPrice?.id);
     return { mode, example: nextPrice && reference ? priceName(nextPrice) + ' · ' + pricingMoney(reference.priceCents) : null };
   });
+  const sample = base && nextPrice ? [base, nextPrice].map((price) => {
+    const totals = example ? pricingExampleInMode(catalog, example.model, pricing) : null;
+    const reference = totals?.references.find((ref) => ref.factorId === price.id);
+    return reference ? `${priceName(price)} · ${pricingMoney(reference.priceCents)}` : null;
+  }).filter(Boolean).join(' y ') : null;
   const reviews = api.conflicts.flatMap((conflict) => {
     const proposed = proposedPricing(conflict, saved);
     return proposed ? [{ conflictId: conflict.opId, pricing: proposed, seen: saved }] : [];
@@ -137,6 +142,11 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
 
         <View style={styles.mode}>
           <Text style={type.title}>Forma de calcular</Text>
+          <Text style={type.small}>
+            {sample
+              ? `Al pasar a «Porcentajes actualizados», ${sample} suben con el completo. Para volver: «Porcentajes de antes (como en tu Excel)» y «Guardar precios».`
+              : '«Porcentajes actualizados» calcula con el completo (× 1.8 pasa a × 2.08 en 80 %). «Porcentajes de antes (como en tu Excel)» conserva los precios que ya tenías. Para volver: «Porcentajes de antes (como en tu Excel)» y «Guardar precios».'}
+          </Text>
           <View role="radiogroup" accessibilityLabel="Forma de calcular">
             {choices.map(({ mode, example: effect }, index) => {
               const selected = mode === pricing.mode;

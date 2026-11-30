@@ -60,7 +60,7 @@ describe('portada y pantallas de Ajustes', () => {
     expect(prices).toContain('pricing.prices.length < MAX_PRICES');
     expect(prices).toContain('saveFactors(deps, edit.pricing, {}, edit.seen)');
     expect(prices).not.toMatch(/Días de vigencia|Anticipo para reservar/);
-    expect(source('QuoteFlow.tsx')).toContain('Este borrador usa precios anteriores de «Precios y descuentos».');
+    expect(source('QuoteFlow.tsx')).toContain('quoteStaleNotice(pricesChanged, stale.length)');
   });
 
   it('las reglas editan solo vigencia y anticipo y conservan sus límites', () => {
