@@ -61,5 +61,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.lineOnCream },
+  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

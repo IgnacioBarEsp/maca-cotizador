@@ -307,7 +307,7 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   primary: { bg: color.ink, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
-  danger: { bg: color.paper, fg: color.danger, border: 'rgba(155,44,44,0.4)' },
+  danger: { bg: color.paper, fg: color.danger, border: color.dangerLine },
   quiet: { bg: 'transparent', fg: color.blue },
 };
 
@@ -490,7 +490,7 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: color.blue, false: '#D9D4CC' }} thumbColor={color.paper} {...webThumb} />
+        <Switch value={value} trackColor={{ true: color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
       </View>
     </Pressable>
   );

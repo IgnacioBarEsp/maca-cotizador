@@ -4,6 +4,7 @@ import { runContractSuite, type ContractResult } from '../../../shared/src/proto
 import { openScratchStore, storageLabel } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Notice, Screen, Title, useBack } from './kit';
+import { BowRule } from './OrderKit';
 import { color } from './theme';
 
 export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
@@ -41,12 +42,13 @@ export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => voi
       <BackBar label="Ajustes" onPress={onDone} />
       <Screen>
         <Title>Ayuda</Title>
+        <BowRule />
         <Body muted>Para revisar la app junto con quien la hizo.</Body>
         {linked && <Body>Código de este teléfono: {linked}</Body>}
         <Body>Datos guardados en el {storageLabel}.</Body>
         {api.web && <Body>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
         <Body muted>Versión 0.3.1 · {Platform.OS}</Body>
-        <Button variant="gold" label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
+        <Button label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
         {contract && <Body>
           {contract.filter((result) => result.ok).length} de {contract.length} revisiones pasan.

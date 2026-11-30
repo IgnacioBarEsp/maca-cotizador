@@ -4,6 +4,7 @@ import { parseCount } from '../catalog/format';
 import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Field, Notice, Screen, Title, useBack } from './kit';
+import { BowRule } from './OrderKit';
 import { quoteRuleValues } from './settingsRows';
 import { color } from './theme';
 
@@ -49,6 +50,7 @@ export function QuoteRulesScreen({ api, onDone }: { api: SessionApi; onDone: () 
       <BackBar label="Ajustes" onPress={back} />
       <Screen>
         <Title>Reglas de tus cotizaciones</Title>
+        <BowRule />
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {saved && <Notice>Guardé la vigencia y el anticipo de tus cotizaciones.</Notice>}
         {editable ? <>
@@ -56,7 +58,7 @@ export function QuoteRulesScreen({ api, onDone }: { api: SessionApi; onDone: () 
             editable={!saving} error={days === null ? 'Escribe de 1 a 60 días.' : null} onChangeText={(value) => { setSaved(false); setEnteredDays(value); }} />
           <Field plain label="Anticipo para reservar (%)" value={enteredDeposit ?? String(depositPercent)} inputMode="numeric" enterKeyHint="done"
             editable={!saving} error={deposit === null ? 'Escribe de 0 a 100.' : null} onChangeText={(value) => { setSaved(false); setEnteredDeposit(value); }} />
-          <Button label={saving ? 'Guardando' : 'Guardar reglas'} onPress={() => void save()} variant="gold"
+          <Button label={saving ? 'Guardando' : 'Guardar reglas'} onPress={() => void save()}
             disabled={saving || days === null || deposit === null || (enteredDays === null && enteredDeposit === null)} />
         </> : <>
           <Body>Vigencia de {validDays} días</Body>

@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   title: { flex: 1 },
   trigger: { minWidth: TARGET, minHeight: TARGET, alignItems: 'center', justifyContent: 'center' },
   panel: { alignSelf: 'flex-end', width: 248, maxWidth: '100%', backgroundColor: color.paper,
-    borderRadius: radius.md, borderWidth: 1, borderColor: color.lineOnCream },
+    borderRadius: radius.md, borderWidth: 1, borderColor: color.line },
   action: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm,
     minHeight: TARGET, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.md },
   actionText: { ...type.strong, flexShrink: 1 },

@@ -50,7 +50,8 @@
 ## Contrato visual
 
 - PASS · Se resolvieron los dos enlaces desde el [README principal](../../../README.md) al [índice de residencia](../README.md) y de ahí al [contrato visual](../ux/07-contrato-visual.md). También se resolvió el enlace del contrato a E-019.
-- PASS · Seis pantallas y nueve casos negativos. Las mutaciones introducen mayúsculas de estilo, etiquetas sobre el título, colores con opacidad, interletrado negativo, punto final, píldoras o recortes. Cada mutación incumple la regla esperada.
+- PASS · R-04 usa líneas sólidas calculadas sobre la crema. El contrato revisa los tokens y los componentes y estilos del kit que usan las pantallas nuevas. Doce mutaciones sobre copias de archivos detectan mayúsculas, etiquetas sobre el título, opacidad, interletrado negativo, punto final, píldoras o recortes.
+- PASS · R-09 verifica el contraste de la pista apagada frente a la crema y al pulgar de papel. R-10 agrega el listón de MACA a Reglas y Ayuda, con acciones principales en tinta.
 - PASS · Tres suites dirigidas, 121 pruebas. App pasó `tsc --noEmit`.
 
 ## Galaxy S21 y Edge a 360 px

@@ -51,7 +51,7 @@ export function GoldRibbon({ progress, ending }: { progress: number; ending?: 'b
   const trace = useTrace(Math.max(0.025, Math.min(progress, 1)), length);
   return <View style={styles.ribbon} aria-hidden pointerEvents="none">
     <Svg style={styles.flex} width="100%" height={30} viewBox="0 0 300 32" preserveAspectRatio="none">
-      <Path d={path} fill="none" stroke={color.lineOnCream} strokeWidth={1.3} />
+      <Path d={path} fill="none" stroke={color.line} strokeWidth={1.3} />
       <AnimatedPath d={path} fill="none" stroke={color.gold} strokeWidth={2.4} strokeLinecap="round" strokeDasharray={[length, length]} animatedProps={trace} />
     </Svg>
     {ending && <GoldDrawing kind={ending} size={51} />}
