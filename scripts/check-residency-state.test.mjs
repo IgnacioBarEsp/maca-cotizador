@@ -9,6 +9,7 @@ import {
   PRIVATE_SOURCE_DIRS,
   REQUIRED_GUIDES,
   validatePrivateSources,
+  validateDesignAudit,
   validateResidencyState,
 } from './check-residency-state.mjs';
 
@@ -262,4 +263,25 @@ test('no declara éxito si la raíz no es un repositorio Git', () => {
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('un change con superficie ui exige la prueba en frío con PASA en su evidencia (#150)', () => {
+  const errors = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío: alguien que no la diseñó | PASA, «calcular el factor» |', errors);
+  assert.deepEqual(errors, []);
+});
+
+test('rechaza un change ui sin prueba en frío o con la prueba sin PASA (#150)', () => {
+  const missing = [];
+  validateDesignAudit(['documentation', 'ui'], '# E-099\n\nSolo pruebas de código.', missing);
+  assert.match(missing.join('\n'), /debe registrar la prueba en frío/);
+  const failing = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | FALLA: no entendió el factor |', failing);
+  assert.match(failing.join('\n'), /ninguna fila dice PASA/);
+});
+
+test('no exige la prueba en frío a un change sin superficie ui (#150)', () => {
+  const errors = [];
+  validateDesignAudit(['documentation', 'infra-deploy'], 'Sin interfaz.', errors);
+  assert.deepEqual(errors, []);
 });

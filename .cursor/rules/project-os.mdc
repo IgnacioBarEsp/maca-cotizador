@@ -83,6 +83,23 @@ If a new decision appears during CAVEMAN, return to NORMAL and update the approv
 - Keep rollback concrete and proportional to the change.
 - Use `PASS`, `FAIL`, `WARN`, and `SKIP` precisely. `SKIP` never means a check passed.
 
+## Design gate (every visible change)
+
+Any request that creates or changes something visible (a screen, prototype, button, label, color or
+motion) follows `docs/residencia/ux/08-protocolo-de-diseno.md` before code and before showing it to
+Ignacio. Size and timing do not matter: a small request in the middle of a conversation follows it too.
+
+1. Write the florists' mental model first, with its source.
+2. One task per screen: at most 12 visible elements and no how-to lines.
+3. Cold-open test: someone who did not design it sees only the screenshot and states its purpose and
+   its main action. Record the answer (`npm run design:cold-open`).
+4. Use the house patterns and keep one gold moment.
+5. Make a prototype with alternatives; Ignacio chooses before any code.
+6. Attach the step-5 audit table.
+
+An adversarial review of a change that touches anything visible always has both halves, code and
+design. Never request or accept only one half.
+
 ## Context engineering
 
 Start from `docs/engineering/README.md`. Prefer the smallest authoritative
@@ -103,6 +120,7 @@ Reglas por ruta: se aplican cuando coinciden sus patrones; el índice no activa 
 - [documentation](project-os-documentation.mdc): `**/*.md`, `docs/**/*`
 - [governance](project-os-governance.mdc): `.project-os/**/*`, `.project-constructor/**/*`, `openspec/**/*`, `.github/**/*`
 - [tests](project-os-tests.mdc): `**/*.test.*`, `**/*.spec.*`, `test/**/*`, `tests/**/*`
+- [ui-design](project-os-ui-design.mdc): `product/app/src/ui/**/*`, `product/app/src/shell/**/*`, `**/prototipo-*.html`, `docs/residencia/ux/**/*`, `landing/**/*.html`, `landing/**/*.css`, `landing/**/*.js`
 - [universal](project-os-universal.mdc): `**/*`
 
 ### adversarial-review
@@ -113,6 +131,7 @@ Estado: inactiva.
 
 - Review from an independent or clean context.
 - Classify findings as Blocker, Major, Minor, or Question.
+- When the change touches anything visible, review both halves, code and design (docs/residencia/ux/08-protocolo-de-diseno.md), including the cold-open test.
 - Correct all Blockers and Majors before closure.
 - Use the adversarial checklist in AGENTS.md when the harness cannot invoke this skill.
 
