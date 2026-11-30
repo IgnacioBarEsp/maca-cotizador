@@ -25,7 +25,7 @@
 
 ## Ajustes
 
-- PASS · Las cinco filas usan los datos de la app. Con un catálogo ficticio, se omite un ramo sin receta calculable y el siguiente muestra «$200 de costo → $500» con «× 2.5». Sin ramo calculable aparece «Tu costo × 2.5».
+- PASS · Las cuatro filas con dato usan los datos de la app; «Ayuda» lleva solo su nombre, como en el prototipo v4 y en la excepción de la spec (revisión adversarial, Q-03). Con un catálogo ficticio, se omite un ramo sin receta calculable y el siguiente muestra «$200 de costo → $500» con «× 2.5». Sin ramo calculable aparece «Tu costo × 2.5».
 - PASS · Precios y descuentos conserva el límite de diez referencias. El aviso de mantenimiento y el de borrador usan el nombre nuevo. El guardado de reglas conserva las referencias y una cotización nueva toma la vigencia de 10 días y el anticipo de 0 % de la prueba.
 - PASS · El estado de guardado y los avisos permanecen en la cuenta. La revisión local del guardado está en Ayuda. La prueba de vocabulario detecta los tres nombres anteriores en títulos, etiquetas y avisos.
 - PASS · Siete suites dirigidas, 136 pruebas. App pasó `tsc --noEmit`.

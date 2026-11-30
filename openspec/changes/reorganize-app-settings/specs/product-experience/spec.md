@@ -86,7 +86,7 @@ Each destination of the app SHALL live in exactly one place:
 
 ### Requirement: Ajustes explains itself with real data
 
-The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotizaciones», «Preferencias», «Tu cuenta y este teléfono» and «Ayuda». Each entry SHALL show a real datum of the shop or the phone that explains what it controls, not a generic description:
+The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotizaciones», «Preferencias», «Tu cuenta y este teléfono» and «Ayuda». Each entry except «Ayuda» SHALL show a real datum of the shop or the phone that explains what it controls, not a generic description; «Ayuda» SHALL show only its name, as in the approved prototype:
 - «Precios y descuentos» SHALL show the base «tu costo ×» and, for a sample bouquet of the catalog, its cost and its full price;
 - «Reglas de tus cotizaciones» SHALL show the validity days and the deposit percent.
 
