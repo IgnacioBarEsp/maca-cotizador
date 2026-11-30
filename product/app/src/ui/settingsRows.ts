@@ -10,9 +10,9 @@ export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'a
 
 export function preferenceSummary({ vibration, reminders, motion }: DevicePreferences): string {
   return [
-    vibration ? 'Vibra' : 'Sin vibración',
+    vibration ? 'Con vibración' : 'Sin vibración',
     reminders ? 'con avisos' : 'sin avisos',
-    motion === 'reducido' ? 'reducido' : 'del teléfono',
+    motion === 'reducido' ? 'menos movimiento' : 'movimiento normal',
   ].join(' · ');
 }
 

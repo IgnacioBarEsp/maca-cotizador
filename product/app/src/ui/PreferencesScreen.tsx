@@ -42,8 +42,8 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
             onChange={(value) => void save({ vibration: value })} />
           <Toggle label="Avisos de pedidos" hint={reminderHint} value={reminders} disabled={saving}
             onChange={(value) => void save({ reminders: value })} />
-          <Toggle label="Movimiento" accessibilityLabel="Reducir movimiento"
-            hint={motion === 'reducido' ? 'Reducido' : 'Igual que el teléfono'} value={motion === 'reducido'} disabled={saving}
+          <Toggle label="Reducir movimiento" accessibilityLabel="Reducir movimiento"
+            hint={motion === 'reducido' ? 'Menos animaciones en toda la app' : 'Igual que el teléfono'} value={motion === 'reducido'} disabled={saving}
             onChange={(value) => void save({ motion: value ? 'reducido' : 'sistema' })} />
         </View>
         {error && <Notice tone="error">No se guardó la preferencia. Inténtalo otra vez.</Notice>}

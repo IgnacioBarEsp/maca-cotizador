@@ -28,7 +28,7 @@ describe('portada y pantallas de Ajustes', () => {
     expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, summary, 'Todo guardado')).toEqual([
       { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: '$200 de costo → $500' },
       { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
-      { page: 'preferencias', title: 'Preferencias', detail: 'Vibra · sin avisos · reducido' },
+      { page: 'preferencias', title: 'Preferencias', detail: 'Con vibración · sin avisos · menos movimiento' },
       { page: 'cuenta', title: 'Tu cuenta y este teléfono', detail: 'Todo guardado' },
       { page: 'ayuda', title: 'Ayuda' },
     ]);

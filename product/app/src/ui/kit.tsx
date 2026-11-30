@@ -494,6 +494,9 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
   );
 }
 
+// React Native Web paints the thumb of a switched-on Switch teal unless activeThumbColor is given (web-only prop).
+const webThumb = Platform.OS === 'web' ? ({ activeThumbColor: color.paper } as object) : {};
+
 export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
 }) {
@@ -507,7 +510,7 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: color.blue, false: '#D9D4CC' }} thumbColor={color.paper} />
+        <Switch value={value} trackColor={{ true: color.blue, false: '#D9D4CC' }} thumbColor={color.paper} {...webThumb} />
       </View>
     </Pressable>
   );

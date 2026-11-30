@@ -49,3 +49,32 @@
 - PASS · Se resolvieron los dos enlaces desde el [README principal](../../../README.md) al [índice de residencia](../README.md) y de ahí al [contrato visual](../ux/07-contrato-visual.md). También se resolvió el enlace del contrato a E-019.
 - PASS · Seis pantallas y nueve casos negativos. Las mutaciones introducen mayúsculas de estilo, etiquetas sobre el título, colores con opacidad, interletrado negativo, punto final, píldoras o recortes. Cada mutación incumple la regla esperada.
 - PASS · Tres suites dirigidas, 121 pruebas. App pasó `tsc --noEmit`.
+
+## Galaxy S21 y web a 360 px
+
+Comprobado el 29 de noviembre de 2026 en el Galaxy S21 con un APK de la rama instalado como paquete aparte (`com.residencia.maca.settingsqa`, compilado en `a2ab9ad` sin variables públicas). La app de MACA (`com.residencia.maca` v0.3.1) no se tocó: conservó su versión, su fecha de instalación y la alarma del aviso del 30 de noviembre a las 12:00 (pendiente 4.3b de E-017). El paquete aparte no entró con ninguna cuenta: usa solo los valores de ejemplo de `seed.ts` («× 2.6», vigencia 3 días y anticipo 50 %).
+
+- PASS · La barra muestra Cotizar, Pedidos, Clientes, Catálogo y Ajustes, y no aparece «Más». Clientes abre su lista con buscador y «Nueva ficha». Catálogo abre su menú «⋯» con «Agregar un ramo» y «Cargar desde Excel», y Atrás cierra el menú sin salir de Catálogo.
+- PASS · Atrás regresa de Preferencias a Ajustes. En la raíz de Ajustes, Atrás lleva a Cotizar. En la raíz de Cotizar, Atrás sale de la app.
+- PASS · Al apagar la vibración y encender «Reducir movimiento», la portada de Ajustes resume el cambio. Las dos preferencias siguen igual después de cerrar la app a la fuerza y abrirla otra vez. Después se regresaron a sus valores por defecto.
+- PASS · Ajustes y Preferencias siguen el orden, la jerarquía y el listón del prototipo v4 (pantallas 1 y 7): [Ajustes](E-019/01-ajustes-v4-vs-s21.png), [Preferencias](E-019/02-preferencias-v4-vs-s21.png) y [menú, Clientes, reinicio y Atrás](E-019/03-s21-menu-clientes-reinicio-atras.png).
+  - Fechas especiales (#135) y Sonidos (#116) no se muestran porque llegan con esos issues.
+  - Sin un ramo con precio calculable, la fila de precios muestra «Tu costo × 2.6», como pide el diseño.
+- PASS · La web a 360 px coincide con el teléfono: [Ajustes, Preferencias y el menú de Catálogo](E-019/04-web-360-ajustes-preferencias-catalogo.png). Se capturó en el navegador integrado (Chromium) con la exportación web de la rama, servida en local y con una clave local de prueba.
+- PASS · Correcciones de esta revisión:
+  - «Movimiento» pasa a «Reducir movimiento», con la ayuda «Menos animaciones en toda la app» o «Igual que el teléfono»;
+  - el resumen de la portada pasa a «Con vibración · sin avisos · movimiento normal»;
+  - el interruptor encendido en la web usa el papel de la marca y no el verde azulado de React Native Web.
+- WARN · El selector de archivos del teléfono usa el módulo nativo `FileSystem` que Expo SDK 57 incluye a través de `expo`, sin una dependencia directa. Si una versión futura lo quita, la app avisa «No pude leer el archivo» y se puede pegar las celdas. Lo debe juzgar la revisión adversarial.
+- SKIP · No se probó tocar un aviso de pedido en el teléfono, porque el paquete aparte no tiene cuenta y la app de MACA no debía tocarse antes de las 12:00 del 30 de noviembre. Lo cubren las pruebas de despacho de avisos de la sección de rutas.
+
+## Pruebas completas
+
+Ejecutadas el 29 de noviembre de 2026 sobre la rama, con las correcciones de esta revisión.
+
+| Paquete | Archivos de Vitest | Pruebas de Vitest | Pruebas de Node | Resultado |
+|---|---:|---:|---:|---|
+| App | 38 | 320 | 9 | PASS |
+| Shared | 9 | 93 | — | PASS |
+
+- PASS · App pasó `tsc --noEmit`. `npm run openspec:validate` validó 18 de 18. Frente a la línea base no se perdió ninguna prueba: App pasó de 267 a 320 en Vitest y Shared quedó en 93.
