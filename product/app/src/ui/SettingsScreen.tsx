@@ -13,11 +13,12 @@ import { color, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 
 type Edit = { pricing: WorkshopPricing; seen: WorkshopPricing; conflictId?: string };
+type Editor = { initial: WorkshopPrice; pricing: WorkshopPricing; seen: WorkshopPricing };
 
-export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
+export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
   const { catalog } = api;
   const [edit, setEdit] = useState<Edit | null>(null);
-  const [editor, setEditor] = useState<WorkshopPrice | null>(null);
+  const [editor, setEditor] = useState<Editor | null>(null);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const radioRefs = useRef<Array<View | null>>([]);
@@ -57,9 +58,13 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
     return proposed ? [{ conflictId: conflict.opId, pricing: proposed, seen: saved }] : [];
   });
 
-  function apply(next: WorkshopPricing) {
-    if (!saved) return;
-    setEdit({ ...edit, seen: edit?.seen ?? saved, pricing: next });
+  function openEditor(initial: WorkshopPrice) {
+    if (saved && pricing) setEditor({ initial, pricing, seen: edit?.seen ?? saved });
+  }
+
+  function apply(next: WorkshopPricing, seen = edit?.seen ?? saved) {
+    if (!seen) return;
+    setEdit({ ...edit, seen, pricing: next });
     setNotice('');
     setEditor(null);
   }
@@ -97,7 +102,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
           {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo} />}
           <View style={styles.copy}>
             {example && <Text style={type.small}>{example.model.name}</Text>}
-            {editable ? <Tap wide instant style={styles.editFormula} onPress={() => setEditor(base)}
+            {editable ? <Tap wide instant style={styles.editFormula} onPress={() => openEditor(base)}
               accessibilityLabel={`Cambiar × ${base.multiplier} del precio completo`}>
               {equation}
               <Text style={type.small}>Toca × {base.multiplier} para cambiar el precio completo</Text>
@@ -128,7 +133,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
               </>
             );
             return <View key={price.id} style={index > 0 && pricing.prices.length >= 4 && styles.divider}>
-              {editable ? <Tap wide instant style={styles.row} onPress={() => setEditor(price)}
+              {editable ? <Tap wide instant style={styles.row} onPress={() => openEditor(price)}
                 accessibilityLabel={[`Editar ${name}`, value, amount, ref && example ? priceGainLabel(ref.priceCents, example.totals.costCents) : null, price.isPromo && 'Promoción de fecha especial'].filter(Boolean).join('. ')}>
                 {row}
               </Tap> : <View style={styles.row}>{row}</View>}
@@ -136,7 +141,7 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
           })}
         </View>
 
-        {editable && base && pricing.prices.length < MAX_PRICES && <Button label="Agregar precio" onPress={() => setEditor({
+        {editable && base && pricing.prices.length < MAX_PRICES && <Button label="Agregar precio" onPress={() => openEditor({
           id: randomUUID(), label: '', multiplier: base.multiplier, percent: '100', isBase: false, isPromo: false,
         })} />}
 
@@ -181,8 +186,8 @@ export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () =>
             onPress={() => { setEdit(null); setNotice(''); api.setMessage(''); }} />
         </View>}
       </Screen>
-      {editor && <PriceEditor key={editor.id} initial={editor} pricing={pricing} catalog={catalog} model={example?.model}
-        reduced={reduced} vibration={api.preferences.vibration} onClose={() => setEditor(null)} onApply={apply} />}
+      {editor && <PriceEditor key={editor.initial.id} initial={editor.initial} pricing={editor.pricing} visible={active && api.phase === 'lista'} catalog={catalog} model={example?.model}
+        reduced={reduced} vibration={api.preferences.vibration} onClose={() => setEditor(null)} onApply={(next) => apply(next, editor.seen)} />}
     </View>
   );
 }

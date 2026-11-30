@@ -59,7 +59,7 @@ export function baseFactor(factors: Factor[]): Factor | undefined {
   return factors.find((factor) => factor.isBase) ?? factors[0];
 }
 
-const PERCENT_LABEL = /^(?:al\s+)?\d+(?:[.,]\d+)?\s*%$/i;
+export const PERCENT_LABEL = /^(?:al\s+)?\d+(?:[.,]\d+)?\s*%$/i;
 
 /** «al 100 %» from the factor label «100 %», or the label as is when it has another form. */
 export function referenceName(factor: Pick<Factor, 'label'>): string {

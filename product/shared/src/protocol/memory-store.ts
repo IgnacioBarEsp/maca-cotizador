@@ -106,10 +106,11 @@ export class MemoryRecordStore implements RecordStore {
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
     this.transaction((draft) => {
       for (const record of records) draft.records.set(recordKey(record.entity, record.id), clone(record));
       purgeTraces(draft, tombstoneKeys(records));
+      draft.conflicts.push(...clone(conflicts));
       applyMeta(draft, meta);
     });
   }

@@ -14,15 +14,17 @@ import { preferenceSummary, settingsRows, type SettingsPage } from './settingsRo
 import { SettingsScreen } from './SettingsScreen';
 import { color, space, TARGET, type } from './theme';
 
-export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: {
+export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote, onOpenPage, active = true }: {
   api: SessionApi; status: SaveStatus; initialOpen?: SettingsPage | null; onOpenQuote: (quote: QuoteRecord) => void;
+  onOpenPage?: (page: SettingsPage | null) => void; active?: boolean;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen);
-  const close = () => { api.setMessage(''); setOpen(null); };
-  if (open === 'precios') return <SettingsScreen api={api} onDone={close} />;
+  const selectPage = (page: SettingsPage | null) => { setOpen(page); onOpenPage?.(page); };
+  const close = () => { api.setMessage(''); selectPage(null); };
+  if (open === 'precios') return <SettingsScreen api={api} active={active} onDone={close} />;
   if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
   if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
-  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => setOpen('precios')} />;
+  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
   if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
 
   const pending = api.failed.length + api.conflicts.length;
@@ -41,7 +43,7 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: 
           {rows.map(({ page, title, detail, value }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
               <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value].filter(Boolean).join('. ')}
-                onPress={() => { api.setMessage(''); setOpen(page); }}>
+                onPress={() => { api.setMessage(''); selectPage(page); }}>
                 <View style={styles.copy}>
                   <Text style={type.heading}>{title}</Text>
                   {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}

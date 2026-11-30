@@ -60,8 +60,8 @@ export interface RecordStore {
   setMeta(entries: Record<string, string | null>): Promise<void>;
   /** Rejects the whole commit, writing nothing, when a failed op is not in the outbox. */
   applyPushResults(commit: PushResultsCommit): Promise<void>;
-  /** Stores a pull page together with the new cursor and other meta entries. */
-  applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void>;
+  /** Stores a pull page, its cursor and any proposals attached to records restored on that page. */
+  applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts?: Conflict[]): Promise<void>;
   /**
    * Replaces every record with the given ones and drops the given op ids from the outbox, the failed
    * list and the conflicts; used after a dataset epoch change.

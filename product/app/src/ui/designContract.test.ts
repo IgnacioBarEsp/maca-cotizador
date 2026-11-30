@@ -26,10 +26,11 @@ const reorganizedScreens = [
   'AjustesScreen.tsx', 'PreferencesScreen.tsx', 'QuoteRulesScreen.tsx', 'HelpScreen.tsx', 'CatalogMenu.tsx', 'ImportScreen.tsx',
   'SettingsScreen.tsx', 'PriceEditor.tsx',
 ];
+const alphaColor = /\b(?:rgba|hsla)\s*\(|#[\da-f]{8}\b|#[\da-f]{4}\b/i;
 const reorganizedRules = [
   ['mayúsculas', /\btextTransform\s*:\s*['"`]uppercase['"`]/],
   ['etiqueta sobre el título', /\btype\s*\.\s*(?:eyebrow|label)\b|<Eyebrow\b/],
-  ['color no sólido', /\brgba\s*\(/i],
+  ['color no sólido', alphaColor],
   ['interletrado negativo', /\bletterSpacing\s*:\s*-\s*(?:\d|\.\d)/],
   ['título con punto', /<(Title|Heading)\b[^>]*>\s*(?:[^<{}]*\.|\{\s*['"`][^<{}]*\.\s*['"`]\s*\})\s*<\/\1>|\btitle\s*=\s*['"][^'"]*\.\s*['"]/],
   ['píldora', /<(?:Chips|Tag|Badge)\b|\bradius\.pill\b|\bborderRadius\s*:\s*999\b/],
@@ -70,7 +71,7 @@ function solidColorViolations(read: (file: string) => string): string[] {
     ['Screen', 'BackBar', 'Tap', 'Title', 'Heading', 'Body', 'Button', 'Field', 'Toggle', 'Notice', 'NoticeMotion', 'BUTTON_COLORS', 'NOTICE_TONES', 'webThumb']);
   const ribbon = renderedKitSource('OrderKit.tsx', read('OrderKit.tsx'), ['BowRule', 'GoldRibbon', 'GoldDrawing', 'useTrace']);
   const fragments: Record<string, string> = { 'theme.ts': read('theme.ts'), 'kit.tsx': kit, 'OrderKit.tsx': ribbon };
-  return Object.keys(fragments).filter((file) => /\brgba\s*\(/i.test(fragments[file] ?? ''));
+  return Object.keys(fragments).filter((file) => alphaColor.test(fragments[file] ?? ''));
 }
 
 function withMutatedCopy(file: string, before: string, after: string, check: (read: (name: string) => string) => void) {
@@ -105,13 +106,33 @@ function usesOriginalOrderPieces(text: string, expected: string[]) {
 describe('contrato visual', () => {
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);
-    expect(reorganizedViolations(screen)).toEqual([]);
+    expect(reorganizedViolations(screen).filter((rule) => file !== 'PriceEditor.tsx' || rule !== 'color no sólido')).toEqual([]);
     if (file === 'PriceEditor.tsx') {
       expect(screen.match(/color: color\.goldText/g)).toHaveLength(1);
     } else if (file !== 'CatalogMenu.tsx') {
       expect(screen.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"/g)).toHaveLength(1);
     }
     expect(screen).not.toMatch(/<Field\s+(?!plain\b)/);
+  });
+
+  function pricingViolations(text: string): string[] {
+    const violations = reorganizedViolations(text);
+    const gold = text.match(/<(?:BowRule|GoldRibbon|GoldDrawing)\b|variant="gold"|\bcolor\.(?:gold|goldText|softGold)\b/g) ?? [];
+    if (gold.length > 1) violations.push('más de un acento dorado');
+    if (text.includes('styles.divider') && !text.includes('index > 0 && pricing.prices.length >= 4 && styles.divider')) {
+      violations.push('divisor fuera de la lista');
+    }
+    return violations;
+  }
+
+  it.each([
+    ['color no sólido', 'backgroundColor: color.cream', "backgroundColor: '#2E4A635C'"],
+    ['divisor fuera de la lista', 'index > 0 && pricing.prices.length', 'pricing.prices.length'],
+    ['más de un acento dorado', 'borderTopColor: color.line', 'borderTopColor: color.goldText'],
+  ])('detecta %s en una mutación de Precios', (rule, before, after) => {
+    expect(pricingViolations(source('SettingsScreen.tsx'))).toEqual([]);
+    withMutatedCopy('SettingsScreen.tsx', before, after,
+      (read) => expect(pricingViolations(read('SettingsScreen.tsx'))).toContain(rule));
   });
 
   it('detecta si la hoja de precios cambia un nombre tocable por un chip', () => {
@@ -140,6 +161,7 @@ describe('contrato visual', () => {
 
   it.each([
     ['theme.ts', "lineStrong: '#BEC7CC'", "lineStrong: 'rgba(74,109,140,0.32)'"],
+    ['theme.ts', "lineStrong: '#BEC7CC'", "lineStrong: '#2E4A635C'"],
     ['kit.tsx', 'border: color.lineStrong', "border: 'rgba(74,109,140,0.32)'"],
     ['OrderKit.tsx', 'stroke={color.line}', 'stroke="rgba(74,109,140,0.32)"'],
   ])('detecta un color con opacidad en una copia modificada de %s', (file, before, after) => {

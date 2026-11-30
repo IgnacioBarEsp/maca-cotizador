@@ -6,7 +6,7 @@ import { parseMultiplier } from '../catalog/format';
 import type { Catalog } from '../catalog/repository';
 import { selectionTick } from '../platform/haptics';
 import { Body, Button, Field, Tap, Title, Toggle } from './kit';
-import { invalidPricingPriceNames, parsePricePercent, pricingExampleInMode, pricingMoney, priceGainLabel, pricingStep } from './pricingPreview';
+import { invalidPricingPriceNames, parsePricePercent, pricingExampleInMode, pricingMoney, pricingStep } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
 
 const SUGGESTED_NAMES = ['Temporada alta', 'San Valentín', 'Día de las Madres', 'Clienta frecuente', 'Eventos'];
@@ -18,13 +18,14 @@ export function PriceGain({ priceCents, costCents }: { priceCents: number; costC
   </Text>;
 }
 
-export function PriceEditor({ initial, pricing, catalog, model, vibration, reduced, onClose, onApply }: {
+export function PriceEditor({ initial, pricing, catalog, model, vibration, reduced, visible, onClose, onApply }: {
   initial: WorkshopPrice;
   pricing: WorkshopPricing;
   catalog: Catalog;
   model?: Catalog['models'][number];
   vibration: boolean;
   reduced: boolean;
+  visible: boolean;
   onClose: () => void;
   onApply: (pricing: WorkshopPricing) => void;
 }) {
@@ -47,7 +48,7 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
     : [...pricing.prices, candidate];
   const next = { ...pricing, prices };
   const validFactors = multiplier !== null && percent !== null && resolveFactors({ ...next, mode: 'percentage' }) !== null;
-  const invalidNames = validFactors ? [] : invalidPricingPriceNames(next);
+  const invalidNames = validFactors ? [] : invalidPricingPriceNames({ ...next, mode: 'percentage' });
   const validName = candidate.label.length > 0 && candidate.label.length <= SHORT_TEXT_MAX;
   const result = model && validFactors ? pricingExampleInMode(catalog, model, next) : null;
   const ref = result?.references.find((reference) => reference.factorId === price.id);
@@ -68,6 +69,7 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
     setPrice((current) => ({ ...current, multiplier: value }));
   };
   const remove = () => onApply({ ...pricing, prices: pricing.prices.filter(({ id }) => id !== price.id) });
+  if (!visible) return null;
   return (
     <Modal transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -88,7 +90,7 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
               </Tap>)}
             </View>}
             {showPercent && <View style={styles.stepper}>
-              <Button compact variant="secondary" label="− 5" accessibilityLabel="Restar 5 puntos al porcentaje"
+              <Button instant compact variant="secondary" label="− 5" accessibilityLabel="Restar 5 puntos al porcentaje"
                 disabled={!step(-5)} onPress={() => applyStep(-5)} />
               <View style={styles.input}>
                 <Text style={type.strong}>Porcentaje del completo</Text>
@@ -98,7 +100,7 @@ export function PriceEditor({ initial, pricing, catalog, model, vibration, reduc
                   <Text style={type.title}>%</Text>
                 </View>
               </View>
-              <Button compact variant="secondary" label="+ 5" accessibilityLabel="Sumar 5 puntos al porcentaje"
+              <Button instant compact variant="secondary" label="+ 5" accessibilityLabel="Sumar 5 puntos al porcentaje"
                 disabled={!step(5)} onPress={() => applyStep(5)} />
             </View>}
             {showFactor && <Field plain label="Tu costo ×" prefix="×" keyboardType="decimal-pad"

@@ -163,9 +163,11 @@ function Shell({ api }: { api: SessionApi }) {
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
   const [settingsKey, setSettingsKey] = useState(0);
+  const [keepPrices, setKeepPrices] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState<'cuenta' | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
   const openAccount = () => {
+    setKeepPrices(false);
     setSettingsOpen('cuenta');
     setSettingsKey((key) => key + 1);
     setTab('ajustes');
@@ -237,7 +239,13 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
-          {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
+          {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, tab !== 'ajustes' && styles.hidden]}
+            aria-hidden={tab !== 'ajustes'} importantForAccessibility={tab === 'ajustes' ? 'auto' : 'no-hide-descendants'}>
+            <BackScope active={!hideTabs && tab === 'ajustes' && api.phase === 'lista'}>
+              <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote}
+                active={!hideTabs && tab === 'ajustes'} onOpenPage={(page) => setKeepPrices(page === 'precios')} />
+            </BackScope>
+          </View>}
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>

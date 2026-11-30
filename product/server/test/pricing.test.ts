@@ -83,6 +83,33 @@ describe('configuración de precios en el Worker v3', () => {
     expect((await readServer())?.revision).toBe(current!.revision);
   });
 
+  it('reabre propuestas pendientes, fallidas y en conflicto contra el par restaurado', async () => {
+    const client = await device();
+    const second = await device();
+    const before = (await readLocal(client))!;
+    const conflict = await client.engine.update('setting', SETTING_ID, pair('independent', '1.65'));
+    await second.engine.update('setting', SETTING_ID, pair('percentage', '1.9'));
+    await second.engine.sync();
+    expect(await client.engine.sync()).toMatchObject({ conflicts: 1 });
+    const failed = await client.engine.update('setting', SETTING_ID, pair('independent', '1.55'));
+    await client.store.applyPushResults({ removeOpIds: [], records: [], conflicts: [],
+      failed: [{ op: failed, localSeq: 2, reason: 'fallo ficticio', record: null }] });
+    const pending = await client.engine.update('setting', SETTING_ID, pair('percentage', '1.45'));
+    await env.DB.batch([
+      env.DB.prepare("UPDATE records SET revision = ?, seq = ?, last_op_id = ?, fields = ? WHERE entity = 'setting' AND id = ?")
+        .bind(before.revision, before.seq, before.lastOpId, JSON.stringify(before.fields), SETTING_ID),
+      env.DB.prepare("UPDATE meta SET value = 'epoch-prices-restored' WHERE key = 'epoch'"),
+      env.DB.prepare("UPDATE meta SET value = ? WHERE key = 'restored_at_seq'").bind(String(before.seq)),
+    ]);
+    expect(await client.engine.sync()).toMatchObject({ state: 'synced', epochChanged: true, conflicts: 3, pending: 0 });
+    expect(await client.store.listFailed()).toEqual([]);
+    expect(await readLocal(client)).toMatchObject({ fields: before.fields, revision: before.revision });
+    expect(await client.store.listConflicts()).toEqual(expect.arrayContaining([pending, failed, conflict].map((op) =>
+      expect.objectContaining({ opId: op.opId, op, current: expect.objectContaining({ fields: before.fields, revision: before.revision }) }))));
+    expect(await client.store.getMeta('restoredPricingOps')).toBeNull();
+    expect(await client.engine.sync()).toMatchObject({ conflicts: 0, pending: 0 });
+  });
+
   it('da 426 a push/pull antiguos y reconcilia operaciones heredadas al actualizar', async () => {
     const old = await device();
     const updated = await device();

@@ -1,4 +1,6 @@
 import { env } from 'cloudflare:test';
+import { SEED_SETTINGS, SETTING_ID } from '../../shared/src/domain/seed';
+import { initializePrices, type WorkshopPrice } from '../../shared/src/domain/workshop-pricing';
 import { recordKey, type LocalRecord } from '../../shared/src/protocol/index';
 import { normalizePhone, type EntityName, type Fields, type PushRequest } from '../../shared/src/protocol/types';
 import { nextOrderState, type OrderState } from '../../shared/src/domain/order';
@@ -166,6 +168,20 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
     clients.push(client);
   }
 
+  // Queue competing price pairs from the same revisions before the first network turn.
+  if (clients.length > 1) {
+    for (const [index, client] of clients.entries()) {
+      await client.engine.sync();
+      const record = await client.store.getRecord('setting', SETTING_ID);
+      const stored = JSON.parse(String(record?.fields.factors ?? SEED_SETTINGS.factors)) as WorkshopPrice[];
+      const prices = record?.fields.pricingMode ? stored : initializePrices(stored);
+      await client.engine.update('setting', SETTING_ID, {
+        pricingMode: index % 2 === 0 ? 'independent' : 'percentage',
+        factors: JSON.stringify(prices.map((price) => price.id === 'f80' ? { ...price, multiplier: (1.6 + index / 10).toFixed(2) } : price)),
+      });
+    }
+  }
+
   for (let step = 0; step < options.steps; step += 1) {
     const client = pick(random, clients);
     if (!client) break;
@@ -213,6 +229,8 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
 
   // 1. No stuck operations and 2. every client converges to the server state.
   for (const [index, client] of clients.entries()) {
+    ctx.stats.pricingConflicts = (ctx.stats.pricingConflicts ?? 0) + (await client.store.listConflicts())
+      .filter(({ op }) => op.entity === 'setting' && op.fields.pricingMode !== undefined).length;
     const pending = (await client.store.listPending()).length;
     if (pending > 0) violations.push(`cliente ${index}: ${pending} operaciones atascadas`);
     const local = new Map(

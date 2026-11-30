@@ -7,7 +7,7 @@ import type { Conflict } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
 import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
-import { referenceName } from './labels';
+import { PERCENT_LABEL, referenceName } from './labels';
 
 export const PRICING_NAMES: Record<PricingMode, string> = {
   percentage: 'Porcentajes actualizados',
@@ -48,8 +48,6 @@ export function pricingExampleInMode(catalog: Catalog, model: Catalog['models'][
   return totals.ok ? totals.totals : null;
 }
 
-const PERCENT_LABEL = /^(?:al\s+)?\d+(?:[.,]\d+)?\s*%$/i;
-
 export function priceName(price: WorkshopPrice): string {
   if (price.isBase && /^\s*(?:al\s+)?100\s*%\s*$/i.test(price.label)) return 'Precio completo';
   const label = referenceName(price);
@@ -63,7 +61,7 @@ export function priceValue(price: WorkshopPrice, mode: PricingMode): string {
   const percent = Rational.fromDecimal(price.percent);
   const discount = Rational.of(100).sub(percent);
   const percentText = (value: Rational) => value.toFixed(16).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
-  if (/^\s*(?:al\s+)?\d+(?:[.,]\d+)?\s*%\s*$/i.test(price.label)) {
+  if (PERCENT_LABEL.test(price.label.trim())) {
     const named = price.label.match(/\d+(?:[.,]\d+)?/)?.[0]?.replace(',', '.');
     if (named && percent.compare(Rational.fromDecimal(named)) === 0) return '';
   }

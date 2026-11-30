@@ -26,6 +26,7 @@ import {
   type PushRequest,
   type PushResponse,
 } from './types';
+import { SETTING_ID } from '../domain/seed';
 import { validateRecord } from '../domain/dictionary';
 
 export class NetworkError extends Error {
@@ -89,6 +90,7 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
 
@@ -312,7 +314,19 @@ export class SyncEngine {
         const kept = recovered.filter((entry) => !deleted.has(recordKey(entry.entity, entry.id)));
         if (kept.length !== recovered.length) meta[META.recovered] = JSON.stringify(kept);
       }
-      await this.store.applyPullPage(records, meta);
+      const restored = body.records.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
+      const conflicts: Conflict[] = [];
+      if (restored) {
+        const proposals = JSON.parse((await this.store.getMeta(META.restoredPricingOps)) ?? '[]') as Operation[];
+        for (const op of proposals) {
+          if (!restored.deleted && restored.lastOpId !== op.opId) {
+            conflicts.push({ opId: op.opId, op, current: restored });
+          }
+        }
+        if (proposals.length) meta[META.restoredPricingOps] = null;
+      }
+      await this.store.applyPullPage(records, meta, conflicts);
+      report.conflicts += conflicts.length;
       report.pulled += records.length;
       cursor = body.nextCursor;
       if (!body.hasMore) break;
@@ -423,17 +437,19 @@ export class SyncEngine {
   private async changeEpoch(epoch: string, restoredAtSeq: number): Promise<void> {
     const records = await this.store.listRecords();
     const pending = await this.store.listPending();
-    const pendingKeys = new Set(pending.map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+    const failed = await this.store.listFailed();
+    const conflicts = await this.store.listConflicts();
     const lost = records.filter((record) => record.seq > restoredAtSeq);
     const lostKeys = new Set(lost.map((record) => recordKey(record.entity, record.id)));
-    // Pending, failed and conflicting ops of a lost record would all point at a record the server no
-    // longer has (review N3), so they leave together with it.
-    const ofLost = (op: Operation) => lostKeys.has(recordKey(op.entity, op.entityId));
-    const dropOpIds = [
-      ...pending.filter((entry) => ofLost(entry.op)).map((entry) => entry.op.opId),
-      ...(await this.store.listFailed()).filter((entry) => ofLost(entry.op)).map((entry) => entry.op.opId),
-      ...(await this.store.listConflicts()).filter((conflict) => ofLost(conflict.op)).map((conflict) => conflict.opId),
-    ];
+    const operations = [...pending, ...failed, ...conflicts].map(({ op }) => op);
+    // Pricing writes are reviewed against the restored pair, even if that record's old sequence survived.
+    const previousProposals = JSON.parse((await this.store.getMeta(META.restoredPricingOps)) ?? '[]') as Operation[];
+    const pricing = operations.filter((op) => changesPricing(op.entity, op.fields));
+    const proposals = new Map([...previousProposals, ...pricing].map((op) => [op.opId, op]));
+    const dropOpIds = operations.filter((op) =>
+      lostKeys.has(recordKey(op.entity, op.entityId)) || proposals.has(op.opId)).map((op) => op.opId);
+    const dropped = new Set(dropOpIds);
+    const pendingKeys = new Set(pending.filter(({ op }) => !dropped.has(op.opId)).map(({ op }) => recordKey(op.entity, op.entityId)));
     const previous = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
     const recovered = [
       ...previous,
@@ -448,6 +464,7 @@ export class SyncEngine {
         [META.epoch]: epoch,
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
+        [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,
     );

@@ -247,12 +247,16 @@ export class IndexedDbRecordStore implements RecordStore {
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
     const stored = await Promise.all(records.map((record) => this.sealRecord(record)));
     const sealedMeta = await this.sealMeta(meta);
+    const restored = await Promise.all(conflicts.map(async ({ opId, op, current }) => ({
+      opId, op: await this.sealOp(op), current: await this.sealRemote(current),
+    })));
     await this.run(['records', 'meta', 'conflicts', 'failed'], 'readwrite', async (tx) => {
       for (const record of stored) tx.objectStore('records').put(record);
       await purgeTraces(tx, tombstoneKeys(records));
+      for (const conflict of restored) tx.objectStore('conflicts').put(conflict);
       writeMeta(tx, sealedMeta);
     });
   }

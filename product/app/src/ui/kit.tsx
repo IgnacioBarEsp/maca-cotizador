@@ -305,6 +305,7 @@ interface ButtonProps {
   /** Spoken name when the visible label is not enough, e.g. "Quitar la rosa de la receta". */
   accessibilityLabel?: string;
   compact?: boolean;
+  instant?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }
@@ -317,12 +318,13 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   quiet: { bg: 'transparent', fg: color.blue },
 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, instant, icon, style }: ButtonProps) {
   const palette = BUTTON_COLORS[variant];
   return (
     <Tap
       onPress={onPress}
       disabled={disabled}
+      instant={instant}
       accessibilityLabel={accessibilityLabel ?? label}
       style={[
         styles.button,
