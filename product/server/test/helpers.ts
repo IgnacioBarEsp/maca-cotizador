@@ -4,7 +4,7 @@ import { storedNumbers, type QuoteSnapshotLine } from '../../shared/src/domain/q
 import { orderQuoteSnapshot } from '../../shared/src/domain/order';
 import type { Factor } from '../../shared/src/domain/pricing';
 import { MemoryRecordStore, NetworkError, SyncEngine, type Transport, type TransportResponse } from '../../shared/src/protocol/index';
-import type { Fields, LinkResponse, PullResponse, PushRequest, PushResponse } from '../../shared/src/protocol/types';
+import { PROTOCOL_VERSION, type Fields, type LinkResponse, type PullResponse, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
 
 /** A material that passes the dictionary (D-044); tests override the fields they care about. Fictitious data. */
 export function materialFields(patch: Fields = {}): Fields {
@@ -175,6 +175,7 @@ export class WorkerTransport implements Transport {
   echo?: (request: PushRequest) => PushRequest | null;
   /** Optional observer of every response (diagnostic headers in the budget checks). */
   observe?: (path: string, response: Response) => void;
+  pullVersion = PROTOCOL_VERSION;
 
   constructor(
     public credential: string,
@@ -197,7 +198,7 @@ export class WorkerTransport implements Transport {
     if (this.random() < this.faults.beforeSend) throw new NetworkError();
     const response = await SELF.fetch(`${BASE_URL}${path}`, {
       ...init,
-      headers: { authorization: `Device ${this.credential}`, 'content-type': 'application/json', 'x-protocol-version': '1' },
+      headers: { authorization: `Device ${this.credential}`, 'content-type': 'application/json', 'x-protocol-version': String(this.pullVersion) },
     });
     this.observe?.(path, response);
     const body = (await response.json()) as T;

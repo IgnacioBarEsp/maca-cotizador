@@ -1,4 +1,4 @@
-import { ORDERS_PROTOCOL_VERSION, PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
+import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
 import { authenticate, currentEpoch, link, revoke } from './auth';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
@@ -32,7 +32,7 @@ export default {
 
       if (request.method === 'POST' && url.pathname === '/api/v1/push') {
         const body = await readJson<PushRequest>(request);
-        if (body.protocolVersion !== ORDERS_PROTOCOL_VERSION) requireProtocol(body.protocolVersion);
+        requireProtocol(body.protocolVersion);
         const { epoch, restoredAtSeq } = await currentEpoch(env);
         if (body.epoch !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
         if (!Array.isArray(body.ops) || body.ops.length > PUSH_BATCH_LIMIT || !body.ops.every(hasOpId)) {

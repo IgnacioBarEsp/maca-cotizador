@@ -10,9 +10,9 @@ import {
 } from './store';
 import {
   ORDERS_CAPABILITY,
-  ORDERS_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
+  changesPricing,
   formatFolio,
   isAppendOnly,
   isProtected,
@@ -175,7 +175,7 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       checkCurrent?.(existing);
-      const chain = isProtected(entity)
+      const chain = isProtected(entity) || changesPricing(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
@@ -269,19 +269,12 @@ export class SyncEngine {
       const ordersEnabled = await this.ordersEnabled();
       const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity)) && !held.has(recordKey(op.entity, op.entityId))).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
-      const includesOrders = batch.some(({ op }) => isOrderWrite(op.entity));
       let response: TransportResponse<PushResponse>;
       try {
-        response = await this.transport.push({ protocolVersion: includesOrders ? ORDERS_PROTOCOL_VERSION : PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
+        response = await this.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
       } catch (error) {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
-      }
-      if (includesOrders && response.status === 426 && (response.body as ErrorBody).error === 'protocol_unsupported') {
-        // A rollback can happen between the last pull and this request. The v1 Worker rejects the
-        // entire envelope before it writes anything. Keep these captures and keep syncing quotes.
-        await this.store.setMeta({ [META.ordersCapability]: null });
-        continue;
       }
       if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
       const body = response.body as PushResponse;

@@ -1,6 +1,8 @@
 import {
   ORDERS_CAPABILITY,
+  PROTOCOL_VERSION,
   PULL_PAGE_LIMIT,
+  changesPricing,
   folioNumber,
   isProtected,
   normalizePhone,
@@ -14,6 +16,7 @@ import {
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
+import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
@@ -251,7 +254,16 @@ async function planOperation(
     case 'update': {
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
-      if (isProtected(op.entity)) {
+      const pricing = changesPricing(op.entity, op.fields);
+      // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
+      if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
+      if (pricing && (op.protocolVersion !== PROTOCOL_VERSION || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
+        return invalid(op, 'bad_fields:factors:par', current);
+      }
+      if (isProtected(op.entity) || pricing) {
+        if (pricing && (!Number.isSafeInteger(op.baseRevision) || (op.baseRevision ?? -1) < 0)) {
+          return invalid(op, 'missing_revision', current);
+        }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
         const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
         if (current.revision !== op.baseRevision && !chained) return conflict(op, current, 'stale_revision');

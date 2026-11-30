@@ -11,11 +11,11 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 
 ## 2. Persistencia, contrato y transición
 
-- [ ] 2.1 Guardar modo y lista en una operación protegida y documentar forma antigua, forma nueva y patches de reglas. Implementar conflicto recuperable y reintento idempotente.
+- [x] 2.1 Guardar modo y lista en una operación protegida y documentar forma antigua, forma nueva y patches de reglas. Implementar conflicto recuperable y reintento idempotente.
   - **Evidencia E-020 (2.1)**: guardados offline y convergencia en dos teléfonos, escritura simultánea de modo y lista, cadena propia, ACK perdido, rechazo de par incompleto, vigencia y anticipo conservados, y reinicio en SQLite e IndexedDB.
-- [ ] 2.2 Versionar push y pull y recuperar la bandeja de clientes anteriores según D4. Mantener el recorrido de pedidos en v3.
+- [x] 2.2 Versionar push y pull y recuperar la bandeja de clientes anteriores según D4. Mantener el recorrido de pedidos en v3.
   - **Evidencia E-020 (2.2)**: matriz app anterior ↔ Worker v3 y app v3 ↔ Worker anterior, incluidos 426, mantenimiento del outbox, v2 con pedidos, reconciliación de un `opId` ya aplicado y una edición antigua pendiente. Guardar los resultados del contrato, simulador, paths de error y smoke sin datos de petición.
-- [ ] 2.3 Ensayar la transición y la recuperación de D8 con datos ficticios. Documentar el orden Worker → app, la ventana, el respaldo y la reconciliación de pendientes.
+- [x] 2.3 Ensayar la transición y la recuperación de D8 con datos ficticios. Documentar el orden Worker → app, la ventana, el respaldo y la reconciliación de pendientes.
   - **Evidencia E-020 (2.3)**: aprobación del titular de datos, pruebas de migración de ida y rollback, restauración tras interrupción, integridad y revisión de privacidad y retención.
 
 ## 3. Pantalla y cotizaciones

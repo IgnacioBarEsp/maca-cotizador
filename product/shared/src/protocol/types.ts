@@ -1,8 +1,7 @@
-// Protocol v1 shared by the Worker, the convergence simulator and the app (D-035, 10-data-model §8).
+// Sync protocol shared by the Worker, the convergence simulator and the app (D-035, 10-data-model §8).
 // Ported from the ADR-001 spike; the product deltas are listed in docs/residencia/10-data-model.md §8.
 
-export const PROTOCOL_VERSION = 1;
-export const ORDERS_PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
@@ -120,6 +119,10 @@ export interface ErrorBody {
 
 export function isProtected(entity: EntityName): boolean {
   return PROTECTED_ENTITIES.includes(entity);
+}
+
+export function changesPricing(entity: EntityName, fields: Fields): boolean {
+  return entity === 'setting' && (Object.hasOwn(fields, 'factors') || Object.hasOwn(fields, 'pricingMode'));
 }
 
 export function isAppendOnly(entity: EntityName): boolean {

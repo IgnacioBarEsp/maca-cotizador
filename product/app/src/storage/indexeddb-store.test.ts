@@ -1,6 +1,9 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { contractCases, runContractSuite } from '../../../shared/src/protocol/contract';
+import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { initializePrices } from '../../../shared/src/domain/workshop-pricing';
+import { PROTOCOL_VERSION } from '../../../shared/src/protocol/types';
 import { IndexedDbRecordStore } from './indexeddb-store';
 
 // Same contract as the memory adapter; fake-indexeddb implements the IndexedDB spec in Node.
@@ -36,5 +39,24 @@ describe('contrato de RecordStore: adaptador IndexedDB', () => {
     expect((await second.listPending()).map((entry) => entry.op.opId)).toEqual(['op-1']);
     expect((await second.getRecord('quote', 'q1'))?.fields.totalCents).toBe(100);
     second.close();
+  });
+
+  it('conserva juntos el modo, la lista y la revisión pendiente al reabrir', async () => {
+    const factory = new IDBFactory();
+    const name = 'precios-ficticios';
+    const first = await IndexedDbRecordStore.open(name, factory);
+    const patch = { pricingMode: 'independent', factors: JSON.stringify(initializePrices(JSON.parse(String(SEED_SETTINGS.factors)))) };
+    await first.saveLocalMutation(
+      { entity: 'setting', id: SETTING_ID, revision: 3, lastOpId: null, updatedBy: 'D1', seq: 0, deleted: false, fields: { ...SEED_SETTINGS, ...patch } },
+      { opId: 'op-precios', deviceId: 'dev', entity: 'setting', entityId: SETTING_ID, kind: 'update', fields: patch, protocolVersion: PROTOCOL_VERSION, baseRevision: 3 },
+    );
+    first.close();
+    const reopened = await IndexedDbRecordStore.open(name, factory);
+    try {
+      expect((await reopened.getRecord('setting', SETTING_ID))?.fields).toMatchObject(patch);
+      expect((await reopened.listPending())[0]?.op).toMatchObject({ opId: 'op-precios', fields: patch, baseRevision: 3 });
+    } finally {
+      reopened.close();
+    }
   });
 });
