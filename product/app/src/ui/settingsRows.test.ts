@@ -31,15 +31,15 @@ describe('portada y pantallas de Ajustes', () => {
     [false, 'reducido', 'menos movimiento', true],
     [true, 'reducido', 'menos movimiento', true],
   ] as const)('resume movimiento con el sistema en %s y la app en %s', (system, motion, label, reduced) => {
-    expect(preferenceSummary({ vibration: false, reminders: true, motion }, false)).toBe('Sin vibración · sin avisos · ' + label);
-    expect(preferenceSummary({ vibration: false, reminders: true, motion }, true)).toBe('Sin vibración · con avisos · ' + label);
+    expect(preferenceSummary({ vibration: false, reminders: true, motion }, false)).toBe('Sin vibrar · sin avisos · ' + label);
+    expect(preferenceSummary({ vibration: false, reminders: true, motion }, true)).toBe('Sin vibrar · con avisos · ' + label);
     expect(prefersReducedMotion(system, motion)).toBe(reduced);
   });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
     expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, summary, 'Todo guardado')).toEqual([
       { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: '$200 de costo → $500' },
       { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
-      { page: 'preferencias', title: 'Preferencias', detail: 'Con vibración · sin avisos · menos movimiento' },
+      { page: 'preferencias', title: 'Preferencias', detail: 'Vibra · sin avisos · menos movimiento' },
       { page: 'cuenta', title: 'Tu cuenta y este teléfono', detail: 'Todo guardado' },
       { page: 'ayuda', title: 'Ayuda' },
     ]);

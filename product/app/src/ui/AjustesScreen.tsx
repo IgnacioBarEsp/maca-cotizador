@@ -44,7 +44,7 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: 
                 onPress={() => { api.setMessage(''); setOpen(page); }}>
                 <View style={styles.copy}>
                   <Text style={type.heading}>{title}</Text>
-                  {detail && <Text style={type.small}>{detail}</Text>}
+                  {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
                 </View>
                 {value ? <Text style={type.heading}>{value}</Text> : <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
@@ -61,5 +61,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
+  preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });
