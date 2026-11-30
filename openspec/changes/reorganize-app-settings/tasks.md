@@ -13,7 +13,7 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 - [x] 1.1 Cambiar `Tab` en `Root.tsx` a `cotizar | pedidos | clientes | catalogo | ajustes`, con las etiquetas Cotizar, Pedidos, Clientes, Catálogo y Ajustes. Agregar en `art.tsx` íconos de trazo fino para Clientes y Ajustes, sin círculos ni squircles.
   - **Evidencia:** prueba del modelo de pestañas (orden, etiquetas y ninguna pestaña vacía) en PASS.
-- [x] 1.2 Rutas:
+- [ ] 1.2 Rutas:
   - la barra de marca abre Ajustes → «Tu cuenta y este teléfono» (reemplaza `moreOpen`);
   - los avisos siguen abriendo el pedido en Pedidos;
   - una cotización abierta desde una ficha regresa a «Clientes»;
@@ -70,7 +70,7 @@ Cada tarea se marca solo cuando su evidencia existe. La evidencia vive en `docs/
 
 ## 6. Evidencia, revisión y cierre
 
-- [x] 6.1 Capturas en el Galaxy S21 y en Edge a 360 px, con datos ficticios, frente a las pantallas 1, 7 y 12 del prototipo v4: Ajustes, Preferencias, Catálogo con «⋯», Reglas de tus cotizaciones, Clientes como pestaña y la barra de 5 pestañas.
+- [ ] 6.1 Capturas en el Galaxy S21 y en Edge a 360 px, con datos ficticios, frente a las pantallas 1, 7 y 12 del prototipo v4: Ajustes, Preferencias, Catálogo con «⋯», Reglas de tus cotizaciones, Clientes como pestaña y la barra de 5 pestañas.
   - **Evidencia:** la comparación lado a lado en E-019.
 - [x] 6.2 Pruebas completas de `product/app` y `product/shared`, más `typecheck` y `openspec:validate` estricto.
   - **Evidencia:** cifras en E-019, sin pruebas perdidas respecto a 0.2.
