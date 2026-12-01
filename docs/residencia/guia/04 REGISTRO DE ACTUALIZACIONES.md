@@ -6,6 +6,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 - La rama local #123 reúne el piloto. Se comparan sus pantallas con la tarjeta del cliente y la landing. [E-017](../evidence/E-017-build-orders.md) y [contrato visual](../ux/07-contrato-visual.md).
 - Ignacio confirmó el 28 de noviembre el plan de formulario, mensaje y llamada para resolver decisiones con MACA. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
+
 ## 28 de noviembre de 2026: tesis, capítulo IV
 
 - **Capítulo IV en revisión (#122).** La metodología con hechos del propio proyecto: SDD con OpenSpec, el gate de deuda, el contrato visual, el procedimiento de un cambio, el cronograma y la validación ([capítulo IV](../tesis/capitulo-4-metodologia.md)). Lo programado para diciembre se marca como programado.
