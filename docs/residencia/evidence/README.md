@@ -26,5 +26,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-017 — Pedidos](E-017-build-orders.md) — #123: conversión, pagos, agenda, avisos y comparaciones visuales del piloto.
 - [E-018 — deuda de producto y gates de D-041](E-018-pay-product-debt.md) — #128: correcciones y resultados de QA.
 - [E-019 — «Más» pasa a «Ajustes»](E-019-reorganize-app-settings.md) — #126: cinco pestañas, Ajustes, Preferencias, carga desde Catálogo y su [revisión adversarial](E-019-revision-adversarial.md).
+- [E-020 — Precios y descuentos](E-020-prices-and-discounts.md) — #121: nombres por porcentaje real, calculadora G1, transición a v3 y pruebas en Edge y el S21.
+- [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

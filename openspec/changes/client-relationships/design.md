@@ -1,0 +1,143 @@
+## Context
+
+- **Estado comprobado:** `main` `ce2966423fb8c12bf035d37c68feb3c0fdc380d5`. La pestaña Clientes ya existe; su lista y ficha aún exponen datos de cotización/pedido. Los detalles y las líneas corregidas están en [la línea base](brownfield-baseline.md).
+- **Ground truth:** prototipo de 134-A aprobado sin cambios por Ignacio el 30 de noviembre de 2026, más su comentario en #134. La ficha tiene 12 elementos en el ejemplo ficticio, 0 líneas de ayuda, 0 tarjetas y un solo momento dorado.
+- **Modelo mental (paso 0):** «Lía es clienta de casa, me escribe por WhatsApp, ya me compró y le gustan las rosas blancas». La florista quiere reconocerla, contactarla, cotizarle otra vez y ver qué pidió. Las palabras son persona, pedidos entregados, cotizaciones enviadas y ramos; no saldo, folio ni estado. Fuente: #134 y el prototipo aprobado.
+- **Límite técnico:** `createdAt`, `clientId`, `quoteId`, estados y marcas de práctica ya están disponibles. Nada de 134-A exige cambiar `product/shared`, el Worker o D1.
+
+## Goals / Non-Goals
+
+**Goals:**
+- Lista centrada en personas y ficha idéntica en orden y jerarquía al diseño aprobado.
+- Cifras reproducibles, niveles exhaustivos y aviso explícito de datos incompletos.
+- Edición, contacto y nueva cotización sin acciones automáticas ni texto de instrucciones.
+- Contrato visual y evidencia física/web con datos exclusivamente ficticios.
+
+**Non-Goals:**
+- Cumpleaños, descubrimiento, lectura tolerante de nuevos campos o canales (134-B).
+- Archivar, unir, aliases, retención o borrado (134-C y #97).
+- Cambios del modelo compartido, Worker, D1, protocolo o despliegue.
+- Precios, saldos, folios, estados de cotización/pedido o mensajes automáticos en Clientes.
+
+## Decisions
+
+### D1. La lista tiene una sola idea por persona
+
+Cada fila contiene la primera letra del nombre en Libre Caslon, el nombre y un único dato calculado:
+1. `N pedido(s)` cuando hay entregados;
+2. si no hay entregados, `N cotización(es)` cuando hay cotizaciones enviadas;
+3. si no hay ninguno de los anteriores, `Nueva`.
+
+La búsqueda por nombre/teléfono y «Nueva ficha» se conservan. El selector de clientas de una cotización reutiliza la misma lista para no mantener dos representaciones. No se agregan importes, folios, saldos, estados, píldoras ni tarjetas.
+
+**Alternativa descartada:** mostrar siempre el nivel como dato secundario. Ocultaría el número de cotizaciones de quien todavía no tiene entregas y repetiría «Nueva» sin aportar la actividad que sí existe.
+
+### D2. La ficha sigue el orden aprobado y el campo se abre al tocarlo
+
+De arriba abajo se renderizan: regreso, nombre grande en serif, moño y nivel, canal con «desde», Escribir, Llamar, listón y cifra de conversión, nota, historial y «+». No se agrega el rótulo «Sus ramos» retirado durante la autoauditoría del prototipo.
+
+Nombre y nota llevan el subrayado fino `#7D8A96`. Al tocar cualquiera de los dos se abre directamente `ClientForm` con ese campo enfocado y el teclado listo; ya no hay un botón intermedio «Editar ficha». El formulario conserva teléfono y canal, validación, aviso de duplicado y `saveClient` con la base anterior, de modo que una edición no pisa cambios de la socia. Al guardar o regresar se vuelve a la misma ficha.
+
+**Alternativa descartada:** mantener «Editar ficha». Añade un duodécimo/no previsto control y obliga a buscar una acción que el propio campo ya representa.
+
+**Alternativa descartada:** crear una segunda escritura en línea solo para nombre/nota. Duplicaría validación y concurrencia y dejaría teléfono/canal sin una ruta clara de edición; tocar el campo ya lleva directamente a su editor sin ese riesgo.
+
+### D3. «Desde» es una proyección, no un dato nuevo
+
+`ClientRecord` agrega `createdAt: string` y `readClient` lo copia después de la validación existente. `ClientInput`, `saveClient`, el diccionario y el Worker no cambian.
+
+La línea usa el canal actual y el mes de `createdAt` en `America/Mexico_City`, por ejemplo «Te escribe por WhatsApp · desde marzo». Las variantes son «Te escribe por Instagram/Facebook/la plataforma», «Te visita» y «Te contacta por otro medio». El mes visible sigue el prototipo; el instante completo conserva su año y no se reescribe.
+
+**Alternativa descartada:** inferir la fecha de la primera cotización. Una ficha puede existir antes de cotizar y esa regla cambiaría «desde» al cargar historial.
+
+### D4. Una función pura define todas las cifras
+
+Un módulo de la app, sin React ni escrituras, recibe las colecciones legibles y devuelve cifras, nivel, dato de lista e historial. Para cada `clientId`:
+
+- `sentQuotes`: cotizaciones de esa persona con `sentAt !== null`. El estado actual no sustituye a `sentAt`: una enviada que después fue aceptada, rechazada o cancelada sigue en el denominador; un borrador o una venta de mostrador nunca enviada queda fuera.
+- `eligibleOrders`: pedidos legibles no prácticos y no cancelados. Para el numerador se toma el conjunto de sus `quoteId`; no se exige otra igualdad porque el vínculo aprobado es precisamente `order.quoteId`.
+- `converted`: número de cotizaciones de `sentQuotes` cuyo `id` está en ese conjunto. Dos pedidos con el mismo `quoteId` suman una sola conversión.
+- `deliveredOrders`: pedidos legibles de esa persona, no prácticos, con `state === 'entregado'`. Los cancelados ya no cuentan. Un pedido vinculado `pending` sí cuenta si está entregado: `pending` significa pendiente de sincronizar, no pendiente de entrega.
+- `quoteCount`: tamaño de `sentQuotes`; `orderCount`: tamaño de `deliveredOrders`.
+
+Con denominador positivo, el texto es «N de M cotizaciones se volvieron pedido» y el listón representa `N / M`, limitado visualmente entre 0 y 1. Con denominador cero no aparece «0 de 0» ni NaN: el listón queda vacío y el dato visible es «Todavía no hay cotizaciones enviadas». Si hay ilegibles, se aplica D6 antes de afirmar ese vacío.
+
+**Alternativas descartadas:** `quote.status === 'enviada'` como denominador, porque elimina respuestas posteriores; `quote.status === 'aceptada'` como numerador, porque aceptar no crea el pedido; y `.length` de todos los pedidos, porque mezcla cancelados, prácticas y estados no entregados.
+
+### D5. Nueva 0–1, Frecuente 2–5, Clienta de casa 6+ (decisión de Ignacio, 30 de noviembre de 2026)
+
+Los niveles son exhaustivos sobre `orderCount`:
+- **Nueva:** 0 o 1 pedido entregado. La primera compra todavía la hace nueva. También aplica cuando hay cotizaciones enviadas sin entrega.
+- **Frecuente:** de 2 a 5 pedidos entregados, porque volvió a comprar.
+- **Clienta de casa:** 6 o más pedidos entregados.
+
+Ignacio eligió esta regla el 30 de noviembre, frente a «Frecuente desde 1». Llamar «Frecuente» a quien compró una vez no se entiende al verlo. Sustituye la regla anterior de que «Nueva» significa sin pedidos entregados. El «5 de 8» del prototipo es ficticio y no se usa como evidencia estadística. Las pruebas y las capturas verifican los límites 0, 1, 2, 5 y 6 sin datos reales.
+
+**Alternativa descartada:** Nueva 0, Frecuente 1–5 y Clienta de casa 6+. Fue la propuesta del borrador, y Ignacio la descartó.
+
+**Alternativa descartada:** Nueva 0, Frecuente 3–5 y Clienta de casa 6+. Deja sin nivel a quien tiene 1 o 2 pedidos.
+
+### D6. Lo ilegible vuelve incompletas las cifras, nunca las inventa
+
+Las proyecciones conservan, además de los contadores globales actuales, ids de clientes con cotizaciones/pedidos ilegibles cuando `record.fields.clientId` es una cadena utilizable. Se usa el mismo criterio de ilegibilidad vigente; los pagos ilegibles no alteran estas cifras porque no intervienen en ellas.
+
+- Si el id coincide, la ficha muestra sus números legibles junto con «Cifras incompletas» y no presenta el conjunto como total histórico.
+- Si hay una cotización/pedido ilegible sin `clientId` legible, Clientes muestra «Algunas cifras pueden estar incompletas» y las fichas no afirman estar completas. No se asigna ese bache a una persona arbitraria.
+- Con ese aviso, «Todavía no hay cotizaciones enviadas» se sustituye por el estado incompleto; no se deduce ausencia de datos a partir de una lectura parcial.
+
+El aviso es un estado de integridad condicionado, no una línea permanente de ayuda. La tolerancia de campos nuevos en fichas de clienta pertenece a 134-B y no se diseña aquí.
+
+**Alternativa descartada:** reutilizar `orderData.unreadable` sin separar pagos ni clientes. Marcaría cifras por pagos irrelevantes y no diría qué vacío se conoce.
+
+### D7. El historial es una cronología sin importes ni estados
+
+Cada pedido legible no práctico aporta una fila «Pedido» con `description`. Una cotización aporta una fila «Cotización» con `title` solo cuando no tiene un pedido legible asociado por `quoteId`; así una conversión no aparece dos veces. Un pedido cancelado puede permanecer como hecho histórico «Pedido», pero no cuenta en D4/D5. Si su pedido es ilegible, la cotización visible queda como «Cotización» y D6 marca la lectura parcial.
+
+Las filas usan `createdAt`, se ordenan de más reciente a más antigua con desempate estable por id y formatean la fecha en la zona del taller. Muestran únicamente título, fecha y tipo. Nunca muestran total, saldo, folio, vencimiento, `status` de cotización ni `state` de pedido. Al tocarlas se abre la cotización o el pedido existente y se conserva el regreso a Clientes. Los divisores aparecen solo si la cronología completa tiene cuatro o más filas.
+
+**Alternativa descartada:** conservar secciones separadas de Pedidos y Cotizaciones. Rompe el diseño aprobado y repite la misma conversión.
+
+### D8. Escribir y Llamar entregan el control a la florista
+
+Un ayudante pequeño de plataforma encapsula `Linking.openURL` para facilitar pruebas sin llamadas reales:
+- Escribir abre `https://wa.me/<teléfono E.164 sin +>`;
+- Llamar abre `tel:<teléfono E.164>`.
+
+No se incluye texto prellenado, destinatario adicional ni envío automático. Sin teléfono, ambos controles permanecen visibles pero desactivados, con nombre accesible y objetivo de 48 px. Las pruebas espían la URL y comprueban que no se usa la hoja de compartir ni se envía un mensaje.
+
+**Alternativa descartada:** reutilizar `react-native-share`. Abre una hoja genérica para compartir contenido, no una acción de contacto con el teléfono de la ficha.
+
+### D9. El «+» preasigna la clienta dentro del flujo de ramo existente
+
+El «+» abre el selector de ramos actual. Al elegir uno, `Root` crea el borrador con `openBouquetQuote` y aplica `editDraft(..., { clientId })` antes de mostrarlo. La cotización ya lleva a la persona, no vuelve a preguntar «¿Para quién es?» y conserva la regla de que solo mirar no guarda. Cancelar el selector o regresar de la cotización devuelve a la ficha.
+
+**Alternativa descartada:** estrenar una cotización vacía `entry: 'cero'`. Ese recorrido no existe hoy y ampliaría alcance; el «+» solo necesita preasignar el cliente al flujo que ya funciona.
+
+### D10. La pieza visual nueva queda separada del formulario y bajo contrato
+
+Lista y ficha se extraen a una pieza presentacional de Clientes, mientras `ClientForm` conserva sus `Chips`, campos y aviso de duplicado. Así `designContract.test.ts` puede auditar toda la pieza nueva sin prohibir controles legítimos del formulario.
+
+- El nombre usa `fontAssets.serif`; la lista no lleva inicial (alternativa A, aprobada el 30 de noviembre de 2026). El moño reutiliza `GoldDrawing kind="bow"` a tamaño pequeño, en la ficha junto al nivel y en la lista junto al dato de cada clienta de casa, y es el único acento dorado de cada pantalla.
+- El listón de conversión usa tinta sobre línea, no un segundo listón dorado.
+- Se agrega un token sólido para `#7D8A96`; la prueba calcula al menos 3:1 contra `color.cream`. Texto y controles conservan 4.5:1/3:1 y objetivos de 48 px.
+- La pieza no usa tarjetas, píldoras, badges, eyebrows, `rgba`, interletrado negativo, títulos con punto ni texto recortado.
+- `designContract.test.ts` comprueba esas reglas, la ausencia de `formatMoney`, `paymentSummary`, estados y folios en lista/ficha, y demuestra con mutaciones que vuelve a fallar si regresa un patrón prohibido.
+
+La evidencia del ejemplo aprobado mantiene 12 elementos de contenido y 0 líneas de ayuda. Avisos de error/integridad y más filas del historial son estados variables, no instrucciones añadidas al diseño base.
+
+## Risks / Trade-offs
+
+- **Umbrales sin distribución real.** Se adopta una regla explícita y exhaustiva sin afirmar calibración empírica; las pruebas fijan los bordes y una revisión futura exigirá evidencia agregada.
+- **Lectura parcial.** Atribuir ilegibles solo por un `clientId` legible puede dejar baches sin dueño. D6 los declara globalmente en vez de ocultarlos o asignarlos mal.
+- **Duplicados fuera de línea.** El conjunto de `quoteId` evita inflar conversiones; el detalle del pedido conserva la resolución de conflictos ya existente.
+- **Contacto externo.** Android, iOS y web pueden resolver los esquemas de forma distinta. Las URLs se prueban con espías y el recorrido físico no contacta a nadie real.
+- **Regresiones de navegación.** La nueva ruta del «+» se prueba al elegir ramo, cancelar y regresar, además de las rutas ya existentes.
+- **Presupuesto visual.** Historiales largos se desplazan; la autoauditoría usa el mismo ejemplo ficticio aprobado y no agrega encabezados ni explicaciones para “resolver” excepciones.
+
+## Migration Plan
+
+No hay migración ni orden de despliegue. Se actualiza solo la app. `createdAt` se lee del registro ya persistido; las cifras y niveles se recalculan cada vez y no se guardan. El rollback es revertir el PR y publicar la app anterior.
+
+## Open Questions
+
+Ninguna para 134-A. Las decisiones que sí requieren modelo compartido, Worker o protocolo pertenecen a 134-B/134-C y no se adelantan aquí.
