@@ -2,6 +2,8 @@
 
 **Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) aprobado el 28 de noviembre (#115). [Capítulo IV](capitulo-4-metodologia.md) cerrado el 30 de noviembre de 2026 tras su revisión adversarial (#122). Desde esa fecha Ignacio revisa la tesis completa al final, en lugar de aprobar cada capítulo.
 
+El capítulo V quedó archivado el 30 de noviembre de 2026 tras la revisión adversarial (#143). La selección del catálogo, los casos y el entorno de medición se confirmará con MACA para el capítulo VI.
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.
@@ -18,7 +20,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | II. Marco contextual | MACA D'tallitos, su proceso y el puesto del residente | 6 | Sin puntaje propio en el Anexo XXX |
 | III. Marco teórico | Fundamentos y herramientas, cada una con su historia, su justificación y sus fuentes | 10 | 10 |
 | IV. Metodología | Desarrollo guiado por especificaciones (SDD), diseño centrado en el usuario y procedimiento de las actividades | 11 | 5 |
-| V. Desarrollo del sistema | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
+| [V. Desarrollo del sistema](capitulo-5-desarrollo.md) | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
 | VI. Resultados | Pruebas, métricas contra la línea base, usabilidad, impacto económico y social | 12 y 13 | (con V) |
 | Conclusiones | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
 | Competencias | Competencias desarrolladas o aplicadas | 15 | 3 |

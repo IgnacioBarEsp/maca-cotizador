@@ -175,7 +175,8 @@ Verificado: “A Typed Superset of JavaScript” y “Erased Types”.
 Moriarty, K., Kaliski, B., y Rusch, A. (2017). *PKCS #5: Password-Based Cryptography Specification Version 2.1* (RFC 8018). Internet Engineering Task Force. https://doi.org/10.17487/RFC8018  
 Verificado: sección 5.2 (PBKDF2 y sus parámetros).
 
-Nielsen Norman Group. (2024, 30 de enero). *10 usability heuristics for user interface design*. https://www.nngroup.com/articles/ten-usability-heuristics/  
+Nielsen, J. (1994, 24 de abril). *10 usability heuristics for user interface design*. Nielsen Norman Group. https://www.nngroup.com/articles/ten-usability-heuristics/
+
 Verificado: resumen y “Note from Jakob” (carácter general de las heurísticas y evolución en 1990 y 1994).
 
 Russell, A. (2015, 15 de junio). *Progressive Web Apps: Escaping tabs without losing our soul*. Infrequently Noted. https://www.infrequently.org/2015/06/progressive-apps-escaping-tabs-without-losing-our-soul/  
@@ -310,7 +311,7 @@ Larman, C., y Basili, V. R. (2003). Iterative and incremental development: A bri
 
 Leiba, B. (2017). *Ambiguity of uppercase vs lowercase in RFC 2119 key words* (RFC 8174). RFC Editor. https://www.rfc-editor.org/rfc/rfc8174
 
-Moran, K., y Gordon, K. (2023, 25 de junio). *How to conduct a heuristic evaluation*. Nielsen Norman Group. https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/
+Moran, K., & Gordon, K. (2023, 25 de junio). *How to conduct a heuristic evaluation*. Nielsen Norman Group. https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/
 
 Nielsen, J. (2000, 18 de marzo). *Why you only need to test with 5 users*. Nielsen Norman Group. https://www.nngroup.com/articles/why-you-only-need-to-test-with-5-users/
 
@@ -347,3 +348,31 @@ Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27
 - **Barboza Espinoza, 2026a–2026e:** conservan exactamente la misma correspondencia que el capítulo II aprobado (esta lista), a saber: `2026a` (`E-007`), `2026b` (`E-013`), `2026c` (`03-decisions.md`), `2026d` (`04-history.md`) y `2026e` (`01-protopersonas.md`).
 - **Barboza Espinoza, 2026h–2026v.** Son claves nuevas del capítulo IV y continúan la serie de los capítulos I a III. Por decisión editorial, la lista final preservará esta correspondencia. Para estas fuentes internas, se adopta una excepción al orden por título que establece APA 7 para obras del mismo autor y año.
 - **Fission AI y GitHub.** Al compilar, las citas sin sufijo del capítulo III pasarán a «s. f.-a» y conservarán la misma obra. GitHub (s. f.-a), *Press*, se incluye aquí para fijar el sufijo. La obra se cita en el capítulo III.
+
+## Referencias del capítulo V
+
+Las entradas de Nielsen (1994) y Moran y Gordon (2023) se registran en los capítulos III y IV, respectivamente.
+
+Tecnológico Nacional de México. (2015). *Manual de lineamientos académico-administrativos del Tecnológico Nacional de México*. https://escarcega.tecnm.mx/tecNM/Manual_de_Lineamientos_TecNM.pdf#page=236
+
+### Verificación del capítulo V
+
+| Fuente | Qué sustenta | Ubicación consultada |
+|---|---|---|
+| Nielsen (1994) | Diez principios generales de inspección en §5.4 | Encabezado y «In This Article». La publicación es del 24 de abril de 1994. El 30 de enero de 2024 corresponde a la última revisión |
+| Moran y Gordon (2023) | Alcance de la evaluación heurística | «Choosing a Set of Heuristics» y «When to Conduct a Heuristic Evaluation» |
+| Tecnológico Nacional de México (2015) | Alcance del rubro 12 y distribución de los productos del proyecto | [Anexo XXVIII, p. 217](https://escarcega.tecnm.mx/tecNM/Manual_de_Lineamientos_TecNM.pdf#page=236) |
+| ADR-001 y decisiones vigentes | Diseño, alcance, cronograma aprobado y límites de implantación | [ADR-001](../08-architecture-decision.md) y [decisiones](../03-decisions.md), en particular D-039, D-043, D-048 y D-049 |
+| Modelo, requisitos y criterios | Entidades y aceptación por módulo en las Tablas 5.1 a 5.3 | [Requisitos](../02-requirements.md), [modelo](../10-data-model.md) y [criterios de aceptación](../11-acceptance-criteria.md) |
+| Integración de bloques | Cronología de integración en la introducción | [#124](https://github.com/IgnacioBarEsp/maca-cotizador/pull/124), [#129](https://github.com/IgnacioBarEsp/maca-cotizador/pull/129), [#130](https://github.com/IgnacioBarEsp/maca-cotizador/pull/130), [#133](https://github.com/IgnacioBarEsp/maca-cotizador/pull/133) y [#139](https://github.com/IgnacioBarEsp/maca-cotizador/pull/139) |
+| E-007 y E-009 | Roles y reconciliación del proceso, arquitectura y pruebas de convergencia y fusión | [E-007](../evidence/E-007-maca-process-reconciliation.md) y [E-009](../evidence/E-009-production-architecture-spikes.md), verificación local y física |
+| E-011 a E-013 | Criterios, base del producto, catálogo y comprobación del cálculo | [E-011](../evidence/E-011-data-model-and-closing-plan.md), [E-012](../evidence/E-012-product-base-and-catalog.md) y [E-013](../evidence/E-013-calculation-validation-cases.md) |
+| E-014 y E-015 | Dirección B, evidencia del cotizador en Edge y Galaxy S21, y capturas comparables de Cotizar | [E-014](../evidence/E-014-maca-experience.md), comparación visual. [E-015](../evidence/E-015-build-quoter.md), verificación de Edge, contraste con la dirección B y apartado Galaxy S21 |
+| E-016 | Carga ficticia repetida y carga real en una cuenta de QA | [E-016](../evidence/E-016-load-real-catalog.md), prueba de QA y ejecución privada |
+| E-017 y revisión | Pedidos, folios, agenda, avisos, pruebas de compartir y límites de las verificaciones | [E-017](../evidence/E-017-build-orders.md), pruebas en Edge y Galaxy S21, y [revisión de E-017](../evidence/E-017-revision-adversarial.md). [Prueba del comprobante actualizado](../../../product/app/src/order/receipt.test.ts#L22) |
+| E-018 y E-019 | Recuperación web, ajustes y alcance de #127 | [E-018](../evidence/E-018-pay-product-debt.md), reapertura sin conexión. [E-019](../evidence/E-019-reorganize-app-settings.md), ajuste de reglas y pruebas completas. [Revisión de E-019](../evidence/E-019-revision-adversarial.md), R-02 |
+| E-020 en la rama de #121 | Ensayo D7, contraste de E1, nombres por porcentaje real y pruebas de G1 en Edge | [E-020 en `6c55345`](https://github.com/IgnacioBarEsp/maca-cotizador/blob/6c55345f4c9cca9ab0687dfb1cbd87e56c74494e/docs/residencia/evidence/E-020-prices-and-discounts.md), apartado «Comparación con Excel». [E-020 en `c78b386`](https://github.com/IgnacioBarEsp/maca-cotizador/blob/c78b38671ef10233d590ce6aeb5afb3e5d97abb8/docs/residencia/evidence/E-020-prices-and-discounts.md), apartados «Auditoría E1» y «Edge v3.12 a 360 × 800» |
+| Protocolo y retrospectiva | Cambios en el arnés de diseño y alcance de la comparación en las Tablas 5.4 y 5.5 | [Protocolo](../ux/08-protocolo-de-diseno.md), [retrospectiva](../ux/09-aprendizajes-121.md), [#150](https://github.com/IgnacioBarEsp/maca-cotizador/issues/150), [#152](https://github.com/IgnacioBarEsp/maca-cotizador/issues/152) y [#154](https://github.com/IgnacioBarEsp/maca-cotizador/issues/154) |
+| #134-A | Aprobación de la ficha y de la lista A de Clientes | [Ficha aprobada](https://github.com/IgnacioBarEsp/maca-cotizador/issues/134#issuecomment-7272471965) y [decisión de la lista A](https://github.com/IgnacioBarEsp/maca-cotizador/issues/134#issuecomment-7297681105) |
+| Especificaciones OpenSpec | Alcance del cotizador, pedidos, experiencia y entrega continua | [Cotizador](../../../openspec/specs/product-quoting/spec.md), [pedidos](../../../openspec/specs/product-orders/spec.md), [experiencia](../../../openspec/specs/product-experience/spec.md) y [entrega continua](../../../openspec/specs/release-pipeline/spec.md) |
+| Entrega continua y versión declarada | Sondas de QA, ensayo de restauración, versiones privadas 0.2.0 y 0.2.1 y versión declarada al corte | [Tareas 6 a 8 del flujo de entrega](../../../openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md) y [configuración de la aplicación](../../../product/app/app.json) |
