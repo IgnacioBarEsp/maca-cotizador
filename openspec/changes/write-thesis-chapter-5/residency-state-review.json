@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "write-thesis-chapter-5",
+  "issue": 143,
+  "reviewedOn": "2026-11-30",
+  "evidenceRef": "docs/residencia/tesis/capitulo-5-desarrollo.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La entrada de la tesis ya lleva a su índice, que ahora enlaza el capítulo V.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El capítulo documenta el desarrollo dentro del alcance y las horas del plan vigente.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Las figuras de QA usan datos ficticios. El capítulo conserva la sesión, los permisos y la validación con MACA como pendientes.",
+      "canonicalSources": [
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Se alinea el ciclo de los capítulos con la revisión adversarial y la revisión de conjunto que ya registra el índice de tesis.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se registra el capítulo V, sus tres figuras y sus pendientes al corte documental.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/tesis/capitulo-5-desarrollo.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El capítulo V queda en revisión. El título y las decisiones institucionales mantienen las condiciones de la auditoría.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

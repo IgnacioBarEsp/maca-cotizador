@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 143,
+  "change": "write-thesis-chapter-5",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate con OpenSpec local 1.6.0: 17 specs y el change, 18 PASS y 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Índice, capítulo, bibliografía, tres figuras y los artefactos de propuesta presentes. npm run residency:state:check: PASS de las seis guías y PASS de 15 directorios privados ignorados y sin archivos rastreados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobación de destinos y anclas Markdown en 13 archivos: 164 enlaces relativos, 0 rotos. Se comprobaron las tres referencias a PNG.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md → docs/residencia/README.md → capítulo V: dos saltos. El índice de la tesis también enlaza el capítulo. Desde AGENTS.md persiste la excepción preexistente debt-bf0200baa373, vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Cotejo editorial contra decisiones, specs y E-009, E-011–E-019 y E-020 de #121. 0 contactos, nombres de personas de MACA, importes o factores operativos en el capítulo. Tres PNG cotejados visualmente, idénticos a los derivados sanitizados y sin chunks textuales ni EXIF. La revisión adversarial de la versión integrada sigue pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm test del constructor desde la etiqueta v1.0.0 (d2109a9): 354 PASS, 0 FAIL. En el consumidor, npm run residency:state:test: 24 PASS y npm run design:test: 17 PASS, sin FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: estado estable y cero operaciones, sin mutaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 38 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json, antes de commit: veredicto PASS (14 PASS, 0 FAIL, 2 WARN, 13 SKIP). WARN git.working-tree por los cambios en curso y debt.github por modo no mutante.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/143",
+      "justification": "Gate de propuesta: 13 PASS, 0 FAIL y 0 EXCEPTION. Dependencia #122 cerrada. Pertenencia al Project confirmada.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión independiente de la versión integrada pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-5/proposal.md",
+      "justification": "El alcance declarado es documentación y figuras de tesis.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-5/residency-state-review.json",
+      "justification": "Se cotejaron las fuentes del capítulo y se revisaron seis guías. Los resultados técnicos se atribuyeron a su versión y entorno.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-5/brownfield-baseline.md",
+      "justification": "El índice de la tesis fija V como Desarrollo del sistema y VI como Resultados. #143 conserva su numeración histórica y registra el alcance vigente.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits documentales del capítulo y validar enlaces, OpenSpec y estado de residencia.",
+    "status": "verified",
+    "evidence": "git apply --reverse --check aceptó el parche binario de los diez archivos de contenido, incluidos los tres PNG.",
+    "justification": "El cambio es reversible por Git y solo contiene documentación y figuras."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
