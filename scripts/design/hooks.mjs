@@ -84,7 +84,8 @@ export function onStop(input, root) {
     decision: 'block',
     reason: `Arnés de diseño: ${missing.join(', ')} cambió después de su última prueba en frío. ` +
       'Captura la pantalla a 360 × 800 y corre `npm run design:cold-open -- <captura> "<propósito>" "<acción>"` ' +
-      '(el registro .frio.json va junto a las capturas, en la carpeta del prototipo). Si falla, corrige el diseño antes de mostrarlo.',
+      '(el registro .frio.json va junto a las capturas, en la carpeta del prototipo). Es una señal: si falla, ' +
+      'corrige lo que de verdad confunde o muéstraselo a Ignacio con el veredicto real (protocolo 08, #154).',
   };
 }
 

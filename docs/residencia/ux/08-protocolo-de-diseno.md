@@ -24,7 +24,7 @@ El 1 de diciembre de 2026 el protocolo se recortó después de 12 rondas de la c
 ## Paso 1. Una tarea, una pantalla, con presupuesto
 
 - **Una tarea = una pantalla.** No se reparte en hojas, pasos ni pantallas extra salvo que la tarea de verdad tenga pasos (como el asistente de pedidos).
-- **Presupuesto:** 12 elementos visibles como máximo en 360 × 800, contando filas, controles, textos y la imagen protagonista.
+- **Presupuesto:** 12 elementos visibles como máximo en 360 × 800, contando filas, controles, textos y la imagen protagonista. La barra de pestañas no cuenta. Una lista de datos propios que crece (clientas, pedidos) cuenta como un solo elemento, y cada una de sus filas lleva 3 piezas como máximo. Las filas fijas, como los precios de E1, sí cuentan una por una.
 - **0 líneas de ayuda por defecto.** Una línea de ayuda dice cómo usar algo («toca aquí», «desliza para…»). También es ayuda una frase que enseña un concepto, como «Multiplicado por 2.60, tu precio completo es $520». Cada una se justifica por escrito, y solo si ninguna alternativa de diseño lo resuelve.
 - **Nada redundante.** Si algo ya se ve (por ejemplo, el factor base en la cuenta de arriba), no se repite en otra fila.
 

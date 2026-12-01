@@ -81,4 +81,5 @@ Los cambios que salieron de aquí están en el [protocolo 08](08-protocolo-de-di
 | Alternativas A, B y C en cada ronda | 2 o 3 solo en la primera ronda, una de ellas «lo más simple de la casa», con una crítica externa. Después de 3 rondas sin acuerdo se ponen lado a lado lo más simple y la mejor variante |
 | Línea de propósito permitida en herramientas | El título dice para qué sirve. Una línea solo si el título no alcanza |
 | El gate exigía PASA; un FALLA era Major | Se registra el veredicto real. Un FALLA en un diseño que Ignacio eligió se anota «aceptado por Ignacio» y sigue |
+| 12 elementos contando cada fila y la barra de pestañas | La barra no cuenta. Una lista que crece cuenta como un elemento, con 3 piezas por fila como máximo. Lo destapó la primera pantalla diseñada con el arnés nuevo (Clientes, 134-A) |
 | El modelo se quedaba sin tokens | Más margen y un reintento si no devuelve JSON. El veredicto del primer vistazo lo calcula el código |
