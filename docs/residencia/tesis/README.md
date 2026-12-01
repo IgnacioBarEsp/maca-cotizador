@@ -1,6 +1,6 @@
 # Tesis de residencia profesional
 
-**Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) aprobado el 28 de noviembre (#115). [Capítulo IV](capitulo-4-metodologia.md) cerrado el 1 de diciembre de 2026 tras su revisión adversarial (#122). Desde esa fecha Ignacio revisa la tesis completa al final, en lugar de aprobar cada capítulo.
+**Estado:** plan aprobado en lo general por Ignacio el 14 de noviembre de 2026. Capítulo I aprobado el 18 de noviembre (#108). [Capítulo II](capitulo-2-marco-contextual.md) aprobado el 27 de noviembre (#113). [Capítulo III](capitulo-3-marco-teorico.md) aprobado el 28 de noviembre (#115). [Capítulo IV](capitulo-4-metodologia.md) cerrado el 30 de noviembre de 2026 tras su revisión adversarial (#122). Desde esa fecha Ignacio revisa la tesis completa al final, en lugar de aprobar cada capítulo.
 
 ## Qué se entrega
 
@@ -29,7 +29,7 @@ Los capítulos V y VI pesan 45 de 100 puntos. Por eso se alimentan durante todo 
 
 ## Cómo se escribe cada capítulo
 
-Cada capítulo es un ciclo SDD propio. Hasta el capítulo III, el siguiente empezaba cuando Ignacio aprobaba el anterior. Desde el 1 de diciembre de 2026, Ignacio revisa la tesis completa al final y cada capítulo cierra con su revisión adversarial:
+Cada capítulo es un ciclo SDD propio. Hasta el capítulo III, el siguiente empezaba cuando Ignacio aprobaba el anterior. Desde el 30 de noviembre de 2026, Ignacio revisa la tesis completa al final y cada capítulo cierra con su revisión adversarial:
 
 ```text
 issue -> propose -> redacción -> verificación de fuentes -> revisión adversarial

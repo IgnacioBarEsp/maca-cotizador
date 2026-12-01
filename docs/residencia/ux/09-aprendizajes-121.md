@@ -1,6 +1,6 @@
 # Lo que aprendimos diseñando Precios y descuentos (#121)
 
-Del 28 de noviembre al 1 de diciembre de 2026 hubo:
+Del 28 al 30 de noviembre de 2026 hubo:
 - 12 versiones de prototipo (v3.1 a v3.12);
 - unas 30 variantes;
 - dos ampliaciones del arnés ([#150](https://github.com/IgnacioBarEsp/maca-cotizador/issues/150) y [#152](https://github.com/IgnacioBarEsp/maca-cotizador/issues/152)).
@@ -69,7 +69,7 @@ Los cambios que salieron de aquí están en el [protocolo 08](08-protocolo-de-di
   - un botón ligero.
 - **Partir de la familia de Ajustes,** como E1 y G1.
 
-## Lo que cambió en el arnés el 1 de diciembre
+## Lo que cambió en el arnés el 30 de noviembre
 
 | Antes | Después |
 |---|---|
@@ -84,7 +84,7 @@ Los cambios que salieron de aquí están en el [protocolo 08](08-protocolo-de-di
 | 12 elementos contando cada fila y la barra de pestañas | La barra no cuenta. Una lista que crece cuenta como un elemento, con 3 piezas por fila como máximo. Lo destapó la primera pantalla diseñada con el arnés nuevo (Clientes, 134-A) |
 | El modelo se quedaba sin tokens | Más margen y un reintento si no devuelve JSON. El veredicto del primer vistazo lo calcula el código |
 
-## La prueba: una pantalla nueva con el arnés nuevo (1 de diciembre)
+## La prueba: una pantalla nueva con el arnés nuevo (30 de noviembre)
 
 Para comprobar el arnés, Claude diseñó sin ayuda la lista de Clientes de 134-A: tres alternativas en una sola ronda, con personas ficticias. **Ignacio aprobó A, lo más simple de la casa, en la primera ronda.** Después se corrieron sobre las mismas capturas el arnés anterior (el de main antes de #154) y el nuevo, con el mismo modelo local, el mismo propósito, la misma acción y el mismo orden esperado.
 
