@@ -277,7 +277,19 @@ test('rechaza un change ui sin prueba en frío o con la prueba sin PASA (#150)',
   assert.match(missing.join('\n'), /debe registrar la prueba en frío/);
   const failing = [];
   validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | FALLA: no entendió el factor |', failing);
-  assert.match(failing.join('\n'), /ninguna fila dice PASA/);
+  assert.match(failing.join('\n'), /FALLA sin «aceptado por Ignacio»/);
+  const vague = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | pendiente |\n| Primer vistazo | PASA |', vague);
+  assert.match(vague.join('\n'), /ninguna fila dice PASA/);
+});
+
+test('un FALLA aceptado por Ignacio se archiva; uno sin aceptar, no (#154)', () => {
+  const ok = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA, aceptado por Ignacio el 30 de noviembre: el título se ve primero |', ok);
+  assert.deepEqual(ok, []);
+  const mixed = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo (reposo) | PASA |\n| Primer vistazo (fila elegida) | FALLA: el botón ganó |', mixed);
+  assert.match(mixed.join('\n'), /primer vistazo con FALLA sin «aceptado por Ignacio»/);
 });
 
 test('no exige la prueba en frío a un change sin superficie ui (#150)', () => {
@@ -292,5 +304,5 @@ test('rechaza un change ui con prueba en frío pero sin primer vistazo, o con el
   assert.match(missing.join('\n'), /primer vistazo/);
   const failing = [];
   validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA: el botón ganó |', failing);
-  assert.match(failing.join('\n'), /primer vistazo, pero ninguna fila dice PASA/);
+  assert.match(failing.join('\n'), /primer vistazo con FALLA sin «aceptado por Ignacio»/);
 });

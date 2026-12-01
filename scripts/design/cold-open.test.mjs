@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { coldOpen, extractJson, parseArgs } from './cold-open.mjs';
+import { askJson, coldOpen, extractJson, firstGlance, glanceVerdict, NEWCOMER_PROMPT, parseArgs } from './cold-open.mjs';
 
 const png = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cold-open-'));
@@ -57,15 +57,36 @@ test('lee el orden esperado del primer vistazo', () => {
 test('el primer vistazo mira la captura desenfocada y el juez compara el orden', async () => {
   const blurred = png();
   const calls = [];
-  const send = async (_u, _m, messages) => { calls.push(messages); return calls.length === 1 ? '{"orden":["número grande","línea dorada","botón oscuro"]}' : '{"veredicto":"PASA","motivo":"ok"}'; };
-  const r = await (await import('./cold-open.mjs')).firstGlance({ image: png(), order: ['número grande', 'regla', 'botón'], model: 'm', url: 'u' }, send, () => blurred);
+  const send = async (_u, _m, messages) => { calls.push(messages); return calls.length === 1 ? '{"orden":["número grande","línea dorada","botón oscuro"]}' : '{"zonas":[1,0,3],"motivo":"ok"}'; };
+  const r = await firstGlance({ image: png(), order: ['número grande', 'regla', 'botón'], model: 'm', url: 'u' }, send, () => blurred);
   assert.equal(r.veredicto, 'PASA');
   assert.deepEqual(r.miro, ['número grande', 'línea dorada', 'botón oscuro']);
   assert.ok(!JSON.stringify(calls[0]).includes('regla'), 'la mirada no debe ver el orden esperado');
 });
 
-test('un primer vistazo sin PASA claro cuenta como FALLA', async () => {
-  const send = async (_u, _m, messages) => messages.length === 1 ? '{"orden":["la foto"]}' : '{"veredicto":"tal vez"}';
-  const r = await (await import('./cold-open.mjs')).firstGlance({ image: png(), order: ['número', 'botón'], model: 'm', url: 'u' }, send, () => png());
-  assert.equal(r.veredicto, 'FALLA');
+test('un primer vistazo sin zonas clasificadas cuenta como FALLA', async () => {
+  const send = async (_u, _m, messages) => messages.length === 1 ? '{"orden":["la foto"]}' : '{"veredicto":"PASA"}';
+  const r = await firstGlance({ image: png(), order: ['número', 'botón'], model: 'm', url: 'u' }, send, () => png());
+  assert.equal(r.veredicto, 'FALLA', 'el veredicto lo calcula el código, no el modelo');
+});
+
+test('el título o la foto primero no hacen fallar; la acción antes que lo importante, sí (#154)', () => {
+  assert.equal(glanceVerdict([0, 1, 3], 3).veredicto, 'PASA', 'el título primero, como en Ajustes');
+  assert.equal(glanceVerdict([0, 0, 1], 3).veredicto, 'PASA', 'una acción tranquila, como el «+», puede quedar fuera');
+  assert.equal(glanceVerdict([3, 1, 0], 3).veredicto, 'FALLA', 'el botón oscuro le gana a la respuesta (H1)');
+  assert.equal(glanceVerdict([0, 0, 3], 3).veredicto, 'FALLA', 'lo importante no se ve');
+  assert.equal(glanceVerdict(undefined, 3).veredicto, 'FALLA');
+});
+
+test('quien mira es una florista del taller, no una desconocida (#154)', () => {
+  assert.match(NEWCOMER_PROMPT, /Excel/);
+  assert.match(NEWCOMER_PROMPT, /nunca habías visto esta pantalla/);
+  assert.doesNotMatch(NEWCOMER_PROMPT, /Nunca has visto esta aplicación/);
+});
+
+test('una respuesta sin JSON se reintenta una vez y después falla', async () => {
+  let n = 0;
+  assert.deepEqual(await askJson(async () => (++n === 1 ? 'pensando…' : '{"ok":true}'), 'u', 'm', []), { ok: true });
+  assert.equal(n, 2);
+  await assert.rejects(askJson(async () => 'nada', 'u', 'm', []), /no trae JSON/);
 });
