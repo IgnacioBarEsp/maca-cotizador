@@ -547,11 +547,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-01",
       "updatedAt": "2026-12-01",
-      "resolution": null
+      "resolution": {
+        "flow": "prices-and-discounts-remediation",
+        "evidence": "product/app/src/ui/PriceCalculator.tsx ya no monta la regla decimal del completo: G1 muestra «(× 2.60)» como texto de solo lectura y su única regla es la entera de 50 a 100. Prueba de Edge «G1 calcula con el completo de solo lectura y únicamente agrega una fila disponible»: no hay botón «Cambiar tu precio completo» y hay un solo slider. Edge 10/10, App 397 y 9, y typecheck (1 dic 2026)."
+      }
     }
   ],
   "schemaVersion": 1

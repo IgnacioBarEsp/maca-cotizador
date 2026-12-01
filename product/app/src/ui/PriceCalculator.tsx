@@ -9,23 +9,20 @@ import { calculatorAmounts, formatCalculatedFactor, priceGainLabel, pricingMoney
 import { color, space, TARGET, type } from './theme';
 
 const displayMultiplier = (value: string) => Rational.fromDecimal(value).toFixed(2);
-const formatBaseScale = (value: number) => (value / 100).toFixed(2);
 
 function parsePercent(text: string): number | null {
   const value = Number(text);
   return /^\d{2,3}$/.test(text) && value >= 50 && value <= 100 ? value : null;
 }
 
-export function PriceCalculator({ base, prices, totals, editable, vibration, onBack, onBase, onAdd }: {
+// The complete factor is read-only here: it is edited only in the first row of the list (Ignacio, 1 Dec 2026).
+export function PriceCalculator({ base, prices, totals, editable, vibration, onBack, onAdd }: {
   base: WorkshopPrice; prices: WorkshopPrice[]; totals?: Totals; editable: boolean; vibration: boolean;
-  onBack: () => void; onBase: (multiplier: string) => void; onAdd: (label: string, multiplier: string) => void;
+  onBack: () => void; onAdd: (label: string, multiplier: string) => void;
 }) {
   const [percent, setPercent] = useState(80);
   const [editing, setEditing] = useState(false);
   const [input, setInput] = useState('80');
-  const [baseOpen, setBaseOpen] = useState(false);
-  const [focusRuler, setFocusRuler] = useState(false);
-  const showBase = baseOpen && editable;
   const typedPercent = parsePercent(input);
   const invalidInput = editing && typedPercent === null;
   const candidate = (editing ? typedPercent : null) ?? percent;
@@ -44,7 +41,6 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
     ? { onPointerDown: (event: { preventDefault(): void }) => event.preventDefault() }
     : {};
   const activeLabel = unavailable ?? (factor ? 'Agregar «' + label + '» con × ' + factor : 'Agregar «' + label + '»');
-  const baseValue = Math.max(100, Math.min(500, Math.round(Number(base.multiplier) * 10000) / 100));
 
   function finishPercent() {
     if (typedPercent !== null) setPercent(typedPercent);
@@ -57,16 +53,11 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
       <View>
         <Title>Calcular porcentaje</Title>
         <View style={styles.reference}>
-          <Text style={type.small}>Sobre tu precio completo{full !== undefined ? ' · ' + pricingMoney(full) : ''}</Text>
-          <Tap instant onPress={() => { setFocusRuler(true); setBaseOpen(!baseOpen); }} expanded={showBase} disabled={!editable}
-            accessibilityLabel="Cambiar tu precio completo" style={styles.referenceTarget}>
-            <Text style={type.small}> (<Text style={styles.underline}>× {displayMultiplier(base.multiplier)}</Text>)</Text>
-          </Tap>
+          <Text style={type.small}>
+            Sobre tu precio completo{full !== undefined ? ' · ' + pricingMoney(full) : ''} (× {displayMultiplier(base.multiplier)})
+          </Text>
         </View>
       </View>
-      {showBase && <FixedPriceScale min={100} max={500} step={5} majorEvery={5} labelEvery={10} value={baseValue}
-          format={formatBaseScale} label="Ajustar tu precio completo" vibration={vibration} autoFocus={focusRuler}
-          onChange={(value) => onBase(formatBaseScale(value))} />}
       <View>
         <View style={styles.result}>
           <View style={styles.percentage}>
@@ -92,8 +83,8 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
           </Text>
         </Text>}
       </View>
-      {!showBase && <FixedPriceScale min={50} max={100} step={1} majorEvery={5} labelEvery={10} value={candidate}
-        format={String} label="Porcentaje de tu precio completo" vibration={vibration} autoFocus={focusRuler} onChange={setPercent} />}
+      <FixedPriceScale min={50} max={100} step={1} majorEvery={5} labelEvery={10} value={candidate}
+        format={String} label="Porcentaje de tu precio completo" vibration={vibration} autoFocus={false} onChange={setPercent} />
       <View style={styles.divider} />
       <Pressable {...invalidPress} accessibilityRole="button" disabled={disabled} style={[styles.add, disabled && styles.addDisabled]}
         accessibilityLabel={activeLabel} onPress={() => { if (!disabled && multiplier) onAdd(label, multiplier); }}>
@@ -107,7 +98,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   content: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.sm },
   reference: { minHeight: TARGET, flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
-  referenceTarget: { minHeight: TARGET, minWidth: TARGET },
   result: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   percentage: { flexDirection: 'row', alignItems: 'baseline' },
   percentTarget: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },

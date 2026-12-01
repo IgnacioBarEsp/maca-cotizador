@@ -1,8 +1,8 @@
 {
   "captura": "edge-g1-100.png",
-  "sha256": "20f92d2964f8b6e8e6ddb2ea8fa073a19f8ebd9d3f8e0789c37e53539b54fe73",
+  "sha256": "e1615fbe54f933b0a26c2b25c928922791669828ea2bf399ce8982fa0b1a75ef",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-12-01T04:34:48.955Z",
+  "fecha": "2026-12-01T17:56:14.255Z",
   "esperado": {
     "proposito": "Consultar el precio completo al 100 % con sus montos de venta y ganancia.",
     "accion_principal": "La acción de agregar queda apagada porque ese precio ya existe."
@@ -10,16 +10,16 @@
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Para ver cuánto dinero gano o a qué precio puedo vender un ramo si le hago un descuento sobre el precio total.",
-    "accion_principal": "Confirmar que voy a vender el producto al precio completo sin ningún descuento.",
+    "proposito": "Sirve para ver cuánto dinero gano por cada ramo y ajustar el precio final si quiero darle un descuento al cliente.",
+    "accion_principal": "Confirmar que el precio de venta se mantenga al 100% sin aplicar ningún descuento.",
     "dudas": [
       "¿Qué pasa si muevo la barrita hacia la izquierda?",
-      "¿El botón cambia de texto cuando muevo la barrita?",
-      "¿Dónde puedo ver el costo base del ramo para estar segura de la ganancia?"
+      "¿El descuento se resta del precio de venta o del costo?",
+      "¿Por qué aparece esta pantalla si ya sé mis precios en el catálogo?"
     ]
   },
-  "veredicto": "PASA",
-  "motivo": "El usuario comprende correctamente el propósito de consultar precios y ganancias, así como la acción principal.",
+  "veredicto": "FALLA",
+  "motivo": "El usuario no identifica que la acción de agregar está deshabilitada por la existencia del precio.",
   "primer_vistazo": {
     "esperado": [
       "el resultado de venta y ganancia junto al porcentaje y el factor grandes",
@@ -27,16 +27,16 @@
       "el botón apagado al pie"
     ],
     "miro": [
-      "el texto grande y oscuro en la parte superior central",
-      "el rectángulo blanco con borde en el centro inferior",
-      "la barra de iconos pequeña en la base"
+      "el número grande y oscuro en la parte superior central",
+      "el rectángulo blanco alargado con borde en el centro inferior",
+      "la barra horizontal de iconos pequeños en la base"
     ],
     "zonas": [
       1,
-      2,
-      3
+      0,
+      0
     ],
     "veredicto": "PASA",
-    "motivo": "Lo importante se ve antes que la acción."
+    "motivo": "La acción no aparece entre las primeras zonas."
   }
 }

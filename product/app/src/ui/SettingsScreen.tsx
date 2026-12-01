@@ -172,8 +172,7 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
 
   const base = pricing.prices.find((row) => row.isBase);
   if (calculatorOpen && base) return <PriceCalculator base={base} prices={pricing.prices} totals={example?.totals}
-    editable={editable} vibration={api.preferences.vibration} onBack={back}
-    onBase={(multiplier) => changePrice(base.id, { multiplier })} onAdd={addCalculatedPrice} />;
+    editable={editable} vibration={api.preferences.vibration} onBack={back} onAdd={addCalculatedPrice} />;
 
   return <View style={styles.flex}>
     <BackBar label="Ajustes" onPress={onDone} />

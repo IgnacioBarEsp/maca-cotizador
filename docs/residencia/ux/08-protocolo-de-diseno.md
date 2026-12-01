@@ -58,7 +58,7 @@ El 30 de noviembre de 2026 el protocolo se recortó después de 12 rondas de la 
 - **Agregar:** un «+» de trazo fino al final de la lista agrega una fila vacía igual a las demás, como en Recordatorios de Apple y en Things. Sin hojas, sin listas de sugerencias y sin botones con relleno.
 - **Quitar:** deslizar a la izquierda, con «Deshacer». Por accesibilidad hay además una alternativa con un solo toque: dejar la fila vacía, o mantenerla presionada para ver «Quitar». Nunca un bloque rojo permanente.
 - **Herramientas y detalles avanzados:** se esconden detrás de una fila que abre su pantalla, como «Calcular porcentaje ›» al final de Precios y descuentos. Así la complejidad no se siente (Moonlitt).
-- **Referencia callada:** un dato de contexto que casi no cambia (el precio completo en la calculadora) va en gris, con su número subrayado. Al tocarlo se despliega su control (Gemini, v3.11).
+- **Referencia callada:** un dato de contexto que casi no cambia (el precio completo en la calculadora) va en gris y es de solo lectura. Se edita en su propia fila, porque cada acción tiene un solo efecto (Ignacio, 1 de diciembre de 2026, en #121; antes era un número subrayado que desplegaba su control, de Gemini, v3.11).
 - **Número exacto:** todo control que se arrastra tiene su número subrayado para escribirlo (WCAG 2.5.7).
 - **Una regla visible a la vez.** Dos reglas a la vista compiten («¿cuál es la diferencia?»).
 - **Familia de Ajustes:**

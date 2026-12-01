@@ -1,8 +1,8 @@
 {
   "captura": "edge-g1-80.png",
-  "sha256": "5c5427747770f5421862df406fc508bdf7c2e7c6ebb9acf83cf0ccb72b63a133",
+  "sha256": "e1347a7bb82c0d9b058769519cb876a8c2a065c77a9c6a83590962b17f11e126",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-12-01T04:33:47.725Z",
+  "fecha": "2026-12-01T17:54:07.220Z",
   "esperado": {
     "proposito": "Calcular cuánto cobrar y ganar con un porcentaje del precio completo y conocer el factor correspondiente.",
     "accion_principal": "Agregar a la lista una referencia nueva al 80 % con × 2.08."
@@ -10,16 +10,16 @@
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Sirve para crear un descuento o un precio especial basado en un porcentaje del precio total de mis ramos.",
-    "accion_principal": "Guardar este descuento del 80% como una opción rápida para aplicarla fácilmente cuando cotice a mis clientes.",
+    "proposito": "Sirve para calcular cuánto cobraría si le hago un descuento o lo vendo a un porcentaje menor de mi precio normal.",
+    "accion_principal": "Creo que guarda esta opción de descuento para poder aplicarla rápido cuando un cliente me pida una rebaja.",
     "dudas": [
-      "¿Por qué el multiplicador cambia a 2.08 si mi factor normal es 2.60?",
-      "¿La ganancia de $216 ya descuenta lo que me costó la flor o es solo la diferencia del precio original?",
-      "¿Dónde se guarda exactamente este porcentaje una vez que le doy a agregar?"
+      "¿De dónde sale el multiplicador x 2.08 si mi factor normal es 2.6?",
+      "¿Si le doy a 'Agregar' se crea un producto nuevo en mi catálogo o solo guarda este descuento para la cotización actual?",
+      "¿El precio de $520 ya incluye mis costos o es el precio que ya tengo puesto en la app?"
     ]
   },
   "veredicto": "PASA",
-  "motivo": "El usuario comprende correctamente que la pantalla sirve para calcular precios basados en porcentajes y que la acción es guardar esa configuración como una opción de uso rápido.",
+  "motivo": "El usuario comprende correctamente el propósito de cálculo por porcentaje y la intención de agregar la referencia a la lista.",
   "primer_vistazo": {
     "esperado": [
       "el resultado de venta y ganancia junto al porcentaje y el factor grandes",
@@ -28,15 +28,15 @@
     ],
     "miro": [
       "el texto grande y oscuro en la parte superior central",
-      "el rectángulo blanco con borde en el centro",
-      "la barra de iconos pequeños en la base inferior"
+      "el rectángulo blanco con borde en el centro inferior",
+      "la línea horizontal con marcas pequeñas en la parte media"
     ],
     "zonas": [
       1,
-      2,
-      0
+      3,
+      2
     ],
     "veredicto": "PASA",
-    "motivo": "La acción no aparece entre las primeras zonas."
+    "motivo": "Lo importante se ve antes que la acción."
   }
 }

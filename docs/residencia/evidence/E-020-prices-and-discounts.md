@@ -218,3 +218,25 @@ Gemini revisó desde un chat aparte las capturas de Edge de E1 y de G1 al 80 % y
 | 51 marcas en 360 px y «+» junto a «Calcular porcentaje» | Minor y observación sobre el diseño aprobado. |
 
 Resultado: 0 Blockers y 0 Majors abiertos. Queda la Question sobre «× 2.60».
+
+## Decisiones de Ignacio en el PR del 1 de diciembre de 2026
+
+| Pregunta | Decisión y efecto |
+|---|---|
+| «× 2.60» en G1 | Queda de solo lectura. G1 muestra «Sobre tu precio completo · $520 (× 2.60)» en gris, sin control, y la base se edita solo en la primera fila de E1. G1 lee el mismo borrador. Con esto desaparecen la regla del completo, el caso I-03 de dos reglas y la deuda S-02, porque ya no hay una regla decimal en G1. La spec `product-experience` y el patrón de referencia callada del protocolo 08 se actualizaron. |
+| Módulo nativo de flechas | Se queda. Funcionó en el S21. |
+| Mensaje visible para un % inválido | No se agrega. Se mantienen el botón apagado, el regreso al valor confirmado y la indicación accesible. |
+| S-03 · valor de respaldo | Se acepta como está: el valor de antes de editar. |
+
+- PASS · App: 397 pruebas de Vitest y 9 de Node, más el typecheck. Edge 10/10.
+- Cambios en las pruebas de Edge: G1 comprueba una sola regla y que no haya control de base. La base sube a × 2.65 desde la primera fila de E1 y G1 calcula × 2.12 con ese borrador. El factor exacto × 2.1995 al 83 % parte de la base editada en E1.
+- Capturas de Edge: se regeneraron E1 y G1 con la foto de demostración versionada `landing/assets/fotos/demo-rosas-pastel.webp`. Las capturas anteriores de E1 usaban una foto de la carpeta privada del prototipo. En las capturas históricas `edge-e1-reposo` y `edge-e1-seleccion`, que ya no se pueden regenerar, esa foto quedó cubierta. `edge-g1-regla-completo.png` se conserva como registro del diseño anterior.
+
+| Señal a 360 × 800 | Prueba en frío | Primer vistazo |
+|---|---|---|
+| [E1 · lista](E-020/edge-e1-nombres.png) | PASA | PASA |
+| [G1 · 80 %](E-020/edge-g1-80.png) | PASA | PASA |
+| [G1 · 100 %](E-020/edge-g1-100.png) | FALLA en dos corridas. El modelo no explica por qué el alta está apagada. Queda como señal sobre un diseño aprobado por Ignacio. | PASA |
+| [G1 · factor preciso](E-020/edge-g1-factor-preciso.png) | PASA | PASA |
+
+- SKIP · El S21 no se volvió a probar para este cambio. Conserva el APK de `8eb441b`, y el cambio, que quita un control de G1, se verificó en Edge.

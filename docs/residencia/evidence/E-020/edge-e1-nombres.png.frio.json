@@ -1,8 +1,8 @@
 {
   "captura": "edge-e1-nombres.png",
-  "sha256": "66bc0a9795fa24d32ff77c9d192fe07e923c011e47b4214fa8f45f3da5dda7f7",
+  "sha256": "8aeade32010f3d8432590d04d84eb67a4932e045a3010c96cec2a70c67138f41",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-12-01T04:29:41.947Z",
+  "fecha": "2026-12-01T17:55:01.944Z",
   "esperado": {
     "proposito": "Consultar y ajustar los precios del taller y ver los montos y las ganancias del ramo de demostración.",
     "accion_principal": "El signo + agrega una referencia a la lista."
@@ -10,16 +10,16 @@
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Sirve para configurar los diferentes niveles de precios y descuentos que aplico a mis ramos.",
-    "accion_principal": "Agregar un nuevo nivel de precio o descuento a la lista.",
+    "proposito": "Configurar los niveles de precios y márgenes de ganancia según el porcentaje de descuento que le doy a mis clientes.",
+    "accion_principal": "Agregar un nuevo nivel de precio o descuento a la lista para tener más opciones al cotizar.",
     "dudas": [
-      "¿Qué significa exactamente el porcentaje (ej. 69%)? ¿Es un descuento sobre el precio normal o una categoría especial?",
-      "¿Cómo se aplican estos porcentajes automáticamente cuando estoy en la pestaña de Cotizar?",
-      "¿Para qué sirve la opción de 'Calcular porcentaje' si ya puedo ver los factores de costo?"
+      "¿Por qué 'Al 100%' es el precio más alto si normalmente un descuento debería bajar el costo?",
+      "Si cambio estos números aquí, ¿se actualizan automáticamente los precios de los ramos que ya tengo en la pestaña de Pedidos?",
+      "¿Cómo se calcula ese número del multiplicador (ej. 2.60) para que coincida con el porcentaje?"
     ]
   },
   "veredicto": "PASA",
-  "motivo": "El usuario identifica correctamente el propósito de gestión de precios y la acción principal de agregar elementos a la lista.",
+  "motivo": "El usuario comprende correctamente el propósito de gestión de precios y la acción de agregar elementos a la lista.",
   "primer_vistazo": {
     "esperado": [
       "la columna de precios y factores",
@@ -27,9 +27,9 @@
       "el + para agregar"
     ],
     "miro": [
-      "la forma ovalada grande de color rosa y blanco en la parte superior central",
-      "los números grandes y oscuros alineados a la izquierda en el centro",
-      "la barra horizontal con iconos en la base inferior"
+      "Imagen rectangular grande de tonos marrones y naranjas en la parte superior central",
+      "Números grandes y oscuros alineados verticalmente a la izquierda en la mitad inferior",
+      "Barra horizontal con iconos pequeños y claros en el borde inferior"
     ],
     "zonas": [
       0,
