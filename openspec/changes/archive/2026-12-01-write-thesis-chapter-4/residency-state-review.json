@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "write-thesis-chapter-4",
+  "issue": 122,
+  "reviewedOn": "2026-11-28",
+  "evidenceRef": "docs/residencia/tesis/README.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Dónde mirar ya enlaza el plan de la tesis, que ahora enlaza el capítulo IV. El estado del producto no cambia en este change.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan del proyecto no cambia: el capítulo IV no modifica alcance, fases ni horas.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "Se agrega el permiso para citar por rol lo que dijeron sobre el proceso anterior y sus comentarios después de usar la app, y para mostrar el Excel y la app con datos de ejemplo; es la evidencia de antes y después que el capítulo IV planea para el capítulo VI.",
+      "canonicalSources": [
+        "docs/residencia/tesis/capitulo-4-metodologia.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción ya describe la tesis como un capítulo por ciclo SDD; el capítulo IV sigue ese orden.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 28 de noviembre: el capítulo IV en revisión de Ignacio.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La auditoría de alcance y titulación no cambia: el título sigue pendiente de confirmación del asesor interno y los capítulos aprobados se registran al archivar cada uno.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}
