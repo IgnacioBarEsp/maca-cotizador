@@ -40,6 +40,9 @@ Cada tarea se marca solo cuando su evidencia existe. Toda la evidencia se regist
 - [x] 2.7 Subir el «+» de la lista de Clientes a la fila del título (D11). La lista no se recorta.
   - **Evidencia esperada en E-021:** prueba de que el «+» es alcanzable sin desplazar con 30 clientas ficticias; captura nueva de la lista.
 
+- [ ] 2.8 Aplicar la D2 revisada: el nombre, la nota, el teléfono y el canal se editan en el lugar; una clienta nueva se crea en una ficha vacía desde Clientes y en una fila «+» desde «¿Para quién es?». Retirar `ClientForm` de los tres caminos y conservar la validación, la normalización, el duplicado, la base y C-02.
+  - **Evidencia esperada en E-021:** pruebas de render y de repositorio por campo, incluidos el nombre vacío, el teléfono duplicado, el conflicto con la socia y el cambio de canal; recorridos de Edge sin ninguna pantalla de formulario; capturas nuevas de la ficha editando, la ficha nueva vacía y el selector con la fila «+»; prueba en frío; antes y después con lápiz para la pregunta a Ignacio.
+
 ## 3. Contacto y nueva cotización
 
 - [x] 3.1 Agregar el ayudante de contacto y el icono de teléfono. Escribir abre `wa.me` con el E.164 sin `+`; Llamar abre `tel:` con E.164; sin teléfono quedan desactivados y con objetivo de 48 px.

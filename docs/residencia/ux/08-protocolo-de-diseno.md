@@ -55,6 +55,7 @@ El 30 de noviembre de 2026 el protocolo se recortó después de 12 rondas de la 
 
 ## Paso 3. Patrones de la casa
 
+- **Editar en el lugar:** lo subrayado se edita ahí mismo, con su misma tipografía; una acción sencilla (nombre, nota, teléfono, una opción) nunca abre otra pantalla ni un formulario genérico. Cada acción de cada pantalla se audita con este protocolo, también las más básicas (Ignacio, 1 de diciembre de 2026, D2 de #134).
 - **Agregar:** un «+» de trazo fino al final de la lista agrega una fila vacía igual a las demás, como en Recordatorios de Apple y en Things. Sin hojas, sin listas de sugerencias y sin botones con relleno.
 - **Listas largas:** con más de 4 filas, se muestran 3 y una fila «Ver …», que despliega el resto en el mismo lugar, para que el «+» siga a la vista. Una lista que es el contenido de la pantalla y tiene búsqueda, como Clientes, no se recorta: su «+» va en la fila del título, como en Contactos (Ignacio, 1 de diciembre de 2026, D11 de #134).
 - **Quitar:** deslizar a la izquierda, con «Deshacer». Por accesibilidad hay además una alternativa con un solo toque: dejar la fila vacía, o mantenerla presionada para ver «Quitar». Nunca un bloque rojo permanente.

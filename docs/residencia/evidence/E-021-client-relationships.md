@@ -40,10 +40,10 @@ Change `client-relationships`. Avanza [#134](https://github.com/IgnacioBarEsp/ma
 | 4.2 | PASS | `designContract.test.ts` verifica la pieza presentacional y detecta mutaciones de orden, tipo, subrayado, moño, recortes, datos de pedidos/cotizaciones y patrones prohibidos. |
 | 4.3 | PASS | Vocabulario, accesibilidad aplicable de app y Edge. El recorrido de Clientes registró 0 errores y 0 avisos. La suite de rutas de Ajustes también pasó. |
 | 5.1 · Edge | PASS | Cinco capturas de 360 × 800 enlazadas abajo. |
-| 5.1 · Galaxy S21 | SKIP | Capturas físicas pendientes. |
+| 5.1 · Galaxy S21 | PASS | APK de QA de `fc63190` y luego de `a32d72b`, con el hash verificado en el teléfono. La lista muestra el «+» arriba, y la ficha con 4 movimientos los muestra todos con el «+» a la vista. La cuenta de QA tiene datos de prueba mezclados, así que las capturas físicas quedan privadas. |
 | 5.2 · Edge | PASS | Autoauditoría de la lista y la ficha registrada abajo. |
-| 5.2 · Galaxy S21 | SKIP | La autoauditoría física depende de las capturas del S21. |
-| 5.3 | SKIP | Pendiente el veredicto de una persona ajena a la implementación. |
+| 5.2 · Galaxy S21 | PASS con un hallazgo | Se mantienen los tamaños, el moño único y los objetivos de 48 px. Con un nombre de dos líneas, el dato se partía a media palabra (S-01); se corrigió en `a32d72b` y se verificó en el teléfono. |
+| 5.3 | WARN · parcial | Una persona que no participó vio 5 segundos la ficha ficticia de Edge, sin explicación. Nombró Escribir y Llamar, leyó el historial como pedidos, reconoció «Ver sus 9 ramos» y entendió el «+» como agregar uno más. Del nombre y la nota subrayados dijo que, para alguien de su edad, el subrayado indica que se puede seleccionar, y propuso un ícono de editar para personas mayores. Su respuesta, en una nota de voz, se transcribió en local. Ignacio pidió después la edición en línea (ver D2). |
 | 6.1 | PASS | Suites completas, typecheck y OpenSpec estricto en la tabla de regresión. |
 | 6.2 | WARN | Revisión independiente de código registrada abajo. Queda abierta la revisión de diseño y de las señales de Edge con Ignacio. |
 | 6.3 | SKIP | Pendientes la preparación de archivo, el archivo, el PR y CI. |

@@ -6,7 +6,7 @@ A client file SHALL hold the name, the phone normalized to E.164 (a 10-digit num
 
 The Clientes list SHALL show only each person's serif name and one relationship datum: delivered-order count when there is one, otherwise sent-quote count when there is one, otherwise «Nueva». A «Clienta de casa» row SHALL show the client file's bow next to its datum. It SHALL NOT show prices, balances, folios, quote states or order states.
 
-The client file SHALL follow the approved 134-A order: the large serif name that opens editing when tapped, the gold bow and level, the contact channel and creation month, Escribir and Llamar, the conversion ribbon and figures, the note that opens editing when tapped, the bouquet history, and «+» for a new quote assigned to that client. Name and note editing SHALL reuse the existing validated client save flow and SHALL NOT require an «Editar ficha» button. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer; neither action SHALL send a message or place a call without the florist confirming it in the external app.
+The client file SHALL follow the approved 134-A order: the large serif name that opens editing when tapped, the gold bow and level, the contact channel and creation month, Escribir and Llamar, the conversion ribbon and figures, the note that opens editing when tapped, the bouquet history, and «+» for a new quote assigned to that client. The underlined name, note, phone and channel SHALL be edited in place, in the same typography, without opening another screen or an «Editar ficha» button. Each in-place edit SHALL keep the existing validation, E.164 normalization, duplicate-phone warning and single-field patch against the seen base. Creating a client from Clientes or from «¿Para quién es?» SHALL also happen in place, without a form screen. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer; neither action SHALL send a message or place a call without the florist confirming it in the external app.
 
 «Pedidos» SHALL count only readable, non-practice orders for that client whose state is `entregado`. Cancelled and practice orders SHALL NOT count toward orders, levels or conversion. A linked delivered order that is still pending synchronization SHALL count. The relationship figures SHALL be computed as follows:
 - the quote count and conversion denominator SHALL be the number of the client's quotes with `sentAt`, regardless of their later state;
@@ -87,10 +87,27 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 - **THEN** the file shows «Te escribe por WhatsApp · desde marzo» using the shop's time zone
 - **AND** no field other than the already stored `createdAt` is needed.
 
-#### Scenario: Editing from the visible field
-- **WHEN** the florist taps the underlined name or note
-- **THEN** the existing client editor opens with that field focused
-- **AND** saving uses the existing validated patch flow and returns to the file.
+#### Scenario: Editing in place
+- **WHEN** the florist taps the underlined name, note or phone
+- **THEN** that value becomes an input in the same place and typography, with the keyboard open
+- **AND** confirming saves a single-field patch against the seen base, and an empty name restores the previous one
+- **AND** no other screen opens.
+
+#### Scenario: Choosing the channel in place
+- **WHEN** the florist taps the underlined channel
+- **THEN** the six channels unfold below with an ink check on the current one
+- **AND** choosing one saves it and folds the list.
+
+#### Scenario: A duplicate phone typed in place
+- **WHEN** the florist types the phone of another client in the file
+- **THEN** the phone is not saved and the house notice offers «Usar esa ficha».
+
+#### Scenario: Creating a client in place
+- **WHEN** the florist taps «+» in Clientes
+- **THEN** an empty file opens with «Nombre» focused in place
+- **AND** the client is created only when a non-empty name is confirmed
+- **AND WHEN** she types a name that does not exist in «¿Para quién es?»
+- **THEN** a «+» row with that name creates and assigns the client without a form screen.
 
 #### Scenario: Contact actions never act by themselves
 - **WHEN** a fictitious client has phone +525550000001 and the florist taps Escribir or Llamar

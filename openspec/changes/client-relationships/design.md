@@ -32,7 +32,28 @@ La búsqueda por nombre/teléfono y «Nueva ficha» se conservan. El selector de
 
 **Alternativa descartada:** mostrar siempre el nivel como dato secundario. Ocultaría el número de cotizaciones de quien todavía no tiene entregas y repetiría «Nueva» sin aportar la actividad que sí existe.
 
-### D2. La ficha sigue el orden aprobado y el campo se abre al tocarlo
+### D2 (revisada el 1 de diciembre de 2026). Lo subrayado se edita en el mismo lugar
+
+**Decisión de Ignacio.** Abrir otra pantalla con un formulario para cambiar un nombre es anticuado y genérico. Si algo está subrayado, al tocarlo se edita ahí mismo. Desde ahora es norma de la casa: una acción sencilla nunca abre otra pantalla, y cada acción de cada pantalla se audita con el protocolo 08. Esta decisión sustituye el texto anterior de D2, que se conserva abajo como historia.
+
+- **Nombre:** al tocar el nombre subrayado, se vuelve un campo de texto en el mismo lugar, con la misma serif de 32, el subrayado y el teclado abierto.
+  - Enter o salir del campo guarda con el parche de un solo campo sobre la base vista. Si la socia cambió el mismo campo, aplica el aviso de C-02.
+  - Un nombre vacío regresa al anterior.
+- **Nota:** igual. Su ejemplo es «Nota», subrayado; dejarla vacía borra la nota.
+- **Teléfono:** aparece subrayado en su propia línea, debajo del canal. Sin teléfono, el ejemplo «Teléfono» va subrayado.
+  - Se edita en el lugar, con teclado telefónico y la normalización E.164 que ya existe.
+  - Si el número pertenece a otra ficha, no se guarda. Aparece el aviso de la casa con «Usar esa ficha», el mismo texto del formulario actual.
+- **Canal:** la palabra del canal va subrayada («Te escribe por WhatsApp»). Al tocarla, los seis canales se despliegan debajo como filas de la casa, con un check de tinta en el elegido; elegir uno guarda y repliega. No es un segundo dorado.
+- **Una clienta nueva:** el «+» de la lista abre una ficha vacía con «Nombre» enfocado en el lugar.
+  - La ficha se crea al confirmar un nombre no vacío; si se sale sin nombre, no se crea nada.
+  - El teléfono y el canal se completan en la misma ficha.
+- **Una clienta nueva desde «¿Para quién es?»:** al escribir un nombre que no existe en la búsqueda, aparece una fila con «+» y ese nombre. Tocarla crea la ficha con ese nombre y la asigna. No se abre ningún formulario.
+- **Sin pantalla de formulario:** `ClientForm` desaparece de los tres caminos. La validación, la normalización, el aviso de duplicado, la concurrencia con base y C-02 pasan a cada campo en el lugar.
+- **Lápiz:** la persona nueva propuso un ícono de editar para personas mayores. Queda como pregunta para Ignacio, con capturas de antes y después; no se agrega sin su elección.
+
+**Texto anterior de D2 (historia):**
+
+### D2 (original). La ficha sigue el orden aprobado y el campo se abre al tocarlo
 
 De arriba abajo se renderizan: regreso, nombre grande en serif, moño y nivel, canal con «desde», Escribir, Llamar, listón y cifra de conversión, nota, historial y «+». No se agrega el rótulo «Sus ramos» retirado durante la autoauditoría del prototipo.
 
