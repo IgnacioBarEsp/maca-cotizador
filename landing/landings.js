@@ -1,0 +1,4215 @@
+/*
+ * MACA D'tallitos florales — 4 sub-landings Awwwards diferenciadas
+ * + Motor cromático y de scroll-scrubbing bidireccional (--p)
+ * Conserva el Home (#inicio) original intacto y 100% de las políticas y 15 reseñas reales.
+ */
+
+(() => {
+  "use strict";
+
+  const LINKS = {
+    whatsappBase: "https://wa.me/523512035945",
+    instagram: "https://www.instagram.com/maca_dtallitos?jplx=emFhb3BqMW40amI0",
+    facebook: "https://www.facebook.com/profile.php?id=61556287291037",
+    maps: "https://maps.app.goo.gl/C8BBvnu9SMW4dmGR6"
+  };
+
+  const VIEW_META = {
+    home: {
+      hash: "#inicio",
+      eyebrow: "MACA D'tallitos florales",
+      title: "Nuestros ramos",
+      story: "hero",
+      chroma: "",
+      pageTitle: "MACA D'tallitos florales — Ramos hechos a mano en Zamora y Jacona"
+    },
+    "como-pedir": {
+      hash: "#como-pedir",
+      eyebrow: "Guía, pagos y políticas",
+      title: "Cómo pedir y políticas",
+      story: "pasos",
+      chroma: "navy",
+      pageTitle: "Cómo pedir y políticas — MACA D'tallitos florales"
+    },
+    resenas: {
+      hash: "#resenas",
+      eyebrow: "Clientes felices",
+      title: "Reseñas reales (15)",
+      story: "catalogo",
+      chroma: "blush",
+      pageTitle: "Reseñas de clientes — MACA D'tallitos florales"
+    },
+    redes: {
+      hash: "#redes",
+      eyebrow: "Instagram y Facebook",
+      title: "Nuestro día a día",
+      story: "hero",
+      chroma: "midnight",
+      pageTitle: "Redes y publicaciones recientes — MACA D'tallitos florales"
+    },
+    nosotras: {
+      hash: "#nosotras",
+      eyebrow: "Quiénes hacemos MACA",
+      title: "Detrás de cada d'tallito",
+      story: "hero",
+      chroma: "cream",
+      pageTitle: "Nosotras — MACA D'tallitos florales"
+    }
+  };
+
+  const FEED_FALLBACK = [
+    {
+      id: "ig-dia-hombre",
+      red: "instagram",
+      tipo: "Carrusel",
+      categoria: "ramos",
+      fecha: "2026-11-19",
+      titulo: "Ramo Día del Hombre y caja de regalo",
+      texto: "Rosas rojas, crisantemos y eucalipto en papel azul rey acompañados de caja de regalo.",
+      url: "https://www.instagram.com/p/Df8n7FHmehS/"
+    },
+    {
+      id: "fb-hortensias-azules",
+      red: "facebook",
+      tipo: "Foto",
+      categoria: "ramos",
+      fecha: "2026-11-16",
+      titulo: "Ramo de hortensias azules y rosas blancas",
+      texto: "Combinación de hortensias azules, rosas blancas y claveles durazno en papel kraft y blanco.",
+      url: "https://www.facebook.com/permalink.php?story_fbid=pfbid02oY2H7etpKVyJdQzksYQjjLjoWcNcKZGdu1Hms8Uh4mm9Nem16T8gQJPmLsGdfPS4l&id=61556287291037"
+    },
+    {
+      id: "ig-ramo-carla",
+      red: "instagram",
+      tipo: "Carrusel",
+      categoria: "ramos",
+      fecha: "2026-11-07",
+      titulo: "Versión especial del ramo Carla",
+      texto: "Gerberas, rosas y claveles en papel salvia y crema con listón personalizado de cumpleaños.",
+      url: "https://www.instagram.com/p/DfdOkveGVAp/"
+    },
+    {
+      id: "fb-lilis-delirio",
+      red: "facebook",
+      tipo: "Foto",
+      categoria: "ramos",
+      fecha: "2026-11-06",
+      titulo: "Lirios para mi delirio",
+      texto: "Lirios blancos y rosados con claveles en papel rosa pastel y beige con listón dorado de Feliz cumpleaños.",
+      url: "https://www.facebook.com/permalink.php?story_fbid=pfbid036EAqgJctK9ngJHuvnirrabEixim1V7yzes9hCgzK7eRzz84qrh2GU6T5RVA63wK4l&id=61556287291037"
+    },
+    {
+      id: "ig-reel-equipo",
+      red: "instagram",
+      tipo: "Reel",
+      categoria: "reels",
+      fecha: "2026-11-02",
+      titulo: "Detrás de cámaras con el equipo de MACA",
+      texto: "Un momento de humor del equipo entre pedidos y jornadas en la florería.",
+      url: "https://www.instagram.com/reel/DfQ6_WQudjs/"
+    },
+    {
+      id: "ig-semana-lilis",
+      red: "instagram",
+      tipo: "Carrusel",
+      categoria: "ramos",
+      fecha: "2026-10-31",
+      titulo: "Semana de lilis blancas y eucalipto",
+      texto: "Lilis frescas con eucalipto en papel rosa rubor hechas bajo pedido.",
+      url: "https://www.instagram.com/p/DfK-cY9GaJW/"
+    },
+    {
+      id: "ig-reel-habitaciones",
+      red: "instagram",
+      tipo: "Reel",
+      categoria: "reels",
+      fecha: "2026-10-25",
+      titulo: "Detrás de cámaras: decoración de habitaciones",
+      texto: "Preparando una sorpresa especial con decoración de habitación para cumpleaños.",
+      url: "https://www.instagram.com/reel/De73osjt35P/"
+    },
+    {
+      id: "ig-ramo-tematico",
+      red: "instagram",
+      tipo: "Carrusel",
+      categoria: "ramos",
+      fecha: "2026-10-24",
+      titulo: "Ramo temático en azul y negro",
+      texto: "Diseño personalizado en flores azules y blancas con papel negro, azul marino y siluetas de dragón.",
+      url: "https://www.instagram.com/p/De5s6nZDD2U/"
+    },
+    {
+      id: "fb-ramo-graduacion",
+      red: "facebook",
+      tipo: "Foto",
+      categoria: "ramos",
+      fecha: "2026-10-20",
+      titulo: "Ramo de graduación con rosas blancas",
+      texto: "Rosas blancas, eucalipto y birrete de graduación en papel azul grisáceo con listón blanco hechos bajo pedido.",
+      url: "https://www.facebook.com/permalink.php?story_fbid=pfbid0qrF5VC16ZAmaTzuAXKvkNYw7hW9DDg6jmtWEcRjd7mcGN8b3St5jJFUaNjNMwZYFl&id=61556287291037"
+    }
+  ];
+
+  const REVIEWS_DATA = [
+    {
+      id: "r1",
+      cats: ["atencion", "momentos"],
+      channel: "Instagram",
+      img: "assets/resenas/r1.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#121417",
+      tag: "Pedido personalizado",
+      quote: "«Yo también amé!!!! Jejeje… A ustedes por captar mi idea jejeje y ayudarme a dar un pasito más con mi amors»",
+      reply: "MACA: «Muchas gracias por la confianza!!»",
+      context: "Ramo azul y blanco con girasol · Instagram"
+    },
+    {
+      id: "r2",
+      cats: ["momentos"],
+      channel: "WhatsApp",
+      img: "assets/resenas/r2.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#9D8F87",
+      tag: "Regalo especial",
+      quote: "«Te quiero felicitar, a mi marido le gustó mucho mucho, poco faltó pa que llorara»",
+      reply: "MACA: «Qué gusto ser parte de sus momentos bonitos. Gracias por confiar en nuestros D'tallitos»",
+      context: "Mensaje de cliente · WhatsApp"
+    },
+    {
+      id: "r3",
+      cats: ["momentos"],
+      channel: "Instagram",
+      img: "assets/resenas/r3.webp",
+      fit: "cover",
+      pos: "center 46%",
+      bg: "#EFE5D8",
+      tag: "Sorpresa a distancia",
+      quote: "«De Qro hasta Michoacán»",
+      reply: "Entregas sorpresa coordinadas a distancia hasta Zamora y Jacona.",
+      context: "Entrega documentada · Clientes"
+    },
+    {
+      id: "r4",
+      cats: ["calidad", "atencion"],
+      channel: "Instagram",
+      img: "assets/resenas/r4.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#FFFFFF",
+      tag: "Ramo favorito",
+      quote: "«Woow está hermosísimo!! Se lucieron neta!! También me encantó. Muchas gracias!!»",
+      reply: "MACA: «Recuerdo de nuestro ramo favorito. Gracias por la confianza»",
+      context: "Ramo redondo en tonos rosa"
+    },
+    {
+      id: "r5",
+      cats: ["calidad", "atencion"],
+      channel: "Instagram",
+      img: "assets/resenas/r5.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#121417",
+      tag: "Servicio y calidad",
+      quote: "«Oye solo para agradecerles, los ramos están hermosos y la calidad y atención también jaja muchas gracias por su servicio y calidad, no cualquiera atiende como ustedes, las felicito y muchísimas gracias!»",
+      reply: "Reseña destacada por trato cercano y calidad floral.",
+      context: "Atención al cliente · Instagram"
+    },
+    {
+      id: "r6",
+      cats: ["atencion"],
+      channel: "Instagram",
+      img: "assets/resenas/r6.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#0E1116",
+      tag: "Cliente frecuente",
+      quote: "«Muchísimas gracias… Esta fue la primera compra de muchas»",
+      reply: "MACA: «Recuerde que guardamos historial de sus compras para regalos o descuentos»",
+      context: "Programa de clientes frecuentes"
+    },
+    {
+      id: "r7",
+      cats: ["calidad"],
+      channel: "Instagram",
+      img: "assets/resenas/r7.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#F7F5F2",
+      tag: "Duración y frescura",
+      quote: "«Ya se abrieron!! Muy lindas, después de una semana siguen hermosas»",
+      reply: "MACA: «Estos mensajes nos causan mucha felicidad»",
+      context: "Lilis rosadas tras 7 días · Instagram"
+    },
+    {
+      id: "r8",
+      cats: ["calidad", "atencion"],
+      channel: "Instagram",
+      img: "assets/resenas/r8.webp",
+      fit: "cover",
+      pos: "center 36%",
+      bg: "#EFE5D8",
+      tag: "Recompra",
+      quote: "«Muchas gracias, excelente trabajo. Y lo seguiré haciendo, espero poder volver a pedir uno pronto! Graciaaas!»",
+      reply: "MACA: «Mil gracias por la confianza»",
+      context: "Ramo rosa con gerberas y claveles"
+    },
+    {
+      id: "r9",
+      cats: ["momentos"],
+      channel: "Instagram",
+      img: "assets/resenas/r9.webp",
+      fit: "cover",
+      pos: "center 34%",
+      bg: "#1A222B",
+      tag: "Para novia",
+      quote: "«Gracias a ustedes, le encantaron a mi novia»",
+      reply: "MACA: «Muchísimas gracias por la confianza»",
+      context: "Ramo abundante de rosas lila y rosa"
+    },
+    {
+      id: "r10",
+      cats: ["calidad"],
+      channel: "Instagram",
+      img: "assets/resenas/r10.webp",
+      fit: "cover",
+      pos: "center 32%",
+      bg: "#EFE5D8",
+      tag: "Acabado floral",
+      quote: "«Wow, está divinoooo, muchísimas gracias!»",
+      reply: "MACA: «Gracias por la confianza»",
+      context: "Ramo durazno y rosa con tarjeta MACA"
+    },
+    {
+      id: "r11",
+      cats: ["calidad", "momentos"],
+      channel: "Instagram",
+      img: "assets/resenas/r11.webp",
+      fit: "contain",
+      pos: "center center",
+      bg: "#161B20",
+      tag: "Graduación",
+      quote: "«Siempre con la mejor florería»",
+      reply: "Cliente feliz en ceremonia de graduación.",
+      context: "Hortensias azules y chocolates · Instagram"
+    },
+    {
+      id: "r12",
+      cats: ["atencion", "calidad"],
+      channel: "Instagram",
+      img: "assets/resenas/r12.webp",
+      fit: "cover",
+      pos: "center 34%",
+      bg: "#EFE5D8",
+      tag: "Ramo corazón",
+      quote: "«Gracias, igual no lo había comentado, pero me gustó mucho su trabajo»",
+      reply: "MACA: «Cliente feliz»",
+      context: "Diseño corazón de gerberas rosas y blancas"
+    },
+    {
+      id: "r14",
+      cats: ["momentos"],
+      channel: "Instagram",
+      img: "assets/resenas/r14.webp",
+      fit: "cover",
+      pos: "center 38%",
+      bg: "#EFE5D8",
+      tag: "Listón personalizado",
+      quote: "«Muchaaaaas graciaaaaas! Con ese ya tengo el sí»",
+      reply: "Ramo rojo con listón impreso «Para la más hermosa».",
+      context: "Momento especial · Instagram"
+    },
+    {
+      id: "r15",
+      cats: ["momentos"],
+      channel: "Instagram",
+      img: "assets/resenas/r15.webp",
+      fit: "cover",
+      pos: "center 40%",
+      bg: "#EFE5D8",
+      tag: "Mensaje real",
+      quote: "«Para mi novia hermosa, en este día no serás espectadora, te amo»",
+      reply: "MACA: «Hoy tuvimos varias bonitas novias que no fueron espectadoras»",
+      context: "Ramo lila de gerberas y margaritas"
+    },
+    {
+      id: "r16",
+      cats: ["calidad", "atencion"],
+      channel: "Instagram",
+      img: "assets/resenas/r16.webp",
+      fit: "cover",
+      pos: "center 34%",
+      bg: "#EFE5D8",
+      tag: "Recomendación",
+      quote: "«Las seguiré recomendando mil veces»",
+      reply: "MACA: «En verdad mil gracias por sus bonitas palabras»",
+      context: "Docena de rosas blancas y eucalipto"
+    }
+  ];
+
+  const POLICY_CHAPTERS = [
+    {
+      id: "pol-envios",
+      num: "01",
+      title: "Políticas de Envíos",
+      intro: "Cuidamos cada detalle desde el diseño hasta la entrega. Para garantizar un servicio organizado aplican las siguientes condiciones:",
+      rows: [
+        {
+          topic: "Datos de entrega",
+          items: [
+            "Es responsabilidad del cliente proporcionar dirección completa y correcta, con referencias claras.",
+            "Dirección incorrecta o incompleta puede retrasar el envío o requerir un nuevo cargo."
+          ]
+        },
+        {
+          topic: "Horarios y turnos",
+          items: [
+            "No se hacen entregas en horas exactas o específicas.",
+            "Dos turnos de entrega (matutino y vespertino), variables según fecha y demanda.",
+            "El turno se elige con anticipación (no el mismo día) y no está permitido cambiarlo una noche antes ni el día de la entrega por logística de producción.",
+            "Los días lunes las entregas y/o envíos son a partir de las 12:30 del medio día."
+          ]
+        },
+        {
+          topic: "Espera y reenvío",
+          items: [
+            "Nuestro repartidor esperará máximo 10 minutos en el domicilio indicado; sin respuesta, el pedido regresa a tienda para resguardo.",
+            "Si se solicita un segundo envío, deberá cubrirse nuevamente y pagarse antes de volver a salir de tienda."
+          ]
+        },
+        {
+          topic: "Responsabilidad",
+          items: [
+            "Entregado en la dirección indicada y confirmado con evidencia, MACA no se hace responsable por el manejo posterior del producto.",
+            "Si el destinatario no se encuentra pero un tercero autorizado recibe el pedido, se considerará entrega completada."
+          ]
+        }
+      ]
+    },
+    {
+      id: "pol-recoleccion",
+      num: "02",
+      title: "Políticas de Recolección en Tienda",
+      intro: "Si elegiste recolectar tu pedido en nuestra tienda física, toma en cuenta estas condiciones:",
+      rows: [
+        {
+          topic: "Puntualidad y días",
+          items: [
+            "Tu pedido estará disponible en el horario acordado previamente; te pedimos puntualidad por trabajar con flores frescas.",
+            "No contamos con entregas ni recolección los domingos o días festivos, salvo fechas especiales anunciadas con anticipación."
+          ]
+        },
+        {
+          topic: "Resguardo máximo",
+          items: [
+            "Guardamos tu pedido por máximo 1 hora después del horario acordado.",
+            "Para reagendar, avísanos con al menos 3 horas de anticipación (sujeto a disponibilidad).",
+            "Pasado el tiempo de resguardo no se garantiza la frescura de la flor ni reembolso."
+          ]
+        },
+        {
+          topic: "¿Quién puede recoger?",
+          items: [
+            "Puedes enviar a alguien más a recoger tu pedido, siempre que mencione el nombre completo y número del pedido."
+          ]
+        }
+      ]
+    },
+    {
+      id: "pol-cancelacion",
+      num: "03",
+      title: "Políticas de Cancelación",
+      intro: "Entendemos que pueden surgir imprevistos. Si necesitas cancelar un pedido:",
+      rows: [
+        {
+          topic: "Tiempo mínimo",
+          items: [
+            "Aceptamos cancelaciones con mínimo 48 horas de anticipación respecto a la fecha de entrega o recolección."
+          ]
+        },
+        {
+          topic: "Anticipos",
+          items: [
+            "Los anticipos no son reembolsables bajo ninguna circunstancia (incluye cambio de opinión, eventos reprogramados o motivos personales)."
+          ]
+        },
+        {
+          topic: "Pago completo",
+          items: [
+            "Con al menos 48 horas de anticipación puedes elegir: crédito del 80% para un futuro pedido (válido por 3 meses; no aplicable en San Valentín, Día de las Madres y/o Día de Flores Amarillas) o reembolso del 50% del total pagado.",
+            "Con menos de 48 horas de anticipación no se reembolsa ningún monto, ya que el pedido entra en proceso desde antes."
+          ]
+        }
+      ],
+      closing: "Gracias por comprender que tu pedido representa tiempo, flores y recursos preparados con amor. Estas políticas nos ayudan a seguir floreciendo contigo."
+    },
+    {
+      id: "pol-reembolsos",
+      num: "04",
+      title: "Políticas de Reclamaciones y Reembolsos",
+      intro: "Si algo no salió como esperabas, estas reglas definen plazos, procedencia y soluciones:",
+      rows: [
+        {
+          topic: "Plazos y titularidad",
+          items: [
+            "En envíos tienes hasta 15 minutos después de recibir tu pedido para reportar cualquier inconveniente.",
+            "Solo el cliente puede reportar inconvenientes: cuando un d'tallito es enviado por sorpresa, la persona que recibe no podrá presentar reclamaciones.",
+            "Al recoger en tienda cualquier reclamo debe hacerse al momento; al salir de nuestras instalaciones no nos hacemos responsables por daños."
+          ]
+        },
+        {
+          topic: "Reembolsos y solución",
+          items: [
+            "Únicamente procede cuando el error sea directamente atribuible a MACA (pedido no entregado por error operativo interno o error grave en los datos generado por la tienda; evaluación individual).",
+            "No se realizan reembolsos de dinero en efectivo, transferencias, depósitos o pagos con tarjeta bajo ninguna circunstancia.",
+            "Opciones de solución: reemplazo del arreglo floral o crédito para una futura compra (no aplicable en San Valentín, Día de las Madres o Día de Flores Amarillas)."
+          ]
+        },
+        {
+          topic: "No aplican",
+          items: [
+            "Dirección incorrecta o incompleta, destinatario no disponible, reclamación fuera de plazo (15 minutos en envíos o al momento en tienda), o arreglo modificado o desarmado por el cliente."
+          ]
+        },
+        {
+          topic: "No son errores",
+          items: [
+            "Variación en tamaño natural de la flor, cambios ligeros de tono o apertura, sustitución por flor similar ante falta de disponibilidad (se notifica al cliente) y variación en papel o envoltura dentro de la misma gama de color."
+          ]
+        }
+      ],
+      closing: "Al trabajar con flores naturales, cada d'tallito es artesanal y único."
+    }
+  ];
+
+  function waUrl(message) {
+    return `${LINKS.whatsappBase}?text=${encodeURIComponent(message)}`;
+  }
+
+  function appApi() {
+    return window.MacaApp || {
+      playSound: () => {},
+      launchWhatsAppPetal: () => {},
+      prefersReducedMotion: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      hasFinePointer: () => window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+      attachCardTilt: () => {},
+      setupRevealObserver: () => {},
+      unmountShowcaseViewer: () => {},
+      restoreShowcaseAfterDialog: () => {}
+    };
+  }
+
+  function stepStageIcon(stepNum) {
+    if (stepNum === 1) {
+      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+    }
+    if (stepNum === 2) {
+      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    }
+    if (stepNum === 3) {
+      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+  }
+
+  function paymentMethodIcon(kind) {
+    if (kind === "cash") {
+      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>';
+    }
+    if (kind === "bank") {
+      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18L12 4 3 10z"/><line x1="6" y1="10" x2="6" y2="18"/><line x1="12" y1="10" x2="12" y2="18"/><line x1="18" y1="10" x2="18" y2="18"/><line x1="3" y1="20" x2="21" y2="20"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
+  }
+
+  function originNetworkIcon(channel) {
+    if (String(channel).toLowerCase() === "whatsapp") {
+      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></svg>';
+  }
+
+  const POLICY_FAQS = [
+    {
+      group: "Envíos a domicilio",
+      questions: [
+        {
+          q: "¿En qué horario entregan y qué pasa los lunes?",
+          a: "Entregamos en Zamora y zona centro de Jacona dentro de dos turnos (matutino 11:00 am – 2:00 pm y vespertino 2:00 pm – 5:00 pm), sin hora exacta. Los lunes las entregas comienzan a partir de las 12:30 del medio día; domingos y festivos cerramos, salvo fechas especiales anunciadas."
+        },
+        {
+          q: "¿Y si no estoy en casa cuando llega el repartidor?",
+          a: "Nuestro repartidor espera un máximo de 10 minutos en el domicilio. Si no hay respuesta, el pedido regresa a tienda para resguardo o puede recibirlo un tercero autorizado. Un segundo envío tiene costo adicional que se liquida antes de salir."
+        },
+        {
+          q: "¿Qué datos de dirección necesitan?",
+          a: "Es importante compartir la dirección completa y correcta con referencias claras. Una dirección incompleta o incorrecta puede retrasar el envío o requerir un nuevo cargo."
+        },
+        {
+          q: "¿Cuánto cuesta el envío?",
+          a: "El costo del envío depende de la zona. Compártenos la dirección para cotizarlo antes de apartar tu pedido."
+        },
+        {
+          q: "¿Cómo se liquida, puedo cambiar de turno y en qué horario atienden en línea?",
+          a: "Los pedidos con envío a domicilio se liquidan antes del envío (no contamos con pago contra entrega); si recoges en tienda liquidas el resto al momento. El turno se elige con anticipación y no se cambia el mismo día ni una noche antes. Nuestra atención en línea es de 10:30 am a 6:00 pm (mensajes posteriores se responden al día siguiente)."
+        }
+      ]
+    },
+    {
+      group: "Recolección en tienda",
+      questions: [
+        {
+          q: "¿Cuánto tiempo guardan mi ramo si me atraso?",
+          a: "Guardamos tu pedido hasta 1 hora después de tu horario acordado. Si necesitas reagendar, avísanos con al menos 3 horas de anticipación (sujeto a disponibilidad). Después de la hora de resguardo no podemos garantizar la frescura de la flor ni reembolso."
+        },
+        {
+          q: "¿Puede recoger mi pedido otra persona?",
+          a: "Sí. Puedes enviar a alguien más a Amado Nervo Poniente 79 siempre que mencione el nombre completo y número de pedido."
+        }
+      ]
+    },
+    {
+      group: "Cancelaciones",
+      questions: [
+        {
+          q: "¿Puedo cancelar mi pedido?",
+          a: "Aceptamos cancelaciones con mínimo 48 horas de anticipación. Los anticipos del 50% no son reembolsables. Si ya pagaste el total y cancelas con al menos 48 horas, eliges entre crédito del 80% válido por 3 meses (no aplica en San Valentín, Día de las Madres o Día de Flores Amarillas) o reembolso del 50% del total pagado. Con menos de 48 horas ya no hay reembolso porque la flor ya se preparó."
+        }
+      ]
+    },
+    {
+      group: "Reclamaciones y cuidados",
+      questions: [
+        {
+          q: "¿Qué pasa si llega dañado o hubo un error?",
+          a: "En envíos tienes 15 minutos tras la entrega para reportarlo directamente como cliente (en entregas sorpresa la persona receptora no presenta reclamos); al recoger en tienda se revisa al momento. Si el error fue interno de MACA ofrecemos reemplazo del arreglo floral o crédito para futura compra."
+        },
+        {
+          q: "¿Las flores pueden variar ligeramente?",
+          a: "Al trabajar con flores frescas naturales puede haber ligeras variaciones en tamaño, tono o apertura, sustitución por flor similar avisándote antes o papel dentro de la misma gama de color."
+        }
+      ]
+    }
+  ];
+
+  /* ---------------- SVGs ilustrados propios: Caja MACA y Mapa Zamora/Jacona ---------------- */
+  function buildMacaGiftBoxBackSvg() {
+    return `<svg viewBox="0 0 360 360" width="360" height="360" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="macaBoxInner" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#EDF2E9"/>
+          <stop offset="55%" stop-color="#EDF2E9"/>
+          <stop offset="100%" stop-color="#F3D27A"/>
+        </linearGradient>
+      </defs>
+      <ellipse cx="180" cy="326" rx="112" ry="14" fill="rgba(36, 58, 78, 0.34)"/>
+      <polygon points="82,134 278,134 292,160 68,160" fill="#F5F1EA" stroke="#C9A227" stroke-width="1.2"/>
+      <rect x="68" y="158" width="224" height="162" rx="6" fill="url(#macaBoxInner)"/>
+      <line x1="82" y1="134" x2="82" y2="160" stroke="rgba(117, 91, 0, 0.25)" stroke-width="1"/>
+      <line x1="278" y1="134" x2="278" y2="160" stroke="rgba(117, 91, 0, 0.25)" stroke-width="1"/>
+    </svg>`;
+  }
+
+  function buildMacaGiftBoxFrontSvg() {
+    return `<svg viewBox="0 0 360 360" width="360" height="360" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="macaBoxFrontGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#FFFDF9"/>
+          <stop offset="52%" stop-color="#F5F1EA"/>
+          <stop offset="100%" stop-color="#EDF2E9"/>
+        </linearGradient>
+        <linearGradient id="macaFoilGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#F3D27A"/>
+          <stop offset="50%" stop-color="#C9A227"/>
+          <stop offset="100%" stop-color="#755B00"/>
+        </linearGradient>
+      </defs>
+      <rect x="68" y="158" width="224" height="162" rx="6" fill="url(#macaBoxFrontGrad)" stroke="#C9A227" stroke-width="1.4"/>
+      <rect x="78" y="168" width="204" height="142" rx="4" fill="none" stroke="rgba(201, 162, 39, 0.48)" stroke-width="1.1"/>
+      <rect x="68" y="158" width="224" height="10" fill="rgba(46, 74, 99, 0.1)"/>
+      <g transform="translate(180 242)">
+        <circle cx="0" cy="0" r="32" fill="#FFFDF9" stroke="url(#macaFoilGrad)" stroke-width="1.5"/>
+        <circle cx="0" cy="0" r="27" fill="none" stroke="rgba(201, 162, 39, 0.45)" stroke-width="0.9"/>
+        <text x="0" y="-2" text-anchor="middle" font-family="Georgia, serif" font-size="13" letter-spacing="2" fill="#755B00">MACA</text>
+        <text x="0" y="12" text-anchor="middle" font-family="sans-serif" font-size="7" letter-spacing="0.9" fill="#2E4A63">D'TALLITOS</text>
+      </g>
+    </svg>`;
+  }
+
+  function buildMacaGiftBoxLidSvg() {
+    return `<svg viewBox="0 0 360 360" width="360" height="360" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="macaLidTop" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#FFFDF9"/>
+          <stop offset="60%" stop-color="#F5F1EA"/>
+          <stop offset="100%" stop-color="#EDF2E9"/>
+        </linearGradient>
+        <linearGradient id="macaLidRim" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#F5F1EA"/>
+          <stop offset="100%" stop-color="#EDF2E9"/>
+        </linearGradient>
+      </defs>
+      <rect x="60" y="166" width="240" height="9" rx="2" fill="rgba(36, 58, 78, 0.22)"/>
+      <polygon points="72,116 288,116 300,136 60,136" fill="url(#macaLidTop)" stroke="#C9A227" stroke-width="1.3"/>
+      <rect x="60" y="136" width="240" height="32" rx="4" fill="url(#macaLidRim)" stroke="#C9A227" stroke-width="1.4"/>
+      <line x1="63" y1="162" x2="297" y2="162" stroke="#F3D27A" stroke-width="1.4"/>
+    </svg>`;
+  }
+
+  function buildMacaGiftBoxRibbonSvg() {
+    return `<svg viewBox="0 0 360 360" width="360" height="360" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="macaGoldBandV" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#755B00"/>
+          <stop offset="28%" stop-color="#F3D27A"/>
+          <stop offset="52%" stop-color="#F5F1EA"/>
+          <stop offset="78%" stop-color="#C9A227"/>
+          <stop offset="100%" stop-color="#755B00"/>
+        </linearGradient>
+        <linearGradient id="macaGoldBandH" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#F5F1EA"/>
+          <stop offset="45%" stop-color="#F3D27A"/>
+          <stop offset="100%" stop-color="#C9A227"/>
+        </linearGradient>
+      </defs>
+      <rect x="60" y="147" width="240" height="10" fill="url(#macaGoldBandH)" opacity="0.95"/>
+      <polygon points="169,116 191,116 194,136 166,136" fill="url(#macaGoldBandV)"/>
+      <rect x="166" y="136" width="28" height="184" fill="url(#macaGoldBandV)"/>
+      <line x1="170" y1="136" x2="170" y2="320" stroke="rgba(255, 253, 249, 0.5)" stroke-width="1"/>
+      <line x1="190" y1="136" x2="190" y2="320" stroke="rgba(117, 91, 0, 0.45)" stroke-width="1"/>
+    </svg>`;
+  }
+
+  function buildMacaGiftBoxBowSvg() {
+    return `<svg viewBox="0 0 360 360" width="360" height="360" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="macaBowWing" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#F5F1EA"/>
+          <stop offset="48%" stop-color="#F3D27A"/>
+          <stop offset="100%" stop-color="#C9A227"/>
+        </linearGradient>
+        <linearGradient id="macaBowDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#C9A227"/>
+          <stop offset="100%" stop-color="#755B00"/>
+        </linearGradient>
+      </defs>
+      <!-- Colas satinadas -->
+      <path d="M174 126 C158 142 138 156 124 168 L138 171 L143 180 C156 164 169 148 178 130 Z" fill="url(#macaBowDark)" stroke="#F3D27A" stroke-width="0.8"/>
+      <path d="M186 126 C202 142 222 156 236 168 L222 171 L217 180 C204 164 191 148 182 130 Z" fill="url(#macaBowDark)" stroke="#F3D27A" stroke-width="0.8"/>
+      <!-- Lazos traseros -->
+      <path d="M178 119 C146 86 106 94 114 120 C120 138 156 130 178 124 Z" fill="url(#macaBowDark)"/>
+      <path d="M182 119 C214 86 254 94 246 120 C240 138 204 130 182 124 Z" fill="url(#macaBowDark)"/>
+      <!-- Lazos frontales luminosos -->
+      <path d="M176 120 C146 74 116 86 124 112 C131 131 158 128 177 123 Z" fill="url(#macaBowWing)" stroke="#755B00" stroke-width="0.9"/>
+      <path d="M184 120 C214 74 244 86 236 112 C229 131 202 128 183 123 Z" fill="url(#macaBowWing)" stroke="#755B00" stroke-width="0.9"/>
+      <!-- Pliegues interiores -->
+      <path d="M173 119 C155 103 139 106 142 116" fill="none" stroke="#755B00" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M187 119 C205 103 221 106 218 116" fill="none" stroke="#755B00" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- Nudo central -->
+      <rect x="169" y="111" width="22" height="20" rx="8" fill="url(#macaBowWing)" stroke="#755B00" stroke-width="1.2"/>
+      <ellipse cx="180" cy="117" rx="6" ry="3" fill="#FFFDF9" opacity="0.72"/>
+    </svg>`;
+  }
+
+  function buildScene1WindPetalsHtml() {
+    const far = [
+      { cls: "cp-wind-p cp-wind-far", lane: 0.16, depth: 0.55, phase: 0.06, kind: "petal", fill: "#F5F1EA" },
+      { cls: "cp-wind-p cp-wind-far", lane: 0.34, depth: 0.50, phase: 0.18, kind: "leaf", fill: "#EDF2E9" },
+      { cls: "cp-wind-p cp-wind-far", lane: 0.56, depth: 0.60, phase: 0.11, kind: "petal", fill: "#F3D27A" },
+      { cls: "cp-wind-p cp-wind-far", lane: 0.74, depth: 0.52, phase: 0.24, kind: "petal", fill: "#FFFDF9" },
+      { cls: "cp-wind-p cp-wind-far", lane: 0.86, depth: 0.58, phase: 0.03, kind: "leaf", fill: "#EDF2E9" }
+    ];
+    const mid = [
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.20, depth: 0.92, phase: 0.12, kind: "petal", fill: "#F3D27A" },
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.31, depth: 1.00, phase: 0.22, kind: "petal", fill: "#FFFDF9" },
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.44, depth: 0.95, phase: 0.04, kind: "leaf", fill: "#EDF2E9" },
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.54, depth: 1.04, phase: 0.16, kind: "petal", fill: "#F3D27A" },
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.64, depth: 0.90, phase: 0.28, kind: "petal", fill: "#F5F1EA" },
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.76, depth: 0.98, phase: 0.09, kind: "leaf", fill: "#EDF2E9" },
+      { cls: "cp-wind-p cp-wind-mid", lane: 0.85, depth: 0.94, phase: 0.20, kind: "petal", fill: "#C9A227" }
+    ];
+    const near = [
+      { cls: "cp-wind-p cp-wind-near", lane: 0.24, depth: 1.38, phase: 0.14, kind: "petal", fill: "#F3D27A" },
+      { cls: "cp-wind-p cp-wind-near", lane: 0.48, depth: 1.45, phase: 0.02, kind: "petal", fill: "#FFFDF9" },
+      { cls: "cp-wind-p cp-wind-near", lane: 0.68, depth: 1.35, phase: 0.19, kind: "leaf", fill: "#EDF2E9" },
+      { cls: "cp-wind-p cp-wind-near", lane: 0.82, depth: 1.42, phase: 0.08, kind: "petal", fill: "#F3D27A" }
+    ];
+    return [...far, ...mid, ...near].map((p, idx) => {
+      const pathD = p.kind === "leaf"
+        ? "M12 2C20 8 22 20 14 31C12 34 10 34 8 31C2 20 4 8 12 2Z"
+        : "M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z";
+      return `<svg class="${p.cls}" data-wind-idx="${idx}" data-wind-lane="${p.lane}" data-wind-depth="${p.depth}" data-wind-phase="${p.phase}" viewBox="0 0 24 34" width="24" height="34" aria-hidden="true"><path d="${pathD}" fill="${p.fill}"/></svg>`;
+    }).join("");
+  }
+
+  function buildBowSparkleSvg() {
+    return `<svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true" focusable="false">
+      <circle cx="60" cy="60" r="26" fill="rgba(243, 210, 122, 0.28)"/>
+      <path d="M60 12 L64 53 L105 60 L64 67 L60 108 L56 67 L15 60 L56 53 Z" fill="#FFFDF9"/>
+      <circle cx="60" cy="60" r="5" fill="#FFFDF9"/>
+    </svg>`;
+  }
+
+  function buildLidPetalsHtml() {
+    return [
+      `<svg class="cp-lid-petal cp-lid-petal-1" viewBox="0 0 24 34" width="16" height="22" aria-hidden="true"><path d="M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z" fill="#F3D27A"/></svg>`,
+      `<svg class="cp-lid-petal cp-lid-petal-2" viewBox="0 0 24 34" width="14" height="20" aria-hidden="true"><path d="M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z" fill="#FFFDF9"/></svg>`,
+      `<svg class="cp-lid-petal cp-lid-petal-3" viewBox="0 0 24 34" width="15" height="21" aria-hidden="true"><path d="M12 2C20 8 22 20 14 31C12 34 10 34 8 31C2 20 4 8 12 2Z" fill="#F5F1EA"/></svg>`
+    ].join("");
+  }
+
+  function buildStepsRibbonSvg() {
+    return `<svg class="cp-steps-ribbon-svg" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path id="cp-steps-ribbon-path" class="cp-gold-stroke" pathLength="1000" d="M-20,64 C160,24 280,104 440,58 C600,14 740,102 900,56 C1015,24 1095,62 1148,58" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+      <g class="cp-ribbon-end-bow" transform="translate(1152 58)">
+        <path d="M-2,-1 C-16,-14 -28,-6 -22,5 C-18,12 -7,7 -2,2 Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M2,-1 C16,-14 28,-6 22,5 C18,12 7,7 2,2 Z" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M-1,2 L-12,20 M1,2 L12,20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="0" cy="0" r="3.5" fill="currentColor"/>
+      </g>
+    </svg>`;
+  }
+
+  function buildStepLineArtSvg(stepNum) {
+    if (stepNum === 1) {
+      return `<svg class="cp-step-art-svg" viewBox="0 0 260 220" aria-hidden="true" focusable="false">
+        <path class="cp-art-stroke" pathLength="1000" d="M44,58 C44,42 58,32 76,32 L192,32 C210,32 224,42 224,58 L224,132 C224,148 210,158 192,158 L108,158 L72,186 L78,158 L76,158 C58,158 44,148 44,132 Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle class="cp-art-dot cp-art-dot-1" cx="104" cy="96" r="5" fill="currentColor"/>
+        <circle class="cp-art-dot cp-art-dot-2" cx="134" cy="96" r="5" fill="currentColor"/>
+        <circle class="cp-art-dot cp-art-dot-3" cx="164" cy="96" r="5" fill="currentColor"/>
+      </svg>`;
+    }
+    if (stepNum === 2) {
+      return `<svg class="cp-step-art-svg" viewBox="0 0 260 220" aria-hidden="true" focusable="false">
+        <path class="cp-art-stroke" pathLength="1000" d="M52,54 L208,54 L208,162 L176,184 L52,184 Z M52,82 L208,82 M92,36 L92,60 M168,36 L168,60" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="cp-art-cal-flap" d="M176,184 L176,158 L208,162 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path class="cp-art-ring-stroke" pathLength="1000" d="M84,126 C88,104 122,96 154,104 C178,110 184,138 164,152 C142,166 96,162 84,140 C79,130 82,118 92,112" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+        <text x="130" y="138" text-anchor="middle" font-family="Georgia, serif" font-size="28" fill="currentColor">48 h</text>
+      </svg>`;
+    }
+    if (stepNum === 3) {
+      return `<svg class="cp-step-art-svg" viewBox="0 0 260 220" aria-hidden="true" focusable="false">
+        <circle cx="130" cy="110" r="68" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.24" stroke-dasharray="5 5"/>
+        <path class="cp-art-half-ribbon" pathLength="1000" d="M130,42 A68,68 0 0 1 130,178" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+        <text x="130" y="120" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="currentColor">50 %</text>
+      </svg>`;
+    }
+    return `<svg class="cp-step-art-svg" viewBox="0 0 260 220" aria-hidden="true" focusable="false">
+      <!-- Casa + Tienda en trazo minimalista -->
+      <path class="cp-art-stroke" pathLength="1000" d="M24,154 L24,118 L48,100 L72,118 L72,154 Z M184,154 L184,114 L236,114 L236,154 Z M178,114 L242,114 L234,96 L186,96 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <defs>
+        <mask id="cp-delivery-trace">
+          <path class="cp-art-stroke" pathLength="1000" d="M76,144 C108,82 146,82 180,142" fill="none" stroke="white" stroke-width="6"/>
+        </mask>
+      </defs>
+      <path class="cp-art-route" d="M76,144 C108,82 146,82 180,142" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5" stroke-linecap="round" mask="url(#cp-delivery-trace)"/>
+      <g class="cp-art-travel-box" transform="translate(128 96)">
+        <rect x="-14" y="-12" width="28" height="22" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+        <line x1="0" y1="-12" x2="0" y2="10" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M0,-12 C-8,-20 -13,-14 -4,-12 M0,-12 C8,-20 13,-14 4,-12" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      </g>
+    </svg>`;
+  }
+
+  function buildSignatureRouteSvg() {
+    return `<svg class="cp-sig-map-svg" viewBox="63 38 522 290" role="img" aria-label="Trazo caligráfico desde la tienda MACA hacia Zamora y Jacona centro">
+      <defs>
+        <radialGradient id="cpSigAura" cx="50%" cy="52%" r="50%">
+          <stop offset="0%" stop-color="rgba(243, 210, 122, 0.24)"/>
+          <stop offset="60%" stop-color="rgba(243, 210, 122, 0.07)"/>
+          <stop offset="100%" stop-color="rgba(36, 58, 78, 0)"/>
+        </radialGradient>
+      </defs>
+      <g aria-hidden="true">
+        <g class="cp-map-zone-group">
+          <ellipse cx="332" cy="184" rx="260" ry="136" fill="url(#cpSigAura)"/>
+        </g>
+
+        <!-- Trazo continuo dorado tipo firma hecha a mano -->
+        <path id="cp-sig-route-path" pathLength="1000"
+          d="M156,192 C204,152 219,84 310,102 C384,118 467,155 510,104 C540,68 474,87 440,123 C400,166 356,214 401,240 Q432,258 470,256"
+          fill="none" stroke="#F3D27A" stroke-width="2.6" stroke-linecap="round"/>
+
+        <!-- Origen M (MACA tienda) -->
+        <g transform="translate(156 192)">
+          <g class="cp-map-pin-group">
+            <circle cx="0" cy="0" r="20" fill="rgba(243, 210, 122, 0.2)"/>
+            <circle cx="0" cy="0" r="13" fill="#F3D27A"/>
+            <text x="0" y="5" text-anchor="middle" font-family="Georgia, serif" font-size="14" font-weight="700" fill="#243A4E">M</text>
+          </g>
+        </g>
+
+        <g class="cp-sig-place-zamora">
+          <circle cx="510" cy="104" r="4.5" fill="#F3D27A"/>
+          <text x="506" y="67" text-anchor="middle" font-family="Georgia, serif" font-size="32" fill="#FFFDF9">Zamora</text>
+        </g>
+
+        <g class="cp-sig-place-jacona">
+          <circle cx="470" cy="256" r="4.5" fill="#F3D27A"/>
+          <text x="463" y="297" text-anchor="middle" font-family="Georgia, serif" font-size="29" fill="#FFFDF9">Jacona centro</text>
+        </g>
+      </g>
+    </svg>`;
+  }
+
+  let cpCache = null;
+  function cacheComoPedirRefs(container) {
+    const masterTrack = container.querySelector("#cp-story-track");
+    const l1 = container.querySelector('.cp-layer[data-cp-layer="s1"]');
+    const l2 = container.querySelector('.cp-layer[data-cp-layer="s2"]');
+    const l3 = container.querySelector('.cp-layer[data-cp-layer="s3"]');
+    const l4 = container.querySelector('.cp-layer[data-cp-layer="s4"]');
+    if (!masterTrack || !l1 || !l2 || !l3 || !l4) {
+      cpCache = null;
+      return;
+    }
+    const faqWrap = container.querySelector("#politicas-preguntas");
+    cpCache = {
+      container,
+      masterTrack,
+      background: document.querySelector("#cp-ambient").children,
+      backgroundSegment: -1,
+      sticky: masterTrack.querySelector(".cp-master-sticky"),
+      faqWrap,
+      studioLight: container.querySelector("#cp-studio-light"),
+      initialized: false,
+      centerDx: 0,
+      centerDy: 0,
+      geometry: null,
+      lastStep: 0,
+      targetG: 0,
+      drawnG: 0,
+      lastBgRgb: "",
+      targetProgress: { p1: 0, p2: 0, p3: 0, p4: 0 },
+      progress: { p1: 0, p2: 0, p3: 0, p4: 0 },
+      layers: { s1: l1, s2: l2, s3: l3, s4: l4 },
+      s1Parts: {
+        cue: l1.querySelector(".cp-s1-cue"),
+        title: l1.querySelector("#cp-hero-title"),
+        lead: l1.querySelector(".cp-s1-lead"),
+        actions: l1.querySelector(".cp-s1-actions"),
+        gusts: l1.querySelector(".cp-wind-gusts"),
+        windPetals: Array.from(l1.querySelectorAll(".cp-wind-p"), (el) => ({
+          el, lane: Number(el.dataset.windLane), depth: Number(el.dataset.windDepth), phase: Number(el.dataset.windPhase)
+        })),
+        stage: l1.querySelector(".cp-s1-stage"),
+        cluster: l1.querySelector(".cp-gift-cluster"),
+        halo: l1.querySelector(".cp-gift-halo"),
+        back: l1.querySelector(".cp-gift-back"),
+        bouquet: l1.querySelector(".cp-gift-bouquet"),
+        front: l1.querySelector(".cp-gift-front"),
+        lid: l1.querySelector(".cp-gift-lid"),
+        ribbon: l1.querySelector(".cp-gift-ribbon"),
+        bow: l1.querySelector(".cp-gift-bow"),
+        bowSparkle: l1.querySelector(".cp-bow-sparkle"),
+        lidPetals: Array.from(l1.querySelectorAll(".cp-lid-petal"))
+      },
+      s2Parts: {
+        top: l2.querySelector(".cp-s2-top"),
+        ribbonPath: l2.querySelector("#cp-steps-ribbon-path"),
+        ribbonEndBow: l2.querySelector(".cp-ribbon-end-bow"),
+        label: l2.querySelector("#steps-progress-label"),
+        slides: Array.from(l2.querySelectorAll(".cp-step-slide")).map((sl) => ({
+          el: sl,
+          numFill: sl.querySelector(".cp-step-num-fill"),
+          number: sl.querySelector(".cp-step-num-wrap"),
+          art: sl.querySelector(".cp-step-art"),
+          maskInner: sl.querySelector(".cp-mask-inner"),
+          statement: sl.querySelector(".cp-step-statement"),
+          artText: sl.querySelector("svg text"),
+          strokes: Array.from(sl.querySelectorAll(".cp-art-stroke, .cp-art-ring-stroke")),
+          halfRibbon: sl.querySelector(".cp-art-half-ribbon"),
+          dots: Array.from(sl.querySelectorAll(".cp-art-dot")),
+          calFlap: sl.querySelector(".cp-art-cal-flap"),
+          travelBox: sl.querySelector(".cp-art-travel-box"),
+          routePoints: sampleCpRoute(sl.querySelector(".cp-art-route"))
+        })),
+        indexBtns: Array.from(l2.querySelectorAll(".cp-index-btn"))
+      },
+      s3Parts: {
+        moments: Array.from(l3.querySelectorAll(".cp-s3-moment")),
+        title: l3.querySelector(".cp-eyebrow-h2"),
+        mapCopy: l3.querySelector(".cp-s3-m1-copy"),
+        sigRoute: l3.querySelector("#cp-sig-route-path"),
+        mapZone: l3.querySelector(".cp-map-zone-group"),
+        mapPin: l3.querySelector(".cp-map-pin-group"),
+        zamora: l3.querySelector(".cp-sig-place-zamora"),
+        jacona: l3.querySelector(".cp-sig-place-jacona"),
+        odoTrack: l3.querySelector(".cp-odometer-track"),
+        payWords: Array.from(l3.querySelectorAll(".cp-pay-word")),
+        goldLine: l3.querySelector(".cp-s3-gold-line")
+      },
+      s4Parts: {
+        inner: l4.querySelector(".cp-s4-inner"),
+        cards: Array.from(l4.querySelectorAll(".cp-kpi-card")),
+        faqGroups: Array.from(faqWrap.querySelectorAll(".policy-group"))
+      }
+    };
+    const geometryObserver = new ResizeObserver(() => {
+      cpCache.geometry = null;
+      if (activeView === "como-pedir") requestScrubTick();
+    });
+    [masterTrack, faqWrap, cpCache.s1Parts.stage, container].forEach((el) => geometryObserver.observe(el));
+  }
+
+  function clamp01(val) {
+    return val <= 0 ? 0 : val >= 1 ? 1 : val;
+  }
+
+  function sampleCpRoute(path) {
+    if (!path) return null;
+    const length = path.getTotalLength();
+    return Array.from({ length: 129 }, (_, i) => path.getPointAtLength(length * i / 128));
+  }
+
+  function easeInOutCubic(t) {
+    const x = clamp01(t);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+
+  function rangeEase(p, start, end) {
+    const t = clamp01((p - start) / Math.max(0.0001, end - start));
+    return easeInOutCubic(t);
+  }
+
+  function easeOutBack(t, c1 = 2.15) {
+    const x = clamp01(t);
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+  }
+
+  function clearComoPedirInlineStyles() {
+    cpCache.masterTrack.querySelectorAll("[style], [inert], [data-cp-interactive]").forEach((el) => {
+      el.removeAttribute("style");
+      if (el.hasAttribute("data-cp-interactive")) {
+        el.inert = false;
+        el.removeAttribute("aria-hidden");
+        el.removeAttribute("data-cp-interactive");
+      }
+    });
+    cpCache.s4Parts.faqGroups.forEach((group) => group.classList.remove("is-in-view"));
+  }
+
+  /* ---------------- 1. #como-pedir: 4 escenas a pantalla completa ligadas al scroll ---------------- */
+  function renderComoPedirView(container) {
+    const fullChaptersHtml = POLICY_CHAPTERS.map((ch) => {
+      const rowsHtml = ch.rows.map((r) => `
+        <div class="ledger-row">
+          <h4>${r.topic}</h4>
+          <ul>${r.items.map((it) => `<li>${it}</li>`).join("")}</ul>
+        </div>
+      `).join("");
+      const closingHtml = ch.closing ? `<p class="ledger-closing">${ch.closing}</p>` : "";
+      return `
+        <section id="${ch.id}" class="full-policy-chapter">
+          <h3>${ch.num} · ${ch.title}</h3>
+          <p class="ledger-intro">${ch.intro}</p>
+          ${rowsHtml}
+          ${closingHtml}
+        </section>
+      `;
+    }).join("");
+
+    const faqGroupsHtml = POLICY_FAQS.map((grp, idx) => `
+      <div class="policy-group" data-faq-col="${idx % 2}">
+        <span class="policy-group-rule" aria-hidden="true"></span>
+        <h3 class="policy-group-heading">${grp.group}</h3>
+        <div class="policy-faq-list">
+          ${grp.questions.map((item) => `
+            <details class="policy-faq">
+              <summary class="policy-faq-summary">
+                <h4>${item.q}</h4>
+                <svg class="ledger-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </summary>
+              <p class="policy-faq-answer">${item.a}</p>
+            </details>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
+
+    container.setAttribute("data-cp-tone", "dark");
+    container.innerHTML = `
+      <div id="cp-story-track" class="cp-master-track">
+        <div class="cp-master-sticky" tabindex="-1" aria-label="Guía de pedido">
+          <section class="cp-layer cp-layer-s1" data-cp-layer="s1" aria-labelledby="cp-hero-title">
+            <div id="cp-studio-light" class="cp-studio-light" aria-hidden="true"></div>
+            <div class="cp-s1-wind" aria-hidden="true">
+              <svg class="cp-wind-gusts" viewBox="0 0 1000 600" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-linecap="round">
+                <path d="M16 362C134 305 228 319 319 283M48 380C152 342 198 344 241 332M669 236C764 175 865 214 976 139M757 242C822 221 876 224 930 197M652 414C736 403 819 360 900 359" vector-effect="non-scaling-stroke"/>
+              </svg>
+              ${buildScene1WindPetalsHtml()}
+            </div>
+            <div class="container cp-s1-grid">
+              <div class="cp-s1-copy">
+                <h1 id="cp-hero-title" class="chroma-display" tabindex="-1">Cómo pedir<br>tu d'tallito</h1>
+                <p class="chroma-lead cp-s1-lead">Aparta tu fecha en cuatro pasos.</p>
+                <div class="chroma-actions cp-s1-actions">
+                  <a class="btn-primary" data-whatsapp-cta href="${waUrl("Hola, me gustaría cotizar y agendar un d'tallito floral")}" target="_blank" rel="noopener noreferrer">Cotizar por WhatsApp</a>
+                  <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ↓</a>
+                </div>
+                <p class="chroma-scroll-cue cp-s1-cue" aria-hidden="true">↓ Desliza para envolver tu pedido</p>
+              </div>
+
+              <div class="cp-s1-stage" aria-hidden="true">
+                <div class="cp-gift-cluster">
+                  <div class="cp-gift-halo"></div>
+                  <div class="cp-gift-layer cp-gift-back">${buildMacaGiftBoxBackSvg()}</div>
+                  <div class="cp-gift-layer cp-gift-bouquet">
+                    <img src="assets/ramos-norm/frida.webp" alt="" width="720" height="720" decoding="async">
+                  </div>
+                  <div class="cp-gift-layer cp-gift-front">${buildMacaGiftBoxFrontSvg()}</div>
+                  <div class="cp-gift-layer cp-gift-lid">${buildMacaGiftBoxLidSvg()}</div>
+                  <div class="cp-gift-layer cp-gift-ribbon">${buildMacaGiftBoxRibbonSvg()}</div>
+                  <div class="cp-gift-layer cp-gift-bow">${buildMacaGiftBoxBowSvg()}</div>
+                  <div class="cp-bow-sparkle">${buildBowSparkleSvg()}</div>
+                  <div class="cp-lid-petals">${buildLidPetalsHtml()}</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- CAPA S2: «El viaje del ramo» — 4 pasos abiertos sin tarjetas ni píldoras, con hilo dorado -->
+          <section id="pasos-reserva" class="cp-layer cp-layer-s2" data-cp-layer="s2" aria-labelledby="guia-pasos-titulo">
+            <div class="container cp-s2-shell">
+              <div class="cp-s2-top">
+                <h2 id="guia-pasos-titulo" class="cp-eyebrow-h2" tabindex="-1">El viaje del ramo</h2>
+                <span id="steps-progress-label" class="cp-step-counter" aria-live="polite">Paso 1 de 4</span>
+              </div>
+
+              <div class="cp-steps-ribbon-wrap" aria-hidden="true">${buildStepsRibbonSvg()}</div>
+
+              <div class="cp-step-viewport">
+                <article class="cp-step-slide is-current" data-step-idx="1">
+                  <div class="cp-step-num-wrap" aria-hidden="true">
+                    <span class="cp-step-num-outline">01</span>
+                    <span class="cp-step-num-fill">01</span>
+                  </div>
+                  <div class="cp-step-statement">
+                    <h3><span class="cp-mask-line"><span class="cp-mask-inner">Cuéntanos tu idea</span></span></h3>
+                    <p class="cp-step-lead">Escríbenos por WhatsApp o por DM.</p>
+                    <p class="cp-step-sub"><a class="cp-text-link" data-whatsapp-cta href="${waUrl("Hola, me gustaría recibir asesoría sin costo extra para armar un d'tallito")}" target="_blank" rel="noopener noreferrer">Asesoría sin costo →</a></p>
+                  </div>
+                  <div class="cp-step-art">${buildStepLineArtSvg(1)}</div>
+                </article>
+
+                <article class="cp-step-slide" data-step-idx="2">
+                  <div class="cp-step-num-wrap" aria-hidden="true">
+                    <span class="cp-step-num-outline">02</span>
+                    <span class="cp-step-num-fill">02</span>
+                  </div>
+                  <div class="cp-step-statement">
+                    <h3><span class="cp-mask-line"><span class="cp-mask-inner">48 horas antes</span></span></h3>
+                    <p class="cp-step-lead">Pide tus flores con dos días de anticipación.</p>
+                  </div>
+                  <div class="cp-step-art">${buildStepLineArtSvg(2)}</div>
+                </article>
+
+                <article class="cp-step-slide" data-step-idx="3">
+                  <div class="cp-step-num-wrap" aria-hidden="true">
+                    <span class="cp-step-num-outline">03</span>
+                    <span class="cp-step-num-fill">03</span>
+                  </div>
+                  <div class="cp-step-statement">
+                    <h3><span class="cp-mask-line"><span class="cp-mask-inner">50 % de anticipo</span></span></h3>
+                    <p class="cp-step-lead">Aparta tu fecha con la mitad del total.</p>
+                  </div>
+                  <div class="cp-step-art">${buildStepLineArtSvg(3)}</div>
+                </article>
+
+                <article class="cp-step-slide" data-step-idx="4">
+                  <div class="cp-step-num-wrap" aria-hidden="true">
+                    <span class="cp-step-num-outline">04</span>
+                    <span class="cp-step-num-fill">04</span>
+                  </div>
+                  <div class="cp-step-statement">
+                    <h3><span class="cp-mask-line"><span class="cp-mask-inner">Domicilio o tienda</span></span></h3>
+                    <p class="cp-step-lead">Recibe en tu turno o recoge en tienda.</p>
+                  </div>
+                  <div class="cp-step-art">${buildStepLineArtSvg(4)}</div>
+                </article>
+              </div>
+
+              <nav class="cp-step-index" aria-label="Índice de los 4 pasos">
+                <button type="button" class="cp-index-btn is-active" data-jump-step="1">
+                  <span class="cp-idx-num">01</span>
+                  <span class="cp-idx-txt">Idea</span>
+                </button>
+                <button type="button" class="cp-index-btn" data-jump-step="2">
+                  <span class="cp-idx-num">02</span>
+                  <span class="cp-idx-txt">48 horas</span>
+                </button>
+                <button type="button" class="cp-index-btn" data-jump-step="3">
+                  <span class="cp-idx-num">03</span>
+                  <span class="cp-idx-txt">50%</span>
+                </button>
+                <button type="button" class="cp-index-btn" data-jump-step="4">
+                  <span class="cp-idx-num">04</span>
+                  <span class="cp-idx-txt">Entrega</span>
+                </button>
+              </nav>
+            </div>
+          </section>
+
+          <!-- CAPA S3: «Dónde y cuándo» — 4 momentos revelados con el scroll (marino -> crema) -->
+          <section id="horarios-envios" class="cp-layer cp-layer-s3" data-cp-layer="s3" aria-labelledby="horarios-titulo">
+            <div class="container cp-s3-shell">
+              <h2 id="horarios-titulo" class="cp-eyebrow-h2">Dónde y cuándo</h2>
+
+              <div class="cp-s3-viewport">
+                <!-- Momento 1: Firma caligráfica de cobertura -->
+                <div class="cp-s3-moment cp-s3-m1" data-s3-moment="1">
+                  <div class="cp-s3-m1-grid">
+                    <div class="cp-s3-m1-copy">
+                      <h3 class="cp-s3-display" tabindex="-1">Llegamos a tu puerta</h3>
+                    </div>
+                    <div class="cp-s3-m1-art">${buildSignatureRouteSvg()}</div>
+                  </div>
+                </div>
+
+                <!-- Momento 2: Odómetro de dos turnos -->
+                <div class="cp-s3-moment cp-s3-m2" data-s3-moment="2">
+                  <h3 class="cp-s3-kicker-serif" tabindex="-1">Dos turnos</h3>
+                  <div class="cp-odometer-window" role="group" aria-label="Turnos de 11 a 2 y de 2 a 5">
+                    <div class="cp-odometer-track">
+                      <div class="cp-odometer-item">
+                        <span class="cp-odometer-digits">11 – 2</span>
+                        <span class="cp-odometer-label">mañana</span>
+                      </div>
+                      <div class="cp-odometer-item">
+                        <span class="cp-odometer-digits">2 – 5</span>
+                        <span class="cp-odometer-label">tarde</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="cp-s3-mini">Lunes desde 12:30</p>
+                </div>
+
+                <!-- Momento 3: Tres palabras grandes con máscara -->
+                <div id="pagos-liquidacion" class="cp-s3-moment cp-s3-m3" data-s3-moment="3">
+                  <h3 class="cp-s3-kicker-serif" tabindex="-1">Paga como prefieras</h3>
+                  <div class="cp-pay-words">
+                    <p class="cp-pay-word cp-pay-word-1"><span class="cp-mask-inner">Efectivo.</span></p>
+                    <p class="cp-pay-word cp-pay-word-2"><span class="cp-mask-inner">Transferencia.</span></p>
+                    <p class="cp-pay-word cp-pay-word-3"><span class="cp-mask-inner">Tarjeta.</span></p>
+                  </div>
+                  <p class="cp-s3-gold-line">Apartas con el 50 %, liquidas antes del envío</p>
+                </div>
+
+                <!-- Momento 4: Cierre limpio en crema -->
+                <div class="cp-s3-moment cp-s3-m4" data-s3-moment="4">
+                  <div class="cp-store-layout">
+                    <div class="cp-store-copy">
+                      <h3 class="cp-s3-display cp-s3-address" tabindex="-1">Amado Nervo Poniente 79<span>Col. Centro, Zamora</span></h3>
+                      <p class="cp-s3-mini">10:30 am a 7:00 pm</p>
+                      <div class="chroma-actions cp-s3-actions">
+                        <a class="btn-primary" href="${LINKS.maps}" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+                        <a class="cp-text-link" data-whatsapp-cta href="${waUrl("Hola, quiero revisar costo de envío y disponibilidad de turno")}" target="_blank" rel="noopener noreferrer">Cotizar mi envío</a>
+                      </div>
+                    </div>
+                    <figure class="cp-store-photo">
+                      <img src="assets/fotos/maca-ig/web/taller-a-3.webp" alt="Logotipo dorado de MACA en la pared azul de su tienda en Zamora" width="1204" height="1600" loading="lazy" decoding="async">
+                    </figure>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- CAPA S4A: Políticas «Seis tiempos clave» integradas en el mismo escenario -->
+          <section id="politicas-oficiales" class="cp-layer cp-layer-s4" data-cp-layer="s4" aria-labelledby="politicas-titulo">
+            <div class="container cp-s4-inner">
+              <h2 id="politicas-titulo" class="act-heading" tabindex="-1">Seis tiempos clave para cuidar tus flores</h2>
+
+              <div class="cp-kpi-grid" aria-label="Tiempos clave">
+                <article class="cp-kpi-card" data-kpi-idx="0">
+                  <strong>48 h</strong>
+                  <span class="cp-kpi-label">Agendar o cancelar</span>
+                  <span class="cp-kpi-note">Anticipación mínima para pedidos y cancelaciones</span>
+                </article>
+                <article class="cp-kpi-card" data-kpi-idx="1">
+                  <strong>50%</strong>
+                  <span class="cp-kpi-label">Anticipo de apartado</span>
+                  <span class="cp-kpi-note">Confirma tu fecha y preparación floral</span>
+                </article>
+                <article class="cp-kpi-card" data-kpi-idx="2">
+                  <strong>10 min</strong>
+                  <span class="cp-kpi-label">Espera en domicilio</span>
+                  <span class="cp-kpi-note">Tiempo máximo del repartidor al llegar</span>
+                </article>
+                <article class="cp-kpi-card" data-kpi-idx="3">
+                  <strong>1 hora</strong>
+                  <span class="cp-kpi-label">Resguardo en tienda</span>
+                  <span class="cp-kpi-note">Después de tu horario acordado de recolección</span>
+                </article>
+                <article class="cp-kpi-card" data-kpi-idx="4">
+                  <strong>3 h</strong>
+                  <span class="cp-kpi-label">Aviso para reagendar</span>
+                  <span class="cp-kpi-note">Sujeto a disponibilidad del día</span>
+                </article>
+                <article class="cp-kpi-card" data-kpi-idx="5">
+                  <strong>15 min</strong>
+                  <span class="cp-kpi-label">Aviso al recibir</span>
+                  <span class="cp-kpi-note">Plazo para reportar incidencias en envíos</span>
+                </article>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Salida continua en marfil: Preguntas frecuentes + Política completa sin corte -->
+      <section id="politicas-preguntas" class="cp-policies-faq-wrap" aria-labelledby="cp-faq-title">
+        <div class="container">
+          <h2 id="cp-faq-title" class="act-heading" tabindex="-1">Preguntas de políticas</h2>
+          <div class="policy-groups-grid">${faqGroupsHtml}</div>
+
+          <details id="politica-completa" class="full-policy-drawer">
+            <summary class="full-policy-summary">
+              <span>Ver la política completa (4 apartados)</span>
+              <svg class="ledger-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </summary>
+            <div class="full-policy-body">${fullChaptersHtml}</div>
+          </details>
+
+          <p class="policy-updated-note">Última actualización de políticas: noviembre de 2026.</p>
+        </div>
+      </section>
+
+      <section class="chapter-next" aria-label="Siguiente apartado">
+        <div class="container chapter-next-grid">
+          <button type="button" class="chapter-next-link" data-switch-view="resenas">
+            <span>
+              <span class="chapter-next-kicker">15 capturas reales</span>
+              <span class="chapter-next-title">Reseñas de clientes</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="chapter-next-link" data-switch-view="home">
+            <span>
+              <span class="chapter-next-kicker">Vista principal</span>
+              <span class="chapter-next-title">Volver al catálogo de ramos</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+    `;
+    cacheComoPedirRefs(container);
+  }
+
+  /* ---------------- 2. #resenas: Destacada + Marquesina + Mazo deslizable ---------------- */
+  const DECK_REVIEW_IDS = ["r1", "r2", "r4", "r7", "r14", "r16"];
+
+  function renderResenasView(container) {
+    const line1 = [
+      "«No cualquiera atiende como ustedes»",
+      "«Después de una semana siguen hermosas»",
+      "«De Qro hasta Michoacán»",
+      "«Con ese ya tengo el sí»"
+    ];
+    const line2 = [
+      "15 capturas reales",
+      "Siempre con la mejor florería",
+      "Las seguiré recomendando mil veces",
+      "Historial de compras para descuentos"
+    ];
+    const html1 = [...line1, ...line1].map((t) => `<span class="marquee-item">${t}<span class="marquee-sep" aria-hidden="true">✦</span></span>`).join("");
+    const html2 = [...line2, ...line2].map((t) => `<span class="marquee-item is-gold">${t}<span class="marquee-sep" aria-hidden="true">·</span></span>`).join("");
+
+    const featured = REVIEWS_DATA[4]; // r5
+    const deckReviews = DECK_REVIEW_IDS
+      .map((id) => REVIEWS_DATA.find((r) => r.id === id))
+      .filter(Boolean);
+
+    const deckHtml = deckReviews.map((rev) => `
+      <article class="deck-polaroid" data-review-id="${rev.id}">
+        <button
+          type="button"
+          class="review-proof-btn"
+          data-open-proof="${rev.id}"
+          aria-label="Ampliar captura de ${rev.tag} (${rev.channel})"
+        >
+          <span class="review-proof-window" style="background-color: ${rev.bg}">
+            <img
+              src="${rev.img}"
+              alt="Reseña real: ${rev.tag}"
+              class="is-${rev.fit}"
+              style="object-position: ${rev.pos}"
+              loading="lazy"
+              decoding="async"
+            >
+          </span>
+        </button>
+        <div class="deck-meta-row">
+          <span class="origin-inline">${originNetworkIcon(rev.channel)}<span>${rev.channel}</span></span>
+          <span class="review-context">${rev.tag}</span>
+        </div>
+        <blockquote class="review-quote">${rev.quote}</blockquote>
+      </article>
+    `).join("");
+
+    const allThumbsHtml = REVIEWS_DATA.map((rev) => `
+      <button
+        type="button"
+        class="all-proof-thumb"
+        data-open-proof="${rev.id}"
+        aria-label="Abrir captura ${rev.tag} (${rev.channel})"
+      >
+        <img src="${rev.img}" alt="${rev.tag}" loading="lazy" decoding="async">
+        <span class="origin-inline">${originNetworkIcon(rev.channel)}<span>${rev.tag}</span></span>
+      </button>
+    `).join("");
+
+    container.innerHTML = `
+      <section class="reviews-masthead" aria-labelledby="res-titulo">
+        <div class="container">
+          <span class="chroma-kicker">Clientes reales · Zamora y Jacona</span>
+          <h1 id="res-titulo" class="monograph-title">
+            <span class="reveal-mask"><span class="reveal-mask-inner">Clientes felices</span></span>
+          </h1>
+          <p class="monograph-lead">Mensajes auténticos de quienes ya enviaron un d'tallito. Toca cualquier captura para abrirla completa.</p>
+
+          <div class="spotlight-split">
+            <div class="spotlight-polaroid-trigger">
+              <button type="button" class="review-proof-btn" data-open-proof="${featured.id}" aria-label="Abrir captura destacada (${featured.channel})">
+                <span class="review-proof-window" style="background-color: ${featured.bg}">
+                  <img src="${featured.img}" alt="Captura destacada de servicio y calidad" class="is-${featured.fit}" loading="lazy" decoding="async">
+                </span>
+              </button>
+            </div>
+            <div class="spotlight-copy">
+              <span class="origin-inline">${originNetworkIcon(featured.channel)}<span>${featured.channel} · Reseña destacada</span></span>
+              <blockquote>${featured.quote}</blockquote>
+              <p class="spotlight-meta">${featured.context}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="dual-marquee" aria-hidden="true">
+          <div class="marquee-lane is-forward">${html1}</div>
+          <div class="marquee-lane is-reverse">${html2}</div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="resenas-mazo-titulo">
+        <div class="container">
+          <div class="deck-header">
+            <div>
+              <h2 id="resenas-mazo-titulo" class="deck-heading">Mazo de polaroids</h2>
+              <p class="deck-sub">Desliza con el dedo o usa las flechas · 6 seleccionadas</p>
+            </div>
+            <div class="deck-nav" role="group" aria-label="Mover mazo de reseñas">
+              <button type="button" id="deck-prev" class="viewer-ctrl-btn" aria-label="Reseña anterior">←</button>
+              <button type="button" id="deck-next" class="viewer-ctrl-btn" aria-label="Siguiente reseña">→</button>
+            </div>
+          </div>
+
+          <div class="elastic-viewport">
+            <div id="polaroid-deck" class="polaroid-deck" tabindex="0" aria-label="Carrusel horizontal de reseñas">${deckHtml}</div>
+          </div>
+
+          <div class="reviews-all-footer">
+            <button type="button" id="toggle-all-reviews" class="btn-secondary" aria-expanded="false" aria-controls="reviews-all-gallery">
+              Ver las 15 capturas reales
+            </button>
+            <p class="reviews-privacy-note">Capturas recortadas para cuidar la privacidad; publicación sujeta a autorización de MACA.</p>
+          </div>
+
+          <div id="reviews-all-gallery" class="reviews-all-gallery" hidden>${allThumbsHtml}</div>
+        </div>
+      </section>
+
+      <section class="chapter-next" aria-label="Siguiente apartado">
+        <div class="container chapter-next-grid">
+          <button type="button" class="chapter-next-link" data-switch-view="redes">
+            <span>
+              <span class="chapter-next-kicker">@maca_dtallitos</span>
+              <span class="chapter-next-title">Ver día a día en Redes</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="chapter-next-link" data-switch-view="home">
+            <span>
+              <span class="chapter-next-kicker">22 diseños</span>
+              <span class="chapter-next-title">Volver al catálogo de ramos</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  /* ---------------- 4. #nosotras: dos retratos anotados y el Día de las Madres ---------------- */
+  const MACA_FOUNDERS = [
+    {
+      id: "daniela",
+      name: "Daniela",
+      native: [1035, 1035],
+      oneX: [518, 518],
+      crop: "M.05 0H.40C.46 0 .46 .17 .51 .19C.57 .23 .91 .18 1 .21V1H0V.07Q0 0 .05 0Z",
+      alt: "Mayra Daniela sonríe con un ramo de girasoles entre los brazos",
+      quote: "Detrás de cada ramo hay un pedacito de mis sueños.",
+      notes: [
+        ["Formación", "Ingeniera industrial"],
+        ["En MACA", "Dirige administración, finanzas y gestión de marca"],
+        ["Flor favorita", "Lisianthus"],
+        ["Su sueño", "Una marca con intención que conecte y crezca"],
+        ["Un lugar feliz", "Bosques y cabañas"]
+      ]
+    },
+    {
+      id: "stephanie",
+      name: "Stephanie",
+      native: [1204, 1170],
+      oneX: [602, 585],
+      crop: "M.05 0H.26C.31 0 .32 .08 .35 .14C.39 .22 .46 .225 .57 .225H1V1H0V.07Q0 0 .05 0Z",
+      alt: "Stephanie mira un ramo de girasoles y rosas en sus brazos",
+      notes: [
+        ["Formación", "Ingeniera industrial"],
+        ["En MACA", "Dirige operaciones de producto y producción"],
+        ["Color favorito", "Verde"],
+        ["Su pasión", "Hacer negocios y cumplir sus metas con MACA"],
+        ["Para desconectar", "Naturaleza y pueblitos"]
+      ]
+    }
+  ];
+
+  function buildFounderProfile({ id, name, native, oneX, crop, alt, quote, notes }) {
+    const photo = `assets/fotos/maca-ig/web/${id}-retrato`;
+    const noteHtml = notes.map(([label, copy], idx) => `
+      <div class="founder-note">
+        <dt>${label}</dt>
+        <dd>${copy}</dd>
+        <svg class="founder-arrow" viewBox="0 0 100 ${idx === 2 ? 94 : 32}" fill="none" aria-hidden="true" focusable="false">
+          <g stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+            <path ${idx === 2 ? 'class="founder-arrow-wide"' : ""} d="${idx === 2 ? "M3 10C41 12 61 48 95 87M81 84L95 87L92 72" : "M2 25C35 28 56 4 95 12M84 4L95 12L83 18"}" vector-effect="non-scaling-stroke"/>
+            ${idx === 2 ? '<path class="founder-arrow-compact" d="M8 84C24 78 42 54 49 18M34 30L49 18L55 35" vector-effect="non-scaling-stroke"/>' : ""}
+          </g>
+        </svg>
+      </div>
+    `).join("");
+
+    return `
+      <article class="founder-card founder-card--${id}" data-founder-panel aria-labelledby="founder-${id}">
+        <figure class="founder-inset" aria-hidden="true">
+          <img src="assets/fotos/maca-ig/web/taller-b-5.webp" width="1307" height="1600" loading="lazy" decoding="async" alt="Flores y envolturas sobre el mostrador del taller de MACA">
+        </figure>
+        <header class="founder-name">
+          <h2 id="founder-${id}" tabindex="-1">${name}</h2>
+          <p>Cofundadora de MACA</p>
+        </header>
+        <svg class="founder-crop-definition" width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <clipPath id="founder-crop-${id}" clipPathUnits="objectBoundingBox">
+              <path d="${crop}"/>
+            </clipPath>
+          </defs>
+        </svg>
+        <figure class="founder-portrait">
+          <div class="founder-photo-crop" style="--portrait-ratio:${native[0]} / ${native[1]}">
+            <img src="${photo}-1x.webp" srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" decoding="async" alt="${alt}">
+          </div>
+          ${quote ? `<figcaption class="founder-portrait-quote">«${quote}»</figcaption>` : ""}
+        </figure>
+        <dl class="founder-notes">${noteHtml}</dl>
+      </article>
+    `;
+  }
+
+  function renderNosotrasView(container) {
+    container.innerHTML = `
+      <div class="founder-track">
+        <div class="founder-sticky">
+          <div class="founder-atmosphere" aria-hidden="true">
+            <div class="founder-tone founder-tone-paper"></div>
+            <div class="founder-tone founder-tone-sage"></div>
+            <svg viewBox="0 0 1000 700" preserveAspectRatio="none" class="founder-petals">
+              <path d="M59 204C34 202 25 221 31 235C52 234 68 219 59 204Z" fill="#C9A227" opacity=".46"/>
+              <path d="M937 158C925 161 925 177 946 184C960 169 949 157 937 158Z" fill="#7998B5" opacity=".48"/>
+              <path d="M49 563C23 528 21 568 28 583C51 587 58 576 49 563Z" fill="#7A8B6F" opacity=".37"/>
+              <path d="M948 542C942 521 919 517 913 526C909 541 931 555 948 542Z" fill="#C9A227" opacity=".37"/>
+            </svg>
+          </div>
+          <div class="container founder-frame">
+            <header class="founder-masthead">
+              <h1 id="nosotras-titulo">Detrás de cada d'tallito</h1>
+              <nav class="founder-index" aria-label="Recorrido de Nosotras">
+                <a href="#founder-daniela">Daniela</a>
+                <a href="#founder-stephanie">Stephanie</a>
+                <a href="#taller-maca-titulo">El taller</a>
+                <a href="#founder-mothers-day">Las dos</a>
+              </nav>
+            </header>
+            <div class="founder-panels">
+              ${MACA_FOUNDERS.map(buildFounderProfile).join("")}
+              <section id="taller-maca" class="founder-workshop" data-founder-panel aria-labelledby="taller-maca-titulo">
+                <header class="workshop-title">
+                  <h2 id="taller-maca-titulo" tabindex="-1">Manos que crean</h2>
+                  <p>De los primeros tallos a los ramos listos para entregar.</p>
+                </header>
+                <div class="workshop-photos">
+                  <figure class="workshop-photo workshop-photo-maker" data-drift="-16">
+                    <img src="assets/fotos/maca-ig/web/taller-a-1.webp" alt="Stephanie acomoda tallos junto a un ramo de rosas en el taller de MACA" width="1200" height="1600" loading="lazy" decoding="async">
+                  </figure>
+                  <figure class="workshop-photo workshop-photo-orders" data-drift="19">
+                    <img src="assets/fotos/maca-ig/web/taller-b-2.webp" alt="Cubetas con flores y ramos en preparación alrededor del mostrador de MACA" width="1308" height="1600" loading="lazy" decoding="async">
+                  </figure>
+                  <figure class="workshop-photo workshop-photo-bouquet" data-drift="-11">
+                    <img src="assets/fotos/maca-ig/web/taller-b-3.webp" alt="Una persona sostiene un ramo de girasoles y flores azules frente a la pared del taller" width="1305" height="1600" loading="lazy" decoding="async">
+                  </figure>
+                  <figure class="workshop-photo workshop-photo-counter" data-drift="12">
+                    <img src="assets/fotos/maca-ig/web/taller-b-5.webp" alt="Flores, envolturas y regalos sobre el mostrador de MACA" width="1307" height="1600" loading="lazy" decoding="async">
+                  </figure>
+                </div>
+              </section>
+              <section class="founder-finale" data-founder-panel aria-labelledby="founder-mothers-day">
+                <div class="founder-finale-copy">
+                  <p class="founder-origin">Dos ingenieras, nuestras primeras flores.</p>
+                  <h2 id="founder-mothers-day" tabindex="-1">Valió cada desvelo</h2>
+                  <p>Empezamos sin experiencia en flores. El Día de las Madres de 2026 llenamos la agenda y lo más bonito fue verlas sonreír.</p>
+                  <blockquote>
+                    <p>«Sin ti, MACA no funciona.»</p>
+                    <cite>Stephanie, a Daniela</cite>
+                  </blockquote>
+                </div>
+                <figure class="founder-finale-photo">
+                  <img class="maca-team-photo" src="assets/fotos/maca-ig/web/taller-b-1.webp" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
+                </figure>
+              </section>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="chapter-next" aria-label="Siguiente apartado">
+        <div class="container chapter-next-grid">
+          <button type="button" class="chapter-next-link" data-switch-view="redes">
+            <span class="chapter-next-title">Ver nuestro día a día</span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="chapter-next-link" data-switch-view="home">
+            <span class="chapter-next-title">Volver a los ramos</span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+    `;
+    cacheFounderStory(container);
+  }
+
+  /* ---------------- 5. #redes: Embeds oficiales recientes del día a día ---------------- */
+  function socialNetworkIcon(red) {
+    if (red === "facebook") {
+      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.7V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H8v3h2.5v8h3z"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';
+  }
+
+  function socialBrandBadgeIcon(red) {
+    if (red === "facebook") {
+      return '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.7V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H8v3h2.5v8h3z"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.3" cy="6.7" r="1.25" fill="#F3D27A" stroke="none"/></svg>';
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function cleanSocialPermalink(url, red) {
+    const raw = String(url || "").trim();
+    if (!raw) {
+      return red === "facebook" ? LINKS.facebook : "https://www.instagram.com/maca_dtallitos/";
+    }
+    if (red === "facebook") {
+      return raw.split("#")[0];
+    }
+    const clean = raw.split("?")[0].split("#")[0].replace(/\/+$/, "");
+    return clean ? `${clean}/` : "https://www.instagram.com/maca_dtallitos/";
+  }
+
+  let igEmbedScriptPromise = null;
+
+  function ensureInstagramEmbeds() {
+    if (window.instgrm && window.instgrm.Embeds && typeof window.instgrm.Embeds.process === "function") {
+      try {
+        window.instgrm.Embeds.process();
+      } catch (_err) {
+        // Conserva tarjetas de respaldo intactas
+      }
+      return;
+    }
+
+    if (!igEmbedScriptPromise) {
+      igEmbedScriptPromise = new Promise((resolve) => {
+        const existing = document.querySelector('script[data-maca-ig-embed="1"]');
+        if (existing) {
+          existing.addEventListener("load", () => resolve(true), { once: true });
+          existing.addEventListener("error", () => resolve(false), { once: true });
+          return;
+        }
+        const script = document.createElement("script");
+        script.async = true;
+        script.src = "https://www.instagram.com/embed.js";
+        script.dataset.macaIgEmbed = "1";
+        script.addEventListener("load", () => resolve(true), { once: true });
+        script.addEventListener("error", () => resolve(false), { once: true });
+        document.body.appendChild(script);
+      });
+    }
+
+    igEmbedScriptPromise.then(() => {
+      if (window.instgrm && window.instgrm.Embeds && typeof window.instgrm.Embeds.process === "function") {
+        try {
+          window.instgrm.Embeds.process();
+        } catch (_err) {
+          // Conserva tarjetas de respaldo intactas
+        }
+      }
+    });
+  }
+
+  function formatPostDate(fecha) {
+    const raw = String(fecha || "").trim();
+    if (!raw) return "Publicación reciente";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const parsed = new Date(`${raw}T12:00:00`);
+      if (!Number.isNaN(parsed.getTime())) {
+        try {
+          return new Intl.DateTimeFormat("es-MX", {
+            day: "numeric",
+            month: "short",
+            year: "numeric"
+          }).format(parsed);
+        } catch (_err) {
+          return raw;
+        }
+      }
+    }
+    return raw;
+  }
+
+  function buildInstagramEmbedCardsHtml(posts) {
+    return posts.map((post, idx) => {
+      const isFb = post.red === "facebook";
+      const red = isFb ? "facebook" : "instagram";
+      const networkLabel = isFb ? "Facebook" : "Instagram";
+      const permalink = cleanSocialPermalink(post.url, red);
+      const fechaLabel = formatPostDate(post.fecha);
+      const tipoLabel = post.tipo || "Post";
+      const cat = post.categoria || (tipoLabel.toLowerCase() === "reel" ? "reels" : "ramos");
+      const fallbackText = post.texto || post.caption || "";
+      const fbPluginSrc = `https://www.facebook.com/plugins/post.php?href=${encodeURIComponent(permalink)}&show_text=true&width=350`;
+
+      const stageMarkup = isFb
+        ? `
+          <div class="ig-embed-stage">
+            <div class="ig-stage-underlay" aria-hidden="true">
+              <p>Cargando publicación de Facebook…</p>
+            </div>
+            <iframe
+              class="fb-embed-frame"
+              src="${escapeHtml(fbPluginSrc)}"
+              width="350"
+              height="585"
+              style="border:none;overflow:hidden"
+              scrolling="no"
+              frameborder="0"
+              allowfullscreen="true"
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              loading="lazy"
+              title="${escapeHtml(post.titulo)} — Facebook"
+            ></iframe>
+          </div>
+        `
+        : `
+          <div class="ig-embed-stage">
+            <div class="ig-stage-underlay" aria-hidden="true">
+              <p>Cargando vista previa de Instagram…</p>
+            </div>
+            <blockquote
+              class="instagram-media"
+              data-instgrm-permalink="${escapeHtml(permalink)}?utm_source=ig_embed&amp;utm_campaign=loading"
+              data-instgrm-version="14"
+            >
+              <p class="ig-blockquote-fallback">
+                <a href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Ver publicación en Instagram ↗</a>
+              </p>
+            </blockquote>
+          </div>
+        `;
+
+      return `
+        <article class="ig-embed-card" data-scrub="feed-card" data-scrub-col="${idx % 3}" data-feed-cat="${escapeHtml(cat)}" data-feed-network="${escapeHtml(red)}">
+          <div class="ig-embed-bar">
+            <div class="ig-embed-meta">
+              <span class="origin-inline is-dark${isFb ? " is-fb" : ""}">${socialNetworkIcon(red)}<span>${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span></span>
+              <span class="ig-embed-date">${escapeHtml(fechaLabel)}</span>
+            </div>
+            <a class="ig-bar-link" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
+          </div>
+          ${stageMarkup}
+          <div class="ig-card-summary">
+            <span class="ig-fallback-kicker">${escapeHtml(fechaLabel)} · ${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span>
+            <h3>${escapeHtml(post.titulo)}</h3>
+            <p>${escapeHtml(fallbackText)}</p>
+            <a class="btn-secondary ig-fallback-cta" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir en ${escapeHtml(networkLabel)} ↗</a>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function renderRedesView(container, initialPosts = FEED_FALLBACK) {
+    const posts = initialPosts.slice(0, 9);
+    const igCount = posts.filter((p) => p.red !== "facebook").length;
+    const fbCount = posts.filter((p) => p.red === "facebook").length;
+    const reelsCount = posts.filter((p) => (p.categoria || (p.tipo === "Reel" ? "reels" : "ramos")) === "reels").length;
+
+    container.innerHTML = `
+      <section class="midnight-hero" aria-labelledby="redes-titulo">
+        <div class="container">
+          <span class="chroma-kicker">Día a día en el taller</span>
+          <h1 id="redes-titulo" class="chroma-display">
+            <span class="reveal-mask"><span class="reveal-mask-inner">Ramos, arreglos y reels</span></span>
+            <span class="reveal-mask"><span class="reveal-mask-inner">en Instagram y Facebook</span></span>
+          </h1>
+
+          <div class="dark-social-bar">
+            <div class="dark-profile-item">
+              <div class="dark-profile-meta">
+                <div class="social-avatar is-ig-avatar" aria-hidden="true">
+                  <span class="social-avatar-core">${socialBrandBadgeIcon("instagram")}</span>
+                </div>
+                <div>
+                  <h2>@maca_dtallitos</h2>
+                  <p>Publicaciones recientes en Instagram · Zamora, Mich.</p>
+                </div>
+              </div>
+              <a class="btn-secondary" href="${LINKS.instagram}" target="_blank" rel="noopener noreferrer">Abrir Instagram ↗</a>
+            </div>
+
+            <div class="dark-profile-item">
+              <div class="dark-profile-meta">
+                <div class="social-avatar is-fb-avatar" aria-hidden="true">${socialBrandBadgeIcon("facebook")}</div>
+                <div>
+                  <h2>MACA D'tallitos florales</h2>
+                  <p>Publicaciones recientes en Facebook</p>
+                </div>
+              </div>
+              <a class="btn-secondary" href="${LINKS.facebook}" target="_blank" rel="noopener noreferrer">Abrir Facebook ↗</a>
+            </div>
+          </div>
+
+          <div class="elastic-viewport">
+            <nav class="highlights-rail" aria-label="Accesos rápidos de MACA">
+              <button type="button" class="highlight-story" data-switch-view="nosotras">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">M·S</span></span>
+                <span>Nosotras</span>
+              </button>
+              <button type="button" class="highlight-story" data-switch-view="como-pedir" data-focus-target="#pasos-reserva">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">48h</span></span>
+                <span>Pedidos</span>
+              </button>
+              <button type="button" class="highlight-story" data-switch-view="como-pedir" data-focus-target="#pagos-liquidacion">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">50%</span></span>
+                <span>Pagos</span>
+              </button>
+              <button type="button" class="highlight-story" data-switch-view="como-pedir" data-focus-target="#politicas-oficiales">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">04</span></span>
+                <span>Políticas</span>
+              </button>
+              <button type="button" class="highlight-story" data-switch-view="resenas">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">15</span></span>
+                <span>Clientes</span>
+              </button>
+              <a class="highlight-story" href="${LINKS.maps}" target="_blank" rel="noopener noreferrer">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">📍</span></span>
+                <span>Visítanos</span>
+              </a>
+            </nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="feed-titulo">
+        <div class="container">
+          <h2 id="feed-titulo" class="sr-only">Publicaciones recientes de Instagram y Facebook</h2>
+          <div class="underline-tabs" role="group" aria-label="Filtrar publicaciones del día a día">
+            <button type="button" class="tab-underline is-active" data-feed-filter="todas" aria-pressed="true">Todo (<span data-feed-count="todas">${posts.length}</span>)</button>
+            <button type="button" class="tab-underline" data-feed-filter="instagram" aria-pressed="false">Instagram (<span data-feed-count="instagram">${igCount}</span>)</button>
+            <button type="button" class="tab-underline" data-feed-filter="facebook" aria-pressed="false">Facebook (<span data-feed-count="facebook">${fbCount}</span>)</button>
+            <button type="button" class="tab-underline" data-feed-filter="reels" aria-pressed="false">Reels (<span data-feed-count="reels">${reelsCount}</span>)</button>
+          </div>
+          <p id="feed-status" class="sr-only" aria-live="polite">Mostrando ${posts.length} publicaciones recientes.</p>
+
+          <div id="feed-grid" class="ig-embeds-grid">${buildInstagramEmbedCardsHtml(posts)}</div>
+
+          <div class="redes-more-bar">
+            <a class="btn-primary" href="${LINKS.instagram}" target="_blank" rel="noopener noreferrer">Ver todo en Instagram ↗</a>
+            <a class="btn-secondary" href="${LINKS.facebook}" target="_blank" rel="noopener noreferrer">Seguir en Facebook ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="chapter-next" aria-label="Siguiente apartado">
+        <div class="container chapter-next-grid">
+          <button type="button" class="chapter-next-link" data-switch-view="nosotras">
+            <span>
+              <span class="chapter-next-kicker">Mayra y Stephanie</span>
+              <span class="chapter-next-title">Conoce quiénes hacen MACA</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="chapter-next-link" data-switch-view="home">
+            <span>
+              <span class="chapter-next-kicker">22 diseños y 3D</span>
+              <span class="chapter-next-title">Volver al catálogo de ramos</span>
+            </span>
+            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </section>
+    `;
+  }
+
+  async function hydrateFeedFromJson(container) {
+    try {
+      const res = await fetch("publicaciones.json", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.publicaciones) || data.publicaciones.length === 0) return;
+
+      const posts = data.publicaciones.slice(0, 9);
+      const fallbackUrls = FEED_FALLBACK.slice(0, 9).map((p) => cleanSocialPermalink(p.url, p.red)).join("|");
+      const fetchedUrls = posts.map((p) => cleanSocialPermalink(p.url, p.red)).join("|");
+
+      if (fetchedUrls !== fallbackUrls) {
+        const grid = container.querySelector("#feed-grid");
+        if (grid) {
+          grid.innerHTML = buildInstagramEmbedCardsHtml(posts);
+          const igCount = posts.filter((p) => p.red !== "facebook").length;
+          const fbCount = posts.filter((p) => p.red === "facebook").length;
+          const reelsCount = posts.filter((p) => (p.categoria || (p.tipo === "Reel" ? "reels" : "ramos")) === "reels").length;
+
+          const elAll = container.querySelector('[data-feed-count="todas"]');
+          const elIg = container.querySelector('[data-feed-count="instagram"]');
+          const elFb = container.querySelector('[data-feed-count="facebook"]');
+          const elReels = container.querySelector('[data-feed-count="reels"]');
+          if (elAll) elAll.textContent = String(posts.length);
+          if (elIg) elIg.textContent = String(igCount);
+          if (elFb) elFb.textContent = String(fbCount);
+          if (elReels) elReels.textContent = String(reelsCount);
+
+          bindLookbookTiles(container);
+          requestScrubTick();
+        }
+      }
+    } catch (_err) {
+      // Mantiene FEED_FALLBACK intacto
+    } finally {
+      ensureInstagramEmbeds();
+    }
+  }
+
+  /* ---------------- Visor completo de capturas (#proof-dialog) ---------------- */
+  const proofDialog = document.getElementById("proof-dialog");
+  const proofCloseBtn = document.getElementById("proof-close");
+  const proofImg = document.getElementById("proof-img");
+  const proofTag = document.getElementById("proof-tag");
+  const proofTitle = document.getElementById("proof-dialog-title");
+  const proofQuote = document.getElementById("proof-quote");
+  const proofReply = document.getElementById("proof-reply");
+  const proofContext = document.getElementById("proof-context");
+  const proofPrevBtn = document.getElementById("proof-prev");
+  const proofNextBtn = document.getElementById("proof-next");
+  const proofCounter = document.getElementById("proof-counter");
+  const proofWhatsapp = document.getElementById("proof-whatsapp");
+
+  let activeProofIndex = 0;
+  let lastProofTrigger = null;
+  let proofAnims = [];
+  const proofFrameWrap = proofDialog ? proofDialog.querySelector(".proof-frame-wrap") : null;
+
+  function renderProofAtIndex(index, direction = 0) {
+    if (!proofDialog) return;
+    while (proofAnims.length > 0) {
+      const a = proofAnims.pop();
+      if (a && typeof a.cancel === "function") a.cancel();
+    }
+
+    activeProofIndex = ((index % REVIEWS_DATA.length) + REVIEWS_DATA.length) % REVIEWS_DATA.length;
+    const rev = REVIEWS_DATA[activeProofIndex];
+    if (proofImg) {
+      proofImg.src = rev.img;
+      proofImg.alt = `Captura real completa de reseña: ${rev.tag} (${rev.channel})`;
+    }
+    if (proofTag) proofTag.textContent = `${rev.tag} · Captura real (${rev.channel})`;
+    if (proofTitle) proofTitle.textContent = rev.context;
+    if (proofQuote) proofQuote.textContent = rev.quote;
+    if (proofReply) proofReply.textContent = rev.reply;
+    if (proofContext) proofContext.textContent = `Fuente verificada: ${rev.channel} de MACA D'tallitos florales`;
+    if (proofCounter) proofCounter.textContent = `${activeProofIndex + 1} / ${REVIEWS_DATA.length}`;
+    if (proofWhatsapp) {
+      proofWhatsapp.href = waUrl(`Hola, vi la reseña «${rev.tag}» de MACA y me gustaría cotizar un ramo así`);
+    }
+
+    if (direction !== 0 && !appApi().prefersReducedMotion()) {
+      const dir = direction > 0 ? 1 : -1;
+      const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+      if (proofFrameWrap && typeof proofFrameWrap.animate === "function") {
+        proofAnims.push(
+          proofFrameWrap.animate(
+            [
+              { opacity: 0.25, transform: `translate3d(${dir * 42}px, 0, 0) scale(0.985)` },
+              { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
+            ],
+            { duration: 240, easing, fill: "both" }
+          )
+        );
+      }
+      [proofTag, proofTitle, proofQuote, proofReply, proofContext].forEach((el) => {
+        if (el && typeof el.animate === "function") {
+          proofAnims.push(
+            el.animate(
+              [
+                { opacity: 0.18, transform: `translate3d(${dir * 24}px, 0, 0)` },
+                { opacity: 1, transform: "translate3d(0, 0, 0)" }
+              ],
+              { duration: 220, easing, fill: "both" }
+            )
+          );
+        }
+      });
+    }
+  }
+
+  function openProofDialog(revId, triggerEl) {
+    if (!proofDialog) return;
+    lastProofTrigger = triggerEl || document.activeElement;
+    const idx = REVIEWS_DATA.findIndex((r) => r.id === revId);
+    renderProofAtIndex(idx >= 0 ? idx : 0, 0);
+    appApi().playSound("roce-amplio", { tag: "captura-resena" });
+    if (!proofDialog.open) proofDialog.showModal();
+    document.body.classList.add("is-dialog-open");
+    if (proofCloseBtn) proofCloseBtn.focus({ preventScroll: true });
+  }
+
+  function closeProofDialog() {
+    if (!proofDialog || !proofDialog.open) return;
+    proofDialog.close();
+    document.body.classList.remove("is-dialog-open");
+    if (lastProofTrigger && typeof lastProofTrigger.focus === "function") {
+      lastProofTrigger.focus();
+    }
+  }
+
+  if (proofCloseBtn) proofCloseBtn.addEventListener("click", closeProofDialog);
+  if (proofPrevBtn) {
+    proofPrevBtn.addEventListener("click", () => {
+      appApi().playSound("roce");
+      renderProofAtIndex(activeProofIndex - 1, -1);
+    });
+  }
+  if (proofNextBtn) {
+    proofNextBtn.addEventListener("click", () => {
+      appApi().playSound("roce");
+      renderProofAtIndex(activeProofIndex + 1, 1);
+    });
+  }
+  if (proofDialog) {
+    proofDialog.addEventListener("click", (event) => {
+      if (event.target === proofDialog) closeProofDialog();
+    });
+    proofDialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeProofDialog();
+    });
+    proofDialog.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        appApi().playSound("roce");
+        renderProofAtIndex(activeProofIndex - 1, -1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        appApi().playSound("roce");
+        renderProofAtIndex(activeProofIndex + 1, 1);
+      }
+    });
+  }
+
+  /* ---------------- Enrutamiento, cortina y scroll bidireccional ---------------- */
+  const builtViews = new Set(["home"]);
+  const curtainEl = document.getElementById("view-curtain");
+  const curtainEyebrow = document.getElementById("curtain-eyebrow");
+  const curtainTitle = document.getElementById("curtain-title");
+  const curtainPetals = document.getElementById("curtain-petals");
+  const viewAnnounce = document.getElementById("view-announce");
+  const scrollProgressEl = document.getElementById("scroll-progress");
+
+  const scrubValues = new WeakMap();
+  let founderStory = null;
+  const FOUNDER_WINDOWS = [0, 0.30, 0.57, 0.79, 1];
+  const FOUNDER_HOLDS = [0.22, 0.50, 0.69, 0.91];
+  let scrollSoundIntent = 0;
+  let scrollSoundFrame = null;
+  let reducedScrollBeats = null;
+  let pencilNextGrainAt = 0;
+  const founderNoteReveals = new Map();
+  let activeView = "home";
+  let isTransitioning = false;
+  let scrubRafId = 0;
+  let enteringTimerId = 0;
+  let curtainTimers = [];
+  let pendingTransition = null;
+
+  /* Rueda nativa con un solo suavizado visual y ajuste al terminar el gesto. */
+  const CP_PROGRESS_LERP = 0.12;
+  const CP_SNAP_IDLE_MS = 180;
+  const CP_SNAP_DURATION_MS = 580;
+  const CP_SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"]);
+  let fluidListenersBound = false;
+  let userScrollArmed = false;
+  let activeTouchCount = 0;
+  let snapTimerId = 0;
+  let cpSnap = null;
+  let lastSnapInfo = null;
+
+  /* ---------------- Ventanas globales del escenario único, interpolación RGB y snap asistido ---------------- */
+  const CP_SEGMENTS = {
+    s1: { gA: 0.000, gB: 0.210, holdG: 0.000 },
+    s2: { gA: 0.193, gB: 0.532, holdG: 0.235 },
+    s3: { gA: 0.519, gB: 0.881, holdG: 0.590 },
+    s4: { gA: 0.862, gB: 1.000, holdG: 0.946 }
+  };
+
+  function sceneG(scene, progress) {
+    const { gA, gB } = CP_SEGMENTS[scene];
+    return gA + (gB - gA) * progress;
+  }
+
+  const CP_STEP_HOLDS = [0.125, 0.375, 0.625, 0.875];
+  const CP_MOMENT_HOLDS = [0.195, 0.35, 0.455, 0.556, 0.638, 0.725, 0.887];
+  const CP_SNAP_STOPS = [
+    { g: 0, scene: "s1" }, { g: 0.112, scene: "s1" },
+    ...CP_STEP_HOLDS.map((p) => ({ g: sceneG("s2", p), scene: "s2" })),
+    ...CP_MOMENT_HOLDS.map((p) => ({ g: sceneG("s3", p), scene: "s3" })),
+    { g: CP_SEGMENTS.s4.holdG, scene: "s4" }, { g: 1, scene: "s4" }
+  ];
+
+  const CP_SCROLL_BEATS = [
+    [sceneG("s1", 0.58), "caja"],
+    [sceneG("s1", 0.78), "liston"],
+    ...[0.25, 0.50, 0.75].map((p) => [sceneG("s2", p), "roce"]),
+    ...[0, 1, 2, 3].map((i) => [sceneG("s2", (i + 0.20) / 4), "roce"]),
+    [sceneG("s2", 0.972), "liston"],
+    [sceneG("s3", 0.059), "pin"],
+    [sceneG("s3", 0.402), "roce"],
+    [sceneG("s4", 0.76), "roce"]
+  ].sort((a, b) => a[0] - b[0]);
+
+  const FOUNDER_SCROLL_BEATS = [
+    [FOUNDER_WINDOWS[3] + (1 - FOUNDER_WINDOWS[3]) * 0.14, "firma"]
+  ];
+
+  // A straight RGB mix between cream and navy passes through a dull grey. Each cream ↔ navy crossing goes
+  // through brand blues instead: ink #2E4A63, logo blue #7998B5 and soft blue #EAF2F7.
+  const CP_NAVY = [36, 58, 78];
+  const CP_CREAM = [245, 241, 234];
+  const CP_BLUE_RAMP = [[0.33, [46, 74, 99]], [0.6, [121, 152, 181]], [0.85, [234, 242, 247]]];
+  const cpBlueCrossing = (from, to, fromColor) => {
+    const steps = fromColor === CP_NAVY ? CP_BLUE_RAMP : CP_BLUE_RAMP.map(([t, rgb]) => [1 - t, rgb]).reverse();
+    return steps.map(([t, rgb]) => [from + (to - from) * t, rgb]);
+  };
+
+  const CP_BG_STOPS = [
+    [0.000, [36, 58, 78]],
+    [0.177, [36, 58, 78]],
+    ...cpBlueCrossing(0.177, 0.225, CP_NAVY),
+    [0.225, [245, 241, 234]],
+    [sceneG("s2", 0.213), [245, 241, 234]],
+    [sceneG("s2", 0.287), [245, 236, 213]], // Crema + 20 % de dorado claro
+    [sceneG("s2", 0.463), [245, 236, 213]],
+    [sceneG("s2", 0.537), [237, 242, 233]],
+    [sceneG("s2", 0.713), [237, 242, 233]],
+    [sceneG("s2", 0.787), [245, 241, 234]],
+    [0.501, [245, 241, 234]],
+    ...cpBlueCrossing(0.501, 0.553, CP_CREAM),
+    [0.553, [36, 58, 78]],
+    [sceneG("s3", 0.733), [36, 58, 78]],
+    ...cpBlueCrossing(sceneG("s3", 0.733), sceneG("s3", 0.807), CP_NAVY),
+    [sceneG("s3", 0.807), [245, 241, 234]],
+    [0.850, [245, 241, 234]],
+    [0.890, [255, 253, 249]],
+    [1.000, [255, 253, 249]]
+  ];
+
+  const CP_BACKGROUND_SWATCHES = CP_BG_STOPS.map(([, rgb]) => `rgb(${rgb.join(", ")})`);
+
+  function paintCpBackground(progress, cache) {
+    const end = CP_BG_STOPS.findIndex(([position], idx) => idx > 0 && progress <= position);
+    const [startG, startRgb] = CP_BG_STOPS[end - 1];
+    const [endG, endRgb] = CP_BG_STOPS[end];
+    const mix = rangeEase(progress, startG, endG);
+    const [base, overlay] = cache.background;
+    if (cache.backgroundSegment !== end) {
+      cache.backgroundSegment = end;
+      base.style.backgroundColor = CP_BACKGROUND_SWATCHES[end - 1];
+      overlay.style.backgroundColor = CP_BACKGROUND_SWATCHES[end];
+    }
+    const before = CP_BACKGROUND_SWATCHES[end - 1];
+    const after = CP_BACKGROUND_SWATCHES[end];
+    overlay.style.opacity = before === after ? "0" : String(mix);
+    const [r, g, b] = startRgb.map((channel, idx) => Math.round(channel + (endRgb[idx] - channel) * mix));
+    cache.lastBgRgb = `rgb(${r}, ${g}, ${b})`;
+    return 0.299 * r + 0.587 * g + 0.114 * b > 142 ? "light" : "dark";
+  }
+
+  function getCpGeometry() {
+    const cache = cpCache;
+    if (!cache.geometry) {
+      const y = window.scrollY;
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const track = cache.masterTrack.getBoundingClientRect();
+      const sticky = cache.sticky.getBoundingClientRect();
+      const stage = cache.s1Parts.stage.getBoundingClientRect();
+      const faqTop = cache.faqWrap.getBoundingClientRect().top + y;
+      cache.centerDx = sticky.left + sticky.width / 2 - stage.left - stage.width / 2;
+      cache.centerDy = sticky.top + sticky.height * (vw < 640 ? 0.45 : 0.49) - stage.top - stage.height / 2;
+      cache.geometry = {
+        top: track.top + y,
+        span: Math.max(1, track.height - vh),
+        maxScroll: Math.max(1, document.documentElement.scrollHeight - vh),
+        vh,
+        vw,
+        faqStarts: cache.s4Parts.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99)
+      };
+    }
+    return cache.geometry;
+  }
+
+  function getGlobalScrollYForG(progress) {
+    const { top, span } = getCpGeometry();
+    return Math.max(0, Math.round(top + span * clamp01(progress)));
+  }
+
+  function cancelComoPedirSnap() {
+    clearTimeout(snapTimerId);
+    snapTimerId = 0;
+    if (cpSnap && lastSnapInfo) lastSnapInfo.cancelled = true;
+    cpSnap = null;
+  }
+
+  function advanceCpSnap(now) {
+    if (!cpSnap) return false;
+    cpSnap.startTime ??= now;
+    const elapsed = Math.min(1, (now - cpSnap.startTime) / CP_SNAP_DURATION_MS);
+    const eased = 1 - Math.pow(1 - elapsed, 3);
+    window.scrollTo({ top: Math.round(cpSnap.startY + cpSnap.distance * eased), behavior: "instant" });
+    if (elapsed === 1) cpSnap = null;
+    return cpSnap !== null;
+  }
+
+  function tryExecuteComoPedirSnap() {
+    snapTimerId = 0;
+    if (activeView !== "como-pedir" || appApi().prefersReducedMotion() || !userScrollArmed || activeTouchCount > 0 || !cpCache) return;
+    userScrollArmed = false;
+    const { top, span, maxScroll } = getCpGeometry();
+    const y = window.scrollY;
+    if (y < top || y > top + span) return;
+
+    const progress = clamp01((y - top) / span);
+    const nextIndex = CP_SNAP_STOPS.findIndex((stop) => stop.g > progress);
+    if (nextIndex < 1) return;
+    const current = CP_SNAP_STOPS[nextIndex - 1];
+    const next = CP_SNAP_STOPS[nextIndex];
+    const local = (progress - current.g) / (next.g - current.g);
+    if (local >= 0.30 && local <= 0.70) return;
+    const dir = local > 0.70 ? "next" : "current";
+    const destY = Math.min(maxScroll, getGlobalScrollYForG(dir === "next" ? next.g : current.g));
+    if (Math.abs(destY - y) < 4) return;
+    cpSnap = { startY: y, distance: destY - y };
+    lastSnapInfo = { scene: current.scene, dir, fromP: Number(local.toFixed(3)), destY, cancelled: false };
+    requestScrubTick();
+  }
+
+  function scheduleComoPedirSnap() {
+    clearTimeout(snapTimerId);
+    snapTimerId = setTimeout(tryExecuteComoPedirSnap, CP_SNAP_IDLE_MS);
+  }
+
+  function onCpWheel(event) {
+    if (activeView !== "como-pedir" || appApi().prefersReducedMotion()) return;
+    if (Math.abs(event.deltaY) < Math.abs(event.deltaX) || event.ctrlKey || event.shiftKey) return;
+    if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
+    cancelComoPedirSnap();
+    userScrollArmed = true;
+    scheduleComoPedirSnap();
+  }
+
+  function onCpTouchStart(event) {
+    if (activeView !== "como-pedir") return;
+    activeTouchCount = event.touches.length;
+    cancelComoPedirSnap();
+    userScrollArmed = false;
+  }
+
+  function onCpTouchMove() {
+    if (activeView !== "como-pedir" || appApi().prefersReducedMotion()) return;
+    userScrollArmed = true;
+  }
+
+  function onCpTouchEnd(event) {
+    if (activeView !== "como-pedir") return;
+    activeTouchCount = event.touches.length;
+    if (!activeTouchCount && userScrollArmed) scheduleComoPedirSnap();
+  }
+
+  function onCpPointerDown() {
+    if (activeView !== "como-pedir") return;
+    cancelComoPedirSnap();
+    userScrollArmed = false;
+  }
+
+  function onCpKeyDown(event) {
+    if (activeView !== "como-pedir" || appApi().prefersReducedMotion() || !CP_SCROLL_KEYS.has(event.key)) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
+    cancelComoPedirSnap();
+    userScrollArmed = true;
+    scheduleComoPedirSnap();
+  }
+
+  function bindCpScrollListeners() {
+    if (fluidListenersBound) return;
+    fluidListenersBound = true;
+    window.addEventListener("wheel", onCpWheel, { passive: true });
+    window.addEventListener("touchstart", onCpTouchStart, { passive: true });
+    window.addEventListener("touchmove", onCpTouchMove, { passive: true });
+    window.addEventListener("touchend", onCpTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onCpTouchEnd, { passive: true });
+    window.addEventListener("pointerdown", onCpPointerDown, { passive: true });
+    window.addEventListener("keydown", onCpKeyDown, { passive: true });
+  }
+
+  function resetComoPedirScroll() {
+    cancelComoPedirSnap();
+    userScrollArmed = false;
+    activeTouchCount = 0;
+  }
+
+  function clearCurtainTimers() {
+    while (curtainTimers.length > 0) {
+      window.clearTimeout(curtainTimers.pop());
+    }
+  }
+
+  function clearAllEnteringStates() {
+    if (enteringTimerId) {
+      window.clearTimeout(enteringTimerId);
+      enteringTimerId = 0;
+    }
+    document.querySelectorAll(".landing-view.is-entering, .landing-view.is-entering-fast").forEach((el) => {
+      el.classList.remove("is-entering");
+      el.classList.remove("is-entering-fast");
+    });
+  }
+
+  function runEnteringAnimation(viewEl, fast = false) {
+    clearAllEnteringStates();
+    if (!viewEl || appApi().prefersReducedMotion()) return;
+    const cls = fast ? "is-entering-fast" : "is-entering";
+    void viewEl.offsetWidth;
+    viewEl.classList.add(cls);
+    viewEl.addEventListener(
+      "animationend",
+      (ev) => {
+        if (ev.target === viewEl) {
+          clearAllEnteringStates();
+        }
+      },
+      { once: true }
+    );
+    enteringTimerId = window.setTimeout(() => {
+      clearAllEnteringStates();
+    }, fast ? 180 : 280);
+  }
+
+  function finishCurtainImmediately() {
+    if (!isTransitioning && (!curtainEl || !curtainEl.classList.contains("is-running"))) return;
+    clearCurtainTimers();
+    if (pendingTransition) {
+      const { targetView, focusTarget } = pendingTransition;
+      pendingTransition = null;
+      activateViewDOM(targetView, focusTarget, { animateEntry: false });
+    }
+    if (curtainEl) curtainEl.classList.remove("is-running");
+    if (curtainPetals) curtainPetals.innerHTML = "";
+    isTransitioning = false;
+    clearAllEnteringStates();
+    stepScrollScrub();
+  }
+
+  if (curtainEl) {
+    curtainEl.addEventListener("click", finishCurtainImmediately);
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) finishCurtainImmediately();
+  });
+
+  function ensureViewBuilt(viewId) {
+    if (builtViews.has(viewId)) return;
+    const container = document.getElementById(`view-${viewId}`);
+    if (!container) return;
+
+    if (viewId === "como-pedir") renderComoPedirView(container);
+    if (viewId === "resenas") renderResenasView(container);
+    if (viewId === "nosotras") renderNosotrasView(container);
+    if (viewId === "redes") {
+      renderRedesView(container, FEED_FALLBACK);
+      hydrateFeedFromJson(container);
+    }
+
+    builtViews.add(viewId);
+    bindSubViewInteractions(container);
+  }
+
+  function spawnCurtainPetals() {
+    if (!curtainPetals || appApi().prefersReducedMotion()) return;
+    curtainPetals.innerHTML = "";
+    const colors = ["#F3D27A", "#FFFDF9", "#EFE5D8", "#C9A227", "#7A8B6F"];
+    const vw = window.innerWidth || 1000;
+    const vh = window.innerHeight || 800;
+    for (let i = 0; i < 10; i += 1) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 34");
+      svg.setAttribute("width", String(16 + (i % 3) * 6));
+      svg.setAttribute("height", String(22 + (i % 3) * 7));
+      svg.classList.add("curtain-petal");
+
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", "M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z");
+      p.setAttribute("fill", colors[i % colors.length]);
+      svg.appendChild(p);
+      curtainPetals.appendChild(svg);
+
+      if (typeof svg.animate === "function") {
+        const sx = Math.round(((8 + i * 9) / 100) * vw);
+        const sy = Math.round(((65 + (i % 3) * 10) / 100) * vh);
+        const dx = (i % 2 === 0 ? 1 : -1) * (24 + i * 5);
+        svg.animate(
+          [
+            { opacity: 0, transform: `translate3d(${sx}px, ${sy + 40}px, 0) rotate(0deg) scale(0.9)` },
+            { opacity: 0.78, transform: `translate3d(${sx + dx * 0.65}px, ${sy - 90}px, 0) rotate(${i * 16}deg) scale(1.04)`, offset: 0.25 },
+            { opacity: 0.92, transform: `translate3d(${sx + dx * 0.35}px, ${sy - 240}px, 0) rotate(${i * 34}deg) scale(1)`, offset: 0.52 },
+            { opacity: 0.54, transform: `translate3d(${sx + dx * 1.15}px, ${sy - 390}px, 0) rotate(${i * 52}deg) scale(0.92)`, offset: 0.78 },
+            { opacity: 0, transform: `translate3d(${sx + dx}px, ${sy - 520}px, 0) rotate(${i * 65}deg) scale(0.84)` }
+          ],
+          { duration: 1120, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
+        );
+      }
+    }
+  }
+
+  function syncNavButtons(targetView) {
+    document.querySelectorAll("[data-switch-view]").forEach((el) => {
+      if (el.classList.contains("view-nav-pill") || el.classList.contains("dock-btn")) {
+        const isCurrent = el.getAttribute("data-switch-view") === targetView;
+        el.classList.toggle("is-active", isCurrent);
+        if (isCurrent) {
+          el.setAttribute("aria-current", "page");
+        } else {
+          el.removeAttribute("aria-current");
+        }
+      }
+    });
+  }
+
+  function computeLocalSceneProgress(g) {
+    return {
+      p1: clamp01((g - CP_SEGMENTS.s1.gA) / (CP_SEGMENTS.s1.gB - CP_SEGMENTS.s1.gA)),
+      p2: clamp01((g - CP_SEGMENTS.s2.gA) / (CP_SEGMENTS.s2.gB - CP_SEGMENTS.s2.gA)),
+      p3: clamp01((g - CP_SEGMENTS.s3.gA) / (CP_SEGMENTS.s3.gB - CP_SEGMENTS.s3.gA)),
+      p4: clamp01((g - CP_SEGMENTS.s4.gA) / (CP_SEGMENTS.s4.gB - CP_SEGMENTS.s4.gA))
+    };
+  }
+
+  function setCpInteractive(el, active) {
+    if (el.dataset.cpInteractive === String(active)) return;
+    if (!active && el.contains(document.activeElement)) {
+      cpCache.sticky.focus({ preventScroll: true });
+    }
+    el.dataset.cpInteractive = String(active);
+    el.inert = !active;
+    if (active) el.removeAttribute("aria-hidden");
+    else el.setAttribute("aria-hidden", "true");
+  }
+
+  function paintCpLayer(el, opacity, active) {
+    el.style.opacity = opacity.toFixed(3);
+    el.style.visibility = opacity > 0.001 ? "visible" : "hidden";
+    setCpInteractive(el, active);
+  }
+
+  function paintCpGift(parts, progress, opacity, width, height) {
+    const fadeCopy = rangeEase(progress, 0.04, 0.31);
+    const fadeCue = rangeEase(progress, 0.01, 0.19);
+    const center = rangeEase(progress, 0.10, 0.48);
+    const back = rangeEase(progress, 0.15, 0.43);
+    const front = rangeEase(progress, 0.24, 0.57);
+    const tuck = rangeEase(progress, 0.29, 0.63);
+    const hide = rangeEase(progress, 0.52, 0.67);
+    const lid = rangeEase(progress, 0.54, 0.74);
+    const ribbon = rangeEase(progress, 0.64, 0.83);
+    const bow = clamp01((progress - 0.76) / 0.16);
+    const sparkle = rangeEase(progress, 0.81, 0.91) * (1 - rangeEase(progress, 0.93, 1));
+    const lidPetals = rangeEase(progress, 0.55, 0.67) * (1 - rangeEase(progress, 0.72, 0.89));
+    const wind = rangeEase(progress, 0.16, 0.43) * (1 - rangeEase(progress, 0.77, 1));
+
+    parts.cue.style.opacity = (1 - fadeCue).toFixed(3);
+    [parts.title, parts.lead, parts.actions].forEach((el) => {
+      el.style.opacity = (1 - fadeCopy).toFixed(3);
+    });
+    setCpInteractive(parts.actions, opacity > 0.5 && fadeCopy < 0.55);
+    cpCache.studioLight.style.opacity = (0.45 + 0.55 * center).toFixed(3);
+    parts.gusts.style.opacity = (wind * 0.31).toFixed(3);
+    parts.gusts.style.transform = `translate3d(${(-8 + progress * 16).toFixed(2)}%,0,0)`;
+
+    parts.windPetals.forEach(({ el, lane, depth, phase }, index) => {
+      const t = clamp01((progress - 0.15 - phase) / 0.64);
+      const curve = Math.sin(t * Math.PI);
+      const x = -50 + t * (width + 100) * (0.78 + 0.22 * depth);
+      const y = lane * height - curve * 53 * depth + Math.sin(t * 6.9 + index) * 19;
+      el.style.opacity = (wind * curve * 0.58).toFixed(3);
+      el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${(t * 185 - 26).toFixed(1)}deg) scale(${(0.66 + depth * 0.34).toFixed(3)})`;
+    });
+
+    const growth = width < 640 ? 0.48 * center + 0.32 * front : 0.56 * center;
+    parts.cluster.style.transform = `translate3d(${(cpCache.centerDx * center).toFixed(1)}px,${(cpCache.centerDy * center).toFixed(1)}px,0) scale(${(1 + growth).toFixed(4)})`;
+    parts.halo.style.opacity = (0.76 + 0.24 * center).toFixed(3);
+    parts.back.style.opacity = back.toFixed(3);
+    parts.back.style.transform = `translate3d(0,${(24 * (1 - back)).toFixed(2)}%,0)`;
+    parts.bouquet.style.opacity = (1 - hide).toFixed(3);
+    parts.bouquet.style.transform = `translate3d(0,${(21 * tuck).toFixed(2)}%,0) scale(${(1 - 0.45 * tuck).toFixed(3)})`;
+    parts.front.style.opacity = front.toFixed(3);
+    parts.front.style.transform = `translate3d(0,${(20 * (1 - front)).toFixed(2)}%,0)`;
+    parts.lid.style.opacity = lid.toFixed(3);
+    parts.lid.style.transform = `translate3d(0,${(-23 * (1 - lid)).toFixed(2)}%,0)`;
+    parts.ribbon.style.opacity = ribbon.toFixed(3);
+    parts.ribbon.style.transform = `scaleY(${(0.84 + 0.16 * ribbon).toFixed(4)})`;
+    parts.bow.style.opacity = rangeEase(bow, 0, 0.44).toFixed(3);
+    parts.bow.style.transform = `scale(${(0.88 + 0.12 * easeOutBack(bow, 1.4)).toFixed(4)})`;
+    parts.bowSparkle.style.opacity = (sparkle * 0.68).toFixed(3);
+    parts.bowSparkle.style.transform = `scale(${(0.78 + 0.40 * sparkle).toFixed(3)})`;
+    parts.lidPetals.forEach((el, idx) => {
+      el.style.opacity = lidPetals.toFixed(3);
+      el.style.transform = `translate3d(${((idx - 1) * lidPetals * 12).toFixed(1)}px,${(lidPetals * -32).toFixed(1)}px,0) rotate(${(idx * 35 - 55).toFixed(1)}deg)`;
+    });
+  }
+
+  function paintCpSteps(parts, progress, active, visible) {
+    const step = Math.min(3, Math.floor(progress * 4));
+    if (cpCache.lastStep !== step + 1) {
+      cpCache.lastStep = step + 1;
+      parts.label.textContent = `Paso ${step + 1} de 4`;
+      parts.indexBtns.forEach((btn, idx) => {
+        btn.classList.toggle("is-active", idx === step);
+        if (idx === step) btn.setAttribute("aria-current", "step");
+        else btn.removeAttribute("aria-current");
+      });
+    }
+
+    parts.slides.forEach((slide, idx) => {
+      const start = idx / 4;
+      const end = (idx + 1) / 4;
+      const enter = idx === 0 ? 1 : rangeEase(progress, start - 0.027, start + 0.035);
+      const exit = idx === 3 ? 0 : rangeEase(progress, end - 0.035, end + 0.027);
+      const local = clamp01((progress - start) * 4);
+      const current = idx === step;
+      const alpha = active ? (current ? 0.74 + 0.26 * enter * (1 - exit) : 0.22 * enter * (1 - exit)) : 0;
+      paintCpLayer(slide.el, alpha, active && idx === step);
+      if (alpha < 0.002) return;
+
+      const offset = ((1 - enter) - exit) * 55;
+      const copy = current ? 0.75 + 0.25 * enter * (1 - exit) : 0;
+      const fill = rangeEase(local, 0.04, 0.31);
+      const draw = rangeEase(local, 0, 0.83);
+      slide.number.style.visibility = current ? "visible" : "hidden";
+      slide.number.style.transform = `translate3d(${(offset * 0.35).toFixed(1)}px,0,0)`;
+      slide.art.style.transform = `translate3d(${(offset * 0.24).toFixed(1)}px,0,0)`;
+      slide.statement.style.opacity = copy.toFixed(3);
+      slide.numFill.style.clipPath = `inset(${((1 - fill) * 100).toFixed(1)}% 0 0)`;
+      slide.maskInner.style.transform = `translate3d(0,${((1 - enter) * 62).toFixed(1)}%,0)`;
+      if (slide.artText) slide.artText.style.opacity = current ? "1" : "0";
+      slide.strokes.forEach((stroke) => {
+        stroke.style.strokeDashoffset = ((1 - draw) * 1000).toFixed(1);
+      });
+      if (slide.halfRibbon) slide.halfRibbon.style.strokeDashoffset = ((1 - draw) * 1000).toFixed(1);
+      slide.dots.forEach((dot, idx) => {
+        const t = rangeEase(local, 0.27 + idx * 0.17, 0.48 + idx * 0.17);
+        dot.style.opacity = t.toFixed(3);
+        dot.style.transform = `scale(${(0.85 + t * 0.15).toFixed(3)})`;
+      });
+      if (slide.calFlap) slide.calFlap.style.opacity = rangeEase(local, 0.48, 0.78).toFixed(3);
+      if (slide.travelBox) {
+        const t = rangeEase(local, 0.25, 0.98);
+        const sample = t * (slide.routePoints.length - 1);
+        const index = Math.floor(sample);
+        const point = slide.routePoints[index];
+        const next = slide.routePoints[index + (t === 1 ? 0 : 1)];
+        const x = point.x + (next.x - point.x) * (sample - index);
+        const y = point.y + (next.y - point.y) * (sample - index);
+        slide.travelBox.style.opacity = rangeEase(local, 0.17, 0.35).toFixed(3);
+        slide.travelBox.style.transform = `translate(${x.toFixed(1)}px,${(y - 11).toFixed(1)}px) rotate(${(-8 + t * 16).toFixed(1)}deg)`;
+      }
+    });
+
+    if (!visible) return;
+    parts.ribbonPath.style.strokeDashoffset = ((1 - clamp01(progress / 0.96)) * 1000).toFixed(1);
+    const knot = rangeEase(progress, 0.945, 0.995);
+    parts.ribbonEndBow.style.opacity = knot.toFixed(3);
+    parts.ribbonEndBow.style.transform = `translate(1152px,58px) scale(${(0.85 + knot * 0.15).toFixed(3)})`;
+  }
+
+  function paintCpDelivery(parts, progress, active) {
+    const boundaries = [0, 0.252, 0.512, 0.77, 1];
+    const moment = boundaries.findLastIndex((value, idx) => idx < 4 && progress >= value);
+    parts.moments.forEach((el, idx) => {
+      const start = boundaries[idx];
+      const end = boundaries[idx + 1];
+      const fadeIn = idx === 0 ? 1 : rangeEase(progress, start - 0.013, start + 0.043);
+      const fadeOut = idx === 3 ? 0 : rangeEase(progress, end - 0.043, end + 0.013);
+      const selected = idx === moment;
+      const alpha = selected ? 0.83 + 0.17 * fadeIn * (1 - fadeOut) : 0;
+      paintCpLayer(el, alpha, active && idx === moment);
+      el.style.clipPath = `inset(0 ${(fadeOut * 3).toFixed(1)}% 0 ${((1 - fadeIn) * 3).toFixed(1)}%)`;
+      if (idx === 0) parts.mapCopy.style.visibility = active && selected ? "visible" : "hidden";
+      if (idx === 3 && !active) el.style.visibility = "hidden";
+    });
+
+    if (moment === 0) {
+      const signature = rangeEase(progress, 0.014, 0.225);
+      parts.sigRoute.style.strokeDashoffset = ((1 - signature) * 1000).toFixed(1);
+      parts.mapZone.style.opacity = (0.35 + 0.65 * signature).toFixed(3);
+      parts.mapZone.style.transform = `scale(${(0.74 + 0.26 * signature).toFixed(3)})`;
+      parts.mapPin.style.opacity = (0.8 + 0.2 * rangeEase(progress, 0, 0.055)).toFixed(3);
+      parts.zamora.style.opacity = rangeEase(signature, 0.55, 0.68).toFixed(3);
+      parts.jacona.style.opacity = rangeEase(signature, 0.94, 0.998).toFixed(3);
+    }
+    if (moment === 1) {
+      const roll = rangeEase(progress, 0.365, 0.441);
+      parts.odoTrack.style.transform = `translate3d(0,${(-50 * roll).toFixed(2)}%,0)`;
+    }
+    if (moment !== 2) return;
+    const changes = [0.593, 0.674];
+    const word = progress < changes[0] ? 0 : progress < changes[1] ? 1 : 2;
+    parts.payWords.forEach((el, idx) => {
+      const enter = idx === 0 ? rangeEase(progress, 0.511, 0.548) : rangeEase(progress, changes[idx - 1] - 0.008, changes[idx - 1] + 0.033);
+      const exit = idx === 2 ? 0 : rangeEase(progress, changes[idx] - 0.029, changes[idx] + 0.004);
+      const alpha = idx === word ? 0.72 + 0.28 * enter * (1 - exit) : 0;
+      paintCpLayer(el, alpha, idx === word);
+      el.firstElementChild.style.transform = `translate3d(0,${(31 * (1 - enter - exit)).toFixed(1)}%,0)`;
+    });
+    parts.goldLine.style.opacity = rangeEase(progress, 0.698, 0.735).toFixed(3);
+  }
+
+  function paintCpPolicies(parts, progress, released) {
+    const shrink = Math.max(rangeEase(progress, 0.63, 0.98), released ? 1 : 0);
+    parts.inner.style.transform = `translate3d(0,${(-14 * shrink).toFixed(2)}dvh,0) scale(${(1 - 0.13 * shrink).toFixed(3)})`;
+    parts.cards.forEach((card, idx) => {
+      const entry = rangeEase(progress, idx * 0.047, 0.17 + idx * 0.047);
+      const leave = rangeEase(progress, 0.79 + (5 - idx) * 0.013, 0.97 + (5 - idx) * 0.005);
+      card.style.opacity = (entry * (1 - leave)).toFixed(3);
+      card.style.transform = `translate3d(0,${(12 * (1 - entry)).toFixed(1)}px,0)`;
+    });
+  }
+
+  function updateComoPedirScenes(container) {
+    if (!cpCache || cpCache.container !== container) cacheComoPedirRefs(container);
+    if (!cpCache) return false;
+    const cache = cpCache;
+    const { layers, s1Parts, s2Parts, s3Parts, s4Parts } = cache;
+
+    if (appApi().prefersReducedMotion()) {
+      if (!cache.reduced) {
+        resetComoPedirScroll();
+        clearComoPedirInlineStyles();
+        cache.reduced = true;
+        cache.initialized = false;
+        cache.geometry = null;
+        cache.lastStep = 0;
+        cache.lastBgRgb = "";
+        container.dataset.cpTone = "dark";
+      }
+      return false;
+    }
+    if (cache.reduced) {
+      cache.reduced = false;
+      cache.geometry = null;
+    }
+
+    const geometry = getCpGeometry();
+    const { top, span, vh, vw, faqStarts } = geometry;
+    const y = window.scrollY;
+    const targetG = clamp01((y - top) / span);
+    const released = y > top + span + 1;
+    const resized = cache.lastPaintGeometry !== geometry;
+    cache.lastPaintGeometry = geometry;
+
+    cache.targetG = targetG;
+    const previousG = cache.drawnG;
+    const diff = targetG - previousG;
+    const chasing = cache.initialized && Math.abs(diff) > 0.00025;
+    const G = chasing ? previousG + diff * CP_PROGRESS_LERP : targetG;
+    cache.targetProgress = computeLocalSceneProgress(targetG);
+    if (G !== previousG || !cache.initialized || resized || cache.released !== released) {
+      cache.initialized = true;
+      cache.released = released;
+      cache.drawnG = G;
+      cache.progress = computeLocalSceneProgress(G);
+      const { p1, p2, p3, p4 } = cache.progress;
+      const tone = paintCpBackground(G, cache);
+      if (container.dataset.cpTone !== tone) container.dataset.cpTone = tone;
+      const chroma = G >= 0.855 ? "ivory" : tone === "light" ? "cream" : "navy";
+      if (document.body.dataset.chroma !== chroma) document.body.dataset.chroma = chroma;
+
+      const active = G < 0.202 ? "s1" : G < 0.526 ? "s2" : G < 0.866 ? "s3" : "s4";
+      const blue = 1 - rangeEase(G, 0.190, 0.209);
+      const steps = rangeEase(G, 0.185, 0.218) * (1 - rangeEase(G, 0.521, 0.544));
+      const delivery = rangeEase(G, 0.507, 0.548) * (1 - rangeEase(G, 0.851, 0.883));
+      const policies = rangeEase(G, 0.849, 0.883) * (1 - rangeEase(p4, 0.964, 1));
+      paintCpLayer(layers.s1, blue, active === "s1");
+      paintCpLayer(layers.s2, active === "s2" ? Math.max(0.73, steps) : steps, active === "s2");
+      paintCpLayer(layers.s3, active === "s3" ? Math.max(0.76, delivery) : delivery, active === "s3");
+      const policyIn = active === "s4" && !released && p4 < 0.95;
+      paintCpLayer(layers.s4, released ? 0 : policyIn ? Math.max(0.69, policies) : policies, policyIn);
+      if (blue > 0.001) paintCpGift(s1Parts, p1, blue, vw, vh);
+      if (steps > 0.001 || active === "s2") paintCpSteps(s2Parts, p2, active === "s2", steps > 0.001);
+      if (delivery > 0.001 || active === "s3") paintCpDelivery(s3Parts, p3, active === "s3");
+      s4Parts.inner.style.visibility = active === "s3" && policies > 0 ? "hidden" : "";
+      s2Parts.top.style.visibility = active === "s2" ? "visible" : "hidden";
+      s3Parts.title.style.visibility = active === "s2" && delivery > 0 ? "hidden" : "";
+      if (policies > 0.001 && !released) paintCpPolicies(s4Parts, p4, released);
+    }
+    s4Parts.faqGroups.forEach((group, idx) => {
+      group.classList.toggle("is-in-view", y > faqStarts[idx] || group.contains(document.activeElement));
+    });
+    return chasing;
+  }
+
+  const CP_FOCUS_POINTS = {
+    "#pasos-reserva": CP_SEGMENTS.s2.holdG,
+    "#horarios-envios": CP_SEGMENTS.s3.holdG,
+    "#pagos-liquidacion": sceneG("s3", 0.725),
+    "#politicas-oficiales": CP_SEGMENTS.s4.holdG
+  };
+
+  function scrollToGlobalG(gTarget, immediate = false) {
+    if (!cpCache || !cpCache.masterTrack) return;
+    userScrollArmed = false;
+    cancelComoPedirSnap();
+    const destY = getGlobalScrollYForG(gTarget);
+    if (immediate) {
+      window.scrollTo({ top: destY, behavior: "instant" });
+      cpCache.initialized = false;
+      updateComoPedirScenes(cpCache.container);
+      requestScrubTick();
+    } else {
+      window.scrollTo({
+        top: destY,
+        behavior: "smooth"
+      });
+    }
+  }
+
+  function paintWorkshopPanel(workshopPhotos, progress) {
+    const strength = window.innerWidth < 680 ? 0.55 : 1;
+    workshopPhotos.forEach(({ el, distance }) => {
+      const offset = (progress - 0.5) * 2 * distance * strength;
+      el.style.transform = `translate3d(0,${offset.toFixed(2)}px,0)`;
+    });
+  }
+
+  function founderScrollY(progress) {
+    return window.scrollY + founderStory.track.getBoundingClientRect().top
+      + (founderStory.track.offsetHeight - window.innerHeight) * progress;
+  }
+
+  function cacheFounderStory(container) {
+    const panels = Array.from(container.querySelectorAll("[data-founder-panel]"), (el) => ({
+      el,
+      heading: document.getElementById(el.getAttribute("aria-labelledby")),
+      notes: Array.from(el.querySelectorAll(".founder-note"))
+    }));
+    const links = Array.from(container.querySelectorAll(".founder-index a"));
+    const workshopPhotos = Array.from(container.querySelectorAll(".founder-workshop [data-drift]"), (el) => ({
+      el, distance: Number(el.dataset.drift)
+    }));
+    founderStory = {
+      container, panels, links, workshopPhotos, track: container.querySelector(".founder-track"),
+      paper: container.querySelector(".founder-tone-paper"), sage: container.querySelector(".founder-tone-sage"),
+      petals: container.querySelector(".founder-petals"),
+      portraits: Array.from(container.querySelectorAll(".founder-photo-crop img")),
+      drawn: null, armed: false, active: -1, snapTimer: 0, touches: 0
+    };
+    founderStory.portraits.forEach((img) => {
+      img.addEventListener("load", () => fitFounderPortrait(img));
+      fitFounderPortrait(img);
+    });
+    links.forEach((anchor, idx) => {
+      anchor.addEventListener("click", (event) => {
+        event.preventDefault();
+        clearTimeout(founderStory.snapTimer);
+        founderStory.armed = false;
+        const heading = panels[idx].heading;
+        if (container.classList.contains("has-founder-motion")) {
+          window.scrollTo({ top: founderScrollY(FOUNDER_HOLDS[idx]), behavior: "instant" });
+          founderStory.drawn = null;
+          paintFounderStory();
+        } else {
+          heading.scrollIntoView({ block: "start", behavior: "instant" });
+        }
+        if (event.detail === 0) heading.focus({ preventScroll: true });
+      });
+    });
+  }
+
+  function fitFounderPortrait(img) {
+    const native = Number(img.dataset.nativeWidth);
+    const pixels = img.currentSrc.endsWith("-1x.webp") ? Number(img.getAttribute("width")) : native;
+    img.closest(".founder-portrait").style.setProperty("--portrait-limit", `${Math.floor(pixels / devicePixelRatio)}px`);
+  }
+
+  function paintFounderStory() {
+    const story = founderStory;
+    const vh = window.innerHeight;
+    const motion = !appApi().prefersReducedMotion() && vh > 670;
+    if (story.container.classList.contains("has-founder-motion") !== motion) {
+      story.container.classList.toggle("has-founder-motion", motion);
+      story.drawn = null;
+      story.active = -1;
+      story.armed = false;
+      clearTimeout(story.snapTimer);
+      if (!motion) {
+        story.panels.forEach(({ el }) => {
+          el.inert = false;
+          el.removeAttribute("aria-hidden");
+          el.removeAttribute("data-current-founder");
+          el.style.opacity = "";
+          el.style.visibility = "";
+        });
+        story.links.forEach((link) => link.removeAttribute("aria-current"));
+        story.workshopPhotos.forEach(({ el }) => { el.style.transform = ""; });
+      }
+    }
+    if (!motion) return false;
+
+    const target = clamp01(-story.track.getBoundingClientRect().top / (story.track.offsetHeight - vh));
+    const previous = story.drawn ?? target;
+    const settling = Math.abs(target - previous) > 0.0006;
+    const progress = settling ? previous + (target - previous) * 0.12 : target;
+    if (story.drawn === progress) return false;
+    story.drawn = progress;
+    story.paper.style.opacity = (rangeEase(progress, 0.16, 0.36) * (1 - rangeEase(progress, 0.54, 0.70))).toFixed(3);
+    story.sage.style.opacity = (rangeEase(progress, 0.53, 0.68) * (1 - rangeEase(progress, 0.77, 0.92))).toFixed(3);
+    story.petals.style.transform = `translate3d(0,${(14 * (0.5 - progress)).toFixed(2)}%,0)`;
+
+    const last = story.panels.length - 1;
+    const active = FOUNDER_WINDOWS.findLastIndex((value, idx) => idx <= last && progress >= value);
+    story.panels.forEach(({ el, notes }, idx) => {
+      const start = FOUNDER_WINDOWS[idx];
+      const end = FOUNDER_WINDOWS[idx + 1];
+      const local = clamp01((progress - start) / (end - start));
+      const enter = idx === 0 ? 1 : rangeEase(progress, start - 0.026, start + 0.04);
+      const exit = idx === last ? 1 : 1 - rangeEase(progress, end - 0.037, end + 0.027);
+      const opacity = enter * exit;
+      const selected = idx === active;
+      if (story.active !== active) {
+        if (!selected && el.contains(document.activeElement)) story.links[active].focus({ preventScroll: true });
+        el.inert = !selected;
+        el.toggleAttribute("data-current-founder", selected);
+        if (selected) el.removeAttribute("aria-hidden");
+        else el.setAttribute("aria-hidden", "true");
+      }
+      const alpha = selected ? Math.max(0.78, opacity) : opacity * 0.26;
+      el.style.opacity = alpha.toFixed(3);
+      el.style.visibility = alpha > 0.002 ? "visible" : "hidden";
+      if (idx === 2 && alpha > 0.002) paintWorkshopPanel(story.workshopPhotos, local);
+      if (idx === last && selected) el.style.setProperty("--ink-in", rangeEase(local, 0.09, 0.48).toFixed(3));
+      if (!selected || !notes.length) return;
+      el.style.setProperty("--inset-ink", (0.68 * (1 - rangeEase(local, 0.08, 0.48))).toFixed(3));
+      el.style.setProperty("--inset-shift", `${(19 * local - 5).toFixed(1)}px`);
+      notes.forEach((note, noteIdx) => {
+        const offset = noteIdx * 0.083;
+        const reveal = noteIdx === 0 ? 1 : rangeEase(local, offset - 0.145, offset + 0.15);
+        note.style.setProperty("--ink-in", reveal.toFixed(3));
+      });
+      el.style.setProperty("--quote-in", rangeEase(local, 0.32, 0.60).toFixed(3));
+    });
+
+    if (story.active !== active) {
+      story.active = active;
+      story.links.forEach((link, idx) => {
+        if (idx === active) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      });
+    }
+    return settling;
+  }
+
+  function armFounderSnap(event) {
+    if (activeView !== "nosotras" || !founderStory.container.classList.contains("has-founder-motion")) return;
+    if (event.type === "keydown" && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", " "].includes(event.key)) return;
+    if (event.type.startsWith("touch")) {
+      founderStory.touches = event.touches.length;
+      if (event.type !== "touchmove" && !founderStory.armed) return;
+    }
+    founderStory.armed = true;
+    scheduleFounderSnap();
+  }
+
+  function scheduleFounderSnap() {
+    clearTimeout(founderStory.snapTimer);
+    if (!founderStory.touches) founderStory.snapTimer = setTimeout(snapFounderStory, CP_SNAP_IDLE_MS);
+  }
+
+  function snapFounderStory() {
+    if (activeView !== "nosotras" || !founderStory.armed) return;
+    founderStory.armed = false;
+    founderStory.snapTimer = 0;
+    const start = founderScrollY(0);
+    const end = founderScrollY(1);
+    const progress = (window.scrollY - start) / (end - start);
+    const stops = [0, ...FOUNDER_HOLDS, 1];
+    const next = stops.findIndex((stop) => stop > progress);
+    if (next < 1 || progress <= 0) return;
+    const local = (progress - stops[next - 1]) / (stops[next] - stops[next - 1]);
+    if (local >= 0.30 && local <= 0.70) return;
+    const destination = founderScrollY(local > 0.70 ? stops[next] : stops[next - 1]);
+    if (Math.abs(destination - window.scrollY) > 6) window.scrollTo({ top: destination, behavior: "smooth" });
+  }
+
+  function armScrollSound(event) {
+    if (!event.isTrusted || !appApi().scrollSoundsEnabled?.() || (activeView !== "nosotras" && activeView !== "como-pedir")) return;
+    if (event.type === "wheel" && (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY))) return;
+    if (event.type === "keydown" && !CP_SCROLL_KEYS.has(event.key)) return;
+    scrollSoundIntent = performance.now() + 650;
+  }
+
+  function getStaticScrollBeats(y) {
+    if (!reducedScrollBeats) {
+      const selectors = activeView === "nosotras"
+        ? [
+          [".founder-note", "lapiz"],
+          ["#founder-mothers-day", "firma"]
+        ]
+        : [
+          [".cp-s1-stage", "caja"],
+          [".cp-step-slide", "roce"],
+          [".cp-step-slide[data-step-idx='4']", "liston"],
+          [".cp-s3-m1", "pin"],
+          [".cp-odometer-item:nth-child(2)", "roce"],
+          [".cp-policies-faq-wrap", "roce"]
+        ];
+      reducedScrollBeats = selectors.flatMap(([selector, sound]) => {
+        const container = document.getElementById(`view-${activeView}`);
+        return Array.from(container.querySelectorAll(selector), (node) => [
+          y + node.getBoundingClientRect().top - innerHeight * 0.46,
+          sound
+        ]);
+      }).sort((a, b) => a[0] - b[0]);
+    }
+    return reducedScrollBeats;
+  }
+
+  function resetScrollSound() {
+    scrollSoundIntent = 0;
+    scrollSoundFrame = null;
+    reducedScrollBeats = null;
+    pencilNextGrainAt = 0;
+    founderNoteReveals.clear();
+    appApi().stopScrollBreeze?.();
+  }
+
+  function updateFounderPencilSound(now, progress, prevProgress, distance) {
+    const audio = appApi();
+    if (audio.prefersReducedMotion() || distance <= 0 || Math.abs(progress - prevProgress) < 0.0003) {
+      return;
+    }
+    // Paneles 0 (Daniela) y 1 (Stephanie): cada una de las 5 anotaciones se dibuja en su ventana local
+    const panelIdx = progress < FOUNDER_WINDOWS[1] ? 0 : progress < FOUNDER_WINDOWS[2] ? 1 : -1;
+    if (panelIdx < 0) return;
+
+    const start = FOUNDER_WINDOWS[panelIdx];
+    const end = FOUNDER_WINDOWS[panelIdx + 1];
+    const local = clamp01((progress - start) / (end - start));
+
+    let activeDrawingDelta = 0;
+    for (let noteIdx = 0; noteIdx < 5; noteIdx += 1) {
+      const key = `${panelIdx}-${noteIdx}`;
+      let reveal = 0;
+      if (noteIdx === 0) {
+        reveal = rangeEase(local, 0.01, 0.16);
+      } else {
+        const offset = noteIdx * 0.083;
+        reveal = rangeEase(local, offset - 0.145, offset + 0.15);
+      }
+      const prevReveal = founderNoteReveals.get(key) ?? reveal;
+      founderNoteReveals.set(key, reveal);
+      const delta = Math.abs(reveal - prevReveal);
+      if (reveal > 0.02 && reveal < 0.98 && delta > 0.002) {
+        activeDrawingDelta = Math.max(activeDrawingDelta, delta);
+      }
+    }
+
+    if (activeDrawingDelta > 0 && now >= pencilNextGrainAt) {
+      const intervalMs = 120 + Math.random() * 60; // 120 a 180 ms
+      pencilNextGrainAt = now + intervalMs;
+      const intensity = Math.min(1, activeDrawingDelta * 28);
+      if (typeof audio.playPencilGrain === "function") {
+        audio.playPencilGrain(intensity);
+      } else {
+        audio.playSound("lapiz");
+      }
+    }
+  }
+
+  function paintScrollSound(now, snapping = false) {
+    const audio = appApi();
+    if (!audio.scrollSoundsEnabled?.() || now > scrollSoundIntent) {
+      scrollSoundFrame = null;
+      return;
+    }
+
+    const guide = activeView === "como-pedir";
+    const isStatic = audio.prefersReducedMotion() || (!guide && !founderStory.container.classList.contains("has-founder-motion"));
+    const y = window.scrollY;
+    const position = isStatic ? y : guide ? cpCache.drawnG : founderStory.drawn;
+    const previous = scrollSoundFrame;
+    const distance = previous ? Math.abs(y - previous.y) : 0;
+    const velocity = distance * 1000 / Math.max(16, now - (previous?.time ?? now));
+    const speed = 0.70 * (previous?.speed || 0) + 0.30 * velocity;
+    scrollSoundFrame = { y, position, time: now, speed };
+    if (!previous || distance > innerHeight * 0.68) return;
+
+    if (guide && !isStatic && !snapping && position < CP_SEGMENTS.s1.gB) {
+      if (distance > 0) audio.updateScrollBreeze(speed);
+    } else {
+      audio.stopScrollBreeze();
+    }
+    if (position === previous.position) return;
+
+    if (!guide && !isStatic) {
+      updateFounderPencilSound(now, position, previous.position, distance);
+    }
+
+    const beats = isStatic ? getStaticScrollBeats(y) : guide ? CP_SCROLL_BEATS : FOUNDER_SCROLL_BEATS;
+    const forward = position > previous.position;
+    const index = forward
+      ? beats.findIndex(([beat]) => previous.position < beat && position >= beat)
+      : beats.findLastIndex(([beat]) => previous.position >= beat && position < beat);
+    if (index >= 0) audio.playScrollCue(beats[index][1], `${activeView}-${isStatic ? "estatico" : "escena"}-${index}`);
+  }
+
+  function stepScrollScrub(now = performance.now()) {
+    if (scrubRafId) cancelAnimationFrame(scrubRafId);
+    scrubRafId = 0;
+
+    const activeContainer = document.getElementById(`view-${activeView}`);
+    if (!activeContainer) return;
+    if (activeView === "como-pedir") {
+      const wasSnapping = Boolean(cpSnap);
+      const snapping = advanceCpSnap(now);
+      const chasing = updateComoPedirScenes(activeContainer);
+      paintScrollSound(now, wasSnapping);
+      if (scrollProgressEl && cpCache) {
+        const ratio = clamp01(window.scrollY / getCpGeometry().maxScroll);
+        scrollProgressEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+      }
+      if (snapping || chasing) requestScrubTick();
+      return;
+    }
+
+    let needsAnotherFrame = false;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+    if (scrollProgressEl) {
+      scrollProgressEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    }
+
+    if (activeView === "home") {
+      if (needsAnotherFrame) requestScrubTick();
+      return;
+    }
+
+    if (activeView === "nosotras") {
+      if (paintFounderStory()) needsAnotherFrame = true;
+      paintScrollSound(now);
+    }
+
+    if (appApi().prefersReducedMotion()) {
+      activeContainer.querySelectorAll('.ig-embed-card[data-scrub="feed-card"]').forEach((card) => {
+        card.style.opacity = "";
+        card.style.translate = "";
+        card.style.scale = "";
+        card.style.pointerEvents = "";
+      });
+      return;
+    }
+
+    const vh = window.innerHeight || 800;
+    const scrubEls = activeContainer.querySelectorAll("[data-scrub]");
+
+    scrubEls.forEach((el) => {
+      if (el.hidden) return;
+      const rect = el.getBoundingClientRect();
+
+      if (el.getAttribute("data-scrub") === "feed-card") {
+        const col = Number(el.getAttribute("data-scrub-col")) || 0;
+        const colStagger = window.innerWidth >= 1080 ? col * 38 : 0;
+        const startEnterY = vh * 0.98 - colStagger;
+        const endEnterY = vh * 0.48 - colStagger;
+        let enterRaw = Math.max(0, Math.min(1, (startEnterY - rect.top) / Math.max(1, startEnterY - endEnterY)));
+        if (maxScroll > 40 && window.scrollY >= maxScroll - 80 && rect.top < vh * 0.96) {
+          enterRaw = 1;
+        }
+        const enterTarget = 1 - Math.pow(1 - enterRaw, 2.2);
+
+        const startExitY = vh * 0.42;
+        const endExitY = vh * 0.04;
+        const exitRaw = window.scrollY <= 12
+          ? 1
+          : Math.max(0, Math.min(1, (rect.bottom - endExitY) / Math.max(1, startExitY - endExitY)));
+        const exitTarget = 1 - Math.pow(1 - exitRaw, 2.0);
+
+        const targetVis = enterTarget * exitTarget;
+        const targetShift = (1 - enterTarget) * 34 - (1 - exitTarget) * 26;
+
+        const prevState = scrubValues.get(el);
+        const prevVis = prevState && typeof prevState === "object" ? prevState.vis : targetVis;
+        const prevShift = prevState && typeof prevState === "object" ? prevState.shift : targetShift;
+        const nextVis = prevVis + (targetVis - prevVis) * 0.13;
+        const nextShift = prevShift + (targetShift - prevShift) * 0.13;
+        const settledVis = Math.abs(targetVis - nextVis) <= 0.002 ? targetVis : nextVis;
+        const settledShift = Math.abs(targetShift - nextShift) <= 0.15 ? targetShift : nextShift;
+
+        if (settledVis !== targetVis || settledShift !== targetShift) {
+          needsAnotherFrame = true;
+        }
+        scrubValues.set(el, { vis: settledVis, shift: settledShift });
+        el.style.opacity = settledVis.toFixed(3);
+        el.style.translate = `0 ${settledShift.toFixed(1)}px`;
+        el.style.scale = (0.965 + settledVis * 0.035).toFixed(4);
+        el.style.pointerEvents = settledVis < 0.18 ? "none" : "";
+        return;
+      }
+
+      // Progreso 0..1 continuo de entrada inferior a salida superior (reversible al subir)
+      const totalSpan = vh + rect.height;
+      const target = totalSpan > 0 ? Math.max(0, Math.min(1, (vh - rect.top) / totalSpan)) : 0.5;
+      const prev = scrubValues.has(el) ? scrubValues.get(el) : target;
+      const next = prev + (target - prev) * 0.18;
+      if (Math.abs(target - next) > 0.002) {
+        needsAnotherFrame = true;
+      }
+      const settled = Math.abs(target - next) <= 0.002 ? target : next;
+      scrubValues.set(el, settled);
+      el.style.setProperty("--p", settled.toFixed(4));
+    });
+
+    if (needsAnotherFrame) requestScrubTick();
+  }
+
+  function requestScrubTick() {
+    if (!scrubRafId) {
+      scrubRafId = requestAnimationFrame((now) => {
+        scrubRafId = 0;
+        stepScrollScrub(now);
+      });
+    }
+  }
+
+  window.addEventListener("scroll", () => {
+    if (activeView === "como-pedir" && userScrollArmed && !activeTouchCount) scheduleComoPedirSnap();
+    if (activeView === "nosotras" && founderStory.armed && !founderStory.touches) scheduleFounderSnap();
+    requestScrubTick();
+  }, { passive: true });
+  window.addEventListener("resize", () => {
+    if (cpCache) cpCache.geometry = null;
+    founderStory?.portraits.forEach(fitFounderPortrait);
+    reducedScrollBeats = null;
+    requestScrubTick();
+  }, { passive: true });
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => {
+    resetScrollSound();
+    requestScrubTick();
+  });
+  ["wheel", "touchmove", "keydown"].forEach((type) => {
+    window.addEventListener(type, armScrollSound, { passive: true });
+  });
+  window.addEventListener("wheel", armFounderSnap, { passive: true });
+  window.addEventListener("touchmove", armFounderSnap, { passive: true });
+  window.addEventListener("touchend", armFounderSnap, { passive: true });
+  window.addEventListener("touchcancel", armFounderSnap, { passive: true });
+  window.addEventListener("keydown", armFounderSnap, { passive: true });
+
+  function activateViewDOM(targetView, focusSelector = "", opts = {}) {
+    const { animateEntry = false, fastEntry = false } = opts;
+    ensureViewBuilt(targetView);
+
+    const dialogEl = document.getElementById("ramo-dialog");
+    if (dialogEl && dialogEl.open) {
+      dialogEl.close();
+      document.body.classList.remove("is-dialog-open");
+    }
+    if (proofDialog && proofDialog.open) {
+      proofDialog.close();
+      document.body.classList.remove("is-dialog-open");
+    }
+
+    if (targetView !== "home") {
+      appApi().unmountShowcaseViewer();
+    }
+
+    clearAllEnteringStates();
+    let matchedViewEl = null;
+    document.querySelectorAll(".landing-view").forEach((viewEl) => {
+      const match = viewEl.getAttribute("data-view") === targetView;
+      viewEl.hidden = !match;
+      viewEl.classList.toggle("is-active", match);
+      if (match) matchedViewEl = viewEl;
+    });
+
+    if (animateEntry && matchedViewEl) {
+      runEnteringAnimation(matchedViewEl, fastEntry);
+    }
+
+    if (activeView !== targetView) resetScrollSound();
+    activeView = targetView;
+    const meta = VIEW_META[targetView] || VIEW_META.home;
+    document.body.setAttribute("data-active-view", targetView);
+    document.body.setAttribute("data-section", meta.story);
+    if (meta.chroma) {
+      document.body.setAttribute("data-chroma", meta.chroma);
+    } else {
+      document.body.removeAttribute("data-chroma");
+    }
+    document.title = meta.pageTitle;
+    syncNavButtons(targetView);
+
+    if (viewAnnounce) {
+      viewAnnounce.textContent = `Mostrando apartado: ${meta.title}.`;
+    }
+
+    resetComoPedirScroll();
+    if (targetView === "como-pedir") {
+      cpCache.initialized = false;
+      cpCache.geometry = null;
+      bindCpScrollListeners();
+    }
+
+    if (focusSelector) {
+      if (targetView === "como-pedir" && Object.hasOwn(CP_FOCUS_POINTS, focusSelector) && !appApi().prefersReducedMotion()) {
+        scrollToGlobalG(CP_FOCUS_POINTS[focusSelector], true);
+      } else {
+        const targetEl = document.querySelector(focusSelector);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        }
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+
+    stepScrollScrub();
+    if (targetView === "redes" && matchedViewEl) {
+      matchedViewEl.querySelectorAll('.ig-embed-card[data-scrub="feed-card"]').forEach((card) => {
+        scrubValues.delete(card);
+      });
+      requestScrubTick();
+    }
+    if (targetView === "home") {
+      window.setTimeout(() => appApi().restoreShowcaseAfterDialog(), 120);
+    }
+  }
+
+  function normalizeViewAndFocus(targetView, focusTarget = "") {
+    if (targetView === "politicas") {
+      return { view: "como-pedir", focus: focusTarget || "#politicas-oficiales" };
+    }
+    return { view: VIEW_META[targetView] ? targetView : "home", focus: focusTarget };
+  }
+
+  function switchView(rawTargetView, opts = {}) {
+    const { pushHash = true, focusTarget = "" } = opts;
+    const resolved = normalizeViewAndFocus(rawTargetView, focusTarget);
+    const targetView = resolved.view;
+    const resolvedFocus = resolved.focus;
+
+    if (pushHash) {
+      const nextHash = resolvedFocus === "#politicas-oficiales" ? "#politicas-oficiales" : VIEW_META[targetView].hash;
+      if (window.location.hash !== nextHash) {
+        history.pushState({ view: targetView, focus: resolvedFocus }, "", nextHash);
+      }
+    }
+
+    if (targetView === activeView && !resolvedFocus) {
+      appApi().playSound("roce");
+      window.scrollTo({ top: 0, behavior: appApi().prefersReducedMotion() ? "auto" : "smooth" });
+      return;
+    }
+
+    if (targetView === activeView && resolvedFocus) {
+      appApi().playSound("roce");
+      const targetEl = document.querySelector(resolvedFocus);
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+      }
+      return;
+    }
+
+    const reduced = appApi().prefersReducedMotion();
+    if (reduced || !curtainEl || isTransitioning) {
+      activateViewDOM(targetView, resolvedFocus, { animateEntry: false });
+      return;
+    }
+
+    clearCurtainTimers();
+    isTransitioning = true;
+    pendingTransition = { targetView, focusTarget: resolvedFocus };
+    const meta = VIEW_META[targetView];
+    if (curtainEyebrow) {
+      curtainEyebrow.textContent = resolvedFocus === "#politicas-oficiales" ? "Políticas claras MACA" : meta.eyebrow;
+    }
+    if (curtainTitle) {
+      curtainTitle.textContent = resolvedFocus === "#politicas-oficiales" ? "Políticas oficiales" : meta.title;
+    }
+
+    appApi().playSound("transicion", { tag: "cortina-sublanding" });
+    curtainEl.classList.remove("is-running");
+    void curtainEl.offsetWidth;
+    curtainEl.classList.add("is-running");
+    spawnCurtainPetals();
+
+    curtainTimers.push(
+      window.setTimeout(() => {
+        if (!pendingTransition) return;
+        activateViewDOM(pendingTransition.targetView, pendingTransition.focusTarget, { animateEntry: false });
+        pendingTransition = null;
+      }, 440)
+    );
+
+    curtainTimers.push(
+      window.setTimeout(() => {
+        const targetEl = document.getElementById(`view-${targetView}`);
+        runEnteringAnimation(targetEl);
+      }, 1000)
+    );
+
+    curtainTimers.push(
+      window.setTimeout(() => {
+        curtainEl.classList.remove("is-running");
+        if (curtainPetals) curtainPetals.innerHTML = "";
+        isTransitioning = false;
+        stepScrollScrub();
+      }, 1230)
+    );
+  }
+
+  /* ---------------- Interacciones internas de cada sub-landing ---------------- */
+  function attachElasticCarousel(railEl, opts = {}) {
+    if (!railEl || railEl.dataset.elasticBound === "1") {
+      return railEl ? railEl.__elasticCtrl : null;
+    }
+    railEl.dataset.elasticBound = "1";
+    railEl.classList.add("elastic-carousel");
+
+    const {
+      snapToCard = false,
+      tiltCards = false,
+      maxPull = 48,
+      stiffnessPx = 105
+    } = opts;
+
+    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+    const rubberDamp = (over) => {
+      const s = over < 0 ? -1 : 1;
+      return s * maxPull * (1 - 1 / (1 + Math.abs(over) / stiffnessPx));
+    };
+
+    let rubberX = 0;
+    let rubberV = 0;
+    let scrollPos = 0;
+    let scrollVel = 0;
+    let scrollTarget = null;
+    let tiltDeg = 0;
+    let tiltV = 0;
+    let isPointerDown = false;
+    let activePointerId = null;
+    let axisLock = null;
+    let startX = 0;
+    let startY = 0;
+    let startScrollLeft = 0;
+    let movedPx = 0;
+    let suppressClick = false;
+    let samples = [];
+    let rafId = 0;
+    let lastTs = 0;
+
+    function getMaxScroll() {
+      return Math.max(0, railEl.scrollWidth - railEl.clientWidth);
+    }
+
+    function getCardLefts() {
+      const cards = Array.from(railEl.children);
+      if (cards.length === 0) return { cards: [], lefts: [] };
+      const maxScroll = getMaxScroll();
+      const padLeft = parseFloat(window.getComputedStyle(railEl).paddingLeft) || 0;
+      const railRect = railEl.getBoundingClientRect();
+      const lefts = cards.map((card) => {
+        const cRect = card.getBoundingClientRect();
+        return clamp(Math.round(railEl.scrollLeft + (cRect.left - railRect.left) - padLeft), 0, maxScroll);
+      });
+      return { cards, lefts };
+    }
+
+    function applyVisuals() {
+      railEl.style.transform = Math.abs(rubberX) > 0.05 ? `translate3d(${rubberX.toFixed(2)}px, 0, 0)` : "";
+      if (tiltCards) {
+        railEl.style.setProperty("--deck-tilt", Math.abs(tiltDeg) > 0.03 ? `${tiltDeg.toFixed(2)}deg` : "0deg");
+      }
+    }
+
+    function stopSpringLoop() {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      lastTs = 0;
+      railEl.classList.remove("is-springing");
+    }
+
+    function startSpringLoop() {
+      if (rafId || appApi().prefersReducedMotion()) return;
+      lastTs = 0;
+      rafId = window.requestAnimationFrame(tickSpring);
+    }
+
+    function tickSpring(now) {
+      rafId = 0;
+      if (appApi().prefersReducedMotion()) {
+        rubberX = 0;
+        rubberV = 0;
+        scrollVel = 0;
+        scrollTarget = null;
+        tiltDeg = 0;
+        tiltV = 0;
+        applyVisuals();
+        stopSpringLoop();
+        return;
+      }
+      if (!lastTs) lastTs = now;
+      const totalDt = Math.min(0.12, Math.max(0.001, (now - lastTs) / 1000));
+      const subSteps = Math.max(1, Math.ceil(totalDt / 0.016));
+      const dt = totalDt / subSteps;
+      lastTs = now;
+
+      const maxScroll = getMaxScroll();
+      let scrolledDuringFrame = false;
+
+      for (let s = 0; s < subSteps; s += 1) {
+        // 1) Resorte de goma elástica (rubberX -> 0)
+        if (Math.abs(rubberX) > 0.01 || Math.abs(rubberV) > 0.1) {
+          const accelR = -260 * rubberX - 28 * rubberV;
+          rubberV += accelR * dt;
+          rubberX += rubberV * dt;
+          rubberX = clamp(rubberX, -maxPull * 1.15, maxPull * 1.15);
+        } else {
+          rubberX = 0;
+          rubberV = 0;
+        }
+
+        // 2) Desplazamiento con inercia heredada o ajuste a tarjeta
+        const hasSpringScroll = scrollTarget !== null || Math.abs(scrollVel) > 6;
+        if (hasSpringScroll) {
+          scrolledDuringFrame = true;
+          if (scrollTarget !== null) {
+            const accelS = 135 * (scrollTarget - scrollPos) - 23.2 * scrollVel;
+            scrollVel += accelS * dt;
+            scrollPos += scrollVel * dt;
+            if (scrollPos < 0 && scrollVel < -60) {
+              const impact = -scrollVel * 0.28;
+              scrollPos = 0;
+              scrollVel = 0;
+              scrollTarget = 0;
+              rubberV += clamp(impact, -520, 520);
+            } else if (scrollPos > maxScroll && scrollVel > 60) {
+              const impact = -scrollVel * 0.28;
+              scrollPos = maxScroll;
+              scrollVel = 0;
+              scrollTarget = maxScroll;
+              rubberV += clamp(impact, -520, 520);
+            } else {
+              scrollPos = clamp(scrollPos, 0, maxScroll);
+            }
+          } else {
+            scrollVel *= Math.exp(-5.0 * dt);
+            scrollPos += scrollVel * dt;
+            if (scrollPos < 0) {
+              if (Math.abs(scrollVel) > 60) {
+                rubberV += clamp(-scrollVel * 0.28, -520, 520);
+              }
+              scrollPos = 0;
+              scrollVel = 0;
+            } else if (scrollPos > maxScroll) {
+              if (Math.abs(scrollVel) > 60) {
+                rubberV += clamp(-scrollVel * 0.28, -520, 520);
+              }
+              scrollPos = maxScroll;
+              scrollVel = 0;
+            }
+          }
+          if (Math.abs(scrollVel) <= 6 && (scrollTarget === null || Math.abs(scrollPos - scrollTarget) < 0.5)) {
+            if (scrollTarget !== null) {
+              scrollPos = clamp(scrollTarget, 0, maxScroll);
+            }
+            scrollVel = 0;
+            scrollTarget = null;
+          }
+        }
+
+        // 3) Resorte de inclinación de tarjetas
+        if (tiltCards) {
+          if (Math.abs(tiltDeg) > 0.01 || Math.abs(tiltV) > 0.05) {
+            const accelT = -180 * tiltDeg - 20 * tiltV;
+            tiltV += accelT * dt;
+            tiltDeg += tiltV * dt;
+          } else {
+            tiltDeg = 0;
+            tiltV = 0;
+          }
+        }
+      }
+
+      if (scrolledDuringFrame) {
+        railEl.classList.add("is-springing");
+        railEl.scrollLeft = scrollPos;
+      } else {
+        railEl.classList.remove("is-springing");
+      }
+
+      applyVisuals();
+
+      const settled =
+        Math.abs(rubberX) < 0.25 &&
+        Math.abs(rubberV) < 4 &&
+        Math.abs(scrollVel) < 6 &&
+        scrollTarget === null &&
+        (!tiltCards || (Math.abs(tiltDeg) < 0.05 && Math.abs(tiltV) < 0.5));
+
+      if (!settled) {
+        rafId = window.requestAnimationFrame(tickSpring);
+      } else {
+        rubberX = 0;
+        rubberV = 0;
+        scrollVel = 0;
+        scrollTarget = null;
+        tiltDeg = 0;
+        tiltV = 0;
+        applyVisuals();
+        stopSpringLoop();
+      }
+    }
+
+    function computeGestureVelocity() {
+      const now = performance.now();
+      const recent = samples.filter((s) => now - s.t <= 140);
+      if (recent.length < 2) return 0;
+      const newest = recent[recent.length - 1];
+      if (now - newest.t > 135) return 0;
+      const oldest = recent[0];
+      const dt = (newest.t - oldest.t) / 1000;
+      if (dt < 0.003) return 0;
+      return clamp((newest.x - oldest.x) / dt, -2600, 2600);
+    }
+
+    function releasePointerGesture(cancelled = false) {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      const wasX = axisLock === "x";
+      axisLock = null;
+      railEl.classList.remove("is-dragging");
+      if (activePointerId !== null) {
+        try {
+          if (railEl.hasPointerCapture && railEl.hasPointerCapture(activePointerId)) {
+            railEl.releasePointerCapture(activePointerId);
+          }
+        } catch (_err) {}
+      }
+      activePointerId = null;
+
+      if (!wasX) {
+        samples = [];
+        return;
+      }
+
+      if (movedPx > 8) {
+        suppressClick = true;
+        window.setTimeout(() => {
+          suppressClick = false;
+        }, 60);
+      }
+
+      const vx = cancelled ? 0 : computeGestureVelocity();
+      samples = [];
+      const maxScroll = getMaxScroll();
+
+      if (Math.abs(rubberX) > 0.5) {
+        rubberV = clamp(vx * 0.25, -620, 620);
+        scrollVel = 0;
+        scrollTarget = null;
+        startSpringLoop();
+        return;
+      }
+
+      if (snapToCard) {
+        scrollPos = railEl.scrollLeft;
+        scrollVel = -vx;
+        const projected = scrollPos + scrollVel / 4.5;
+        const { lefts } = getCardLefts();
+        let nearest = scrollPos;
+        let bestDist = Infinity;
+        for (let i = 0; i < lefts.length; i += 1) {
+          const d = Math.abs(lefts[i] - projected);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = lefts[i];
+          }
+        }
+        scrollTarget = clamp(nearest, 0, maxScroll);
+        if (tiltCards) {
+          tiltV = clamp(-vx * 0.006, -12, 12);
+        }
+        startSpringLoop();
+        return;
+      }
+
+      if (Math.abs(vx) > 25) {
+        scrollPos = railEl.scrollLeft;
+        scrollVel = -vx;
+        scrollTarget = null;
+        startSpringLoop();
+      } else if (tiltCards && (Math.abs(tiltDeg) > 0.05 || Math.abs(tiltV) > 0.5)) {
+        startSpringLoop();
+      }
+    }
+
+    railEl.addEventListener("pointerdown", (e) => {
+      if (appApi().prefersReducedMotion() || e.button > 0) return;
+      stopSpringLoop();
+      isPointerDown = true;
+      activePointerId = e.pointerId;
+      axisLock = null;
+      startX = e.clientX;
+      startY = e.clientY;
+      startScrollLeft = railEl.scrollLeft;
+      movedPx = 0;
+      suppressClick = false;
+      samples = [{ t: performance.now(), x: e.clientX }];
+    });
+
+    railEl.addEventListener("pointermove", (e) => {
+      if (!isPointerDown || e.pointerId !== activePointerId) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!axisLock) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+          axisLock = "x";
+          railEl.classList.add("is-dragging");
+          try {
+            railEl.setPointerCapture(e.pointerId);
+          } catch (_err) {}
+        } else {
+          axisLock = "y";
+          return;
+        }
+      }
+      if (axisLock !== "x") return;
+
+      movedPx = Math.max(movedPx, Math.abs(dx));
+      const now = performance.now();
+      const prevSample = samples[samples.length - 1];
+      const dtInst = prevSample ? Math.max(0.004, (now - prevSample.t) / 1000) : 0.016;
+      const instVx = prevSample ? (e.clientX - prevSample.x) / dtInst : 0;
+
+      samples.push({ t: now, x: e.clientX });
+      while (samples.length > 2 && now - samples[0].t > 95) {
+        samples.shift();
+      }
+
+      const maxScroll = getMaxScroll();
+      const rawScroll = startScrollLeft - dx;
+      if (rawScroll < 0) {
+        railEl.scrollLeft = 0;
+        rubberX = rubberDamp(-rawScroll);
+      } else if (rawScroll > maxScroll) {
+        railEl.scrollLeft = maxScroll;
+        rubberX = rubberDamp(maxScroll - rawScroll);
+      } else {
+        railEl.scrollLeft = rawScroll;
+        rubberX = 0;
+      }
+
+      if (tiltCards) {
+        tiltDeg = clamp(-instVx * 0.0022, -3.5, 3.5);
+      }
+      applyVisuals();
+    });
+
+    railEl.addEventListener("pointerup", (e) => {
+      if (e.pointerId === activePointerId) releasePointerGesture(false);
+    });
+    railEl.addEventListener("pointercancel", (e) => {
+      if (e.pointerId === activePointerId) releasePointerGesture(true);
+    });
+
+    railEl.addEventListener("dragstart", (e) => {
+      e.preventDefault();
+    });
+
+    railEl.addEventListener(
+      "click",
+      (e) => {
+        if (suppressClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          suppressClick = false;
+        }
+      },
+      true
+    );
+
+    railEl.addEventListener(
+      "wheel",
+      (e) => {
+        if (appApi().prefersReducedMotion()) return;
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) <= 2) return;
+        const maxScroll = getMaxScroll();
+        if (railEl.scrollLeft <= 1 && e.deltaX < 0) {
+          rubberX = clamp(rubberDamp(Math.abs(rubberX) + Math.abs(e.deltaX) * 0.35), -maxPull, maxPull);
+          rubberV = clamp(rubberV + 180, -520, 520);
+          applyVisuals();
+          startSpringLoop();
+        } else if (railEl.scrollLeft >= maxScroll - 1 && e.deltaX > 0) {
+          rubberX = -clamp(Math.abs(rubberDamp(Math.abs(rubberX) + Math.abs(e.deltaX) * 0.35)), 0, maxPull);
+          rubberV = clamp(rubberV - 180, -520, 520);
+          applyVisuals();
+          startSpringLoop();
+        }
+      },
+      { passive: true }
+    );
+
+    function nudgeBoundary(dir) {
+      if (appApi().prefersReducedMotion()) return;
+      stopSpringLoop();
+      rubberX = dir < 0 ? 7 : -7;
+      rubberV = dir < 0 ? 440 : -440;
+      applyVisuals();
+      startSpringLoop();
+    }
+
+    function stepBy(dir) {
+      const d = dir < 0 ? -1 : 1;
+      const maxScroll = getMaxScroll();
+      if ((d < 0 && railEl.scrollLeft <= 2) || (d > 0 && railEl.scrollLeft >= maxScroll - 2)) {
+        nudgeBoundary(d);
+        return false;
+      }
+
+      const { cards, lefts } = getCardLefts();
+      let targetLeft = clamp(railEl.scrollLeft + d * Math.max(260, Math.round(railEl.clientWidth * 0.78)), 0, maxScroll);
+      let targetCard = null;
+
+      if (cards.length > 0 && lefts.length > 0) {
+        let curIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < lefts.length; i += 1) {
+          const dist = Math.abs(lefts[i] - railEl.scrollLeft);
+          if (dist < bestDist) {
+            bestDist = dist;
+            curIdx = i;
+          }
+        }
+        let nextIdx = clamp(curIdx + d, 0, cards.length - 1);
+        if (Math.abs(lefts[nextIdx] - railEl.scrollLeft) < 4) {
+          nextIdx = clamp(curIdx + d * 2, 0, cards.length - 1);
+        }
+        targetLeft = lefts[nextIdx];
+        targetCard = cards[nextIdx];
+      }
+
+      if (appApi().prefersReducedMotion()) {
+        railEl.scrollLeft = targetLeft;
+        return true;
+      }
+
+      stopSpringLoop();
+      scrollPos = railEl.scrollLeft;
+      scrollTarget = targetLeft;
+      scrollVel = d * 560;
+      if (tiltCards) {
+        tiltV = d * -11;
+      }
+      startSpringLoop();
+
+      if (targetCard) {
+        const animTarget = targetCard.querySelector(".review-proof-btn") || targetCard;
+        if (animTarget && typeof animTarget.animate === "function") {
+          animTarget.animate(
+            [
+              { opacity: 0.84, transform: `translate3d(${d * 20}px, 0, 0)` },
+              { opacity: 1, transform: "translate3d(0, 0, 0)" }
+            ],
+            { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+        }
+      }
+      return true;
+    }
+
+    const ctrl = {
+      stepBy,
+      nudgeBoundary,
+      getState() {
+        return {
+          rubberX,
+          rubberV,
+          scrollVel,
+          scrollTarget,
+          tiltDeg,
+          scrollLeft: railEl.scrollLeft,
+          maxScroll: getMaxScroll()
+        };
+      }
+    };
+    railEl.__elasticCtrl = ctrl;
+    return ctrl;
+  }
+
+  function bindLookbookTiles(rootEl) {
+    rootEl.querySelectorAll(".ig-embed-card a").forEach((link) => {
+      if (link.dataset.feedBound === "1") return;
+      link.dataset.feedBound = "1";
+      link.addEventListener("pointerdown", () => appApi().playSound("petalo"));
+      link.addEventListener("click", (event) => {
+        appApi().playSound("liston");
+        appApi().launchWhatsAppPetal(event.currentTarget);
+      });
+    });
+
+    rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
+      if (card.dataset.glowBound === "1") return;
+      card.dataset.glowBound = "1";
+      card.addEventListener("pointermove", (event) => {
+        if (!appApi().hasFinePointer() || appApi().prefersReducedMotion() || event.pointerType !== "mouse") return;
+        const rect = card.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+        const gx = ((event.clientX - rect.left) / rect.width) * 100;
+        const gy = ((event.clientY - rect.top) / rect.height) * 100;
+        card.style.setProperty("--gx", `${gx.toFixed(1)}%`);
+        card.style.setProperty("--gy", `${gy.toFixed(1)}%`);
+      });
+    });
+  }
+
+  function bindComoPedirKeyboard(root) {
+    const sticky = root.querySelector(".cp-master-sticky");
+    const heroActions = [...root.querySelectorAll(".cp-s1-actions a")];
+    const stepTitle = root.querySelector("#guia-pasos-titulo");
+    const stepButtons = [...root.querySelectorAll("[data-jump-step]")];
+    const moments = [...root.querySelectorAll(".cp-s3-moment h3")];
+    const addressActions = [...root.querySelectorAll(".cp-s3-actions a")];
+    const policies = root.querySelector("#politicas-titulo");
+    const faqTitle = root.querySelector("#cp-faq-title");
+    const firstQuestion = root.querySelector(".policy-faq-summary");
+    const momentPositions = [0.204, 0.35, 0.725, 0.887];
+    const destinations = new Map([
+      ...heroActions.map((el) => [el, 0]),
+      [stepTitle, CP_SEGMENTS.s2.holdG],
+      ...moments.map((el, idx) => [el, sceneG("s3", momentPositions[idx])]),
+      ...addressActions.map((el) => [el, sceneG("s3", 0.887)]),
+      [policies, CP_SEGMENTS.s4.holdG]
+    ]);
+
+    function focusScene(el) {
+      const g = destinations.get(el);
+      if (g !== undefined) scrollToGlobalG(g, true);
+      else if (el === faqTitle) {
+        cancelComoPedirSnap();
+        faqTitle.scrollIntoView({ behavior: "instant", block: "start" });
+      }
+      el.focus({ preventScroll: true });
+    }
+
+    stepButtons.forEach((button, idx) => {
+      button.addEventListener("click", (event) => {
+        appApi().playSound("roce");
+        scrollToGlobalG(sceneG("s2", CP_STEP_HOLDS[idx]), event.detail === 0);
+      });
+    });
+
+    root.addEventListener("focusin", (event) => {
+      if (appApi().prefersReducedMotion() || !cpCache) return;
+      const el = event.target;
+      if (el.closest(".cp-layer-s1") && cpCache.progress.p1 > 0.05) {
+        scrollToGlobalG(0, true);
+      }
+      if (el.closest(".cp-s3-actions") && cpCache.progress.p3 < 0.83) {
+        scrollToGlobalG(sceneG("s3", 0.887), true);
+      }
+      el.closest(".policy-group")?.classList.add("is-in-view");
+    });
+
+    const forward = new Map([
+      [heroActions.at(-1), stepTitle],
+      [stepButtons.at(-1), moments[0]],
+      [moments[0], moments[1]],
+      [moments[1], moments[2]],
+      [moments[2], moments[3]],
+      [addressActions.at(-1), policies],
+      [policies, faqTitle]
+    ]);
+    const backward = new Map([
+      [stepTitle, heroActions.at(-1)],
+      [moments[0], stepButtons.at(-1)],
+      [moments[1], moments[0]],
+      [moments[2], moments[1]],
+      [moments[3], moments[2]],
+      [policies, addressActions.at(-1)],
+      [faqTitle, policies],
+      [firstQuestion, faqTitle]
+    ]);
+
+    root.addEventListener("keydown", (event) => {
+      if (appApi().prefersReducedMotion()) return;
+      const stops = event.target === moments[1] ? CP_MOMENT_HOLDS.slice(1, 3)
+        : event.target === moments[2] ? CP_MOMENT_HOLDS.slice(3, 6) : null;
+      if (stops && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
+        const current = stops.reduce((nearest, p, idx) =>
+          Math.abs(p - cpCache.progress.p3) < Math.abs(stops[nearest] - cpCache.progress.p3) ? idx : nearest, 0);
+        const next = Math.max(0, Math.min(stops.length - 1, current + (event.key === "ArrowRight" ? 1 : -1)));
+        event.preventDefault();
+        scrollToGlobalG(sceneG("s3", stops[next]), true);
+        event.target.focus({ preventScroll: true });
+        return;
+      }
+      if (event.key !== "Tab") return;
+      let destination = (event.shiftKey ? backward : forward).get(event.target);
+      if (event.target === sticky) {
+        const g = cpCache.drawnG;
+        destination = g < 0.202 ? (cpCache.progress.p1 < 0.15 ? heroActions[0] : stepTitle)
+          : g < 0.526 ? stepTitle
+          : g < 0.866 ? moments[cpCache.s3Parts.moments.findIndex((el) => !el.inert)]
+          : g < 0.98 ? policies : faqTitle;
+      }
+      if (!destination) return;
+      event.preventDefault();
+      focusScene(destination);
+    });
+  }
+
+  function bindSubViewInteractions(rootEl) {
+    rootEl.querySelectorAll("[data-whatsapp-cta]").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        appApi().playSound("liston");
+        appApi().launchWhatsAppPetal(event.currentTarget);
+      });
+    });
+
+    rootEl.querySelectorAll(".toc-link[href^='#']").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        const href = link.getAttribute("href");
+        if (rootEl.id === "view-como-pedir" && href === "#politicas-oficiales" && !appApi().prefersReducedMotion()) {
+          event.preventDefault();
+          appApi().playSound("roce");
+          scrollToGlobalG(CP_SEGMENTS.s4.holdG, event.detail === 0);
+          if (event.detail === 0) rootEl.querySelector("#politicas-titulo").focus({ preventScroll: true });
+          return;
+        }
+        const dest = rootEl.querySelector(href) || document.querySelector(href);
+        if (dest) {
+          event.preventDefault();
+          appApi().playSound("roce");
+          dest.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+        }
+      });
+    });
+
+    if (rootEl.id === "view-como-pedir") bindComoPedirKeyboard(rootEl);
+
+    const tabBtns = Array.from(rootEl.querySelectorAll("[data-settlement]"));
+    tabBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.getAttribute("data-settlement");
+        appApi().playSound("roce");
+        tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+        const domPanel = rootEl.querySelector("#settlement-panel-domicilio");
+        const tiendaPanel = rootEl.querySelector("#settlement-panel-tienda");
+        if (domPanel) domPanel.hidden = mode !== "domicilio";
+        if (tiendaPanel) tiendaPanel.hidden = mode !== "tienda";
+      });
+    });
+
+    // Acordeones de Políticas (FAQ + política completa)
+    const supportsDetailsHeight =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("interpolate-size", "allow-keywords") &&
+      CSS.supports("selector(::details-content)");
+    const detailsAnimMap = new WeakMap();
+
+    rootEl.querySelectorAll(".policy-faq, .full-policy-drawer").forEach((details) => {
+      details.addEventListener("toggle", () => appApi().playSound("roce"));
+      if (supportsDetailsHeight) return;
+
+      const summary = details.querySelector(":scope > summary");
+      if (!summary) return;
+      summary.addEventListener("click", (ev) => {
+        if (appApi().prefersReducedMotion() || typeof details.animate !== "function") return;
+        ev.preventDefault();
+        const prev = detailsAnimMap.get(details);
+        if (prev) prev.cancel();
+
+        const startH = details.offsetHeight;
+        details.style.overflow = "clip";
+        if (!details.open) {
+          details.open = true;
+          const endH = details.offsetHeight;
+          const anim = details.animate(
+            [{ height: `${startH}px` }, { height: `${endH}px` }],
+            { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+          detailsAnimMap.set(details, anim);
+          anim.onfinish = () => {
+            details.style.overflow = "";
+            detailsAnimMap.delete(details);
+          };
+        } else {
+          const endH = summary.offsetHeight;
+          const anim = details.animate(
+            [{ height: `${startH}px` }, { height: `${endH}px` }],
+            { duration: 240, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+          );
+          detailsAnimMap.set(details, anim);
+          anim.onfinish = () => {
+            details.open = false;
+            details.style.overflow = "";
+            detailsAnimMap.delete(details);
+          };
+        }
+      });
+    });
+
+    // Reseñas: Mazo deslizable + resorte elástico + Galería de las 15 capturas
+    const deckEl = rootEl.querySelector("#polaroid-deck");
+    const deckPrevBtn = rootEl.querySelector("#deck-prev");
+    const deckNextBtn = rootEl.querySelector("#deck-next");
+    if (deckEl) {
+      const deckCtrl = attachElasticCarousel(deckEl, {
+        snapToCard: true,
+        tiltCards: true,
+        maxPull: 48
+      });
+      if (deckPrevBtn) {
+        deckPrevBtn.addEventListener("click", () => {
+          appApi().playSound("roce");
+          deckCtrl.stepBy(-1);
+        });
+      }
+      if (deckNextBtn) {
+        deckNextBtn.addEventListener("click", () => {
+          appApi().playSound("roce");
+          deckCtrl.stepBy(1);
+        });
+      }
+      deckEl.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          appApi().playSound("roce");
+          deckCtrl.stepBy(-1);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          appApi().playSound("roce");
+          deckCtrl.stepBy(1);
+        }
+      });
+    }
+
+    const highlightsRailEl = rootEl.querySelector(".highlights-rail");
+    if (highlightsRailEl) {
+      attachElasticCarousel(highlightsRailEl, {
+        snapToCard: false,
+        tiltCards: false,
+        maxPull: 42
+      });
+    }
+
+    const toggleAllRevBtn = rootEl.querySelector("#toggle-all-reviews");
+    const allGalleryEl = rootEl.querySelector("#reviews-all-gallery");
+    if (toggleAllRevBtn && allGalleryEl) {
+      toggleAllRevBtn.addEventListener("click", () => {
+        const willOpen = allGalleryEl.hidden;
+        appApi().playSound("roce");
+        allGalleryEl.hidden = !willOpen;
+        toggleAllRevBtn.setAttribute("aria-expanded", String(willOpen));
+        toggleAllRevBtn.textContent = willOpen ? "Ocultar las 15 capturas" : "Ver las 15 capturas reales";
+      });
+    }
+
+    rootEl.querySelectorAll("[data-open-proof]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openProofDialog(btn.getAttribute("data-open-proof"), btn);
+      });
+    });
+
+    // Feed social (#redes)
+    bindLookbookTiles(rootEl);
+
+    const feedFilterBtns = Array.from(rootEl.querySelectorAll("[data-feed-filter]"));
+    const feedStatusEl = rootEl.querySelector("#feed-status");
+    feedFilterBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cat = btn.getAttribute("data-feed-filter") || "todas";
+        appApi().playSound("roce");
+        feedFilterBtns.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+        let shown = 0;
+        rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
+          const cardNet = card.getAttribute("data-feed-network") || "instagram";
+          const cardCat = card.getAttribute("data-feed-cat") || "ramos";
+          const match =
+            cat === "todas" ||
+            ((cat === "instagram" || cat === "facebook") && cardNet === cat) ||
+            (cat === "reels" && cardCat === "reels");
+          card.hidden = !match;
+          if (match) {
+            scrubValues.delete(card);
+            card.style.opacity = "";
+            card.style.translate = "";
+            card.style.scale = "";
+            card.style.pointerEvents = "";
+            shown += 1;
+          }
+        });
+        requestScrubTick();
+        if (feedStatusEl) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
+      });
+    });
+
+    rootEl.querySelectorAll(".highlight-story").forEach((item) => {
+      item.addEventListener("click", () => appApi().playSound("roce"));
+    });
+  }
+
+  /* ---------------- Delegación de clics y rutas ---------------- */
+  document.addEventListener("click", (event) => {
+    const trigger = event.target.closest("[data-switch-view]");
+    if (!trigger) return;
+    if (trigger.tagName === "A") event.preventDefault();
+    const targetView = trigger.getAttribute("data-switch-view");
+    const focusTarget = trigger.getAttribute("data-focus-target") || "";
+    switchView(targetView, { pushHash: true, focusTarget });
+  });
+
+  const homeShowcaseThumbs = document.getElementById("showcase-thumbs");
+  if (homeShowcaseThumbs) {
+    attachElasticCarousel(homeShowcaseThumbs, {
+      snapToCard: false,
+      tiltCards: false,
+      maxPull: 38
+    });
+  }
+
+  function resolveInitialRoute() {
+    const h = window.location.hash.toLowerCase();
+    if (h === "#como-pedir") return { view: "como-pedir", focus: "" };
+    if (h === "#politicas" || h === "#politicas-oficiales") return { view: "como-pedir", focus: "#politicas-oficiales" };
+    if (Object.hasOwn(CP_FOCUS_POINTS, h)) return { view: "como-pedir", focus: h };
+    if (h === "#resenas") return { view: "resenas", focus: "" };
+    if (h === "#nosotras") return { view: "nosotras", focus: "" };
+    if (h === "#redes") return { view: "redes", focus: "" };
+    return { view: "home", focus: "" };
+  }
+
+  window.addEventListener("popstate", () => {
+    clearCurtainTimers();
+    pendingTransition = null;
+    if (curtainEl) curtainEl.classList.remove("is-running");
+    if (curtainPetals) curtainPetals.innerHTML = "";
+    isTransitioning = false;
+    const route = resolveInitialRoute();
+    activateViewDOM(route.view, route.focus, { animateEntry: false });
+  });
+
+  const initialRoute = resolveInitialRoute();
+  if (initialRoute.view !== "home") {
+    activateViewDOM(initialRoute.view, initialRoute.focus, { animateEntry: false });
+  } else {
+    stepScrollScrub();
+  }
+
+  window.MacaLandingsDebug = {
+    getComoPedirProgress() {
+      if (!cpCache) return null;
+      return {
+        g: cpCache.drawnG,
+        targetG: cpCache.targetG,
+        ...cpCache.progress,
+        target: { ...(cpCache.targetProgress || cpCache.progress) },
+        activeStep: cpCache.lastStep || 1,
+        bgRgb: cpCache.lastBgRgb || ""
+      };
+    },
+    getSceneScrollRange(sceneId) {
+      if (!cpCache || !cpCache.masterTrack) return null;
+      const seg = CP_SEGMENTS[sceneId];
+      if (!seg) return null;
+      const { vh, top: trackTop, span: masterSpan } = getCpGeometry();
+      const startY = Math.round(trackTop + masterSpan * seg.gA);
+      const endY = Math.round(trackTop + masterSpan * seg.gB);
+      const holdY = Math.round(trackTop + masterSpan * seg.holdG);
+      return {
+        startY,
+        endY,
+        holdY,
+        span: Math.max(1, endY - startY),
+        screens: Number(((endY - startY) / vh).toFixed(2))
+      };
+    },
+    getFluidState() {
+      return {
+        engine: activeView === "como-pedir" && !appApi().prefersReducedMotion() ? "native" : "none",
+        progressLerp: CP_PROGRESS_LERP,
+        snapActive: Boolean(cpSnap),
+        lastSnap: lastSnapInfo ? { ...lastSnapInfo } : null
+      };
+    }
+  };
+})();

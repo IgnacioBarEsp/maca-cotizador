@@ -1,11 +1,10 @@
-// «Este teléfono y tu cuenta»: entering with the account so the partner sees the same catalog, the saving state in
-// plain words, changes the server did not accept, and a technical help section for the manual tests (task 6.4).
+// Account access, saving state and changes that need review.
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
-import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
+import { View } from 'react-native';
+import { paymentReviews } from '../order/payments';
+import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
-import { openScratchStore, storageLabel } from '../platform/store';
 import { conflictNotice, failedChangeNotice } from './deviceNotices';
 import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title, useBack } from './kit';
 import { color } from './theme';
@@ -22,40 +21,22 @@ const STATE_NAMES: Record<string, string> = {
 export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [contract, setContract] = useState<ContractResult[] | null>(null);
-  const [running, setRunning] = useState(false);
-  const [technical, setTechnical] = useState(false);
   useBack(onDone, api.phase === 'lista');
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
+  const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
 
   const link = async () => {
     const ok = await api.link(email, password);
     if (ok) setPassword('');
   };
 
-  const runContract = async () => {
-    setRunning(true);
-    const disposers: Array<() => Promise<void>> = [];
-    try {
-      const results = await runContractSuite(async () => {
-        const scratch = await openScratchStore();
-        disposers.push(scratch.dispose);
-        return scratch.store;
-      });
-      setContract(results);
-    } finally {
-      for (const dispose of disposers) await dispose().catch(() => undefined);
-      setRunning(false);
-    }
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <BackBar label="Más" onPress={onDone} />
+      <BackBar label="Ajustes" onPress={onDone} />
       <Screen>
-        <Title>Este teléfono y tu cuenta</Title>
+        <Title>Tu cuenta y este teléfono</Title>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         <Card>
           <Heading>Tu cuenta</Heading>
@@ -86,7 +67,9 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
             {api.failed.map((entry) => (
               <Row key={entry.op.opId}>
                 <Body>{failedChangeNotice(entry)}</Body>
-                <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />
+                {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
+                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                  : <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />}
               </Row>
             ))}
           </Card>
@@ -101,7 +84,8 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
                 <Row key={entry.opId}>
                   <Body>{conflictNotice(entry)}</Body>
                   {quote && <Button compact variant="secondary" label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
-                  <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />
+                  {paymentsToReview.has(entry.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                    : <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />}
                 </Row>
               );
             })}
@@ -112,23 +96,6 @@ export function DeviceScreen({ api, onDone, onOpenQuote }: { api: SessionApi; on
           <Notice tone="warn">En iPhone, agrega esta página a tu pantalla de inicio (Compartir → Agregar a inicio) y ábrela desde ahí: así se conserva lo que guardas sin internet.</Notice>
         )}
 
-        <Button variant="quiet" label={technical ? 'Ocultar ayuda técnica' : 'Ayuda técnica'} onPress={() => setTechnical(!technical)} />
-        {technical && (
-          <Card>
-            <Body muted>Para revisar la app junto con quien la hizo.</Body>
-            {linked && <Body muted>Código de este teléfono: {linked}</Body>}
-            <Body muted>Datos guardados en el {storageLabel}.</Body>
-            {api.web && <Body muted>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
-            <Button variant="secondary" label={running ? 'Revisando…' : 'Revisar que todo guarde bien'} onPress={() => void runContract()} disabled={running} />
-            {contract && (
-              <Body>
-                {contract.filter((result) => result.ok).length} de {contract.length} revisiones pasan.
-                {contract.filter((result) => !result.ok).map((result) => `\n✗ ${result.name}: ${result.error}`).join('')}
-              </Body>
-            )}
-            <Body muted>Versión 0.2.0 · {Platform.OS}</Body>
-          </Card>
-        )}
       </Screen>
     </View>
   );

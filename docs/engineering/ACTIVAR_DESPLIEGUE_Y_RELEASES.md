@@ -1,0 +1,50 @@
+# Activar el despliegue y las Releases
+
+## Preparar QA
+
+1. En Cloudflare, abre **My Profile → API Tokens → Create Token → Create Custom Token**. Limita los recursos a la cuenta que aloja QA. Agrega **Workers Scripts Edit**, **D1 Edit**, **Workers KV Edit** y **Account Read**. La cuenta de Cloudflare de Ignacio solo aloja recursos de prueba de MACA (QA y el spike); producción se desplegará en las cuentas definitivas de MACA (D-039). Por eso el token tiene alcance de cuenta, no de producción. Guarda el token en tu gestor de contraseñas. [Crear un token de Cloudflare](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)
+2. Identifica el Worker de QA y su despliegue activo. Debe haber una sola versión sirviendo el 100 %. Reúne el nombre y el ID de la base de QA, el ID del espacio KV y el ID de cuenta. En Firebase reúne el ID del proyecto de QA y su clave web. Usa el origen HTTPS del Worker como URL base, sin rutas de API.
+3. En el repositorio de GitHub, ve a **Settings → Environments → New environment**, escribe `qa` y guárdalo. En **Deployment branches and tags**, selecciona solo `main` y `v*`. Así, el entorno y sus secretos solo se usan desde `main` y desde etiquetas de Release. Hoy el único colaborador del repositorio es Ignacio. Si se suman más personas, protege `v*` en **Settings → Rules → Rulesets** y agrega revisores requeridos al entorno. Para usar entornos y sus secretos en un repositorio privado, GitHub requiere Pro, Team o Enterprise. [Entornos y secretos en repositorios privados](https://docs.github.com/en/rest/deployments/environments#about-deployment-environments)
+4. Desde el worktree, ejecuta estos comandos uno a uno. Introduce cada valor en el prompt de GitHub CLI.
+
+```sh
+gh secret set --env qa CLOUDFLARE_API_TOKEN
+gh secret set --env qa CLOUDFLARE_ACCOUNT_ID
+gh secret set --env qa QA_WORKER_NAME
+gh secret set --env qa QA_D1_DATABASE_NAME
+gh secret set --env qa QA_D1_DATABASE_ID
+gh secret set --env qa QA_KV_NAMESPACE_ID
+gh secret set --env qa QA_FIREBASE_PROJECT_ID
+gh secret set EXPO_PUBLIC_FIREBASE_API_KEY
+gh secret set EXPO_PUBLIC_API_URL
+```
+
+Los valores `EXPO_PUBLIC_FIREBASE_API_KEY` y `EXPO_PUBLIC_API_URL` son configuración pública incluida en el APK y en la web. Se guardan como secretos del repositorio, sin `--env`, para que la compilación sin entorno pueda leerlos y para que no aparezcan en los registros. La URL debe ser el origen HTTPS de QA, sin rutas. Antes del primer despliegue, revisa las migraciones pendientes. La política es **expand/contract**: primero agrega tablas o columnas y código compatibles con la versión anterior y la nueva; elimina o renombra columnas/tablas en una entrega posterior, cuando el código antiguo ya no las use. La compuerta del workflow bloquea migraciones pendientes que contengan `DROP TABLE`, `DROP COLUMN`, `RENAME` o `ALTER TABLE ... DROP`, salvo que la primera línea incluya `-- destructiva-aprobada: <motivo>` para una excepción deliberada. Al entrar cambios de `product/` en `main`, revisa **Actions → Deploy QA**. Un aviso **SKIP** muestra los nombres de la configuración faltante e indica que no se desplegó ni publicó nada. El primer ensayo debe comprobar la web y `/health`. Si el despliegue o una sonda falla, el trabajo intenta restaurar la versión anterior y conserva el resultado **FAIL**; el rollback del Worker no revierte D1. Para recuperar el esquema, detén nuevas publicaciones, evalúa el estado y los datos de D1 y, según el impacto, restaura una copia/Time Travel a un punto anterior (considerando la pérdida de escrituras posteriores) o aplica una migración correctiva hacia adelante. No des por recuperado el esquema solo porque se haya restaurado el Worker. [Rollback de Workers](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+
+## Preparar la firma Android
+
+1. Abre PowerShell en una carpeta fuera del repositorio. Con Java 17, crea la clave y sigue los prompts de `keytool`. Usa la misma contraseña para el almacén PKCS12 y la clave. Haz una copia del almacén y guarda las contraseñas y el alias en tu gestor. Conserva esa clave para firmar las actualizaciones.
+
+```powershell
+keytool -genkeypair -keystore maca-qa-release.p12 -storetype PKCS12 -alias maca-qa-release -keyalg RSA -keysize 3072 -validity 10000
+```
+
+2. Desde el worktree, cambia la ruta del ejemplo por la de la copia local. El comando envía la representación Base64 directamente a GitHub CLI. Para las demás variables, usa los prompts.
+
+```powershell
+$keystorePath = (Get-Item -LiteralPath 'C:\ruta-privada\maca-qa-release.p12').FullName
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($keystorePath)) | gh secret set --env qa ANDROID_KEYSTORE_BASE64
+gh secret set --env qa ANDROID_KEYSTORE_PASSWORD
+gh secret set --env qa ANDROID_KEY_ALIAS
+gh secret set --env qa ANDROID_KEY_PASSWORD
+```
+
+3. Para una versión aprobada, verifica que `vX.Y.Z` coincide con la versión de [Expo](../../product/app/app.json). Solo los responsables autorizados deben crear etiquetas `v*` protegidas. La compilación sin firma y las comprobaciones se ejecutan sin el entorno de firma; el APK sin firmar pasa como artifact. Un job independiente, sin checkout ni scripts del repositorio, usa el entorno `qa`, descarga el artifact, lo alinea y firma con herramientas del SDK fijadas, y verifica firma y alineación antes de publicar. Para relanzar con una etiqueta que ya existe en GitHub y todavía carece de Release, inicia el workflow desde `main`:
+
+```sh
+gh workflow run release-apk.yml --ref main -f tag=vX.Y.Z
+```
+
+4. Abre la pre-release privada y descarga el APK y su archivo `.sha256`. En PowerShell, ejecuta `Get-FileHash -Algorithm SHA256 -LiteralPath <ruta-del-apk>` y compara con el archivo descargado. Prueba la instalación y guarda el resultado. Si el dispositivo tiene un APK con otra firma, comprueba primero que los datos estén sincronizados antes de desinstalarlo para la primera instalación.
+
+El workflow usa los valores públicos `EXPO_PUBLIC_*` para compilar. La llave y las contraseñas de firma son secretos del entorno `qa` y solo se leen en el job de firma. Verifica firma, arquitectura y alineación a 16 KB, y publica únicamente después de esas comprobaciones. Si falta configuración, revisa el aviso **SKIP** en Actions.

@@ -2,6 +2,8 @@
 // Ported from the ADR-001 spike; the product deltas are listed in docs/residencia/10-data-model.md §8.
 
 export const PROTOCOL_VERSION = 1;
+export const ORDERS_PROTOCOL_VERSION = 2;
+export const ORDERS_CAPABILITY = 'orders-v1';
 export const PUSH_BATCH_LIMIT = 20;
 export const PULL_PAGE_LIMIT = 500;
 
@@ -32,6 +34,10 @@ export interface Operation {
   baseRevision?: number;
   /** Protected entities: the previous still-pending op of this device on the same record. */
   prevOpId?: string | null;
+  /** Complete accepted snapshot for an atomic counter sale, and its draft revision (0 for a new quote). */
+  counterQuote?: { fields: Fields; baseRevision: number; prevOpId?: string | null };
+  /** Optional payment captured together with the sale confirmation. */
+  initialPayment?: { id: string; fields: Fields };
   protocolVersion: number;
 }
 
@@ -55,6 +61,8 @@ export interface OpResult {
   /** Current server state of the record, when it exists. */
   record: RemoteRecord | null;
   reason?: string;
+  /** Additional records written within the same logical operation. */
+  related?: RemoteRecord[];
 }
 
 export interface PushRequest {
@@ -74,6 +82,7 @@ export interface PullResponse {
   nextCursor: number;
   hasMore: boolean;
   folioHighWater: number;
+  capabilities?: string[];
 }
 
 export interface LinkResponse {

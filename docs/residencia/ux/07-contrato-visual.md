@@ -28,6 +28,64 @@ Las pantallas usan estas piezas en lugar de rearmarlas:
 | `BouquetGrid` y `useGridWidth` | `product/app/src/ui/kit.tsx` | Cualquier lista de ramos con foto |
 | `FinalPrice` | `product/app/src/ui/QuoteFlow.tsx` | El precio final, escrito en el panel crema-dorado |
 
+## Filosofía: nada genérico, todo único
+
+Ignacio fijó esta dirección el 29 de noviembre de 2026 para Pedidos (#123) y los rediseños #126, #127, #116 y #121. La referencia es «Cómo pedir» de la landing, junto a la tarjeta «Lista para enviar».
+
+1. **Un protagonista por pantalla.** Dale el espacio principal a la foto, el precio, el folio o la hora. El resto de la información acompaña.
+2. **Poco texto, revelado por intención.** Una frase breve por bloque. Los detalles se abren al tocarlos.
+3. **Piezas propias de MACA.** Usa papel y separadores finos, `FinalPrice` o el panel crema-dorado, `RecipeRow` y `BouquetGrid` donde correspondan. Reserva hasta tres segmentos visibles para filtros frecuentes. Los demás estados se ofrecen en un panel de opciones. Se evitan las filas de píldoras, los iconos decorativos en círculos, las pilas de campos idénticos, las tarjetas grises y los estados vacíos con icono gris.
+4. **Ilustración de trazo dorado.** El globo de mensaje, el calendario, el anillo, la caja y el listón llevan el lenguaje de la landing a la app.
+5. **Movimiento con propósito.** El anillo, el listón y las cifras indican avance. El movimiento es breve e interrumpible. Con movimiento reducido, la información se ve estática. Las pestañas y las pantallas cambian al instante según D-047.
+6. **Paleta y tipografía de la marca.** Tinta `#2E4A63`, crema `#F5F1EA`, papel `#FFFDF9`, dorado `#C9A227` y `#FBF2D3`, salvia `#7A8B6F` y `#EDF2E9`, y azul del logo `#7998B5`. Libre Caslon Text en nombres, títulos, precios y folios. Plus Jakarta Sans en texto de interfaz. Rojo para cancelaciones y errores.
+
+| Vista | Aplicación en Pedidos |
+|---|---|
+| Detalle y estados | Folio grande en serif. Un listón dorado une los estados y forma un moño en «Entregado». Si el pedido se cancela, el trazo se corta. |
+| Pagos | Anillo proporcional a lo pagado. Saldo en serif sobre crema-dorado. Historial que se abre al tocar. |
+| Agenda | «Hoy» y «Mañana» en serif. Horas de turno en cifras grandes. Tarjetas de papel con foto, nombre editorial y estado. |
+| Asistente | La fecha y el turno, la persona que recibe y el anticipo protagonizan sus respectivos pasos. El listón muestra el avance. |
+| Comprobante | Papel, folio en serif y panel crema-dorado. Comparte la misma composición que se ve en la tarjeta del cliente. |
+| Tus cotizaciones | Tarjetas de papel con foto, nombre en serif, precio y estado. Control segmentado y opciones de estado adicionales bajo demanda. |
+| Estados vacíos | Ilustración de trazo dorado y una frase de florista, como «Hoy no hay entregas. Buen día para preparar flores». |
+
+El [registro E-017](../evidence/E-017-build-orders.md) compara las pantallas de Pedidos con la tarjeta y los pasos de la landing.
+
+## Orden de la app
+
+La barra abre cinco destinos, en este orden: **Cotizar · Pedidos · Clientes · Catálogo · Ajustes**. Clientes abre su lista y sus fichas. El menú «⋯» de Catálogo ofrece agregar y «Cargar desde Excel». Ajustes reúne «Precios y descuentos», «Reglas de tus cotizaciones», «Preferencias», «Tu cuenta y este teléfono» y «Ayuda». La barra de marca abre la cuenta. Las reglas de cotización contienen la vigencia y el anticipo.
+
+Ignacio aprobó el prototipo v4 el 29 de noviembre de 2026. La pantalla 1 fija el tablero 1B de Ajustes, la 7 las filas de Preferencias y la 12 el menú de Catálogo. Las referencias de aprobación están en el [issue #126](https://github.com/IgnacioBarEsp/maca-cotizador/issues/126). Las verificaciones se registran en [E-019](../evidence/E-019-reorganize-app-settings.md).
+
+## Indicadores de diseño genérico
+
+Estas reglas se aplican a Ajustes, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
+
+| # | Indicador | Regla en MACA |
+|---|---|---|
+| 1 | Píldoras, chips y distintivos | Pon el estado en el texto de la fila, en la sección o en su posición. |
+| 2 | Cursivas decorativas | Usa tipografía en redonda. |
+| 3 | Serif condensada de moda | Usa Libre Caslon en redonda y a tamaño de lectura para títulos, nombres e importes. La sans queda para la interfaz y los detalles. |
+| 4 | Interletrado negativo | Mantén el interletrado en cero o más. |
+| 5 | Exceso de detalles | Procura de cuatro a seis elementos por vista a 360 × 800. Quita microetiquetas y contadores decorativos. |
+| 6 | Demasiados divisores | Separa con aire y tipografía. Reserva los divisores para listas de al menos cuatro filas equivalentes. |
+| 7 | Tonos de marca con opacidad | Usa tokens sólidos. El dorado aparece en un único acento por pantalla. |
+| 8 | Contenedores con borde | Usa superficie plana por defecto. Reserva la tarjeta para un grupo interactivo que necesita contenedor. |
+| 9 | Diagramas cargados | El anillo de pagos usa el trazo y la cifra. |
+| 10 | Texto redundante | Borra el texto prescindible. Deja visibles el título y el dato que ayudan a decidir. Abre la ayuda al tocar. |
+| 11 | Migas tipo código | Omite prefijos como `// datos`. |
+| 12 | Numeración decorativa | Muestra números con significado, como folios, importes, turnos o pasos reales. |
+| 13 | Etiqueta sobre el título | Usa un título principal sin etiqueta superior. |
+| 14 | Tramados | Usa superficies planas. |
+| 15 | Imágenes ASCII | Usa las fotos y las ilustraciones de la marca. |
+| 16 | Iconos en círculos o cuadrados redondeados | Usa pocos iconos de trazo fino y deja visible su función. |
+| 17 | Tipografía monoespaciada | Usa las fuentes de marca. El folio va en serif. |
+| 18 | Mayúsculas espaciadas | Usa altas y bajas en etiquetas y subtítulos. Un sello real del comprobante puede revisarse por separado. |
+| 19 | Degradados | Usa fondos planos, incluido el panel crema del total. |
+| 20 | Punto al final del título | Escribe títulos sin punto final ni frases de eslogan. |
+
+El detalle de identidad puede ser la foto del ramo, el listón o un trazo de MACA. Evita franjas decorativas de color y emojis como iconos. Para las pantallas clave, compara tres alternativas antes de elegir.
+
 ## La prueba que lo vigila
 
 `product/app/src/ui/designContract.test.ts` falla si:
@@ -37,11 +95,15 @@ Las pantallas usan estas piezas en lugar de rearmarlas:
 - vuelven los botones sueltos de «Cambiar por…»;
 - el precio final regresa a un campo de formulario o pierde la serif y el panel crema-dorado;
 - una lista de ramos deja de usar `BouquetGrid`;
-- la tarjeta de ramo fija un ancho.
+- la tarjeta de ramo fija un ancho;
+- una pantalla reorganizada usa mayúsculas de estilo, `type.eyebrow`, `type.label`, `rgba`, interletrado negativo, títulos con punto final o texto recortado.
 
 Contra el diseño anterior, las 7 comprobaciones fallaron; con el corregido, pasan.
 
 ## Antes de cerrar un cambio de pantallas
+
+Antes de diseñar, sigue el [protocolo de diseño](08-protocolo-de-diseno.md): modelo mental, presupuesto de elementos, prototipo con elección de Ignacio y autoauditoría.
+
 
 1. Capturar la pantalla en el S21 y ponerla junto a la tarjeta del cliente o a la pantalla de la dirección B que le corresponde.
 2. Si se ve como un formulario genérico, corregirla antes de justificar la diferencia.

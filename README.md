@@ -1,44 +1,68 @@
-# MACA D'tallitos — residencia profesional
+# MACA Cotizador
 
-Sistema de cotizaciones y pedidos para MACA D'tallitos. La documentación de alcance, decisiones, guías vigentes y evidencia está en [docs/residencia](docs/residencia/README.md); no contiene recetas, costos ni datos privados de la florería.
+Aplicación web y Android para mantener un catálogo floral, calcular precios y preparar cotizaciones para clientes. Guarda cambios en el dispositivo y, con una cuenta vinculada, sincroniza el trabajo mediante el Worker.
 
-El discovery técnico y un spike Expo aislado ya produjeron evidencia web y física acotada ([E-004](docs/residencia/evidence/E-004-expo-universal-sync-spike.md) y [E-006](docs/residencia/evidence/E-006-physical-expo-platform-validation.md)). La arquitectura de producción está **aprobada** en el [ADR-001](docs/residencia/08-architecture-decision.md) desde el 3 de octubre de 2026, con micro-spikes en [E-009](docs/residencia/evidence/E-009-production-architecture-spikes.md). Aún no hay aplicación de producto.
+## Estado por módulo
 
-# Project operating environment
+| Módulo | Estado y evidencia |
+| --- | --- |
+| Base, catálogo e insumos | Implementado. [E-012](docs/residencia/evidence/E-012-product-base-and-catalog.md) |
+| Cálculo de costos y precios | Implementado y contrastado con casos de validación. [E-013](docs/residencia/evidence/E-013-calculation-validation-cases.md) |
+| Experiencia de florista | Navegación, catálogo y ajustes de precio. [E-014](docs/residencia/evidence/E-014-maca-experience.md) |
+| Cotizador, clientes y sincronización | Flujo de borrador, envío y seguimiento. [E-015](docs/residencia/evidence/E-015-build-quoter.md) |
+| Carga del catálogo completo | Importación de insumos, ramos y fotos. [E-016](docs/residencia/evidence/E-016-load-real-catalog.md) |
+| Pedidos | Agenda, estados, entrega y recordatorios. [E-017](docs/residencia/evidence/E-017-build-orders.md) |
+| Nuevo orden de la app y Ajustes | Cinco pestañas y la importación de Excel en Catálogo. [E-019](docs/residencia/evidence/E-019-reorganize-app-settings.md) |
 
-This repository contains the universal engineering environment plus completed product discovery and
-isolated technical spikes. Product implementation has not started. The production architecture is approved
-in ADR-001 (2026-10-03); no production provider is active yet.
+El [índice de residencia](docs/residencia/README.md) reúne el plan y la evidencia. La visión y la hoja de ruta al 18 de diciembre están en el issue [#144](https://github.com/IgnacioBarEsp/maca-cotizador/issues/144).
 
-## Engineering environment
+## Estructura de la carpeta MACA
 
-- [Engineering operating guide](docs/engineering/README.md)
-- [Bootstrap runbook](docs/engineering/RUNBOOK_BOOTSTRAP.md)
-- [Manual intervention guide](docs/engineering/GUIA_MANUAL_USUARIO.md)
-- [Prompt router: classify and record the route](docs/engineering/PROMPT_ROUTER_INICIO.md)
-- [Prompt 00: prepare the environment](docs/engineering/PROMPT_00_BOOTSTRAP_ENTORNO.md)
-- [Prompt 01: discovery procedure (already completed for the current architecture question)](docs/engineering/PROMPT_01_DISCOVERY_PROYECTO.md)
-- [Agent instructions](AGENTS.md)
+Todo el proyecto vive en una sola carpeta, `MACA`, y los agentes empiezan siempre ahí.
 
-## Estado técnico actual
+| Carpeta | Qué contiene | ¿En Git? |
+| --- | --- | --- |
+| [product/](product) | La app cotizadora: `app` (Expo web y Android), `server` (Worker) y `shared` | Sí |
+| [landing/](landing) | La landing de MACA, un sitio estático que todavía no se publica (#142) | El código sí; el material de MACA no ([landing/README.md](landing/README.md)) |
+| [docs/](docs) | La residencia, la tesis, las decisiones, la evidencia y la ingeniería | Sí |
+| [openspec/](openspec) | Los changes SDD y las especificaciones vigentes | Sí |
+| `.worktrees/` | Los worktrees de los agentes, uno por rama (`MACA/.worktrees/<nombre>`) | No |
+| `docs/residencia/private/` | Lo privado: prototipos de diseño, revisiones, traspasos y fuentes de MACA | No |
 
-Hay un spike Expo aislado en `spikes/expo-universal-sync/`, con datos ficticios y sin integración externa. La prueba web y el protocolo físico del 30 de agosto pasaron en Galaxy S21 con Android 15 e iPhone 16 Pro con iOS 26.6.1, tanto en Expo Go como en Chrome/Safari. Expo Go y Chrome eran la última versión de tienda descargada ese día, aunque no se conservó su número de compilación exacto; esa limitación de reproducibilidad está registrada en E-006. No activa perfiles técnicos de producción ni decide proveedor, identidad, respaldo o despliegue.
+Fuera de la carpeta, por el límite de longitud de las rutas de Windows, quedan los checkouts cortos que compilan el APK (`C:\mqa-112`, `C:\mqa123r`, `C:\mg-112` y `AppData\Local\MacaAndroidQA`). Las pruebas de una rama en el teléfono usan un release de la CI, no un APK local.
 
-El entorno sigue listo para cambios SDD cuando:
+## Desarrollo local
 
-1. the constructor tests and `sync --check` pass;
-2. the read-only doctor has no unexplained `FAIL`;
-3. OpenSpec is installed locally at the exact locked version;
-4. repository and GitHub manual gates have recorded evidence; and
-5. no product-specific profile is active.
+Usa Node.js 24 y npm. Desde la raíz:
 
-Run:
-
-```bash
+```sh
 npm ci
-npm run project-os:sync:check
-npm run project-os:doctor
-npm run debt:check
+npm --prefix product/shared ci
+npm --prefix product/app ci
+npm --prefix product/server ci
 ```
 
-The doctor diagnoses. It never installs, repairs, authenticates, updates, reindexes, or starts services.
+| Paquete | Qué contiene | Cómo correrlo |
+| --- | --- | --- |
+| [product/shared](product/shared) | Tipos, reglas de negocio y protocolo compartido | Se ejecuta desde las pruebas de cada consumidor y su propia suite |
+| [product/app](product/app) | Interfaz Expo para web y Android | `npm --prefix product/app run web` o `npm --prefix product/app run android` con SDK y dispositivo o emulador |
+| [product/server](product/server) | Worker y persistencia de sincronización | `npm --prefix product/server run dev:app` aplica migraciones locales y sirve la web exportada y la API en el puerto 8788 |
+
+Para servir la web desde el mismo origen que la API, ejecuta primero `npm --prefix product/app run export:web:local`. La compilación publicable usa `npm --prefix product/app run export:web` y requiere la configuración indicada en la guía de activación.
+
+```sh
+npm --prefix product/shared run typecheck
+npm --prefix product/shared test
+npm --prefix product/app run typecheck
+npm --prefix product/app test
+npm --prefix product/server run typecheck
+npm --prefix product/server test
+```
+
+## Cambios y entregas
+
+[OpenSpec](openspec) conserva las propuestas, especificaciones, tareas y evidencias. El flujo SDD parte de un issue con alcance y criterios claros. Pasa por la compuerta de propuesta, implementación, QA, revisión adversarial y compuerta de archivo. El PR integra el cambio cuando cumple sus criterios. El [índice de ingeniería](docs/engineering/README.md) explica las compuertas.
+
+La [CI de producto](.github/workflows/product.yml) comprueba tipos y pruebas. [Deploy QA](.github/workflows/deploy-qa.yml) prepara y comprueba el Worker y la web cuando entran cambios de producto a main. [Release APK](.github/workflows/release-apk.yml) publica una pre-release privada con APK Android arm64 firmado, SHA-256 y notas. Consulta la sección Releases del repositorio para descargarla después de su publicación.
+
+[Activar el despliegue y las Releases](docs/engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md) describe la configuración y el primer ensayo.

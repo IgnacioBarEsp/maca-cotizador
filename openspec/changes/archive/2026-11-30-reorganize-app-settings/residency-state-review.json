@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "reorganize-app-settings",
+  "issue": 126,
+  "reviewedOn": "2026-11-29",
+  "evidenceRef": "docs/residencia/evidence/E-019-reorganize-app-settings.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La entrada no describe la navegación de la app. E-019 se encuentra desde el índice de evidencias.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El nuevo orden de la app no cambia los módulos ni los entregables del plan.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "El change no requiere preguntas nuevas a MACA. Las decisiones de orden y nombres las tomó Ignacio con el prototipo v4.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La secuencia #126 → #134 → #121 → #135 vive en los issues. El plan de acción conserva el piloto y la sesión de validación.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El registro histórico no nombra «Más». E-019 documenta el cambio de nombre y de lugar.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance comprometido no cambia: se ordenan pantallas existentes y se agregan preferencias del teléfono.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,210 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
+import { color, fontAssets, motion, radius, space, TARGET, textInputTarget, type } from './theme';
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const easing = Easing.bezier(...motion.pressCurve);
+
+function useTrace(value: number, length: number, drawOnMount = false) {
+  const reduced = useReducedMotion();
+  const completion = useSharedValue(drawOnMount && !reduced ? 0 : value);
+  useEffect(() => {
+    completion.set(reduced ? value : withTiming(value, { duration: 220, easing, reduceMotion: ReduceMotion.System }));
+    return () => cancelAnimation(completion);
+  }, [completion, value, reduced]);
+  return useAnimatedProps(() => ({ strokeDashoffset: length * (1 - completion.get()) }));
+}
+
+const GOLD_DRAWINGS = {
+  calendar: 'M 9,19 H 53 V 45 L 44,55 H 9 Z M 9,29 H 53 M 20,13 V 23 M 42,13 V 23 M 19,39 H 27 M 33,39 H 42 M 19,47 H 27',
+  message: 'M 13,15 H 51 Q 57,15 57,21 V 40 Q 57,46 51,46 H 28 L 15,54 V 46 H 13 Q 7,46 7,40 V 21 Q 7,15 13,15 Z M 17,27 H 47 M 17,35 H 39',
+  gift: 'M 12,30 H 52 V 55 H 12 Z M 8,23 H 56 V 31 H 8 Z M 32,23 V 55 M 32,23 C 16,24 13,9 22,10 C 27,10 31,17 32,23 C 43,7 52,9 50,16 C 49,22 40,25 32,23 Z',
+  bow: 'M 32,30 C 19,12 7,16 10,27 C 12,33 21,36 32,30 C 43,14 56,17 54,27 C 52,34 40,36 32,30 Z M 31,33 C 30,42 24,48 18,52 M 33,33 C 35,40 40,46 48,49',
+  cut: 'M 7,38 C 15,25 20,25 28,28 M 40,31 C 47,33 51,31 56,24 M 31,20 L 35,26 M 35,39 L 39,45',
+} as const;
+
+export function GoldDrawing({ kind, size = 52, draw = false }: { kind: keyof typeof GOLD_DRAWINGS; size?: number; draw?: boolean }) {
+  const trace = useTrace(1, 170, draw);
+  return <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      {draw ? <AnimatedPath d={GOLD_DRAWINGS[kind]} fill="none" stroke={color.goldText} strokeWidth={1.45}
+        strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[170, 170]} animatedProps={trace} />
+        : <Path d={GOLD_DRAWINGS[kind]} fill="none" stroke={color.goldText} strokeWidth={1.45} strokeLinecap="round" strokeLinejoin="round" />}
+    </Svg>
+  </View>;
+}
+
+export function BowRule() {
+  return <View style={styles.bowRule} aria-hidden pointerEvents="none">
+    <View style={styles.bowLine} />
+    <GoldDrawing kind="bow" size={28} />
+    <View style={styles.bowLine} />
+  </View>;
+}
+
+export function GoldRibbon({ progress, ending }: { progress: number; ending?: 'bow' | 'cut' }) {
+  const path = 'M 2,17 C 45,1 66,36 111,19 S 180,6 213,17 S 260,27 296,11';
+  const length = 320;
+  const trace = useTrace(Math.max(0.025, Math.min(progress, 1)), length);
+  return <View style={styles.ribbon} aria-hidden pointerEvents="none">
+    <Svg style={styles.flex} width="100%" height={30} viewBox="0 0 300 32" preserveAspectRatio="none">
+      <Path d={path} fill="none" stroke={color.line} strokeWidth={1.3} />
+      <AnimatedPath d={path} fill="none" stroke={color.gold} strokeWidth={2.4} strokeLinecap="round" strokeDasharray={[length, length]} animatedProps={trace} />
+    </Svg>
+    {ending && <GoldDrawing kind={ending} size={51} />}
+  </View>;
+}
+
+export function RibbonStitch({ stitched, mark, tying }: { stitched: boolean; mark?: 'bow' | 'cut'; tying?: boolean }) {
+  const path = 'M 12,0 C 5,19 21,28 12,43 S 7,60 12,67';
+  const trace = useTrace(stitched ? 1 : 0, 85);
+  return <View style={styles.stitch} aria-hidden pointerEvents="none">
+    {mark ? <GoldDrawing kind={mark} size={36} draw={tying && mark === 'bow'} /> : <Svg width={27} height="100%" viewBox="0 0 24 67" preserveAspectRatio="none">
+      <Path d={path} fill="none" stroke={color.lineStrong} strokeWidth={1.2} />
+      <AnimatedPath d={path} fill="none" stroke={color.gold} strokeWidth={2.2} strokeLinecap="round" strokeDasharray={[85, 85]} animatedProps={trace} />
+    </Svg>}
+  </View>;
+}
+
+export function PaymentRing({ paid, total }: { paid: bigint; total: number }) {
+  const denominator = BigInt(total);
+  const positivePaid = paid > 0n ? paid : 0n;
+  const percent = total > 0 ? ((positivePaid * 100n + denominator / 2n) / denominator).toString() : '0';
+  const fraction = total > 0 ? Number(positivePaid > denominator ? denominator : positivePaid) / total : 0;
+  const trace = useTrace(fraction, 239);
+  const arc = 'M 44,6 A 38,38 0 1 1 43.999,6';
+  return <View style={styles.ring} accessibilityLabel={percent + ' por ciento pagado'} accessible>
+    <View style={StyleSheet.absoluteFill} aria-hidden pointerEvents="none">
+      <Svg width={88} height={88} viewBox="0 0 88 88">
+        <Path d={arc} fill="none" stroke={color.lineStrong} strokeWidth={1.6} strokeDasharray={[2, 5]} />
+        <AnimatedPath d={arc} fill="none" stroke={color.goldText} strokeWidth={2.1} strokeLinecap="round" strokeDasharray={[239, 239]} animatedProps={trace} />
+      </Svg>
+    </View>
+    <Text style={styles.ringValue} aria-hidden>{percent} %</Text>
+  </View>;
+}
+
+export function EditorialFolio({ value }: { value: string }) {
+  const size = value.length > 14 ? 30 : value.length > 10 ? 39 : 55;
+  return <Text accessibilityRole="header" style={[styles.folio, { fontSize: size, lineHeight: Math.round(size * 1.13) }]}>{value}</Text>;
+}
+
+export function PaperSegments<T extends string>({ options, value, names, onChange }: {
+  options: readonly T[]; value: T | ''; names: Record<T, string>; onChange: (value: T) => void;
+}) {
+  return <View style={styles.segments} accessibilityRole="tablist">
+    {options.map((item) => <View key={item} style={styles.segmentColumn}>
+      <Tap instant accessibilityRole="tab" selected={value === item} accessibilityLabel={names[item]}
+        style={[styles.segment, value === item && styles.segmentSelected]} onPress={() => onChange(item)}>
+        <Text style={[styles.segmentText, value === item && styles.segmentTextSelected]}>{names[item]}</Text>
+      </Tap>
+    </View>)}
+  </View>;
+}
+
+// React Native Web forwards these CSS properties. They are only applied on web.
+const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
+const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
+
+export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
+  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+  const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
+  const web = Platform.OS === 'web';
+  const blur: NonNullable<TextInputProps['onBlur']> = (event) => {
+    if (web && (multiline || emphasis === 'name')) {
+      const input = event.target as unknown as HTMLInputElement | HTMLTextAreaElement;
+      if (!multiline) input.setSelectionRange(0, 0);
+      input.scrollLeft = 0;
+      input.scrollTop = 0;
+    }
+    setFocused(false);
+    onBlur?.(event);
+  };
+  return <View style={styles.write}>
+    <Eyebrow>{label}</Eyebrow>
+    <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, focused && styles.writeFocused]}>
+      <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
+        onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
+        style={[styles.writeInput, web && webWriteStyle, emphasis && styles.editorialInput,
+          emphasis === 'amount' && styles.amountInput, longAmount && styles.longAmount,
+          multiline && styles.writeMultiline, multiline && emphasis === 'name' && styles.writeMultilineSerif,
+          multiline && web && webMultilineStyle]} />
+      {suffix && <Text style={styles.suffix}>{suffix}</Text>}
+    </View>
+  </View>;
+}
+
+export function PaperRow({ label, detail, selected, onPress }: {
+  label: string; detail?: string; selected?: boolean; onPress: () => void;
+}) {
+  return <Tap wide instant accessibilityLabel={detail ? label + ', ' + detail : label}
+    accessibilityRole={selected === undefined ? 'button' : 'radio'} checked={selected} onPress={onPress}
+    style={[styles.paperRow, selected && styles.paperRowSelected]}>
+    <View style={styles.paperRowCopy}>
+      <Text style={type.heading}>{label}</Text>
+      {detail && <Body muted>{detail}</Body>}
+    </View>
+    <Text aria-hidden style={styles.disclosureSign}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
+  </Tap>;
+}
+
+export function OrderDisclosure({ label, children, openByDefault = false }: { label: string; children: ReactNode; openByDefault?: boolean }) {
+  const [open, setOpen] = useState(openByDefault);
+  return <View style={styles.disclosure}>
+    <Tap wide instant accessibilityLabel={label} expanded={open} style={styles.disclosureTap} onPress={() => setOpen(!open)}>
+      <Text style={styles.disclosureLabel}>{label}</Text><Text aria-hidden style={styles.disclosureSign}>{open ? '−' : '+'}</Text>
+    </Tap>
+    {open && <View style={styles.disclosureContent}>{children}</View>}
+  </View>;
+}
+
+export function OrderEmpty({ title, detail, kind = 'gift' }: { title: string; detail?: string; kind?: keyof typeof GOLD_DRAWINGS }) {
+  return <View style={styles.empty}>
+    <GoldDrawing kind={kind} size={76} />
+    <Text style={type.heading}>{title}</Text>
+    {detail && <Body center muted>{detail}</Body>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  bowRule: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
+  bowLine: { flex: 1, height: 1, backgroundColor: color.gold },
+  ribbon: { minHeight: 30, flexDirection: 'row', alignItems: 'center' },
+  stitch: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 36, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 88, height: 88, justifyContent: 'center', alignItems: 'center' },
+  ringValue: { fontFamily: fontAssets.serif, fontSize: 22, color: color.ink },
+  folio: { fontFamily: fontAssets.serif, color: color.ink, letterSpacing: -1.6, fontVariant: ['lining-nums', 'tabular-nums'] },
+  segments: { flexDirection: 'row', gap: space.sm },
+  segmentColumn: { flex: 1 },
+  segment: { minHeight: TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.xs, borderBottomWidth: 1, borderBottomColor: color.line },
+  segmentSelected: { borderBottomWidth: 2, borderBottomColor: color.goldText },
+  segmentText: { ...type.small, fontFamily: fontAssets.sansSemibold, textAlign: 'center', color: color.ink },
+  segmentTextSelected: { color: color.goldText },
+  write: { gap: 2, minWidth: 0 },
+  writeRow: { minWidth: 0, flexDirection: 'row', gap: space.sm, alignItems: 'center', borderWidth: 2, borderColor: 'transparent', borderBottomColor: color.lineStrong, borderRadius: radius.sm },
+  writeFocused: { borderColor: color.goldText, borderBottomColor: color.goldText },
+  writeTop: { alignItems: 'flex-start' },
+  writeInput: { ...textInputTarget, flex: 1, minWidth: 0, paddingVertical: space.sm, paddingHorizontal: space.xs, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  editorialInput: { fontFamily: fontAssets.serif, fontSize: 27 },
+  amountInput: { fontFamily: fontAssets.serif, fontSize: 37, lineHeight: 46 },
+  longAmount: { fontSize: 21 },
+  writeMultiline: { minHeight: 72, maxHeight: 4 * 22 + 2 * space.sm, lineHeight: 22, textAlignVertical: 'top' },
+  writeMultilineSerif: { maxHeight: 4 * 34 + 2 * space.sm, lineHeight: 34 },
+  suffix: { ...type.heading, flexShrink: 0, color: color.goldText },
+  paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
+    paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
+  paperRowSelected: { borderBottomColor: color.goldText, borderBottomWidth: 2 },
+  paperRowCopy: { flex: 1, minWidth: 0, gap: space.xs },
+  disclosure: { borderTopWidth: 1, borderTopColor: color.line },
+  disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },
+  disclosureLabel: { ...type.strong, flexShrink: 1, fontFamily: fontAssets.sansSemibold },
+  disclosureSign: { ...type.heading, color: color.goldText },
+  disclosureContent: { gap: space.md, paddingBottom: space.md },
+  empty: { gap: space.sm, alignItems: 'center', paddingVertical: space.xxl, paddingHorizontal: space.md, borderRadius: radius.lg },
+});

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
-import { prepareQuoteImage, shareQuoteText, type PreparedQuoteImage, type ShareProblem } from '../platform/share';
+import { prepareQuoteImage, shareQuoteText } from '../platform/share';
+import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, transitionQuote, type QuoteRecord } from '../quote/repository';
@@ -22,6 +25,8 @@ interface Props {
   onBack: () => void;
   onUpdated: (quote: QuoteRecord) => void;
   onVersion: (quote: QuoteRecord) => void;
+  onConvert: (id: string) => void;
+  onOrder: (id: string) => void;
 }
 
 const STATUS: Record<QuoteStatus, string> = {
@@ -35,7 +40,7 @@ const STATUS: Record<QuoteStatus, string> = {
 type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 
-export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion }: Props) {
+export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [more, setMore] = useState(false);
   const [closing, setClosing] = useState<ClosingStatus | null>(null);
@@ -60,6 +65,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
   const draft = current.status === 'borrador';
   const waiting = current.status === 'enviada';
+  const conversion = current.status === 'aceptada'
+    ? quoteOrder(current.id, api.orderData?.orders ?? [], api.conflicts, api.failed) : null;
+  const linkedOrder = conversion?.order;
   const confirming = confirmQuoteStatus(closing, current.status);
   const now = useQuoteClock(waiting);
   const expired = isExpired(current, now);
@@ -135,12 +143,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     return updated;
   };
 
-  const share = (format: 'text' | 'image' | 'manual') => perform(async () => {
+  const share = (manual = false) => perform(async () => {
     if (!shareable || !shared || !canShareQuote(current, new Date())) return;
-    if (format === 'image' && (!prepared || !('share' in prepared))) return;
+    if (!manual && !prepared) return;
     const updated = draft ? await changeStatus('enviada') : current;
     if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
-    if (format === 'manual') {
+    if (manual) {
       setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
       return;
     }
@@ -150,13 +158,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       setFeedback({ tone: 'info', message: 'La cotización quedó guardada. Vuelve a tocar Compartir.' });
       return;
     }
-    const result = format === 'image' && prepared && 'share' in prepared
-      ? await prepared.share()
-      : await shareQuoteText(buildQuoteText(shared));
-    if (result === 'copied') setFeedback({ tone: 'ok', message: 'Copiado: pégalo en el chat de tu cliente' });
+    const text = buildQuoteText(shared);
+    const result = prepared && 'share' in prepared ? await prepared.share(text) : await shareQuoteText(text);
+    const message = shareFeedback(result);
+    if (message) setFeedback({ tone: typeof result === 'object' ? 'error' : 'ok', message });
     else if (result === 'shared' && draft) setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
     else if (result === 'cancelled' && draft) setFeedback({ tone: 'info', message: 'La cotización quedó marcada como enviada. Puedes compartirla de nuevo.' });
-    else if (typeof result === 'object') setFeedback({ tone: 'error', message: result.problem });
   });
 
   const copyForEditing = () => perform(async () => {
@@ -213,18 +220,24 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {expired && <Notice tone="warn">Ya venció. Haz otra versión para enviarla con una nueva vigencia.</Notice>}
         {shareable && (
           <View style={styles.actions}>
-            <Button label="Compartir por WhatsApp" icon="whatsapp" onPress={() => share('text')} disabled={busy} />
-            <Button label={prepared ? 'Compartir como imagen' : 'Preparando la imagen…'} icon="camera" variant="secondary" onPress={() => share('image')} disabled={busy || !prepared || 'problem' in prepared} />
+            <Button label="Compartir" onPress={() => share()} disabled={busy || !prepared} />
             {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
-            {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share('manual')} disabled={busy} />}
+            {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
           </View>
         )}
-        {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'secondary'} onPress={copyForEditing} disabled={busy} />}
+        {conversion?.recovered && <Notice tone="info">Esta cotización ya tiene un pedido. Usa el folio que quedó en la cuenta.</Notice>}
+        {conversion && (linkedOrder ? (
+          <Button label={`Ver pedido ${linkedOrder.folio}`} onPress={() => onOrder(linkedOrder.id)} />
+        ) : conversion.blocked ? (
+          <Notice tone="warn">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
+        ) : api.ordersEnabled ? <Button label="Convertir en pedido" onPress={() => onConvert(current.id)} disabled={busy} />
+          : <Notice>{ORDERS_PAUSED}</Notice>)}
+        {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'quiet'} onPress={copyForEditing} disabled={busy} />}
         {waiting && confirming === null && (
           <View style={styles.actions}>
             <Button label={closeQuoteActions.aceptada.label} icon="check" onPress={() => setClosing('aceptada')} disabled={busy} />
             <Button label={closeQuoteActions.rechazada.label} variant="secondary" onPress={() => setClosing('rechazada')} disabled={busy} />
-            <Button label="Más opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
+            <Button label="Otras opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
             {more && <Button label={closeQuoteActions.cancelada.label} variant="danger" onPress={() => setClosing('cancelada')} disabled={busy} />}
           </View>
         )}
@@ -232,7 +245,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <Card>
             <Body>{closeQuoteActions[confirming].question}</Body>
             <Row>
-              <Button label={closeQuoteActions[confirming].confirm} variant={confirming === 'aceptada' ? 'primary' : 'danger'} disabled={busy}
+              <Button label={closeQuoteActions[confirming].confirm} variant={confirming === 'cancelada' ? 'danger' : 'primary'} disabled={busy}
                 onPress={() => perform(async () => { await changeStatus(confirming); })} />
               <Button label="No, volver" variant="quiet" disabled={busy} onPress={() => setClosing(null)} />
             </Row>

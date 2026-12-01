@@ -1,0 +1,10 @@
+actual /health=200 /pull=200 orders-v1=true D1=4 registros e índices idénticos
+anterior /health=200 /pull=200 orders-v1=false D1=4 registros e índices idénticos
+actual /health=200 /pull=200 orders-v1=true D1=4 registros e índices idénticos
+Push mixto 1: D1=29 reintentos=0 resultados=applied,applied,invalid,applied
+Push mixto 2: D1=29 reintentos=0 resultados=applied,applied,invalid,applied
+Push mixto 3: D1=29 reintentos=0 resultados=applied,applied,invalid,applied
+PASS Worker actual → anterior 734c946 → actual y guardia del sobre 2
+Traza local del push mixto 1: CPU 0 ms (resolución del runtime), 69 ms de duración, outcome ok.
+Traza local del push mixto 2: CPU 0 ms (resolución del runtime), 68 ms de duración, outcome ok.
+Traza local del push mixto 3: CPU 0 ms (resolución del runtime), 60 ms de duración, outcome ok.

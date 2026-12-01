@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
+
+const root = 'http://127.0.0.1:8090';
+const port = process.env.MACA_QA_PORT || '9229';
+const output = process.env.MACA_QA_OUTPUT || 'capturas/nosotras-taller-codex';
+const list = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
+const socket = new WebSocket(list.find(target => target.type === 'page').webSocketDebuggerUrl);
+await new Promise((resolve, reject) => {
+  socket.addEventListener('open', resolve, { once: true });
+  socket.addEventListener('error', reject, { once: true });
+});
+
+const pending = new Map();
+const errors = [];
+const photos = new Map();
+let sequence = 0;
+
+socket.addEventListener('message', ({ data }) => {
+  const message = JSON.parse(data);
+  const { id, method, params } = message;
+  if (id) {
+    const { resolve, reject } = pending.get(id);
+    pending.delete(id);
+    if (message.error) reject(new Error(message.error.message));
+    else resolve(message.result);
+  }
+  if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description || params.exceptionDetails.text);
+  if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map(arg => arg.value || arg.description).join(' '));
+  if (method === 'Log.entryAdded' && params.entry.level === 'error') errors.push(`${params.entry.text} ${params.entry.url || ''}`.trim());
+});
+
+function send(method, params = {}) {
+  const id = ++sequence;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+async function evaluate(expression) {
+  const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
+  return result.value;
+}
+
+const delay = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+async function until(expression, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const value = await evaluate(expression);
+    if (value) return value;
+    await delay(60);
+  }
+  throw new Error(`Tiempo agotado: ${expression}`);
+}
+
+async function viewport(width, height) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: width < 600 });
+}
+
+async function visit(hash, view) {
+  await send('Page.navigate', { url: `${root}/?qa=${Date.now()}${hash}` });
+  await until(`document.readyState === 'complete' && document.body.dataset.activeView === '${view}' && !!window.MacaLandingsDebug`);
+  await until('!MacaApp.getIntroState().active', 4000);
+  await evaluate('Promise.race([document.fonts.ready.then(() => true), new Promise(resolve => setTimeout(resolve, 1300))])');
+}
+
+async function screenshot(folder, filename) {
+  const image = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
+  await writeFile(`${output}/${folder}/${filename}.png`, Buffer.from(image.data, 'base64'));
+}
+
+async function scroll(y) {
+  await evaluate(`scrollTo({top:${Math.round(y)},behavior:'instant'}); true`);
+  await delay(410);
+  assert(Math.abs(await evaluate('scrollY') - y) < 3, `Posición de scroll ${y}`);
+}
+
+async function center(selector) {
+  await until(`document.querySelector('${selector}')?.offsetHeight > 0`);
+  await evaluate(`document.querySelector('${selector}').scrollIntoView({block:'center',behavior:'instant'}); true`);
+  await delay(420);
+}
+
+async function auditPhotos(selector) {
+  const target = `${selector} img[src*="/maca-ig/web/"]`;
+  await until(`[...document.querySelectorAll('${target}')].every(img => img.complete && img.naturalWidth > 0)`);
+  const found = await evaluate(`[...document.querySelectorAll('${target}')].map(img => ({
+    path: img.getAttribute('src'), lazy: img.loading, decoding: img.decoding, alt: img.alt,
+    width: Number(img.getAttribute('width')), height: Number(img.getAttribute('height')),
+    naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight
+  }))`);
+  assert(found.length, selector);
+  for (const photo of found) {
+    assert.equal(photo.lazy, 'lazy');
+    assert.equal(photo.decoding, 'async');
+    assert(photo.alt.length > 20);
+    assert.deepEqual([photo.width, photo.height], [photo.naturalWidth, photo.naturalHeight]);
+    const bytes = (await stat(photo.path)).size;
+    assert(bytes < 200_000, `${photo.path} pesa ${bytes}`);
+    photos.set(photo.path.split('/').at(-1), bytes);
+  }
+}
+
+const founderState = `(() => {
+  const track = document.querySelector('.founder-track');
+  const sticky = document.querySelector('.founder-sticky');
+  const panels = [...document.querySelectorAll('[data-founder-panel]')];
+  const active = panels.find(el => !el.inert);
+  return {
+    y: scrollY, sticky: sticky.getBoundingClientRect().top,
+    span: track.offsetHeight - innerHeight,
+    active: active.querySelector('h2').id,
+    notes: [...active.querySelectorAll('.founder-note')].map(node => Number(node.style.getPropertyValue('--ink-in'))),
+    layers: panels.filter(el => !el.inert).length,
+    hiddenGood: panels.every(el => el.inert === (el.getAttribute('aria-hidden') === 'true')),
+    overflow: document.documentElement.scrollWidth > innerWidth
+  };
+})()`;
+
+async function founders(folder, height) {
+  await visit('#nosotras', 'nosotras');
+  await until(`document.querySelector('.has-founder-motion') && document.querySelector('.founder-card--daniela img').complete`);
+  const { span } = await evaluate(founderState);
+  const positions = new Set([0, ...[0.07, 0.29, 0.41, 0.49, 0.68, 0.79, 0.91].map(fraction => Math.round(span * fraction))]);
+  if (!process.argv.includes('--muestra')) {
+    for (let y = Math.round(height / 2); y <= span; y += Math.round(height / 2)) positions.add(y);
+  }
+  for (const y of [...positions].sort((a, b) => a - b)) {
+    await scroll(y);
+    const state = await evaluate(founderState);
+    assert.equal(state.layers, 1);
+    assert(state.hiddenGood && !state.overflow);
+    assert(Math.abs(state.sticky) < 2);
+    if (state.active === 'founder-daniela' && state.notes[2] > 0.98) {
+      assert(await evaluate(`(() => {
+        const note = document.querySelector('.founder-card--daniela .founder-note:nth-child(3)');
+        const label = note.querySelector('dt').getBoundingClientRect();
+        if (innerWidth <= 679) {
+          const arrow = note.querySelector('.founder-arrow-compact').getBoundingClientRect();
+          return arrow.width > 0 && arrow.right < label.left;
+        }
+        const arrow = note.querySelector('.founder-arrow-wide');
+        const point = new DOMPoint(95, 87).matrixTransform(arrow.getScreenCTM());
+        const crop = document.querySelector('.founder-card--daniela .founder-photo-crop').getBoundingClientRect();
+        return arrow.getBoundingClientRect().right < label.left && point.x > crop.left && point.x < crop.right
+          && point.y > crop.top + crop.height * .21 && point.y < crop.bottom;
+      })()`), 'La flecha de Flor favorita queda fuera del texto y apunta al retrato');
+    }
+    await screenshot(folder, `nosotras-${String(y).padStart(4, '0')}-${state.active.replace('founder-', '')}`);
+  }
+  await auditPhotos('#view-nosotras');
+  await scroll(span * 0.69);
+  const full = await evaluate(founderState);
+  await scroll(span * 0.47);
+  const reversed = await evaluate(founderState);
+  assert.equal(full.active, 'founder-stephanie');
+  assert(full.notes[3] > reversed.notes[3] + 0.4, 'El trazo se revierte al subir');
+}
+
+async function sections(folder) {
+  await visit('', 'home');
+  await center('#taller-maca');
+  await auditPhotos('#taller-maca');
+  await screenshot(folder, 'catalogo-taller');
+
+  const parallax = `[...document.querySelectorAll('.workshop-photo')].map(el =>
+    new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)`;
+  const startY = await evaluate('scrollY');
+  const initial = await evaluate(parallax);
+  await scroll(startY + 145);
+  const advanced = await evaluate(parallax);
+  assert(advanced[0] < initial[0] && advanced[1] > initial[1], 'Las fotos se desplazan en sentidos opuestos');
+  await scroll(startY);
+  const returned = await evaluate(parallax);
+  assert(returned.every((value, i) => Math.abs(value - initial[i]) < 0.3), 'El parallax se revierte al subir');
+
+  await center('#home-nosotras');
+  await auditPhotos('#home-nosotras');
+  await screenshot(folder, 'inicio-avance-nosotras');
+
+  await visit('#como-pedir', 'como-pedir');
+  const address = await evaluate(`(() => {
+    const scene = MacaLandingsDebug.getSceneScrollRange('s3');
+    return scene.startY + scene.span * 0.89;
+  })()`);
+  await scroll(address);
+  await until(`!document.querySelector('.cp-s3-m4').inert`);
+  await auditPhotos('.cp-s3-m4');
+  assert(await evaluate(`(() => {
+    const figure = document.querySelector('.cp-store-photo').getBoundingClientRect();
+    const actions = document.querySelector('.cp-s3-actions').getBoundingClientRect();
+    return figure.top >= 0 && figure.bottom < innerHeight - 28 && actions.top >= 0 && actions.bottom < innerHeight - 28;
+  })()`));
+  await screenshot(folder, 'donde-y-cuando-tienda');
+}
+
+async function key(name, shift = false) {
+  const code = { Tab: 9, Enter: 13 }[name];
+  const base = { key: name, code: name, windowsVirtualKeyCode: code, modifiers: shift ? 8 : 0 };
+  await send('Input.dispatchKeyEvent', name === 'Enter' ? { ...base, type: 'keyDown', text: '\r' } : { ...base, type: 'rawKeyDown' });
+  await send('Input.dispatchKeyEvent', { ...base, type: 'keyUp' });
+}
+
+async function keyboardAndReduced() {
+  await viewport(1280, 800);
+  await visit('#nosotras', 'nosotras');
+  await evaluate(`document.querySelector('.founder-index a').focus(); true`);
+  await key('Tab');
+  await key('Enter');
+  await until(`document.activeElement.id === 'founder-stephanie' && !document.activeElement.closest('[inert]')`);
+  await key('Tab', true);
+  await until(`document.activeElement.getAttribute('href') === '#founder-mothers-day'`);
+  await key('Enter');
+  await until(`document.activeElement.id === 'founder-mothers-day'`);
+  await key('Tab');
+  await until(`document.activeElement.matches('#view-nosotras .chapter-next-link')`);
+
+  await visit('#nosotras', 'nosotras');
+  const span = (await evaluate(founderState)).span;
+  const wheel = deltaY => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 570, y: 430, deltaX: 0, deltaY });
+  await scroll(span * .244);
+  await wheel(18);
+  await until(`Math.abs(scrollY / ${span} - .29) < .005`);
+  await scroll(span * .35);
+  await wheel(-16);
+  await until(`Math.abs(scrollY / ${span} - .29) < .005`);
+
+  const motion = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+  await viewport(390, 844);
+  await motion('reduce');
+  await visit('#nosotras', 'nosotras');
+  assert(await evaluate(`(() => {
+    const panels = [...document.querySelectorAll('[data-founder-panel]')];
+    return getComputedStyle(document.querySelector('.founder-sticky')).position !== 'sticky' &&
+      panels.every((el, index) => !el.inert && (!index || panels[index - 1].getBoundingClientRect().bottom <= el.getBoundingClientRect().top));
+  })()`));
+  await mkdir(`${output}/movimiento-reducido`, { recursive: true });
+  await center('.founder-card--daniela');
+  await screenshot('movimiento-reducido', '390x844-daniela');
+  await center('.founder-card--stephanie');
+  await screenshot('movimiento-reducido', '390x844-stephanie');
+  await center('.founder-finale');
+  await screenshot('movimiento-reducido', '390x844-cierre');
+  await visit('', 'home');
+  await center('#taller-maca');
+  assert(await evaluate(`[...document.querySelectorAll('.workshop-photo')].every(el => getComputedStyle(el).transform === 'none')`));
+  await motion('no-preference');
+}
+
+try {
+  await Promise.all(['Page', 'Runtime', 'Log'].map(domain => send(`${domain}.enable`)));
+  const widths = [[1440, 900], [1280, 800], [390, 844]];
+  const only = Number(process.env.MACA_QA_WIDTH);
+  for (const [width, height] of widths.filter(([width]) => !only || width === only)) {
+    await viewport(width, height);
+    const folder = `${width}x${height}`;
+    await mkdir(`${output}/${folder}`, { recursive: true });
+    await founders(folder, height);
+    await sections(folder);
+    console.log(`${folder} · retratos, cierre, taller, tienda y avance`);
+  }
+  if (!process.argv.includes('--muestra')) {
+    await keyboardAndReduced();
+    console.log('Teclado, ajuste asistido y movimiento reducido · correctos');
+  }
+  console.log(JSON.stringify(Object.fromEntries(photos), null, 2));
+} finally {
+  console.log(JSON.stringify({ errors: [...new Set(errors)] }, null, 2));
+  socket.close();
+  if (errors.length) process.exitCode = 1;
+}

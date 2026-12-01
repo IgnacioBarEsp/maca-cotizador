@@ -51,6 +51,25 @@
         "Treat unexpected warnings or logs as evidence to classify.",
         "Do not weaken assertions merely to make a suite pass."
       ]
+    },
+    {
+      "globs": [
+        "product/app/src/ui/**/*",
+        "product/app/src/shell/**/*",
+        "**/prototipo-*.html",
+        "docs/residencia/ux/**/*",
+        "landing/**/*.html",
+        "landing/**/*.css",
+        "landing/**/*.js"
+      ],
+      "id": "ui-design",
+      "instructions": [
+        "Before changing anything visible, even for a small request, read docs/residencia/ux/08-protocolo-de-diseno.md.",
+        "Pass the cold-open and first-glance tests: the screen alone states its purpose, and on a blurred copy the protagonist is seen first and the main action within the first three.",
+        "Stay within 12 visible elements, no how-to lines, one gold moment and the house patterns.",
+        "Prototype with alternatives and get Ignacio's choice before code.",
+        "Reviews of visible changes always include the design half."
+      ]
     }
   ],
   "schemaVersion": "1.0.0"

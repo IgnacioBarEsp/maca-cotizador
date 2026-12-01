@@ -52,7 +52,7 @@ describe('contrato de RecordStore: adaptador SQLite (lógica SQL en Node, sin SQ
         conflicts: [],
         failed: [{ localSeq: 1, op: { opId: 'op-x', deviceId: 'dev', entity: 'material', entityId: 'm1', kind: 'update', fields: {}, protocolVersion: 1 }, reason: 'invalid', record: null }],
       }),
-    ).rejects.toThrow('no está en el outbox');
+    ).rejects.toThrow('missing_pending_write');
     expect(await store.getRecord('material', 'm1')).toBeNull();
     expect(await store.getMeta('cursor')).toBe('1');
   });

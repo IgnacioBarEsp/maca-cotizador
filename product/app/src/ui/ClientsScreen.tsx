@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { CLIENT_CHANNELS, isExpired, type ClientChannel, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
+import { paymentSummary } from '../order/payments';
+import { PaperRow } from './OrderKit';
 import { saveClient, searchClients, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
@@ -140,7 +142,9 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
 
 type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile' | 'edit'; id: string };
 
-export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; onBack: () => void; onOpenQuote: (quote: QuoteRecord) => void }) {
+export function ClientsScreen({ api, header, onOpenQuote, onOpenOrder }: {
+  api: SessionApi; header: ReactNode; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void;
+}) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ClientView>({ kind: 'list' });
   const clients = api.quoteData?.clients ?? [];
@@ -149,7 +153,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
   const showList = () => setView({ kind: 'list' });
   const showProfile = (id: string) => setView({ kind: 'profile', id });
   const formOpen = view.kind === 'new' || (view.kind === 'edit' && client !== undefined);
-  useBack(view.kind === 'list' ? onBack : showList, api.phase === 'lista' && !formOpen);
+  useBack(showList, api.phase === 'lista' && view.kind !== 'list' && !formOpen);
 
   if (view.kind === 'new') {
     return <ClientForm api={api} backLabel="Clientes" onBack={showList} onSaved={showProfile} onUseExisting={showProfile} />;
@@ -159,6 +163,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
   }
   if (view.kind === 'profile' || view.kind === 'edit') {
     const quotes = client ? (api.quoteData?.quotes ?? []).filter((quote) => quote.clientId === client.id) : [];
+    const orders = client ? (api.orderData?.orders ?? []).filter((order) => order.clientId === client.id) : [];
     return (
       <View style={styles.flex}>
         <BackBar label="Clientes" onPress={showList} />
@@ -173,13 +178,21 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
                 {client.notes && <Body>{client.notes}</Body>}
                 <Button label="Editar ficha" variant="secondary" onPress={() => setView({ kind: 'edit', id: client.id })} />
               </Card>
+              <Heading>Pedidos</Heading>
+              {orders.length === 0 && <Body muted>Todavía no hay pedidos para esta ficha.</Body>}
+              {orders.map((order) => {
+                const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
+                const label = balance < 0n ? 'Pagado de más' : 'Saldo';
+                return <PaperRow key={order.id} label={order.description} detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(balance < 0n ? -balance : balance)}`}
+                  onPress={() => onOpenOrder(order.id)} />;
+              })}
               <Heading>Cotizaciones</Heading>
               {quotes.length === 0 ? <Body muted>Todavía no hay cotizaciones para esta ficha.</Body> : (
                 <View style={styles.list}>
                   {quotes.map((quote) => (
-                    <ListItem key={quote.id} title={quote.title} icon="cotizaciones"
-                      detail={quote.finalPriceCents === null ? undefined : formatMoney(quote.finalPriceCents)}
-                      badge={isExpired(quote, today) ? 'Vencida' : statusNames[quote.status]} onPress={() => onOpenQuote(quote)} />
+                    <PaperRow key={quote.id} label={quote.title}
+                      detail={[isExpired(quote, today) ? 'Vencida' : statusNames[quote.status], quote.finalPriceCents === null ? null : formatMoney(quote.finalPriceCents)].filter(Boolean).join(' · ')}
+                      onPress={() => onOpenQuote(quote)} />
                   ))}
                 </View>
               )}
@@ -192,7 +205,7 @@ export function ClientsScreen({ api, onBack, onOpenQuote }: { api: SessionApi; o
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Más" onPress={onBack} />
+      {header}
       <Screen>
         <Title size="title">Clientes</Title>
         <ClientList clients={clients} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />

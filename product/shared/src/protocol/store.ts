@@ -49,8 +49,8 @@ export interface PushResultsCommit {
  * a deletion (D-019). The conflicts and failed ops a push commit adds itself stay visible.
  */
 export interface RecordStore {
-  /** Upserts the record, appends the op and applies the meta entries in one transaction. */
-  saveLocalMutation(record: LocalRecord, op: Operation, meta?: Record<string, string>): Promise<number>;
+  /** Upserts all companion records, appends the op and applies meta in one transaction. */
+  saveLocalMutation(record: LocalRecord, op: Operation, meta?: Record<string, string>, companions?: LocalRecord[]): Promise<number>;
   getRecord(entity: EntityName, id: string): Promise<LocalRecord | null>;
   listRecords(): Promise<LocalRecord[]>;
   listPending(limit?: number): Promise<PendingOp[]>;

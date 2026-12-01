@@ -28,3 +28,33 @@ GoogleService-Info.plist
 *.p8
 *.p12
 *.mobileprovision
+
+# Carpeta MACA (#148): worktrees de los agentes, configuración local y referencias de terceros.
+/.worktrees/
+.claude/launch.json
+.claude/settings.local.json
+.claude/design-gate.json
+__pycache__/
+docs/residencia/guia/*.pdf
+
+# Landing: el material de MACA no se versiona (D-007, D-019 y D-048); vive solo en esta carpeta.
+landing/assets/ramos/
+landing/assets/ramos-norm/
+landing/assets/3d-web-v2/
+landing/assets/resenas/
+landing/assets/fotos/maca-ig/
+landing/capturas-normalizadas.jpg
+landing/referencia/*.png
+# Landing: intermedios pesados del 3D, capturas de QA y sonidos descartados.
+landing/assets/3d-crudo/
+landing/assets/3d-proyectado/
+landing/assets/3d-proyectado-v3/
+landing/assets/3d-armado/
+landing/assets/3d-web/
+landing/assets/3d-web-v3/
+landing/assets/sonidos/*.wav
+!landing/assets/sonidos/transicion-*.wav
+landing/assets/sonidos/descartados/
+landing/capturas/
+landing/3d-fuente/*
+!landing/3d-fuente/*.py

@@ -173,6 +173,9 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
             <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} style={styles.photoButton} />
           </View>
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
+          {photoKey && api.rejectedPhotoKeys.has(photoKey) && (
+            <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
+          )}
           {photoKey && <Button compact variant="quiet" label="Quitar la foto" onPress={() => setPhotoKey(null)} />}
         </View>
 
@@ -255,7 +258,7 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
         {problem !== '' && <Notice tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
-        <Button variant="quiet" label={more ? 'Ocultar más opciones' : 'Más opciones'} onPress={() => setMore(!more)} />
+        <Button variant="quiet" label={more ? 'Ocultar opciones' : 'Otras opciones'} onPress={() => setMore(!more)} />
         {more && (
           <Card>
             <Field label="Descripción para la cotización (opcional)" value={description} onChangeText={setDescription} multiline placeholder="Por ejemplo, rosas rojas envueltas en papel coreano" />

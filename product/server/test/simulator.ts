@@ -1,8 +1,8 @@
 import { env } from 'cloudflare:test';
 import { recordKey, type LocalRecord } from '../../shared/src/protocol/index';
 import { normalizePhone, type EntityName, type Fields, type PushRequest } from '../../shared/src/protocol/types';
-import { ORDER_STATES } from '../src/sync';
-import { clientFields, materialFields, mulberry32, newClient, quoteFields, quotePriceFields, type Random, type TestClient } from './helpers';
+import { nextOrderState, type OrderState } from '../../shared/src/domain/order';
+import { acceptedQuote, clientFields, confirmOrderFields, materialFields, mulberry32, newClient, orderFields, paymentFields, quoteFields, quotePriceFields, type Random, type TestClient } from './helpers';
 
 export interface SimulationOptions {
   seed: number;
@@ -76,12 +76,16 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
     return bump(ctx, 'clientMerge');
   }
   if (roll < 0.45) {
+    if (roll < 0.41) {
+      await acceptedQuote(client, newId('quo'), 50000);
+      return bump(ctx, 'quoteAccept');
+    }
     const owner = pick(random, await live(client, 'client'));
     await client.engine.create('quote', newId('quo'), quoteFields(client, 50000 + Math.floor(random() * 100000), { clientId: owner?.id ?? null }));
     return bump(ctx, 'quoteCreate');
   }
   if (roll < 0.58) {
-    const quote = pick(random, await live(client, 'quote'));
+    const quote = pick(random, (await live(client, 'quote')).filter((candidate) => candidate.fields.status === 'borrador'));
     if (!quote) return;
     await client.engine.update('quote', quote.id, quotePriceFields(50000 + Math.floor(random() * 100000)));
     return bump(ctx, 'quoteUpdate');
@@ -89,15 +93,26 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
   if (roll < 0.66) {
     const orders = await live(client, 'order');
     const converted = new Set(orders.map((order) => order.fields.quoteId));
-    const quote = pick(random, (await live(client, 'quote')).filter((candidate) => !converted.has(candidate.id)));
+    for (const { op, current } of await client.store.listConflicts()) {
+      if (op.entity === 'order' && op.kind === 'create' && op.entityId !== current.id) converted.add(op.fields.quoteId);
+    }
+    const quote = pick(random, (await live(client, 'quote')).filter((candidate) => candidate.fields.status === 'aceptada' && !converted.has(candidate.id)));
     if (!quote) return;
-    await client.engine.createOrder(newId('ord'), { quoteId: quote.id, state: 'nuevo' });
+    await client.engine.createOrder(newId('ord'), orderFields(client, quote.id, quote.fields));
     return bump(ctx, 'orderCreate');
   }
   if (roll < 0.74) {
     const order = pick(random, await live(client, 'order'));
     if (!order) return;
-    await client.engine.update('order', order.id, { state: pick(random, ORDER_STATES) ?? 'confirmado' });
+    const from = order.fields.state as OrderState;
+    const to = nextOrderState(from, 'recoleccion');
+    if (!to || to === 'entregado') return;
+    const history = JSON.parse(String(order.fields.stateHistory));
+    const at = '2026-11-13T18:10:00Z';
+    if (from === 'pendiente_anticipo') await client.engine.update('order', order.id, confirmOrderFields(client));
+    else await client.engine.update('order', order.id, {
+      state: to, stateHistory: JSON.stringify([...history, { from, to, at, by: client.link.uid }]),
+    });
     return bump(ctx, 'orderUpdate');
   }
   if (roll < 0.84) {
@@ -105,7 +120,7 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
     if (!order) return;
     const id = newId('pay');
     const reference = `ref-${n}-${id}`;
-    await client.engine.appendPayment(id, { orderId: order.id, amountCents: 1000 + Math.floor(random() * 9000), reference });
+    await client.engine.appendPayment(id, paymentFields(client, order.id, 1000 + Math.floor(random() * 9000), { note: reference }));
     ctx.createdPayments.set(reference, { client, id });
     return bump(ctx, 'paymentAppend');
   }
@@ -116,12 +131,9 @@ async function randomMutation(client: TestClient, ctx: Context): Promise<void> {
     if (!original) return;
     const id = newId('rev');
     const reference = `rev-${n}-${id}`;
-    await client.engine.appendPayment(id, {
-      orderId: original.fields.orderId ?? null,
-      amountCents: -Number(original.fields.amountCents),
-      reverses: original.id,
-      reference,
-    });
+    await client.engine.appendPayment(id, paymentFields(client, String(original.fields.orderId), -Number(original.fields.amountCents), {
+      reverses: original.id, note: reference,
+    }));
     ctx.createdPayments.set(reference, { client, id });
     return bump(ctx, 'paymentReverse');
   }
@@ -218,7 +230,7 @@ export async function simulate(options: SimulationOptions): Promise<SimulationRe
 
   // 4. Payments: no duplicates and no silent losses.
   const { results: duplicated } = await env.DB.prepare(
-    "SELECT json_extract(fields, '$.reference') AS reference, COUNT(*) AS n FROM records WHERE entity = 'payment' AND deleted_at IS NULL GROUP BY reference HAVING n > 1",
+    "SELECT json_extract(fields, '$.note') AS reference, COUNT(*) AS n FROM records WHERE entity = 'payment' AND deleted_at IS NULL GROUP BY reference HAVING n > 1",
   ).all<{ reference: string; n: number }>();
   for (const row of duplicated) violations.push(`pago duplicado ${row.reference} (${row.n} veces)`);
   for (const [reference, created] of ctx.createdPayments) {

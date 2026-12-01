@@ -2,7 +2,7 @@
   "expo": {
     "name": "MACA",
     "slug": "maca",
-    "version": "0.2.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -49,6 +49,7 @@
         }
       ],
       "expo-font",
+      "expo-notifications",
       [
         "expo-image-picker",
         {

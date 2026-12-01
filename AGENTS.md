@@ -89,6 +89,25 @@ If a new decision appears during CAVEMAN, return to NORMAL and update the approv
 - Keep rollback concrete and proportional to the change.
 - Use `PASS`, `FAIL`, `WARN`, and `SKIP` precisely. `SKIP` never means a check passed.
 
+## Design gate (every visible change)
+
+Any request that creates or changes something visible (a screen, prototype, button, label, color or
+motion) follows `docs/residencia/ux/08-protocolo-de-diseno.md` before code and before showing it to
+Ignacio. Size and timing do not matter: a small request in the middle of a conversation follows it too.
+
+1. Write the florists' mental model first, with its source.
+2. One task per screen: at most 12 visible elements and no how-to lines.
+3. Cold-open and first-glance tests: someone who did not design it sees only the screenshot and states
+   its purpose and main action, and on a blurred copy names the three zones seen first; the protagonist
+   must come first and the main action within the three. Record both (`npm run design:cold-open ... --orden`).
+   At most three text sizes besides the title, and only two large elements.
+4. Use the house patterns and keep one gold moment.
+5. Make a prototype with alternatives; Ignacio chooses before any code.
+6. Attach the step-5 audit table.
+
+An adversarial review of a change that touches anything visible always has both halves, code and
+design. Never request or accept only one half.
+
 ## Context engineering
 
 Start from `docs/engineering/README.md`. Prefer the smallest authoritative
@@ -130,6 +149,16 @@ Globs: `**/*.test.*`, `**/*.spec.*`, `test/**/*`, `tests/**/*`
 - Treat unexpected warnings or logs as evidence to classify.
 - Do not weaken assertions merely to make a suite pass.
 
+### ui-design
+
+Globs: `product/app/src/ui/**/*`, `product/app/src/shell/**/*`, `**/prototipo-*.html`, `docs/residencia/ux/**/*`, `landing/**/*.html`, `landing/**/*.css`, `landing/**/*.js`
+
+- Before changing anything visible, even for a small request, read docs/residencia/ux/08-protocolo-de-diseno.md.
+- Pass the cold-open and first-glance tests: the screen alone states its purpose, and on a blurred copy the protagonist is seen first and the main action within the first three.
+- Stay within 12 visible elements, no how-to lines, one gold moment and the house patterns.
+- Prototype with alternatives and get Ignacio's choice before code.
+- Reviews of visible changes always include the design half.
+
 ### universal
 
 Globs: `**/*`
@@ -149,6 +178,7 @@ Estado: inactiva.
 
 - Review from an independent or clean context.
 - Classify findings as Blocker, Major, Minor, or Question.
+- When the change touches anything visible, review both halves, code and design (docs/residencia/ux/08-protocolo-de-diseno.md), including the cold-open test.
 - Correct all Blockers and Majors before closure.
 - Use the adversarial checklist in AGENTS.md when the harness cannot invoke this skill.
 

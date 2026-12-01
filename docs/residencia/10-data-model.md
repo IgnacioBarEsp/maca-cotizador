@@ -60,7 +60,7 @@ El servidor lo siembra en una migración (`0003_seed_setting.sql`), con `created
 |---|---|---|---|
 | `factors` | Lista `[{id, label, multiplier, isBase}]` | Sí | Al menos uno, con exactamente un `isBase`. Precarga: "100 %" ×2.6 (base), "80 %" ×1.8 y "75 %" ×1.75 (D-012) |
 | `depositPercent` | Entero 0–100 | Sí | Precarga 50 |
-| `quoteValidDays` | Entero 1–60 | No | Cuando falta, la vigencia es de 3 días locales desde el envío ([diseño del cotizador](../../openspec/changes/build-quoter/design.md#decisions)) |
+| `quoteValidDays` | Entero 1–60 | No | Cuando falta, la vigencia es de 3 días locales desde el envío ([diseño del cotizador](../../openspec/changes/archive/2026-11-28-build-quoter/design.md#decisions)) |
 | `leadTimeHours` | Entero ≥ 0 | Sí | Precarga 48 |
 | `shifts` | Lista `[{id, label, start, end, weekdays}]` | Sí | Precarga los dos turnos de envío y la regla de los lunes de "¿Cómo comprar?" |
 | `noDeliveryWeekdays` | Lista de días | No | Precarga domingo |

@@ -1,0 +1,203 @@
+{
+ "nota": "Datos públicos del prototipo: sin precios, costos ni recetas. Fotos de MACA: uso local hasta que la florería autorice publicarlas.",
+ "ramos": [
+  {
+   "id": "lyla",
+   "nombre": "Lyla",
+   "descripcion": "Ramo redondo con rosas lilas/moradas, malibu y leti/estatis mayormente morado/lila. Estilo bouquet.",
+   "foto": "assets/ramos/lyla.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": true,
+   "fotoNormalizada": "assets/ramos-norm/lyla.webp"
+  },
+  {
+   "id": "alexia",
+   "nombre": "Alexia",
+   "descripcion": "Ramo redondo con girasoles y leti/estatis. Estilo redondo picos sencillos.",
+   "foto": "assets/ramos/alexia.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/alexia.webp"
+  },
+  {
+   "id": "yudith",
+   "nombre": "Yudith",
+   "descripcion": "Bouquet abierto con rosas hermosas, gerberas rosas pastel, claveles, roxana, perritos, clavelina y encaje. Estilo bouquet.",
+   "foto": "assets/ramos/yudith.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/yudith.webp"
+  },
+  {
+   "id": "favorito",
+   "nombre": "Favorito",
+   "descripcion": "Ramo redondo con rosas hermosas, rosas rojas, leticia rosas y morada y chabela. Estilo redondo con dobleces rectangulares.",
+   "foto": "assets/ramos/favorito.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/favorito.webp"
+  },
+  {
+   "id": "dany",
+   "nombre": "Dany",
+   "descripcion": "Ramo redondo con rosas blancas, gerberas rosas pastel o blancas, claveles, malibu y manzanilla. Redondo picos sencillos.",
+   "foto": "assets/ramos/dany.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/dany.webp"
+  },
+  {
+   "id": "joyce",
+   "nombre": "Joyce",
+   "descripcion": "Bouquet abierto con rosas hermosas, gerberas rosas pastel, claveles y clavelina. Estilo bouquet.",
+   "foto": "assets/ramos/joyce.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/joyce.webp"
+  },
+  {
+   "id": "carla",
+   "nombre": "Carla",
+   "descripcion": "Ramo redondo con dobles rectangulo con gerberas (blancas y rosas), chabela, Anat, clavelina y claveles. Redondo con dobles rectangulares.",
+   "foto": "assets/ramos/carla.webp",
+   "tecnica": "Ramo redondo con dobles rectangulo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/carla.webp"
+  },
+  {
+   "id": "roses-y-lilys",
+   "nombre": "Roses y Lilys",
+   "descripcion": "Ramo redondo con rosas (blancas, hermosas y rositas), lilis rosas y dolar. Redondo sencillo de picos.",
+   "foto": "assets/ramos/roses-y-lilys.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/roses-y-lilys.webp"
+  },
+  {
+   "id": "docena-de-rosas",
+   "nombre": "Docena de rosas",
+   "descripcion": "Bouquet abierto con rosas (cualquier color) y dolar. Estilo bouquet sencillo.",
+   "foto": "assets/ramos/docena-de-rosas.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/docena-de-rosas.webp"
+  },
+  {
+   "id": "scarlett",
+   "nombre": "Scarlett",
+   "descripcion": "Bouquet abierto con rosas rojas y gerberas naranjas. Estilo bouquet doble.",
+   "foto": "assets/ramos/scarlett.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/scarlett.webp"
+  },
+  {
+   "id": "zugey",
+   "nombre": "Zugey",
+   "descripcion": "Bouquet abierto con rosas rojas, claveles rosas y gypsophilia. Estilo bouquet doble.",
+   "foto": "assets/ramos/zugey.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/zugey.webp"
+  },
+  {
+   "id": "alessandro",
+   "nombre": "Alessandro",
+   "descripcion": "Ramo redondo con surtidos (margaritas) rojas/guindas y gerberas rojas. Estilo ramo redondo de picos.",
+   "foto": "assets/ramos/alessandro.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/alessandro.webp"
+  },
+  {
+   "id": "evy",
+   "nombre": "Evy",
+   "descripcion": "Bouquet abierto con ini gerberas pomposas, Lisianthus blanco, rosas señorita/caricia/hermosa, miller, delphinium azul y perrito blanco. Estilo bouquet doble.",
+   "foto": "assets/ramos/evy.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/evy.webp"
+  },
+  {
+   "id": "berenice",
+   "nombre": "Berenice",
+   "descripcion": "Bouquet abierto con rosas moradas, rosas blancas y dolar. Estilo bouquet doble.",
+   "foto": "assets/ramos/berenice.webp",
+   "tecnica": "Bouquet abierto",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/berenice.webp"
+  },
+  {
+   "id": "aurora",
+   "nombre": "Aurora",
+   "descripcion": "Ramo redondo con rosas hermosas, rosas blancas, mathiola o alelhí y claveles. Estilo redondo picos.",
+   "foto": "assets/ramos/aurora.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/aurora.webp"
+  },
+  {
+   "id": "maite",
+   "nombre": "Maite",
+   "descripcion": "Ramo redondo con rosas hermosas, Anat y letícia oestais. Estilo redondo rectángulos.",
+   "foto": "assets/ramos/maite.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/maite.webp"
+  },
+  {
+   "id": "frida",
+   "nombre": "Frida",
+   "descripcion": "Ramo redondo con rosas hermosas, gerberas rosas pastel y orquídea. Estilo redondo con rectángulos.",
+   "foto": "assets/ramos/frida.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/frida.webp"
+  },
+  {
+   "id": "gerberas-pastel",
+   "nombre": "Gerberas pastel",
+   "descripcion": "Ramo redondo con claveles rosas pastel y blancos y gerberas blancas. Estilo redondo con picos.",
+   "foto": "assets/ramos/gerberas-pastel.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/gerberas-pastel.webp"
+  },
+  {
+   "id": "gerberas-redondo",
+   "nombre": "Gerberas redondo",
+   "descripcion": "Ramo redondo con gerberas tonos rosas surtidos, surtidos (anat, chabela, vikingos, etc.) y anojos de clavo. Estilo redondo de picos.",
+   "foto": "assets/ramos/gerberas-redondo.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/gerberas-redondo.webp"
+  },
+  {
+   "id": "gerbera-corazn",
+   "nombre": "Gerbera corazón",
+   "descripcion": "Ramo con base de cartón o unicel con gerberas rosas y blancas. Estilo con picos.",
+   "foto": "assets/ramos/gerbera-corazn.webp",
+   "tecnica": "Ramo con base de cartón o unicel",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/gerbera-corazn.webp"
+  },
+  {
+   "id": "noche-estrellada",
+   "nombre": "Noche estrellada",
+   "descripcion": "Ramo redondo con girasoles, Vikingo, aragritas blancas y Conchita. Estilo bouquete.",
+   "foto": "assets/ramos/noche-estrellada.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/noche-estrellada.webp"
+  },
+  {
+   "id": "mary",
+   "nombre": "Mary",
+   "descripcion": "Ramo redondo con Rosas, chabela y gerberas. Estilo redondo de picos.",
+   "foto": "assets/ramos/mary.webp",
+   "tecnica": "Ramo redondo",
+   "tieneJumbo": false,
+   "fotoNormalizada": "assets/ramos-norm/mary.webp"
+  }
+ ]
+}

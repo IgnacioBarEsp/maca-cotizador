@@ -8,7 +8,7 @@ import { loadCatalog, materialInputOf, modelInputOf, saveFactors, saveMaterial, 
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
-  anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
   readQuotes, repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
@@ -67,6 +67,26 @@ describe('cotizaciones y clientes de la app', () => {
     expect(seasonal.finalPriceCents).toBe(124800);
     expect(editDraft(seasonal, { lines: [...seasonal.lines, line] }).finalPriceCents).toBe(150800);
     expect(changedPriceSuggestion(seasonal)).toBeNull();
+  });
+
+  it('avisa al retomar un borrador con precios antiguos y mantiene el precio escrito al aplicar los de hoy', async () => {
+    const { deps, draft, catalog } = await fixture();
+    const stored = await saveDraft(deps, draft);
+    const reopened = draftFromRecord(stored);
+    const formatOnly = catalog.factors.map((factor) => ({ ...factor, multiplier: factor.multiplier + '0' }));
+    expect(draftPricesChanged(reopened, formatOnly)).toBe(false);
+
+    const factors = catalog.factors.map((factor) => factor.isBase ? { ...factor, multiplier: '3.5' } : factor);
+    expect(draftStaleLines(reopened, catalog.materials)).toEqual([]);
+    expect(draftPricesChanged(reopened, factors)).toBe(true);
+    const updated = repriceDraft(reopened, catalog.materials, undefined, factors);
+    expect(updated.finalPriceCents).toBe(35000);
+    expect(draftPricesChanged(updated, factors)).toBe(false);
+
+    const negotiated = editDraft(reopened, { finalPriceCents: 27000, finalReason: 'Precio acordado' });
+    const manual = repriceDraft(negotiated, catalog.materials, undefined, factors);
+    expect(manual).toMatchObject({ finalPriceCents: 27000, finalReason: 'Precio acordado' });
+    expect(changedPriceSuggestion(manual)).toBe(35000);
   });
 
   it('cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike', async () => {
@@ -398,6 +418,19 @@ describe('cotizaciones y clientes de la app', () => {
     const clientId = await addClient(deps);
     const quote = await saveDraft(deps, editDraft(draft, { clientId }));
     expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ validUntil: '2026-12-03' });
+  });
+
+  it('una cotización nueva aplica las reglas guardadas sin volver a escribir los precios', async () => {
+    const { deps, draft } = await fixture();
+    await deps.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, fields: SEED_SETTINGS, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false,
+    }], {});
+    await saveFactors(deps, undefined, { quoteValidDays: 10, depositPercent: 0 });
+    const setting = (await deps.store.getRecord('setting', SETTING_ID))!;
+    expect(setting.fields).toMatchObject({ factors: SEED_SETTINGS.factors, quoteValidDays: 10, depositPercent: 0 });
+    const clientId = await addClient(deps);
+    const quote = await saveDraft(deps, editDraft(draft, { clientId }));
+    expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ shareDepositPercent: 0, validUntil: '2026-12-06' });
   });
 
   it('al volver a compartir conserva la descripción y el anticipo que vio el cliente', async () => {

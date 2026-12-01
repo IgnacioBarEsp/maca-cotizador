@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "load-real-catalog",
+  "issue": 43,
+  "reviewedOn": "2026-11-28",
+  "evidenceRef": "docs/residencia/evidence/E-016-load-real-catalog.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Dónde mirar ya enlaza el índice de evidencias, que ahora incluye E-016.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan no cambia: la carga del catálogo real ya estaba prevista antes del piloto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No agrega preguntas: el catálogo real salió del material que MACA ya entregó.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción no cambia: sigue la sesión con las floristas y el piloto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito de la carga del catálogo se registra en la historia; la guía 04 lo recoge con el cierre del piloto.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La carga del catálogo está dentro del alcance aprobado.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/evidence/E-015-build-quoter.md"
+      ]
+    }
+  ]
+}

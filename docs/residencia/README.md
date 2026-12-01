@@ -37,6 +37,10 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 23. [Tesis de residencia](tesis/README.md): el reporte final (Anexo XXVIII) redactado como tesis, capítulo por capítulo, con fuentes verificadas. Primero el [capítulo I](tesis/capitulo-1-generalidades.md).
 24. [E-014 — experiencia MACA](evidence/E-014-maca-experience.md): sistema de diseño de la dirección B, catálogo con fotos y receta con − y +, con las capturas junto a la referencia (D-045, D-046).
 25. [E-015 — cotizador desde un ramo](evidence/E-015-build-quoter.md) reúne los resultados de #112, incluida la API desplegada con dos cuentas ficticias, la CPU del Worker, el recorrido en el Galaxy S21 y la verdad visual contra la dirección B. La sesión con las floristas sigue en el plan de experiencia.
+26. [E-016 — cargar el catálogo completo](evidence/E-016-load-real-catalog.md) registra la carga del catálogo de MACA en un solo archivo (#43): el plan antes de cargar, la prueba con un paquete ficticio y la llegada del catálogo real al Galaxy S21, solo con conteos.
+27. [E-017 — Pedidos](evidence/E-017-build-orders.md) reúne las pruebas locales y las comparaciones con la tarjeta del cliente y la landing de #123.
+28. [E-018 — deuda de producto y gates de D-041](evidence/E-018-pay-product-debt.md) reúne la revisión del alcance, las pruebas de interfaz y la evidencia de QA del #128.
+29. [E-019 — «Más» pasa a «Ajustes»](evidence/E-019-reorganize-app-settings.md) reúne la barra de cinco pestañas, Ajustes, Preferencias y la carga desde Catálogo de #126, con las capturas del S21 y de Edge frente al prototipo v4 y la [revisión adversarial](evidence/E-019-revision-adversarial.md).
 
 ## Guías para Ignacio
 

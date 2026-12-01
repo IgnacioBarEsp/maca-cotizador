@@ -4,10 +4,15 @@ import { describeProblem } from '../catalog/repository';
 
 const entityNames: Record<EntityName, string> = {
   quote: 'Cotización', client: 'Ficha', material: 'Flor o insumo', model: 'Ramo',
-  setting: 'Mis precios', order: 'Pedido', payment: 'Pago',
+  setting: 'Precios y descuentos', order: 'Pedido', payment: 'Pago',
 };
 
 function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
+  if (entity === 'setting') {
+    const names = Object.keys(proposed);
+    if (names.length > 0 && names.every((key) => key === 'quoteValidDays' || key === 'depositPercent')) return 'Reglas de tus cotizaciones';
+    return entityNames.setting;
+  }
   const key = entity === 'quote' ? 'title' : 'name';
   const name = saved?.[key] ?? proposed[key];
   return typeof name === 'string' && name.trim() ? `${entityNames[entity]} «${name.trim()}»` : entityNames[entity];

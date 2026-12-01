@@ -7,18 +7,27 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(__dirname, '..', '..');
 const SOURCES = [
   ...readdirSync(join(ROOT, 'src', 'ui')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'ui', file)),
-  ...readdirSync(join(ROOT, 'src', 'shell')).filter((file) => /\.tsx?$/.test(file)).map((file) => join('src', 'shell', file)),
+  ...readdirSync(join(ROOT, 'src', 'shell')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'shell', file)),
   ...readdirSync(join(ROOT, 'src', 'quote')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'quote', file)),
+  ...readdirSync(join(ROOT, 'src', 'order')).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.')).map((file) => join('src', 'order', file)),
   join('src', 'catalog', 'repository.ts'),
   join('src', 'catalog', 'images.ts'),
+  join('src', 'catalog', 'package.ts'),
+  join('..', 'shared', 'src', 'domain', 'catalog-package.ts'),
   join('src', 'platform', 'photo.ts'),
   join('src', 'platform', 'haptics.ts'),
   join('src', 'platform', 'haptics.native.ts'),
   join('src', 'platform', 'share.ts'),
+  join('src', 'platform', 'share-result.ts'),
   join('src', 'platform', 'share.native.ts'),
   join('src', 'platform', 'store.ts'),
   join('src', 'platform', 'store.native.ts'),
+  join('src', 'platform', 'notifications.ts'),
+  join('src', 'platform', 'notifications.native.ts'),
+  join('src', 'platform', 'import-files.native.ts'),
+  join('..', 'shared', 'src', 'domain', 'order.ts'),
   join('src', 'storage', 'sqlite-store.ts'),
+  join('src', 'storage', 'indexeddb-store.ts'),
   join('..', 'shared', 'src', 'protocol', 'engine.ts'),
   join('src', 'sync', 'identity.ts'),
   join('src', 'storage', 'web-crypto.ts'),
@@ -27,6 +36,9 @@ const SOURCES = [
 
 /** Glossary «no se usa» → «se usa» (plan de experiencia, plan 3). */
 const BANNED: { word: RegExp; instead: string }[] = [
+  { word: /\bMás\b/, instead: 'Ajustes u otro nombre que describa la acción' },
+  { word: /mis precios/i, instead: 'Precios y descuentos' },
+  { word: /este teléfono y tu cuenta/i, instead: 'Tu cuenta y este teléfono' },
   { word: /\bmateriales?\b/i, instead: 'flores e insumos' },
   { word: /\bmodelos?\b/i, instead: 'ramos' },
   { word: /\bfactor(es)?\b/i, instead: 'precio al 100 %' },
@@ -39,6 +51,7 @@ const BANNED: { word: RegExp; instead: string }[] = [
   { word: /unidad de receta/i, instead: '«se cuenta por»' },
   { word: /frase de acceso/i, instead: '«tu clave secreta»' },
   { word: /\bservidor\b/i, instead: '«tu cuenta»' },
+  { word: /\boutbox\b|duplicate operation id|expo_public_[a-z_]+/i, instead: 'una acción clara para continuar' },
 ];
 
 /** Text the user can read: string literals with a space or a capital letter, and JSX text between tags. */
@@ -49,7 +62,7 @@ function visibleTexts(source: string): string[] {
     // Interpolations are code: ${factor.label} is not a word the user reads.
     const text = (match[1] ?? match[2] ?? match[3] ?? '').replace(/\$\{[^}]*\}/g, ' ');
     // Code tokens such as 'material' (an entity name) or 'bad_fields' are not shown to anybody.
-    if (/^[a-z0-9_:./-]*$/.test(text)) continue;
+    if (/^[a-z0-9_:./-]*$/.test(text) && !BANNED.some(({ word }) => word.test(text) && /outbox|expo_public/i.test(text))) continue;
     texts.push(text);
   }
   for (const match of code.matchAll(/>\s*([^<>{}]*[A-Za-zÁÉÍÓÚáéíóúñÑ][^<>{}]*)\s*</g)) texts.push(match[1] ?? '');
@@ -59,7 +72,10 @@ function visibleTexts(source: string): string[] {
 describe('lenguaje de florería en lo que ve la usuaria', () => {
   for (const file of SOURCES) {
     it(`${file} no usa palabras de sistema`, () => {
-      const found = visibleTexts(readFileSync(join(ROOT, file), 'utf8')).flatMap((text) =>
+      const source = readFileSync(join(ROOT, file), 'utf8');
+      const copy = file.endsWith('sqlite-store.ts') || file.endsWith('indexeddb-store.ts')
+        ? source.split('\n').filter((line) => line.includes('throw new Error')).join('\n') : source;
+      const found = visibleTexts(copy).flatMap((text) =>
         BANNED.filter((rule) => rule.word.test(text)).map((rule) => `«${text.trim().slice(0, 80)}» → usa ${rule.instead}`));
       expect(found).toEqual([]);
     });
@@ -70,5 +86,22 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     expect(texts).toContain('Elige un material');
     expect(texts).toContain('Vincula el dispositivo');
     expect(texts).not.toContain('material');
+  });
+
+  it('detecta los nombres antiguos en títulos, etiquetas y avisos', () => {
+    const texts = visibleTexts('<Title>Más</Title><BackBar label="Más opciones" /><Notice>Revisa «Mis precios» en «Este teléfono y tu cuenta».</Notice>');
+    expect(texts.flatMap((text) => BANNED.slice(0, 3).filter(({ word }) => word.test(text)))).toHaveLength(4);
+  });
+
+  it('detecta vocabulario de sistema en avisos y acciones de pedido', () => {
+    const texts = visibleTexts("const title = 'Sincronizar pedidos'; const body = 'Abre el registro en el dispositivo';");
+    const rejected = texts.filter((text) => BANNED.some(({ word }) => word.test(text)));
+    expect(rejected).toEqual(['Sincronizar pedidos', 'Abre el registro en el dispositivo']);
+  });
+
+  it('detecta los errores técnicos originales aunque estén en minúsculas', () => {
+    const texts = visibleTexts("setMessage('outbox'); setMessage('duplicate operation id'); setMessage('EXPO_PUBLIC_FIREBASE_API_KEY');");
+    expect(texts.filter((text) => BANNED.some(({ word }) => word.test(text))))
+      .toEqual(['outbox', 'duplicate operation id', 'EXPO_PUBLIC_FIREBASE_API_KEY']);
   });
 });

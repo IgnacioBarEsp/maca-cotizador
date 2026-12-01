@@ -182,7 +182,7 @@ function editableFields(quote: QuoteValues): Fields {
 
 function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[]): QuoteDraft {
   const { lines } = values;
-  const orderedFactors = [...factors].sort((a, b) => Number(b.isBase) - Number(a.isBase));
+  const orderedFactors = orderedQuoteFactors(factors);
   const numbers = storedNumbers(lines, orderedFactors, null);
   const finalPriceCents = numbers.references[0]?.priceCents ?? null;
   return {
@@ -210,6 +210,11 @@ export function openBouquetQuote(
     entry: 'modelo', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices,
     lines: linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, useSeasonPrices),
   }, factors);
+}
+
+export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[]): QuoteDraft {
+  const { finalPriceCents, ...snapshot } = values;
+  return editDraft(newDraft({ ...snapshot, useSeasonPrices: false }, factors), { finalPriceCents });
 }
 
 export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
@@ -263,9 +268,25 @@ export function draftStaleLines(quote: Pick<QuoteRecord, 'status' | 'lines' | 'u
   return staleLines(quote.lines, byId, quote.useSeasonPrices);
 }
 
-export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices): QuoteDraft {
+function orderedQuoteFactors(factors: Factor[]): Factor[] {
+  return [...factors].sort((a, b) => Number(b.isBase) - Number(a.isBase));
+}
+
+export function draftPricesChanged(draft: Pick<QuoteDraft, 'references'>, factors: Factor[]): boolean {
+  const previous = factorsOf(draft.references);
+  const current = orderedQuoteFactors(factors);
+  return previous.length !== current.length || current.some((factor, index) => {
+    const before = previous[index];
+    return !before || before.id !== factor.id || before.label !== factor.label
+      || !Rational.fromDecimal(before.multiplier).sub(Rational.fromDecimal(factor.multiplier)).isZero()
+      || before.isBase !== factor.isBase;
+  });
+}
+
+export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices, factors = factorsOf(draft.references)): QuoteDraft {
   const lines = refreshLines(draft.lines, new Map(materials.map((material) => [material.id, material])), useSeasonPrices);
-  return editDraft(draft, { lines, useSeasonPrices });
+  const numbers = storedNumbers(lines, orderedQuoteFactors(factors), draft.finalPriceCents);
+  return editDraft({ ...draft, references: numbers.references }, { lines, useSeasonPrices });
 }
 
 /**
@@ -302,6 +323,16 @@ function quoteValidation(entity: 'client' | 'quote', fields: Fields): void {
 
 function fieldsChanged(before: Fields, after: Fields): Fields {
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => (before[key] ?? null) !== (value ?? null)));
+}
+
+export function counterQuoteFields(draft: QuoteDraft, author: string, at: string): Fields {
+  const fields = {
+    ...editableFields(draft),
+    modelId: draft.modelId, entry: 'mostrador', status: 'aceptada',
+    createdBy: author, createdAt: at, acceptedAt: at, shareImage: false,
+  };
+  quoteValidation('quote', fields);
+  return fields;
 }
 
 export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<QuoteRecord> {

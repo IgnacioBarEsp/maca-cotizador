@@ -2,20 +2,28 @@
 // The flow comes from the spike client (ADR-001 evidence) with the product additions: passphrase on the web,
 // inactivity lock on both platforms and the account `uid` kept for authorship (10-data-model §2).
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import { floristError } from './floristError';
 import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
-import { pendingImages, uploadQueued, type ImageTransport } from '../catalog/images';
+import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readOrders } from '../order/repository';
+import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
+import { orderNotificationPlatform } from '../platform/notifications';
+import { phonePreferences } from '../platform/preferences';
+import type { DevicePreferences } from '../platform/preferences-store';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
+import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import { runSessionAction } from './session-action';
+import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -23,6 +31,7 @@ const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const UID_META = 'uid';
+const updateReminders = createReminderController(orderNotificationPlatform);
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -65,22 +74,57 @@ export function useSession() {
   const [session, setSession] = useState<Session | null>(null);
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
+  const [orderData, setOrderData] = useState<ReturnType<typeof readOrders> | null>(null);
+  const [ordersEnabled, setOrdersEnabled] = useState(false);
+  const [lastPullAt, setLastPullAt] = useState<string | null>(null);
+  const [reminderStatus, setReminderStatus] = useState<ReminderStatus>('off');
+  const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const [failed, setFailed] = useState<FailedOp[]>([]);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [pending, setPending] = useState(0);
+  const [rejectedPhotoKeys, setRejectedPhotoKeys] = useState<ReadonlySet<string>>(new Set());
   const [report, setReport] = useState<SyncReport | null>(null);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
   const sessionRef = useRef<Session | null>(null);
+  const reminderVersion = useRef(0);
+  const requestReminderPermission = useRef(false);
   const lastActivity = useRef(Date.now());
 
+  const refreshReminders = useCallback(async (current: Session) => {
+    if (!orderNotificationPlatform.supported) return;
+    const version = ++reminderVersion.current;
+    try {
+      const enabled = phonePreferences.getSnapshot().reminders && Boolean(current.linkedCode);
+      const book = enabled && current.linkedCode ? readOrders(await current.store.listRecords()) : null;
+      if (sessionRef.current !== current || reminderVersion.current !== version) return;
+      const request = enabled && requestReminderPermission.current;
+      if (request) requestReminderPermission.current = false;
+      const now = new Date();
+      const future = book ? planReminders(book.orders, book.shifts, now) : [];
+      const presented = book ? planReminders(book.orders, book.shifts, now, true) : [];
+      const status = await updateReminders(enabled, future, request, presented);
+      if (sessionRef.current === current && reminderVersion.current === version) {
+        setReminderStatus(status);
+      }
+    } catch {
+      if (sessionRef.current === current && reminderVersion.current === version) setReminderStatus('error');
+    }
+  }, []);
+
   const refresh = useCallback(async (current: Session) => {
-    const records = await current.store.listRecords();
+    const [records, rejected, pullAt, canWriteOrders] = await Promise.all([
+      current.store.listRecords(), rejectedPhotos(current.store), current.store.getMeta(META.lastPullAt), current.engine.ordersEnabled(),
+    ]);
     if (sessionRef.current !== current) return;
     setCatalog(readCatalog(records));
+    setRejectedPhotoKeys(rejected);
     setQuoteData(readQuotes(records));
+    setOrderData(readOrders(records));
+    setOrdersEnabled(canWriteOrders);
+    setLastPullAt(pullAt);
     setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
     setFailed(await current.store.listFailed());
     setConflicts(await current.store.listConflicts());
@@ -88,15 +132,18 @@ export function useSession() {
 
   const adopt = useCallback(
     async (next: Session) => {
+      await phonePreferences.load(async () => Boolean(next.linkedCode && (await next.store.getMeta(LEGACY_REMINDERS_META)) === 'yes'));
       sessionRef.current = next;
       setSession(next);
       await refresh(next);
+      void refreshReminders(next);
     },
-    [refresh],
+    [refresh, refreshReminders],
   );
 
   const open = useCallback(
     async (passphrase?: string) => {
+      void cleanShareCache().catch(() => {});
       const opened = await openPlatformStore(passphrase);
       // A new database (fresh install, lost key or new passphrase) never reuses an old credential: link again.
       if (opened.freshDatabase) await clearCredential(opened.store);
@@ -119,6 +166,7 @@ export function useSession() {
     let cancelled = false;
     const start = async () => {
       if (usesPassphrase) {
+        await phonePreferences.load();
         setPassphraseIsNew(!(await passphraseExists()));
         if (!cancelled) setPhase('frase');
         return;
@@ -135,14 +183,14 @@ export function useSession() {
     if (Platform.OS === 'web') {
       acquireSingleTabLock((acquired) => {
         if (!acquired) setPhase('otra-pestaña');
-        else void start().catch((error: unknown) => setMessage(String(error)));
+        else void start().catch((error: unknown) => setMessage(floristError(error, 'No pude abrir MACA. Vuelve a intentarlo.')));
       });
       void (async () => {
         const [serviceWorker, persisted] = await Promise.all([registerServiceWorker(), requestPersistence()]);
         if (!cancelled) setWeb({ serviceWorker, persisted, standalone: isStandalone(), ios: isIos() });
       })();
     } else {
-      void start().catch((error: unknown) => setMessage(String(error)));
+      void start().catch((error: unknown) => setMessage(floristError(error, 'No pude abrir MACA. Vuelve a intentarlo.')));
     }
     return () => {
       cancelled = true;
@@ -160,7 +208,7 @@ export function useSession() {
         setPassphraseIsNew(false);
         setPhase('lista');
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : String(error));
+        setMessage(floristError(error, 'No pude abrir con esa clave. Revísala y vuelve a intentar.'));
       } finally {
         setBusy(false);
       }
@@ -174,11 +222,13 @@ export function useSession() {
     setSession(null);
     setCatalog(null);
     try {
+      await updateReminders(false, []);
+      await cleanShareCache(true).catch(() => {});
       await forgetLocalData(open?.store);
       setPassphraseIsNew(true);
       setMessage('Se borró lo de este navegador. Crea una clave nueva y vuelve a entrar con tu cuenta.');
-    } catch (error) {
-      setMessage(`${error instanceof Error ? error.message : String(error)} Cierra las otras ventanas de MACA y recarga la página.`);
+    } catch {
+      setMessage('No pude borrar lo guardado aquí. Cierra las otras ventanas de MACA y recarga la página.');
     }
     setPhase('frase');
   }, []);
@@ -228,7 +278,7 @@ export function useSession() {
       if (!background) setMessage('');
       const result = await runSessionAction(() => work(current), () => refresh(current));
       if (!result.ok) {
-        setMessage(result.error instanceof Error ? result.error.message : String(result.error));
+        setMessage(floristError(result.error));
       } else if (!result.refreshed) {
         setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
       }
@@ -245,23 +295,26 @@ export function useSession() {
     try {
       await run(async (current) => {
         const result = await current.engine.sync();
+        if (result.state === 'synced') void refreshReminders(current);
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
         setReport(result);
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
+          await cleanShareCache(true).catch(() => {});
           await clearCredential(current.store);
           await adopt(await startSession(current.store));
+          await updateReminders(false, []);
           setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
-        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Este teléfono y tu cuenta». Lo pendiente se conserva.');
+        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
       }, { background: true });
     } finally {
       syncing.current = false;
     }
-  }, [run, adopt]);
+  }, [run, adopt, refreshReminders]);
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
@@ -277,10 +330,13 @@ export function useSession() {
       const ok = await run(async (current) => {
         result = await work({ store: current.store, engine: current.engine, author: current.author, now: () => new Date().toISOString(), newId: () => Crypto.randomUUID() });
       });
-      if (ok) syncSoon();
+      if (ok) {
+        syncSoon();
+        if (sessionRef.current) void refreshReminders(sessionRef.current);
+      }
       return ok ? result : null;
     },
-    [run, syncSoon],
+    [run, syncSoon, refreshReminders],
   );
 
   useEffect(() => {
@@ -291,7 +347,11 @@ export function useSession() {
       if (visible()) void sync();
     }, POLL_INTERVAL_MS);
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void sync();
+      if (state === 'active') {
+        void cleanShareCache().catch(() => {});
+        void refreshReminders(session);
+        void sync();
+      }
     });
     const online = () => void sync();
     const onVisibility = () => {
@@ -309,7 +369,7 @@ export function useSession() {
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
-  }, [session, phase, sync]);
+  }, [session, phase, sync, refreshReminders]);
 
   const linking = useRef(false);
   const link = useCallback(
@@ -320,7 +380,7 @@ export function useSession() {
       setBusy(true);
       try {
         return await run(async (current) => {
-          if (!FIREBASE_API_KEY) throw new Error('Falta la configuración de la cuenta (EXPO_PUBLIC_FIREBASE_API_KEY) en esta compilación.');
+          if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
           const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
           const deviceId = await current.store.getMeta('deviceId');
           const expired = report?.state === 'needs_password' && deviceId !== null;
@@ -358,6 +418,13 @@ export function useSession() {
 
   const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
   const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
+  const savePhonePreferences = useCallback((patch: Partial<DevicePreferences>) => saveSessionPreferences(
+    patch, phonePreferences, sessionRef.current, orderNotificationPlatform.supported, async (current, enabled) => {
+      if (sessionRef.current !== current) return;
+      requestReminderPermission.current = enabled;
+      await refreshReminders(current);
+    },
+  ), [refreshReminders]);
 
   return {
     phase,
@@ -365,7 +432,16 @@ export function useSession() {
     session,
     catalog,
     quoteData,
+    orderData,
+    ordersEnabled,
+    lastPullAt,
+    reminderStatus,
+    preferences,
+    remindersSupported: orderNotificationPlatform.supported,
+    remindersAvailable: orderNotificationPlatform.supported && Boolean(session?.linkedCode),
+    savePhonePreferences,
     pending,
+    rejectedPhotoKeys,
     failed,
     conflicts,
     report,

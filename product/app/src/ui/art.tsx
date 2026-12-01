@@ -3,18 +3,20 @@ import Svg, { Circle, Ellipse, Path, Rect } from 'react-native-svg';
 import { color } from './theme';
 
 export type IconName =
-  | 'cotizar' | 'cotizaciones' | 'pedidos' | 'catalogo' | 'mas' | 'back' | 'search' | 'check' | 'plus' | 'minus'
+  | 'cotizar' | 'cotizaciones' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes' | 'mas' | 'back' | 'search' | 'check' | 'plus' | 'minus'
   | 'camera' | 'chevron' | 'whatsapp' | 'lock' | 'cloud' | 'file' | 'tag';
 
 const PATHS: Record<IconName, string[]> = {
   cotizar: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 12h6M9 16h4'],
   cotizaciones: ['M4 7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z', 'M8 9h8M8 13h8M8 17h5'],
   pedidos: ['M3.5 8a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z', 'M3.5 10h17M8 3v4M16 3v4'],
+  clientes: ['M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z', 'M5.5 20v-1a6.5 6.5 0 0 1 13 0v1'],
   catalogo: [
     'M12 11.4V21', 'M12 6.6c0-2 1-3.6 2.6-3.6s2 2.3.6 3.8', 'M12 6.6c0-2-1-3.6-2.6-3.6s-2 2.3-.6 3.8',
     'M14.3 9.6c1.9.4 3.2 1.6 2.9 3.1s-2.5 1.4-3.6.2', 'M9.7 9.6c-1.9.4-3.2 1.6-2.9 3.1s2.5 1.4 3.6.2',
     'M12 17c-2-2.2-4-2.4-5.5-1.8', 'M12 18.5c1.8-1.8 3.6-2 5-1.4',
   ],
+  ajustes: ['M10 3h4l.6 2.8 2 .9 2.5-1.4 2 3.4-2 2v2.6l2 2-2 3.4-2.5-1.4-2 .9L14 21h-4l-.6-2.8-2-.9-2.5 1.4-2-3.4 2-2v-2.6l-2-2 2-3.4 2.5 1.4 2-.9z', 'M14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'],
   mas: ['M5 12h.01M12 12h.01M19 12h.01'],
   back: ['M15 5l-7 7 7 7'],
   search: ['M16 16l4 4', 'M4.5 11a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0'],

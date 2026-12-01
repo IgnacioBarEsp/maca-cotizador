@@ -1,0 +1,34 @@
+{
+  "kind": "baseline",
+  "date": "2026-11-29",
+  "notes": "La matriz de compatibilidad se verifica en las suites de la app y del Worker. Las sondas autenticadas del despliegue se difieren. La limitación existía en #125 antes de esta corrección.",
+  "candidates": [
+    {
+      "title": "Sondas autenticadas de pedidos en el despliegue de QA",
+      "artifact": ".github/workflows/deploy-qa.yml",
+      "source": "Revisión adversarial #123 M-03",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Las sondas públicas del despliegue comprueban disponibilidad, sin comprobar conversión, pago ni invariantes después de restaurar.",
+      "remediation": "Agregar una sonda autenticada de conversión y pago ficticios y verificar invariantes de rollback con una cuenta dedicada.",
+      "evidence": [
+        {
+          "type": "code-reference",
+          "ref": ".github/workflows/deploy-qa.yml",
+          "date": "2026-11-29"
+        }
+      ],
+      "verification": {
+        "method": "Revisión de las dos rutas sondeadas en deploy-qa.yml",
+        "result": "Las sondas /health y / son públicas.",
+        "date": "2026-11-29"
+      }
+    }
+  ],
+  "result": "debt",
+  "flow": "build-orders-remediation",
+  "schemaVersion": 1
+}

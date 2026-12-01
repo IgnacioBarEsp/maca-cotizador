@@ -16,6 +16,7 @@ describe('formato de dinero y cantidades', () => {
     expect(formatMoney(125050)).toBe('$1,250.50');
     expect(formatMoney(5)).toBe('$0.05');
     expect(formatMoney(-30000)).toBe('-$300.00');
+    expect(formatMoney(-18_014_398_509_481_981n)).toBe('-$180,143,985,094,819.81');
     expect(moneyInput(125050)).toBe('1250.50');
     expect(moneyInput(null)).toBe('');
   });

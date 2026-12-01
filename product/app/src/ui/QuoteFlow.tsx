@@ -7,7 +7,7 @@ import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/f
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -30,15 +30,16 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
-export function QuoteFlow({ api, initial, backLabel, onBack }: {
+export function QuoteFlow({ api, initial, backLabel, onBack, onConvert, onCounter, onOrder }: {
   api: SessionApi; initial: QuoteDraft | QuoteRecord; backLabel: string; onBack: () => void;
+  onConvert: (id: string) => void; onCounter: (draft: QuoteDraft) => void; onOrder: (id: string) => void;
 }) {
   const [screen, setScreen] = useState<ViewState>(() => 'base' in initial
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
-    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={backLabel} onBack={onBack} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
+    return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={backLabel} onBack={onBack} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
   }
   const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
   const edit = () => {
@@ -55,12 +56,15 @@ export function QuoteFlow({ api, initial, backLabel, onBack }: {
       onBack={edit}
       onUpdated={(quote) => setScreen({ kind: 'preview', quote })}
       onVersion={(quote) => setScreen({ kind: 'draft', quote: draftFromRecord(quote) })}
+      onConvert={onConvert}
+      onOrder={onOrder}
     />
   );
 }
 
-function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
+function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCounter }: {
   api: SessionApi; initial: QuoteDraft; model?: ModelRecord; backLabel: string; onBack: () => void; onPreview: (quote: QuoteRecord) => void;
+  onCounter: (draft: QuoteDraft) => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const draftRef = useRef(initial);
@@ -167,6 +171,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
     ? quoteNumbers(draft.lines, factorsOf(draft.references), draft.finalPriceCents).check : null;
   const belowCost = draft.finalPriceCents !== null && draft.finalPriceCents < draft.costCents;
   const stale = draftStaleLines(draft, materials);
+  const pricesChanged = api.catalog !== null && draftPricesChanged(draft, api.catalog.factors);
   const beforePreview = async () => {
     setShowChecks(true);
     if (invalidQty || invalidPrice || invalidReason || invalidTitle || busyRef.current) return;
@@ -298,10 +303,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
         {problem !== '' && <Notice animated tone="error">{problem}</Notice>}
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {canLeave && <Button variant="secondary" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
-        {stale.length > 0 && (
+        {(pricesChanged || stale.length > 0) && (
           <Card>
-            <Notice animated tone="warn">{stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
-            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials))} />
+            <Notice animated tone="warn">{pricesChanged ? 'Este borrador usa precios anteriores de «Precios y descuentos».' : stale.length === 1 ? 'Hay un precio para revisar en tu cotización.' : `Hay ${stale.length} precios para revisar en tu cotización.`}</Notice>
+            <Button variant="secondary" label="Usar los precios de hoy" onPress={() => update(repriceDraft(draftRef.current, materials, undefined, api.catalog?.factors))} />
           </Card>
         )}
         <Heading>¿Qué lleva este ramo?</Heading>
@@ -354,6 +359,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview }: {
             if (next !== null && next !== draftRef.current.title) update(editDraft(draftRef.current, { title: next }));
           }} />
         <ListItem title={client?.name ?? '¿Para quién es?'} detail={client ? 'Cambiar cliente' : 'Elige o agrega un cliente'} onPress={() => setPickingClient(true)} />
+        <Button variant="quiet" label="Venta en tienda" disabled={busy || invalidTitle || invalidPrice || invalidQty || invalidReason}
+          onPress={() => onCounter(draftRef.current)} />
         {copyName === null ? <Button variant="quiet" label="Guardar como ramo nuevo" onPress={() => { setCopyDone(false); setCopyName(draft.title); }} /> : (
           <Card>
             <Field label="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName} />

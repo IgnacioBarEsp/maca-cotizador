@@ -1,0 +1,390 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 123,
+  "change": "build-orders",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · OpenSpec estricto. 17 válidos, 0 inválidos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Contrato visual, E-017, plan y seis guías presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Enlaces de evidencias y guías comprobados en el repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · README raíz → docs/residencia/README.md → E-017.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · E-017 separa las pruebas observadas y el estado pendiente de QA.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · App, 237 pruebas Vitest más 3 del script de exportación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json",
+      "justification": "21 vistas, 166 objetivos de al menos 48 × 48 px y foco dorado de 5.73:1 o más en los fondos del kit.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md#comparación-con-la-tarjeta-del-cliente-y-la-landing",
+      "justification": "21 capturas de Edge contra tarjeta del cliente y landing. E-017 registra también el recorrido y las capturas en S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/edge-v031/auditoria-dom-cierre.json",
+      "justification": "21 vistas sin desborde a 360 × 800. Seis textos largos conservaron su valor y volvieron al inicio al pulsar Tab.",
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Autoría autenticada de pedidos, pagos y transiciones comprobada por el Worker.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Pruebas de sesión, revocación, vencimiento y autoría falsa.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Instalaciones con lockfile y señales de npm registradas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Contrato de repositorio local, diccionario compartido, proyección y Worker.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Inyección de fallo en D1 y pérdida de respuesta en app.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Invariantes de D1, unicidad y saldo en pruebas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · 12 semillas, pago/baja, reinicio y reintento.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Inserción y exportación local de Expo y configuración revisada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Wrangler empaquetó Worker y activos de la app en modo dry-run local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · La suite workerd verifica la respuesta de salud, estado correcto y dependencia no disponible.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Las pruebas de D1 parten de las migraciones que ya existían y verifican que el nuevo código funciona con ellas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md · Cero coincidencias de los patrones revisados en el diff. Las tres carpetas privadas están ignoradas y sin archivos rastreados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+      "justification": "Worker anterior 734c946 y actual leyeron el mismo D1 con protocolo 1. El anterior rechazó el sobre 2 y el actual anunció orders-v1.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/restauracion-d1-local.txt",
+      "justification": "Sin migraciones nuevas. Se exportó e importó el mismo esquema D1 con Pedidos, folios y reversas. El ensayo con ambos artefactos conservó seis tablas.",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+      "justification": "Tres pushes mixtos registraron 29 sentencias y 0 reintentos. Workerd mostró 60–69 ms de duración y 0 ms de CPU a su resolución.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-017-build-orders.md#compatibilidad-y-restauración-en-qa",
+      "justification": "Restauración manual del Worker anterior observada el 29 de noviembre. deploy-qa.yml conserva la versión previa y ejecuta rollback si fallan las sondas.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "cost-license-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#licencias-de-compartir",
+      "justification": "costLicenseReview: react-native-share 12.3.1 y expo-clipboard 57.0.2, licencias MIT y USD 0. TurboModule y generación de código presentes en la primera; la segunda está en la tabla de Expo SDK 57. La compilación nativa y los 16 KB se verifican por separado.",
+      "profileCondition": null
+    },
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "#123 y pertenencia al proyecto verificados con el gate de propuesta.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-11-30-build-orders/proposal.md",
+      "justification": "Las superficies autorizadas están declaradas en el issue y se corresponden con el diff local.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-11-30-build-orders/residency-state-review.json",
+      "justification": "Se revisaron y actualizaron las seis guías.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-11-30-build-orders/design.md",
+      "justification": "D-049, avisos del piloto y contrato visual ampliado.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-revision-adversarial.md",
+      "justification": "Revisión independiente y comprobación de las correcciones de implementación. 0 Blockers y 0 Majors abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Se usa la dependencia MIT fijada de la propuesta y los servicios ya aprobados.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Worker primero y APK después. Se mantienen las tablas existentes y el protocolo de lectura.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "OpenSpec estricto y pruebas del diccionario, contrato local y Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Recorridos de Edge y casos automatizados de corte de red, recuperación y estado vacío.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "Los almacenes conservan la intención tras reiniciar. El fallo inyectado deshace el lote y permite reintentar con el mismo ID.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "El Worker usa el UID autenticado en creación, pagos y transiciones. Los campos reservados siguen bajo autoridad del Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md",
+      "justification": "El diseño documenta autoría, concurrencia, datos privados y límites públicos. El recorrido local verifica centinelas de privacidad.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017/restauracion-d1-local.txt",
+      "justification": "Mismo mecanismo local de E-015, ampliado a siete tablas para incluir índices de pedidos y reversas. El saldo y los hashes coincidieron.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281",
+      "justification": "Ignacio aprobó el diccionario por delegación (D-044), como en build-quoter y build-product-base-and-catalog. El piloto solo usa clientes, ramos y pedidos ficticios en QA; los datos reales de pedidos esperan la retención que MACA confirme en la sesión D-049 (D-019), registrada como la excepción 0.2 con fecha y recuperación.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031",
+      "justification": "APK de Release y navegador QA autenticado confirmaron los dos folios del ensayo.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#comparación-con-la-tarjeta-del-cliente-y-la-landing",
+      "justification": "Comparación de Edge con la tarjeta del cliente y los pasos de la landing, con anillo, agenda y comprobante físicos en S21.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017/edge-v031/auditoria-accesibilidad-cierre.json",
+      "justification": "Tab y revisión de nombres y roles en el árbol de accesibilidad real de Edge, con 14 controles y seis casos al salir. TalkBack completo permanece como seguimiento físico.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031",
+      "justification": "S21 y Edge QA autenticados. Conversión y mostrador sin red, folios conciliados, agenda, segundo registro de entrega y compositor de WhatsApp.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017-build-orders.md#límites-de-confianza",
+      "justification": "Verificación de centinelas y proyección pública, y alcance de QA con datos ficticios según D-019 y D-039. La aprobación de plazos reales pertenece a MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+      "justification": "QA restauró la versión anterior con sondas públicas. El ensayo con ambos artefactos y D1 local ficticio comprobó que sobreviven los registros e índices.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Pausar escrituras de Pedidos, revertir el PR y restaurar la versión anterior del Worker. Verificar registros, recibos, folios, éxito de lectura y compatibilidad antes de reanudar escrituras.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-017/rollback-worker-local.txt",
+    "justification": "Restauración manual operativa del 29 de noviembre en E-017 y comando automático en .github/workflows/deploy-qa.yml. Datos preservados en ensayo local con ambos artefactos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-017-revision-adversarial.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": [
+    {
+      "field": "manual-evidence",
+      "reason": "0.2 · Confirmación de MACA posterior al cierre técnico, en la videollamada D-049. El piloto usa datos ficticios, corrige estados terminales con motivo y preserva entregas, mantiene turnos y etiquetas del piloto y excluye domicilio y destinatario del comprobante público. Los avisos son opcionales por dispositivo y contienen conteos y turnos. Quedan sujetos a aprobación originRef y plataforma, corte y reglas ampliadas, resumen diario, retención real y alcance iOS/tablet. Registro: https://github.com/IgnacioBarEsp/maca-cotizador/issues/35#issuecomment-7265187281.",
+      "owner": "Ignacio",
+      "approvedBy": "Ignacio",
+      "expiresOn": "2026-12-05",
+      "recovery": "Registrar la decisión y el responsable en #35 o #37, corregir los configurables y volver a ensayar. Ante riesgo de privacidad o integridad, pausar escrituras de Pedidos, restaurar el Worker anterior y comprobar que los pedidos sincronizados siguen íntegros."
+    },
+    {
+      "field": "manual-evidence",
+      "reason": "4.3b · Entrega nativa en pantalla bloqueada. En el S21 quedó programada una alarma para el 30 de noviembre de 2026 a las 12:00, hora del centro de México. El ensayo concluyó antes y dejó apagada la preferencia. Evidencia: docs/residencia/evidence/E-017-build-orders.md#galaxy-s21--release-v031.",
+      "owner": "Ignacio",
+      "approvedBy": "Ignacio",
+      "expiresOn": "2026-12-01",
+      "recovery": "El 30 de noviembre, activar avisos antes de las 12:00 y bloquear el S21 con un pedido ficticio del turno. Capturar solo el título y el conteo/turno del aviso de Pedidos. Desactivar avisos después. Si el contenido contiene datos personales, retirar avisos del piloto hasta verificar la corrección."
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+ "roce": [
+  "roce-sx1.m4a",
+  "roce-sx2.m4a",
+  "roce-sx3.m4a"
+ ],
+ "roce-amplio": [
+  "roce-sx4.m4a",
+  "roce-sx5.m4a"
+ ],
+ "caja": [
+  "petalos-sx5.m4a"
+ ],
+ "liston": [
+  "liston-sx2.m4a"
+ ],
+ "lapiz": [
+  "lapiz-sx2.m4a"
+ ],
+ "brisa": [
+  "brisa-sx1.m4a"
+ ],
+ "pin": [
+  "pin-sx1.m4a"
+ ],
+ "tijeras": [
+  "tijeras-sx1.m4a",
+  "tijeras-sx1.m4a",
+  "tijeras-sx2.m4a",
+  "tijeras-sx3.m4a"
+ ],
+ "agua": [
+  "agua-sx1.m4a"
+ ],
+ "firma": [
+  "firma-kalimba.m4a",
+  "firma-kalimba.m4a",
+  "firma-cajita.m4a"
+ ]
+}
