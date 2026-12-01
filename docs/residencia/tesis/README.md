@@ -4,6 +4,8 @@
 
 El capítulo V quedó archivado el 30 de noviembre de 2026 tras la revisión adversarial (#143). La selección del catálogo, los casos y el entorno de medición se confirmará con MACA para el capítulo VI.
 
+La introducción general, las competencias y el glosario quedaron archivados el 30 de noviembre de 2026 tras la revisión adversarial (#143). La introducción y el capítulo I declaran provisional el diseño de medición, cuyas decisiones se confirmarán con MACA.
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.

@@ -2,7 +2,7 @@ Originating issue: [#143](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 ## Why
 
-El capítulo V está integrado por #158. Los capítulos I a V y las evidencias vigentes sustentan las tres piezas. La sesión, el piloto y las mediciones corresponden al capítulo VI. El [plan de la tesis](../../../docs/residencia/tesis/README.md) define el alcance de esta entrega.
+El capítulo V está integrado por #158. Los capítulos I a V y las evidencias vigentes sustentan las tres piezas. La sesión, el piloto y las mediciones corresponden al capítulo VI. El [plan de la tesis](../../../../docs/residencia/tesis/README.md) define el alcance de esta entrega.
 
 ## What Changes
 
