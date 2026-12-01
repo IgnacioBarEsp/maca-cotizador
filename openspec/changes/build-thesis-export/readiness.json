@@ -9,21 +9,21 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 17 especificaciones y un change, 18 PASS, 0 FAIL.",
+      "evidence": "30 nov 2026, hora de Ciudad de México. npm run openspec:validate con OpenSpec local 1.6.0: 17 especificaciones y un change, 18 PASS y 0 FAIL.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "Estado de residencia PASS, 15 carpetas privadas protegidas y las seis guías revisadas. Existe un reference.docx neutro. La exportación produjo DOCX y PDF ignorados.",
+      "evidence": "Estado de residencia PASS, 15 carpetas privadas protegidas y las seis guías revisadas. Existen los capítulos I–V, referencias, preliminares y reference.docx. La exportación regenerada produjo DOCX y PDF ignorados de 117 páginas.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "8 archivos Markdown y 9 enlaces relativos verificados, 0 rotos.",
+      "evidence": "7 archivos Markdown de la tesis, 71 enlaces relativos comprobados y 0 rotos. El PDF resuelve además 146 destinos internos.",
       "justification": null,
       "profileCondition": null
     },
@@ -37,7 +37,35 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "El PDF de prueba usa marcadores de portada y omite notas editoriales iniciales. El DOCX tiene tres campos de índice. Cotejo visual de 117 páginas carta y comprobación de 26 tablas y 11 figuras en los índices. Prueba automatizada: 3 PASS y 0 FAIL.",
+      "evidence": "Portada con marcadores neutros y sin logotipos inventados. PDF carta de 117 páginas: portada sin número, preliminares i–ix, cuerpo desde 1, márgenes de 3.0 y 2.5 cm. Índice general con Figuras y Tablas navegables; 26 tablas y 11 figuras. Se retiraron las URL del repositorio privado y se conservaron 89 enlaces externos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "30 nov 2026: exportador de la tesis 6 PASS y 0 FAIL; estado de residencia 24 PASS y 0 FAIL. Las pruebas cubren PATH y overrides, diagnóstico por herramienta, publicación atómica, enlaces y ensamblado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC, sin mutación, plan create=0, adopt=0, update=0, delete=0, conflict=0 y estado estable.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check: 38 PASS y 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json: veredicto PASS (14 PASS, 0 FAIL, 2 WARN, 13 SKIP). Los avisos corresponden al árbol en edición y a debt.github en modo no mutante.",
       "justification": null,
       "profileCondition": null
     }
@@ -54,9 +82,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión independiente posterior a la entrega.",
+      "status": "verified",
+      "ref": "openspec/changes/build-thesis-export/tasks.md#revisión-adversarial-del-30-de-noviembre-de-2026",
+      "justification": "Informe independiente sobre 00b6c7c: 0 Blockers, 3 Majors, 4 Minors y 0 Questions. Las siete correcciones se aplicaron en 1440f9c y se registraron en tasks.md. La exportación regenerada verificó numeración, márgenes, índices y enlaces.",
       "profileCondition": null
     },
     {
@@ -64,7 +92,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/build-thesis-export/proposal.md",
-      "justification": "Cambio documental y de su preparación local.",
+      "justification": "Cambio documental y de su preparación local; no introduce superficies de producto.",
       "profileCondition": null
     },
     {
@@ -80,19 +108,19 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/tesis/README.md#portada-y-prueba-del-exportador",
-      "justification": "Se documentó el formato tomado del ejemplo, el margen distinto en los preliminares y la portada neutra con marcadores.",
+      "justification": "Se documentaron los overrides de herramientas, la numeración romana/arábiga, el margen de preliminares, la limitación de etiquetas del PDF y el pendiente de portada con el ITESZ.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el script, la plantilla y la regla de ignorado. Verificar que las fuentes Markdown conservan su contenido.",
+    "strategy": "Revertir el commit de correcciones y regenerar el DOCX/PDF con el exportador anterior. Verificar que las fuentes Markdown conservan su contenido.",
     "status": "verified",
-    "evidence": "git apply --reverse --check aceptó el parche binario de las ocho rutas de exportación, incluida la plantilla Word.",
-    "justification": "El alcance se limita a archivos versionados y artefactos locales de prueba."
+    "evidence": "git apply --reverse --check aceptó el parche binario de las cinco rutas de exportación, incluida la plantilla Word.",
+    "justification": "El alcance se limita a archivos versionados y artefactos locales ignorados."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "openspec/changes/build-thesis-export/tasks.md#revisión-adversarial-del-30-de-noviembre-de-2026",
     "blockers": 0,
     "majors": 0
   },
