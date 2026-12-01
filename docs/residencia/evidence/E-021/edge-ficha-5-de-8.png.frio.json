@@ -1,0 +1,42 @@
+{
+  "captura": "edge-ficha-5-de-8.png",
+  "sha256": "df3defb8c92d6bef134ccf95975f6cb6dbff959a3ff8b5fc1514874351e41d5e",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T18:34:51.812Z",
+  "esperado": {
+    "proposito": "Ver la relación y el historial del taller con Lía y poder contactarla.",
+    "accion_principal": "Abrir WhatsApp para escribirle a Lía con Escribir, sin mandar el mensaje automáticamente."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver el historial de pedidos, preferencias y datos de contacto de una cliente específica.",
+    "accion_principal": "Contactar a la cliente directamente por WhatsApp o mediante una llamada telefónica.",
+    "dudas": [
+      "¿Qué significa exactamente el distintivo 'Clienta de casa'?",
+      "¿Cómo se calcula automáticamente que 5 de 8 cotizaciones se volvieron pedido?",
+      "¿Puedo editar la sección de preferencias de la cliente?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de consultar la información de la cliente y la acción principal de contactarla por WhatsApp.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre Lía Ficticia en serif grande",
+      "La tira de conversión y el historial",
+      "Los iconos Escribir y Llamar bajo el canal"
+    ],
+    "miro": [
+      "El bloque de texto grande, oscuro y rectangular en la esquina superior izquierda",
+      "La barra horizontal delgada con iconos pequeños y un acento azul en la base inferior",
+      "La serie de filas horizontales finas y grises que ocupan el centro de la pantalla"
+    ],
+    "zonas": [
+      1,
+      3,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

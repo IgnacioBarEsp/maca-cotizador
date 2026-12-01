@@ -11,44 +11,44 @@ Cada tarea se marca solo cuando su evidencia existe. Toda la evidencia se regist
 
 ## 1. Proyecciones y reglas puras de relación
 
-- [ ] 1.1 Ampliar `ClientRecord` y `readClient` con `createdAt`, sin tocar `ClientInput`, el diccionario compartido ni el Worker.
+- [x] 1.1 Ampliar `ClientRecord` y `readClient` con `createdAt`, sin tocar `ClientInput`, el diccionario compartido ni el Worker.
   - **Evidencia esperada en E-021:** prueba de repositorio que lee una ficha ficticia y conserva su instante; suites existentes de clientes sin regresión.
-- [ ] 1.2 Proyectar los ids de clientes con cotizaciones/pedidos ilegibles y el caso sin `clientId` legible, separando pagos y conservando los contadores globales actuales.
+- [x] 1.2 Proyectar los ids de clientes con cotizaciones/pedidos ilegibles y el caso sin `clientId` legible, separando pagos y conservando los contadores globales actuales.
   - **Evidencia esperada en E-021:** casos positivos y negativos para registro asociado, no asociado, tombstone, spike excluido y pago ilegible sin efecto en las cifras.
-- [ ] 1.3 Crear la función pura de relación con `sentQuotes`, `eligibleOrders`, `deliveredOrders`, `quoteCount`, `orderCount`, conversión, dato de lista y nivel de D4/D5.
+- [x] 1.3 Crear la función pura de relación con `sentQuotes`, `eligibleOrders`, `deliveredOrders`, `quoteCount`, `orderCount`, conversión, dato de lista y nivel de D4/D5.
   - **Evidencia esperada en E-021:** pruebas con datos ficticios para 5 de 8, `sentAt` frente a estado actual, aceptada sin pedido, `order.quoteId`, doble pedido de una cotización, otra clienta y denominador cero.
-- [ ] 1.4 Cubrir los bordes de pedidos y niveles: Nueva 0 y 1, Frecuente 2 y 5, Clienta de casa 6; cancelados y prácticas excluidos; entregado vinculado aún `pending` incluido; conversión pendiente incluida y cancelada excluida.
+- [x] 1.4 Cubrir los bordes de pedidos y niveles: Nueva 0 y 1, Frecuente 2 y 5, Clienta de casa 6; cancelados y prácticas excluidos; entregado vinculado aún `pending` incluido; conversión pendiente incluida y cancelada excluida.
   - **Evidencia esperada en E-021:** tabla de casos límite en PASS y casos negativos que impiden contar cancelados/prácticas.
-- [ ] 1.5 Implementar la cronología de D7 y los avisos de D6, incluida la ausencia de «0 de 0», NaN o afirmaciones de vacío cuando la lectura es parcial.
+- [x] 1.5 Implementar la cronología de D7 y los avisos de D6, incluida la ausencia de «0 de 0», NaN o afirmaciones de vacío cuando la lectura es parcial.
   - **Evidencia esperada en E-021:** pruebas de orden/desempate, conversión sin fila duplicada, cancelado fuera de cifras, ilegible atribuido y no atribuido.
 
 ## 2. Lista y ficha aprobadas
 
-- [ ] 2.1 Extraer lista/ficha a una pieza presentacional separada del formulario. La lista muestra el nombre en serif, el dato prioritario de D1 y, en las clientas de casa, el moño de la ficha (alternativa A de `prototipo-134-lista.html`), conserva búsqueda/alta y no contiene precios, saldos, folios ni estados.
+- [x] 2.1 Extraer lista/ficha a una pieza presentacional separada del formulario. La lista muestra el nombre en serif, el dato prioritario de D1 y, en las clientas de casa, el moño de la ficha (alternativa A de `prototipo-134-lista.html`), conserva búsqueda/alta y no contiene precios, saldos, folios ni estados.
   - **Evidencia esperada en E-021:** prueba de render con «Lía Ficticia» y casos «2 pedidos», «1 cotización» y «Nueva»; aserciones negativas para importes/estados.
-- [ ] 2.2 Reproducir la ficha en el orden aprobado: nombre serif, moño/nivel, canal/desde, Escribir/Llamar, listón y «N de M», nota, historial y «+». Sin rótulo «Sus ramos», tarjetas, píldoras ni líneas de ayuda.
+- [x] 2.2 Reproducir la ficha en el orden aprobado: nombre serif, moño/nivel, canal/desde, Escribir/Llamar, listón y «N de M», nota, historial y «+». Sin rótulo «Sus ramos», tarjetas, píldoras ni líneas de ayuda.
   - **Evidencia esperada en E-021:** prueba de render con 5 de 8 y autoauditoría del ejemplo con 12 elementos, 0 ayudas, un momento dorado y 0 repeticiones.
-- [ ] 2.3 Hacer que nombre y nota subrayados abran `ClientForm` con el campo correspondiente enfocado; conservar validación, edición de teléfono/canal, duplicados, concurrencia y regreso a la ficha; retirar el botón «Editar ficha» de la ficha.
+- [x] 2.3 Hacer que nombre y nota subrayados abran `ClientForm` con el campo correspondiente enfocado; conservar validación, edición de teléfono/canal, duplicados, concurrencia y regreso a la ficha; retirar el botón «Editar ficha» de la ficha.
   - **Evidencia esperada en E-021:** pruebas de foco/origen de apertura y guardado con base; prueba existente de teléfono repetido en PASS.
-- [ ] 2.4 Dar formato al canal y al mes de `createdAt` en la zona del taller para todos los canales existentes, sin agregar `llamada`, `recomendacion`, cumpleaños ni descubrimiento.
+- [x] 2.4 Dar formato al canal y al mes de `createdAt` en la zona del taller para todos los canales existentes, sin agregar `llamada`, `recomendacion`, cumpleaños ni descubrimiento.
   - **Evidencia esperada en E-021:** casos de WhatsApp, Instagram, Facebook, visita, plataforma, otro y cambio de mes por zona horaria, todos ficticios.
 
 ## 3. Contacto y nueva cotización
 
-- [ ] 3.1 Agregar el ayudante de contacto y el icono de teléfono. Escribir abre `wa.me` con el E.164 sin `+`; Llamar abre `tel:` con E.164; sin teléfono quedan desactivados y con objetivo de 48 px.
+- [x] 3.1 Agregar el ayudante de contacto y el icono de teléfono. Escribir abre `wa.me` con el E.164 sin `+`; Llamar abre `tel:` con E.164; sin teléfono quedan desactivados y con objetivo de 48 px.
   - **Evidencia esperada en E-021:** URLs exactas con teléfono ficticio, estado desactivado y aserción de que no hay mensaje prellenado, hoja de compartir ni envío automático.
-- [ ] 3.2 Conectar el «+» al selector de ramos y preasignar `clientId` con el borrador existente. Conservar «solo mirar no guarda» y el regreso a la ficha al cancelar o salir.
+- [x] 3.2 Conectar el «+» al selector de ramos y preasignar `clientId` con el borrador existente. Conservar «solo mirar no guarda» y el regreso a la ficha al cancelar o salir.
   - **Evidencia esperada en E-021:** prueba de ruta/render que abre una cotización para Lía Ficticia sin pedir otra vez la clienta, y prueba de cancelación sin nuevo registro.
-- [ ] 3.3 Mantener el historial tocable hacia cotización/pedido y el regreso a Clientes.
+- [x] 3.3 Mantener el historial tocable hacia cotización/pedido y el regreso a Clientes.
   - **Evidencia esperada en E-021:** rutas actualizadas en PASS y recorrido físico/web registrado sin datos reales.
 
 ## 4. Contrato visual y accesibilidad
 
-- [ ] 4.1 Agregar el token sólido del subrayado, reutilizar el moño de `OrderKit` como único dorado y aplicar serif, listón de tinta, divisores condicionados y objetivos de 48 px del diseño.
+- [x] 4.1 Agregar el token sólido del subrayado, reutilizar el moño de `OrderKit` como único dorado y aplicar serif, listón de tinta, divisores condicionados y objetivos de 48 px del diseño.
   - **Evidencia esperada en E-021:** medición de contraste del subrayado ≥ 3:1 sobre crema, texto ≥ 4.5:1 e indicadores ≥ 3:1; auditoría de objetivos.
-- [ ] 4.2 Ampliar `designContract.test.ts` para la pieza de Clientes: serif, moño único, subrayado, orden de la ficha y ausencia de `formatMoney`, `paymentSummary`, folios, estados, tarjetas, píldoras, eyebrows, `rgba`, interletrado negativo, punto final y recortes.
+- [x] 4.2 Ampliar `designContract.test.ts` para la pieza de Clientes: serif, moño único, subrayado, orden de la ficha y ausencia de `formatMoney`, `paymentSummary`, folios, estados, tarjetas, píldoras, eyebrows, `rgba`, interletrado negativo, punto final y recortes.
   - **Evidencia esperada en E-021:** contrato en PASS y mutaciones negativas sobre una copia que demuestran que un precio/estado o patrón genérico reintroducido hace fallar la prueba.
-- [ ] 4.3 Ejecutar vocabulario y pruebas de accesibilidad aplicables; clasificar cualquier aviso inesperado en vez de silenciarlo.
+- [x] 4.3 Ejecutar vocabulario y pruebas de accesibilidad aplicables; clasificar cualquier aviso inesperado en vez de silenciarlo.
   - **Evidencia esperada en E-021:** resultados y clasificación de warnings; nombres accesibles sin texto de instrucciones adicional.
 
 ## 5. Capturas y prueba del recién llegado
@@ -62,7 +62,7 @@ Cada tarea se marca solo cuando su evidencia existe. Toda la evidencia se regist
 
 ## 6. Verificación, revisión y cierre
 
-- [ ] 6.1 Ejecutar suites completas de `product/app` y `product/shared`, `typecheck` y validación estricta de OpenSpec; comparar con 0.2.
+- [x] 6.1 Ejecutar suites completas de `product/app` y `product/shared`, `typecheck` y validación estricta de OpenSpec; comparar con 0.2.
   - **Evidencia esperada en E-021:** comandos, cifras y resultado, sin pruebas perdidas; `SKIP` nunca se contará como PASS.
 - [ ] 6.2 Hacer revisión adversarial independiente de código y diseño, incluidos los pasos 0–5 del protocolo, privacidad, fórmulas, límites de nivel, ilegibles y regresiones de edición/navegación.
   - **Evidencia esperada en E-021:** informe con hallazgos Blocker/Major/Minor/Question y 0 Blocker/0 Major abiertos antes de cerrar.

@@ -1,0 +1,41 @@
+{
+  "captura": "edge-editor-nota.png",
+  "sha256": "b8439219d08a773df4939faa1e8307c1c6401a2c2d03aab0de83ac6e9c8c4e47",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T18:38:38.714Z",
+  "esperado": {
+    "proposito": "Editar la ficha de Lía con la nota lista para escribir.",
+    "accion_principal": "Guardar los cambios a la ficha."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para actualizar o registrar la información de contacto y las preferencias de un cliente específico.",
+    "accion_principal": "Se guardarán los cambios que hice en los datos del cliente para que queden registrados en la app.",
+    "dudas": [
+      "¿A qué se refiere exactamente con 'Plataforma'?",
+      "¿Si cambio el teléfono aquí, se actualiza automáticamente en los pedidos que ya le hice?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de editar la ficha del cliente y la acción de guardar los cambios.",
+  "primer_vistazo": {
+    "esperado": [
+      "El título Editar ficha y el campo Nota con foco",
+      "Los controles de nombre, teléfono y canal",
+      "El botón Guardar ficha al pie de la pantalla"
+    ],
+    "miro": [
+      "el botón rectangular grande de color azul oscuro en la parte inferior",
+      "el botón ovalado pequeño de color azul oscuro a la izquierda en la sección media",
+      "el rectángulo blanco grande con bordes redondeados en la parte inferior central"
+    ],
+    "zonas": [
+      3,
+      0,
+      0
+    ],
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
+  }
+}
