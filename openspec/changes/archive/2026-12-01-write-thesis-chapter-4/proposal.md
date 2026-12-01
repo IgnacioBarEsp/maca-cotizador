@@ -2,7 +2,7 @@ Originating issue: [#122](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 Dependencias: #115 (capítulo III), cerrada.
 
-Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../docs/residencia/05-backlog-and-hours.md)). Las horas están dentro de #71.
+Plan maestro afectado: Residencia MACA 2026 ([backlog y horas](../../../../docs/residencia/05-backlog-and-hours.md)). Las horas están dentro de #71.
 
 ## Why
 
@@ -10,13 +10,13 @@ El capítulo IV (Metodología) es el siguiente ciclo de la tesis: describe cómo
 
 ## What Changes
 
-- **Capítulo IV** en [`capitulo-4-metodologia.md`](../../../docs/residencia/tesis/capitulo-4-metodologia.md):
+- **Capítulo IV** en [`capitulo-4-metodologia.md`](../../../../docs/residencia/tesis/capitulo-4-metodologia.md):
   - el desarrollo guiado por especificaciones con OpenSpec, el trabajo iterativo y la deuda técnica;
   - el diseño centrado en las usuarias: el rechazo del bloque C4, el plan de experiencia, la dirección B y el contrato visual;
   - el procedimiento de un cambio con un ejemplo archivado;
   - las herramientas de gestión, la integración continua y el sistema de evidencia;
   - el cronograma y la estrategia de validación, distinguiendo lo hecho de lo programado.
-- **Referencias:** las del capítulo en APA 7 con su verificación, en [`referencias.md`](../../../docs/residencia/tesis/referencias.md).
+- **Referencias:** las del capítulo en APA 7 con su verificación, en [`referencias.md`](../../../../docs/residencia/tesis/referencias.md).
 - Plan de la tesis, historia y guía 04 actualizados.
 
 ## Capabilities

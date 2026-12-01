@@ -25,7 +25,7 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] 3.2 Barrer datos privados de MACA y secretos en los archivos del change: nombres de personas, factores, precios, recetas, teléfonos, correos, identificadores y horas reales. Hecho (28 nov 2026): 0 nombres de personas de MACA, 0 montos y ninguna hora real.
 - [x] 3.3 Hacer una revisión adversarial independiente y corregir sus Blockers y Majors. Hecho (28 nov 2026): primera pasada con 1 Blocker, 9 Majors, 16 Minors y 4 Questions; todo corregido y re-verificado sin Blockers ni Majors nuevos; los 8 Minors de la re-verificación también se corrigieron.
 - [x] 3.4 Registrar en #122 la decisión de Ignacio del 1 de diciembre de 2026: revisará la tesis completa al final, en lugar de aprobar cada capítulo (https://github.com/IgnacioBarEsp/maca-cotizador/issues/122#issuecomment-7300156041).
-- [ ] 3.5 Validar: OpenSpec estricto, `residency:state:check`, enlaces, sync, opsx y doctor; capturar la deuda y pasar `npm run sdd:ready:archive -- --change write-thesis-chapter-4 --run-local` sin FAIL.
+- [x] 3.5 Validar: OpenSpec estricto, `residency:state:check`, enlaces, sync, opsx y doctor; capturar la deuda y pasar `npm run sdd:ready:archive -- --change write-thesis-chapter-4 --run-local` sin FAIL. Evidencia (30 nov 2026): validaciones registradas en `readiness.json` (18 passed y 0 failed en OpenSpec; 12 archivos Markdown y 68 enlaces relativos sin rotos; sync estable; opsx 38 PASS; doctor PASS), deuda `clean` capturada en `debt-assessment.json` y gate de archivo sin FAIL.
 
 ## Cierre del repositorio
 
