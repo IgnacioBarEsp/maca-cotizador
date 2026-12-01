@@ -54,13 +54,10 @@ export function priceNameKey(label: string): string {
   return numeric === undefined ? name : trimFraction(numeric.replace(',', '.').replace(/^0+(?=\d)/, '')) + '%';
 }
 
-export function initializePrices(prices: Factor[]): WorkshopPrice[] {
-  const base = prices.find((price) => price.isBase);
-  if (!base) return [];
+function normalizePriceLabels<T extends Factor>(prices: T[], base: string, shouldRename: (price: T) => boolean): T[] {
   const rows = prices.map((price) => {
-    const ratio = factorRatio(base.multiplier, price.multiplier);
-    const proposed = !price.isBase && PERCENT_LABEL.test(price.label.trim()) ? `Al ${ratio.toFixed(0)} %` : price.label;
-    return { price, proposed, originalKey: priceNameKey(price.label), proposedKey: priceNameKey(proposed), ratio };
+    const proposed = !price.isBase && shouldRename(price) ? `Al ${factorRatio(base, price.multiplier).toFixed(0)} %` : price.label;
+    return { price, proposed, originalKey: priceNameKey(price.label), proposedKey: priceNameKey(proposed) };
   });
   const occupied = new Map<string, 'original' | 'renamed'>();
   const labels = prices.map(({ label }) => label);
@@ -89,10 +86,26 @@ export function initializePrices(prices: Factor[]): WorkshopPrice[] {
 
   assign(0);
   const keys = labels.map(priceNameKey);
-  return rows.map(({ price, proposed, originalKey, proposedKey, ratio }, index) => {
+  return rows.map(({ price, proposed, originalKey, proposedKey }, index) => {
     const sameUniqueName = originalKey === proposedKey && keys.indexOf(originalKey) === keys.lastIndexOf(originalKey);
-    return { ...price, label: sameUniqueName ? proposed : labels[index]!, percent: trimFraction(ratio.toFixed(16)), isPromo: false };
+    const label = sameUniqueName ? proposed : labels[index]!;
+    return label === price.label ? price : { ...price, label };
   });
+}
+
+export function initializePrices(prices: Factor[]): WorkshopPrice[] {
+  const base = prices.find((price) => price.isBase);
+  if (!base) return [];
+  return normalizePriceLabels(prices, base.multiplier, (price) => PERCENT_LABEL.test(price.label.trim()))
+    .map((price) => ({ ...price, percent: percentOfFactor(base.multiplier, price.multiplier), isPromo: false }));
+}
+
+export function normalizeHistoricalPriceLabels(prices: WorkshopPrice[]): WorkshopPrice[] {
+  const base = prices.find((price) => price.isBase);
+  if (!base) return prices;
+  // v3 kept these original seed labels and their nominal percentages without marking their provenance.
+  return normalizePriceLabels(prices, base.multiplier, ({ id, label, percent }) =>
+    (id === 'f80' && label === '80 %' && percent === '80') || (id === 'f75' && label === '75 %' && percent === '75'));
 }
 
 export function resolveFactors({ mode, prices }: WorkshopPricing): Factor[] | null {

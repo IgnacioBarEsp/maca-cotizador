@@ -4,7 +4,7 @@ import { priceFromCosts, PricingRangeError } from '../../../shared/src/domain/pr
 import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { calculatorAmounts, compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
+import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -42,6 +42,10 @@ describe('vista previa de precios', () => {
     const quote = openBouquetQuote(catalog.models[0]!, catalog.materials, resolveFactors(independent)!, null, false, independent.mode);
     expect(quote.costCents).toBe(20000);
     expect(quote.references.map((reference) => reference.priceCents)).toEqual(sheetInCents);
+  });
+
+  it('conserva entre dos y cuatro decimales al anunciar el factor de G1', () => {
+    expect(['2', '2.2000', '2.1995', '2.2010'].map(formatCalculatedFactor)).toEqual(['2.00', '2.20', '2.1995', '2.201']);
   });
 
   it('la calculadora usa la valoración de la lista y cuantiza antes de mostrar', () => {

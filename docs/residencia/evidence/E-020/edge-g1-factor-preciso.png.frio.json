@@ -1,0 +1,42 @@
+{
+  "captura": "edge-g1-factor-preciso.png",
+  "sha256": "7fbfe509ade99b8630b92eb96b4a730d1b1e5f038a21575f862f2e5997184b5c",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T11:24:47.737Z",
+  "esperado": {
+    "proposito": "Calcular cuánto cobrar y ganar con un porcentaje del precio completo del taller.",
+    "accion_principal": "Agregar al taller una referencia nueva Al 83 % con factor × 2.1995."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para calcular cuánto cobraría un ramo si le hago un descuento o lo vendo a un porcentaje menor del precio total.",
+    "accion_principal": "Creo que guarda este descuento como una opción rápida para aplicarlo después en mis cotizaciones sin tener que hacer la cuenta otra vez.",
+    "dudas": [
+      "¿De dónde salió el precio de $530? ¿Es el de un ramo que ya estoy viendo en la otra pestaña?",
+      "¿Por qué el factor cambió a 2.1995 si mi margen normal es otro?",
+      "¿Si lo agrego, se crea un producto nuevo o solo una etiqueta de descuento?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de cálculo por porcentaje y la intención de guardar una referencia para uso posterior.",
+  "primer_vistazo": {
+    "esperado": [
+      "el porcentaje y el factor grandes junto a venta y ganancia",
+      "la regla del porcentaje",
+      "el botón Agregar con contorno"
+    ],
+    "miro": [
+      "el texto oscuro y grueso en la parte superior",
+      "los números grandes en el centro",
+      "el botón rectangular con borde en la parte inferior central"
+    ],
+    "zonas": [
+      0,
+      1,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

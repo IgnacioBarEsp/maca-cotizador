@@ -158,3 +158,29 @@ La revisión de `c78b386` registró **0 Blockers, 0 Majors, 3 Minors y 1 Questio
 - PASS · Shared 103 pruebas, Server 123 y App 393 de Vitest y 9 de Node. Pasaron los tres typechecks, OpenSpec estricto 18/18, Edge 7/7 y la transición D4/D8 1/1.
 - PASS · Las tres capturas nominales de E1 y G1 a 360 × 800 en Edge tienen el mismo SHA-256 que las de la sección anterior.
 - Pendiente · Galaxy S21 con TalkBack, revisión independiente y archivo del cambio.
+
+## Correcciones de la revisión independiente del 1 de diciembre de 2026
+
+La revisión de `c78b386` registró **0 Blockers, 3 Majors, 4 Minors y 0 Questions**. La corrección G parte de `14f2bbd`.
+
+| Hallazgo | Corrección y prueba |
+|---|---|
+| I-01 · Major | La proyección de v3 reconoce los IDs de semilla con sus etiquetas y porcentajes originales. Aplica la regla de nombres de la lista final y conserva porcentajes, IDs, promoción, factores y nombres elegidos. Un fixture del formato anterior verifica E1, el alta al 80 %, la lectura sin operaciones y una cotización enviada con sus nombres e importes congelados. |
+| I-02 · Major | G1 señala el campo inválido y desactiva el alta durante la edición. Edge prueba borrado, 49, 101, fracciones y pérdida de foco. El clic iniciado sobre el alta apagada tampoco agrega. Al salir vuelve el último porcentaje confirmado. |
+| I-03 · Major | Una sola regla visible y enfocada. Edge confirma que al cerrar la del completo reaparecen el valor y el foco del porcentaje. |
+| I-04 · Minor | Consultar adopta el par entrante sin crear un borrador. Una edición real conserva el par visto, incluso al entrar en G1 con un borrador de E1. Edge ejercita ambos recorridos y la guarda de revisión. |
+| I-05 · Minor | G1 anuncia el mismo factor que guarda, con dos a cuatro decimales. Edge coteja × 2.1995, venta de $439.90, ganancia de $239.90 y la fila E1 en × 2.20. |
+| I-06 · Minor | La regla enfocada en Android recibe las flechas físicas por un módulo Expo local. El mapa compartido de cuatro flechas tiene prueba unitaria, Edge prueba el ajuste de ambas reglas y compiló el módulo Kotlin de release. Queda la verificación física con teclado y TalkBack. |
+| I-07 · Minor | Verificado con la corrección de F. El caso de 9,999,999,999,999,001 centavos se rechaza antes de la conversión. La cobertura de borde exacto, primer centavo fuera y borrador preservado pasó. |
+
+- PASS · Shared 103, Server 123 y App 397 pruebas de Vitest y 9 de Node. Los tres typechecks pasaron. Edge 10/10, OpenSpec estricto 18/18 y transición D4/D8 1/1.
+- PASS · Las capturas nominales E1 y G1 al 80 % y 100 % conservan su SHA-256. En G1 siguen ocho grupos de elementos, una regla visible por estado, cero líneas de ayuda y cero adornos nuevos. El importe y la ganancia conservan la jerarquía y los tamaños aprobados.
+
+| Señal a 360 × 800 | Veredicto | Observación y evidencia |
+|---|---|---|
+| Prueba en frío · regla del completo | FALLA, aceptado por Ignacio para el diseño G1 | Gemma reconoció el cálculo y entendió el alta como guardar un descuento. Confundió el alcance de la regla superior. [Captura](E-020/edge-g1-regla-completo.png) · [Registro](E-020/edge-g1-regla-completo.png.frio.json) |
+| Primer vistazo · regla del completo | PASA | Vio primero el número grande, luego la regla y después el título. [Registro](E-020/edge-g1-regla-completo.png.frio.json) |
+| Prueba en frío · factor preciso | PASA | Reconoció el cálculo por porcentaje y el alta de una referencia para otras cotizaciones. [Captura](E-020/edge-g1-factor-preciso.png) · [Registro](E-020/edge-g1-factor-preciso.png.frio.json) |
+| Primer vistazo · factor preciso | PASA | Vio el título, luego los números grandes y al final el botón. [Registro](E-020/edge-g1-factor-preciso.png.frio.json) |
+
+Quedan la lectura humana, el Galaxy S21 con TalkBack y teclado físico, y el archivo.

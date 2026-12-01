@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fixedPriceScaleAccessibilityValue } from './fixedPriceScaleAccessibility';
+import { fixedPriceScaleAccessibilityValue, fixedPriceScaleArrowDirection } from './fixedPriceScaleAccessibility';
 
 const factorText = (value: number) => (value / 100).toFixed(2);
 
@@ -11,6 +11,11 @@ describe('rango accesible de la regla G1', () => {
       .toEqual({ min: 100, max: 500, now: 265, text: '2.65' });
     expect(fixedPriceScaleAccessibilityValue('android', 100, 500, 264.99, factorText))
       .toEqual({ min: 100, max: 500, now: 265, text: '2.65' });
+  });
+
+  it('mapea las cuatro flechas al paso que comparten web y el puente nativo', () => {
+    expect(['ArrowRight', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'Tab', 'Enter'].map(fixedPriceScaleArrowDirection))
+      .toEqual([1, 1, -1, -1, null, null]);
   });
 
   it('mantiene los decimales en web', () => {

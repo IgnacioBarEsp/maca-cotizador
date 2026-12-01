@@ -66,7 +66,7 @@ Selecting a price SHALL highlight only that row, make its name editable, and exp
 
 ### Requirement: The florist can calculate and add a percentage of the complete price
 
-The last row of the price list SHALL open «Calcular porcentaje». The calculator SHALL show the complete price, the candidate factor and the live sale and gain under the workshop valuation. The base control SHALL edit the same draft as the list. A fixed scale from 50 to 100 SHALL support touch, drag and arrow keys. A whole-number input SHALL allow entering the percentage directly. The add action SHALL only create a new price.
+The last row of the price list SHALL open «Calcular porcentaje». The calculator SHALL show the complete price, the candidate factor and the live sale and gain under the workshop valuation. The base control SHALL edit the same draft as the list. Viewing the calculator SHALL follow the current saved prices until the florist changes a price or adds a new one. Only one ruler SHALL be visible and focusable at a time. A fixed scale from 50 to 100 SHALL support touch, drag and arrow keys. The whole-number input SHALL disable the add action while invalid and preserve the last confirmed value when dismissed. The add action SHALL only create a new price. The candidate and add action SHALL show the same factor with two to four decimals.
 
 #### Scenario: Calculating 80 percent
 - **WHEN** the bouquet costs $200 under the factor, the complete factor is × 2.6 and the calculator shows 80 %
@@ -75,6 +75,16 @@ The last row of the price list SHALL open «Calcular porcentaje». The calculato
 #### Scenario: The candidate is already represented or the list is full
 - **WHEN** the calculation is at 100 %, the name already exists or the list contains ten rows
 - **THEN** the add action is disabled and shows «Ya es tu precio al 100 %», «Ya tienes «Al N %»» or «Ya tienes 10 precios» respectively.
+
+#### Scenario: Opening the complete-factor ruler
+- **WHEN** the florist opens the complete-factor ruler and then closes it
+- **THEN** the two rulers are never visible or focusable together
+- **AND** the percentage ruler returns with its previous value and receives focus.
+
+#### Scenario: Invalid direct input
+- **WHEN** the florist clears the input or types a non-integer or a number outside 50–100
+- **THEN** the field has an accessible invalid state and the add action is disabled
+- **AND** leaving the input restores the last confirmed percentage.
 
 #### Scenario: Adding the calculated reference
 - **WHEN** the florist adds a candidate with an available name and slot

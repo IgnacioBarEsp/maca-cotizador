@@ -42,6 +42,11 @@ Legacy settings SHALL load in independent mode («Como en tu Excel»). Initializ
 - **THEN** the app uses independent factors and reading the record leaves storage untouched
 - **AND** an explicit price edit retains the existing percentages and stores independent.
 
+#### Scenario: An existing v3 pair still has seed names
+- **WHEN** a v3 row retains its original seed identifier, label and nominal percentage
+- **THEN** the displayed label reflects the rounded ratio of its independent factor to the complete factor, subject to the same collision rule
+- **AND** the app preserves stored percentages, identifiers, promotion flags, factors, custom names and frozen quote snapshots.
+
 #### Scenario: A derived value cannot be stored
 - **WHEN** a proposed save would cause a derived factor to round to zero or overflow the multiplier range
 - **THEN** the app identifies the invalid row and the Worker rejects that configuration if it receives it

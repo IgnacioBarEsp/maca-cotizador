@@ -17,10 +17,11 @@ import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPric
 import { color, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 
-type Edit = PriceDraft & { seen: WorkshopPricing; conflictId?: string; failedId?: string };
+type Edit = PriceDraft & { seen: WorkshopPricing; initialPrices: WorkshopPrice[]; conflictId?: string; failedId?: string };
 type Removed = { price: WorkshopPrice; index: number };
 
-const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing, seen, newIds: [] });
+const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing, seen, initialPrices: pricing.prices, newIds: [] });
+const hasPriceChanges = (edit: Edit, compiled = compilePriceDraft(edit)) => JSON.stringify(compiled.prices) !== JSON.stringify(edit.initialPrices);
 
 export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
   const { catalog } = api;
@@ -48,7 +49,11 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
     setSelectedId(id);
     if (id) setFlashId(null);
     setFocusRequest((current) => focusName ? current + 1 : 0);
-    setEdit((current) => withoutEmptyPriceRows(current ?? (saved && stored ? makeEdit(saved, stored) : null), id));
+    setEdit((current) => {
+      const next = withoutEmptyPriceRows(current, id);
+      if (next && !next.conflictId && !next.failedId && !hasPriceChanges(next)) return null;
+      return next;
+    });
     if (!focusName) Keyboard.dismiss();
   }
 
@@ -70,7 +75,7 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
   const beforeEdit = stored;
   const savedPrices = saved;
   const valid = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
-  const changed = !!edit && JSON.stringify(compiled.prices) !== JSON.stringify(edit.seen.prices);
+  const changed = !!edit && hasPriceChanges(edit, compiled);
   const incomplete = !!edit?.newIds.some((id) => pricing.prices.some((row) => row.id === id && !row.label.trim()));
   const invalidNames = edit && !valid && !incomplete ? invalidPricingPriceNames(compiled) : [];
 
@@ -81,6 +86,8 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
   }
 
   function changePrice(id: string, fields: Pick<WorkshopPrice, 'label'> | Pick<WorkshopPrice, 'multiplier'>) {
+    const row = (edit?.pricing ?? savedPrices).prices.find((price) => price.id === id);
+    if (!row || ('label' in fields ? row.label === fields.label : row.multiplier === fields.multiplier)) return;
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
       prices: draft.pricing.prices.map((row) => row.id === id ? { ...row, ...fields } : row),
     } }));

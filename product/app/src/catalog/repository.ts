@@ -7,7 +7,7 @@ import { draftFields, type MaterialDraft } from '../../../shared/src/domain/cata
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { PricingRangeError, totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
-import { DEFAULT_PRICING_MODE, initializePrices, isPricingMode, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { DEFAULT_PRICING_MODE, initializePrices, isPricingMode, normalizeHistoricalPriceLabels, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import type { FieldValue, Fields } from '../../../shared/src/protocol/types';
@@ -142,7 +142,7 @@ export function readCatalog(records: LocalRecord[]): Catalog {
   const live = records.filter((record) => !record.deleted);
   const setting = live.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
   const storedPricing = readWorkshopPricing(setting?.fields ?? SEED_SETTINGS);
-  const pricing = { ...storedPricing, mode: DEFAULT_PRICING_MODE };
+  const pricing = { mode: DEFAULT_PRICING_MODE, prices: normalizeHistoricalPriceLabels(storedPricing.prices) };
   return {
     materials: live.filter((record) => record.entity === 'material').map(toMaterial).sort(byName),
     models: live.filter((record) => record.entity === 'model').map(toModel).sort(byName),

@@ -1,7 +1,7 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { priceFromCosts, PricingRangeError, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { factorFromPercent, isMultiplier, isPricingMode, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { formatMoney } from '../catalog/format';
@@ -21,6 +21,11 @@ export function firstPricingExample(catalog: Catalog, factors: Factor[]) {
     if (cost.ok) return { model, totals: cost.totals };
   }
   return null;
+}
+
+export function formatCalculatedFactor(multiplier: string): string {
+  const [whole, fraction = ''] = multiplier.split('.');
+  return whole + '.' + fraction.replace(/0+$/, '').padEnd(2, '0');
 }
 
 export function calculatorAmounts(totals: Totals | undefined, base: string, multiplier: string | null) {
@@ -91,7 +96,7 @@ export function proposedPricing(conflict: Conflict | FailedOp, current: Workshop
   const fields = { ...SEED_SETTINGS, ...conflict.op.fields };
   if (validateRecord('setting', fields)) return null;
   const proposed = readWorkshopPricing(fields);
-  if (isPricingMode(fields.pricingMode)) return proposed;
+  if (isPricingMode(fields.pricingMode)) return { ...proposed, prices: normalizeHistoricalPriceLabels(proposed.prices) };
   const byId = new Map(current.prices.map((price) => [price.id, price]));
   const base = proposed.prices.find((price) => price.isBase);
   return {

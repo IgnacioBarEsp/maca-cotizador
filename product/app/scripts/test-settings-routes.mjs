@@ -144,10 +144,10 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       const name = box('Nombre de Al 69 %');
       await page.getByLabel('ganas $160', { exact: true }).waitFor();
       await name.focus();
-      await page.evaluate(() => globalThis.priceFromOtherPhone());
       await name.fill('Eventos ficticios');
       const proposed = box('Nombre de Eventos ficticios');
       await proposed.waitFor();
+      await page.evaluate(() => globalThis.priceFromOtherPhone());
       await page.evaluate(() => globalThis.lockFixture());
       await text('MACA se bloqueó').waitFor();
       assert.equal(await proposed.count(), 0);
@@ -349,14 +349,19 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       const scale = page.getByRole('slider', { name: 'Porcentaje de tu precio completo' });
       const add = button('Agregar «Al 80 %» con × 2.08');
 
-      for (const [invalid, blur] of [['49', false], ['101', false], ['81.5', false], ['100.5', true]]) {
+      for (const [invalid, blur] of [['', false], ['49', false], ['101', false], ['81.5', false], ['100.5', true]]) {
         await button('Editar porcentaje 80').click();
         const field = box('Porcentaje');
         await field.fill('');
-        await field.pressSequentially(invalid);
+        if (invalid) await field.pressSequentially(invalid);
         assert.equal(await field.inputValue(), invalid);
-        if (blur) await text('Calcular porcentaje').click();
-        else await field.press('Enter');
+        assert.equal(await field.getAttribute('aria-invalid'), 'true');
+        assert.equal(await add.isDisabled(), true);
+        if (invalid === '49') await add.click({ force: true });
+        if (await field.count()) {
+          if (blur) await text('Calcular porcentaje').click();
+          else await field.press('Enter');
+        }
 
         await button('Editar porcentaje 80').waitFor();
         assert.equal(await scale.getAttribute('aria-valuenow'), '80');
@@ -369,6 +374,99 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await button('Seleccionar Al 80 %').waitFor();
       await text('2.08').waitFor();
       assert.equal(await page.getByRole('button', { name: /^Seleccionar Al / }).count(), 4);
+    });
+
+    await suite.test('G1 permite el 80 % con las etiquetas de una configuración v3 antigua', async () => {
+      await prices('?legacy-v3');
+      await button('Seleccionar Al 69 %').waitFor();
+      await button('Seleccionar Al 67 %').waitFor();
+      await button('Seleccionar Al 85 %').waitFor();
+      await button('Seleccionar Clienta ficticia frecuente').waitFor();
+      await page.getByLabel('ganas $160', { exact: true }).waitFor();
+      await page.getByLabel('Promoción de fecha especial', { exact: true }).waitFor();
+      await button('Calcular porcentaje').click();
+      assert.equal(await button('Agregar «Al 80 %» con × 2.08').isEnabled(), true);
+      assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), 0);
+    });
+
+    await suite.test('G1 abre una regla a la vez, recupera el foco y agrega el factor exacto', async () => {
+      await prices();
+      await button('Calcular porcentaje').click();
+      const scale = page.getByRole('slider', { name: 'Porcentaje de tu precio completo' });
+      const baseScale = page.getByRole('slider', { name: 'Ajustar tu precio completo' });
+      const toggle = button('Cambiar tu precio completo');
+      await scale.focus();
+      await scale.press('ArrowUp');
+      await scale.press('ArrowRight');
+      await scale.press('ArrowRight');
+      assert.equal(await scale.getAttribute('aria-valuenow'), '83');
+
+      await toggle.click();
+      await baseScale.waitFor();
+      assert.equal(await page.getByRole('slider').count(), 1);
+      assert.equal(await scale.count(), 0);
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Ajustar tu precio completo');
+      await page.keyboard.press('ArrowRight');
+      const add = button('Agregar «Al 83 %» con × 2.1995');
+      await add.waitFor();
+      await text('2.1995').waitFor();
+      await page.getByLabel('ganas $239.90', { exact: true }).waitFor();
+      if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-g1-regla-completo.png'), animations: 'disabled' });
+
+      await toggle.click();
+      await scale.waitFor();
+      assert.equal(await page.getByRole('slider').count(), 1);
+      assert.equal(await baseScale.count(), 0);
+      assert.equal(await scale.getAttribute('aria-valuenow'), '83');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Porcentaje de tu precio completo');
+      if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-g1-factor-preciso.png'), animations: 'disabled' });
+
+      await add.click();
+      await button('Seleccionar Al 83 %').waitFor();
+      await text('2.20').waitFor();
+      await button('Guardar precios').click();
+      await text('Guardé tus precios en este teléfono.').waitFor();
+      const saved = await page.evaluate(() => globalThis.pricingFixture());
+      assert.equal(saved.prices.find(({ label }) => label === 'Al 83 %').multiplier, '2.1995');
+    });
+
+    await suite.test('consultar G1 sigue la revisión remota y una edición real conserva su par visto', async () => {
+      await prices();
+      const calc = button('Calcular porcentaje');
+      const backToPrices = button('Regresar a Precios y descuentos');
+      const toggle = button('Cambiar tu precio completo');
+      const baseScale = page.getByRole('slider', { name: 'Ajustar tu precio completo' });
+      await calc.click();
+      await button('Agregar «Al 80 %» con × 2.08').waitFor();
+      await page.evaluate(() => globalThis.priceFromOtherPhone(true));
+      await button('Agregar «Al 80 %» con × 2.40').waitFor();
+      await backToPrices.click();
+      await text('3.00').waitFor();
+      assert.equal(await button('Descartar cambios').count(), 0);
+      assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), 0);
+
+      await prices();
+      await select('Al 69 %');
+      const originalRuler = slider('Al 69 %');
+      await originalRuler.waitFor();
+      await page.waitForFunction(() => document.querySelector('[aria-label="Ajustar precio de Al 69 %"]')?.getBoundingClientRect().height >= 48);
+      await originalRuler.press('ArrowRight');
+      await text('1.85').waitFor();
+      await calc.click();
+      await toggle.click();
+      await baseScale.focus();
+      await page.keyboard.press('ArrowRight');
+      await button('Agregar «Al 80 %» con × 2.12').waitFor();
+      await page.evaluate(() => globalThis.priceFromOtherPhone(true));
+      await button('Agregar «Al 80 %» con × 2.12').waitFor();
+      await backToPrices.click();
+      await text('2.65').waitFor();
+      await text('1.85').waitFor();
+      await button('Guardar precios').click();
+      await page.getByText(/cambiaron mientras los editabas/).waitFor();
+      assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), 0);
+      await button('Descartar cambios').click();
+      await text('3.00').waitFor();
     });
 
     assert.deepEqual(errors, []);

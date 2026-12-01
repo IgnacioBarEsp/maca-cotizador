@@ -1,3 +1,13 @@
+export function fixedPriceScaleArrowDirection(key: string): 1 | -1 | null {
+  switch (key) {
+    case 'ArrowUp':
+    case 'ArrowRight': return 1;
+    case 'ArrowDown':
+    case 'ArrowLeft': return -1;
+    default: return null;
+  }
+}
+
 export function fixedPriceScaleAccessibilityValue(
   platform: string, min: number, max: number, value: number, format: (value: number) => string,
 ) {

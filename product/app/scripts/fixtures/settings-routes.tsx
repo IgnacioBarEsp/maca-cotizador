@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
@@ -35,7 +36,7 @@ browser.backFixture = () => [...backListeners].reverse().some((listener) => list
 
 async function seed() {
   const flags = new URL(location.href).searchParams;
-  const fields = { ...SEED_SETTINGS };
+  const fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
   if (flags.has('full')) {
     const starter = JSON.parse(String(fields.factors));
     fields.factors = JSON.stringify([...starter, ...Array.from({ length: 7 }, (_, index) => ({
@@ -89,12 +90,14 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
-  browser.priceFromOtherPhone = async () => {
+  browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
+  browser.priceFromOtherPhone = async (base = false) => {
     const existing = (await store.getRecord('setting', SETTING_ID))!;
     const pricing = readWorkshopPricing(existing.fields);
     const fields = { ...existing.fields, pricingMode: 'independent', factors: JSON.stringify(pricing.prices.map((row) =>
-      row.id === 'f80' ? { ...row, multiplier: '1.65', isPromo: true } : row)) };
-    await store.applyPullPage([{ ...existing, revision: 2, seq: 2, fields }], {});
+      base && row.isBase ? { ...row, multiplier: '3' }
+        : !base && row.id === 'f80' ? { ...row, multiplier: '1.65', isPromo: true } : row)) };
+    await store.applyPullPage([{ ...existing, revision: existing.revision + 1, seq: existing.seq + 1, fields }], {});
     const catalog = await loadCatalog(store);
     setData((current) => current && { ...current, catalog });
   };
