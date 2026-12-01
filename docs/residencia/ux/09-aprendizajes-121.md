@@ -83,3 +83,40 @@ Los cambios que salieron de aquí están en el [protocolo 08](08-protocolo-de-di
 | El gate exigía PASA; un FALLA era Major | Se registra el veredicto real. Un FALLA en un diseño que Ignacio eligió se anota «aceptado por Ignacio» y sigue |
 | 12 elementos contando cada fila y la barra de pestañas | La barra no cuenta. Una lista que crece cuenta como un elemento, con 3 piezas por fila como máximo. Lo destapó la primera pantalla diseñada con el arnés nuevo (Clientes, 134-A) |
 | El modelo se quedaba sin tokens | Más margen y un reintento si no devuelve JSON. El veredicto del primer vistazo lo calcula el código |
+
+## La prueba: una pantalla nueva con el arnés nuevo (1 de diciembre)
+
+Para comprobar el arnés, Claude diseñó sin ayuda la lista de Clientes de 134-A: tres alternativas en una sola ronda, con personas ficticias. **Ignacio aprobó A, lo más simple de la casa, en la primera ronda.** Después se corrieron sobre las mismas capturas el arnés anterior (el de main antes de #154) y el nuevo, con el mismo modelo local, el mismo propósito, la misma acción y el mismo orden esperado.
+
+### La misma pantalla, con los dos arneses
+
+| La lista A, la aprobada | Arnés anterior | Arnés nuevo |
+|---|---|---|
+| Zonas que vio primero | El título, la lista y la barra de abajo | Las mismas, en 2 de 2 corridas |
+| Prueba en frío | Entiende: la lista de clientas, y el «+» agrega | Entiende lo mismo |
+| Primer vistazo | **FALLA:** el título se ve antes que los nombres | **PASA:** la acción no le gana a lo importante |
+| Lo que habría seguido | Otra ronda para agrandar los nombres o restarle peso al título | Aprobada en la primera ronda |
+
+**El ojo vio lo mismo con los dos arneses; lo que cambió fue la regla.** El anterior reprobó las tres alternativas por igual, así que no distinguía entre ellas. El nuevo aprueba A y B y reprueba C, donde las palabras doradas sí le ganan a los nombres. M1 (v3.10), con su botón ancho y oscuro, falla con los dos arneses porque el botón se ve primero. El nuevo no dejó pasar el problema real.
+
+### El proceso, antes y después
+
+| | Antes: la calculadora de #121, arnés de #150 y #152 | Después: la lista de Clientes, arnés de #154 |
+|---|---|---|
+| Rondas hasta la aprobación | 7 (v3.6 a v3.12); 12 versiones en todo #121 | 1 |
+| Alternativas | Unas 13 de la calculadora, unas 30 en #121 | 3 |
+| Crítica externa | En la sexta ronda, cuando Ignacio trajo la de Gemini | En la primera ronda (`glm-4.6v-flash`, local) |
+| Lo que se aprobó | Lo más simple (G1) y corregir el dato | Lo más simple de la casa (A) |
+| Adornos nuevos | Listón, moño que late, etiqueta que cuelga, cinta y moño que se amarra | Ninguno: se reutilizó el moño de la ficha |
+| Texto para explicar | Línea de propósito, «Hoy tu…» y las frases de M3 | Ninguno |
+| Tamaño del dato principal | De 46 a 62 px | 19.5 px, el de E1 |
+| Corridas sin respuesta (SKIP) | 2 de 8 en esta sesión | 0 de 8 |
+| Veredicto sobre lo que Ignacio eligió | FALLA (E1 y G1 en v3.12) | PASA (A, 2 de 2 corridas) |
+| Reglas contradictorias que salieron a la luz | Ninguna: solo se sumaban | Una: el presupuesto de 12 contra las listas que crecen. Se aclaró |
+
+### Límites de esta prueba
+
+- **No es un experimento controlado.** La lista es un problema más sencillo que la calculadora, así que parte de la diferencia en rondas viene de ahí.
+- **El modelo varía entre corridas.** H1 pasó el primer vistazo esta vez porque el modelo vio primero el número. Por eso las pruebas son señales y quien decide es Ignacio.
+- **La persona del taller es más benévola que una desconocida.** El riesgo es aflojar de más. C y M1 siguen fallando, así que el arnés todavía distingue.
+- **La duda «¿qué son las coronitas doradas?» se repitió con los dos arneses.** Se confirma con MACA en la sesión planeada, no con texto en la pantalla.

@@ -70,7 +70,7 @@ El 1 de diciembre de 2026 el protocolo se recortó después de 12 rondas de la c
 
 ## Paso 4. Prototipo con alternativas y elección de Ignacio
 
-- **Primera ronda:** cuando la pieza es nueva o importante, se hacen 2 o 3 alternativas, y una de ellas es «lo más simple de la casa» (la pantalla más parecida que ya existe, con el mínimo cambio). En esa misma ronda se pide una crítica externa a otro modelo que no diseñó: Gemini o Codex, o uno local si no hay otro. Con datos reales, solo uno local. Para un agregado pequeño basta un antes y después.
+- **Primera ronda:** cuando la pieza es nueva o importante, se hacen 2 o 3 alternativas, y una de ellas es «lo más simple de la casa» (la pantalla más parecida que ya existe, con el mínimo cambio). En esa misma ronda se pide una crítica externa a otro modelo que no diseñó: Gemini o Codex, o uno local si no hay otro. Con datos reales, solo uno local. En LM Studio va un modelo a la vez: antes de cargar otro se expulsa el anterior (`lms unload <modelo>`), y al terminar se expulsa el que ya no se usa. Para un agregado pequeño basta un antes y después.
 - **Rondas siguientes:** se cambia solo lo que Ignacio pidió, sin abrir alternativas nuevas.
 - **Regla de regreso:** si después de 3 rondas la misma pantalla no converge, se ponen lado a lado lo más simple de la casa y la mejor variante, e Ignacio decide.
 - **Ignacio elige antes de programar.**
