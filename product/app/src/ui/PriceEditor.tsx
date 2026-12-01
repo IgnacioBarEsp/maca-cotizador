@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, minWidth: 0 },
   nameLine: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
   nameInput: { ...type.heading, minHeight: TARGET, minWidth: TARGET, flex: 1, zIndex: 1, padding: 0,
-    textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
+    textDecorationLine: 'underline', textDecorationColor: color.priceEditableSelected },
   cost: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, flexShrink: 0 },
   faint: { color: color.pricePlaceholder },
   loss: { color: color.danger },

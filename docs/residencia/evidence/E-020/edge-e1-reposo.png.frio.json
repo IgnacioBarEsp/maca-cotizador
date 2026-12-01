@@ -2,22 +2,45 @@
   "captura": "edge-e1-reposo.png",
   "sha256": "42e9e292c66d19d4803657ed5df1fcb1b635572f59cf94006f1a24f792dcc571",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-11-30T23:18:40.067Z",
+  "fecha": "2026-12-01T04:18:49.954Z",
   "esperado": {
-    "proposito": "Consultar los precios, lo que se gana y cuánto se cobra a partir del costo de un ramo de demostración.",
-    "accion_principal": "El signo + agrega otro precio a la lista."
+    "proposito": "Consultar los precios y las ganancias de un ramo de demostración.",
+    "accion_principal": "El signo + agrega otro precio."
   },
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Sirve para configurar cuánto le voy a cobrar al cliente y cuánto voy a ganar dependiendo del descuento que le aplique a un ramo.",
-    "accion_principal": "Creo que si toco el signo de más (+) puedo agregar una nueva opción de descuento o poner otro producto a la lista.",
+    "proposito": "Sirve para configurar los niveles de descuento y los márgenes de ganancia que quiero aplicar a mis ramos.",
+    "accion_principal": "Agregar un nuevo nivel de descuento o una regla de precio personalizada.",
     "dudas": [
-      "¿Qué significa exactamente lo de 'costo x 2.60'?",
-      "¿Cómo se guardan estos cambios?",
-      "¿Para qué sirven los otros botones de abajo como 'Cotizar' o 'Pedidos'?"
+      "¿Estos porcentajes se aplican automáticamente a todos los ramos del catálogo o los elijo uno por uno al cotizar?",
+      "¿Si cambio el factor aquí, se actualizan los precios de los pedidos que ya hice?",
+      "¿Por qué está en Ajustes y no en la sección de Catálogo donde manejo mis productos?"
     ]
   },
-  "veredicto": "PASA",
-  "motivo": "El usuario comprende correctamente el propósito de calcular precios y ganancias sobre un costo base y la función de añadir elementos a la lista."
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende que la pantalla sirve para configurar reglas globales de precios en lugar de consultar los resultados de un ramo específico.",
+  "primer_vistazo": {
+    "esperado": [
+      "la columna de precios y factores",
+      "los nombres de los precios",
+      "el + para agregar"
+    ],
+    "miro": [
+      "la forma ovalada grande y colorida en la parte superior central",
+      "el bloque de tres líneas horizontales con números a la derecha en el centro inferior",
+      "la barra de iconos pequeños y oscuros en la base inferior"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas.",
+    "anterior": {
+      "veredicto": "FALLA",
+      "motivo": "Lo importante no aparece entre las zonas que se ven primero."
+    }
+  }
 }

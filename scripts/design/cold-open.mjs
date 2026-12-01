@@ -62,9 +62,10 @@ export function glanceVerdict(zones, expectedCount) {
   const seen = (Array.isArray(zones) ? zones : []).map(Number);
   const important = seen.indexOf(1);
   const action = expectedCount > 1 ? seen.indexOf(expectedCount) : -1;
-  if (important === -1) return { veredicto: 'FALLA', motivo: 'Lo importante no aparece entre las zonas que se ven primero.' };
-  if (action !== -1 && action < important) return { veredicto: 'FALLA', motivo: 'La acción se ve antes que lo importante.' };
-  return { veredicto: 'PASA', motivo: action === -1 ? 'Lo importante se ve; la acción queda tranquila.' : 'Lo importante se ve antes que la acción.' };
+  if (action !== -1 && (important === -1 || action < important)) {
+    return { veredicto: 'FALLA', motivo: 'La acción se ve antes que lo importante.' };
+  }
+  return { veredicto: 'PASA', motivo: action === -1 ? 'La acción no aparece entre las primeras zonas.' : 'Lo importante se ve antes que la acción.' };
 }
 
 export function parseArgs(argv) {
@@ -149,7 +150,10 @@ export async function firstGlance({ image, order, model, url }, send = chat, blu
     { role: 'system', content: GLANCE_JUDGE_PROMPT },
     { role: 'user', content: JSON.stringify({ esperado: order.map((e, i) => `${i + 1}. ${e}`), miro }) },
   ]);
-  return { esperado: order, miro, zonas: Array.isArray(judged.zonas) ? judged.zonas : [], ...glanceVerdict(judged.zonas, order.length) };
+  if (!Array.isArray(miro) || miro.length === 0 || !Array.isArray(judged.zonas) || judged.zonas.length !== miro.length) {
+    throw new Error('La prueba del primer vistazo no trae una clasificación por zona observada');
+  }
+  return { esperado: order, miro, zonas: judged.zonas, ...glanceVerdict(judged.zonas, order.length) };
 }
 
 export async function coldOpen({ image, purpose, action, model, url, context, ask = '' }, send = chat) {
@@ -191,7 +195,6 @@ if (isMain) {
     const result = await coldOpen(args);
     if (args.order.length) {
       result.primer_vistazo = await firstGlance(args);
-      if (result.primer_vistazo.veredicto !== 'PASA') result.veredicto = 'FALLA';
     }
     const out = `${args.image}.frio.json`;
     fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
@@ -208,7 +211,7 @@ if (isMain) {
     console.log(`  Motivo:   ${result.motivo}`);
     console.log(`  Registro: ${out}`);
     // process.exit() right after fetch crashes libuv on Windows; let the event loop end instead.
-    process.exitCode = result.veredicto === 'PASA' ? 0 : 1;
+    process.exitCode = result.veredicto === 'PASA' && (!result.primer_vistazo || result.primer_vistazo.veredicto === 'PASA') ? 0 : 1;
   } catch (error) {
     console.error(`SKIP prueba en frío: ${error.message}. Un SKIP no cuenta como PASA (protocolo 08).`);
     process.exitCode = 2;

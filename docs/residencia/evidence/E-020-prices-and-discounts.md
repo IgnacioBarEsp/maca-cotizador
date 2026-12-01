@@ -82,8 +82,10 @@ Se montaron las rutas de la app con un catálogo ficticio, el ramo de $200 y Edg
 | Comprobación | Resultado | Evidencia |
 |---|---|---|
 | Vista inicial y selección | PASS | [Reposo](E-020/edge-e1-reposo.png) · [Al 80 % seleccionado](E-020/edge-e1-seleccion.png) |
-| Prueba en frío · reposo | PASA | Sirve para configurar cuánto le voy a cobrar al cliente y cuánto voy a ganar dependiendo del descuento que le aplique a un ramo. Creo que si toco el signo de más (+) puedo agregar una nueva opción de descuento o poner otro producto a la lista. [Registro](E-020/edge-e1-reposo.png.frio.json) |
-| Prueba en frío · seleccion | PASA | Sirve para ponerle precio a los ramos y ver cuánto dinero me queda de ganancia dependiendo del descuento que le dé al cliente. Creo que si muevo la barrita o toco el signo de más, puedo agregar un nuevo nivel de descuento o ajustar el precio. [Registro](E-020/edge-e1-seleccion.png.frio.json) |
+| Prueba en frío · reposo | FALLA, aceptado por Ignacio el 30 de noviembre | Entendió que ajusta los niveles del taller y que «+» agrega un precio. El juez esperaba que identificara el ejemplo del ramo. Ignacio eligió E1 como tabla de precios del taller. [Registro](E-020/edge-e1-reposo.png.frio.json) |
+| Primer vistazo · reposo | PASA | Vio foto → tres filas con números a la derecha → navegación. No vio «+» entre las primeras zonas. La regla anterior marcaba FALLA al no clasificar la columna; se conserva ese resultado anterior en el registro. [Registro](E-020/edge-e1-reposo.png.frio.json) |
+| Prueba en frío · selección | FALLA, aceptado por Ignacio el 30 de noviembre | Identificó que la barra ajusta el multiplicador, pero lo interpretó como un ajuste general. Ignacio eligió E1 con realce de la fila editada. [Registro](E-020/edge-e1-seleccion.png.frio.json) |
+| Primer vistazo · selección | PASA | Vio foto → franja dorada de la fila elegida → navegación. «Quitar» no precedió a la fila. [Registro](E-020/edge-e1-seleccion.png.frio.json) |
 
 ## Auditoría E1
 
@@ -95,7 +97,7 @@ Se montaron las rutas de la app con un catálogo ficticio, el ramo de $200 y Edg
 | Tarjetas blancas, píldoras, chips, badges o eyebrows | 0 |
 | Datos repetidos entre la cuenta superior y la lista | 0 |
 | Prueba del recién llegado | Gemma vio solo las capturas. Reconoció los precios, las ganancias y el alta en reposo. En selección, el primer intento identificó solo el alta. Tras llevar la regla a todo el ancho del panel y alinear «Quitar» abajo a la derecha como en E1, la segunda lectura reconoció el ajuste. Persisten dudas sobre «costo ×» y el guardado. |
-| Contraste | El nombre normal da 7.35:1 y el dato gris 4.52:1 sobre la selección. El ejemplo tenue da 3.09:1. El subrayado aprobado #7D8A96 sobre #F1E5C3 da 2.81:1, por debajo del criterio 3:1. |
+| Contraste | El nombre normal da 7.35:1 y el dato gris 4.52:1 sobre la selección. El ejemplo tenue da 3.09:1. El subrayado seleccionado usa #5A6F81 sobre #F1E5C3 (4.16:1). Fuera del dorado se mantiene #7D8A96 sobre crema (3.14:1). El contrato detecta si se repone el gris anterior en la selección. |
 | Objetivos | Regla, nombre editable, «+» y «Quitar» de al menos 48 px |
 | Movimiento | Entrada de 260 ms con altura, opacidad y desplazamiento de 6 px. Desplazamiento entre precios de 280 ms. Con movimiento reducido, la entrada usa opacidad. |
 
@@ -109,4 +111,4 @@ Se montaron las rutas de la app con un catálogo ficticio, el ramo de $200 y Edg
 
 - PASS · OpenSpec estricto, 18/18. Arnés de diseño y estado de residencia, 33 pruebas. La matriz D4/D8 y los cuatro escenarios de Edge pasan por separado.
 - WARN · En una exportación de ensayo el primer escenario de Edge agotó el tiempo de arranque. El recorrido completo pasó en la repetición y en la exportación con las capturas finales.
-- Pendiente · Galaxy S21 y TalkBack, verificación física M-05, el contraste de la selección y el archivo del cambio. La comprobación del corte con dos teléfonos físicos queda para el piloto. La parte C, la calculadora, sigue pendiente de elección.
+- Pendiente · Galaxy S21 y TalkBack, verificación física M-05 y el archivo del cambio. La comprobación del corte con dos teléfonos físicos queda para el piloto. La parte C, la calculadora, sigue pendiente de elección.

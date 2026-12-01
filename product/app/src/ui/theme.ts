@@ -21,6 +21,7 @@ export const color = {
   line: '#D9DAD7',
   lineStrong: '#BEC7CC',
   priceEditable: '#7D8A96',
+  priceEditableSelected: '#5A6F81',
   priceSelected: '#F1E5C3',
   pricePlaceholder: '#76838F',
   switchOff: '#6F7C89',

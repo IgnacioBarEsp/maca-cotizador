@@ -231,7 +231,7 @@ describe('contrato visual', () => {
 
   it('los subrayados y valores de ejemplo contrastan con la crema', () => {
     const inputs = source('PriceEditor.tsx');
-    expect(inputs).toContain('textDecorationColor: color.priceEditable');
+    expect(source('PriceRuler.tsx')).toMatch(/textDecorationColor: color\.priceEditable\s*[,}]/);
     expect(inputs.match(/placeholderTextColor=\{color.pricePlaceholder\}/g)).toHaveLength(1);
     expect(inputs).toContain('minHeight: TARGET');
     for (const token of [color.priceEditable, color.pricePlaceholder]) {
@@ -241,6 +241,17 @@ describe('contrato visual', () => {
       const weak = /priceEditable: '(#[0-9A-F]{6})'/.exec(read('theme.ts'))?.[1];
       expect(weak && contrast(weak, color.cream)).toBeLessThan(3);
     });
+  });
+
+  it('el subrayado del nombre seleccionado contrasta al menos 3:1 con el dorado', () => {
+    const selectedUnderline = (read: (name: string) => string) => {
+      const field = /nameInput:\s*\{([^}]+)\}/.exec(read('PriceEditor.tsx'))?.[1];
+      const token = /textDecorationColor: color\.(\w+)/.exec(field ?? '')?.[1] as keyof typeof color | undefined;
+      return token ? contrast(color[token], color.priceSelected) : 0;
+    };
+    expect(selectedUnderline(source)).toBeGreaterThanOrEqual(3);
+    withMutatedCopy('PriceEditor.tsx', 'textDecorationColor: color.priceEditableSelected', 'textDecorationColor: color.priceEditable',
+      (read) => expect(selectedUnderline(read)).toBeLessThan(3));
   });
 
   it('la pista apagada contrasta al menos 3 a 1 con la crema y el pulgar de papel', () => {

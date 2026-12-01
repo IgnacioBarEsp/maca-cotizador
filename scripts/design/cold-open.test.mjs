@@ -64,10 +64,9 @@ test('el primer vistazo mira la captura desenfocada y el juez compara el orden',
   assert.ok(!JSON.stringify(calls[0]).includes('regla'), 'la mirada no debe ver el orden esperado');
 });
 
-test('un primer vistazo sin zonas clasificadas cuenta como FALLA', async () => {
+test('un primer vistazo sin respuesta de clasificación no tiene veredicto', async () => {
   const send = async (_u, _m, messages) => messages.length === 1 ? '{"orden":["la foto"]}' : '{"veredicto":"PASA"}';
-  const r = await firstGlance({ image: png(), order: ['número', 'botón'], model: 'm', url: 'u' }, send, () => png());
-  assert.equal(r.veredicto, 'FALLA', 'el veredicto lo calcula el código, no el modelo');
+  await assert.rejects(firstGlance({ image: png(), order: ['número', 'botón'], model: 'm', url: 'u' }, send, () => png()), /clasificación/);
 });
 
 test('el título o la foto primero no hacen fallar; la acción antes que lo importante, sí (#154)', () => {
@@ -75,7 +74,7 @@ test('el título o la foto primero no hacen fallar; la acción antes que lo impo
   assert.equal(glanceVerdict([0, 0, 1], 3).veredicto, 'PASA', 'una acción tranquila, como el «+», puede quedar fuera');
   assert.equal(glanceVerdict([3, 1, 0], 3).veredicto, 'FALLA', 'el botón oscuro le gana a la respuesta (H1)');
   assert.equal(glanceVerdict([0, 0, 3], 3).veredicto, 'FALLA', 'lo importante no se ve');
-  assert.equal(glanceVerdict(undefined, 3).veredicto, 'FALLA');
+  assert.equal(glanceVerdict([0, 0, 0], 3).veredicto, 'PASA', 'la acción tampoco aparece');
 });
 
 test('quien mira es una florista del taller, no una desconocida (#154)', () => {

@@ -38,6 +38,6 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
   - Edge E1 a 360 px. Pendiente Galaxy S21 y lector físico.
 - [ ] 4.4 Ejecutar la validación estricta y las suites completas de shared, server y app con typecheck. Obtener la revisión adversarial independiente y corregir todos los Blockers y Majors.
   - **Evidencia E-020 (4.4)**: comandos, resultados y referencia a la revisión con hallazgos clasificados.
-  - Validación y suites registradas. Queda pendiente confirmar M-05 con lector nativo y resolver el contraste del subrayado seleccionado antes de declarar cero Major.
+  - Validación y suites registradas. Queda pendiente confirmar M-05 con lector nativo antes de declarar cero Major.
 - [ ] 4.5 Cerrar las evidencias del plan, dejar `readiness.json` verificable y ejecutar `npm run sdd:ready:archive -- --change prices-and-discounts --run-local`. Resolver cada FAIL antes de archivar y sincronizar las specs.
   - **Evidencia E-020 (4.5)**: referencias y veredicto del gate, ensayo del orden de despliegue, archivo y trazabilidad del PR de cierre.
