@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 159,
+  "change": "build-thesis-export",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 17 especificaciones y un change, 18 PASS, 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Estado de residencia PASS, 15 carpetas privadas protegidas y las seis guías revisadas. Existe un reference.docx neutro. La exportación produjo DOCX y PDF ignorados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "8 archivos Markdown y 9 enlaces relativos verificados, 0 rotos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README raíz → índice de residencia → índice de tesis con el comando de exportación. Se conserva la excepción existente de AGENTS.md debt-bf0200baa373.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "El PDF de prueba usa marcadores de portada y omite notas editoriales iniciales. El DOCX tiene tres campos de índice. Cotejo visual de 117 páginas carta y comprobación de 26 tablas y 11 figuras en los índices. Prueba automatizada: 3 PASS y 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/159",
+      "justification": "Gate de propuesta 13 PASS, 0 FAIL y 0 EXCEPTION.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Revisión independiente posterior a la entrega.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-thesis-export/proposal.md",
+      "justification": "Cambio documental y de su preparación local.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/build-thesis-export/residency-state-review.json",
+      "justification": "Índices, secciones, salida ignorada y guía de uso verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/tesis/README.md#portada-y-prueba-del-exportador",
+      "justification": "Se documentó el formato tomado del ejemplo, el margen distinto en los preliminares y la portada neutra con marcadores.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el script, la plantilla y la regla de ignorado. Verificar que las fuentes Markdown conservan su contenido.",
+    "status": "verified",
+    "evidence": "git apply --reverse --check aceptó el parche binario de las ocho rutas de exportación, incluida la plantilla Word.",
+    "justification": "El alcance se limita a archivos versionados y artefactos locales de prueba."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

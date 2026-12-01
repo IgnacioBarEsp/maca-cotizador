@@ -74,7 +74,15 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 ## Herramientas
 
 - **Fuente:** Markdown en este folder, versionado y revisado como el resto del proyecto.
-- **Exportación:** Word y PDF con Pandoc y el estilo de citas APA 7, sobre una plantilla con los márgenes, las letras y el interlineado institucionales. Instalar Pandoc requiere la aprobación de Ignacio; mientras tanto, el contenido se escribe en Markdown y no se pierde nada.
+- **Exportación:** desde la raíz, ejecutar `node scripts/thesis/exportar.mjs`. El script usa Pandoc 3.14 y LibreOffice 26.8.2.2, incluidas las herramientas de automatización de LibreOffice. Genera `tesis.docx` y `tesis.pdf` en `docs/residencia/tesis/dist/`, una carpeta ignorada por Git.
+
+### Portada y prueba del exportador
+
+La portada usa marcadores por omisión. Para un ensayo con datos autorizados, usar `node scripts/thesis/exportar.mjs --cover ruta/al/archivo-privado.json`. El JSON admite las claves `institucion`, `programa`, `titulo`, `alumno`, `control`, `asesorInterno`, `asesorExterno`, `empresa` y `lugarFecha`. Las claves omitidas conservan sus marcadores. El archivo de portada se mantiene fuera de Git.
+
+Ejecutar `node --test scripts/thesis/exportar.test.mjs` para comprobar el ensamblado, la bibliografía y los marcadores. El exportador usa los capítulos I a V, incorpora las secciones complementarias que existan en el mismo worktree y consolida las entradas verificadas de `referencias.md`. LibreOffice actualiza la paginación de los tres índices al exportar. Los insumos del ITESZ se consultan para la maquetación y la plantilla versionada utiliza estilos neutros.
+
+El Anexo XXVIII fija la estructura. La plantilla toma del ejemplo del ITESZ el papel carta, Arial de 12 puntos y el interlineado de 1.5 en el cuerpo. La portada de prueba prescinde de logotipos y mantiene los campos por completar. Los preliminares usan el mismo margen de 2.5 cm del cuerpo, frente a los aproximadamente 3 cm a la izquierda observados en el ejemplo. El resumen y los agradecimientos llevan marcadores mientras se completa el informe.
 
 ## Pendientes con el ITESZ
 
