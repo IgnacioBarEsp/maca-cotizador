@@ -58,3 +58,6 @@ landing/assets/sonidos/descartados/
 landing/capturas/
 landing/3d-fuente/*
 !landing/3d-fuente/*.py
+
+# Salidas locales de Word y PDF de la tesis
+/docs/residencia/tesis/dist/

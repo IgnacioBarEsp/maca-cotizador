@@ -76,11 +76,23 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 ## Herramientas
 
 - **Fuente:** Markdown en este folder, versionado y revisado como el resto del proyecto.
-- **Exportación:** Word y PDF con Pandoc y el estilo de citas APA 7, sobre una plantilla con los márgenes, las letras y el interlineado institucionales. Instalar Pandoc requiere la aprobación de Ignacio; mientras tanto, el contenido se escribe en Markdown y no se pierde nada.
+- **Exportación:** desde la raíz, ejecutar `node scripts/thesis/exportar.mjs`. El script usa Pandoc 3.14 y LibreOffice 26.8.2.2, incluidas las herramientas de automatización de LibreOffice. Genera `tesis.docx` y `tesis.pdf` en `docs/residencia/tesis/dist/`, una carpeta ignorada por Git.
+- **Detección de herramientas:** `pandoc`, `soffice` y el intérprete UNO se buscan primero en `PATH` y después en sus ubicaciones habituales. Los nombres o rutas explícitas se fijan con `THESIS_PANDOC`, `THESIS_LIBREOFFICE` y `THESIS_UNO_PYTHON`. Cada herramienta ausente produce un diagnóstico propio que nombra su variable. La publicación del par DOCX/PDF es atómica y se serializa mediante un bloqueo en `dist/`; si falla la segunda sustitución, se restaura el par anterior.
+
+### Portada y prueba del exportador
+
+La portada usa marcadores por omisión. Para un ensayo con datos autorizados, usar `node scripts/thesis/exportar.mjs --cover ruta/al/archivo-privado.json`. El JSON admite las claves `documento`, `institucion`, `programa`, `titulo`, `alumno`, `control`, `asesorInterno`, `asesorExterno`, `empresa`, `lugarFecha` y `periodo`. Las claves omitidas conservan sus marcadores. El archivo de portada se mantiene fuera de Git.
+
+Ejecutar `node --test scripts/thesis/exportar.test.mjs` para comprobar marcadores, bibliografía, ensamblado, enlaces internos, detección de herramientas y publicación atómica. El exportador usa los capítulos I a V, incorpora las secciones complementarias que existan en el mismo worktree y consolida las entradas verificadas de `referencias.md`. Los enlaces a secciones del propio documento se convierten en anclas internas del PDF; los enlaces externos conservan su URL y los enlaces al repositorio privado se retiran. Las URL de la bibliografía se reconocen aunque estén escritas sin sintaxis de enlace.
+
+El Anexo XXVIII fija la estructura. La plantilla toma del ejemplo del ITESZ el papel carta, Arial de 12 puntos y el interlineado de 1.5 en el cuerpo. La portada de prueba prescinde de logotipos y mantiene los campos por completar. Los preliminares usan numeración romana (i, ii, …) y 3.0 cm de margen izquierdo; el cuerpo reinicia en 1 con 2.5 cm. El índice general incluye los índices de Figuras y de Tablas, que aparecen en ese orden y enlazan a su página. El resumen y los agradecimientos llevan marcadores mientras se completa el informe.
+
+LibreOffice 26.8.2.2 no escribe etiquetas de página en el PDF; se verifican los números visibles y los destinos de los índices. El encabezado institucional, el periodo y los logotipos de la portada siguen pendientes de confirmación con el ITESZ y no se inventan en la plantilla.
 
 ## Pendientes con el ITESZ
 
 - **Asesor interno asignado:** Ricardo García Cruz (#12, resuelto en noviembre de 2026).
 - **Título registrado («sistema web»):** Ignacio propuso conservarlo el 18 de noviembre de 2026; queda pendiente de confirmación del asesor interno, porque el sistema es web y además se instala en Android desde el mismo código (D-032).
 - Confirmar el formato de citas que prefiere la academia. Se usa APA 7 mientras tanto.
+- Confirmar con el ITESZ el encabezado, el periodo y los logotipos de la portada antes de la entrega; la plantilla conserva marcadores neutros.
 - Confirmar la ruta de Titulación Integral (#13).
