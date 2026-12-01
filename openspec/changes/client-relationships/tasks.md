@@ -28,7 +28,7 @@ Cada tarea se marca solo cuando su evidencia existe. Toda la evidencia se regist
   - **Evidencia esperada en E-021:** prueba de render con «Lía Ficticia» y casos «2 pedidos», «1 cotización» y «Nueva»; aserciones negativas para importes/estados.
 - [x] 2.2 Reproducir la ficha en el orden aprobado: nombre serif, moño/nivel, canal/desde, Escribir/Llamar, listón y «N de M», nota, historial y «+». Sin rótulo «Sus ramos», tarjetas, píldoras ni líneas de ayuda.
   - **Evidencia esperada en E-021:** prueba de render con 5 de 8 y autoauditoría del ejemplo con 12 elementos, 0 ayudas, un momento dorado y 0 repeticiones.
-- [x] 2.3 Hacer que nombre y nota subrayados abran `ClientForm` con el campo correspondiente enfocado; conservar validación, edición de teléfono/canal, duplicados, concurrencia y regreso a la ficha; retirar el botón «Editar ficha» de la ficha.
+- [x] 2.3 Evidencia histórica, sustituida por 2.8. La primera implementación abrió `ClientForm` con nombre o nota enfocados y conservó validación, duplicados y concurrencia.
   - **Evidencia esperada en E-021:** pruebas de foco/origen de apertura y guardado con base; prueba existente de teléfono repetido en PASS.
 - [x] 2.4 Dar formato al canal y al mes de `createdAt` en la zona del taller para todos los canales existentes, sin agregar `llamada`, `recomendacion`, cumpleaños ni descubrimiento.
   - **Evidencia esperada en E-021:** casos de WhatsApp, Instagram, Facebook, visita, plataforma, otro y cambio de mes por zona horaria, todos ficticios.

@@ -106,8 +106,8 @@ function usesOriginalOrderPieces(text: string, expected: string[]) {
 function clientRelationshipViolations(text: string): string[] {
   const violations = reorganizedViolations(text);
   const ordered = [
-    'styles.profileName', '<RelationshipBow', 'clientSince(client)', 'accessibilityLabel="Escribir"',
-    'accessibilityLabel="Llamar"', 'styles.ribbon}', 'styles.conversion}', 'styles.note,', 'shown.rows.map', 'Ver sus', 'accessibilityLabel="Nueva cotización"',
+    'styles.profileName', '<RelationshipBow', 'onPress={onToggleChannel}', 'field="phone"', 'accessibilityLabel="Escribir"',
+    'accessibilityLabel="Llamar"', 'styles.ribbon}', 'styles.conversion}', 'field="notes"', 'shown.rows.map', 'Ver sus', 'accessibilityLabel="Nueva cotización"',
   ];
   const profile = text.split('export function ClientProfile')[1]?.split('const styles')[0] ?? '';
   let position = -1;
@@ -122,7 +122,9 @@ function clientRelationshipViolations(text: string): string[] {
   if (!['listName', 'profileName', 'note', 'historyName'].every((style) =>
     new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
   if (!/editable:\s*\{[^}]*borderBottomColor: color\.clientEditable[^}]*borderBottomWidth: 1\.5/.test(text)
-    || (profile.match(/<Text\b[^>]*style=\{\[styles\.(?:profileName|note), styles\.editable\]\}/g) ?? []).length !== 2) {
+    || !text.includes('style={[typography, styles.editable, styles.inlineInput,')
+    || !text.includes('style={[typography, styles.editable]}')
+    || !profile.includes('style={[styles.detail, styles.editable]}')) {
     violations.push('subrayado de edición');
   }
   if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
@@ -146,12 +148,17 @@ function clientRelationshipViolations(text: string): string[] {
   return violations;
 }
 
+function clientFormViolations(text: string) {
+  return /\bClientForm\b|<(?:Field|Chips|Card)\b|(?:Editar|Nueva|Guardar) ficha|kind:\s*['"]edit['"]/.test(text);
+}
+
 describe('contrato visual', () => {
   it('Clientes conserva la ficha aprobada y su subrayado se distingue sobre crema', () => {
     expect(clientRelationshipViolations(source('ClientRelationships.tsx'))).toEqual([]);
     expect(source('ClientsScreen.tsx')).toContain('<ClientList title="Clientes"');
     expect(source('ClientRelationships.tsx')).toMatch(/<Text accessibilityRole="header" style=\{styles\.listTitle\}>\{title\}<\/Text>\s*\{add\}/);
     expect(source('SettingsScreen.tsx')).toMatch(/<ChevronRow label=\{.*Ver tus.*\}[\s\S]*<ChevronRow label="Calcular porcentaje"/);
+    expect(clientFormViolations(source('ClientsScreen.tsx') + source('ClientRelationships.tsx'))).toBe(false);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
     for (const ink of [color.ink, color.muted, color.goldText]) expect(contrast(ink, color.cream)).toBeGreaterThanOrEqual(4.5);
   });
@@ -159,7 +166,7 @@ describe('contrato visual', () => {
   it.each([
     ['serif', 'listName: { fontFamily: fontAssets.serif', 'listName: { fontFamily: fontAssets.sans'],
     ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
-    ['subrayado de edición', 'styles.note, styles.editable', 'styles.note'],
+    ['subrayado de edición', 'typography, styles.editable, styles.inlineInput', 'typography, styles.inlineInput'],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{formatMoney(price)}</Text>'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{paymentSummary(order.total)}</Text>'],
@@ -170,7 +177,7 @@ describe('contrato visual', () => {
     ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
     ['color no sólido', 'borderBottomColor: color.clientEditable', "borderBottomColor: 'rgba(46,74,99,0.5)'"],
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
-    ['título con punto', '{client.name}</Text>', '<Title>Clientes.</Title></Text>'],
+    ['título con punto', '{value || example}</Text>', '<Title>Clientes.</Title></Text>'],
     ['texto cortado', '<Text style={styles.listName}', '<Text numberOfLines={1} style={styles.listName}'],
     ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
     ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
@@ -181,6 +188,12 @@ describe('contrato visual', () => {
     withMutatedCopy('ClientRelationships.tsx', before, after, (read) =>
       expect(clientRelationshipViolations(read('ClientRelationships.tsx'))).toContain(rule));
   });
+
+  it.each(['<ClientForm />', '<Field label="Nombre" />', "type Next = { kind: 'edit' }", '<Title>Guardar ficha</Title>'])(
+    'Clientes rechaza la pantalla de formulario %s', (mutation) => {
+      expect(clientFormViolations(source('ClientsScreen.tsx') + mutation)).toBe(true);
+    },
+  );
 
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);

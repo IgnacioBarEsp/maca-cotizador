@@ -1,133 +1,210 @@
 import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
-import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/quote';
+import type { ClientChannel } from '../../../shared/src/domain/quote';
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { openClientContact } from '../platform/clientContact';
-import { readClientRelationships } from '../quote/clientRelationship';
-import { clientInputOf, saveClient, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
+import { readClientRelationships, type ClientRelationship } from '../quote/clientRelationship';
+import { clientInputOf, newClientName, saveClient, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
-import { BackBar, Button, Card, Chips, Empty, Field, Notice, Screen, Title, useBack } from './kit';
-import { color, space } from './theme';
-
-const channelNames: Record<ClientChannel, string> = {
-  whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro',
-};
+import { BackBar, Empty, Notice, Screen, Tap, Title, useBack } from './kit';
+import { color, TARGET, type } from './theme';
 
 function useClientRelationships({ quoteData, orderData }: SessionApi) {
   return useMemo(() => readClientRelationships(quoteData, orderData), [quoteData, orderData]);
 }
 
-interface ClientFormProps {
-  api: SessionApi;
-  client?: ClientRecord;
-  focusField?: ClientEditField;
-  backLabel: string;
-  onBack: () => void;
-  onSaved: (id: string) => void;
-  onUseExisting: (id: string) => void;
-}
-
-function ClientForm({ api, client, focusField, backLabel, onBack, onSaved, onUseExisting }: ClientFormProps) {
-  const [input, setInput] = useState(() => clientInputOf(client));
-  const [base, setBase] = useState(input);
-  const [focus, setFocus] = useState<keyof ClientInput | undefined>(focusField);
-  const [reload, setReload] = useState(0);
-  const [conflict, setConflict] = useState(false);
-  const [attempted, setAttempted] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const writing = useRef(false);
-  const [duplicate, setDuplicate] = useState<ClientRecord | null>(null);
-  const [message, setMessage] = useState('');
-
-  const nameError = input.name.trim().length === 0 ? 'Escribe el nombre.' : input.name.trim().length > SHORT_TEXT_MAX ? 'Escribe un nombre más corto.' : null;
-  const phoneError = input.phone.trim() && !/^\+[1-9]\d{7,14}$/.test(normalizePhone(input.phone)) ? 'Revisa el número o deja el campo vacío.' : null;
-  const notesError = input.notes.trim().length > NOTE_MAX ? 'Escribe una nota más corta.' : null;
-
-  function edit<K extends keyof ClientInput>(field: K, value: ClientInput[K]) {
-    if (writing.current) return;
-    setInput((current) => ({ ...current, [field]: value }));
-    if (field === 'phone') setDuplicate(null);
-    setConflict(false);
-    setMessage('');
-  }
-
-  async function save() {
-    if (writing.current) return;
-    setAttempted(true);
-    if (nameError || phoneError || notesError) return;
-    writing.current = true;
-    setSaving(true);
-    setDuplicate(null);
-    setConflict(false);
-    setMessage('');
-    try {
-      const result = await api.change((deps) => saveClient(deps, client?.id ?? null, input, client ? base : undefined));
-      if (result?.status === 'duplicate') setDuplicate(result.client);
-      else if (result?.status === 'conflict') {
-        const current = clientInputOf(result.client);
-        setBase(current);
-        setInput(current);
-        setAttempted(false);
-        setFocus(result.field);
-        setReload((value) => value + 1);
-        setConflict(true);
-      }
-      else if (result?.status === 'saved') onSaved(result.id);
-      else setMessage('No se guardó la ficha.');
-    } catch {
-      setMessage('No pudimos abrir la ficha. Vuelve a Clientes para revisar si se guardó.');
-    } finally {
-      writing.current = false;
-      setSaving(false);
-    }
-  }
-
-  useBack(() => { if (!writing.current) onBack(); }, api.phase === 'lista');
-  return (
-    <View style={styles.flex}>
-      <BackBar label={backLabel} onPress={() => { if (!writing.current) onBack(); }} />
-      <Screen key={reload} footer={<View style={styles.footer}>
-        <Button label={saving ? 'Guardando…' : 'Guardar ficha'} onPress={() => void save()} disabled={saving} />
-      </View>}>
-        <Title size="title">{client ? 'Editar ficha' : 'Nueva ficha'}</Title>
-        {conflict && <Notice tone="error">La ficha cambió mientras la editabas. Revisa los datos actuales.</Notice>}
-        <Field label="Nombre" autoFocus={focus === 'name'} value={input.name} onChangeText={(name) => edit('name', name)} error={attempted ? nameError : null} autoCapitalize="words" />
-        <Field label="Teléfono (opcional)" autoFocus={focus === 'phone'} value={input.phone} onChangeText={(phone) => edit('phone', phone)} inputMode="tel" enterKeyHint="next" error={attempted ? phoneError : null} />
-        <Chips label="¿Por dónde te contacta?" options={CLIENT_CHANNELS} names={channelNames} value={input.channel} onChange={(channel) => edit('channel', channel)} />
-        <Field label="Nota (opcional)" autoFocus={focus === 'notes'} value={input.notes} onChangeText={(notes) => edit('notes', notes)} error={attempted ? notesError : null} multiline />
-        {duplicate && (
-          <Card>
-            <Notice tone="warn" animated>Ese teléfono ya está en la ficha de {duplicate.name}.</Notice>
-            <Button label="Usar esa ficha" variant="secondary" onPress={() => { if (!writing.current) onUseExisting(duplicate.id); }} />
-          </Card>
-        )}
-        {message !== '' && <Notice tone="error">{api.message || message}</Notice>}
-      </Screen>
-    </View>
-  );
-}
-
 export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick: (id: string) => void; onBack: () => void }) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const [error, setError] = useState(false);
+  const writing = useRef(false);
   const relationship = useClientRelationships(api);
-  useBack(onBack, api.phase === 'lista' && !creating);
-  if (creating) return <ClientForm api={api} backLabel="Elegir cliente" onBack={() => setCreating(false)} onSaved={onPick} onUseExisting={onPick} />;
+  const clients = api.quoteData?.clients ?? [];
+  const suggestion = newClientName(clients, query);
+  const back = () => { if (!writing.current) onBack(); };
+  useBack(back, api.phase === 'lista');
+
+  async function create() {
+    if (!suggestion || writing.current) return;
+    writing.current = true;
+    setCreating(true);
+    setError(false);
+    try {
+      const result = await api.change((deps) => saveClient(deps, null, { ...clientInputOf(), name: suggestion }));
+      if (result?.status === 'saved') onPick(result.id);
+      else setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      writing.current = false;
+      setCreating(false);
+    }
+  }
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Cotización" onPress={onBack} />
+      <BackBar label="Cotización" onPress={back} />
       <Screen>
         <Title size="title">¿Para quién es?</Title>
-        <ClientList clients={api.quoteData?.clients ?? []} relationship={relationship} query={query} onSearch={setQuery} onOpen={onPick} onNew={() => setCreating(true)} />
+        {error && <Notice tone="error">{api.message || 'No se guardó la ficha.'}</Notice>}
+        <ClientList clients={clients} relationship={relationship} query={query}
+          onSearch={(value) => { if (!writing.current) { setQuery(value); setError(false); } }}
+          onOpen={(id) => { if (!writing.current) onPick(id); }} onNew={() => void create()} createName={suggestion} disabled={creating} />
       </Screen>
     </View>
   );
 }
 
-type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile'; id: string } | { kind: 'edit'; id: string; field: ClientEditField };
+type Edit = { field: ClientEditField; value: string; base: ClientInput };
+type Feedback = { field: keyof ClientInput; message: string } | { field: 'phone'; duplicate: ClientRecord };
+
+function editOf(field: ClientEditField, client?: ClientRecord | null): Edit {
+  const base = clientInputOf(client ?? undefined);
+  return { field, base, value: base[field] };
+}
+
+function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onOpenQuote, onOpenOrder, onNewQuote }: {
+  api: SessionApi;
+  client: ClientRecord | null;
+  relationship: ClientRelationship;
+  onBack: () => void;
+  onProfile: (id: string) => void;
+  onOpenQuote: (quote: QuoteRecord) => void;
+  onOpenOrder: (id: string) => void;
+  onNewQuote: (id: string) => void;
+}) {
+  const [edit, setEdit] = useState<Edit | null>(() => client ? null : editOf('name'));
+  const currentEdit = useRef(edit);
+  const writing = useRef(false);
+  const afterWrite = useRef<(() => void) | null>(null);
+  const [seenChannel, setSeenChannel] = useState<ClientInput | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  function showEdit(next: Edit | null) {
+    currentEdit.current = next;
+    setEdit(next);
+  }
+
+  function begin(field: ClientEditField) {
+    if (writing.current) {
+      afterWrite.current = () => begin(field);
+      return;
+    }
+    setSeenChannel(null);
+    setFeedback(null);
+    showEdit(editOf(field, client));
+  }
+
+  function change(field: ClientEditField, value: string) {
+    const draft = currentEdit.current;
+    if (draft?.field === field) showEdit({ ...draft, value });
+  }
+
+  async function storeField<K extends keyof ClientInput>(field: K, value: ClientInput[K], base: ClientInput) {
+    if (writing.current) return;
+    writing.current = true;
+    let saved = false;
+    try {
+      const result = await api.change((deps) => client
+        ? saveClientField(deps, client.id, base, field, value)
+        : saveClient(deps, null, { ...base, [field]: value }));
+      if (result?.status === 'saved') {
+        saved = true;
+        if (!client) onProfile(result.id);
+      } else if (result?.status === 'duplicate') {
+        setFeedback({ field: 'phone', duplicate: result.client });
+      } else if (result?.status === 'conflict') {
+        setFeedback({ field: result.field, message: 'La ficha cambió mientras la editabas. Revisa los datos actuales.' });
+        if (result.field === 'channel') setSeenChannel(clientInputOf(result.client));
+        else showEdit(editOf(result.field, result.client));
+      } else setFeedback({ field, message: api.message || 'No se guardó la ficha.' });
+    } catch {
+      setFeedback({ field, message: 'No se guardó la ficha.' });
+    } finally {
+      writing.current = false;
+      const next = afterWrite.current;
+      afterWrite.current = null;
+      if (saved) next?.();
+    }
+  }
+
+  function finish(field: ClientEditField) {
+    const draft = currentEdit.current;
+    if (draft?.field !== field || writing.current) return;
+    showEdit(null);
+    setFeedback(null);
+    const value = draft.value.trim();
+    if (value === draft.base[field] || (field === 'name' && !value)) return;
+    const error = field === 'name' && value.length > SHORT_TEXT_MAX ? 'Escribe un nombre más corto.'
+      : field === 'notes' && value.length > NOTE_MAX ? 'Escribe una nota más corta.'
+      : field === 'phone' && value && !/^\+[1-9]\d{7,14}$/.test(normalizePhone(value)) ? 'Revisa el número o deja el campo vacío.' : null;
+    if (error) {
+      setFeedback({ field, message: error });
+      return;
+    }
+    void storeField(field, value, draft.base);
+  }
+
+  function toggleChannel() {
+    if (writing.current) {
+      afterWrite.current = toggleChannel;
+      return;
+    }
+    if (!client) return;
+    setFeedback(null);
+    setSeenChannel(seenChannel ? null : clientInputOf(client));
+  }
+
+  function chooseChannel(channel: ClientChannel) {
+    if (!seenChannel || writing.current) return;
+    setSeenChannel(null);
+    setFeedback(null);
+    if (channel !== seenChannel.channel) void storeField('channel', channel, seenChannel);
+  }
+
+  function back() {
+    afterWrite.current = null;
+    if (seenChannel) {
+      setSeenChannel(null);
+      return;
+    }
+    if (!client && writing.current) return;
+    const draft = currentEdit.current;
+    if (draft && client) finish(draft.field);
+    else showEdit(null);
+    onBack();
+  }
+
+  useBack(back, api.phase === 'lista');
+  const notice = feedback ? { field: feedback.field, content: 'duplicate' in feedback ? (
+    <>
+      <Notice>Ese teléfono ya está en la ficha de {feedback.duplicate.name}.</Notice>
+      <Tap accessibilityLabel="Usar esa ficha" onPress={() => onProfile(feedback.duplicate.id)} style={styles.useExisting}>
+        <Text style={type.strong}>Usar esa ficha</Text>
+      </Tap>
+    </>
+  ) : <Notice tone="error">{feedback.message}</Notice> } : undefined;
+
+  return (
+    <View style={styles.flex}>
+      <BackBar label="Clientes" onPress={back} />
+      <Screen>
+        <ClientProfile client={client} relationship={relationship} editing={edit} channelOpen={seenChannel !== null} feedback={notice}
+          onEdit={begin} onChange={change} onFinish={finish} onToggleChannel={toggleChannel} onChannel={chooseChannel}
+          onContact={(action) => { void openClientContact(action, client?.phone ?? null).catch(() => {}); }}
+          onOpenQuote={(id) => {
+            const quote = api.quoteData?.quotes.find((item) => item.id === id);
+            if (quote) onOpenQuote(quote);
+          }}
+          onOpenOrder={onOpenOrder} onNewQuote={() => { if (client) onNewQuote(client.id); }} />
+      </Screen>
+    </View>
+  );
+}
+
+type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile'; id: string };
 
 export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
   api: SessionApi; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void; onNewQuote: (clientId: string) => void;
@@ -136,40 +213,21 @@ export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
   const [view, setView] = useState<ClientView>({ kind: 'list' });
   const clients = api.quoteData?.clients ?? [];
   const relationship = useClientRelationships(api);
-  const client = 'id' in view ? clients.find((item) => item.id === view.id) : undefined;
+  const client = view.kind === 'profile' ? clients.find((item) => item.id === view.id) : null;
   const showList = () => setView({ kind: 'list' });
   const showProfile = (id: string) => setView({ kind: 'profile', id });
-  const formOpen = view.kind === 'new' || (view.kind === 'edit' && client !== undefined);
-  useBack(showList, api.phase === 'lista' && view.kind !== 'list' && !formOpen);
+  useBack(showList, api.phase === 'lista' && view.kind === 'profile' && !client);
 
-  if (view.kind === 'new') {
-    return <ClientForm api={api} backLabel="Clientes" onBack={showList} onSaved={showProfile} onUseExisting={showProfile} />;
+  if (view.kind === 'profile' && !client) {
+    return <View style={styles.flex}>
+      <BackBar label="Clientes" onPress={showList} />
+      <Screen><Empty title="Esta ficha ya no está disponible" art={null} /></Screen>
+    </View>;
   }
-  if (view.kind === 'edit' && client) {
-    return <ClientForm key={client.id} api={api} client={client} focusField={view.field} backLabel="Ficha"
-      onBack={() => showProfile(client.id)} onSaved={showProfile} onUseExisting={showProfile} />;
-  }
-  if (view.kind === 'profile' || view.kind === 'edit') {
-    return (
-      <View style={styles.flex}>
-        <BackBar label="Clientes" onPress={showList} />
-        <Screen scrollKey={view.id}>
-          {client ? (
-            <ClientProfile client={client} relationship={relationship}
-              onEdit={(field) => setView({ kind: 'edit', id: client.id, field })}
-              onContact={(action) => {
-                // Some browsers have no handler for tel:. The available action belongs to the platform.
-                void openClientContact(action, client.phone).catch(() => {});
-              }}
-              onOpenQuote={(id) => {
-                const quote = api.quoteData?.quotes.find((item) => item.id === id);
-                if (quote) onOpenQuote(quote);
-              }}
-              onOpenOrder={onOpenOrder} onNewQuote={() => onNewQuote(client.id)} />
-          ) : <Empty title="Esta ficha ya no está disponible" art={null} />}
-        </Screen>
-      </View>
-    );
+
+  if (view.kind !== 'list') {
+    return <ClientProfileScreen key={client?.id ?? 'new'} api={api} client={client ?? null} relationship={relationship}
+      onBack={showList} onProfile={showProfile} onOpenQuote={onOpenQuote} onOpenOrder={onOpenOrder} onNewQuote={onNewQuote} />;
   }
 
   return (
@@ -181,5 +239,5 @@ export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  useExisting: { minHeight: TARGET, justifyContent: 'center' },
 });

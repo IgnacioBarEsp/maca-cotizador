@@ -130,6 +130,7 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   if (!fonts || !data) return null;
   browser.quoteState = async () => (await loadQuotes(store)).quotes.map(({ id, status, clientId }) => ({ id, status, clientId }));
+  browser.clientState = async () => (await loadQuotes(store)).clients;
   browser.liaId = data.liaId;
   browser.clientFromOtherPhone = async (field: 'name' | 'notes', value: string) => {
     const record = (await store.getRecord('client', data.liaId))!;

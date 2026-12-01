@@ -18,9 +18,9 @@ Las cotizaciones y los pedidos ya contienen los vínculos necesarios y la ficha 
 - **Niveles exhaustivos.** Nueva: 0 o 1 entregado; Frecuente: 2–5; Clienta de casa: 6 o más (decisión de Ignacio del 30 de noviembre). La justificación y las alternativas quedan en D5.
 - **Datos incompletos honestos.** Una cotización o pedido ilegible asociado a la ficha marca sus cifras como incompletas. Si el vínculo no se puede leer, Clientes advierte que algunas cifras pueden estar incompletas en vez de atribuirlo arbitrariamente.
 - **Historial sin ruido.** Una cronología con título, fecha y «Pedido» o «Cotización». Una conversión no imprime dos filas para el mismo ramo. No muestra precios, saldos, folios, vencimiento ni estados.
-- **Acciones reutilizando lo existente.** Nombre y nota abren el editor con ese campo enfocado. Escribir abre WhatsApp y Llamar el marcador, sin enviar nada automáticamente. El «+» abre el flujo de cotización desde un ramo con la clienta ya asignada y vuelve a su ficha.
+- **Acciones reutilizando lo existente.** Nombre, nota, teléfono y canal se editan en el lugar según D2 revisada. El alta se confirma en una ficha vacía o en la fila con «+» del selector de cotización. Escribir abre WhatsApp y Llamar el marcador, sin enviar nada automáticamente. El «+» en la ficha abre una cotización de ramo con la clienta ya asignada y vuelve a su ficha.
 - **Listas largas (D11, Ignacio, 1 de diciembre).** El historial de la ficha y la lista de Precios y descuentos muestran 3 filas y «Ver …» cuando tienen más de 4, para que el «+» siga a la vista. En la lista de Clientes, el «+» sube a la fila del título.
-- **Contrato visual.** La pieza nueva queda separada del formulario que sí necesita controles de formulario. `designContract.test.ts` comprueba serif, moño único, subrayado, ausencia de patrones genéricos y casos negativos.
+- **Contrato visual.** `designContract.test.ts` comprueba serif, moño único, subrayado y edición sobre la misma ficha. Las pruebas negativas detectan la reaparición de una pantalla de formulario.
 
 ## Issues: in and out
 

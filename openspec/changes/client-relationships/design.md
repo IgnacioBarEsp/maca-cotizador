@@ -28,7 +28,7 @@ Cada fila contiene la primera letra del nombre en Libre Caslon, el nombre y un �
 2. si no hay entregados, `N cotización(es)` cuando hay cotizaciones enviadas;
 3. si no hay ninguno de los anteriores, `Nueva`.
 
-La búsqueda por nombre/teléfono y «Nueva ficha» se conservan. El selector de clientas de una cotización reutiliza la misma lista para no mantener dos representaciones. No se agregan importes, folios, saldos, estados, píldoras ni tarjetas.
+La búsqueda por nombre y teléfono se conserva. El selector de clientas de una cotización reutiliza la misma lista. El alta en la lista y en el selector sigue D2 revisada. Cada fila conserva el nombre, su dato y el moño cuando corresponde.
 
 **Alternativa descartada:** mostrar siempre el nivel como dato secundario. Ocultaría el número de cotizaciones de quien todavía no tiene entregas y repetiría «Nueva» sin aportar la actividad que sí existe.
 
@@ -136,7 +136,7 @@ El «+» abre el selector de ramos actual. Al elegir uno, `Root` crea el borrado
 
 ### D10. La pieza visual nueva queda separada del formulario y bajo contrato
 
-Lista y ficha se extraen a una pieza presentacional de Clientes, mientras `ClientForm` conserva sus `Chips`, campos y aviso de duplicado. Así `designContract.test.ts` puede auditar toda la pieza nueva sin prohibir controles legítimos del formulario.
+Lista y ficha quedan en una pieza presentacional de Clientes. La edición en el lugar usa esa misma ficha y el selector comparte la lista. `designContract.test.ts` audita la pieza y rechaza el regreso de una pantalla de formulario.
 
 - El nombre usa `fontAssets.serif`; la lista no lleva inicial (alternativa A, aprobada el 30 de noviembre de 2026). El moño reutiliza `GoldDrawing kind="bow"` a tamaño pequeño, en la ficha junto al nivel y en la lista junto al dato de cada clienta de casa, y es el único acento dorado de cada pantalla.
 - El listón de conversión usa tinta sobre línea, no un segundo listón dorado.

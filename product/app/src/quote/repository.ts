@@ -1,5 +1,5 @@
 import { normalizeName, trimDecimal, type Material, type Variant } from '../../../shared/src/domain/catalog';
-import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
@@ -537,6 +537,13 @@ export function searchClients(clients: ClientRecord[], query: string): ClientRec
   return clients.filter((client) => normalizeName(client.name).includes(name) || (phoneDigits !== '' && client.phone?.includes(phoneDigits)));
 }
 
+export function newClientName(clients: readonly ClientRecord[], query: string): string | null {
+  const name = query.trim();
+  const normalized = normalizeName(name);
+  return name && name.length <= SHORT_TEXT_MAX && !/^[+\d().\s-]+$/.test(name)
+    && !clients.some((client) => normalizeName(client.name) === normalized) ? name : null;
+}
+
 export function clientInputOf(client?: ClientRecord): ClientInput {
   return { name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'whatsapp', notes: client?.notes ?? '' };
 }
@@ -551,6 +558,12 @@ class ClientChanged extends Error {
 }
 
 const clientWrites = new WeakMap<RecordStore, Promise<unknown>>();
+
+export function saveClientField<K extends keyof ClientInput>(
+  deps: CatalogDeps, id: string, base: ClientInput, field: K, value: ClientInput[K],
+): Promise<ClientSaveResult> {
+  return saveClient(deps, id, { ...base, [field]: value }, base);
+}
 
 export function saveClient(deps: CatalogDeps, id: string | null, input: ClientInput, base?: ClientInput): Promise<ClientSaveResult> {
   const previous = clientWrites.get(deps.store) ?? Promise.resolve();

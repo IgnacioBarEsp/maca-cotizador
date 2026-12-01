@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientHistoryDate, clientSince, readClientRelationships } from './clientRelationship';
+import { clientContactLine, clientHistoryDate, readClientRelationships } from './clientRelationship';
 import { clientReadGaps } from './unreadableClients';
 import type { OrderRecord } from '../order/repository';
 import type { QuoteRecord } from './repository';
@@ -85,7 +85,7 @@ describe('canal y fechas del taller', () => {
     ['facebook', 'Te escribe por Facebook'], ['visita', 'Te visita'],
     ['plataforma', 'Te escribe por la plataforma'], ['otro', 'Te contacta por otro medio'],
   ] as const)('formatea %s con el mes local aunque en UTC ya sea abril', (channel, label) => {
-    expect(clientSince({ channel, createdAt: march })).toBe(label + ' · desde marzo');
+    expect(clientContactLine({ channel, createdAt: march })).toEqual({ channel: label, since: 'desde marzo' });
   });
 
   it('formatea el día del taller a ambos lados de medianoche', () => {
@@ -96,12 +96,12 @@ describe('canal y fechas del taller', () => {
 
   it.each(['2026-02-31T18:00:00Z', '2026-99-99T00:00:00Z', '2026-03-31T24:00:00Z', '2026-03-31T23:59:60Z'])(
     'usa solo el canal para %s', (createdAt) => {
-      expect(clientSince({ channel: 'whatsapp', createdAt })).toBe('Te escribe por WhatsApp');
+      expect(clientContactLine({ channel: 'whatsapp', createdAt })).toEqual({ channel: 'Te escribe por WhatsApp', since: null });
     },
   );
 
   it('admite el día bisiesto y las fracciones de segundo, y cambia de mes en la zona del taller', () => {
-    expect(clientSince({ channel: 'visita', createdAt: '2024-02-29T19:00:00.1Z' })).toBe('Te visita · desde febrero');
-    expect(clientSince({ channel: 'visita', createdAt: april })).toBe('Te visita · desde abril');
+    expect(clientContactLine({ channel: 'visita', createdAt: '2024-02-29T19:00:00.1Z' })).toEqual({ channel: 'Te visita', since: 'desde febrero' });
+    expect(clientContactLine({ channel: 'visita', createdAt: april }).since).toBe('desde abril');
   });
 });

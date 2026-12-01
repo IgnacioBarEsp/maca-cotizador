@@ -13,11 +13,11 @@ const channelText: Record<ClientChannel, string> = {
   otro: 'Te contacta por otro medio',
 };
 
-export function clientSince({ channel, createdAt }: Pick<ClientRecord, 'channel' | 'createdAt'>) {
+export function clientContactLine({ channel, createdAt }: Pick<ClientRecord, 'channel' | 'createdAt'>) {
   const date = new Date(createdAt);
   const valid = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(createdAt)
     && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === createdAt.slice(0, 19);
-  return valid ? `${channelText[channel]} · desde ${month.format(date)}` : channelText[channel];
+  return { channel: channelText[channel], since: valid ? `desde ${month.format(date)}` : null };
 }
 
 export function clientHistoryDate(createdAt: string) {

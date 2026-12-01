@@ -1,14 +1,22 @@
-import { useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
-import { clientHistoryDate, clientSince, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
-import { searchClients, type ClientRecord } from '../quote/repository';
+import { useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
+import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
+import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/quote';
+import { clientContactLine, clientHistoryDate, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
+import { searchClients, type ClientInput, type ClientRecord } from '../quote/repository';
 import { Icon } from './art';
 import { ChevronRow, Empty, SearchBox, Tap } from './kit';
 import { previewRows } from './longList';
-import { GoldDrawing } from './OrderKit';
+import { GoldDrawing, webWriteStyle } from './OrderKit';
+import { phoneForDisplay } from './labels';
 import { color, fontAssets, space, TARGET } from './theme';
 
-export type ClientEditField = 'name' | 'notes';
+export type ClientEditField = Exclude<keyof ClientInput, 'channel'>;
+
+const channelNames: Record<ClientChannel, string> = {
+  whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro',
+};
+const fieldNames = { name: 'Nombre', notes: 'Nota', phone: 'Teléfono' } as const;
 
 const listNameLineHeight = 24;
 const nativeListNameLimit = Platform.select({
@@ -19,7 +27,7 @@ function RelationshipBow() {
   return <GoldDrawing kind="bow" size={22} />;
 }
 
-export function ClientList({ title, clients, relationship, query, onSearch, onOpen, onNew }: {
+export function ClientList({ title, clients, relationship, query, onSearch, onOpen, onNew, createName, disabled }: {
   title?: string;
   clients: ClientRecord[];
   relationship: ClientRelationship;
@@ -27,6 +35,8 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
   onSearch: (query: string) => void;
   onOpen: (id: string) => void;
   onNew: () => void;
+  createName?: string | null;
+  disabled?: boolean;
 }) {
   const found = searchClients(clients, query);
   const add = <Tap accessibilityLabel="Agregar clienta" onPress={onNew} style={styles.plus}>
@@ -40,12 +50,12 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
       </View>}
       <SearchBox plain value={query} onChangeText={onSearch} placeholder="Buscar por nombre" accessibilityLabel="Buscar por nombre o teléfono" />
       {relationship.unreadableWithoutClient && <Text style={styles.detail} accessibilityLiveRegion="polite">{possiblyIncompleteFigures}</Text>}
-      {found.length === 0 && <Empty title={query.trim() ? 'No encontramos a nadie con esa búsqueda' : 'Todavía no hay clientes'} art={null} />}
+      {found.length === 0 && !createName && <Empty title={query.trim() ? 'No encontramos a nadie con esa búsqueda' : 'Todavía no hay clientes'} art={null} />}
       {found.map((client, index) => {
         const { listDatum, level } = relationship.figures(client.id);
         const atHome = level === 'Clienta de casa';
         return (
-          <Tap key={client.id} wide onPress={() => onOpen(client.id)}
+          <Tap key={client.id} wide disabled={disabled} onPress={() => onOpen(client.id)}
             accessibilityLabel={[client.name, listDatum, atHome ? level : null].filter(Boolean).join(', ')}
             style={[styles.listRow, found.length >= 4 && index < found.length - 1 && styles.divider]}>
             <Text style={styles.listName} {...nativeListNameLimit}>{client.name}</Text>
@@ -56,77 +66,152 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
           </Tap>
         );
       })}
-      {!title && add}
+      {createName && <Tap wide accessibilityLabel={`Agregar «${createName}»`} disabled={disabled} onPress={onNew} style={styles.createRow}>
+        <Icon name="plus" size={22} />
+        <Text style={styles.listName}>«{createName}»</Text>
+      </Tap>}
     </View>
   );
 }
 
-export function ClientProfile({ client, relationship, onEdit, onContact, onOpenQuote, onOpenOrder, onNewQuote }: {
-  client: ClientRecord;
-  relationship: ClientRelationship;
+type InlineEditing = { field: ClientEditField; value: string };
+
+function InlineClientValue({ field, value, editing, typography, onEdit, onChange, onFinish }: {
+  field: ClientEditField;
+  value?: string | null;
+  editing: InlineEditing | null;
+  typography: StyleProp<TextStyle>;
   onEdit: (field: ClientEditField) => void;
+  onChange: (field: ClientEditField, value: string) => void;
+  onFinish: (field: ClientEditField) => void;
+}) {
+  const example = fieldNames[field];
+  const [textHeight, setTextHeight] = useState(0);
+  const [growingHeight, setGrowingHeight] = useState(0);
+  if (editing?.field === field) {
+    const multiline = field !== 'phone';
+    const measured = textHeight || (StyleSheet.flatten(typography)?.lineHeight ?? 19) + 4.5;
+    const rowHeight = Math.max(TARGET, measured);
+    const height = Math.max(rowHeight, growingHeight);
+    return (
+      <TextInput autoFocus accessibilityLabel={example} placeholder={example} placeholderTextColor={color.muted}
+        style={[typography, styles.editable, styles.inlineInput, { height, paddingTop: (rowHeight - measured) / 2 },
+          Platform.OS === 'web' && webWriteStyle]} value={editing.value}
+        autoCapitalize={field === 'name' ? 'words' : field === 'notes' ? 'sentences' : 'none'} autoCorrect={false}
+        multiline={multiline} inputMode={field === 'phone' ? 'tel' : 'text'} enterKeyHint="done"
+        maxLength={field === 'notes' ? NOTE_MAX : field === 'name' ? SHORT_TEXT_MAX : undefined}
+        {...(Platform.OS === 'web' ? { blurOnSubmit: true } : { submitBehavior: 'blurAndSubmit' as const, underlineColorAndroid: 'transparent' })}
+        onContentSizeChange={multiline ? ({ nativeEvent }) => {
+          if (nativeEvent.contentSize.height > height) setGrowingHeight(nativeEvent.contentSize.height);
+        } : undefined}
+        onChangeText={(next) => onChange(field, next)} onSubmitEditing={() => onFinish(field)} onBlur={() => onFinish(field)} />
+    );
+  }
+  const label = field === 'notes' && !value ? 'Agregar nota' : `Editar ${example.toLocaleLowerCase('es-MX')}${value ? `, ${value}` : ''}`;
+  return (
+    <Tap accessibilityLabel={label} onPress={() => { setGrowingHeight(0); onEdit(field); }} style={styles.editTarget}>
+      <Text accessibilityRole={field === 'name' ? 'header' : undefined} style={[typography, styles.editable]}
+        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</Text>
+    </Tap>
+  );
+}
+
+export function ClientProfile({ client, relationship, editing, channelOpen, feedback, onEdit, onChange, onFinish,
+  onToggleChannel, onChannel, onContact, onOpenQuote, onOpenOrder, onNewQuote }: {
+  client: ClientRecord | null;
+  relationship: ClientRelationship;
+  editing: InlineEditing | null;
+  channelOpen: boolean;
+  feedback?: { field: keyof ClientInput; content: ReactNode };
+  onEdit: (field: ClientEditField) => void;
+  onChange: (field: ClientEditField, value: string) => void;
+  onFinish: (field: ClientEditField) => void;
+  onToggleChannel: () => void;
+  onChannel: (channel: ClientChannel) => void;
   onContact: (action: 'write' | 'call') => void;
   onOpenQuote: (id: string) => void;
   onOpenOrder: (id: string) => void;
   onNewQuote: () => void;
 }) {
-  const { level, conversion, quoteCount, warning } = relationship.figures(client.id);
-  const history = relationship.history(client.id);
+  const { level, conversion, quoteCount, warning } = relationship.figures(client?.id ?? '');
+  const history = relationship.history(client?.id ?? '');
   const [expanded, setExpanded] = useState(false);
   const shown = previewRows(history, expanded);
+  const line = client && clientContactLine(client);
+  const inline = { editing, onEdit, onChange, onFinish };
+  const name = <InlineClientValue field="name" value={client?.name} typography={styles.profileName} {...inline} />;
+  const notice = (field: keyof ClientInput) => feedback?.field === field ? feedback.content : null;
   return (
     <View>
-      <Tap accessibilityLabel={`Editar nombre, ${client.name}`} onPress={() => onEdit('name')} style={styles.editTarget}>
-        <Text accessibilityRole="header" style={[styles.profileName, styles.editable]}>{client.name}</Text>
-      </Tap>
-      {level && <View style={styles.level}>
-        <RelationshipBow />
-        <Text style={[styles.detail, styles.goldText]}>{level}</Text>
-      </View>}
-      <Text style={styles.detail}>{clientSince(client)}</Text>
-      <View style={styles.actions}>
-        <Tap accessibilityLabel="Escribir" disabled={!client.phone} onPress={() => onContact('write')} style={styles.contact}>
-          <Icon name="message" size={26} />
-          <Text style={styles.actionText}>Escribir</Text>
+      {name}
+      {notice('name')}
+      {client && line && <>
+        {level && <View style={styles.level}>
+          <RelationshipBow />
+          <Text style={[styles.detail, styles.goldText]}>{level}</Text>
+        </View>}
+        <Tap accessibilityLabel={`Editar canal, ${line.channel}`} onPress={onToggleChannel} expanded={channelOpen} style={styles.channelTarget}>
+          <Text style={[styles.detail, styles.editable]}>{line.channel}</Text>
+          {line.since && <Text style={styles.detail}>{` · ${line.since}`}</Text>}
         </Tap>
-        <Tap accessibilityLabel="Llamar" disabled={!client.phone} onPress={() => onContact('call')} style={styles.contact}>
-          <Icon name="phone" size={26} />
-          <Text style={styles.actionText}>Llamar</Text>
-        </Tap>
-      </View>
-      <View style={styles.ribbon} aria-hidden>
-        {conversion && <View style={[styles.ribbonFill, { width: `${conversion.ratio * 100}%` }]} />}
-      </View>
-      {conversion ? (
-        <Text style={styles.conversion}>
-          <Text style={styles.conversionNumber}>{conversion.converted} de {quoteCount}</Text> cotizaciones se volvieron pedido
-        </Text>
-      ) : !warning && <Text style={styles.conversion}>Todavía no hay cotizaciones enviadas</Text>}
-      {warning && <Text style={styles.detail} accessibilityLiveRegion="polite">{warning}</Text>}
-      <Tap accessibilityLabel={client.notes ? `Editar nota, ${client.notes}` : 'Agregar nota'}
-        onPress={() => onEdit('notes')} style={[styles.editTarget, styles.noteTarget]}>
-        <Text style={[styles.note, styles.editable]}>{client.notes ?? 'Nota'}</Text>
-      </Tap>
-      {shown.rows.map((item, index) => {
-        const label = item.kind === 'order' ? 'Pedido' : 'Cotización';
-        const date = clientHistoryDate(item.createdAt);
-        return (
-          <Tap key={`${item.kind}-${item.id}`} wide
-            accessibilityLabel={`${item.title}, ${date}, ${label}`}
-            onPress={() => item.kind === 'order' ? onOpenOrder(item.id) : onOpenQuote(item.id)}
-            style={[styles.historyRow, history.length >= 4 && index < shown.rows.length - 1 && styles.divider]}>
-            <View style={styles.historyTitle}>
-              <Text style={styles.historyName}>{item.title}</Text>
-              <Text style={styles.historyDetail}>{date}</Text>
-            </View>
-            <Text style={[styles.historyDetail, styles.historyType]}>{label}</Text>
+        {channelOpen && CLIENT_CHANNELS.map((channel, index) => (
+          <Tap key={channel} accessibilityRole="radio" checked={channel === client.channel} accessibilityLabel={channelNames[channel]}
+            onPress={() => onChannel(channel)} style={[styles.channelRow, index < CLIENT_CHANNELS.length - 1 && styles.divider]} wide>
+            <Text style={styles.channelName}>{channelNames[channel]}</Text>
+            {channel === client.channel && <Icon name="check" size={18} tint={color.ink} />}
           </Tap>
-        );
-      })}
-      {shown.collapsed && <ChevronRow label={`Ver sus ${history.length} ramos`} expanded={false} onPress={() => setExpanded(true)} />}
-      <Tap accessibilityLabel="Nueva cotización" onPress={onNewQuote} style={styles.plus}>
-        <Icon name="plus" size={22} />
-      </Tap>
+        ))}
+        {notice('channel')}
+        <InlineClientValue field="phone" value={client.phone && phoneForDisplay(client.phone)} typography={styles.detail} {...inline} />
+        {notice('phone')}
+        {!channelOpen && <>
+          <View style={styles.actions}>
+            <Tap accessibilityLabel="Escribir" disabled={!client.phone} onPress={() => onContact('write')} style={styles.contact}>
+              <Icon name="message" size={26} />
+              <Text style={styles.actionText}>Escribir</Text>
+            </Tap>
+            <Tap accessibilityLabel="Llamar" disabled={!client.phone} onPress={() => onContact('call')} style={styles.contact}>
+              <Icon name="phone" size={26} />
+              <Text style={styles.actionText}>Llamar</Text>
+            </Tap>
+          </View>
+          <View>
+            <View style={styles.ribbon} aria-hidden>
+              {conversion && <View style={[styles.ribbonFill, { width: `${conversion.ratio * 100}%` }]} />}
+            </View>
+            {conversion ? (
+              <Text style={styles.conversion}>
+                <Text style={styles.conversionNumber}>{conversion.converted} de {quoteCount}</Text> cotizaciones se volvieron pedido
+              </Text>
+            ) : !warning && <Text style={styles.conversion}>Todavía no hay cotizaciones enviadas</Text>}
+            {warning && <Text style={styles.detail} accessibilityLiveRegion="polite">{warning}</Text>}
+          </View>
+          <View style={styles.noteTarget}>
+            <InlineClientValue field="notes" value={client.notes} typography={styles.note} {...inline} />
+            {notice('notes')}
+          </View>
+          {shown.rows.map((item, index) => {
+            const label = item.kind === 'order' ? 'Pedido' : 'Cotización';
+            const date = clientHistoryDate(item.createdAt);
+            return (
+              <Tap key={`${item.kind}-${item.id}`} wide
+                accessibilityLabel={`${item.title}, ${date}, ${label}`}
+                onPress={() => item.kind === 'order' ? onOpenOrder(item.id) : onOpenQuote(item.id)}
+                style={[styles.historyRow, history.length >= 4 && index < shown.rows.length - 1 && styles.divider]}>
+                <View style={styles.historyTitle}>
+                  <Text style={styles.historyName}>{item.title}</Text>
+                  <Text style={styles.historyDetail}>{date}</Text>
+                </View>
+                <Text style={[styles.historyDetail, styles.historyType]}>{label}</Text>
+              </Tap>
+            );
+          })}
+          {shown.collapsed && <ChevronRow label={`Ver sus ${history.length} ramos`} expanded={false} onPress={() => setExpanded(true)} />}
+          <Tap accessibilityLabel="Nueva cotización" onPress={onNewQuote} style={styles.plus}>
+            <Icon name="plus" size={22} />
+          </Tap>
+        </>}
+      </>}
     </View>
   );
 }
@@ -136,17 +221,22 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: space.sm },
   listTitle: { fontFamily: fontAssets.serif, fontSize: 30, lineHeight: 35, color: color.ink },
   listRow: { minHeight: 60, paddingVertical: 10, flexDirection: 'row', gap: space.md, alignItems: 'center', justifyContent: 'space-between' },
+  createRow: { minHeight: TARGET, flexDirection: 'row', gap: space.sm, alignItems: 'center' },
   listName: { fontFamily: fontAssets.serif, fontSize: 19.5, lineHeight: listNameLineHeight, color: color.ink, flex: 1, minWidth: 0,
     ...Platform.select({ web: { maxHeight: listNameLineHeight * 2, overflow: 'hidden' as const } }) },
   datum: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   divider: { borderBottomWidth: 1, borderBottomColor: color.line },
   editTarget: { minHeight: TARGET, justifyContent: 'center', alignItems: 'flex-start' },
   editable: { borderBottomColor: color.clientEditable, borderBottomWidth: 1.5, paddingBottom: 3 },
+  inlineInput: { minHeight: TARGET, paddingHorizontal: 0, textAlignVertical: 'top', borderBottomColor: color.ink },
   profileName: { fontFamily: fontAssets.serif, fontSize: 32, lineHeight: 37, color: color.ink },
   level: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginVertical: space.xs },
   goldText: { fontFamily: fontAssets.sansSemibold, color: color.goldText },
   detail: { fontFamily: fontAssets.sans, fontSize: 13.5, lineHeight: 19, color: color.muted },
-  actions: { flexDirection: 'row', gap: space.xxl, marginTop: space.lg, marginBottom: space.xl },
+  channelTarget: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  channelRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  channelName: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
+  actions: { flexDirection: 'row', gap: space.xxl, marginTop: space.xs, marginBottom: space.lg },
   contact: { minWidth: 56, minHeight: TARGET, gap: space.xs, justifyContent: 'center', alignItems: 'center' },
   actionText: { fontFamily: fontAssets.sans, fontSize: 12.5, color: color.ink },
   ribbon: { height: 3, backgroundColor: color.line, marginBottom: 6 },

@@ -12,7 +12,7 @@ import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
   anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  readQuotes, repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
+  newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
 import { unreadableText } from '../ui/labels';
@@ -578,7 +578,7 @@ describe('cotizaciones y clientes de la app', () => {
     await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2,
       fields: { ...record.fields, phone: '+525550000002', channel: 'instagram' },
     }], {});
-    await expect(saveClient(deps, id, { ...clientInput, notes: 'Rosas blancas' }, clientInput)).resolves.toEqual({ status: 'saved', id });
+    await expect(saveClientField(deps, id, clientInput, 'notes', 'Rosas blancas')).resolves.toEqual({ status: 'saved', id });
     expect((await loadQuotes(deps.store)).clients[0]).toMatchObject({
       id, phone: '+525550000002', channel: 'instagram', notes: 'Rosas blancas', createdAt: deps.now(),
     });
@@ -590,10 +590,10 @@ describe('cotizaciones y clientes de la app', () => {
     const record = (await deps.store.getRecord('client', id))!;
     const pending = (await deps.store.listPending()).length;
     await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, [field]: 'Valor remoto ficticio' } }], {});
-    expect(await saveClient(deps, id, { ...clientInput, [field]: 'Valor local ficticio' }, clientInput)).toMatchObject({
+    expect(await saveClientField(deps, id, clientInput, field, 'Valor local ficticio')).toMatchObject({
       status: 'conflict', field, client: { id, [field]: 'Valor remoto ficticio' },
     });
-    expect(await saveClient(deps, id, { ...clientInput, [field]: 'Valor remoto ficticio' }, clientInput)).toEqual({ status: 'saved', id });
+    expect(await saveClientField(deps, id, clientInput, field, 'Valor remoto ficticio')).toEqual({ status: 'saved', id });
     expect(await deps.store.listPending()).toHaveLength(pending);
     expect((await deps.store.getRecord('client', id))?.fields[field]).toBe('Valor remoto ficticio');
   });
@@ -608,9 +608,49 @@ describe('cotizaciones y clientes de la app', () => {
       await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, [remoteField]: 'Valor remoto ficticio' } }], {});
       return old;
     });
-    const result = await saveClient(deps, id, { ...clientInput, notes: 'Nota local ficticia' }, clientInput);
+    const result = await saveClientField(deps, id, clientInput, 'notes', 'Nota local ficticia');
     expect(result.status).toBe(remoteField === 'notes' ? 'conflict' : 'saved');
     const notes = remoteField === 'notes' ? 'Valor remoto ficticio' : 'Nota local ficticia';
     expect((await read('client', id))?.fields).toMatchObject({ notes, [remoteField]: 'Valor remoto ficticio' });
+  });
+
+  it.each([
+    ['name', 'Lía de prueba', 'Lía de prueba'],
+    ['notes', '', null],
+    ['phone', '(555) 000-0002', '+525550000002'],
+    ['channel', 'instagram', 'instagram'],
+  ] as const)('la edición en el lugar de %s encola solo su campo', async (field, value, stored) => {
+    const deps = dependencies();
+    const base = { ...clientInput, notes: 'Prefiere peonías blancas' };
+    const created = await saveClient(deps, null, base);
+    if (created.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
+    expect(await saveClientField(deps, created.id, base, field, value)).toEqual(created);
+    const pending = await deps.store.listPending();
+    expect(pending).toHaveLength(2);
+    expect(pending.at(-1)?.op.fields).toEqual({ [field]: stored });
+  });
+
+  it('rechaza el nombre vacío y el teléfono duplicado como cambios de un campo', async () => {
+    const deps = dependencies();
+    const existing = await addClient(deps);
+    const base = { ...clientInput, name: 'Vera Ficticia', phone: '' };
+    const created = await saveClient(deps, null, base);
+    if (created.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
+    await expect(saveClientField(deps, created.id, base, 'name', ' ')).rejects.toThrow();
+    expect(await saveClientField(deps, created.id, base, 'phone', clientInput.phone)).toMatchObject({
+      status: 'duplicate', client: { id: existing },
+    });
+    expect(await deps.store.listPending()).toHaveLength(2);
+    expect((await loadQuotes(deps.store)).clients.find(({ id }) => id === created.id)).toMatchObject({ name: base.name, phone: null });
+  });
+
+  it('sugiere el nombre de alta con sus acentos y omite coincidencias exactas y búsquedas por teléfono', async () => {
+    const deps = dependencies();
+    await addClient(deps);
+    const { clients } = await loadQuotes(deps.store);
+    expect(newClientName(clients, '  Ágata Ficticia  ')).toBe('Ágata Ficticia');
+    expect(newClientName(clients, '  LIA FICTICIA ')).toBeNull();
+    expect(newClientName(clients, '(555) 000-0001')).toBeNull();
+    expect(newClientName(clients, '   ')).toBeNull();
   });
 });

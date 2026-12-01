@@ -13,12 +13,16 @@ const captures = process.env.MACA_CLIENT_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
 
-// Mutate only the sandbox bundle to prove the visible-content contract catches both kinds of leak.
+// The leaked data and the pencil comparison exist only in the sandbox bundle.
 async function customizeClientAudit(project) {
   const path = join(project, 'src/ui/ClientRelationships.tsx');
   const original = await readFile(path, 'utf8');
   const list = '<View style={styles.list}>';
-  const profile = '<View>\n      <Tap accessibilityLabel={';
+  const profile = '<View>\n      {name}';
+  const values = [
+    '<Text accessibilityRole={field === \'name\' ? \'header\' : undefined} style={[typography, styles.editable]}\n        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</Text>',
+    '<Text style={[styles.detail, styles.editable]}>{line.channel}</Text>',
+  ];
   assert.ok(original.includes(list) && original.includes(profile));
   const helper = [
     'function workshopLabel(values: { total: number; balance: number; reference: string; situation: string }) {',
@@ -31,9 +35,21 @@ async function customizeClientAudit(project) {
     '  if (mode === "helper") return <Text>{workshopLabel((globalThis as any).clientFixtureAmounts)}</Text>;',
     '  return null;',
     '}',
+    'function FixturePenRow({ children }: { children: ReactNode }) {',
+    "  if (!new URLSearchParams(location.search).has('pencil')) return children;",
+    "  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{children}",
+    '    <View testID="pencil-preview" aria-hidden><Svg width={13} height={13} viewBox="0 0 16 16">',
+    '      <Path d="M2 12.5l-.5 2 2-.5L13 4.5 11.5 3zM10.5 4l1.5 1.5" fill="none" stroke={color.ink} strokeWidth={1.2} />',
+    '    </Svg></View></View>;',
+    '}',
   ].join('\n');
-  await writeFile(path, original.replace(list, list + '\n      <FixtureLeak />')
-    .replace(profile, '<View>\n      <FixtureLeak />\n      <Tap accessibilityLabel={') + '\n' + helper + '\n');
+  let example = original.replace(list, list + '\n      <FixtureLeak />')
+    .replace(profile, '<View>\n      <FixtureLeak />\n      {name}');
+  for (const value of values) {
+    assert.ok(example.includes(value));
+    example = example.replace(value, '<FixturePenRow>' + value + '</FixturePenRow>');
+  }
+  await writeFile(path, "import Svg, { Path } from 'react-native-svg';\n" + example + '\n' + helper + '\n');
 }
 
 const privateClientData = /\$\s*\d|\b(?:folio|saldo|borrador|enviada|aceptada|rechazada|cancelada|confirmado|entregado|cancelado)\b|\b[A-Z]\d+-\d{4}\b/iu;
@@ -70,9 +86,13 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     const note = button('Editar nota, Prefiere peonías blancas');
     const clientsTab = page.getByRole('tab', { name: 'Clientes', exact: true });
     const clientsBack = button('Regresar a Clientes');
-    const profileBack = button('Regresar a Ficha');
     const newQuote = button('Nueva cotización');
     const quoteState = () => page.evaluate(() => globalThis.quoteState());
+    const clientState = () => page.evaluate(() => globalThis.clientState());
+    const search = page.getByRole('searchbox', { name: 'Buscar por nombre o teléfono' })
+      .or(page.getByRole('textbox', { name: 'Buscar por nombre o teléfono' }));
+    const canalWhatsApp = button('Editar canal, Te escribe por WhatsApp');
+    const fieldBox = (label) => page.getByRole('textbox', { name: label, exact: true });
     const openClients = async (reading = '') => {
       await page.goto(url + reading);
       await clientsTab.click();
@@ -89,10 +109,14 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
     }
     async function focus(label) {
-      const field = page.getByRole('textbox', { name: label, exact: true });
+      const field = fieldBox(label);
       await field.waitFor();
-      assert.equal(await field.evaluate((node) => document.activeElement === node), true);
+      await page.waitForFunction((name) => document.activeElement?.getAttribute('aria-label') === name, label);
       return field;
+    }
+    async function assertNoForm() {
+      assert.equal(await page.getByRole('heading', { name: /^(Nueva|Editar) ficha$/ }).count(), 0);
+      assert.equal(await button('Guardar ficha').count(), 0);
     }
     async function assertClientContent() {
       assert.doesNotMatch(await page.locator('body').innerText(), privateClientData);
@@ -121,8 +145,6 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
 
     await suite.test('lista con búsqueda, relación, alta y objetivos de 48 px', async () => {
       await openClients();
-      const search = page.getByRole('searchbox', { name: 'Buscar por nombre o teléfono' })
-        .or(page.getByRole('textbox', { name: 'Buscar por nombre o teléfono' }));
       await lia.waitFor();
       await button('Ada Ficticia, 3 pedidos').waitFor();
       await button('Cora Ficticia, 1 pedido').waitFor();
@@ -143,16 +165,22 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await search.fill('(555) 000-0001');
       await lia.waitFor();
       await search.fill('');
+      const before = await clientState();
       await button('Agregar clienta').click();
-      await text('Nueva ficha').waitFor();
+      const blank = await focus('Nombre');
+      assert.equal(await blank.inputValue(), '');
+      await assertNoForm();
+      await capture('edge-ficha-nueva-vacia');
       await clientsBack.click();
       await lia.waitFor();
+      assert.deepEqual(await clientState(), before);
     });
 
     await suite.test('ficha 5 de 8, edición enfocada e historial con retorno', async () => {
       await lia.press('Enter');
       await name.waitFor();
-      await text('Te escribe por WhatsApp · desde marzo').waitFor();
+      await canalWhatsApp.waitFor();
+      await text('· desde marzo').waitFor();
       await text('Clienta de casa').waitFor();
       await page.getByText(/5 de 8 cotizaciones se volvieron pedido/).waitFor();
       await assertClientContent();
@@ -160,7 +188,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
         nodes.find((node) => node.firstElementChild?.style.width === '62.5%')?.firstElementChild?.style.width);
       assert.equal(await ribbon, '62.5%');
       assert.equal(await button('Editar ficha').count(), 0);
-      for (const locator of [clientsBack, name, note, button('Escribir'), button('Llamar'), newQuote]) await target(locator);
+      for (const locator of [clientsBack, name, note, canalWhatsApp, button('Editar teléfono, 55 5000 0001'), button('Escribir'), button('Llamar'), newQuote]) await target(locator);
       assert.ok(await note.getByText('Prefiere peonías blancas').evaluate((node) => getComputedStyle(node).borderBottomColor === 'rgb(125, 138, 150)'));
       const order = button('Peonías de papel, 30 de noviembre, Pedido');
       const quote = button('Tulipanes de muestra, 2 de noviembre, Cotización');
@@ -171,7 +199,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(await expansion.getAttribute('aria-expanded'), 'false');
       const add = await newQuote.boundingBox();
       assert.ok(add.y + add.height < 729);
-      await capture('edge-ficha-5-de-8');
+      await capture('edge-ficha-sin-lapiz');
       await expansion.click();
       await button('Tulipanes de papel, 11 de abril, Pedido').waitFor();
       await order.click();
@@ -182,18 +210,44 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await clientsBack.waitFor();
       await clientsBack.click();
       await name.waitFor();
+      await clientsBack.click();
+      await lia.click();
+      const serif = await name.getByText('Lía Ficticia').evaluate((node) => getComputedStyle(node).font);
+      const resting = await name.boundingBox();
       await name.press('Enter');
       const nameBox = await focus('Nombre');
-      await capture('edge-editor-nombre');
+      await assertNoForm();
+      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).font), serif);
+      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
+      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).borderBottomColor), 'rgb(46, 74, 99)');
+      const writing = await nameBox.boundingBox();
+      assert.equal(writing.y, resting.y);
+      assert.equal(writing.height, resting.height);
+      await target(nameBox);
+      await capture('edge-ficha-nombre-en-edicion');
+      const before = await clientState();
+      await nameBox.fill(' ');
+      await nameBox.press('Enter');
+      await name.waitFor();
+      assert.deepEqual(await clientState(), before);
+      await name.click();
       await nameBox.fill('Lía de prueba');
-      await profileBack.click();
+      await nameBox.press('Enter');
+      const editedName = button('Editar nombre, Lía de prueba');
+      await editedName.click();
+      await nameBox.fill('Lía Ficticia');
+      await nameBox.press('Tab');
       await name.waitFor();
       await note.click();
-      const noteBox = await focus('Nota (opcional)');
-      await capture('edge-editor-nota');
+      const noteBox = await focus('Nota');
+      await assertNoForm();
       await noteBox.fill('Peonías los viernes');
-      await button('Guardar ficha').click();
-      await button('Editar nota, Peonías los viernes').waitFor();
+      await noteBox.press('Tab');
+      await button('Editar nota, Peonías los viernes').click();
+      await noteBox.fill('');
+      await noteBox.press('Enter');
+      await button('Agregar nota').waitFor();
+      assert.equal((await clientState()).find(({ name }) => name === 'Lía Ficticia').notes, null);
       await name.waitFor();
     });
 
@@ -254,23 +308,84 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     await suite.test('conserva la validación, el teléfono, el canal y el aviso de ficha duplicada', async () => {
       await openClients();
       await button('Vera Ficticia, Nueva').click();
-      await button('Editar nombre, Vera Ficticia').click();
-      const nameBox = await focus('Nombre');
-      const phone = page.getByRole('textbox', { name: 'Teléfono (opcional)', exact: true });
-      await nameBox.fill('');
-      await button('Guardar ficha').click();
-      await text('Escribe el nombre.').waitFor();
-      await page.getByRole('textbox', { name: 'Nombre. Escribe el nombre.' }).fill('Vera Ficticia');
+      const before = await clientState();
+      await button('Editar teléfono').click();
+      const phone = await focus('Teléfono');
+      assert.equal(await phone.getAttribute('inputmode'), 'tel');
+      await phone.fill('12');
+      await phone.press('Enter');
+      await text('Revisa el número o deja el campo vacío.').waitFor();
+      await button('Editar teléfono').click();
       await phone.fill('(555) 000-0001');
-      await button('Guardar ficha').click();
+      await phone.press('Enter');
       await text('Ese teléfono ya está en la ficha de Lía Ficticia.').waitFor();
+      await assertNoForm();
+      assert.deepEqual(await clientState(), before);
+      await button('Usar esa ficha').click();
+      await name.waitFor();
+      await clientsBack.click();
+      await button('Vera Ficticia, Nueva').click();
+      await button('Editar teléfono').click();
       await phone.fill('(555) 000-0002');
-      await page.getByText('Instagram', { exact: true }).click();
-      await button('Guardar ficha').click();
-      await text('Te escribe por Instagram · desde marzo').waitFor();
+      await phone.press('Tab');
+      await button('Editar teléfono, 55 5000 0002').waitFor();
       assert.equal(await button('Escribir').isEnabled(), true);
-      await button('Editar nombre, Vera Ficticia').click();
-      assert.equal(await phone.inputValue(), '+525550000002');
+      await button('Editar teléfono, 55 5000 0002').click();
+      assert.equal(await (await focus('Teléfono')).inputValue(), '+525550000002');
+      await phone.fill('');
+      await phone.press('Enter');
+      await button('Editar teléfono').waitFor();
+      assert.equal((await clientState()).find(({ name }) => name === 'Vera Ficticia').phone, null);
+    });
+
+    await suite.test('abre seis canales en la ficha y el check de tinta sigue al elegido', async () => {
+      await openClients();
+      await lia.click();
+      await target(canalWhatsApp);
+      await canalWhatsApp.click();
+      const options = page.getByRole('radio');
+      const whatsapp = page.getByRole('radio', { name: 'WhatsApp', exact: true });
+      const instagram = page.getByRole('radio', { name: 'Instagram', exact: true });
+      assert.equal(await options.count(), 6);
+      assert.equal(await whatsapp.getAttribute('aria-checked'), 'true');
+      assert.equal(await whatsapp.locator('svg path').getAttribute('stroke'), '#2E4A63');
+      for (const option of await options.all()) await target(option);
+      await assertNoForm();
+      await capture('edge-ficha-canal-desplegado');
+      await instagram.press('Space');
+      const updated = button('Editar canal, Te escribe por Instagram');
+      await updated.waitFor();
+      assert.equal(await options.count(), 0);
+      assert.equal((await clientState()).find(({ name }) => name === 'Lía Ficticia').channel, 'instagram');
+      await updated.click();
+      assert.equal(await instagram.getAttribute('aria-checked'), 'true');
+      await updated.click();
+      await name.waitFor();
+    });
+
+    await suite.test('el + de Clientes crea una ficha en el lugar solo al confirmar el nombre', async () => {
+      await openClients();
+      const before = await clientState();
+      await button('Agregar clienta').click();
+      const input = await focus('Nombre');
+      await input.fill('Alma Ficticia Nueva');
+      assert.deepEqual(await clientState(), before);
+      await input.press('Enter');
+      await button('Editar nombre, Alma Ficticia Nueva').waitFor();
+      await button('Editar teléfono').waitFor();
+      await button('Agregar nota').waitFor();
+      await assertNoForm();
+      const after = await clientState();
+      assert.equal(after.length, before.length + 1);
+      assert.equal(after.find(({ name }) => name === 'Alma Ficticia Nueva').phone, null);
+    });
+
+    await suite.test('la variante de captura muestra cuatro lápices de tinta solo en la fixture', async () => {
+      await openClients('?pencil');
+      await lia.click();
+      await name.waitFor();
+      assert.equal(await page.getByTestId('pencil-preview').count(), 4);
+      await capture('edge-ficha-con-lapiz');
     });
 
     await suite.test('D11 deja todo el historial disponible y mantiene el alta junto al título con 30 clientas', async () => {
@@ -319,18 +434,28 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     });
 
     await suite.test('C-02 muestra el aviso de Precios y enfoca el valor actual sin guardar el conflicto', async () => {
-      for (const [field, label, control] of [['name', 'Nombre', name], ['notes', 'Nota (opcional)', note]]) {
+      for (const [field, label, control] of [['name', 'Nombre', name], ['notes', 'Nota', note]]) {
         await openClients();
         await lia.click();
         await control.click();
         await (await focus(label)).fill('Dato local ficticio');
         await page.evaluate(([key, value]) => globalThis.clientFromOtherPhone(key, value), [field, 'Dato remoto ficticio']);
-        await button('Guardar ficha').click();
+        await fieldBox(label).press('Enter');
         await text('La ficha cambió mientras la editabas. Revisa los datos actuales.').waitFor();
         assert.equal(await (await focus(label)).inputValue(), 'Dato remoto ficticio');
-        await profileBack.click();
+        await assertNoForm();
+        await fieldBox(label).press('Enter');
         await button((field === 'name' ? 'Editar nombre, ' : 'Editar nota, ') + 'Dato remoto ficticio').waitFor();
       }
+      await openClients();
+      await lia.click();
+      await name.click();
+      const input = await focus('Nombre');
+      await input.fill('Lía de prueba');
+      await page.evaluate(() => globalThis.clientFromOtherPhone('notes', 'Nota remota ficticia'));
+      await input.press('Enter');
+      await button('Editar nombre, Lía de prueba').waitFor();
+      await button('Editar nota, Nota remota ficticia').waitFor();
     });
 
     await suite.test('C-04 rechaza importes, saldos, folios y estados en la lista y la ficha', async () => {
@@ -374,6 +499,36 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await lia.click();
       await text('Para Lía Ficticia').waitFor();
       await button('Compartir').waitFor();
+      assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
+    });
+
+    await suite.test('el selector crea y asigna el nombre escrito desde una fila con +', async () => {
+      await page.goto(url);
+      await page.getByRole('button', { name: /^Desde un ramo/ }).click();
+      await page.getByRole('button', { name: /Ramo de muestra/ }).click();
+      await button('Lista para enviar').click();
+      await text('¿Para quién es?').waitFor();
+      const before = await clientState();
+      await search.fill('  LIA FICTICIA ');
+      await lia.waitFor();
+      assert.equal(await page.getByRole('button', { name: /^Agregar «/ }).count(), 0);
+      await search.fill('(555) 000-0001');
+      await lia.waitFor();
+      assert.equal(await page.getByRole('button', { name: /^Agregar «/ }).count(), 0);
+      await search.fill('Ágata Ficticia');
+      const add = button('Agregar «Ágata Ficticia»');
+      await add.waitFor();
+      await target(add);
+      await assertNoForm();
+      await capture('edge-selector-alta-en-linea');
+      assert.deepEqual(await clientState(), before);
+      await add.press('Enter');
+      await text('Para Ágata Ficticia').waitFor();
+      await assertNoForm();
+      const after = await clientState();
+      const created = after.find(({ name }) => name === 'Ágata Ficticia');
+      assert.equal(after.length, before.length + 1);
+      assert.ok((await quoteState()).some(({ clientId }) => clientId === created.id));
       assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
     });
 
