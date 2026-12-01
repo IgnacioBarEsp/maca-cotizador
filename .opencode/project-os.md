@@ -84,13 +84,19 @@ Any request that creates or changes something visible (a screen, prototype, butt
 motion) follows `docs/residencia/ux/08-protocolo-de-diseno.md` before code and before showing it to
 Ignacio. Size and timing do not matter: a small request in the middle of a conversation follows it too.
 
-1. Write the florists' mental model first, with its source.
-2. One task per screen: at most 12 visible elements and no how-to lines.
-3. Cold-open test: someone who did not design it sees only the screenshot and states its purpose and
-   its main action. Record the answer (`npm run design:cold-open`).
-4. Use the house patterns and keep one gold moment.
-5. Make a prototype with alternatives; Ignacio chooses before any code.
-6. Attach the step-5 audit table.
+1. Ask first whether fixing a value or a name solves the problem; then write the florists' mental model,
+   with its source.
+2. One task per screen: at most 12 visible elements and no how-to lines; the title states the purpose.
+3. Cold-open and first-glance tests are signals, not gates (`npm run design:cold-open ... --orden`): a
+   florist who knows the shop but not this screen sees only the screenshot and states its purpose and main
+   action; on a blurred copy the action must not be seen before what matters. Record the real verdict; a
+   FALLA on a design Ignacio chose is recorded as accepted by him. Copy the sizes of the closest approved
+   screen instead of inventing new ones.
+4. Use the house patterns and keep one gold moment with an existing house gesture; no new ornaments.
+5. Round one has 2-3 alternatives, one of them the simplest house version, plus an outside critique; later
+   rounds change only what Ignacio asked; after 3 rounds without agreement, show the simplest version next
+   to the best variant. Ignacio chooses before any code.
+6. Attach the step-5 audit table. Lessons: `docs/residencia/ux/09-aprendizajes-121.md`.
 
 An adversarial review of a change that touches anything visible always has both halves, code and
 design. Never request or accept only one half.
@@ -139,9 +145,9 @@ Globs: `**/*.test.*`, `**/*.spec.*`, `test/**/*`, `tests/**/*`
 Globs: `product/app/src/ui/**/*`, `product/app/src/shell/**/*`, `**/prototipo-*.html`, `docs/residencia/ux/**/*`, `landing/**/*.html`, `landing/**/*.css`, `landing/**/*.js`
 
 - Before changing anything visible, even for a small request, read docs/residencia/ux/08-protocolo-de-diseno.md.
-- Pass the cold-open test: the screen alone states its purpose; record the answer of someone who did not design it.
-- Stay within 12 visible elements, no how-to lines, one gold moment and the house patterns.
-- Prototype with alternatives and get Ignacio's choice before code.
+- First ask whether fixing a value or a name solves it. Run the cold-open and first-glance tests as signals: a florist who knows the shop states the purpose, and on a blurred copy the action is not seen before what matters; record the real verdict.
+- Stay within 12 visible elements, no how-to lines, the sizes of the closest approved screen, one existing gold gesture and the house patterns.
+- Alternatives only in round one (one is the simplest house version), then change only what Ignacio asked; he chooses before code.
 - Reviews of visible changes always include the design half.
 
 ### universal

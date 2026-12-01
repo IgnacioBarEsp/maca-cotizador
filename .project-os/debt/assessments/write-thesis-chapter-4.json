@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-chapter-4",
+  "date": "2026-11-30",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: capítulo IV (metodología) y sus referencias. La revisión adversarial independiente halló 1 Blocker y 9 Majors, corregidos y re-verificados en 3d5023a (issuecomment-7300193863); no quedan Blockers ni Majors abiertos. Ignacio registró el 1 de diciembre de 2026 que revisará la tesis completa al final en lugar de aprobar cada capítulo (issuecomment-7300156041); esa deriva quedó registrada en #122 y en docs/residencia/tesis/README.md, sin abrir deuda nueva. El capítulo no afirma cumplimiento legal ni reproduce datos privados de MACA. La excepción debt-bf0200baa373 sigue vigente y no es parte de este change."
+}

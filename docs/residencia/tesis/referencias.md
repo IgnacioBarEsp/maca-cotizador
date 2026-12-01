@@ -232,3 +232,118 @@ Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proye
 Barboza Espinoza, I. (2026f). *ADR-001: Arquitectura universal de producción para MACA* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/08-architecture-decision.md`.
 
 Barboza Espinoza, I. (2026g). *Manifiestos de dependencias y componentes empaquetados* [Código fuente y manifiestos del producto]. Repositorio maca-cotizador, `product/shared/package.json`, `product/server/package.json`, `product/app/package.json`, `product/server/wrangler.jsonc` y `product/app/node_modules/expo-sqlite/vendor/sqlcipher/sqlite3.c`.
+
+## Referencias del capítulo IV
+
+Estilo APA 7. Las entradas que ya están en la lista general se repiten aquí con la verificación de este capítulo; al compilar la versión final se unifica en una sola lista alfabética. Las fuentes internas usan las letras 2026a a 2026e como los capítulos I y II, el capítulo III ocupa 2026f y 2026g, y este capítulo continúa en 2026h a 2026v.
+
+### Referencias
+
+Bacchelli, A., y Bird, C. (2013). Expectations, outcomes, and challenges of modern code review. En *2013 35th International Conference on Software Engineering (ICSE)* (pp. 712–721). IEEE. https://doi.org/10.1109/ICSE.2013.6606617
+
+Barboza Espinoza, I. (2026a). *E-007: Reconciliación del proceso real de MACA* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-007-maca-process-reconciliation.md`.
+
+Barboza Espinoza, I. (2026b). *E-013: Casos de validación del cálculo* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-013-calculation-validation-cases.md`.
+
+Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/03-decisions.md`.
+
+Barboza Espinoza, I. (2026d). *Historia verificable* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/04-history.md`.
+
+Barboza Espinoza, I. (2026e). *Protopersonas* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/ux/01-protopersonas.md`.
+
+Barboza Espinoza, I. (2026h). *SDD, readiness and closure* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/engineering/SDD_WORKFLOW.md`.
+
+Barboza Espinoza, I. (2026i). *Sources of truth and drift* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/engineering/SOURCES_OF_TRUTH.md`.
+
+Barboza Espinoza, I. (2026j). *Plan de experiencia MACA* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/ux/05-plan-de-experiencia-maca.md`.
+
+Barboza Espinoza, I. (2026k). *E-014 — Experiencia MACA: sistema de diseño B, catálogo con fotos y receta* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-014-maca-experience.md`.
+
+Barboza Espinoza, I. (2026l). *Sistema de evidencia para el reporte final* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/06-report-evidence-system.md`.
+
+Barboza Espinoza, I. (2026m). *Backlog y horas oficiales* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/05-backlog-and-hours.md`.
+
+Barboza Espinoza, I. (2026n). *Criterios de aceptación por módulo* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/11-acceptance-criteria.md`.
+
+Barboza Espinoza, I. (2026o). *E-009 — Micro-spikes de la arquitectura de producción (ADR #88)* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-009-production-architecture-spikes.md`.
+
+Barboza Espinoza, I. (2026p). *E-012 — Base del producto y catálogo* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-012-product-base-and-catalog.md`.
+
+Barboza Espinoza, I. (2026q). *E-015 — Cotizador desde un ramo* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-015-build-quoter.md` (versión final, integrada en `main` mediante PR `#119`).
+
+Barboza Espinoza, I. (2026r). *E-010 — Constructor 1.0.0 y evidencia de perfiles por change* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-010-constructor-upgrade-profile-evidence.md`.
+
+Barboza Espinoza, I. (2026s). *E-006 — Validación física del spike Expo universal* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/evidence/E-006-physical-expo-platform-validation.md`.
+
+Barboza Espinoza, I. (2026t). *Tesis de residencia profesional* [Plan aprobado de la tesis]. Repositorio maca-cotizador, `docs/residencia/tesis/README.md`.
+
+Barboza Espinoza, I. (2026u). *Cotizador desde un ramo: tareas y evidencia de archivo* [Cambio archivado de OpenSpec]. Repositorio maca-cotizador, `openspec/changes/archive/2026-11-28-build-quoter/tasks.md` y `openspec/changes/archive/2026-11-28-build-quoter/readiness.json`.
+
+Barboza Espinoza, I. (2026v). *Readiness gates* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/engineering/READINESS_GATES.md`.
+
+Bradner, S. (1997). *Key words for use in RFCs to indicate requirement levels* (RFC 2119). RFC Editor. https://www.rfc-editor.org/rfc/rfc2119
+
+Cucumber Open. (s. f.-a). *Behaviour-driven development*. Recuperado el 27 de noviembre de 2026, de https://cucumber.io/docs/bdd/
+
+Cucumber Open. (s. f.-b). *Gherkin reference*. Recuperado el 27 de noviembre de 2026, de https://cucumber.io/docs/gherkin/reference/
+
+Cunningham, W. (1992). The WyCash portfolio management system. En *Addendum to the proceedings on Object-oriented programming systems, languages, and applications (Addendum)* (pp. 29–30). Association for Computing Machinery. https://doi.org/10.1145/157709.157715
+
+Fission AI. (s. f.-a). *OpenSpec: The spec framework for building the right thing and building it right*. https://openspec.dev/  
+Verificado: “Synopsis” y “Workflow”, como en la entrada del capítulo III.
+
+Fission AI. (s. f.-b). *Quickstart*. https://openspec.dev/docs/quickstart
+
+Fission AI. (s. f.-c). *OpenSpec* [Repositorio de software]. GitHub. Recuperado el 27 de noviembre de 2026, de https://github.com/Fission-AI/OpenSpec
+
+Fowler, M. (2024, 18 de enero). *Continuous integration*. MartinFowler.com. https://martinfowler.com/articles/continuousIntegration.html
+
+GitHub. (s. f.-a). *Press*. https://github.com/about/press  
+Verificado: apartado “Press” (GitHub indica que fue fundada en febrero de 2008). Consultado el 27 de noviembre de 2026.
+
+GitHub. (s. f.-b). *Understanding GitHub Actions*. GitHub Docs. Recuperado el 27 de noviembre de 2026, de https://docs.github.com/en/actions/about-github-actions/understanding-github-actions
+
+International Organization for Standardization. (2019). *Ergonomics of human-system interaction — Part 210: Human-centred design for interactive systems* (ISO 9241-210:2019). ISO.  
+Se cita solo el título y el objeto de la norma; el texto es de pago y no se leyó, conforme al criterio del capítulo III.
+
+Larman, C., y Basili, V. R. (2003). Iterative and incremental development: A brief history. *Computer, 36*(6), 47–56. https://doi.org/10.1109/MC.2003.1204375
+
+Leiba, B. (2017). *Ambiguity of uppercase vs lowercase in RFC 2119 key words* (RFC 8174). RFC Editor. https://www.rfc-editor.org/rfc/rfc8174
+
+Moran, K., y Gordon, K. (2023, 25 de junio). *How to conduct a heuristic evaluation*. Nielsen Norman Group. https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/
+
+Nielsen, J. (2000, 18 de marzo). *Why you only need to test with 5 users*. Nielsen Norman Group. https://www.nngroup.com/articles/why-you-only-need-to-test-with-5-users/
+
+Nielsen, J., y Landauer, T. K. (1993). A mathematical model of the finding of usability problems. En *Proceedings of the SIGCHI Conference on Human Factors in Computing Systems (CHI '93)* (pp. 206–213). Association for Computing Machinery. https://doi.org/10.1145/169059.169166
+
+Nielsen, J., y Molich, R. (1990). Heuristic evaluation of user interfaces. En *Proceedings of the SIGCHI Conference on Human Factors in Computing Systems (CHI '90)* (pp. 249–256). Association for Computing Machinery. https://doi.org/10.1145/97243.97281
+
+### Verificación del capítulo IV
+
+Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27 de noviembre de 2026. El título de Larman y Basili se cotejó también con el artículo impreso. Las fuentes internas se leyeron directamente en el repositorio `maca-cotizador` el 28 de noviembre de 2026.
+
+| Referencia | Qué se citó | Ubicación verificada | Fecha |
+|---|---|---|---|
+| Bradner (1997) | Sentido normativo de `MUST`/`REQUIRED`/`SHALL` y alcance de `SHOULD` | Secciones 1 y 3 (`rfc-editor.org/rfc/rfc2119`) | 27 nov 2026 |
+| Leiba (2017) | Validez normativa restringida a mayúsculas y actualización de RFC 2119 | Secciones 1–2 (`rfc-editor.org/rfc/rfc8174`) | 27 nov 2026 |
+| Cucumber Open (s. f.-a) | Colaboración BDD y sus tres prácticas (*discovery*, *formulation*, *automation*) | «What is BDD?», «Three practices» (`cucumber.io/docs/bdd/`) | 27 nov 2026 |
+| Cucumber Open (s. f.-b) | Estructura `Given`/`When`/`Then` de ejemplos Gherkin | «Example», «Steps» (`cucumber.io/docs/gherkin/reference/`) | 27 nov 2026 |
+| Fission AI (s. f.-a, s. f.-b, s. f.-c) | Propósito del *framework*, ciclo explorar-proponer-revisar-aplicar-verificar-archivar y ejemplos `SHALL`/`WHEN`/`THEN` | «Synopsis», «Workflow», *Quickstart*, README (`openspec.dev`, GitHub) | 27 nov 2026 |
+| Bacchelli y Bird (2013) | Revisión moderna de código ligera y beneficios en defectos, comprensión y transferencia de conocimiento | Abstract (Microsoft Research) y registro Crossref (pp. 712–721, DOI) | 27 nov 2026 |
+| Nielsen y Molich (1990) | Método de evaluación heurística | Atribución en NN/g y registro Crossref (pp. 249–256, DOI) | 27 nov 2026 |
+| Moran y Gordon (2023) | Evaluación heurística independiente y posterior consolidación; no sustituye pruebas con usuarios | «Summary», «Step 2», «Step 3» (`nngroup.com`) | 27 nov 2026 |
+| Nielsen y Landauer (1993) y Nielsen (2000) | Rendimientos decrecientes y rondas pequeñas e iterativas; matiz sobre grupos distintos | Registro Crossref (pp. 206–213) y `nngroup.com` | 27 nov 2026 |
+| Cunningham (1992) | Metáfora de deuda técnica e interés por código inicial no consolidado | «Experience Report» (`c2.com/doc/oopsla92.html`) y Crossref (pp. 29–30) | 27 nov 2026 |
+| Fowler (2024) y GitHub (s. f.-b) | Definición de integración continua y flujos YAML por eventos en GitHub Actions | `martinfowler.com` y `docs.github.com` | 27 nov 2026 |
+| Larman y Basili (2003) | Reseña histórica del desarrollo iterativo e incremental y título del artículo | Primera página de la [copia del artículo publicada por el autor](https://www.craiglarman.com/wiki/downloads/misc/history-of-iterative-larman-and-basili-ieee-computer.pdf), p. 47 | 28 nov 2026 |
+| ISO (2019) | Título y objeto de ISO 9241-210:2019 | Solo el título y el objeto, conforme al criterio del capítulo III | 28 nov 2026 |
+| Barboza Espinoza (2026a–2026e) | Reconciliación `E-007`, validación `E-013`, decisiones `D-001`–`D-047`, cronología y protopersonas | `docs/residencia/` en `maca-cotizador` (letras alineadas con el cap. II) | 28 nov 2026 |
+| Barboza Espinoza (2026h–2026t) | Flujo SDD, fuentes de verdad, Plan de experiencia, sistema de evidencia, backlog/horas, criterios `CA-*`, evidencias `E-006`, `E-009`, `E-010`, `E-012`, `E-014` y `E-015`, y plan aprobado de la tesis | Archivos directos en `docs/engineering/` y `docs/residencia/` de `main` | 28 nov 2026 |
+| Barboza Espinoza (2026u) | Conteo en la compuerta de archivo, alcance de las tres pruebas de Node y remediación | `readiness.json` y tarea 8.2 del cambio archivado del cotizador | 28 nov 2026 |
+| Barboza Espinoza (2026v) | Compuerta previa a la propuesta y resultados `PASS`, `FAIL` y `EXCEPTION` | `docs/engineering/READINESS_GATES.md` | 28 nov 2026 |
+
+### Letras de las referencias del capítulo IV
+
+- **Barboza Espinoza, 2026a–2026e:** conservan exactamente la misma correspondencia que el capítulo II aprobado (esta lista), a saber: `2026a` (`E-007`), `2026b` (`E-013`), `2026c` (`03-decisions.md`), `2026d` (`04-history.md`) y `2026e` (`01-protopersonas.md`).
+- **Barboza Espinoza, 2026h–2026v.** Son claves nuevas del capítulo IV y continúan la serie de los capítulos I a III. Por decisión editorial, la lista final preservará esta correspondencia. Para estas fuentes internas, se adopta una excepción al orden por título que establece APA 7 para obras del mismo autor y año.
+- **Fission AI y GitHub.** Al compilar, las citas sin sufijo del capítulo III pasarán a «s. f.-a» y conservarán la misma obra. GitHub (s. f.-a), *Press*, se incluye aquí para fijar el sufijo. La obra se cita en el capítulo III.

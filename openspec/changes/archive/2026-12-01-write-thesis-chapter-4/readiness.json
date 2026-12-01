@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 122,
+  "change": "write-thesis-chapter-4",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate (node ./.project-constructor/openspec.mjs validate --all --strict --no-interactive): 17 specs y 1 change válidos, 18 passed y 0 failed; write-thesis-chapter-4 validado en modo estricto (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/tesis/capitulo-4-metodologia.md, referencias.md y README.md existen; npm run residency:state:check: PASS residency-state-review (write-thesis-chapter-4) y PASS private-sources (15 carpetas privadas ignoradas y sin archivos rastreados) (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura (git diff --name-only origin/main -- '*.md' más los archivos del change archivado, con resolución de destinos relativos): 12 archivos Markdown tocados, 68 enlaces relativos, 0 rotos; las tres rutas del proposal.md se ajustaron al nuevo nivel del archivo (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que enlaza el capítulo IV. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "La revisión adversarial y su re-verificación (issuecomment-7300193863; corrección en 3d5023a) contrastaron cada afirmación con su fuente: el capítulo distingue lo ejecutado de lo programado, no afirma cumplimiento legal y no reproduce nombres, factores, precios ni datos privados de MACA (barrido de la tarea 3.2).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check sin mutación (state=stable), npm run project-os:opsx:check con 38 PASS y 0 FAIL, y npm run project-os:doctor:json con veredicto PASS (15 PASS, 0 FAIL, 1 WARN justificado de debt.github y 13 SKIP) (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check (project-os sync --target . --check): Mutación no, plan create=0 adopt=0 update=0 delete=0 conflict=0, state=stable (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check (project-os opsx-check --target .): 38 PASS, 0 FAIL, sin WARN ni SKIP (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json (project-os doctor --target . --json): veredicto PASS, 15 PASS, 0 FAIL, 1 WARN (debt.github: el doctor no sincroniza GitHub) y 13 SKIP (30 nov 2026).",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/122",
+      "justification": "Issue con Historia Original, Enriquecida y bloque de readiness; gate de propose 13 PASS y 0 FAIL; sub-issue de #71.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/122#issuecomment-7300193863",
+      "justification": "Revisor independiente en solo lectura: 1 Blocker, 9 Majors, 16 Minors y 4 Questions; el Blocker y los Majors se corrigieron en 3d5023a junto con los hallazgos aplicables de la re-verificación. 0 Blockers y 0 Majors abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-4/proposal.md",
+      "justification": "Change de documentación: solo la superficie documentation; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-4/residency-state-review.json",
+      "justification": "Seis guías revisadas el 28 de noviembre de 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/122#issuecomment-7300156041",
+      "justification": "Deriva del flujo de aprobación registrada por Ignacio el 1 de diciembre de 2026: revisará la tesis completa al final en lugar de aprobar cada capítulo. El capítulo IV cierra con su revisión adversarial y la deriva quedó registrada en #122 y en docs/residencia/tesis/README.md; no cambia las fuentes del capítulo ni abre deuda nueva.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura todos los archivos; no hay código, datos ni servicios.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/122#issuecomment-7300193863",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
