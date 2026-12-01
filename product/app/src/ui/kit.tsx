@@ -124,11 +124,14 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
   );
 });
 
-export function Screen({ children, footer, scrollKey }: { children: ReactNode; footer?: ReactNode; scrollKey?: string | number }) {
-  const scroll = useRef<ScrollView>(null);
+export function Screen({ children, footer, scrollKey, scrollRef }: {
+  children: ReactNode; footer?: ReactNode; scrollKey?: string | number; scrollRef?: React.RefObject<ScrollView | null>;
+}) {
+  const internalScroll = useRef<ScrollView>(null);
+  const scroll = scrollRef ?? internalScroll;
   useEffect(() => {
     if (scrollKey !== undefined) scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [scrollKey]);
+  }, [scroll, scrollKey]);
   return (
     <LayoutAnimationConfig skipExiting>
       <View style={styles.flex} collapsable={false}>
@@ -138,6 +141,14 @@ export function Screen({ children, footer, scrollKey }: { children: ReactNode; f
         {footer}
       </View>
     </LayoutAnimationConfig>
+  );
+}
+
+export function ChevronRow({ label, onPress, expanded }: { label: string; onPress: () => void; expanded?: boolean }) {
+  return (
+    <Tap wide instant style={styles.chevronRow} accessibilityLabel={label} expanded={expanded} onPress={onPress}>
+      <Text style={type.heading}>{label}</Text><Icon name="chevron" size={15} tint={color.muted} />
+    </Tap>
   );
 }
 
@@ -704,6 +715,7 @@ export const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   screen: { flex: 1, backgroundColor: color.cream },
   content: { padding: space.xl, gap: space.lg, paddingBottom: 110 },
+  chevronRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   brandBar: { backgroundColor: color.logo, paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: 24, zIndex: 2 },
   brandClip: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
   brandFlowers: { position: 'absolute', right: -10, bottom: -26, opacity: 0.95 },

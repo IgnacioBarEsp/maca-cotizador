@@ -11,7 +11,7 @@ import { test } from 'node:test';
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captures = process.env.MACA_PRICE_CAPTURE_DIR;
-const photo = process.env.MACA_PRICE_CAPTURE_PHOTO;
+const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 
 async function customizeNotifications(project) {
@@ -79,6 +79,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
     await suite.test('se puede reutilizar la décima plaza y el control impide agregar la undécima', async () => {
       await prices('?full');
       assert.equal(await button('Agregar precio').count(), 0);
+      await button('Ver tus 10 precios').click();
       await select('Precio 10');
       await button('Quitar Precio 10').click();
       await button('Agregar precio').click();
@@ -331,6 +332,7 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
 
     await suite.test('G1 permite el 80 % con las etiquetas de una configuración v3 antigua', async () => {
       await prices('?legacy-v3');
+      await button('Ver tus 5 precios').click();
       await button('Seleccionar Al 69 %').waitFor();
       await button('Seleccionar Al 67 %').waitFor();
       await button('Seleccionar Al 85 %').waitFor();
@@ -407,6 +409,99 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), 0);
       await button('Descartar cambios').click();
       await text('3.00').waitFor();
+    });
+
+    const rows = () => page.getByRole('button', { name: /^Seleccionar / });
+    async function withinViewport(control) {
+      await page.waitForFunction((label) => {
+        const element = [...document.querySelectorAll('[aria-label]')].find((node) => node.getAttribute('aria-label') === label);
+        const box = element?.getBoundingClientRect();
+        return box && box.top >= 56 && box.bottom <= innerHeight;
+      }, await control.getAttribute('aria-label'));
+    }
+
+    await suite.test('D11 muestra 3 o 4 filas completas y deja desplegar 5, 9 y 10', async () => {
+      for (const count of [3, 4, 5, 9, 10]) {
+        const withPhoto = count === 9;
+        await prices('?long=' + count + (withPhoto ? '&photo' : ''));
+        await button('Seleccionar Al 100 %').waitFor();
+        assert.equal(await rows().count(), count > 4 ? 3 : count);
+        const expand = button('Ver tus ' + count + ' precios');
+        if (count <= 4) assert.equal(await expand.count(), 0);
+        else {
+          assert.equal(await expand.getAttribute('aria-expanded'), 'false');
+          if (count < 10) await withinViewport(button('Agregar precio'));
+          await withinViewport(button('Calcular porcentaje'));
+          if (withPhoto && captures) {
+            await page.getByLabel('Ramo de demostración', { exact: true }).waitFor();
+            await page.evaluate(() => document.fonts.ready.then(() => true));
+            await mkdir(resolve(captures), { recursive: true });
+            await page.screenshot({ path: join(resolve(captures), 'edge-e1-lista-larga.png'), animations: 'disabled' });
+          }
+          await expand.click();
+          assert.equal(await rows().count(), count);
+        }
+      }
+    });
+
+    await suite.test('D11 despliega al agregar y lleva la selección y edición a la fila que se movió', async () => {
+      await prices('?long=5');
+      assert.equal(await box('Nombre de Precio ficticio 5').count(), 0);
+      await button('Agregar precio').click();
+      await box('Nombre del precio').waitFor();
+      await withinViewport(box('Nombre del precio'));
+      assert.equal(await box('Nombre del precio').evaluate((node) => document.activeElement === node), true);
+      assert.equal(await rows().count(), 6);
+
+      await prices('?long=5');
+      await select('Precio ficticio 2');
+      await box('Nombre de Precio ficticio 2').focus();
+      await page.evaluate(() => globalThis.movePriceFromOtherPhone('long-0'));
+      await page.waitForFunction(() => [...document.querySelectorAll('[aria-label^="Seleccionar "]')].at(-1)?.getAttribute('aria-label') === 'Seleccionar Precio ficticio 2');
+      assert.equal(await rows().count(), 5);
+      await withinViewport(box('Nombre de Precio ficticio 2'));
+      await box('Nombre de Precio ficticio 2').fill('Precio editado ficticio');
+      await box('Nombre de Precio editado ficticio').waitFor();
+    });
+
+    await suite.test('D11 muestra el precio de G1 insertado fuera del corte con su resaltado', async () => {
+      for (const reducedMotion of ['reduce', 'no-preference']) {
+        await page.emulateMedia({ reducedMotion });
+        await prices('?long=9');
+        await button('Calcular porcentaje').click();
+        await button('Agregar «Al 80 %» con × 2.08').click();
+        const inserted = button('Seleccionar Al 80 %');
+        await inserted.waitFor();
+        await withinViewport(inserted);
+        assert.equal(await rows().count(), 10);
+        assert.equal(await rows().nth(5).getAttribute('aria-label'), 'Seleccionar Al 80 %');
+        await page.waitForFunction(() => {
+          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          const background = row && getComputedStyle(row).backgroundColor;
+          return background && background !== 'transparent' && !/^rgba\([^)]*, 0\)$/.test(background);
+        }, undefined, { timeout: 1200 });
+        await page.waitForFunction(() => {
+          const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+          return row && /^rgba\([^)]*, 0\)$/.test(getComputedStyle(row).backgroundColor);
+        }, undefined, { timeout: 3500 });
+      }
+    });
+
+    await suite.test('D11 despliega al deshacer una fila que quedaría oculta', async () => {
+      await prices('?long=4');
+      await select('Precio ficticio 4');
+      await button('Quitar Precio ficticio 4').click();
+      await button('Calcular porcentaje').click();
+      await button('Editar porcentaje 80').click();
+      await box('Porcentaje').fill('95');
+      await box('Porcentaje').press('Enter');
+      await button('Agregar «Al 95 %» con × 2.47').click();
+      assert.equal(await rows().count(), 4);
+      await button('Deshacer').click();
+      const restored = button('Seleccionar Precio ficticio 4');
+      await withinViewport(restored);
+      assert.equal(await rows().count(), 5);
+      assert.equal(await button('Ver tus 5 precios').count(), 0);
     });
 
     assert.deepEqual(errors, []);

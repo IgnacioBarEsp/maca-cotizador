@@ -14,8 +14,10 @@ const channelText: Record<ClientChannel, string> = {
 };
 
 export function clientSince({ channel, createdAt }: Pick<ClientRecord, 'channel' | 'createdAt'>) {
-  const date = Date.parse(createdAt);
-  return Number.isFinite(date) ? `${channelText[channel]} · desde ${month.format(date)}` : channelText[channel];
+  const date = new Date(createdAt);
+  const valid = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(createdAt)
+    && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 19) === createdAt.slice(0, 19);
+  return valid ? `${channelText[channel]} · desde ${month.format(date)}` : channelText[channel];
 }
 
 export function clientHistoryDate(createdAt: string) {
@@ -42,7 +44,6 @@ export function readClientRelationships(
 ) {
   const quotesByClient = new Map<string, QuoteInput[]>();
   const ordersByClient = new Map<string, OrderInput[]>();
-  const representedQuotes = new Set<string>();
   const convertedQuotes = new Set<string>();
   for (const quote of quoteData?.quotes ?? []) {
     if (quote.clientId) addForClient(quotesByClient, quote.clientId, quote);
@@ -50,7 +51,6 @@ export function readClientRelationships(
   for (const order of orderData?.orders ?? []) {
     if (order.practice) continue;
     if (order.clientId) addForClient(ordersByClient, order.clientId, order);
-    representedQuotes.add(order.quoteId);
     if (order.state !== 'cancelado') convertedQuotes.add(order.quoteId);
   }
   const unreadableWithoutClient = !!(quoteData?.unreadableWithoutClient || orderData?.unreadableWithoutClient);
@@ -61,9 +61,9 @@ export function readClientRelationships(
     const quoteCount = sentQuotes.length;
     const orderCount = deliveredOrders.length;
     const converted = sentQuotes.filter((quote) => convertedQuotes.has(quote.id)).length;
-    const level = orderCount >= 6 ? 'Clienta de casa' : orderCount >= 2 ? 'Frecuente' : 'Nueva';
     const knownGap = quoteData?.unreadableClientIds.has(clientId) || orderData?.unreadableClientIds.has(clientId);
     const warning = knownGap ? incompleteFigures : unreadableWithoutClient ? possiblyIncompleteFigures : null;
+    const level = orderCount >= 6 ? 'Clienta de casa' : orderCount >= 2 ? 'Frecuente' : warning ? null : 'Nueva';
     const listDatum = orderCount ? `${orderCount} ${orderCount === 1 ? 'pedido' : 'pedidos'}`
       : quoteCount ? `${quoteCount} ${quoteCount === 1 ? 'cotización' : 'cotizaciones'}`
         : knownGap ? incompleteFigures : unreadableWithoutClient ? null : 'Nueva';
@@ -73,7 +73,9 @@ export function readClientRelationships(
 
   function history(clientId: string): HistoryItem[] {
     const rows: HistoryItem[] = [];
-    for (const order of ordersByClient.get(clientId) ?? []) {
+    const orders = ordersByClient.get(clientId) ?? [];
+    const representedQuotes = new Set(orders.map((order) => order.quoteId));
+    for (const order of orders) {
       rows.push({ kind: 'order', id: order.id, title: order.description, createdAt: order.createdAt });
     }
     for (const quote of quotesByClient.get(clientId) ?? []) {

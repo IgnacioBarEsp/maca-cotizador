@@ -107,7 +107,7 @@ function clientRelationshipViolations(text: string): string[] {
   const violations = reorganizedViolations(text);
   const ordered = [
     'styles.profileName', '<RelationshipBow', 'clientSince(client)', 'accessibilityLabel="Escribir"',
-    'accessibilityLabel="Llamar"', 'styles.ribbon}', 'styles.conversion}', 'styles.note,', 'history.map', 'accessibilityLabel="Nueva cotización"',
+    'accessibilityLabel="Llamar"', 'styles.ribbon}', 'styles.conversion}', 'styles.note,', 'shown.rows.map', 'Ver sus', 'accessibilityLabel="Nueva cotización"',
   ];
   const profile = text.split('export function ClientProfile')[1]?.split('const styles')[0] ?? '';
   let position = -1;
@@ -134,14 +134,16 @@ function clientRelationshipViolations(text: string): string[] {
     violations.push('datos o controles fuera de Clientes');
   }
   if (!/ribbonFill:\s*\{[^}]*backgroundColor: color\.ink/.test(text)
-    || !text.includes('history.length >= 4 && index < history.length - 1 && styles.divider')) violations.push('listón y divisores');
+    || !text.includes('history.length >= 4 && index < shown.rows.length - 1 && styles.divider')) violations.push('listón y divisores');
   return violations;
 }
 
 describe('contrato visual', () => {
   it('Clientes conserva la ficha aprobada y su subrayado se distingue sobre crema', () => {
     expect(clientRelationshipViolations(source('ClientRelationships.tsx'))).toEqual([]);
-    expect(source('ClientsScreen.tsx')).toMatch(/<Text accessibilityRole="header" style=\{styles\.title\}>Clientes<\/Text>/);
+    expect(source('ClientsScreen.tsx')).toContain('<ClientList title="Clientes"');
+    expect(source('ClientRelationships.tsx')).toMatch(/<Text accessibilityRole="header" style=\{styles\.listTitle\}>\{title\}<\/Text>\s*\{add\}/);
+    expect(source('SettingsScreen.tsx')).toMatch(/<ChevronRow label=\{.*Ver tus.*\}[\s\S]*<ChevronRow label="Calcular porcentaje"/);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
     for (const ink of [color.ink, color.muted, color.goldText]) expect(contrast(ink, color.cream)).toBeGreaterThanOrEqual(4.5);
   });

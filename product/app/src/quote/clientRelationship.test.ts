@@ -71,8 +71,11 @@ describe('cifras de relación e historial', () => {
     const quotes = [quote('a'), quote('b'), quote('c'), quote('d', { createdAt: april }), quote('outside', { clientId: 'otra' })];
     const orders = [order('for-a', { quoteId: 'a', state: 'cancelado' }), order('for-b', { quoteId: 'b', practice: true }),
       order('for-c', { quoteId: 'c', clientId: 'otra' })];
-    expect(readClientRelationships(quoteData(...quotes), orderData(...orders)).history('lia').map(({ kind, id, title }) => [kind, id, title]))
-      .toEqual([['quote', 'd', 'Ramo ficticio'], ['order', 'for-a', 'Ramo ficticio'], ['quote', 'b', 'Ramo ficticio']]);
+    const relationship = readClientRelationships(quoteData(...quotes), orderData(...orders));
+    expect(relationship.history('lia').map(({ kind, id, title }) => [kind, id, title]))
+      .toEqual([['quote', 'd', 'Ramo ficticio'], ['order', 'for-a', 'Ramo ficticio'], ['quote', 'b', 'Ramo ficticio'], ['quote', 'c', 'Ramo ficticio']]);
+    expect(relationship.history('otra').some(({ id }) => id === 'for-c')).toBe(true);
+    expect(relationship.figures('lia').conversion?.converted).toBe(1);
   });
 });
 
@@ -89,5 +92,16 @@ describe('canal y fechas del taller', () => {
     expect(clientHistoryDate(march)).toBe('31 de marzo');
     expect(clientHistoryDate(april)).toBe('1 de abril');
     expect(clientHistoryDate('invalid')).toBe('');
+  });
+
+  it.each(['2026-02-31T18:00:00Z', '2026-99-99T00:00:00Z', '2026-03-31T24:00:00Z', '2026-03-31T23:59:60Z'])(
+    'usa solo el canal para %s', (createdAt) => {
+      expect(clientSince({ channel: 'whatsapp', createdAt })).toBe('Te escribe por WhatsApp');
+    },
+  );
+
+  it('admite el día bisiesto y las fracciones de segundo, y cambia de mes en la zona del taller', () => {
+    expect(clientSince({ channel: 'visita', createdAt: '2024-02-29T19:00:00.1Z' })).toBe('Te visita · desde febrero');
+    expect(clientSince({ channel: 'visita', createdAt: april })).toBe('Te visita · desde abril');
   });
 });

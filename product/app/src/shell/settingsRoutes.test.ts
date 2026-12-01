@@ -35,7 +35,7 @@ describe('rutas de las cinco pestañas', () => {
     expect(root.indexOf('<TabRootBack tab=')).toBeLessThan(root.indexOf('<BackScope active='));
     expect(root).toContain("active={api.phase === 'lista' && !hideTabs} onSelect={setTab}");
     expect(clients).toContain("api.phase === 'lista' && view.kind !== 'list' && !formOpen");
-    expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/<Screen>\s*<Text accessibilityRole="header" style=\{styles\.title\}>Clientes<\/Text>/);
+    expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/<Screen>\s*<ClientList title="Clientes"/);
   });
 
   it('la respuesta a un aviso abre Pedidos y carga el destino calculado', () => {

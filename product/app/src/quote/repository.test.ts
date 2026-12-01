@@ -16,6 +16,7 @@ import {
   type ClientInput,
 } from './repository';
 import { unreadableText } from '../ui/labels';
+import { readClientRelationships } from './clientRelationship';
 
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
@@ -51,7 +52,7 @@ const clientInput: ClientInput = { name: 'Lía Ficticia', phone: '(555) 000 0001
 
 async function addClient(deps: CatalogDeps): Promise<string> {
   const result = await saveClient(deps, null, clientInput);
-  if (result.status === 'duplicate') throw new Error('La ficha ficticia ya existe.');
+  if (result.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
   return result.id;
 }
 
@@ -141,6 +142,27 @@ describe('cotizaciones y clientes de la app', () => {
     expect(readQuotes(records).unreadable).toBe(0);
     expect(unreadableText(1)).toBe('Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.');
     expect(unreadableText(3)).toContain('Hay 3 cotizaciones');
+  });
+
+  it.each(['references', 'lines'] as const)('proyecta huecos de Clientes para una enviada sin %s sin alterar el contador de Cotizar', async (field) => {
+    const { deps, draft } = await fixture();
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId }));
+    await transitionQuote(deps, saved.id, 'enviada');
+    const record = (await deps.store.getRecord('quote', saved.id))!;
+    const fields = { ...record.fields };
+    delete fields[field];
+    const spike = { ...record, id: 'spike', fields: { totalCents: 520, clientId, note: 'Prueba del spike' } };
+    const knownBook = readQuotes([{ ...record, fields }, spike]);
+    expect(knownBook).toMatchObject({ unreadable: 0, unreadableClientIds: new Set([clientId]), unreadableWithoutClient: false });
+    expect(readClientRelationships(knownBook, null).figures(clientId)).toMatchObject({
+      listDatum: 'Cifras incompletas', warning: 'Cifras incompletas', level: null, conversion: null,
+    });
+    const globalBook = readQuotes([{ ...record, fields: { ...fields, clientId: null } }, spike]);
+    expect(globalBook).toMatchObject({ unreadable: 0, unreadableClientIds: new Set(), unreadableWithoutClient: true });
+    expect(readClientRelationships(globalBook, null).figures(clientId)).toMatchObject({
+      listDatum: null, warning: 'Algunas cifras pueden estar incompletas', level: null, conversion: null,
+    });
   });
 
   it('conserva un precio escrito incluso si igualaba la sugerencia al guardar y reabrir', async () => {
@@ -560,5 +582,35 @@ describe('cotizaciones y clientes de la app', () => {
     expect((await loadQuotes(deps.store)).clients[0]).toMatchObject({
       id, phone: '+525550000002', channel: 'instagram', notes: 'Rosas blancas', createdAt: deps.now(),
     });
+  });
+
+  it.each(['name', 'notes'] as const)('preserva %s cuando la socia cambió ese mismo campo antes de guardar', async (field) => {
+    const deps = dependencies();
+    const id = await addClient(deps);
+    const record = (await deps.store.getRecord('client', id))!;
+    const pending = (await deps.store.listPending()).length;
+    await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, [field]: 'Valor remoto ficticio' } }], {});
+    expect(await saveClient(deps, id, { ...clientInput, [field]: 'Valor local ficticio' }, clientInput)).toMatchObject({
+      status: 'conflict', field, client: { id, [field]: 'Valor remoto ficticio' },
+    });
+    expect(await saveClient(deps, id, { ...clientInput, [field]: 'Valor remoto ficticio' }, clientInput)).toEqual({ status: 'saved', id });
+    expect(await deps.store.listPending()).toHaveLength(pending);
+    expect((await deps.store.getRecord('client', id))?.fields[field]).toBe('Valor remoto ficticio');
+  });
+
+  it.each(['notes', 'name'] as const)('conserva una revisión de %s llegada entre la lectura y la escritura', async (remoteField) => {
+    const deps = dependencies();
+    const id = await addClient(deps);
+    const record = (await deps.store.getRecord('client', id))!;
+    const read = deps.store.getRecord.bind(deps.store);
+    vi.spyOn(deps.store, 'getRecord').mockImplementationOnce(async (entity, key) => {
+      const old = await read(entity, key);
+      await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, [remoteField]: 'Valor remoto ficticio' } }], {});
+      return old;
+    });
+    const result = await saveClient(deps, id, { ...clientInput, notes: 'Nota local ficticia' }, clientInput);
+    expect(result.status).toBe(remoteField === 'notes' ? 'conflict' : 'saved');
+    const notes = remoteField === 'notes' ? 'Valor remoto ficticio' : 'Nota local ficticia';
+    expect((await read('client', id))?.fields).toMatchObject({ notes, [remoteField]: 'Valor remoto ficticio' });
   });
 });

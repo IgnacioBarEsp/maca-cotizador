@@ -7,10 +7,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
-import type { RemoteRecord } from '../../../shared/src/protocol/types';
+import type { Fields, RemoteRecord } from '../../../shared/src/protocol/types';
 import { loadCatalog, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
+import { paymentSummary } from '../../src/order/payments';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
-import { editDraft, loadQuotes, openBouquetQuote, saveClient, saveDraft, transitionQuote } from '../../src/quote/repository';
+import { editDraft, loadQuotes, openBouquetQuote, readQuotes, saveClient, saveDraft, transitionQuote } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 
@@ -25,6 +26,7 @@ const session = { store, images: transport, linkedCode: null };
 const browser = globalThis as typeof globalThis & Record<string, unknown>;
 
 async function seed() {
+  const flags = new URL(location.href).searchParams;
   await store.applyPullPage([{
     entity: 'setting', id: SETTING_ID, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false, fields: SEED_SETTINGS,
   }], {});
@@ -44,7 +46,8 @@ async function seed() {
   const catalog = await loadCatalog(store);
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
   const people = new Map<string, string>();
-  for (const name of ['Ada', 'Cora', 'Lía', 'Mara', 'Nora', 'Pía', 'Vera']) {
+  const extra = flags.has('many') ? Array.from({ length: 23 }, (_, index) => `Zeta ${index + 1}`) : [];
+  for (const name of ['Ada', 'Cora', 'Lía', 'Mara', 'Nora', 'Pía', 'Vera', ...extra]) {
     const lia = name === 'Lía';
     const client = await saveClient(deps, null, {
       name: name + ' Ficticia', phone: lia ? '+525550000001' : '', channel: 'whatsapp', notes: lia ? 'Prefiere peonías blancas' : '',
@@ -76,22 +79,38 @@ async function seed() {
     ['Ramo del patio', '08-19', true], ['Ramo de la ventana', '07-05', false],
     ['Peonías del jardín', '06-20', true], ['Peonías de colores', '05-10', false],
   ] as const;
-  for (const [title, day, converted] of activity) {
+  const count = Number(flags.get('history') ?? 9);
+  for (const [title, day, converted] of activity.slice(0, count)) {
     const quote = await sent(liaId, title, day);
     if (converted) delivery(liaId, quote.id, title, day);
   }
-  delivery(liaId, newId(), 'Tulipanes de papel', '04-11');
+  if (count >= 9) delivery(liaId, newId(), 'Tulipanes de papel', '04-11');
+  if (count >= 10) delivery(liaId, newId(), 'Gerberas de papel', '04-10');
   for (const [name, deliveries, quotes] of [['Ada', 3, 0], ['Cora', 1, 0], ['Mara', 5, 0], ['Nora', 0, 1], ['Pía', 0, 2]] as const) {
     const clientId = people.get(name)!;
     for (let i = 0; i < deliveries; i++) delivery(clientId, newId(), 'Ramo ficticio', '11-19');
     for (let i = 0; i < quotes; i++) await sent(clientId, 'Ramo ficticio', '11-20');
   }
-  const reading = new URL(location.href).searchParams.get('read');
-  const unreadable: RemoteRecord[] = reading ? [{
+  const reading = flags.get('read');
+  const unreadable: RemoteRecord[] = reading === 'known' || reading === 'unknown' ? [{
     entity: 'order', id: 'pedido-ilegible', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
     fields: { clientId: reading === 'known' ? people.get('Vera')! : null, state: 'invalid' },
   }] : [];
-  return { catalog, quoteData: await loadQuotes(store), orderData: { ...readOrders(unreadable), orders }, liaId };
+  const records = await store.listRecords();
+  if (reading === 'references' || reading === 'lines') {
+    const stored = records.find((record) => record.entity === 'quote')!;
+    const fields: Fields = { ...stored.fields, clientId: reading === 'references' ? people.get('Vera')! : null };
+    delete fields[reading];
+    records.push({ ...stored, id: 'cotizacion-parcial', fields });
+  }
+  const quoteData = readQuotes(records);
+  const order = orders[0]!;
+  const payment = { id: 'pago-ficticio', orderId: order.id, amountCents: 41600, method: 'efectivo' as const,
+    effectiveDate: order.deliveryDate, createdAt: order.createdAt, createdBy: deps.author, note: null, reverses: null };
+  const quote = quoteData.quotes.find((item) => item.clientId === liaId)!;
+  browser.clientFixtureAmounts = { total: quote.finalPriceCents, balance: Number(paymentSummary(order.totalCents, [payment]).balance),
+    reference: order.folio, situation: quote.status };
+  return { catalog, quoteData, orderData: { ...readOrders(unreadable), orders, payments: [payment] }, liaId };
 }
 
 let initial: ReturnType<typeof seed> | null = null;
@@ -104,6 +123,13 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
   if (!fonts || !data) return null;
   browser.quoteState = async () => (await loadQuotes(store)).quotes.map(({ id, status, clientId }) => ({ id, status, clientId }));
   browser.liaId = data.liaId;
+  browser.clientFromOtherPhone = async (field: 'name' | 'notes', value: string) => {
+    const record = (await store.getRecord('client', data.liaId))!;
+    await store.applyPullPage([{ ...record, revision: record.revision + 1, seq: record.seq + 1,
+      fields: { ...record.fields, [field]: value } }], {});
+    const quoteData = await loadQuotes(store);
+    setData((current) => current && { ...current, quoteData });
+  };
   const api = {
     ...data, phase: 'lista', session, message, setMessage, pending: 0, ordersEnabled: true,
     preferences: { vibration: false, reminders: false, motion: 'reducido' },

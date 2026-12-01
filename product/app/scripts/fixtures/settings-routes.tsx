@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
+import type { Fields } from '../../../shared/src/protocol/types';
 import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
@@ -36,7 +37,16 @@ browser.backFixture = () => [...backListeners].reverse().some((listener) => list
 
 async function seed() {
   const flags = new URL(location.href).searchParams;
-  const fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
+  const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
+  if (flags.has('long')) {
+    const count = Number(flags.get('long'));
+    const [base] = JSON.parse(String(fields.factors));
+    fields.pricingMode = 'independent';
+    fields.factors = JSON.stringify([base, ...Array.from({ length: count - 1 }, (_, index) => ({
+      ...base, isBase: false, id: 'long-' + index, label: 'Precio ficticio ' + (index + 2),
+      multiplier: (2.45 - index * 0.12).toFixed(2),
+    }))]);
+  }
   if (flags.has('full')) {
     const starter = JSON.parse(String(fields.factors));
     fields.factors = JSON.stringify([...starter, ...Array.from({ length: 7 }, (_, index) => ({
@@ -98,6 +108,15 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     const fields = { ...existing.fields, pricingMode: 'independent', factors: JSON.stringify(pricing.prices.map((row) =>
       base && row.isBase ? { ...row, multiplier: '3' }
         : !base && row.id === 'f80' ? { ...row, multiplier: '1.65', isPromo: true } : row)) };
+    await store.applyPullPage([{ ...existing, revision: existing.revision + 1, seq: existing.seq + 1, fields }], {});
+    const catalog = await loadCatalog(store);
+    setData((current) => current && { ...current, catalog });
+  };
+  browser.movePriceFromOtherPhone = async (id: string) => {
+    const existing = (await store.getRecord('setting', SETTING_ID))!;
+    const { prices } = readWorkshopPricing(existing.fields);
+    const moved = prices.find((price) => price.id === id)!;
+    const fields = { ...existing.fields, factors: JSON.stringify([...prices.filter((price) => price.id !== id), moved]) };
     await store.applyPullPage([{ ...existing, revision: existing.revision + 1, seq: existing.seq + 1, fields }], {});
     const catalog = await loadCatalog(store);
     setData((current) => current && { ...current, catalog });

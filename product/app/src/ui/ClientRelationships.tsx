@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { clientHistoryDate, clientSince, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
 import { searchClients, type ClientRecord } from '../quote/repository';
 import { Icon } from './art';
-import { Empty, SearchBox, Tap } from './kit';
+import { ChevronRow, Empty, SearchBox, Tap } from './kit';
+import { previewRows } from './longList';
 import { GoldDrawing } from './OrderKit';
 import { color, fontAssets, space, TARGET } from './theme';
 
@@ -12,7 +14,8 @@ function RelationshipBow() {
   return <GoldDrawing kind="bow" size={22} />;
 }
 
-export function ClientList({ clients, relationship, query, onSearch, onOpen, onNew }: {
+export function ClientList({ title, clients, relationship, query, onSearch, onOpen, onNew }: {
+  title?: string;
   clients: ClientRecord[];
   relationship: ClientRelationship;
   query: string;
@@ -21,8 +24,15 @@ export function ClientList({ clients, relationship, query, onSearch, onOpen, onN
   onNew: () => void;
 }) {
   const found = searchClients(clients, query);
+  const add = <Tap accessibilityLabel="Agregar clienta" onPress={onNew} style={styles.plus}>
+    <Icon name="plus" size={22} />
+  </Tap>;
   return (
     <View style={styles.list}>
+      {title && <View style={styles.titleRow}>
+        <Text accessibilityRole="header" style={styles.listTitle}>{title}</Text>
+        {add}
+      </View>}
       <SearchBox plain value={query} onChangeText={onSearch} placeholder="Buscar por nombre" accessibilityLabel="Buscar por nombre o teléfono" />
       {relationship.unreadableWithoutClient && <Text style={styles.detail} accessibilityLiveRegion="polite">{possiblyIncompleteFigures}</Text>}
       {found.length === 0 && <Empty title={query.trim() ? 'No encontramos a nadie con esa búsqueda' : 'Todavía no hay clientes'} art={null} />}
@@ -41,9 +51,7 @@ export function ClientList({ clients, relationship, query, onSearch, onOpen, onN
           </Tap>
         );
       })}
-      <Tap accessibilityLabel="Agregar clienta" onPress={onNew} style={styles.plus}>
-        <Icon name="plus" size={22} />
-      </Tap>
+      {!title && add}
     </View>
   );
 }
@@ -59,15 +67,17 @@ export function ClientProfile({ client, relationship, onEdit, onContact, onOpenQ
 }) {
   const { level, conversion, quoteCount, warning } = relationship.figures(client.id);
   const history = relationship.history(client.id);
+  const [expanded, setExpanded] = useState(false);
+  const shown = previewRows(history, expanded);
   return (
     <View>
       <Tap accessibilityLabel={`Editar nombre, ${client.name}`} onPress={() => onEdit('name')} style={styles.editTarget}>
         <Text accessibilityRole="header" style={[styles.profileName, styles.editable]}>{client.name}</Text>
       </Tap>
-      <View style={styles.level}>
+      {level && <View style={styles.level}>
         <RelationshipBow />
         <Text style={[styles.detail, styles.goldText]}>{level}</Text>
-      </View>
+      </View>}
       <Text style={styles.detail}>{clientSince(client)}</Text>
       <View style={styles.actions}>
         <Tap accessibilityLabel="Escribir" disabled={!client.phone} onPress={() => onContact('write')} style={styles.contact}>
@@ -92,14 +102,14 @@ export function ClientProfile({ client, relationship, onEdit, onContact, onOpenQ
         onPress={() => onEdit('notes')} style={[styles.editTarget, styles.noteTarget]}>
         <Text style={[styles.note, styles.editable]}>{client.notes ?? 'Nota'}</Text>
       </Tap>
-      {history.map((item, index) => {
+      {shown.rows.map((item, index) => {
         const label = item.kind === 'order' ? 'Pedido' : 'Cotización';
         const date = clientHistoryDate(item.createdAt);
         return (
           <Tap key={`${item.kind}-${item.id}`} wide
             accessibilityLabel={`${item.title}, ${date}, ${label}`}
             onPress={() => item.kind === 'order' ? onOpenOrder(item.id) : onOpenQuote(item.id)}
-            style={[styles.historyRow, history.length >= 4 && index < history.length - 1 && styles.divider]}>
+            style={[styles.historyRow, history.length >= 4 && index < shown.rows.length - 1 && styles.divider]}>
             <View style={styles.historyTitle}>
               <Text style={styles.historyName}>{item.title}</Text>
               <Text style={styles.historyDetail}>{date}</Text>
@@ -108,6 +118,7 @@ export function ClientProfile({ client, relationship, onEdit, onContact, onOpenQ
           </Tap>
         );
       })}
+      {shown.collapsed && <ChevronRow label={`Ver sus ${history.length} ramos`} expanded={false} onPress={() => setExpanded(true)} />}
       <Tap accessibilityLabel="Nueva cotización" onPress={onNewQuote} style={styles.plus}>
         <Icon name="plus" size={22} />
       </Tap>
@@ -117,6 +128,8 @@ export function ClientProfile({ client, relationship, onEdit, onContact, onOpenQ
 
 const styles = StyleSheet.create({
   list: { gap: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: space.sm },
+  listTitle: { fontFamily: fontAssets.serif, fontSize: 30, lineHeight: 35, color: color.ink },
   listRow: { minHeight: 60, paddingVertical: 10, flexDirection: 'row', gap: space.md, alignItems: 'center', justifyContent: 'space-between' },
   listName: { fontFamily: fontAssets.serif, fontSize: 19.5, lineHeight: 24, color: color.ink, flexShrink: 1 },
   datum: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '52%', flexShrink: 1 },

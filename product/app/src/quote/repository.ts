@@ -88,6 +88,12 @@ function readQuote(record: LocalRecord): QuoteRecord | null {
   return presentQuote(record.id, record.fields);
 }
 
+const spikeQuoteFields = new Set(['totalCents', 'clientId', 'name', 'note']);
+
+function isSpikeQuote(fields: Fields): boolean {
+  return typeof fields.totalCents === 'number' && Object.keys(fields).every((field) => spikeQuoteFields.has(field));
+}
+
 function presentQuote(id: string, fields: Fields): QuoteRecord {
   return {
     id,
@@ -151,10 +157,9 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
     if (record.entity === 'quote') {
       const quote = readQuote(record);
       if (quote) quotes.push(quote);
-      // The pre-quoter spike records carry no price snapshot and are skipped on purpose; anything else is counted so
-      // the florist learns that a quote exists that she cannot see yet (debt-f75fe431ecf7).
-      else if ('references' in record.fields && 'lines' in record.fields) {
-        unreadable += 1;
+      else if (!isSpikeQuote(record.fields)) {
+        // Cotizar keeps its existing count; Clientes also needs to know about incomplete snapshots.
+        if ('references' in record.fields && 'lines' in record.fields) unreadable += 1;
         addClientReadGap(gaps, record.fields.clientId);
       }
     } else if (record.entity === 'client') {
@@ -532,7 +537,19 @@ export function searchClients(clients: ClientRecord[], query: string): ClientRec
   return clients.filter((client) => normalizeName(client.name).includes(name) || (phoneDigits !== '' && client.phone?.includes(phoneDigits)));
 }
 
-type ClientSaveResult = { status: 'saved'; id: string } | { status: 'duplicate'; client: ClientRecord };
+export function clientInputOf(client?: ClientRecord): ClientInput {
+  return { name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'whatsapp', notes: client?.notes ?? '' };
+}
+
+type ClientConflict = { status: 'conflict'; client: ClientRecord; field: keyof ClientInput };
+type ClientSaveResult = { status: 'saved'; id: string } | { status: 'duplicate'; client: ClientRecord } | ClientConflict;
+
+class ClientChanged extends Error {
+  constructor(readonly conflict: ClientConflict) {
+    super('La ficha cambió mientras la editabas.');
+  }
+}
+
 const clientWrites = new WeakMap<RecordStore, Promise<unknown>>();
 
 export function saveClient(deps: CatalogDeps, id: string | null, input: ClientInput, base?: ClientInput): Promise<ClientSaveResult> {
@@ -541,7 +558,19 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
     const fields = clientFields(input);
     const existing = id === null ? null : await deps.store.getRecord('client', id);
     if (id !== null && (!existing || existing.deleted)) throw new Error('Esta ficha ya no está disponible.');
-    const patch = existing ? fieldsChanged(base ? clientFields(base) : existing.fields, fields) : fields;
+    const snapshot = existing && readClient(existing);
+    if (existing && !snapshot) throw new Error('Esta ficha ya no está disponible.');
+    const currentFields = snapshot ? clientFields(clientInputOf(snapshot)) : {};
+    const seen = base ? clientFields(base) : currentFields;
+    const proposed = snapshot ? fieldsChanged(seen, fields) : fields;
+    const patch = fieldsChanged(currentFields, proposed);
+    function conflictWith(client: ClientRecord, values: Fields): ClientConflict | null {
+      const field = (Object.keys(patch) as (keyof ClientInput)[]).find((key) =>
+        (values[key] ?? null) !== (seen[key] ?? null) && (values[key] ?? null) !== patch[key]);
+      return field ? { status: 'conflict', client, field } : null;
+    }
+    const conflict = snapshot && conflictWith(snapshot, currentFields);
+    if (conflict) return conflict;
     if (patch.phone) {
       const duplicate = (await deps.store.listRecords()).find((record) =>
         !record.deleted && record.entity === 'client' && record.id !== id && !record.fields.mergedInto
@@ -557,7 +586,18 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
       return { status: 'saved', id: newId };
     }
     if (Object.keys(patch).length > 0) {
-      await deps.engine.update('client', id, patch, (current) => quoteValidation('client', { ...current.fields, ...patch }));
+      try {
+        await deps.engine.update('client', id, patch, (current) => {
+          const client = readClient(current);
+          if (!client) throw new Error('Esta ficha ya no está disponible.');
+          const conflict = conflictWith(client, clientFields(clientInputOf(client)));
+          if (conflict) throw new ClientChanged(conflict);
+          quoteValidation('client', { ...current.fields, ...patch });
+        });
+      } catch (error) {
+        if (error instanceof ClientChanged) return error.conflict;
+        throw error;
+      }
     }
     return { status: 'saved', id };
   });

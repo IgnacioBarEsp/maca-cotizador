@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useState } from 'react';
-import { Image, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
@@ -9,7 +9,8 @@ import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { failedChangeNotice } from './deviceNotices';
-import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
+import { BackBar, Body, Button, ChevronRow, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
+import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
@@ -22,6 +23,7 @@ type Removed = { price: WorkshopPrice; index: number };
 
 const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing, seen, initialPrices: pricing.prices, newIds: [] });
 const hasPriceChanges = (edit: Edit, compiled = compilePriceDraft(edit)) => JSON.stringify(compiled.prices) !== JSON.stringify(edit.initialPrices);
+const baseFirst = (left: WorkshopPrice, right: WorkshopPrice) => Number(right.isBase) - Number(left.isBase);
 
 export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
   const { catalog } = api;
@@ -34,6 +36,12 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [removed, setRemoved] = useState<Removed | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [reveal, setReveal] = useState<{ id: string; flash?: boolean } | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const content = useRef<View>(null);
+  const revealRow = useRef<View>(null);
+  const completedReveal = useRef<typeof reveal>(null);
   const reduced = useReducedMotion();
   const sessionVisible = active && api.phase === 'lista';
   const editable = !!catalog?.settingsEditable && !saving && sessionVisible;
@@ -44,10 +52,47 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
   const example = catalog && compiled ? firstPricingExample(catalog, compiled.prices) : null;
   const photo = useImage(api, example?.model.photoKey);
   const selected = pricing?.prices.find(({ id }) => selectedId === id);
+  const ordered = [...(pricing?.prices ?? [])].sort(baseFirst);
+  const hiddenSelection = !expanded && beyondPreview(ordered, selectedId) ? selectedId : null;
+  const shown = previewRows(ordered, expanded || !!hiddenSelection);
+
+  function revealPrice(prices: WorkshopPrice[], id: string, flash = false) {
+    if (!beyondPreview([...prices].sort(baseFirst), id)) return false;
+    setExpanded(true);
+    setReveal({ id, flash });
+    return true;
+  }
+
+  const scrollToReveal = useCallback(() => {
+    if (!reveal || !content.current || completedReveal.current === reveal) return;
+    revealRow.current?.measureLayout(content.current, (_x, y) => {
+      if (completedReveal.current === reveal) return;
+      completedReveal.current = reveal;
+      scroll.current?.scrollTo({ y, animated: false });
+      if (reveal.flash) setFlashId(reveal.id);
+      setReveal((current) => current === reveal ? null : current);
+    }, () => {});
+  }, [reveal]);
+
+  useEffect(() => {
+    if (hiddenSelection) {
+      setExpanded(true);
+      setReveal({ id: hiddenSelection });
+    }
+  }, [hiddenSelection]);
+
+  useEffect(() => {
+    if (!reveal || calculatorOpen) return;
+    const frame = requestAnimationFrame(scrollToReveal);
+    return () => cancelAnimationFrame(frame);
+  }, [calculatorOpen, reveal, scrollToReveal]);
 
   function select(id: string | null, focusName = false) {
     setSelectedId(id);
-    if (id) setFlashId(null);
+    if (id) {
+      setFlashId(null);
+      if (!expanded) revealPrice(ordered, id);
+    }
     setFocusRequest((current) => focusName ? current + 1 : 0);
     setEdit((current) => {
       const next = withoutEmptyPriceRows(current, id);
@@ -88,6 +133,7 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
   function changePrice(id: string, fields: Pick<WorkshopPrice, 'label'> | Pick<WorkshopPrice, 'multiplier'>) {
     const row = (edit?.pricing ?? savedPrices).prices.find((price) => price.id === id);
     if (!row || ('label' in fields ? row.label === fields.label : row.multiplier === fields.multiplier)) return;
+    if (!expanded) revealPrice(ordered, id);
     patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
       prices: draft.pricing.prices.map((row) => row.id === id ? { ...row, ...fields } : row),
     } }));
@@ -100,9 +146,10 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
     const last = draft.pricing.prices.at(-1);
     if (!last) return;
     const price: WorkshopPrice = { id: randomUUID(), label: '', multiplier: last.multiplier, percent: '100', isBase: false, isPromo: false };
-    setEdit({ ...draft, newIds: [...draft.newIds, price.id],
-      pricing: { ...draft.pricing, prices: [...draft.pricing.prices, price] },
-    });
+    const prices = [...draft.pricing.prices, price];
+    setEdit({ ...draft, newIds: [...draft.newIds, price.id], pricing: { ...draft.pricing, prices } });
+    setExpanded(true);
+    revealPrice(prices, price.id);
     setSelectedId(price.id);
     setFocusRequest((current) => current + 1);
   }
@@ -115,12 +162,12 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
     if (prices.length === MAX_PRICES - 1) setRemoved(null);
     const price: WorkshopPrice = { id: randomUUID(), label, multiplier, percent: '100', isBase: false, isPromo: false };
     prices.push(price);
-    prices.sort((left, right) => Number(right.isBase) - Number(left.isBase) || Number(right.multiplier) - Number(left.multiplier));
+    prices.sort((left, right) => baseFirst(left, right) || Number(right.multiplier) - Number(left.multiplier));
     setEdit({ ...draft, pricing: { ...draft.pricing, prices }, newIds: [...draft.newIds, price.id] });
     setSelectedId(null);
     setFocusRequest(0);
     setTouched((current) => [...current, price.id]);
-    setFlashId(price.id);
+    if (!revealPrice(prices, price.id, true)) setFlashId(price.id);
     setCalculatorOpen(false);
   }
 
@@ -139,11 +186,14 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
 
   function undo() {
     if (!removed || !pricing || pricing.prices.length >= MAX_PRICES) return;
-    patch((draft) => {
-      const prices = [...draft.pricing.prices];
-      prices.splice(removed.index, 0, removed.price);
-      return { ...draft, pricing: { ...draft.pricing, prices } };
-    });
+    const { index, price } = removed;
+    function restore(rows: WorkshopPrice[]) {
+      const prices = [...rows];
+      prices.splice(index, 0, price);
+      return prices;
+    }
+    patch((draft) => ({ ...draft, pricing: { ...draft.pricing, prices: restore(draft.pricing.prices) } }));
+    revealPrice(restore(pricing.prices), price.id);
     setRemoved(null);
   }
 
@@ -176,8 +226,8 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
 
   return <View style={styles.flex}>
     <BackBar label="Ajustes" onPress={onDone} />
-    <Screen>
-      <View style={styles.content}>
+    <Screen scrollRef={scroll}>
+      <View ref={content} collapsable={false} style={styles.content}>
         <Pressable accessible={false} focusable={false} onPress={selected ? () => select(null) : undefined} style={styles.intro}>
           <Title>Precios y descuentos</Title>
           {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo}
@@ -200,18 +250,22 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
               setNotice(failedChangeNotice(entry));
             }} />)}
         <View style={styles.table}>
-          {[...pricing.prices].sort((left, right) => Number(right.isBase) - Number(left.isBase)).map((price) => (
-            <PriceEditor key={price.id} name={priceName(price)} multiplier={price.multiplier}
-              price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
-              cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
-              selected={editable && selectedId === price.id} focusRequest={focusRequest}
-              flash={sessionVisible && flashId === price.id && !selectedId} reduced={reduced}
-              faint={!!edit?.newIds.includes(price.id) && !touched.includes(price.id)}
-              onSelect={() => select(selectedId === price.id ? null : price.id)}
-              onEditName={() => select(price.id, true)} onName={(label) => changePrice(price.id, { label })}
-              onRemove={price.isBase || !editable ? undefined : () => removePrice(price)} />
+          {shown.rows.map((price) => (
+            <View key={price.id} collapsable={false} ref={reveal?.id === price.id ? revealRow : undefined}
+              onLayout={reveal?.id === price.id ? scrollToReveal : undefined}>
+              <PriceEditor name={priceName(price)} multiplier={price.multiplier}
+                price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
+                cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
+                selected={editable && selectedId === price.id} focusRequest={focusRequest}
+                flash={sessionVisible && flashId === price.id && !selectedId} reduced={reduced}
+                faint={!!edit?.newIds.includes(price.id) && !touched.includes(price.id)}
+                onSelect={() => select(selectedId === price.id ? null : price.id)}
+                onEditName={() => select(price.id, true)} onName={(label) => changePrice(price.id, { label })}
+                onRemove={price.isBase || !editable ? undefined : () => removePrice(price)} />
+            </View>
           ))}
         </View>
+        {shown.collapsed && <ChevronRow label={`Ver tus ${ordered.length} precios`} expanded={false} onPress={() => setExpanded(true)} />}
         {editable && pricing.prices.length < MAX_PRICES && <Tap instant accessibilityLabel="Agregar precio" style={styles.plus} onPress={addPrice}>
           <Icon name="plus" size={22} weight={1.65} />
         </Tap>}
@@ -228,13 +282,11 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
             onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
         </View>}
         {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}
-        <Tap wide instant style={styles.calculatorLink} accessibilityLabel="Calcular porcentaje" onPress={() => {
+        <ChevronRow label="Calcular porcentaje" onPress={() => {
           select(null);
           setFlashId(null);
           setCalculatorOpen(true);
-        }}>
-          <Text style={type.heading}>Calcular porcentaje</Text><Icon name="chevron" size={15} tint={color.muted} />
-        </Tap>
+        }} />
       </View>
     </Screen>
   </View>;
@@ -259,5 +311,4 @@ const styles = StyleSheet.create({
   plus: { minHeight: TARGET, width: TARGET, justifyContent: 'center' },
   dismissArea: { minHeight: TARGET },
   actions: { gap: space.sm },
-  calculatorLink: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
 });

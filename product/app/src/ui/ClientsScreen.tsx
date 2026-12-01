@@ -1,15 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/quote';
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { openClientContact } from '../platform/clientContact';
 import { readClientRelationships } from '../quote/clientRelationship';
-import { saveClient, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
+import { clientInputOf, saveClient, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
 import { BackBar, Button, Card, Chips, Empty, Field, Notice, Screen, Title, useBack } from './kit';
-import { color, fontAssets, space } from './theme';
+import { color, space } from './theme';
 
 const channelNames: Record<ClientChannel, string> = {
   whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro',
@@ -30,10 +30,11 @@ interface ClientFormProps {
 }
 
 function ClientForm({ api, client, focusField, backLabel, onBack, onSaved, onUseExisting }: ClientFormProps) {
-  const [input, setInput] = useState<ClientInput>(() => ({
-    name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'whatsapp', notes: client?.notes ?? '',
-  }));
-  const [base] = useState(input);
+  const [input, setInput] = useState(() => clientInputOf(client));
+  const [base, setBase] = useState(input);
+  const [focus, setFocus] = useState<keyof ClientInput | undefined>(focusField);
+  const [reload, setReload] = useState(0);
+  const [conflict, setConflict] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const writing = useRef(false);
@@ -48,6 +49,7 @@ function ClientForm({ api, client, focusField, backLabel, onBack, onSaved, onUse
     if (writing.current) return;
     setInput((current) => ({ ...current, [field]: value }));
     if (field === 'phone') setDuplicate(null);
+    setConflict(false);
     setMessage('');
   }
 
@@ -58,10 +60,20 @@ function ClientForm({ api, client, focusField, backLabel, onBack, onSaved, onUse
     writing.current = true;
     setSaving(true);
     setDuplicate(null);
+    setConflict(false);
     setMessage('');
     try {
       const result = await api.change((deps) => saveClient(deps, client?.id ?? null, input, client ? base : undefined));
       if (result?.status === 'duplicate') setDuplicate(result.client);
+      else if (result?.status === 'conflict') {
+        const current = clientInputOf(result.client);
+        setBase(current);
+        setInput(current);
+        setAttempted(false);
+        setFocus(result.field);
+        setReload((value) => value + 1);
+        setConflict(true);
+      }
       else if (result?.status === 'saved') onSaved(result.id);
       else setMessage('No se guardó la ficha.');
     } catch {
@@ -76,14 +88,15 @@ function ClientForm({ api, client, focusField, backLabel, onBack, onSaved, onUse
   return (
     <View style={styles.flex}>
       <BackBar label={backLabel} onPress={() => { if (!writing.current) onBack(); }} />
-      <Screen footer={<View style={styles.footer}>
+      <Screen key={reload} footer={<View style={styles.footer}>
         <Button label={saving ? 'Guardando…' : 'Guardar ficha'} onPress={() => void save()} disabled={saving} />
       </View>}>
         <Title size="title">{client ? 'Editar ficha' : 'Nueva ficha'}</Title>
-        <Field label="Nombre" autoFocus={focusField === 'name'} value={input.name} onChangeText={(name) => edit('name', name)} error={attempted ? nameError : null} autoCapitalize="words" />
-        <Field label="Teléfono (opcional)" value={input.phone} onChangeText={(phone) => edit('phone', phone)} inputMode="tel" enterKeyHint="next" error={attempted ? phoneError : null} />
+        {conflict && <Notice tone="error">La ficha cambió mientras la editabas. Revisa los datos actuales.</Notice>}
+        <Field label="Nombre" autoFocus={focus === 'name'} value={input.name} onChangeText={(name) => edit('name', name)} error={attempted ? nameError : null} autoCapitalize="words" />
+        <Field label="Teléfono (opcional)" autoFocus={focus === 'phone'} value={input.phone} onChangeText={(phone) => edit('phone', phone)} inputMode="tel" enterKeyHint="next" error={attempted ? phoneError : null} />
         <Chips label="¿Por dónde te contacta?" options={CLIENT_CHANNELS} names={channelNames} value={input.channel} onChange={(channel) => edit('channel', channel)} />
-        <Field label="Nota (opcional)" autoFocus={focusField === 'notes'} value={input.notes} onChangeText={(notes) => edit('notes', notes)} error={attempted ? notesError : null} multiline />
+        <Field label="Nota (opcional)" autoFocus={focus === 'notes'} value={input.notes} onChangeText={(notes) => edit('notes', notes)} error={attempted ? notesError : null} multiline />
         {duplicate && (
           <Card>
             <Notice tone="warn" animated>Ese teléfono ya está en la ficha de {duplicate.name}.</Notice>
@@ -161,14 +174,12 @@ export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
 
   return (
     <Screen>
-      <Text accessibilityRole="header" style={styles.title}>Clientes</Text>
-      <ClientList clients={clients} relationship={relationship} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />
+      <ClientList title="Clientes" clients={clients} relationship={relationship} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  title: { fontFamily: fontAssets.serif, fontSize: 30, lineHeight: 35, color: color.ink, marginTop: 30 },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });
