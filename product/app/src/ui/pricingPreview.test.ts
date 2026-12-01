@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { priceFromCosts } from '../../../shared/src/domain/pricing';
+import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
 import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
@@ -19,13 +20,13 @@ const catalog: Catalog = {
 };
 
 describe('vista previa de precios', () => {
-  it('muestra $200 de costo, $360 para Al 80 % y $520 para la base', () => {
+  it('muestra $200 de costo, $360 para Al 69 % y $520 para la base', () => {
     const model = catalog.models[0]!;
     const quote = openBouquetQuote(model, catalog.materials, catalog.factors, null, false, 'independent');
     const preview = firstPricingExample(catalog, catalog.factors);
     expect(preview?.totals.costCents).toBe(20000);
     expect(preview?.totals.references[1]?.priceCents).toBe(36000);
-    expect(quote.references[1]?.priceCents).toBe(36000);
+    expect(quote.references[1]).toMatchObject({ label: 'Al 69 %', multiplier: '1.8', priceCents: 36000 });
     expect(quote.finalPriceCents).toBe(52000);
   });
 
@@ -41,6 +42,14 @@ describe('vista previa de precios', () => {
     const quote = openBouquetQuote(catalog.models[0]!, catalog.materials, resolveFactors(independent)!, null, false, independent.mode);
     expect(quote.costCents).toBe(20000);
     expect(quote.references.map((reference) => reference.priceCents)).toEqual(sheetInCents);
+  });
+
+  it('la calculadora usa la valoración de la lista y cuantiza antes de mostrar', () => {
+    const sample = firstPricingExample(catalog, catalog.factors)!;
+    const factor = factorFromPercent('2.6', '80')!;
+    expect(factor).toBe('2.08');
+    expect(priceFromCosts(sample.totals, factor)).toBe(41600);
+    expect(factorFromPercent('1.2345', '90')).toBe('1.1111');
   });
 
   it('omite recetas rotas y carga adicionales a su propio precio', () => {
@@ -63,7 +72,7 @@ describe('vista previa de precios', () => {
     const result = compilePriceDraft({ pricing: edited, newIds: [] });
     expect(result.mode).toBe('independent');
     expect(result.prices[1]).toEqual(seen.prices[1]);
-    expect(result.prices[2]).toMatchObject({ label: 'Al 90 %', multiplier: '1.60', percent: '75' });
+    expect(result.prices[2]).toMatchObject({ label: 'Al 90 %', multiplier: '1.60', percent: '67.3076923076923077' });
   });
 
   it('inicializa solo el dato de compatibilidad de la fila nueva', () => {

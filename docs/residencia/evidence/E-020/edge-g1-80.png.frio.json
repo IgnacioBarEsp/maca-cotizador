@@ -1,0 +1,42 @@
+{
+  "captura": "edge-g1-80.png",
+  "sha256": "5c5427747770f5421862df406fc508bdf7c2e7c6ebb9acf83cf0ccb72b63a133",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T04:33:47.725Z",
+  "esperado": {
+    "proposito": "Calcular cuánto cobrar y ganar con un porcentaje del precio completo y conocer el factor correspondiente.",
+    "accion_principal": "Agregar a la lista una referencia nueva al 80 % con × 2.08."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para crear un descuento o un precio especial basado en un porcentaje del precio total de mis ramos.",
+    "accion_principal": "Guardar este descuento del 80% como una opción rápida para aplicarla fácilmente cuando cotice a mis clientes.",
+    "dudas": [
+      "¿Por qué el multiplicador cambia a 2.08 si mi factor normal es 2.60?",
+      "¿La ganancia de $216 ya descuenta lo que me costó la flor o es solo la diferencia del precio original?",
+      "¿Dónde se guarda exactamente este porcentaje una vez que le doy a agregar?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que la pantalla sirve para calcular precios basados en porcentajes y que la acción es guardar esa configuración como una opción de uso rápido.",
+  "primer_vistazo": {
+    "esperado": [
+      "el resultado de venta y ganancia junto al porcentaje y el factor grandes",
+      "la regla con marcas",
+      "el botón de contorno para agregar"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior central",
+      "el rectángulo blanco con borde en el centro",
+      "la barra de iconos pequeños en la base inferior"
+    ],
+    "zonas": [
+      1,
+      2,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

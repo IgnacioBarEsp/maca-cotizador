@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { Rational } from '../../../shared/src/domain/rational';
 import { Icon } from './art';
 import { priceGainLabel, pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';
 
-export function PriceEditor({ name, multiplier, price, cost, promo, editable, selected, focusRequest, faint,
+export function PriceEditor({ name, multiplier, price, cost, promo, editable, selected, focusRequest, faint, flash, reduced,
   onSelect, onEditName, onName, onRemove }: {
   name: string;
   multiplier: string;
@@ -17,12 +18,22 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
   selected: boolean;
   focusRequest: number;
   faint: boolean;
+  flash: boolean;
+  reduced: boolean;
   onSelect: () => void;
   onEditName: () => void;
   onName: (name: string) => void;
   onRemove?: () => void;
 }) {
   const nameInput = useRef<TextInput>(null);
+  const highlight = useSharedValue(flash ? 1 : 0);
+  useEffect(() => {
+    highlight.value = flash && !reduced ? 1 : 0;
+    if (flash && !reduced) highlight.value = withTiming(0, { duration: 1000, reduceMotion: ReduceMotion.Never });
+  }, [flash, highlight, reduced]);
+  const flashStyle = useAnimatedStyle(() => ({
+    backgroundColor: reduced ? color.priceSelected : interpolateColor(highlight.value, [0, 1], ['transparent', color.priceSelected]),
+  }));
   useEffect(() => {
     if (selected && focusRequest > 0) nameInput.current?.focus();
   }, [selected, focusRequest]);
@@ -35,7 +46,7 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
   }), []);
   const gain = price === undefined || cost === undefined ? undefined : price - cost;
   return (
-    <View style={[styles.row, selected && styles.selected]} {...swipe.panHandlers}>
+    <Animated.View style={[styles.row, selected && styles.selected, flash && !selected && flashStyle]} {...swipe.panHandlers}>
       <View style={styles.copy}>
         <View style={styles.nameLine}>
           {selected && editable ? (
@@ -62,7 +73,7 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
         <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel={'Seleccionar ' + (name || 'precio nuevo')}
           accessibilityState={{ selected }} onPress={onSelect} onLongPress={onEditName} />
       )}
-    </View>
+    </Animated.View>
   );
 }
 

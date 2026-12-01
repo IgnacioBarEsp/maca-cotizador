@@ -46,6 +46,10 @@ export function lineCost(line: QuoteLine): Rational {
   return qty.mul(packagePrice).div(Rational.of(line.unitsPerPackage));
 }
 
+export function priceFromCosts(costs: Pick<Totals, 'factorCost' | 'plainCost'>, multiplier: string): number {
+  return Number(costs.factorCost.mul(Rational.fromDecimal(multiplier)).add(costs.plainCost).roundHalfUp());
+}
+
 export function totals(lines: QuoteLine[], factors: Factor[]): Totals {
   let factorCost = Rational.of(0);
   let plainCost = Rational.of(0);
@@ -58,7 +62,7 @@ export function totals(lines: QuoteLine[], factors: Factor[]): Totals {
     factorId: factor.id,
     label: factor.label,
     multiplier: factor.multiplier,
-    priceCents: Number(factorCost.mul(Rational.fromDecimal(factor.multiplier)).add(plainCost).roundHalfUp()),
+    priceCents: priceFromCosts({ factorCost, plainCost }, factor.multiplier),
   }));
   return { factorCost, plainCost, costCents: Number(factorCost.add(plainCost).roundHalfUp()), references };
 }

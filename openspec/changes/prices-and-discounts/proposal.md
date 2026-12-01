@@ -8,8 +8,8 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 
 - Ajustes muestra costo, precio completo y factor base. «Precios y descuentos» muestra la fórmula editable de un ramo del catálogo, el importe y la ganancia de cada precio, y un aviso visible si queda debajo del costo.
 - Cada fila muestra «costo ×» y sus importes. La app usa factores independientes y conserva el campo porcentual del protocolo al editar.
-- La lista E1 permite editar el nombre en la fila elegida y ajustar su factor con la regla. Las promociones existentes muestran un moño.
-- Con base × 2.6 y $200 de costo sujeto al factor, «Al 80 %» da $360. Las cotizaciones nuevas usan sus factores propios, los borradores conservan su snapshot con aviso y las enviadas quedan congeladas.
+- La lista E1 permite editar el nombre en la fila elegida y ajustar su factor con la regla. Las promociones existentes muestran un moño. G1 calcula un porcentaje del completo y agrega una fila ordenada por factor.
+- Con base × 2.6 y $200 de costo sujeto al factor, «Al 69 %» da $360 con el mismo factor histórico. Las cotizaciones nuevas usan sus factores propios, los borradores conservan su snapshot con aviso y las enviadas quedan congeladas.
 - **BREAKING**. Tras el corte del protocolo, los clientes anteriores reciben una respuesta de actualización requerida en push y pull y conservan sus operaciones pendientes. El Worker nuevo se despliega antes de la app.
 - La tesis incorpora una comparación al centavo entre la app con factores independientes y una copia privada del Excel con el mismo ramo ficticio.
 

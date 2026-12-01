@@ -21,11 +21,13 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 ## 3. Pantalla y cotizaciones
 
 - [x] 3.1 Mostrar la vista E1 con foto y costo de demostración, precio principal en la primera fila e importes y ganancias en cada renglón.
-  - **Evidencia E-020 (3.1)**: ramo ficticio de $200, «Al 80 %» a $360, adicional a su propio precio, falta de ramo, lectura, error, descarte y cambios offline.
+  - **Evidencia E-020 (3.1)**: ramo ficticio de $200, «Al 69 %» a $360 y «Al 67 %» a $350, adicional a su propio precio, falta de ramo, lectura, error, descarte y cambios offline.
 - [x] 3.2 Seleccionar una fila E1, editar su nombre y ajustar «costo ×» con la regla, previsualizar, quitar y deshacer, y conservar las promociones ya marcadas. El control de promoción queda en #135.
   - **Evidencia E-020 (3.2)**: alta, edición decimal, baja con deshacer, base única, límite y pérdidas en vivo. Prueba positiva y negativa de `designContract.test.ts`.
 - [x] 3.3 Capturar en nuevas cotizaciones el modo con las referencias efectivas. Conservar el snapshot al editar, avisar al cambiar de modo y vincular «Usar los precios de hoy» al refresco explícito.
   - **Evidencia E-020 (3.3)**: borrador viejo y nuevo, cambio de modo con factores iguales, actualización con precio manual y automático, motivo preservado, «Hacer otra versión» y rechazo de un cambio en una enviada.
+- [x] 3.4 Calcular con G1 un porcentaje del precio completo y agregar una referencia nueva en su lugar por factor.
+  - **Evidencia E-020 (3.4)**: regla fija y entrada numérica, ajuste de base compartido, venta y ganancia, tres estados apagados y resaltado con movimiento reducido.
 
 ## 4. Excel, documentación y cierre
 
@@ -35,7 +37,7 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
   - **Evidencia E-020 (4.2)**: matriz campo/tipo/obligación/dato personal/validación para el modo, precio y referencia, revisión de las fuentes vigentes y enlaces a dos saltos.
 - [ ] 4.3 Registrar la comparación visual de precios en reposo, fila seleccionada y portada en Galaxy S21 y Edge con datos ficticios. Comprobar controles de teclado y lector de pantalla, escala del texto, movimiento reducido y estados cargando, vacío, error y sin conexión.
   - **Evidencia E-020 (4.3)**: capturas, contraste, tamaños de toque, comparación con prototipo y resultados de recorridos en ambos dispositivos.
-  - Edge E1 a 360 px. Pendiente Galaxy S21 y lector físico.
+  - Edge E1 y G1 a 360 px. Pendiente Galaxy S21, TalkBack y verificación con una persona que no diseñó las pantallas.
 - [ ] 4.4 Ejecutar la validación estricta y las suites completas de shared, server y app con typecheck. Obtener la revisión adversarial independiente y corregir todos los Blockers y Majors.
   - **Evidencia E-020 (4.4)**: comandos, resultados y referencia a la revisión con hallazgos clasificados.
   - Validación y suites registradas. Queda pendiente confirmar M-05 con lector nativo antes de declarar cero Major.

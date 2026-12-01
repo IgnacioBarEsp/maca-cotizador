@@ -8,7 +8,7 @@ The quote SHALL show the cost and one reference price for each configured price,
 - **WHEN** a quote costs 100.00, every line carries the factor, and the prices in «Como en tu Excel» are ×2.6, ×1.8 and ×1.75
 - **THEN** the reference prices are 260.00, 180.00 and 175.00
 - **AND WHEN** the florist writes a final price of 210.00
-- **THEN** the quote shows «tu costo ×2.10», between «al 80 %» and «al 100 %», stores `2.1000`, and the reason stays optional.
+- **THEN** the quote shows «tu costo ×2.10», between «al 69 %» and «al 100 %», stores `2.1000`, and the reason stays optional.
 
 #### Scenario: A discount needs a reason
 - **WHEN** the final price of that quote is 170.00, below the lowest reference price of 175.00
@@ -23,8 +23,8 @@ The quote SHALL show the cost and one reference price for each configured price,
 - **THEN** the product warns the florist and requires a reason.
 
 #### Scenario: Independent references in a new quote
-- **WHEN** a florist starts a quote for a bouquet costing $200 entirely subject to the factor, with base × 2.6 and «Al 80 %» stored as 80 % and × 1.8
-- **THEN** its 80 % reference is $360 and its initial final price is $520.
+- **WHEN** a florist starts a quote for a bouquet costing $200 entirely subject to the factor, with base × 2.6 and the legacy «80 %» price at × 1.8
+- **THEN** the renamed «Al 69 %» reference is $360 and its initial final price is $520.
 
 ### Requirement: Draft snapshot, price notice and freeze
 

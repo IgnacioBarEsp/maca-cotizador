@@ -3,13 +3,14 @@ import { useEffect, useState } from 'react';
 import { Image, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { MAX_PRICES, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { failedChangeNotice } from './deviceNotices';
 import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
+import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
 import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, type PriceDraft } from './pricingPreview';
@@ -24,6 +25,8 @@ const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing,
 export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
   const { catalog } = api;
   const [edit, setEdit] = useState<Edit | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [flashId, setFlashId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const [touched, setTouched] = useState<string[]>([]);
@@ -43,18 +46,25 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
 
   function select(id: string | null, focusName = false) {
     setSelectedId(id);
+    if (id) setFlashId(null);
     setFocusRequest((current) => focusName ? current + 1 : 0);
     setEdit((current) => withoutEmptyPriceRows(current ?? (saved && stored ? makeEdit(saved, stored) : null), id));
     if (!focusName) Keyboard.dismiss();
   }
 
   function back() {
-    if (selectedId) select(null);
+    if (calculatorOpen) setCalculatorOpen(false);
+    else if (selectedId) select(null);
     else onDone();
   }
 
   useBack(back, sessionVisible);
   useEffect(() => { if (!sessionVisible) Keyboard.dismiss(); }, [sessionVisible]);
+  useEffect(() => {
+    if (!flashId) return;
+    const timeout = setTimeout(() => setFlashId(null), 1000);
+    return () => clearTimeout(timeout);
+  }, [flashId]);
 
   if (!catalog || !pricing || !saved || !stored || !compiled) return <Screen><Loading label="Cargando tus precios" /></Screen>;
   const beforeEdit = stored;
@@ -88,6 +98,23 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
     });
     setSelectedId(price.id);
     setFocusRequest((current) => current + 1);
+  }
+
+  function addCalculatedPrice(label: string, multiplier: string) {
+    const draft = withoutEmptyPriceRows(edit ?? makeEdit(savedPrices, beforeEdit), null)!;
+    const prices = [...draft.pricing.prices];
+    const key = priceNameKey(label);
+    if (!editable || prices.length >= MAX_PRICES || prices.some((row) => priceNameKey(row.label) === key)) return;
+    if (prices.length === MAX_PRICES - 1) setRemoved(null);
+    const price: WorkshopPrice = { id: randomUUID(), label, multiplier, percent: '100', isBase: false, isPromo: false };
+    prices.push(price);
+    prices.sort((left, right) => Number(right.isBase) - Number(left.isBase) || Number(right.multiplier) - Number(left.multiplier));
+    setEdit({ ...draft, pricing: { ...draft.pricing, prices }, newIds: [...draft.newIds, price.id] });
+    setSelectedId(null);
+    setFocusRequest(0);
+    setTouched((current) => [...current, price.id]);
+    setFlashId(price.id);
+    setCalculatorOpen(false);
   }
 
   function removePrice(price: WorkshopPrice) {
@@ -136,6 +163,11 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
     }
   }
 
+  const base = pricing.prices.find((row) => row.isBase);
+  if (calculatorOpen && base) return <PriceCalculator base={base} prices={pricing.prices} totals={example?.totals}
+    editable={editable} vibration={api.preferences.vibration} onBack={back}
+    onBase={(multiplier) => changePrice(base.id, { multiplier })} onAdd={addCalculatedPrice} />;
+
   return <View style={styles.flex}>
     <BackBar label="Ajustes" onPress={onDone} />
     <Screen>
@@ -167,6 +199,7 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
               price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
               cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
               selected={editable && selectedId === price.id} focusRequest={focusRequest}
+              flash={sessionVisible && flashId === price.id && !selectedId} reduced={reduced}
               faint={!!edit?.newIds.includes(price.id) && !touched.includes(price.id)}
               onSelect={() => select(selectedId === price.id ? null : price.id)}
               onEditName={() => select(price.id, true)} onName={(label) => changePrice(price.id, { label })}
@@ -189,6 +222,13 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
             onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
         </View>}
         {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}
+        <Tap wide instant style={styles.calculatorLink} accessibilityLabel="Calcular porcentaje" onPress={() => {
+          select(null);
+          setFlashId(null);
+          setCalculatorOpen(true);
+        }}>
+          <Text style={type.heading}>Calcular porcentaje</Text><Icon name="chevron" size={15} tint={color.muted} />
+        </Tap>
       </View>
     </Screen>
   </View>;
@@ -213,4 +253,5 @@ const styles = StyleSheet.create({
   plus: { minHeight: TARGET, width: TARGET, justifyContent: 'center' },
   dismissArea: { minHeight: TARGET },
   actions: { gap: space.sm },
+  calculatorLink: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
 });

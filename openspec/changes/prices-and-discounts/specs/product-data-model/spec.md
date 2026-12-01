@@ -27,11 +27,11 @@ A quote SHALL keep the prices of its lines at the moment they were added, includ
 
 `setting/global` SHALL own the workshop mode and store every price's percentage, independent multiplier, principal flag, identifier, name and promotion flag after the first pricing write. The list SHALL contain one to ten unique prices and exactly one principal price. The app SHALL use the independent multiplier of each price and write independent on an explicit pricing save. Existing percentages SHALL remain unchanged on edits. The v3 dictionary SHALL continue to accept and validate both representations. A pricing save SHALL be rejected if either mode would have an out-of-range or zero effective multiplier.
 
-Legacy settings SHALL load in independent mode («Como en tu Excel»). Initialization SHALL use 100 for the base, a recognized valid percentage label for another price, or its independent multiplier divided by the base and expressed as a percentage, rounded half up to 16 decimal places. The promotion flag SHALL default to false. Loading a legacy record SHALL be idempotent, with no write on read.
+Legacy settings SHALL load in independent mode («Como en tu Excel»). Initialization SHALL use the independent multiplier divided by the base and expressed as a percentage, rounded half up to 16 decimal places. A percentage-only label on a secondary row SHALL express that ratio rounded to a whole percent unless the new name would duplicate another row. Free names, IDs, order, and multipliers SHALL be preserved. The promotion flag SHALL default to false. Loading a legacy record SHALL be idempotent, with no write on read.
 
 #### Scenario: Starting from the historical seed
 - **WHEN** the legacy configuration has the labels «100 %», «80 %», «75 %» and the factors × 2.6, × 1.8, × 1.75
-- **THEN** it initializes the compatibility values to 100, 80 and 75 and uses the original independent multipliers.
+- **THEN** the secondary names become «Al 69 %» and «Al 67 %» and the original independent multipliers remain in use.
 
 #### Scenario: Starting from a named reference
 - **WHEN** a legacy price named «Clienta frecuente» has factor 1.8 and base 2.6

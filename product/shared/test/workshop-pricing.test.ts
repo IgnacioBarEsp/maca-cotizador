@@ -9,15 +9,17 @@ const prices = initializePrices(legacy);
 const record = (list: WorkshopPrice[]) => ({ ...SEED_SETTINGS, pricingMode: 'percentage', factors: JSON.stringify(list) });
 
 describe('precios del taller', () => {
-  it('inicializa 100/80/75 por nombre y conserva los factores del Excel', () => {
-    expect(prices.map(({ percent }) => percent)).toEqual(['100', '80', '75']);
+  it('renombra 80/75 como 69/67 y conserva los factores y el orden del Excel', () => {
+    expect(prices.map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', 'Al 67 %']);
+    expect(prices.map(({ percent }) => percent)).toEqual(['100', '69.2307692307692308', '67.3076923076923077']);
+    expect(prices.map(({ id }) => id)).toEqual(legacy.map(({ id }) => id));
     const examples = [
       { type: 'material', measure: 'unidad', qty: '2', packagePriceCents: 30000, unitsPerPackage: 3, applyFactor: true },
     ] as const;
     const updated = totals([...examples], resolveFactors({ mode: 'percentage', prices })!);
     const independent = totals([...examples], resolveFactors({ mode: 'independent', prices })!);
     expect(updated.costCents).toBe(20000);
-    expect(updated.references.map((ref) => ref.priceCents)).toEqual([52000, 41600, 39000]);
+    expect(updated.references.map((ref) => ref.priceCents)).toEqual([52000, 36000, 35000]);
     expect(independent.references.map((ref) => ref.priceCents)).toEqual([52000, 36000, 35000]);
   });
 
@@ -25,9 +27,18 @@ describe('precios del taller', () => {
     for (const label of ['Clienta frecuente', 'Al 0 %', 'Al 999999999999999 %']) {
       expect(initializePrices([legacy[0]!, { ...legacy[1]!, label }])[1]?.percent).toBe('69.2307692307692308');
     }
-    expect(initializePrices([legacy[0]!, { ...legacy[1]!, label: 'AL 76,25 %' }])[1]?.percent).toBe('76.25');
+    expect(initializePrices([legacy[0]!, { ...legacy[1]!, label: 'AL 76,25 %' }])[1]).toMatchObject({ label: 'Al 69 %', percent: '69.2307692307692308' });
     expect(factorFromPercent('999999999.9999', percentOfFactor('999999999.9999', '0.0001'))).toBe('0.0001');
     expect(factorFromPercent('0.0001', percentOfFactor('0.0001', '999999999.9999'))).toBe('999999999.9999');
+  });
+
+  it('conserva nombres libres y evita colisiones con un nombre original o con otra proporción redondeada', () => {
+    const [base, former, other] = legacy;
+    const free = { ...other!, label: 'Clienta frecuente' };
+    expect(initializePrices([base!, former!, free])[2]?.label).toBe('Clienta frecuente');
+    expect(initializePrices([base!, former!, { ...other!, label: 'al 69,0 %' }])[1]?.label).toBe(former?.label);
+    const sameRatio = { ...other!, multiplier: '1.79' };
+    expect(initializePrices([base!, former!, sameRatio]).map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', '75 %']);
   });
 
   it('cuantiza una vez a cuatro decimales sin cambiar el porcentaje original', () => {

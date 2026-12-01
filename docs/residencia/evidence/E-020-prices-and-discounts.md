@@ -19,7 +19,7 @@
 
 ## Preparación y cálculo compartido
 
-- PASS · 1.2. `workshop-pricing.test.ts` verifica la semilla 100/80/75, nombres libres, coma decimal, extremos de proporción, 1.11105 → 1.1111, retorno a la base inicial, base única, 11 precios, IDs repetidos, marca inválida y rechazo de cero cuantizado o desborde. Las suites existentes verifican adicionales a su propio precio y redondeo al centavo.
+- PASS · 1.2. `workshop-pricing.test.ts` verifica las etiquetas heredadas 100/80/75 como entrada, nombres libres, coma decimal, extremos de proporción, 1.11105 → 1.1111, retorno a la base inicial, base única, 11 precios, IDs repetidos, marca inválida y rechazo de cero cuantizado o desborde. Las suites existentes verifican adicionales a su propio precio y redondeo al centavo.
 - PASS · 1.3. `catalog/repository.test.ts` verifica lectura repetible, ninguna operación al leer, el guardado conjunto de la lista y el modo, y la lectura con factores independientes de un par v3 histórico. Catálogo y Cotizar reciben los mismos factores propios.
 - PASS · Shared: 97 pruebas. App: 346 de Vitest y 9 de Node. Ambos paquetes pasaron `npm run typecheck`.
 
@@ -40,7 +40,7 @@ La ventana aprobada en [f5e2a62](https://github.com/IgnacioBarEsp/maca-cotizador
 
 ## Pantalla y cotizaciones
 
-- PASS · 3.1. `pricingPreview.test.ts` y `settingsRows.test.ts` verifican el costo del ramo y «Al 80 %» a $360 tanto en E1 como al cotizar. Los adicionales conservan su precio. Sin ramo calculable, el lector omite el ejemplo inventado. La prueba de Edge comprueba el rechazo de un borrador iniciado sobre precios anteriores.
+- PASS · 3.1. `pricingPreview.test.ts` y `settingsRows.test.ts` verifican el costo del ramo y «Al 69 %» a $360 tanto en E1 como al cotizar. La segunda referencia conserva $350 y muestra «Al 67 %». Los adicionales conservan su precio. Sin ramo calculable, el lector omite el ejemplo inventado. La prueba de Edge comprueba el rechazo de un borrador iniciado sobre precios anteriores.
 - PASS · 3.2. Edge prueba alta, edición y selección, arrastre y teclado de la regla, eliminación y deshacer. La prueba del contrato visual incluye mutaciones del color efectivo. La vibración física queda para el S21.
 - PASS · 3.3. App prueba la procedencia de modo guardada en la primera referencia y el aviso con factores iguales. Recalcular respeta los materiales de temporada, mantiene importe y motivo manuales y actualiza la sugerencia automática. «Hacer otra versión» captura el modo vigente. El Worker local rechaza reescribir las referencias de una enviada.
 - PASS · App: 363 pruebas de Vitest y 9 de Node más typecheck. Server: 18 pruebas dirigidas de precios y cotizaciones más typecheck.
@@ -75,7 +75,7 @@ La corrección técnica está en el commit `dfa2a96`. La revisión de código se
 - PASS · M-05 web, m-02, N-04 y N-08. El ensayo montado de Edge comprueba el nombre accesible de la ganancia y el moño identificado. Abrir Cuenta desde Catálogo conserva el borrador. El bloqueo oculta los campos, el nombre y el importe, y quita el foco del árbol privado.
 - PASS · N-07. El contrato común aplica dos páginas con el mismo opId y comprueba que la segunda reemplaza el conflicto en memoria, IndexedDB y SQLite.
 
-## Edge E1 a 360 × 800
+## Edge E1 anterior a v3.12 a 360 × 800
 
 Se montaron las rutas de la app con un catálogo ficticio, el ramo de $200 y Edge 158.0.4370.45. La foto y el costo dan contexto a tres precios. La base está al principio. En «Al 80 %», «costo × 1.80» muestra venta de $360 y ganancia de $160. Un paso por flecha lo lleva a $370 y $170. También se comprobó arrastre, cambio de fila, pulsación larga, deslizamiento, quitar y deshacer, foco de la fila vacía y límite de diez.
 
@@ -83,7 +83,7 @@ Se montaron las rutas de la app con un catálogo ficticio, el ramo de $200 y Edg
 |---|---|---|
 | Vista inicial y selección | PASS | [Reposo](E-020/edge-e1-reposo.png) · [Al 80 % seleccionado](E-020/edge-e1-seleccion.png) |
 | Prueba en frío · reposo | FALLA, aceptado por Ignacio el 30 de noviembre | Entendió que ajusta los niveles del taller y que «+» agrega un precio. El juez esperaba que identificara el ejemplo del ramo. Ignacio eligió E1 como tabla de precios del taller. [Registro](E-020/edge-e1-reposo.png.frio.json) |
-| Primer vistazo · reposo | PASA | Vio foto → tres filas con números a la derecha → navegación. No vio «+» entre las primeras zonas. La regla anterior marcaba FALLA al no clasificar la columna; se conserva ese resultado anterior en el registro. [Registro](E-020/edge-e1-reposo.png.frio.json) |
+| Primer vistazo · reposo | PASA | Vio foto → tres filas con números a la derecha → navegación. No vio «+» entre las primeras zonas. La regla anterior rechazaba la lectura cuando la columna quedaba sin clasificar. El registro conserva ese resultado. [Registro](E-020/edge-e1-reposo.png.frio.json) |
 | Prueba en frío · selección | FALLA, aceptado por Ignacio el 30 de noviembre | Identificó que la barra ajusta el multiplicador, pero lo interpretó como un ajuste general. Ignacio eligió E1 con realce de la fila editada. [Registro](E-020/edge-e1-seleccion.png.frio.json) |
 | Primer vistazo · selección | PASA | Vio foto → franja dorada de la fila elegida → navegación. «Quitar» no precedió a la fila. [Registro](E-020/edge-e1-seleccion.png.frio.json) |
 
@@ -105,10 +105,41 @@ Se montaron las rutas de la app con un catálogo ficticio, el ramo de $200 y Edg
 
 | Paquete | Vitest | Node | Typecheck |
 |---|---:|---:|---|
-| Shared | 98 | — | PASS |
+| Shared | 99 | — | PASS |
 | Server | 123 | — | PASS |
-| App | 384 | 9 | PASS |
+| App | 388 | 9 | PASS |
 
-- PASS · OpenSpec estricto, 18/18. Arnés de diseño y estado de residencia, 33 pruebas. La matriz D4/D8 y los cuatro escenarios de Edge pasan por separado.
+- PASS · OpenSpec estricto, 18/18. Arnés de diseño y estado de residencia, 41 pruebas. La matriz D4/D8 y los seis recorridos de Edge pasan por separado.
 - WARN · En una exportación de ensayo el primer escenario de Edge agotó el tiempo de arranque. El recorrido completo pasó en la repetición y en la exportación con las capturas finales.
-- Pendiente · Galaxy S21 y TalkBack, verificación física M-05 y el archivo del cambio. La comprobación del corte con dos teléfonos físicos queda para el piloto. La parte C, la calculadora, sigue pendiente de elección.
+- Pendiente · Galaxy S21, TalkBack y la lectura de una persona que no diseñó las pantallas, a cargo de Claude. Quedan abiertas la verificación física M-05 y el archivo. La comprobación del corte con dos teléfonos físicos queda para el piloto.
+
+## Edge v3.12 a 360 × 800
+
+Las floristas cambian el factor que ya cobran y comparan la venta y la ganancia, según D-012 y el [paso 0 del protocolo](../ux/08-protocolo-de-diseno.md#paso-0-el-problema-y-el-modelo-mental-antes-de-dibujar). Para el ramo de $200, la etiqueta heredada «80 %» pasa a «Al 69 %» con × 1.80 y $360. «Al 67 %» conserva × 1.75 y $350. Los nombres libres y las cotizaciones congeladas conservan su texto. La lectura del registro antiguo no escribe en la bandeja. El primer guardado explícito persiste la lista. Los tres ensayos D7 conservan sus importes.
+
+G1 calcula una referencia a partir del precio completo. El recorrido montado verificó × 2.08, venta de $416 y ganancia de $216 al 80 %, ajuste compartido del completo, arrastre mediante la regla, teclado, entrada numérica y alta por factor. El botón queda apagado al 100 %, ante un nombre repetido y al llegar a diez precios. El fondo dorado de la fila agregada se desvanece en un segundo. Con movimiento reducido, aparece y se quita sin animación. El ensayo también comprobó que el guardado mantiene el ID de la referencia heredada.
+
+| Estado | Captura de la App | Prototipo aprobado |
+|---|---|---|
+| E1 · lista | [Edge](E-020/edge-e1-nombres.png) | L.png |
+| G1 · 80 % | [Edge](E-020/edge-g1-80.png) | C.png |
+| G1 · 100 % | [Edge](E-020/edge-g1-100.png) | C100.png |
+
+| Autoauditoría | E1 y G1 |
+|---|---|
+| Elementos visibles | E1 tiene 9 grupos en reposo y 11 al elegir una fila. G1 tiene 8 en reposo y 9 con la regla del completo desplegada. La barra de pestañas queda fuera del conteo. |
+| Ayuda, línea de propósito, tarjetas, píldoras, chips, distintivos y encabezados auxiliares | 0 |
+| Momentos dorados | Uno en E1 al seleccionar o agregar desde G1. Cero dentro de G1. |
+| Datos repetidos | Sin bloque repetido entre el ejemplo y la lista. Al 100 %, la venta coincide con el precio completo y el botón apagado identifica la referencia que ya existe. |
+| Modelo mental y dato | El factor que las floristas ya cobran determina el nombre inicial. G1 conserva el precio completo como referencia para calcular otro nivel. |
+| Texto, contraste y objetivos | Resultado de G1 en serif de 24 px, botón de 17 px con 52 px de alto y regla de 48 px. El texto gris sobre crema da 5.04:1, el subrayado editable 3.14:1 y la aguja 8.20:1. El botón apagado conserva el texto gris y atenúa su contorno. |
+| Persona recién llegada | Las observaciones automáticas se registran abajo. Lectura humana pendiente con Claude. |
+
+| Señal | Veredicto | Qué vio Gemma 4 12B |
+|---|---|---|
+| Prueba en frío · lista | PASA | Identificó la configuración de precios del taller y que «+» agrega un nivel. Preguntó cómo se usa el porcentaje al cotizar. [Registro](E-020/edge-e1-nombres.png.frio.json) |
+| Primer vistazo · lista | PASA | Vio el ramo, después los números oscuros de las filas y luego la barra de pestañas. El «+» quedó fuera de las primeras zonas. [Registro](E-020/edge-e1-nombres.png.frio.json) |
+| Prueba en frío · G1 al 80 % | PASA | Identificó que calcula una referencia a partir del precio completo y que «Agregar» la guarda para próximas cotizaciones. [Registro](E-020/edge-g1-80.png.frio.json) |
+| Primer vistazo · G1 al 80 % | PASA | Vio primero el texto grande y oscuro, después el rectángulo con borde y al final la barra de pestañas. [Registro](E-020/edge-g1-80.png.frio.json) |
+| Prueba en frío · G1 al 100 % | PASA | Reconoció la consulta del precio completo y la ganancia. Describió la acción como confirmar el precio completo y preguntó si el botón cambia con la regla. [Registro](E-020/edge-g1-100.png.frio.json) |
+| Primer vistazo · G1 al 100 % | PASA | Vio primero el texto grande y oscuro, después el rectángulo inferior con borde y al final la barra de pestañas. [Registro](E-020/edge-g1-100.png.frio.json) |

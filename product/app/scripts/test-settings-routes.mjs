@@ -140,8 +140,8 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
 
     await suite.test('conserva el borrador al bloquear, cambiar pestaña y recibir una revisión remota', async () => {
       await prices();
-      await select('Al 80 %');
-      const name = box('Nombre de Al 80 %');
+      await select('Al 69 %');
+      const name = box('Nombre de Al 69 %');
       await page.getByLabel('ganas $160', { exact: true }).waitFor();
       await name.focus();
       await page.evaluate(() => globalThis.priceFromOtherPhone());
@@ -183,18 +183,17 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await page.getByLabel('ganas $160', { exact: true }).waitFor();
       if (captures) {
         await mkdir(resolve(captures), { recursive: true });
-        await page.screenshot({ path: join(resolve(captures), 'edge-e1-reposo.png'), animations: 'disabled' });
+        await page.screenshot({ path: join(resolve(captures), 'edge-e1-nombres.png'), animations: 'disabled' });
       }
 
-      await select('Al 80 %');
-      const ruler = slider('Al 80 %');
+      await select('Al 69 %');
+      const ruler = slider('Al 69 %');
       await ruler.waitFor();
       await page.waitForFunction(() => {
         const grip = document.querySelector('[role=slider]');
         const panel = grip?.parentElement?.parentElement;
         return grip && panel && grip.getBoundingClientRect().height >= 48 && Number(getComputedStyle(panel).opacity) >= .99;
       });
-      if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-e1-seleccion.png'), animations: 'disabled' });
       await ruler.focus();
       await page.keyboard.press('ArrowRight');
       await text('1.85').waitFor();
@@ -212,11 +211,11 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await button(/^Quitar/).count(), 0);
       await select('Al 100 %');
       assert.equal(await page.getByRole('slider').count(), 0);
-      await select('Al 75 %');
-      await button('Quitar Al 75 %').click();
-      await text('Al 75 %').waitFor({ state: 'hidden' });
+      await select('Al 67 %');
+      await button('Quitar Al 67 %').click();
+      await text('Al 67 %').waitFor({ state: 'hidden' });
       await button('Deshacer').click();
-      await text('Al 75 %').waitFor();
+      await text('Al 67 %').waitFor();
       await button('Agregar precio').click();
       const newName = box('Nombre del precio');
       await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre del precio');
@@ -225,13 +224,13 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await added.getAttribute('aria-valuetext'), 'costo × 1.75');
       await text('Ramo de demostración · te cuesta $200').click();
       assert.equal(await newName.count(), 0);
-      const row = button('Seleccionar Al 75 %');
+      const row = button('Seleccionar Al 67 %');
       const point = await row.boundingBox();
       await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2);
       await page.mouse.down();
       await page.waitForTimeout(550);
       await page.mouse.up();
-      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al 75 %');
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Nombre de Al 67 %');
       await text('Ramo de demostración · te cuesta $200').click();
       const swipe = await row.boundingBox();
       await page.mouse.move(swipe.x + swipe.width - 32, swipe.y + swipe.height / 2);
@@ -241,6 +240,104 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await row.waitFor({ state: 'detached' });
       await button('Deshacer').click();
       await row.waitFor();
+    });
+
+    await suite.test('G1 calcula, ajusta el completo y únicamente agrega una fila disponible', async () => {
+      await prices(photo ? '?photo' : '');
+      await button('Calcular porcentaje').click();
+      const percentScale = page.getByRole('slider', { name: 'Porcentaje de tu precio completo' });
+      const at80 = button('Agregar «Al 80 %» con × 2.08');
+      await at80.waitFor();
+      await page.getByLabel('ganas $216', { exact: true }).waitFor();
+      if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-g1-80.png'), animations: 'disabled' });
+
+      await button('Cambiar tu precio completo').click();
+      const baseScale = page.getByRole('slider', { name: 'Ajustar tu precio completo' });
+      await baseScale.focus();
+      await page.keyboard.press('ArrowRight');
+      await button('Agregar «Al 80 %» con × 2.12').waitFor();
+      await page.keyboard.press('ArrowLeft');
+      await at80.waitFor();
+      await button('Cambiar tu precio completo').click();
+
+      const scaleBox = await percentScale.boundingBox();
+      await page.mouse.move(scaleBox.x + scaleBox.width * 0.4, scaleBox.y + 20);
+      await page.mouse.down();
+      assert.equal(await percentScale.getAttribute('aria-valuenow'), '70');
+      await page.mouse.move(scaleBox.x + scaleBox.width * 0.8, scaleBox.y + 20, { steps: 6 });
+      await page.mouse.up();
+      assert.equal(await percentScale.getAttribute('aria-valuenow'), '90');
+      await page.mouse.click(scaleBox.x + scaleBox.width - 1, scaleBox.y + 20);
+      const complete = button('Ya es tu precio al 100 %');
+      await complete.waitFor();
+      assert.equal(await complete.isDisabled(), true);
+      if (captures) await page.screenshot({ path: join(resolve(captures), 'edge-g1-100.png'), animations: 'disabled' });
+
+      async function enter(previous, next) {
+        await button('Editar porcentaje ' + previous).click();
+        const field = box('Porcentaje');
+        await field.fill(String(next));
+        await field.press('Enter');
+      }
+      await enter(100, 69);
+      assert.equal(await button('Ya tienes «Al 69 %»').isDisabled(), true);
+      await percentScale.focus();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await percentScale.getAttribute('aria-valuenow'), '70');
+      await enter(70, 80);
+      await at80.click();
+      const inserted = button('Seleccionar Al 80 %');
+      await inserted.waitFor();
+      assert.equal(await inserted.evaluate((node) => getComputedStyle(node.parentElement).backgroundColor), 'rgb(241, 229, 195)');
+      assert.deepEqual((await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('aria-label')))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 69 %', 'Seleccionar Al 67 %']);
+      await page.waitForFunction(() => {
+        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        return row && getComputedStyle(row).backgroundColor === 'rgba(0, 0, 0, 0)';
+      });
+      await button('Guardar precios').click();
+      await text('Guardé tus precios en este teléfono.').waitFor();
+      const saved = await page.evaluate(() => globalThis.pricingFixture());
+      assert.equal(saved.prices.find(({ label }) => label === 'Al 80 %').multiplier, '2.08');
+      assert.equal(saved.prices.find(({ id }) => id === 'f80').multiplier, '1.8');
+
+      await button('Calcular porcentaje').click();
+      await button('Cambiar tu precio completo').click();
+      await baseScale.focus();
+      await page.keyboard.press('ArrowRight');
+      await button('Regresar a Precios y descuentos').click();
+      await text('2.65').waitFor();
+      await button('Guardar precios').click();
+      await text('Guardé tus precios en este teléfono.').waitFor();
+      assert.equal((await page.evaluate(() => globalThis.pricingFixture())).prices[0].multiplier, '2.65');
+
+      await prices('?full');
+      await button('Calcular porcentaje').click();
+      assert.equal(await button('Ya tienes 10 precios').isDisabled(), true);
+
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await prices();
+      await select('Al 69 %');
+      const originalRuler = slider('Al 69 %');
+      await page.waitForFunction(() => {
+        const scale = document.querySelector('[aria-label="Ajustar precio de Al 69 %"]');
+        return scale?.getBoundingClientRect().height >= 48;
+      });
+      await originalRuler.press('ArrowLeft');
+      await text('1.75').waitFor();
+      await originalRuler.press('ArrowLeft');
+      await text('1.70').waitFor();
+      await button('Calcular porcentaje').click();
+      await at80.click();
+      await inserted.waitFor();
+      assert.deepEqual(await page.getByRole('button', { name: /^Seleccionar Al / }).evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute('aria-label'))), ['Seleccionar Al 100 %', 'Seleccionar Al 80 %', 'Seleccionar Al 67 %', 'Seleccionar Al 69 %']);
+      await page.waitForFunction(() => {
+        const row = document.querySelector('[aria-label="Seleccionar Al 80 %"]')?.parentElement;
+        if (!row) return false;
+        const faded = getComputedStyle(row).backgroundColor.match(/^rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)$/);
+        return !!faded && Number(faded[1]) > 0 && Number(faded[1]) < 1;
+      }, undefined, { timeout: 900 });
     });
 
     assert.deepEqual(errors, []);

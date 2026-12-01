@@ -24,7 +24,7 @@ The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotiza
 
 #### Scenario: Pricing the demonstration bouquet
 - **WHEN** the bouquet costs $200 entirely subject to the multiplier and the stored factors are × 2.6, × 1.8 and × 1.75
-- **THEN** «Al 100 %», «Al 80 %» and «Al 75 %» show sale prices of $520, $360 and $350 respectively
+- **THEN** «Al 100 %», «Al 69 %» and «Al 67 %» show sale prices of $520, $360 and $350 respectively
 - **AND** the rows show gains of $320, $160 and $150.
 
 #### Scenario: A bouquet includes an add-on charged at its own price
@@ -40,7 +40,7 @@ The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotiza
 Selecting a price SHALL highlight only that row, make its name editable, and expose the ruler. A long press SHALL focus the selected name. The ruler SHALL adjust only the selected row, from 1.00 to 5.00 in steps of 0.05, with a 48 px target, keyboard and adjustable actions, and vibration governed by the phone preference. With reduced motion, the panel SHALL use opacity for its entrance. The «Agregar precio» control SHALL insert and focus a blank name, inheriting the preceding factor. The editor SHALL allow removing and undoing changes to secondary rows, keep the principal row and cap the list at ten.
 
 #### Scenario: Live adjustment
-- **WHEN** the florist selects «Al 80 %» with factor 1.80 and moves the ruler one step higher for a $200 bouquet
+- **WHEN** the florist selects «Al 69 %» with factor 1.80 and moves the ruler one step higher for a $200 bouquet
 - **THEN** the row shows «costo × 1.85», $370 and «ganas $170».
 - **AND WHEN** the florist selects another row
 - **THEN** the same ruler presents that row's factor.
@@ -58,3 +58,25 @@ Selecting a price SHALL highlight only that row, make its name editable, and exp
 #### Scenario: Closing a review without an overwrite
 - **WHEN** a newer pair arrives from another phone while the florist is editing
 - **THEN** the editor preserves her draft and refuses to overwrite the newer pair until she reviews it.
+
+
+#### Scenario: An old label is a percentage
+- **WHEN** the legacy price «80 %» has multiplier × 1.8, the base is × 2.6 and another row has a free name
+- **THEN** the first reference is shown as «Al 69 %» with the same factor and amounts, and the free name is preserved.
+
+### Requirement: The florist can calculate and add a percentage of the complete price
+
+The last row of the price list SHALL open «Calcular porcentaje». The calculator SHALL show the complete price, the candidate factor and the live sale and gain under the workshop valuation. The base control SHALL edit the same draft as the list. A fixed scale from 50 to 100 SHALL support touch, drag and arrow keys. A whole-number input SHALL allow entering the percentage directly. The add action SHALL only create a new price.
+
+#### Scenario: Calculating 80 percent
+- **WHEN** the bouquet costs $200 under the factor, the complete factor is × 2.6 and the calculator shows 80 %
+- **THEN** the candidate shows × 2.08, $416 and a gain of $216.
+
+#### Scenario: The candidate is already represented or the list is full
+- **WHEN** the calculation is at 100 %, the name already exists or the list contains ten rows
+- **THEN** the add action is disabled and shows «Ya es tu precio al 100 %», «Ya tienes «Al N %»» or «Ya tienes 10 precios» respectively.
+
+#### Scenario: Adding the calculated reference
+- **WHEN** the florist adds a candidate with an available name and slot
+- **THEN** the editor returns to the list and inserts the new row by factor among the secondary prices
+- **AND** only the new row is highlighted for one second. With reduced motion its highlight appears and clears without animation.

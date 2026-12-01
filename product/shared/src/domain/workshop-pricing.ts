@@ -40,24 +40,36 @@ export function factorFromPercent(base: string, percent: string): string | null 
   return isMultiplier(factor) ? trimFraction(factor) : null;
 }
 
-export function percentOfFactor(base: string, multiplier: string): string {
-  return trimFraction(Rational.fromDecimal(multiplier).mul(HUNDRED).div(Rational.fromDecimal(base)).toFixed(16));
+function factorRatio(base: string, multiplier: string): Rational {
+  return Rational.fromDecimal(multiplier).mul(HUNDRED).div(Rational.fromDecimal(base));
 }
 
-export function namedPricePercent(label: string): string | null {
-  const named = PERCENT_LABEL.exec(label.trim())?.[1]?.replace(',', '.');
-  return isPercent(named) ? named : null;
+export function percentOfFactor(base: string, multiplier: string): string {
+  return trimFraction(factorRatio(base, multiplier).toFixed(16));
+}
+
+export function priceNameKey(label: string): string {
+  const name = label.trim().replace(/\s+/g, ' ').toLowerCase();
+  const numeric = PERCENT_LABEL.exec(name)?.[1];
+  return numeric === undefined ? name : trimFraction(numeric.replace(',', '.').replace(/^0+(?=\d)/, '')) + '%';
 }
 
 export function initializePrices(prices: Factor[]): WorkshopPrice[] {
   const base = prices.find((price) => price.isBase);
   if (!base) return [];
+  const names = new Map<string, number>();
+  for (const { label } of prices) {
+    const key = priceNameKey(label);
+    names.set(key, (names.get(key) ?? 0) + 1);
+  }
   return prices.map((price) => {
-    const named = namedPricePercent(price.label);
-    const percent = price.isBase ? '100'
-      : named && factorFromPercent(base.multiplier, named) !== null ? named
-      : percentOfFactor(base.multiplier, price.multiplier);
-    return { ...price, percent, isPromo: false };
+    const ratio = factorRatio(base.multiplier, price.multiplier);
+    const proposed = !price.isBase && PERCENT_LABEL.test(price.label.trim()) ? `Al ${ratio.toFixed(0)} %` : price.label;
+    const key = priceNameKey(proposed);
+    const taken = (names.get(key) ?? 0) > Number(key === priceNameKey(price.label));
+    const label = taken ? price.label : proposed;
+    if (!taken && key !== priceNameKey(price.label)) names.set(key, 1);
+    return { ...price, label, percent: trimFraction(ratio.toFixed(16)), isPromo: false };
   });
 }
 

@@ -10,11 +10,11 @@ Explicar cómo cambia el precio y la ganancia de un ramo, conservar los dos valo
 
 ### D1. Un factor propio por precio
 
-- Las floristas llaman «Al 100 %», «Al 80 %» y «Al 75 %» a sus referencias (D-012 y la hoja validada en E-013).
+- Las floristas nombran sus referencias por un nivel del precio completo. Los nombres antiguos 80 y 75 representan 69 y 67 por ciento redondeados según los factores de la hoja (D-012, E-013 e Ignacio, 30 de noviembre).
 - En su Excel parten de un costo en pesos y lo multiplican por el factor propio de cada renglón: 2.60, 1.80 o 1.75.
 - Al comparar un precio miran en cuánto lo venden y cuánto ganan. Al cambiarlo ajustan ese factor y ven ambos importes.
 
-E1 muestra un ramo de demostración y su costo. El factor vive a la derecha de cada fila. La regla aparece con la selección. La app calcula con factores independientes y guarda independent en una edición explícita. El modo histórico, los porcentajes y la forma del par se conservan para leer datos y snapshots de v3. La adopción de E1 no escribe ajustes durante la lectura. La calculadora sigue como decisión aparte.
+E1 muestra un ramo de demostración y su costo. El factor vive a la derecha de cada fila. La regla aparece con la selección. La app calcula con factores independientes y guarda independent en una edición explícita. El modo histórico, los porcentajes y la forma del par se conservan para leer datos y snapshots de v3. La adopción de E1 no escribe ajustes durante la lectura. Ignacio aprobó G1 y los nombres reales en v3.12. En la lista lo importante es la venta y la ganancia de cada precio; el alta queda al pie. En G1 lo importante es la venta y la ganancia calculadas, seguidas de la regla y del alta con contorno. La regla de porcentaje va de 50 a 100 y ofrece entrada entera. Abrir la regla del completo modifica el mismo borrador que la lista.
 
 ### D2. Dos entradas persistidas, una cuantización
 
@@ -33,11 +33,11 @@ Después de resolver los factores, D-044 sigue rigiendo la valoración. Por sepa
 
 Alternativas descartadas. Reconstruir el porcentaje desde el factor redondeado produciría deriva. Guardar el factor actualizado encima del factor propio impediría volver a los montos del Excel. Redondear en cada línea modificaría D-044.
 
-### D3. Inicializar los precios existentes por nombre o proporción
+### D3. Inicializar los precios existentes según su proporción real
 
-El lector compartido normaliza los registros antiguos al cargar. Para la base inicial guarda 100. Para otra fila reconoce una etiqueta completa como «80 %» o «Al 80 %», sin distinguir mayúsculas y con coma o punto decimal. Conserva literalmente el nombre. Cuando la etiqueta carece de porcentaje válido, calcula `100 × multiplier ÷ base` con `Rational` y lo cuantiza medio hacia arriba a 16 decimales. Si un porcentaje de etiqueta desborda el rango o produce un factor efectivo inválido con la base existente, se usa la misma razón como respaldo. Los 16 decimales cubren el rango de factores existente y permiten recuperar el factor original a cuatro decimales para esa inicialización.
+El lector compartido normaliza los registros antiguos al cargar. Para la base inicial guarda 100. Para toda fila calcula `100 × multiplier ÷ base` con `Rational` y lo cuantiza medio hacia arriba a 16 decimales. Si el nombre secundario es solo un porcentaje, lo expresa como «Al N %» con la razón redondeada al entero más cercano. Los nombres libres y los que causarían una colisión se conservan. La lectura conserva IDs, orden, factores y montos. Los 16 decimales cubren el rango de factores existente y permiten recuperar el factor original a cuatro decimales para esa inicialización.
 
-La semilla histórica × 2.6, × 1.8 y × 1.75 inicializa porcentajes 100, 80 y 75. Un precio «Clienta frecuente» con × 1.8 y base × 2.6 inicializa 69.2307692307692308 %. La inicialización de lectura es determinista y no genera una operación por sí sola. El primer guardado de precios persiste la configuración completa. La app usa los factores independientes al leer cualquier registro y preserva en almacenamiento el modo anterior hasta una edición explícita. La vigencia y el anticipo pueden guardarse con su patch habitual antes o después de la inicialización. Hay migración lógica de JSON y cobertura de reinicio, sin nuevas tablas ni columnas.
+La semilla histórica × 2.6, × 1.8 y × 1.75 se muestra como «Al 100 %», «Al 69 %» y «Al 67 %». Un precio «Clienta frecuente» con × 1.8 y base × 2.6 inicializa 69.2307692307692308 %. La inicialización de lectura es determinista y no genera una operación por sí sola. El primer guardado de precios persiste la configuración completa. La app usa los factores independientes al leer cualquier registro y preserva en almacenamiento el modo anterior hasta una edición explícita. La vigencia y el anticipo pueden guardarse con su patch habitual antes o después de la inicialización. Hay migración lógica de JSON y cobertura de reinicio, sin nuevas tablas ni columnas.
 
 
 ### D4. Contrato de sincronización y compatibilidad
