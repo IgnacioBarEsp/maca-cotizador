@@ -347,3 +347,22 @@ Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27
 - **Barboza Espinoza, 2026a–2026e:** conservan exactamente la misma correspondencia que el capítulo II aprobado (esta lista), a saber: `2026a` (`E-007`), `2026b` (`E-013`), `2026c` (`03-decisions.md`), `2026d` (`04-history.md`) y `2026e` (`01-protopersonas.md`).
 - **Barboza Espinoza, 2026h–2026v.** Son claves nuevas del capítulo IV y continúan la serie de los capítulos I a III. Por decisión editorial, la lista final preservará esta correspondencia. Para estas fuentes internas, se adopta una excepción al orden por título que establece APA 7 para obras del mismo autor y año.
 - **Fission AI y GitHub.** Al compilar, las citas sin sufijo del capítulo III pasarán a «s. f.-a» y conservarán la misma obra. GitHub (s. f.-a), *Press*, se incluye aquí para fijar el sufijo. La obra se cita en el capítulo III.
+
+## Referencias del capítulo V
+
+Moran, K., y Gordon, K. (2023, 25 de junio). *How to conduct a heuristic evaluation*. Nielsen Norman Group. https://www.nngroup.com/articles/how-to-conduct-a-heuristic-evaluation/
+
+Nielsen, J. (1994, 24 de abril). *10 usability heuristics for user interface design*. Nielsen Norman Group. https://www.nngroup.com/articles/ten-usability-heuristics/
+
+### Verificación del capítulo V
+
+| Fuente | Qué sustenta | Ubicación consultada |
+|---|---|---|
+| Nielsen (1994) | El conjunto de diez principios generales de inspección citado en §5.4 | Encabezado y «In This Article». La página indica publicación el 24 de abril de 1994 y última revisión el 30 de enero de 2024 |
+| Moran y Gordon (2023) | Alcance de la evaluación heurística antes de probar con usuarias | «Choosing a Set of Heuristics» y «When to Conduct a Heuristic Evaluation» |
+| ADR-001, D-012, D-019 y D-032–D-049 | Reglas de cálculo y privacidad, arquitectura, orden de implementación y límites del corte | [ADR-001](../08-architecture-decision.md) y [decisiones](../03-decisions.md) |
+| Modelo, requisitos y criterios | Entidades y resultados esperados por módulo | [Requisitos](../02-requirements.md), [modelo](../10-data-model.md) y [criterios de aceptación](../11-acceptance-criteria.md) |
+| E-007, E-009 y E-011–E-019 | Proceso de trabajo, arquitectura comprobada y resultados acotados por bloque y versión | [Índice de evidencias](../evidence/README.md) |
+| E-020 | Implementación parcial de E1 en Edge y ensayo D7 en una revisión anterior de la rama | [Evidencia de la rama de #121 en `6c55345`](https://github.com/IgnacioBarEsp/maca-cotizador/blob/6c55345f4c9cca9ab0687dfb1cbd87e56c74494e/docs/residencia/evidence/E-020-prices-and-discounts.md), apartados «Comparación con Excel» y «Edge E1 a 360 × 800» |
+| Protocolo, retrospectiva y decisiones de diseño | Proceso de revisión y observaciones antes y después, nomenclatura, G1 y elección de 134-A | [Protocolo](../ux/08-protocolo-de-diseno.md), [retrospectiva](../ux/09-aprendizajes-121.md), [ficha aprobada](https://github.com/IgnacioBarEsp/maca-cotizador/issues/134#issuecomment-7272471965) y [lista A](https://github.com/IgnacioBarEsp/maca-cotizador/issues/134#issuecomment-7297681105) |
+| Especificaciones OpenSpec | Alcance y requisitos del [cotizador](../../../openspec/specs/product-quoting/spec.md), [pedidos](../../../openspec/specs/product-orders/spec.md), [experiencia](../../../openspec/specs/product-experience/spec.md) y [entrega continua](../../../openspec/specs/release-pipeline/spec.md) | Requisitos y escenarios de las especificaciones activas |

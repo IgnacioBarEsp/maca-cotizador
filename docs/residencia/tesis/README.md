@@ -18,7 +18,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | II. Marco contextual | MACA D'tallitos, su proceso y el puesto del residente | 6 | Sin puntaje propio en el Anexo XXX |
 | III. Marco teórico | Fundamentos y herramientas, cada una con su historia, su justificación y sus fuentes | 10 | 10 |
 | IV. Metodología | Desarrollo guiado por especificaciones (SDD), diseño centrado en el usuario y procedimiento de las actividades | 11 | 5 |
-| V. Desarrollo del sistema | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
+| [V. Desarrollo del sistema](capitulo-5-desarrollo.md) | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
 | VI. Resultados | Pruebas, métricas contra la línea base, usabilidad, impacto económico y social | 12 y 13 | (con V) |
 | Conclusiones | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
 | Competencias | Competencias desarrolladas o aplicadas | 15 | 3 |

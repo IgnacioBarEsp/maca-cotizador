@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## Corte del 1 de diciembre de 2026 – Tesis
+
+- **Capítulo V en revisión (#143).** Se documentaron requisitos, arquitectura, datos, experiencia e implementación. Se incorporaron tres figuras sanitizadas. Quedan la revisión adversarial y cinco figuras por maquetar. [Capítulo V](../tesis/capitulo-5-desarrollo.md).
+
 ## 29 de noviembre de 2026 – Pedidos
 
 - La rama local #123 reúne el piloto. Se comparan sus pantallas con la tarjeta del cliente y la landing. [E-017](../evidence/E-017-build-orders.md) y [contrato visual](../ux/07-contrato-visual.md).
