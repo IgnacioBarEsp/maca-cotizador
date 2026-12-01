@@ -183,8 +183,10 @@ Fuente: elaboración propia.
 
 **Medición:** se usa el protocolo de #23. Se cronometra cada cotización desde que se recibe el mensaje hasta que se envía el precio, con las mismas cinco clases de cotización en las dos mediciones:
 - la línea base, con la hoja de cálculo, se mide en la sesión con la empresa (CA-SES-01);
-- la medición con el sistema se repite en la capacitación, con el catálogo real (CA-CAP-01), y es la que decide;
-- la medición con el sistema que se hace en la sesión, con un catálogo de prueba, se reporta como intermedia.
+- la medición con el sistema que se hace en la sesión, con un catálogo de prueba, se reporta como intermedia;
+- la medición con el sistema se repite en la capacitación, con el catálogo real (CA-CAP-01), y es la que decide.
+
+El diseño de medición es provisional al corte. La sesión con MACA confirmará el catálogo, los casos y el entorno de cada medición: CA-SES-01 prevé un catálogo de prueba y D-048 abrió la posibilidad de medir con el catálogo real cargado en QA. El protocolo acordado se registrará en el capítulo VI.
 
 **Regla de decisión:**
 - Con dos usuarias y cinco cotizaciones por método, no se aplica una prueba estadística inferencial.
