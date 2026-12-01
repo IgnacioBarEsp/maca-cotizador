@@ -170,11 +170,11 @@ La revisión de experiencia combina comparación con la referencia, accesibilida
 
 **Figura 5.4**
 
-*Pantalla Cotizar antes y después de habilitar el flujo desde un ramo*
+*Recorrido desde Cotizar antes y después de habilitar la selección de un ramo*
 
-![Recortes de la pantalla Cotizar antes y después de habilitar la opción Desde un ramo](figuras/figura-5-4-cotizar-antes-despues.png)
+![Diagrama comparativo de la opción Desde un ramo antes y después de habilitar el flujo](figuras/figura-5-4-cotizar-antes-despues.png)
 
-*Nota.* Recortes de E-014 y E-015 con datos ficticios. La comparación se limita a la opción «Desde un ramo». [E-014](../evidence/E-014-maca-experience.md) y [E-015](../evidence/E-015-build-quoter.md).
+*Nota.* Diagrama estructural de elaboración propia. Compara el aviso de la versión de E-014 con el acceso al catálogo en la de E-015. [E-014](../evidence/E-014-maca-experience.md) y [E-015](../evidence/E-015-build-quoter.md).
 
 ### Protocolo de diseño y revisión
 

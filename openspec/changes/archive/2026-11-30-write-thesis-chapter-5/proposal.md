@@ -1,6 +1,6 @@
 Originating issue: [#143](https://github.com/IgnacioBarEsp/maca-cotizador/issues/143).
 
-Plan maestro: Residencia MACA 2026, [backlog y horas](../../../docs/residencia/05-backlog-and-hours.md) y [plan de tesis](../../../docs/residencia/tesis/README.md). El capítulo IV (#122) se integró en [#156](https://github.com/IgnacioBarEsp/maca-cotizador/pull/156).
+Plan maestro: Residencia MACA 2026, [backlog y horas](../../../../docs/residencia/05-backlog-and-hours.md) y [plan de tesis](../../../../docs/residencia/tesis/README.md). El capítulo IV (#122) se integró en [#156](https://github.com/IgnacioBarEsp/maca-cotizador/pull/156).
 
 ## Why
 

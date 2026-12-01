@@ -9,15 +9,15 @@ Originating issue: [#143](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 - [x] 2.1 Incorporar el capítulo V, sus fuentes y su vínculo desde el índice de la tesis. Evidencia: capítulo y referencias en `docs/residencia/tesis/` y revisión de seis guías en `residency-state-review.json`.
 - [x] 2.2 Cotejar afirmaciones y estados contra sus fuentes e inspeccionar los derivados. Evidencia: seis tablas, referencias verificadas y tres PNG de prueba inspeccionados, sin metadatos textuales ni EXIF. Barrido de privacidad registrado en `readiness.json`.
-- [x] 2.3 Maquetar las figuras 5.1, 5.2, 5.3, 5.4 y 5.8. Las ocho figuras se inspeccionaron y tienen número, título, nota y procedencia verificable.
+- [x] 2.3 Maquetar las figuras 5.1, 5.2, 5.3, 5.4 y 5.8. Se inspeccionaron los cinco diagramas, incluido el comparativo estructural de la figura 5.4. Las ocho figuras tienen número, título, nota y procedencia verificable.
 
 ## 3. Validación y revisión
 
-- [x] 3.1 Ejecutar las validaciones de la entrega. Evidencia: OpenSpec 18/0, 199 enlaces relativos sin roturas, constructor 354/0, residencia 24/0, arnés 17/0, sync estable, OPSX 38/0 y doctor PASS. Detalle en `readiness.json`.
+- [x] 3.1 Ejecutar las validaciones de la entrega. Evidencia al 30 de noviembre de 2026: OpenSpec 18/0, 203 enlaces relativos sin roturas, constructor 354/0, residencia 24/0, arnés 17/0, sync estable, OPSX 38/0 y doctor PASS. Detalle en `readiness.json`.
 - [x] 3.2 Registrar la revisión adversarial y corregir los Blockers, Majors y Minors. El registro de abajo identifica el commit de cada corrección.
-- [ ] 3.3 Capturar el assessment de deuda al cierre y ejecutar el gate de archivo sin FAIL.
+- [x] 3.3 Capturar el assessment de deuda. `project-os debt capture` dio PASS, resultado `clean` y cero cambios en el registro.
 
-El archivo sigue a la revisión adversarial y a la verificación de las tareas. #143 conserva el trabajo restante del capítulo VI y del PDF.
+El 30 de noviembre de 2026, hora de Ciudad de México, se ejecutó `npm run sdd:ready:archive -- --change write-thesis-chapter-5 --run-local` con las tareas completas. Resultado: 17 PASS, 0 FAIL y 0 EXCEPTION. OpenSpec 1.6.0 archivó el cambio e incorporó dos requisitos a `residency-thesis`. El nombre del directorio usa la fecha local. #143 conserva el trabajo restante del capítulo VI y del PDF.
 
 ## Revisión adversarial del 30 de noviembre de 2026
 

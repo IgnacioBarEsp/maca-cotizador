@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-chapter-5",
+  "date": "2026-11-30",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cambio documental del capítulo V. La revisión independiente registró 5 Blockers, 8 Majors, 4 Minors y 1 Question. Se corrigieron los 17 hallazgos en 72eea0e, quedaron registrados en 42c72a0 y el responsable de la tesis verificó las correcciones el 30 de noviembre de 2026, hora de Ciudad de México. Las cinco figuras nuevas son diagramas estructurales. Q1, sobre el catálogo y el entorno de medición, queda como decisión de la sesión del capítulo VI. La excepción previa debt-bf0200baa373 queda fuera del alcance."
+}
