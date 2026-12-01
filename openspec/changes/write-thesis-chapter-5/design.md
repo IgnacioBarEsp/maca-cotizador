@@ -9,9 +9,9 @@ El capítulo cubre las cinco secciones de desarrollo, deja documentada la mejora
 ## Decisions
 
 - El índice de la tesis fija el nombre de V y VI. La numeración histórica de #143 se conserva como deriva en la línea base.
-- Se cotejan los bloques integrados contra decisiones, especificaciones y E-009 y E-011 a E-019. Para E-020 se fija el commit de la rama de #121. Las etiquetas Verificado, Parcial y Pendiente se aplican según evidencia, entorno y alcance.
-- Se documenta E1 como implementación parcial, y G1, la ficha y la lista A de 134-A como diseño aprobado y pendiente de programación. La comparación del arnés aclara que las rondas corresponden a tareas distintas.
-- Se incorporan los tres derivados revisados. Las figuras 5.1 a 5.4 y 5.8 llevan una indicación visible de maquetación pendiente.
+- Se cotejan los bloques integrados contra decisiones, especificaciones y E-009 y E-011 a E-019. Para E-020 se fijan dos revisiones de la rama de #121 para distinguir el ensayo D7 del recorrido visual posterior. Las etiquetas Verificado, Parcial y Pendiente se aplican según evidencia, entorno y alcance.
+- Se documentan E1, los nombres por porcentaje real y G1 en estado parcial por las pruebas de su rama. La ficha y la lista A de 134-A tienen diseño aprobado y programación pendiente. La comparación del arnés aclara que las rondas corresponden a tareas distintas.
+- Se incorporan los tres derivados iniciales, cuatro diagramas y una comparación de Cotizar con recortes de E-014 y E-015. Se inspecciona cada figura antes de versionarla.
 - El formato Markdown y las figuras PNG aprovechan la estructura existente. Las capturas íntegras y la exportación directa a PDF quedan fuera del flujo de redacción de este capítulo. No hay dependencias, licencias, servicios ni formatos nuevos por mantener.
 
 ## Risks / Trade-offs

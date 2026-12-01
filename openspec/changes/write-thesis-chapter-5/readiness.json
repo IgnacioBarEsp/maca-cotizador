@@ -16,14 +16,14 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "Índice, capítulo, bibliografía, tres figuras y los artefactos de propuesta presentes. npm run residency:state:check: PASS de las seis guías y PASS de 15 directorios privados ignorados y sin archivos rastreados.",
+      "evidence": "Índice, capítulo, bibliografía, ocho figuras y artefactos del change presentes. npm run residency:state:check verifica seis guías y 15 directorios privados ignorados y sin archivos rastreados.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "Comprobación de destinos y anclas Markdown en 13 archivos: 164 enlaces relativos, 0 rotos. Se comprobaron las tres referencias a PNG.",
+      "evidence": "Comprobación de destinos, anclas y líneas en 14 archivos Markdown: 199 enlaces relativos, 0 rotos. Ocho referencias a figuras PNG verificadas.",
       "justification": null,
       "profileCondition": null
     },
@@ -37,7 +37,7 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "Cotejo editorial contra decisiones, specs y E-009, E-011–E-019 y E-020 de #121. 0 contactos, nombres de personas de MACA, importes o factores operativos en el capítulo. Tres PNG cotejados visualmente, idénticos a los derivados sanitizados y sin chunks textuales ni EXIF. La revisión adversarial de la versión integrada sigue pendiente.",
+      "evidence": "Se cotejaron los estados, el orden de integración y el corte local del 30 de noviembre de 2026. El capítulo omite factores de MACA, importes y proporciones comerciales derivadas. Se inspeccionaron ocho figuras, entre diagramas, recortes ficticios y derivados sanitizados, sin bloques textuales ni EXIF.",
       "justification": null,
       "profileCondition": null
     },
@@ -108,7 +108,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/write-thesis-chapter-5/brownfield-baseline.md",
-      "justification": "El índice de la tesis fija V como Desarrollo del sistema y VI como Resultados. #143 conserva su numeración histórica y registra el alcance vigente.",
+      "justification": "El índice fija V como Desarrollo del sistema y VI como Resultados. #143 conserva su numeración histórica. El capítulo y su change usan el corte del 30 de noviembre de 2026, hora de Ciudad de México. Las correcciones de fechas de las fuentes en main se atienden por separado.",
       "profileCondition": null
     }
   ],

@@ -11,7 +11,7 @@ The thesis SHALL include an indexed chapter V titled â€œDesarrollo del sistemaâ€
 #### Scenario: An approved design or unmerged implementation is described
 - **WHEN** only a design decision or an unmerged implementation can be verified
 - **THEN** the chapter distinguishes design approval from programming and branch evidence from integration
-- **AND** it marks E1 as partial and G1 and the 134-A redesign as pending programming at the stated cutoff
+- **AND** it marks E1, G1, and real-percentage naming as partial and the 134-A redesign as pending programming at the stated cutoff
 
 ### Requirement: Chapter V preserves privacy and discloses missing figures
 

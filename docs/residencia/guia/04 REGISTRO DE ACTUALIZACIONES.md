@@ -2,9 +2,9 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
-## Corte del 1 de diciembre de 2026 – Tesis
+## Corte del 30 de noviembre de 2026 – Tesis
 
-- **Capítulo V en revisión (#143).** Se documentaron requisitos, arquitectura, datos, experiencia e implementación. Se incorporaron tres figuras sanitizadas. Quedan la revisión adversarial y cinco figuras por maquetar. [Capítulo V](../tesis/capitulo-5-desarrollo.md).
+- **Capítulo V en revisión (#143).** Se documentaron requisitos, arquitectura, datos, experiencia e implementación. Se incorporaron ocho figuras y se corrigieron los hallazgos de la revisión. Queda por confirmar en la sesión con MACA qué catálogo, casos y entorno se usarán para medir. [Capítulo V](../tesis/capitulo-5-desarrollo.md).
 
 ## 29 de noviembre de 2026 – Pedidos
 

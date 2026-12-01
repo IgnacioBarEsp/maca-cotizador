@@ -4,13 +4,13 @@ Plan maestro: Residencia MACA 2026, [backlog y horas](../../../docs/residencia/0
 
 ## Why
 
-El desarrollo del sistema requiere un capítulo trazable al rubro 12 del Anexo XXVIII. La evidencia de software, las decisiones de diseño y las actividades previstas se distinguen por su alcance al corte documental del 1 de diciembre de 2026.
+El desarrollo del sistema requiere un capítulo trazable al rubro 12 del Anexo XXVIII. La evidencia de software, las decisiones de diseño y las actividades previstas se distinguen por su alcance al corte documental del 30 de noviembre de 2026.
 
 ## What Changes
 
 - Incorporar el capítulo V con requisitos, arquitectura, modelo de datos, diseño de experiencia e implementación por bloques.
-- Actualizar su índice, referencias y trazabilidad de residencia. Incorporar tres figuras sanitizadas y registrar las cinco pendientes de maquetación.
-- Registrar E1 de #121 como parcial y G1 y 134-A como pendientes de programación. Documentar el ajuste del protocolo a partir de #150, #152 y #154.
+- Actualizar su índice, referencias y trazabilidad de residencia. Incorporar ocho figuras revisadas, entre diagramas, comparaciones y capturas sanitizadas.
+- Registrar E1, los nombres por porcentaje real y G1 de #121 como parciales, y 134-A como pendiente de programación. Documentar el ajuste del protocolo a partir de #150, #152 y #154.
 
 ## Capabilities
 
@@ -25,6 +25,6 @@ Ninguna.
 ## Impact
 
 - Superficie `documentation`. Los riesgos son atribuir a producción resultados de QA y trasladar datos privados al texto o a las figuras. Se cotejarán fuentes y entornos y se inspeccionará cada figura.
-- La revisión adversarial independiente y la maquetación de cinco figuras permanecen abiertas.
+- La revisión adversarial identificó correcciones de trazabilidad, alcance y privacidad. La elección de catálogo, casos y entorno para la medición queda abierta para la sesión con MACA.
 - Para revertir, se revierten los commits documentales y se comprueban los enlaces y el estado de residencia.
 - El capítulo VI, las mediciones con MACA, el piloto, el PDF final y la implementación de producto quedan fuera de alcance.
