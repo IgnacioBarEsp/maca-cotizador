@@ -1,19 +1,22 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { assemble, references, renderCover } from "./exportar.mjs";
+import {
+  assemble, findOnPath, normalizeLinks, publishPair, references, renderCover,
+  resolveExecutable, resolveTools,
+} from "./exportar.mjs";
 
 const template = readFileSync(new URL("preliminares.md", import.meta.url), "utf8");
 
 test("la portada predeterminada muestra marcadores y escapa datos explícitos", () => {
   const document = renderCover(template);
-  assert.match(document, /Nombre del alumno/);
-  assert.match(document, /Nombre del asesor interno/);
-  assert.match(document, /Nombre del asesor externo/);
-  assert.match(document, /Nombre de la empresa/);
+  for (const marker of ["Nombre del alumno", "Nombre del asesor interno", "Nombre del asesor externo", "Nombre de la empresa", "Periodo escolar"]) {
+    assert.match(document, new RegExp(marker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  }
   assert.match(renderCover(template, { alumno: "Persona *Ficticia*" }), /Persona \\\*Ficticia\\\*/);
+  assert.match(renderCover(template, { periodo: "Agosto–diciembre de 2026" }), /Agosto–diciembre de 2026/);
   assert.throws(() => renderCover(template, { alumno: "Línea\n# título" }), /inválido/);
   assert.throws(() => renderCover(template, { unknown: "dato" }), /inválido/);
 });
@@ -32,6 +35,26 @@ test("la bibliografía preserva títulos, elimina duplicados y omite las notas d
   ]);
 });
 
+test("los enlaces internos se convierten en anclas y los enlaces privados se retiran", () => {
+  const input = [
+    "[Metodología](capitulo-4-metodologia.md)",
+    "[Capítulo IV](capitulo-4-metodologia.md#introducción)",
+    "[Fuentes](referencias.md)",
+    "[Externo](https://example.org/fuente)",
+    "[Repositorio privado](https://github.com/IgnacioBarEsp/maca-cotizador/blob/main/docs/residencia/03-decisions.md)",
+    "[Correo](mailto:ejemplo@example.org)",
+    "https://example.org/bibliografia",
+  ].join("\n");
+  const result = normalizeLinks(input);
+  assert.match(result, /\[Metodología\]\(#capítulo-iv.-metodología\)/);
+  assert.match(result, /\[Fuentes\]\(#fuentes-de-información\)/);
+  assert.match(result, /\[Externo\]\(https:\/\/example\.org\/fuente\)/);
+  assert.match(result, /\[Correo\]\(mailto:ejemplo@example\.org\)/);
+  assert.match(result, /https:\/\/example\.org\/bibliografia/);
+  assert.match(result, /^Repositorio privado$/m);
+  assert.doesNotMatch(result, /maca-cotizador/);
+});
+
 test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insumos faltantes", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "thesis-test-"));
   try {
@@ -45,14 +68,65 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     const joined = assemble(dir, template);
     const sections = [...joined.matchAll(/^# CAPÍTULO (I+V?|IV|V)$/gm)].map((match) => match[1]);
     assert.deepEqual(sections, digits);
+    assert.ok(joined.indexOf("THESISFRONTSTART") < joined.indexOf("# CAPÍTULO I"));
+    assert.ok(joined.indexOf("THESISBODYSTART") < joined.indexOf("# CAPÍTULO I"));
     assert.match(joined, /INEGI, 2025a/);
     assert.match(joined, /Fission AI \(s\. f\.-a\)/);
     assert.equal((joined.match(/Thesis Table Caption/g) ?? []).length, 5);
     assert.equal((joined.match(/Thesis Figure Caption/g) ?? []).length, 5);
-    for (const index of ["CONTENTS", "TABLES", "FIGURES"]) assert.match(joined, new RegExp("THESISINDEX" + index));
+    for (const index of ["CONTENTS", "FIGURES", "TABLES"]) assert.match(joined, new RegExp("THESISINDEX" + index));
+    assert.ok(joined.indexOf("THESISINDEXFIGURES") < joined.indexOf("THESISINDEXTABLES"));
     assert.ok(joined.lastIndexOf("# Fuentes de información") > joined.indexOf("# CAPÍTULO V"));
     rmSync(path.join(dir, "capitulo-4-metodologia.md"));
     assert.throws(() => assemble(dir, template), /Falta un capítulo requerido/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("la resolución de herramientas usa PATH, rutas fijadas y diagnósticos por herramienta", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "thesis-tools-"));
+  const executable = path.join(dir, "pandoc.exe");
+  writeFileSync(executable, "");
+  const env = { PATH: dir, PATHEXT: ".EXE", LOCALAPPDATA: path.join(dir, "sin-pandoc") };
+  assert.equal(findOnPath("pandoc", env)?.toLowerCase(), executable.toLowerCase());
+  assert.equal(resolveExecutable("pandoc", env)?.toLowerCase(), executable.toLowerCase());
+  assert.equal(resolveExecutable(path.join(dir, "no-existe.exe"), env), null);
+  assert.throws(() => resolveTools({ ...env, PATH: "" }), /THESIS_PANDOC/);
+  assert.throws(() => resolveTools({ ...env, THESIS_PANDOC: executable, THESIS_LIBREOFFICE: path.join(dir, "no-existe.exe") }), /THESIS_LIBREOFFICE/);
+  const office = path.join(dir, "soffice.exe");
+  writeFileSync(office, "");
+  const soloOffice = path.join(dir, "sin-python", "soffice.exe");
+  mkdirSync(path.dirname(soloOffice), { recursive: true });
+  writeFileSync(soloOffice, "");
+  assert.throws(() => resolveTools({ ...env, THESIS_PANDOC: "pandoc.exe", THESIS_LIBREOFFICE: soloOffice }), /THESIS_UNO_PYTHON/);
+  writeFileSync(path.join(dir, "python.exe"), "");
+  const tools = resolveTools({ ...env, ProgramFiles: path.join(dir, "Program Files") });
+  assert.equal(tools.pandoc.toLowerCase(), executable.toLowerCase());
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test("la publicación atómica restaura el par original cuando falla el segundo renombrado", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "thesis-publish-"));
+  try {
+    const docx = path.join(dir, "tesis.docx");
+    const pdf = path.join(dir, "tesis.pdf");
+    writeFileSync(docx, "docx original");
+    writeFileSync(pdf, "pdf original");
+    const fromDocx = path.join(dir, "nuevo.docx");
+    const fromPdf = path.join(dir, "nuevo.pdf");
+    writeFileSync(fromDocx, "docx nuevo");
+    writeFileSync(fromPdf, "pdf nuevo");
+    const rename = (from, to) => {
+      if (from === fromPdf) throw new Error("Falla simulada.");
+      return renameSync(from, to);
+    };
+    assert.throws(() => publishPair([
+      { from: fromDocx, to: docx },
+      { from: fromPdf, to: pdf },
+    ], { rename }), /Falla simulada/);
+    assert.equal(readFileSync(docx, "utf8"), "docx original");
+    assert.equal(readFileSync(pdf, "utf8"), "pdf original");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

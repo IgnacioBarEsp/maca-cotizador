@@ -5,7 +5,7 @@
 :::
 
 ::: {custom-style="Thesis Cover Title"}
-REPORTE FINAL DE RESIDENCIA PROFESIONAL
+{{documento}}
 
 {{titulo}}
 :::
@@ -24,7 +24,11 @@ Asesor externo: {{asesorExterno}}
 Empresa: {{empresa}}
 
 {{lugarFecha}}
+
+Periodo: {{periodo}}
 :::
+
+THESISFRONTSTART
 
 ::: {custom-style="Thesis Front Heading"}
 AGRADECIMIENTOS
@@ -45,13 +49,13 @@ RESUMEN
 THESISINDEXCONTENTS
 
 ::: {custom-style="Thesis Front Heading"}
-ÍNDICE DE TABLAS
-:::
-
-THESISINDEXTABLES
-
-::: {custom-style="Thesis Front Heading"}
 ÍNDICE DE FIGURAS
 :::
 
 THESISINDEXFIGURES
+
+::: {custom-style="Thesis Front Heading"}
+ÍNDICE DE TABLAS
+:::
+
+THESISINDEXTABLES
