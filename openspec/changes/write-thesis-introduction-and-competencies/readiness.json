@@ -9,21 +9,21 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 17 especificaciones y un change, 18 PASS y 0 FAIL.",
+      "evidence": "30 nov 2026, hora de Ciudad de México. npm run openspec:validate con OpenSpec local 1.6.0: 17 especificaciones y el change, 18 PASS y 0 FAIL.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "Tres piezas y sus enlaces presentes. npm run residency:state:check: PASS de las seis guías y de 15 carpetas privadas ignoradas.",
+      "evidence": "Introducción, competencias, glosario, índice de tesis y artefactos del change presentes. npm run residency:state:check: PASS de la revisión de estado y de 15 carpetas privadas ignoradas y sin archivos rastreados. npm run residency:state:test: 24 PASS; npm run design:test: 17 PASS; ambas sin FAIL.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "11 Markdown y 88 enlaces relativos verificados, con 0 rotos.",
+      "evidence": "Comprobador Markdown de solo lectura sobre 16 archivos de docs/residencia/tesis y del change: 111 enlaces relativos y anclas verificadas, 0 rotos (30 nov 2026).",
       "justification": null,
       "profileCondition": null
     },
@@ -37,7 +37,28 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "Cotejo de las seis competencias con evidencias E-007, E-009, E-011, E-013, E-015–E-019 y #150, #152 y #154. Las personas se aluden por su rol. El capítulo VI y la validación con MACA permanecen pendientes.",
+      "evidence": "Cotejo de las seis competencias con evidencias E-007, E-009, E-011, E-013, E-015–E-019 y #150, #152 y #154. Tras la revisión, el propósito incluye la comparación con la hoja, la medición se declara provisional y el veredicto del primer vistazo se describe con el mismo orden observado. Las personas se aluden por su rol y no se añadieron importes, factores ni datos de clientes. El capítulo VI y la validación con MACA permanecen pendientes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check, 30 nov 2026: sin mutación, cero operaciones y estado estable antes del archivo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check, 30 nov 2026: 38 PASS y 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json durante el cierre, 30 nov 2026: veredicto PASS (15 PASS, 0 FAIL, 1 WARN, 13 SKIP). El aviso corresponde a debt.github en modo no mutante.",
       "justification": null,
       "profileCondition": null
     }
@@ -54,9 +75,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión independiente posterior a la entrega.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/blob/053eb8191d9b77da51fb644ba4d8c92b555f9222/openspec/changes/write-thesis-introduction-and-competencies/tasks.md#revisi%C3%B3n-adversarial-del-30-de-noviembre-de-2026",
+      "justification": "Revisión independiente sobre 95c43b8: 0 Blockers, 1 Major, 3 Minors y 0 Questions nuevas. Se aplicaron las cuatro correcciones en 96c2a3c y el registro se fijó en 053eb81. Q1 continúa abierta para la sesión con MACA.",
       "profileCondition": null
     },
     {
@@ -87,12 +108,12 @@
   "rollback": {
     "strategy": "Revertir los commits de redacción y comprobar el índice y los enlaces de residencia.",
     "status": "verified",
-    "evidence": "git apply --reverse --check aceptó el parche de las cinco rutas documentales.",
+    "evidence": "git apply --reverse --check aceptó el parche de las cinco rutas documentales y del registro de la revisión.",
     "justification": "El alcance se limita a archivos versionados y artefactos locales de prueba."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/blob/053eb8191d9b77da51fb644ba4d8c92b555f9222/openspec/changes/write-thesis-introduction-and-competencies/tasks.md#revisi%C3%B3n-adversarial-del-30-de-noviembre-de-2026",
     "blockers": 0,
     "majors": 0
   },

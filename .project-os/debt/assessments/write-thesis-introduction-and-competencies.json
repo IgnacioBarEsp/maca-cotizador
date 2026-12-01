@@ -1,0 +1,11 @@
+{
+  "date": "2026-11-30",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cambio documental de la introducción general, las competencias y el glosario. La revisión independiente registró 0 Blockers, 1 Major, 3 Minors y 0 Questions nuevas. Se corrigieron los cuatro hallazgos en 96c2a3c y quedaron registrados en 053eb81. Q1, sobre el catálogo, los casos y el entorno de medición, queda como decisión de la sesión con MACA para el capítulo VI. La excepción previa debt-bf0200baa373 queda fuera del alcance.",
+  "flow": "write-thesis-introduction-and-competencies",
+  "schemaVersion": 1
+}

@@ -9,7 +9,7 @@ Originating issue: [#143](https://github.com/IgnacioBarEsp/maca-cotizador/issues
 
 - [x] 2.1 Registrar OpenSpec 18/0, 88 enlaces sin roturas, residencia PASS y sync estable.
 - [x] 2.2 Registrar la revisión adversarial y corregir sus hallazgos de cierre. El registro de abajo identifica el commit de cada corrección.
-- [ ] 2.3 Capturar la deuda y ejecutar la compuerta de archivo.
+- [x] 2.3 Capturar la deuda y ejecutar la compuerta de archivo. `project-os debt capture` dio PASS, resultado `clean` y cero cambios en el registro.
 
 ## Revisión adversarial del 30 de noviembre de 2026
 
