@@ -67,9 +67,10 @@ async function seed() {
   if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
   const clientId = client.id;
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
-  const quote = await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
+  await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
+  const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
   const order = (id: string, folio: string, description: string): OrderRecord => ({
-    id, folio, quoteId: quote.id, clientId, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
+    id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
     totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: '2026-11-30', shiftId: null,
     deliveryTime: null, createdAt: deps.now(), createdBy: deps.author, pending: false, practice: false, lines: draft.lines,
     fields: {}, folioReview: false,

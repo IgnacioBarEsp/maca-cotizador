@@ -1,62 +1,35 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
-import { CLIENT_CHANNELS, isExpired, type ClientChannel, type QuoteStatus } from '../../../shared/src/domain/quote';
+import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/quote';
 import { normalizePhone } from '../../../shared/src/protocol/types';
-import { formatMoney } from '../catalog/format';
-import { paymentSummary } from '../order/payments';
-import { PaperRow } from './OrderKit';
-import { saveClient, searchClients, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
-import { useQuoteClock } from '../quote/useQuoteClock';
+import { openClientContact } from '../platform/clientContact';
+import { readClientRelationships } from '../quote/clientRelationship';
+import { saveClient, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Chips, Empty, Field, Heading, ListItem, Notice, Screen, SearchBox, Title, useBack } from './kit';
-import { color, space } from './theme';
-import { phoneForDisplay } from './labels';
+import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
+import { BackBar, Button, Card, Chips, Empty, Field, Notice, Screen, Title, useBack } from './kit';
+import { color, fontAssets, space } from './theme';
 
 const channelNames: Record<ClientChannel, string> = {
   whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', visita: 'En persona', plataforma: 'Plataforma', otro: 'Otro',
 };
-const statusNames: Record<QuoteStatus, string> = {
-  borrador: 'Borrador', enviada: 'Enviada', aceptada: 'Aceptada', rechazada: 'Rechazada', cancelada: 'Cancelada',
-};
 
-interface ClientListProps {
-  clients: ClientRecord[];
-  query: string;
-  onSearch: (query: string) => void;
-  onOpen: (id: string) => void;
-  onNew: () => void;
-}
-
-function ClientList({ clients, query, onSearch, onOpen, onNew }: ClientListProps) {
-  const found = searchClients(clients, query);
-  return (
-    <>
-      <SearchBox value={query} onChangeText={onSearch} placeholder="Busca por nombre o teléfono" />
-      <Button label="Nueva ficha" variant="secondary" icon="plus" onPress={onNew} />
-      {found.length === 0 ? (
-        <Empty title={query.trim() ? 'No encontramos a nadie con esa búsqueda' : 'Todavía no hay clientes'} art={null} />
-      ) : (
-        <View style={styles.list}>
-          {found.map((client) => (
-            <ListItem key={client.id} title={client.name} detail={client.phone ? phoneForDisplay(client.phone) : channelNames[client.channel]} onPress={() => onOpen(client.id)} />
-          ))}
-        </View>
-      )}
-    </>
-  );
+function useClientRelationships({ quoteData, orderData }: SessionApi) {
+  return useMemo(() => readClientRelationships(quoteData, orderData), [quoteData, orderData]);
 }
 
 interface ClientFormProps {
   api: SessionApi;
   client?: ClientRecord;
+  focusField?: ClientEditField;
   backLabel: string;
   onBack: () => void;
   onSaved: (id: string) => void;
   onUseExisting: (id: string) => void;
 }
 
-function ClientForm({ api, client, backLabel, onBack, onSaved, onUseExisting }: ClientFormProps) {
+function ClientForm({ api, client, focusField, backLabel, onBack, onSaved, onUseExisting }: ClientFormProps) {
   const [input, setInput] = useState<ClientInput>(() => ({
     name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'whatsapp', notes: client?.notes ?? '',
   }));
@@ -107,10 +80,10 @@ function ClientForm({ api, client, backLabel, onBack, onSaved, onUseExisting }: 
         <Button label={saving ? 'Guardando…' : 'Guardar ficha'} onPress={() => void save()} disabled={saving} />
       </View>}>
         <Title size="title">{client ? 'Editar ficha' : 'Nueva ficha'}</Title>
-        <Field label="Nombre" value={input.name} onChangeText={(name) => edit('name', name)} error={attempted ? nameError : null} autoCapitalize="words" />
+        <Field label="Nombre" autoFocus={focusField === 'name'} value={input.name} onChangeText={(name) => edit('name', name)} error={attempted ? nameError : null} autoCapitalize="words" />
         <Field label="Teléfono (opcional)" value={input.phone} onChangeText={(phone) => edit('phone', phone)} inputMode="tel" enterKeyHint="next" error={attempted ? phoneError : null} />
         <Chips label="¿Por dónde te contacta?" options={CLIENT_CHANNELS} names={channelNames} value={input.channel} onChange={(channel) => edit('channel', channel)} />
-        <Field label="Nota (opcional)" value={input.notes} onChangeText={(notes) => edit('notes', notes)} error={attempted ? notesError : null} multiline />
+        <Field label="Nota (opcional)" autoFocus={focusField === 'notes'} value={input.notes} onChangeText={(notes) => edit('notes', notes)} error={attempted ? notesError : null} multiline />
         {duplicate && (
           <Card>
             <Notice tone="warn" animated>Ese teléfono ya está en la ficha de {duplicate.name}.</Notice>
@@ -126,6 +99,7 @@ function ClientForm({ api, client, backLabel, onBack, onSaved, onUseExisting }: 
 export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick: (id: string) => void; onBack: () => void }) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const relationship = useClientRelationships(api);
   useBack(onBack, api.phase === 'lista' && !creating);
   if (creating) return <ClientForm api={api} backLabel="Elegir cliente" onBack={() => setCreating(false)} onSaved={onPick} onUseExisting={onPick} />;
 
@@ -134,22 +108,22 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
       <BackBar label="Cotización" onPress={onBack} />
       <Screen>
         <Title size="title">¿Para quién es?</Title>
-        <ClientList clients={api.quoteData?.clients ?? []} query={query} onSearch={setQuery} onOpen={onPick} onNew={() => setCreating(true)} />
+        <ClientList clients={api.quoteData?.clients ?? []} relationship={relationship} query={query} onSearch={setQuery} onOpen={onPick} onNew={() => setCreating(true)} />
       </Screen>
     </View>
   );
 }
 
-type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile' | 'edit'; id: string };
+type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile'; id: string } | { kind: 'edit'; id: string; field: ClientEditField };
 
-export function ClientsScreen({ api, header, onOpenQuote, onOpenOrder }: {
-  api: SessionApi; header: ReactNode; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void;
+export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
+  api: SessionApi; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void; onNewQuote: (clientId: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ClientView>({ kind: 'list' });
   const clients = api.quoteData?.clients ?? [];
+  const relationship = useClientRelationships(api);
   const client = 'id' in view ? clients.find((item) => item.id === view.id) : undefined;
-  const today = useQuoteClock(view.kind === 'profile');
   const showList = () => setView({ kind: 'list' });
   const showProfile = (id: string) => setView({ kind: 'profile', id });
   const formOpen = view.kind === 'new' || (view.kind === 'edit' && client !== undefined);
@@ -159,44 +133,26 @@ export function ClientsScreen({ api, header, onOpenQuote, onOpenOrder }: {
     return <ClientForm api={api} backLabel="Clientes" onBack={showList} onSaved={showProfile} onUseExisting={showProfile} />;
   }
   if (view.kind === 'edit' && client) {
-    return <ClientForm key={client.id} api={api} client={client} backLabel="Ficha" onBack={() => showProfile(client.id)} onSaved={showProfile} onUseExisting={showProfile} />;
+    return <ClientForm key={client.id} api={api} client={client} focusField={view.field} backLabel="Ficha"
+      onBack={() => showProfile(client.id)} onSaved={showProfile} onUseExisting={showProfile} />;
   }
   if (view.kind === 'profile' || view.kind === 'edit') {
-    const quotes = client ? (api.quoteData?.quotes ?? []).filter((quote) => quote.clientId === client.id) : [];
-    const orders = client ? (api.orderData?.orders ?? []).filter((order) => order.clientId === client.id) : [];
     return (
       <View style={styles.flex}>
         <BackBar label="Clientes" onPress={showList} />
-        <Screen>
+        <Screen scrollKey={view.id}>
           {client ? (
-            <>
-              <Title size="title">{client.name}</Title>
-              <Card>
-                <Heading>Contacto</Heading>
-                {client.phone && <Body>{phoneForDisplay(client.phone)}</Body>}
-                <Body muted>{channelNames[client.channel]}</Body>
-                {client.notes && <Body>{client.notes}</Body>}
-                <Button label="Editar ficha" variant="secondary" onPress={() => setView({ kind: 'edit', id: client.id })} />
-              </Card>
-              <Heading>Pedidos</Heading>
-              {orders.length === 0 && <Body muted>Todavía no hay pedidos para esta ficha.</Body>}
-              {orders.map((order) => {
-                const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
-                const label = balance < 0n ? 'Pagado de más' : 'Saldo';
-                return <PaperRow key={order.id} label={order.description} detail={`${order.folio} · ${order.deliveryDate}\n${formatMoney(order.totalCents)} · ${label} ${formatMoney(balance < 0n ? -balance : balance)}`}
-                  onPress={() => onOpenOrder(order.id)} />;
-              })}
-              <Heading>Cotizaciones</Heading>
-              {quotes.length === 0 ? <Body muted>Todavía no hay cotizaciones para esta ficha.</Body> : (
-                <View style={styles.list}>
-                  {quotes.map((quote) => (
-                    <PaperRow key={quote.id} label={quote.title}
-                      detail={[isExpired(quote, today) ? 'Vencida' : statusNames[quote.status], quote.finalPriceCents === null ? null : formatMoney(quote.finalPriceCents)].filter(Boolean).join(' · ')}
-                      onPress={() => onOpenQuote(quote)} />
-                  ))}
-                </View>
-              )}
-            </>
+            <ClientProfile client={client} relationship={relationship}
+              onEdit={(field) => setView({ kind: 'edit', id: client.id, field })}
+              onContact={(action) => {
+                // Some browsers have no handler for tel:. The available action belongs to the platform.
+                void openClientContact(action, client.phone).catch(() => {});
+              }}
+              onOpenQuote={(id) => {
+                const quote = api.quoteData?.quotes.find((item) => item.id === id);
+                if (quote) onOpenQuote(quote);
+              }}
+              onOpenOrder={onOpenOrder} onNewQuote={() => onNewQuote(client.id)} />
           ) : <Empty title="Esta ficha ya no está disponible" art={null} />}
         </Screen>
       </View>
@@ -204,18 +160,15 @@ export function ClientsScreen({ api, header, onOpenQuote, onOpenOrder }: {
   }
 
   return (
-    <View style={styles.flex}>
-      {header}
-      <Screen>
-        <Title size="title">Clientes</Title>
-        <ClientList clients={clients} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />
-      </Screen>
-    </View>
+    <Screen>
+      <Text accessibilityRole="header" style={styles.title}>Clientes</Text>
+      <ClientList clients={clients} relationship={relationship} query={query} onSearch={setQuery} onOpen={showProfile} onNew={() => setView({ kind: 'new' })} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  list: { gap: space.sm },
+  title: { fontFamily: fontAssets.serif, fontSize: 30, lineHeight: 35, color: color.ink, marginTop: 30 },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });

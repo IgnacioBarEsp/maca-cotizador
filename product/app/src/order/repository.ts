@@ -6,6 +6,7 @@ import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protoc
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
+import { addClientReadGap, clientReadGaps } from '../quote/unreadableClients';
 import { paymentFields, readPayments, type PaymentInput } from './payments';
 
 export interface OrderRecord {
@@ -61,9 +62,13 @@ type Zone = { id: string; name: string; suggestedCents: number };
 export function readOrders(records: LocalRecord[]) {
   const settings = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted)?.fields;
   let unreadable = 0;
+  const gaps = clientReadGaps();
   const orders = records.flatMap((record) => {
     const order = readOrder(record);
-    if (!order && record.entity === 'order' && !record.deleted) unreadable += 1;
+    if (!order && record.entity === 'order' && !record.deleted) {
+      unreadable += 1;
+      addClientReadGap(gaps, record.fields.clientId);
+    }
     return order ? [order] : [];
   });
   const payments = readPayments(records);
@@ -72,6 +77,7 @@ export function readOrders(records: LocalRecord[]) {
     orders,
     payments,
     unreadable,
+    ...gaps,
     shifts: JSON.parse(String(settings?.shifts ?? SEED_SETTINGS.shifts)) as Shift[],
     zones: JSON.parse(String(settings?.zones ?? SEED_SETTINGS.zones ?? '[]')) as Zone[],
   };

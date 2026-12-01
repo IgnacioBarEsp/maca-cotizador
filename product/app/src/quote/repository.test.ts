@@ -131,9 +131,13 @@ describe('cotizaciones y clientes de la app', () => {
     const stored = records.find((record) => record.entity === 'quote' && record.id === saved.id)!;
     const newer = { ...stored, id: 'cotizacion-de-una-version-nueva', fields: { ...stored.fields, status: 'en_pedido' } };
     const spike = { ...stored, id: 'cotizacion-del-spike', fields: { name: 'Ramo del spike', totalCents: 1000 } };
-    const book = readQuotes([...records, newer, spike]);
+    const forClient = { ...newer, id: 'cotizacion-de-lia', fields: { ...newer.fields, clientId: 'lia' } };
+    const book = readQuotes([...records, newer, spike, forClient, { ...forClient, id: 'de-baja', deleted: true }]);
     expect(book.quotes.map(({ id }) => id)).toEqual([saved.id]);
-    expect(book.unreadable).toBe(1);
+    expect(book.unreadable).toBe(2);
+    expect(book.unreadableWithoutClient).toBe(true);
+    expect(book.unreadableClientIds).toEqual(new Set(['lia']));
+    expect(readQuotes([...records, spike]).unreadableWithoutClient).toBe(false);
     expect(readQuotes(records).unreadable).toBe(0);
     expect(unreadableText(1)).toBe('Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.');
     expect(unreadableText(3)).toContain('Hay 3 cotizaciones');
@@ -536,11 +540,25 @@ describe('cotizaciones y clientes de la app', () => {
     expect(a.status).toBe('saved');
     expect(b).toMatchObject({ status: 'duplicate', client: { name: 'Lía Ficticia', phone: '+525550000001' } });
     const { clients } = await loadQuotes(deps.store);
+    expect(clients[0]?.createdAt).toBe(deps.now());
     expect(searchClients(clients, 'LIA FICT')).toEqual(clients);
     expect(searchClients(clients, '555 000-0001')).toEqual(clients);
     expect(searchClients(clients, '+52 (555) 000-0001')).toEqual(clients);
     expect(searchClients(clients, '555 000-0002')).toEqual([]);
     await expect(saveClient(deps, null, { ...clientInput, phone: '12' })).rejects.toThrow('Revisa el número');
     expect(await deps.store.listPending()).toHaveLength(1);
+  });
+
+  it('editar la nota a partir de la ficha vista conserva el teléfono y canal cambiados por la socia', async () => {
+    const deps = dependencies();
+    const id = await addClient(deps);
+    const record = (await deps.store.getRecord('client', id))!;
+    await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2,
+      fields: { ...record.fields, phone: '+525550000002', channel: 'instagram' },
+    }], {});
+    await expect(saveClient(deps, id, { ...clientInput, notes: 'Rosas blancas' }, clientInput)).resolves.toEqual({ status: 'saved', id });
+    expect((await loadQuotes(deps.store)).clients[0]).toMatchObject({
+      id, phone: '+525550000002', channel: 'instagram', notes: 'Rosas blancas', createdAt: deps.now(),
+    });
   });
 });

@@ -99,6 +99,21 @@ describe('durable order conversion', () => {
     expect(readOrders(await deps.store.listRecords())).toMatchObject({ orders: [], payments: [], unreadable: 2 });
   });
 
+  it('attributes unreadable orders separately from unreadable payments', () => {
+    const badOrder = remote({ entity: 'order', entityId: 'ilegible', opId: 'op', kind: 'create',
+      protocolVersion: 1, deviceId: 'D3', fields: { state: 'invalid', clientId: 'lia' } });
+    const payment = { ...badOrder, entity: 'payment' as const, id: 'pago-ilegible', fields: { clientId: 'otra' } };
+    expect(readOrders([payment])).toMatchObject({
+      unreadable: 1, unreadableClientIds: new Set(), unreadableWithoutClient: false,
+    });
+    expect(readOrders([payment, badOrder])).toMatchObject({
+      unreadable: 2, unreadableClientIds: new Set(['lia']), unreadableWithoutClient: false,
+    });
+    expect(readOrders([badOrder, { ...badOrder, id: 'otro', fields: { clientId: '   ' } }])).toMatchObject({
+      unreadable: 2, unreadableClientIds: new Set(['lia']), unreadableWithoutClient: true,
+    });
+  });
+
   it('rejects two local order IDs for the same accepted quote before enqueueing a second write', async () => {
     const { deps } = await fixture(fakeTransport(() => null));
     const accepted = { kind: 'quote', id: 'cotizacion-propia' } as const;

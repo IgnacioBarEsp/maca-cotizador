@@ -11,6 +11,7 @@ import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
+import { addClientReadGap, clientReadGaps } from './unreadableClients';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -64,12 +65,15 @@ export interface ClientRecord {
   phone: string | null;
   channel: ClientChannel;
   notes: string | null;
+  createdAt: string;
 }
 
 export interface QuoteBook {
   quotes: QuoteRecord[];
   /** Quotes made by the quoter that this version cannot read, for example after a newer version adds a field. */
   unreadable: number;
+  unreadableClientIds: ReadonlySet<string>;
+  unreadableWithoutClient: boolean;
   clients: ClientRecord[];
   validDays: number;
   depositPercent: number;
@@ -122,6 +126,7 @@ function readClient(record: LocalRecord): ClientRecord | null {
     phone: typeof record.fields.phone === 'string' ? normalizePhone(record.fields.phone) || null : null,
     channel: record.fields.channel as ClientChannel,
     notes: optionalText(record.fields.notes),
+    createdAt: record.fields.createdAt as string,
   };
 }
 
@@ -139,6 +144,7 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
   const quotes: QuoteRecord[] = [];
   const clients: ClientRecord[] = [];
   let unreadable = 0;
+  const gaps = clientReadGaps();
   let settings: Fields | undefined;
   for (const record of records) {
     if (record.deleted) continue;
@@ -147,7 +153,10 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
       if (quote) quotes.push(quote);
       // The pre-quoter spike records carry no price snapshot and are skipped on purpose; anything else is counted so
       // the florist learns that a quote exists that she cannot see yet (debt-f75fe431ecf7).
-      else if ('references' in record.fields && 'lines' in record.fields) unreadable += 1;
+      else if ('references' in record.fields && 'lines' in record.fields) {
+        unreadable += 1;
+        addClientReadGap(gaps, record.fields.clientId);
+      }
     } else if (record.entity === 'client') {
       const client = readClient(record);
       if (client) clients.push(client);
@@ -157,7 +166,7 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
   }
   quotes.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
   clients.sort((a, b) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es') || a.id.localeCompare(b.id));
-  return { quotes, unreadable, clients, ...settingValues(settings) };
+  return { quotes, unreadable, ...gaps, clients, ...settingValues(settings) };
 }
 
 export async function loadQuotes(store: RecordStore): Promise<QuoteBook> {
