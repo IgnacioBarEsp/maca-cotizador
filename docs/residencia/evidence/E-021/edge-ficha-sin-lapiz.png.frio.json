@@ -1,0 +1,43 @@
+{
+  "captura": "edge-ficha-sin-lapiz.png",
+  "sha256": "97b18881f75d5687206cde2359724d689aea976810bbdb3c08bccc839aeb7c4e",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:04:19.287Z",
+  "esperado": {
+    "proposito": "Consultar la ficha de Lía y reconocer qué datos se pueden editar ahí mismo.",
+    "accion_principal": "Se abre en el lugar el campo para editar el nombre."
+  },
+  "contexto": null,
+  "pregunta": "Lía Ficticia",
+  "entendio": {
+    "proposito": "Sirve para ver el perfil, los datos de contacto y el historial de pedidos y cotizaciones de una cliente específica.",
+    "accion_principal": "Creo que me permite contactar directamente a la cliente para escribirle por WhatsApp o hacerle una llamada.",
+    "dudas": [
+      "¿Qué significa exactamente el distintivo de 'Clienta de casa'?",
+      "¿Cómo sabe la app automáticamente cuántas cotizaciones se volvieron pedido?",
+      "¿Para qué sirve el botón de '+' que está abajo del todo?"
+    ],
+    "al_tocar": "Como ya estoy dentro de su perfil, tal vez no pase nada o me permita editar la información de la cliente."
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende el propósito de consultar la ficha y reconoce la posibilidad de editar la información.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre de Lía en serif grande",
+      "Los datos y el historial",
+      "El botón + al final de la ficha"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior izquierda",
+      "los dos iconos pequeños en el centro",
+      "la barra de navegación con iconos en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

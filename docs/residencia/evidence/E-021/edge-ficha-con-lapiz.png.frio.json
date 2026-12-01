@@ -1,0 +1,43 @@
+{
+  "captura": "edge-ficha-con-lapiz.png",
+  "sha256": "7f84647c3a58e2b0e3cbd49fc3696d26454d4e7216361ade21ea39776360f7f6",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:05:11.515Z",
+  "esperado": {
+    "proposito": "Consultar la ficha de Lía y reconocer qué datos se pueden editar ahí mismo.",
+    "accion_principal": "Se abre en el lugar el campo para editar el nombre."
+  },
+  "contexto": null,
+  "pregunta": "Lía Ficticia",
+  "entendio": {
+    "proposito": "Es la ficha de perfil de una cliente para ver su historial de compras, preferencias y datos de contacto.",
+    "accion_principal": "Creo que el botón '+' sirve para agregar una nueva cotización o pedido directamente a esta cliente.",
+    "dudas": [
+      "¿Qué significa exactamente el distintivo 'Clienta de casa'?",
+      "¿Dónde puedo ver el desglose de precios de los 9 ramos que menciona abajo?",
+      "¿El botón de 'Escribir' me abre WhatsApp directamente?"
+    ],
+    "al_tocar": "Creo que se abrirá una pantalla para editar el nombre y la información básica de la cliente."
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de la pantalla y la acción principal de edición.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre de Lía en serif grande",
+      "Los datos y el historial",
+      "El botón + al final de la ficha"
+    ],
+    "miro": [
+      "El bloque de texto grande, oscuro y horizontal en la parte superior izquierda",
+      "La barra horizontal con cinco iconos pequeños y claros en el borde inferior",
+      "Los dos iconos medianos oscuros situados uno al lado del otro en la zona central"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

@@ -28,7 +28,7 @@ Change `client-relationships`. Avanza [#134](https://github.com/IgnacioBarEsp/ma
 | 1.5 | PASS | La suite pura comprueba orden por alta e id, supresión de cotizaciones representadas y huecos conocidos/globales. Edge verifica los avisos, que solo se anuncia vacío con lectura íntegra y que no salen «0 de 0» ni NaN. |
 | 2.1 | PASS | Edge comprueba serif, dato por fila, búsqueda por nombre sin acento y por teléfono, alta, retorno y la misma fila en el selector de una cotización. La alternativa A aprobada y D10 resuelven la discrepancia con la inicial mencionada en D1. |
 | 2.2 | PASS | Contrato visual, recorrido Edge y [ficha 5 de 8](E-021/edge-ficha-5-de-8.png) comprueban la secuencia aprobada y el listón de tinta al 62.5 %. |
-| 2.3 | PASS | Edge abre ambos campos con foco, cancela el cambio de nombre, guarda la nota y vuelve a la ficha. Comprueba validación, duplicado, teléfono normalizado y cambio de canal. La prueba de repositorio conserva cambios de la socia al guardar sobre la base vista. |
+| 2.3 | PASS · histórica | La primera implementación probó el foco y el guardado del editor. La decisión posterior de Ignacio sustituyó ese recorrido por 2.8. |
 | 2.4 | PASS | `clientRelationship.test.ts` cubre los seis canales y el cambio de mes y día a medianoche en `America/Mexico_City`. |
 | 2.5 | PASS | Edge abre historiales de 3, 4, 5, 9 y 10 movimientos. Con 9 se ven los 3 más recientes, «Ver sus 9 ramos» y el «+» sin desplazar. Al desplegar, aparecen los nueve en orden. |
 | 2.6 | PASS | Edge cubre 3, 4, 5, 9 y 10 precios, alta con foco, selección y edición tras reordenar, inserción de G1 en sexta posición con resaltado temporal y deshacer con la fila restaurada a la vista. Se conserva el máximo de diez precios. |
@@ -80,11 +80,11 @@ Sobre `b9db611`, respecto a `6e090f8`, la revisión encontró **0 Blockers, 2 Ma
 - [Cotización preasignada](E-021/edge-cotizacion-preasignada.png)
 - [E1 con nueve precios ficticios](E-021/edge-e1-lista-larga.png)
 
-Las capturas del editor y la cotización se conservan de `49a2af9`. La lista y la ficha se actualizaron con D11, junto con la captura nueva de E1.
+Las capturas del editor y la cotización se conservan de `49a2af9`. La lista y la ficha se actualizaron con D11, junto con la captura nueva de E1. Los recorridos vigentes de edición aparecen en la sección de D2 revisada.
 
 La lista mantiene la alternativa A con nombre serif y dato a la derecha, búsqueda por nombre o teléfono y «+» junto al título. La ficha conserva la secuencia, los tamaños y el moño de la casa. D11 devuelve la vista inicial de tres ramos del prototipo y deja «Ver sus 9 ramos» y el «+» a la vista sin desplazar. En la revisión con Ignacio queda esta pregunta. ¿Debe la ficha conservar las pestañas de la app?
 
-El formulario y la cotización usan sus pantallas existentes. Las dos capturas del editor enseñan el foco y los controles originales. La cotización está desplazada hasta «Para tu cliente» para mostrar la preasignación. La foto procede de `landing/assets/fotos/demo-rosas-pastel.webp`.
+Las dos capturas históricas del editor enseñan el foco y los controles de 2.3. La cotización está desplazada hasta «Para tu cliente» para mostrar la preasignación. La foto procede de `landing/assets/fotos/demo-rosas-pastel.webp`.
 
 En E1 la florista revisa el precio base y cómo cambian los otros precios con su factor. Fuente D11 y el diseño de #121. Edge muestra diez elementos al inicio. Regreso, título, foto, costo de ejemplo, tres filas de precio, despliegue, «+» y cálculo. Las dos filas con chevron y el «+» usan objetivos de 48 px. Se conservan el texto, los divisores y la superficie de E1. La foto es la imagen de demostración del repositorio.
 
@@ -127,7 +127,7 @@ En las tres capturas de D11, la prueba en frío obtuvo 1 PASS y 2 FAIL. Primer v
 - PASS · Edge a 360 × 800 midió dos líneas para el nombre ficticio y una sola línea completa para «2 cotizaciones». En la ficha, el título largo ocupa más de una línea y «Cotización» sigue en una sola. El contrato detecta la reintroducción de encogimiento o ancho máximo y cambios al límite de dos líneas. [Lista](E-021/edge-s01-nombre-largo.png) · [Historial](E-021/edge-s01-historial-largo.png)
 - PASS · La lista muestra 4 elementos y la ficha 11 según el presupuesto del protocolo, con 0 líneas de ayuda. Los tamaños, colores y objetivos de 48 px reutilizan las medidas de la auditoría de D11.
 - PASS · App 45 archivos, 458 Vitest y 9 Node. Shared 10 archivos y 103 pruebas. Typecheck de ambos y OpenSpec estricto 18 de 18. Edge 12 de 12 en Clientes y 14 de 14 en Ajustes.
-- SKIP · Comprobación física de la corrección en el S21 pendiente.
+- PASS · Comprobación física de S-01 con el APK de `a32d72b`, registrada en 5.2.
 
 | Captura S-01 | Prueba en frío | Primer vistazo |
 |---|---|---|
@@ -135,3 +135,50 @@ En las tres capturas de D11, la prueba en frío obtuvo 1 PASS y 2 FAIL. Primer v
 | [Historial](E-021/edge-s01-historial-largo.png.frio.json) | PASS · PASA. Reconoció la ficha y que tocar una fila abre el detalle de la cotización. | PASS · PASA. Vio primero el nombre. |
 
 Las señales se tomaron con `google/gemma-4-12b-qat` como único modelo de LM Studio. `lms unload --all` lo descargó al terminar.
+
+## 2.8 · D2 revisada, edición en el lugar
+
+La florista corrige el dato que está mirando, completa una ficha al conocer el nombre o agrega el nombre a la cotización en curso. El problema de D2 era el cambio de pantalla al editar. Cambiar un nombre o una etiqueta habría conservado ese desvío. Fuente D2 revisada y «Editar en el lugar» del protocolo 08.
+
+| Recorrido | Resultado | Evidencia |
+|---|---|---|
+| Nombre y nota | PASS | Edge comprueba foco, posición y serif de 32 en el nombre, guardado con Enter o al salir, nombre vacío restaurado y nota vacía borrada. [Nombre en edición](E-021/edge-ficha-nombre-en-edicion.png) |
+| Teléfono | PASS | Edge comprueba teclado telefónico, rechazo de número inválido, normalización E.164, borrado y aviso con «Usar esa ficha». |
+| Canal | PASS | Edge mide las seis opciones de 48 px y comprueba el check de tinta, la selección con teclado, el guardado y el repliegue. La ficha muestra las opciones debajo del canal y repliega temporalmente los datos de relación para respetar el presupuesto. [Canal desplegado](E-021/edge-ficha-canal-desplegado.png) |
+| Alta desde Clientes | PASS | Una ficha vacía presenta «Nombre» enfocado. Edge confirma que volver sin nombre no escribe y confirmar crea una sola ficha. [Ficha vacía](E-021/edge-ficha-nueva-vacia.png) |
+| Alta desde Cotizar | PASS | El selector muestra la fila con «+» y el nombre escrito cuando no hay coincidencia exacta. Edge comprueba que tocarla crea y asigna a Ágata Ficticia y llega a su revisión. Las búsquedas por teléfono o con coincidencia exacta lo omiten. [Alta en el selector](E-021/edge-selector-alta-en-linea.png) |
+| Concurrencia | PASS | `repository.test.ts` comprueba los cuatro parches de un campo, el duplicado y las revisiones en el mismo campo y en campos distintos. Edge comprueba el aviso de C-02 y que el campo vuelve a enfocar el valor actual. |
+| Contrato visual | PASS | Las mutaciones detectan una pantalla de formulario, el subrayado perdido y controles genéricos. Los recorridos verifican que la ficha o el selector siguen en su lugar durante las acciones. |
+| Prueba física | SKIP | D2 revisada queda para el siguiente lote en S21. |
+
+La [ficha sin lápiz](E-021/edge-ficha-sin-lapiz.png) muestra la implementación y la [ficha con lápiz](E-021/edge-ficha-con-lapiz.png) es una variante exclusiva de la fixture de Edge. ¿El lápiz de tinta junto a cada valor ayuda a reconocer lo editable? Queda como pregunta para Ignacio.
+
+| Autoauditoría D2 a 360 × 800 | Resultado observado |
+|---|---|
+| Elementos visibles | PASS · ficha 12, canal desplegado 11, ficha vacía 2, selector 4. El listón y su cifra muestran la misma relación en un solo grupo. |
+| Jerarquía y color | PASS · serif 32 en el nombre, contraste y tamaños de la ficha, un solo moño en la ficha de Lía. Canal y variante usan tinta. |
+| Ayudas, duplicados e interfaz genérica | PASS · 0 líneas de ayuda, 0 datos repetidos, 0 tarjetas, 0 píldoras y 0 botones con relleno. |
+| Objetivos | PASS · mínimo 48 px para campo y acciones comprobados en Edge. |
+| Recién llegado | SKIP · El resultado de 5.3 corresponde a la versión previa a D2 revisada. |
+
+PASS · App 45 archivos, 468 pruebas Vitest y 9 Node. Shared 10 archivos y 103 pruebas. Typecheck de ambos y OpenSpec estricto 18 de 18. Edge 16 de 16 en Clientes y 14 de 14 en Ajustes.
+
+
+### Prueba en frío
+
+| Captura | Resultado | Qué interpretó |
+|---|---|---|
+| [Nombre en edición](E-021/edge-ficha-nombre-en-edicion.png.frio.json) | FAIL · FALLA | Entendió que podía consultar la ficha y abrir WhatsApp. Pasó por alto la edición activa. |
+| [Canal desplegado](E-021/edge-ficha-canal-desplegado.png.frio.json) | FAIL · FALLA | Esperó abrir el perfil de una red social al tocar un canal. |
+| [Ficha nueva](E-021/edge-ficha-nueva-vacia.png.frio.json) | PASS · PASA | Reconoció el alta al escribir y guardar el nombre. |
+| [Alta en el selector](E-021/edge-selector-alta-en-linea.png.frio.json) | PASS · PASA | Reconoció el propósito de elegir o registrar a alguien y asignar a Ágata. Expresó duda sobre si el «+» abriría un formulario. |
+| [Ficha sin lápiz](E-021/edge-ficha-sin-lapiz.png.frio.json) | PASS · PASA | Al tocar el nombre, dudó entre que no ocurriera nada y poder editar la ficha. |
+| [Ficha con lápiz](E-021/edge-ficha-con-lapiz.png.frio.json) | PASS · PASA | Identificó la edición con más certeza y anticipó que se abriría otra pantalla. |
+
+El juez marcó ambas fichas como PASA. Las respuestas sobre tocar el nombre todavía dejan abierta la pregunta para Ignacio. También quedan para su revisión los dos FALLA de edición.
+
+### Primer vistazo
+
+PASS · Las seis capturas obtuvieron PASA con un orden explícito. En las cinco fichas se vio primero el nombre o su campo. En el selector se vio primero la búsqueda, seguida del título. La acción quedó detrás de lo importante en los seis registros.
+
+Los SHA-256 de los seis registros coinciden con sus capturas de 360 × 800. LM Studio corrió las pruebas con un solo modelo, google/gemma-4-12b-qat. Al terminar, lms unload --all lo descargó y lms ps confirmó que no quedaban modelos cargados.

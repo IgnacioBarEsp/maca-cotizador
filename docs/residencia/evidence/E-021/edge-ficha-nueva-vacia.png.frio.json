@@ -1,0 +1,42 @@
+{
+  "captura": "edge-ficha-nueva-vacia.png",
+  "sha256": "10cc2811a22ae979680b93e9dd963301f2536c5c74ee0570445df03dcd5ab78d",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:02:21.239Z",
+  "esperado": {
+    "proposito": "Dar de alta una clienta escribiendo su nombre en una ficha vacía.",
+    "accion_principal": "Escribir y confirmar el nombre para crear la ficha."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para registrar a un nuevo cliente en mi base de datos.",
+    "accion_principal": "Poder escribir el nombre del cliente para guardarlo en la aplicación.",
+    "dudas": [
+      "¿Qué otros datos necesito llenar además del nombre?",
+      "¿Dónde se guarda la información una vez que termine de escribir?",
+      "¿Aparecen más campos si empiezo a escribir o tengo que bajar la pantalla?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de registro y la acción principal de escribir el nombre.",
+  "primer_vistazo": {
+    "esperado": [
+      "El campo Nombre enfocado en serif grande",
+      "La barra de pestañas",
+      "El regreso a Clientes"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior izquierda",
+      "la línea horizontal larga debajo del texto",
+      "la fila de iconos pequeños en la base"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

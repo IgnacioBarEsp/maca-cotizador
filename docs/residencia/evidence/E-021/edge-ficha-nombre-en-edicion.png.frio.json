@@ -1,0 +1,43 @@
+{
+  "captura": "edge-ficha-nombre-en-edicion.png",
+  "sha256": "26ad462eefb54409e659b61b559b09396e1d684f5694b41dbcc6b4b38fe4bd75",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:00:56.217Z",
+  "esperado": {
+    "proposito": "Editar el nombre de Lía en su propia ficha.",
+    "accion_principal": "Confirmar el nombre en el campo abierto, sin pasar a otra pantalla."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver el historial de pedidos, preferencias y datos de contacto de una cliente específica.",
+    "accion_principal": "Abrir un chat de WhatsApp con la cliente para comunicarme con ella.",
+    "dudas": [
+      "¿Qué significa exactamente el distintivo 'Clienta de casa'?",
+      "¿Cómo se calcula automáticamente que 5 de 8 cotizaciones se volvieron pedido?",
+      "¿Para qué sirve el botón de '+' al final de la lista?",
+      "¿A dónde me lleva el botón de 'Ver sus 9 ramos'?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende que la pantalla sirve para consultar información y contactar a una cliente, no para editar el nombre.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre de Lía en el campo enfocado",
+      "Los datos de contacto y el historial",
+      "Los botones Escribir y Llamar"
+    ],
+    "miro": [
+      "El texto grande y oscuro en la parte superior izquierda",
+      "Los dos iconos oscuros en el centro",
+      "La barra de navegación con cinco iconos en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      3,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}
