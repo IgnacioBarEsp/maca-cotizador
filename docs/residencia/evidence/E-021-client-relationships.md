@@ -118,3 +118,20 @@ En E1 la florista revisa el precio base y cómo cambian los otros precios con su
 | E1 con nueve precios | PASS · PASA según el juez. Reconoció qué edita la pantalla, pero describió el alta como acción y dejó una duda sobre la calculadora. | PASS · PASA. La foto atrajo primero la mirada. | [JSON](E-021/edge-e1-lista-larga.png.frio.json) |
 
 En las tres capturas de D11, la prueba en frío obtuvo 1 PASS y 2 FAIL. Primer vistazo obtuvo 3 PASS. Queda pendiente revisar los FAIL con Ignacio. Los registros coinciden con el SHA-256 de sus PNG. Al terminar, `lms unload --all` descargó el único modelo y `lms ps` confirmó que no quedaban modelos cargados.
+
+## S-01 · Dato de Clientes en el Galaxy S21
+
+- FAIL · En el Galaxy S21, el APK de `fc63190` partió la etiqueta «1 cotización» a media palabra junto a un nombre ficticio de dos líneas. La fila repartía la reducción de ancho entre el nombre y el dato. La causa estaba en el diseño de la fila, así que cambiar el nombre o la cifra habría ocultado el problema.
+- PASS · La florista reconoce a la clienta por su nombre y lee a la derecha cuántos pedidos o cotizaciones lleva. En la ficha consulta el título, la fecha y el tipo de cada ramo. Fuentes D1, D7, D10 y el hallazgo del S21.
+- PASS · El dato reserva su ancho y el nombre usa el espacio restante con un máximo de dos líneas. Si el nombre excede ese espacio, la fila mantiene el nombre completo en su etiqueta accesible. El historial reserva también todo el ancho de «Pedido» o «Cotización».
+- PASS · Edge a 360 × 800 midió dos líneas para el nombre ficticio y una sola línea completa para «2 cotizaciones». En la ficha, el título largo ocupa más de una línea y «Cotización» sigue en una sola. El contrato detecta la reintroducción de encogimiento o ancho máximo y cambios al límite de dos líneas. [Lista](E-021/edge-s01-nombre-largo.png) · [Historial](E-021/edge-s01-historial-largo.png)
+- PASS · La lista muestra 4 elementos y la ficha 11 según el presupuesto del protocolo, con 0 líneas de ayuda. Los tamaños, colores y objetivos de 48 px reutilizan las medidas de la auditoría de D11.
+- PASS · App 45 archivos, 458 Vitest y 9 Node. Shared 10 archivos y 103 pruebas. Typecheck de ambos y OpenSpec estricto 18 de 18. Edge 12 de 12 en Clientes y 14 de 14 en Ajustes.
+- SKIP · Comprobación física de la corrección en el S21 pendiente.
+
+| Captura S-01 | Prueba en frío | Primer vistazo |
+|---|---|---|
+| [Lista](E-021/edge-s01-nombre-largo.png.frio.json) | FAIL · FALLA. Identificó el registro de clientas y sus cifras. Interpretó el alta como acción principal. | PASS · PASA. Vio primero el título. |
+| [Historial](E-021/edge-s01-historial-largo.png.frio.json) | PASS · PASA. Reconoció la ficha y que tocar una fila abre el detalle de la cotización. | PASS · PASA. Vio primero el nombre. |
+
+Las señales se tomaron con `google/gemma-4-12b-qat` como único modelo de LM Studio. `lms unload --all` lo descargó al terminar.

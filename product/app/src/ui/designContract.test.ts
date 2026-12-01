@@ -135,6 +135,14 @@ function clientRelationshipViolations(text: string): string[] {
   }
   if (!/ribbonFill:\s*\{[^}]*backgroundColor: color\.ink/.test(text)
     || !text.includes('history.length >= 4 && index < shown.rows.length - 1 && styles.divider')) violations.push('listón y divisores');
+  const datum = /^\s*datum:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
+  const historyType = /^\s*historyType:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
+  if ([datum, historyType].some((style) => !/\bflexShrink:\s*0\b/.test(style) || /\bmaxWidth\b/.test(style))
+    || !text.includes('style={[styles.historyDetail, styles.historyType]}>{label}')) violations.push('dato de una línea');
+  if (!/^\s*listName:\s*\{[^}]*\bflex:\s*1\b[^}]*\bminWidth:\s*0\b/m.test(text)
+    || !text.includes("native: { numberOfLines: 2, ellipsizeMode: 'clip' as const }")
+    || !text.includes("web: { maxHeight: listNameLineHeight * 2, overflow: 'hidden' as const }")
+    || !text.includes('<Text style={styles.listName} {...nativeListNameLimit}>')) violations.push('nombre hasta dos líneas');
   return violations;
 }
 
@@ -164,6 +172,11 @@ describe('contrato visual', () => {
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
     ['título con punto', '{client.name}</Text>', '<Title>Clientes.</Title></Text>'],
     ['texto cortado', '<Text style={styles.listName}', '<Text numberOfLines={1} style={styles.listName}'],
+    ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
+    ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
+    ['nombre hasta dos líneas', 'numberOfLines: 2, ellipsizeMode:', 'numberOfLines: 3, ellipsizeMode:'],
+    ['nombre hasta dos líneas', "ellipsizeMode: 'clip' as const", "ellipsizeMode: 'tail' as const"],
+    ['nombre hasta dos líneas', 'maxHeight: listNameLineHeight * 2', 'maxHeight: listNameLineHeight * 3'],
   ])('Clientes detecta %s en una copia modificada', (rule, before, after) => {
     withMutatedCopy('ClientRelationships.tsx', before, after, (read) =>
       expect(clientRelationshipViolations(read('ClientRelationships.tsx'))).toContain(rule));

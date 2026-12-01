@@ -1,0 +1,42 @@
+{
+  "captura": "edge-s01-nombre-largo.png",
+  "sha256": "177214242fc77017e4fa3132b8aa84f1446039c2849eda7997d511d4b0f50346",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T19:31:32.575Z",
+  "esperado": {
+    "proposito": "Reconocer a las clientas y ver el dato de pedidos o cotizaciones de cada una.",
+    "accion_principal": "Abrir una ficha existente tocando el nombre."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es el registro de mis clientes donde puedo ver cuántos pedidos y cotizaciones ha hecho cada uno.",
+    "accion_principal": "Registrar a un cliente nuevo en mi base de datos.",
+    "dudas": [
+      "¿Qué pasa si le doy clic al nombre de una clienta?",
+      "¿Qué significa el icono de la flor que tiene Lía Ficticia?",
+      "¿Por qué Vera dice 'Nueva' y no tiene número de pedidos?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "La acción principal entendida (registrar un cliente) no coincide con la acción esperada (abrir una ficha existente).",
+  "primer_vistazo": {
+    "esperado": [
+      "El título Clientes y los nombres de las clientas",
+      "Los datos de relación a la derecha",
+      "El signo más al lado del título"
+    ],
+    "miro": [
+      "El texto grande y oscuro en la esquina superior izquierda",
+      "El pequeño bloque amarillo brillante a la derecha",
+      "La barra horizontal con iconos en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      2,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

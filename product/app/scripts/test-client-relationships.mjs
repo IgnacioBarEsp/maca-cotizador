@@ -98,6 +98,27 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.doesNotMatch(await page.locator('body').innerText(), privateClientData);
     }
 
+    async function textGeometry(locator) {
+      return locator.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const fragments = [...range.getClientRects()];
+        return {
+          height: box.height,
+          lineHeight: parseFloat(getComputedStyle(node).lineHeight) || fragments[0]?.height,
+          lines: new Set(fragments.map(({ top }) => top)).size,
+          contained: fragments.every((rect) => rect.left >= box.left - 1 && rect.right <= box.right + 1),
+        };
+      });
+    }
+
+    async function assertOneLine(datum, expected) {
+      assert.equal(await datum.innerText(), expected);
+      const { height, lineHeight, lines, contained } = await textGeometry(datum);
+      assert.ok(height > 0 && Math.abs(height - lineHeight) <= 1 && lines === 1 && contained, expected);
+    }
+
     await suite.test('lista con búsqueda, relación, alta y objetivos de 48 px', async () => {
       await openClients();
       const search = page.getByRole('searchbox', { name: 'Buscar por nombre o teléfono' })
@@ -275,6 +296,26 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await page.getByRole('textbox', { name: 'Buscar por nombre o teléfono' })
         .or(page.getByRole('searchbox', { name: 'Buscar por nombre o teléfono' })).fill('Zeta 23');
       await button('Zeta 23 Ficticia, Nueva').waitFor();
+    });
+
+    await suite.test('S-01 reserva una línea para el dato junto a nombres y títulos largos', async () => {
+      const longName = 'Clienta Ficticia de Nombre Muy Largo';
+      const longTitle = 'Ramo ficticio de rosas blancas para un aniversario de muestra';
+      await openClients('?long-name');
+      const row = button(longName + ', 2 cotizaciones');
+      await row.waitFor();
+      await page.evaluate(() => document.fonts.ready.then(() => true));
+      const nameGeometry = await textGeometry(row.getByText(longName, { exact: true }));
+      assert.equal(nameGeometry.lines, 2);
+      assert.equal(nameGeometry.height, nameGeometry.lineHeight * 2);
+      await assertOneLine(row.getByText('2 cotizaciones', { exact: true }), '2 cotizaciones');
+      await capture('edge-s01-nombre-largo');
+      await row.click();
+      const movement = button(longTitle + ', 29 de noviembre, Cotización');
+      await movement.waitFor();
+      assert.ok((await textGeometry(movement.getByText(longTitle, { exact: true }))).lines >= 2);
+      await assertOneLine(movement.getByText('Cotización', { exact: true }), 'Cotización');
+      await capture('edge-s01-historial-largo');
     });
 
     await suite.test('C-02 muestra el aviso de Precios y enfoca el valor actual sin guardar el conflicto', async () => {

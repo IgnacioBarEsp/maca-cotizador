@@ -1,0 +1,42 @@
+{
+  "captura": "edge-s01-historial-largo.png",
+  "sha256": "c4f25313067c884105cdfa9647aef9f35784ff0ebc2f92dada9fcdc923386e63",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T19:32:17.346Z",
+  "esperado": {
+    "proposito": "Consultar la ficha de una clienta y ver los ramos de su historial con fecha y tipo.",
+    "accion_principal": "Abrir la cotización al tocar su fila en el historial."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la ficha de perfil de una cliente para ver sus datos de contacto y el historial de los ramos que me ha pedido.",
+    "accion_principal": "Creo que si toco uno de los ramos de la lista, me lleva a ver el detalle de esa cotización específica.",
+    "dudas": [
+      "¿Para qué sirve el signo de más (+)?",
+      "¿Cómo puedo escribir o editar algo en la sección de 'Nota'?",
+      "¿Por qué dice que 0 de 2 se volvieron pedido si yo sé que ya me han comprado antes?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de la pantalla y la acción principal esperada.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre de la clienta en serif y su historial",
+      "La fecha y el tipo de cada movimiento",
+      "El signo más bajo el historial"
+    ],
+    "miro": [
+      "El bloque de texto grande, oscuro y rectangular en la parte superior",
+      "La barra horizontal blanca con iconos pequeños en la base",
+      "El pequeño punto amarillo brillante debajo del título principal"
+    ],
+    "zonas": [
+      1,
+      0,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

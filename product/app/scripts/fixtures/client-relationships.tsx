@@ -62,6 +62,14 @@ async function seed() {
     const quote = await saveDraft(at, editDraft(draft, { clientId, title }));
     return transitionQuote(at, quote.id, 'enviada');
   }
+  if (flags.has('long-name')) {
+    const client = await saveClient(deps, null, {
+      name: 'Clienta Ficticia de Nombre Muy Largo', phone: '', channel: 'whatsapp', notes: '',
+    });
+    if (client.status !== 'saved') throw new Error('No se creó la ficha de nombre largo.');
+    await sent(client.id, 'Ramo ficticio de rosas blancas para un aniversario de muestra', '11-29');
+    await sent(client.id, 'Ramo azul de muestra', '11-28');
+  }
   const orders: OrderRecord[] = [];
   function delivery(clientId: string, quoteId: string, description: string, day: string) {
     const id = newId();

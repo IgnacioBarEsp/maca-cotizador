@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { clientHistoryDate, clientSince, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
 import { searchClients, type ClientRecord } from '../quote/repository';
 import { Icon } from './art';
@@ -9,6 +9,11 @@ import { GoldDrawing } from './OrderKit';
 import { color, fontAssets, space, TARGET } from './theme';
 
 export type ClientEditField = 'name' | 'notes';
+
+const listNameLineHeight = 24;
+const nativeListNameLimit = Platform.select({
+  native: { numberOfLines: 2, ellipsizeMode: 'clip' as const },
+});
 
 function RelationshipBow() {
   return <GoldDrawing kind="bow" size={22} />;
@@ -43,7 +48,7 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
           <Tap key={client.id} wide onPress={() => onOpen(client.id)}
             accessibilityLabel={[client.name, listDatum, atHome ? level : null].filter(Boolean).join(', ')}
             style={[styles.listRow, found.length >= 4 && index < found.length - 1 && styles.divider]}>
-            <Text style={styles.listName}>{client.name}</Text>
+            <Text style={styles.listName} {...nativeListNameLimit}>{client.name}</Text>
             {listDatum && <View style={styles.datum}>
               {atHome && <RelationshipBow />}
               <Text style={[styles.detail, atHome && styles.goldText]}>{listDatum}</Text>
@@ -114,7 +119,7 @@ export function ClientProfile({ client, relationship, onEdit, onContact, onOpenQ
               <Text style={styles.historyName}>{item.title}</Text>
               <Text style={styles.historyDetail}>{date}</Text>
             </View>
-            <Text style={styles.historyDetail}>{label}</Text>
+            <Text style={[styles.historyDetail, styles.historyType]}>{label}</Text>
           </Tap>
         );
       })}
@@ -131,8 +136,9 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: space.sm },
   listTitle: { fontFamily: fontAssets.serif, fontSize: 30, lineHeight: 35, color: color.ink },
   listRow: { minHeight: 60, paddingVertical: 10, flexDirection: 'row', gap: space.md, alignItems: 'center', justifyContent: 'space-between' },
-  listName: { fontFamily: fontAssets.serif, fontSize: 19.5, lineHeight: 24, color: color.ink, flexShrink: 1 },
-  datum: { flexDirection: 'row', alignItems: 'center', gap: space.xs, maxWidth: '52%', flexShrink: 1 },
+  listName: { fontFamily: fontAssets.serif, fontSize: 19.5, lineHeight: listNameLineHeight, color: color.ink, flex: 1, minWidth: 0,
+    ...Platform.select({ web: { maxHeight: listNameLineHeight * 2, overflow: 'hidden' as const } }) },
+  datum: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   divider: { borderBottomWidth: 1, borderBottomColor: color.line },
   editTarget: { minHeight: TARGET, justifyContent: 'center', alignItems: 'flex-start' },
   editable: { borderBottomColor: color.clientEditable, borderBottomWidth: 1.5, paddingBottom: 3 },
@@ -150,8 +156,9 @@ const styles = StyleSheet.create({
   noteTarget: { marginTop: space.md, marginBottom: space.xs },
   note: { fontFamily: fontAssets.serif, fontSize: 16, lineHeight: 22, color: color.ink },
   historyRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingVertical: 10, gap: space.md },
-  historyTitle: { flex: 1, gap: 2 },
+  historyTitle: { flex: 1, minWidth: 0, gap: 2 },
   historyName: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
   historyDetail: { fontFamily: fontAssets.sans, fontSize: 12.5, color: color.muted },
+  historyType: { flexShrink: 0 },
   plus: { width: TARGET, minHeight: TARGET, justifyContent: 'center' },
 });
