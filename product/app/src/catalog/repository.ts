@@ -5,7 +5,7 @@
 import { MissingMaterialError, duplicateNames, modelTotals, modelsUsingMaterial, normalizeName, recipeLines, type Material, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
 import { draftFields, type MaterialDraft } from '../../../shared/src/domain/catalog-import';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import { totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
+import { PricingRangeError, totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { DEFAULT_PRICING_MODE, initializePrices, isPricingMode, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -157,7 +157,7 @@ export async function loadCatalog(store: RecordStore): Promise<Catalog> {
   return readCatalog(await store.listRecords());
 }
 
-export type CostResult = { ok: true; totals: Totals } | { ok: false; missingMaterialId: string };
+export type CostResult = { ok: true; totals: Totals } | { ok: false; missingMaterialId: string } | { ok: false; overflow: true };
 
 /** Current cost and references of a model or variant, always computed from today's catalog prices. */
 export function modelCost(model: Model, materials: Material[], factors: Factor[], variantId?: string | null): CostResult {
@@ -165,6 +165,7 @@ export function modelCost(model: Model, materials: Material[], factors: Factor[]
     return { ok: true, totals: modelTotals(model, new Map(materials.map((material) => [material.id, material])), factors, variantId) };
   } catch (error) {
     if (error instanceof MissingMaterialError) return { ok: false, missingMaterialId: error.materialId };
+    if (error instanceof PricingRangeError) return { ok: false, overflow: true };
     throw error;
   }
 }
@@ -301,9 +302,18 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
   pricedBefore.set(id, before);
   pricedAfter.set(id, after);
 
+  const references = (model: Model, materials: Map<string, Material>, variantId: string | null, useSeason: boolean) => {
+    try {
+      return totals(recipeLines(model, materials, variantId, useSeason), catalog.factors).references;
+    } catch (error) {
+      if (error instanceof PricingRangeError) return null;
+      throw error;
+    }
+  };
   const changesPrice = (model: Model, useSeason: boolean) => [null, ...model.variants.map(({ id: variantId }) => variantId)].some((variantId) => {
-    const previous = totals(recipeLines(model, pricedBefore, variantId, useSeason), catalog.factors).references;
-    const next = totals(recipeLines(model, pricedAfter, variantId, useSeason), catalog.factors).references;
+    const previous = references(model, pricedBefore, variantId, useSeason);
+    const next = references(model, pricedAfter, variantId, useSeason);
+    if (!previous || !next) return previous !== next;
     return previous.some((reference, index) => reference.priceCents !== next[index]?.priceCents);
   });
 

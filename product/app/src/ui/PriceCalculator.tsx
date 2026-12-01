@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { priceFromCosts, type Totals } from '../../../shared/src/domain/pricing';
+import type { Totals } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { factorFromPercent, MAX_PRICES, priceNameKey, type WorkshopPrice } from '../../../shared/src/domain/workshop-pricing';
 import { BackBar, Tap, Title } from './kit';
 import { FixedPriceScale } from './FixedPriceScale';
-import { priceGainLabel, pricingMoney } from './pricingPreview';
+import { calculatorAmounts, priceGainLabel, pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';
 
 const displayMultiplier = (value: string) => Rational.fromDecimal(value).toFixed(2);
@@ -24,16 +24,16 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
   const unavailable = percent === 100 ? 'Ya es tu precio al 100 %'
     : prices.some((price) => priceNameKey(price.label) === key) ? 'Ya tienes «' + label + '»'
     : prices.length >= MAX_PRICES ? 'Ya tienes 10 precios' : null;
-  const full = totals ? priceFromCosts(totals, base.multiplier) : undefined;
-  const sale = totals && multiplier ? priceFromCosts(totals, multiplier) : undefined;
-  const gain = sale !== undefined && totals ? sale - totals.costCents : undefined;
-  const disabled = !editable || !!unavailable || !multiplier;
+  const amounts = calculatorAmounts(totals, base.multiplier, multiplier);
+  const { full, sale, gain } = amounts ?? {};
+  const disabled = !editable || !!unavailable || !multiplier || amounts === null;
   const activeLabel = unavailable ?? (multiplier ? 'Agregar «' + label + '» con × ' + displayMultiplier(multiplier) : 'Agregar «' + label + '»');
   const baseValue = Math.max(100, Math.min(500, Math.round(Number(base.multiplier) * 10000) / 100));
 
-  function enterPercent(value: string) {
-    setInput(value);
-    if (/^\d{2,3}$/.test(value) && Number(value) >= 50 && Number(value) <= 100) setPercent(Number(value));
+  function finishPercent() {
+    const next = Number(input);
+    if (/^\d{2,3}$/.test(input) && next >= 50 && next <= 100) setPercent(next);
+    setEditing(false);
   }
 
   return <View style={styles.flex}>
@@ -57,8 +57,8 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
           <View style={styles.percentage}>
             <Text style={styles.amount}>Al </Text>
             {editing ? <TextInput autoFocus selectTextOnFocus accessibilityLabel="Porcentaje"
-              inputMode="numeric" keyboardType="number-pad" value={input} maxLength={3}
-              onChangeText={enterPercent} onBlur={() => setEditing(false)} onSubmitEditing={() => setEditing(false)}
+              inputMode="numeric" keyboardType="number-pad" value={input}
+              onChangeText={setInput} onBlur={finishPercent} onSubmitEditing={finishPercent}
               style={[styles.amount, styles.underline, styles.percentInput]} />
               : <Tap instant onPress={() => { setInput(String(percent)); setEditing(true); }}
                 accessibilityLabel={'Editar porcentaje ' + percent} style={styles.percentTarget}>

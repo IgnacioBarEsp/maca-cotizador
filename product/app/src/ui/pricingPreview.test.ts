@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { priceFromCosts } from '../../../shared/src/domain/pricing';
+import { priceFromCosts, PricingRangeError } from '../../../shared/src/domain/pricing';
 import { factorFromPercent, initializePrices, resolveFactors, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Catalog, MaterialRecord } from '../catalog/repository';
 import { openBouquetQuote } from '../quote/repository';
-import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
+import { calculatorAmounts, compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceGainLabel, priceName, proposedPricing, quoteStaleNotice } from './pricingPreview';
 
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
@@ -50,6 +50,25 @@ describe('vista previa de precios', () => {
     expect(factor).toBe('2.08');
     expect(priceFromCosts(sample.totals, factor)).toBe(41600);
     expect(factorFromPercent('1.2345', '90')).toBe('1.1111');
+  });
+
+  it('acepta el mayor centavo persistible y rechaza el siguiente en vista previa y cotización', () => {
+    const limit = Number.MAX_SAFE_INTEGER;
+    const flower = { ...rose, packagePriceCents: (limit - 1) / 2, unitsPerPackage: 1 };
+    const extra: MaterialRecord = { ...rose, id: 'extra', applyFactor: false, packagePriceCents: 1, unitsPerPackage: 1 };
+    const recipeLine = { ...catalog.models[0]!.recipe[0]!, qty: '1' };
+    const model = { ...catalog.models[0]!, recipe: [recipeLine, { ...recipeLine, materialId: extra.id }] };
+    const factors = [{ ...catalog.factors[0]!, multiplier: '2' }];
+    const atLimit = { ...catalog, models: [model], materials: [flower, extra] };
+    const beyond = { ...atLimit, materials: [flower, { ...extra, packagePriceCents: 2 }] };
+
+    const preview = firstPricingExample(atLimit, factors);
+    expect(preview?.totals.references[0]?.priceCents).toBe(limit);
+    expect(calculatorAmounts(preview?.totals, '2', '2')).toMatchObject({ full: limit, sale: limit });
+    expect(openBouquetQuote(model, atLimit.materials, factors).finalPriceCents).toBe(limit);
+    expect(firstPricingExample(beyond, factors)).toBeNull();
+    expect(calculatorAmounts(firstPricingExample(beyond, [])?.totals, '2', '2')).toBeNull();
+    expect(() => openBouquetQuote(model, beyond.materials, factors)).toThrow(PricingRangeError);
   });
 
   it('omite recetas rotas y carga adicionales a su propio precio', () => {

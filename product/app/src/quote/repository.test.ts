@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
@@ -87,6 +88,18 @@ describe('cotizaciones y clientes de la app', () => {
     const manual = repriceDraft(negotiated, catalog.materials, undefined, factors);
     expect(manual).toMatchObject({ finalPriceCents: 27000, finalReason: 'Precio acordado' });
     expect(changedPriceSuggestion(manual)).toBe(35000);
+  });
+
+  it('rechaza actualizar a un importe fuera de rango y conserva el borrador persistido', async () => {
+    const { deps, catalog, draft, operations } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    const current = draftFromRecord(saved);
+    const oversized = catalog.materials.map((material) => ({ ...material, packagePriceCents: Number.MAX_SAFE_INTEGER }));
+    const before = await operations();
+
+    expect(() => repriceDraft(current, oversized, false, catalog.factors)).toThrow(PricingRangeError);
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)).toEqual(saved);
+    expect(await operations()).toEqual(before);
   });
 
   it('avisa aunque los dos modos den el mismo importe y preserva la procedencia hasta actualizar', async () => {

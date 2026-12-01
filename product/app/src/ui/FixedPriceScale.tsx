@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, StyleSheet, Text, View, type DimensionValue, type ViewStyle } from 'react-native';
 import { selectionTick } from '../platform/haptics';
+import { fixedPriceScaleAccessibilityValue } from './fixedPriceScaleAccessibility';
 import { color, space, TARGET, type } from './theme';
 
 const webDragStyle = { touchAction: 'none', cursor: 'ew-resize', userSelect: 'none' } as unknown as ViewStyle;
@@ -48,7 +49,7 @@ export function FixedPriceScale({ min, max, step, majorEvery, labelEvery, value,
     change(min + (direction > 0 ? Math.floor(index) + 1 : Math.ceil(index) - 1) * step);
   }
 
-  const numeric = { min: Number(format(min)), max: Number(format(max)), now: Number(format(value)), text: format(value) };
+  const numeric = fixedPriceScaleAccessibilityValue(Platform.OS, min, max, value, format);
   const webInput = Platform.OS === 'web' ? {
     tabIndex: 0 as const, 'aria-valuemin': numeric.min, 'aria-valuemax': numeric.max,
     'aria-valuenow': numeric.now, 'aria-valuetext': numeric.text,

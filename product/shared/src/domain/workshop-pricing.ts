@@ -57,19 +57,41 @@ export function priceNameKey(label: string): string {
 export function initializePrices(prices: Factor[]): WorkshopPrice[] {
   const base = prices.find((price) => price.isBase);
   if (!base) return [];
-  const names = new Map<string, number>();
-  for (const { label } of prices) {
-    const key = priceNameKey(label);
-    names.set(key, (names.get(key) ?? 0) + 1);
-  }
-  return prices.map((price) => {
+  const rows = prices.map((price) => {
     const ratio = factorRatio(base.multiplier, price.multiplier);
     const proposed = !price.isBase && PERCENT_LABEL.test(price.label.trim()) ? `Al ${ratio.toFixed(0)} %` : price.label;
-    const key = priceNameKey(proposed);
-    const taken = (names.get(key) ?? 0) > Number(key === priceNameKey(price.label));
-    const label = taken ? price.label : proposed;
-    if (!taken && key !== priceNameKey(price.label)) names.set(key, 1);
-    return { ...price, label, percent: trimFraction(ratio.toFixed(16)), isPromo: false };
+    return { price, proposed, originalKey: priceNameKey(price.label), proposedKey: priceNameKey(proposed), ratio };
+  });
+  const occupied = new Map<string, 'original' | 'renamed'>();
+  const labels = prices.map(({ label }) => label);
+
+  // Try renames in list order. A later row may vacate an original name or need it as a fallback.
+  // There are at most ten rows. Existing duplicate names may remain, but a rename cannot create one.
+  function assign(index: number): boolean {
+    const row = rows[index];
+    if (!row) return true;
+    if (row.proposedKey !== row.originalKey && !occupied.has(row.proposedKey)) {
+      occupied.set(row.proposedKey, 'renamed');
+      if (assign(index + 1)) {
+        labels[index] = row.proposed;
+        return true;
+      }
+      occupied.delete(row.proposedKey);
+    }
+
+    const previous = occupied.get(row.originalKey);
+    if (previous === 'renamed') return false;
+    occupied.set(row.originalKey, 'original');
+    if (assign(index + 1)) return true;
+    if (!previous) occupied.delete(row.originalKey);
+    return false;
+  }
+
+  assign(0);
+  const keys = labels.map(priceNameKey);
+  return rows.map(({ price, proposed, originalKey, proposedKey, ratio }, index) => {
+    const sameUniqueName = originalKey === proposedKey && keys.indexOf(originalKey) === keys.lastIndexOf(originalKey);
+    return { ...price, label: sameUniqueName ? proposed : labels[index]!, percent: trimFraction(ratio.toFixed(16)), isPromo: false };
   });
 }
 

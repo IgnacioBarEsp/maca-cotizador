@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { ModelRecord } from '../catalog/repository';
 import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
@@ -198,9 +199,14 @@ function Shell({ api }: { api: SessionApi }) {
   const recoverOrder = (order: OrderRecord) => {
     if (!api.catalog) return;
     const clientId = api.quoteData?.clients.some((client) => client.id === order.clientId) ? order.clientId : null;
-    setQuote(recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
-      modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
-      lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors, api.catalog.pricing.mode));
+    try {
+      setQuote(recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
+        modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
+        lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors, api.catalog.pricing.mode));
+    } catch (error) {
+      if (!(error instanceof PricingRangeError)) throw error;
+      api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
+    }
   };
   const finishOrder = (order: OrderRecord) => {
     setConversion(null);

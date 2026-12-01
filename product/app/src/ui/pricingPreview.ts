@@ -1,6 +1,5 @@
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import type { Factor } from '../../../shared/src/domain/pricing';
-
+import { priceFromCosts, PricingRangeError, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { factorFromPercent, isMultiplier, isPricingMode, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
@@ -22,6 +21,19 @@ export function firstPricingExample(catalog: Catalog, factors: Factor[]) {
     if (cost.ok) return { model, totals: cost.totals };
   }
   return null;
+}
+
+export function calculatorAmounts(totals: Totals | undefined, base: string, multiplier: string | null) {
+  if (!totals) return {};
+  try {
+    const full = priceFromCosts(totals, base);
+    if (multiplier === null) return { full };
+    const sale = priceFromCosts(totals, multiplier);
+    return { full, sale, gain: sale - totals.costCents };
+  } catch (error) {
+    if (error instanceof PricingRangeError) return null;
+    throw error;
+  }
 }
 
 export function priceName(price: WorkshopPrice): string {

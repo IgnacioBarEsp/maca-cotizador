@@ -3,7 +3,7 @@
 // carry a cost or reference that does not follow from its own lines (ADR-001 §5.2: one pricing module).
 
 import { type Material, type Model, recipeLines, trimDecimal } from './catalog';
-import { checkFinalPrice, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
+import { checkFinalPrice, PricingRangeError, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
 import { Rational } from './rational';
 
 export const QUOTE_STATUSES = ['borrador', 'enviada', 'aceptada', 'rechazada', 'cancelada'] as const;
@@ -120,8 +120,8 @@ export function inconsistentNumbers(input: { lines: QuoteSnapshotLine[]; referen
   let expected: ReturnType<typeof storedNumbers>;
   try {
     expected = storedNumbers(input.lines, factorsOf(input.references), input.finalPriceCents ?? null);
-  } catch {
-    return 'costCents';
+  } catch (error) {
+    return error instanceof PricingRangeError ? error.field : 'costCents';
   }
   if (expected.costCents !== input.costCents) return 'costCents';
   if (expected.references.some((reference, index) => reference.priceCents !== input.references[index]?.priceCents)) return 'references';

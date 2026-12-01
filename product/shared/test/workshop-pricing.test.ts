@@ -32,13 +32,39 @@ describe('precios del taller', () => {
     expect(factorFromPercent('0.0001', percentOfFactor('0.0001', '999999999.9999'))).toBe('999999999.9999');
   });
 
-  it('conserva nombres libres y evita colisiones con un nombre original o con otra proporción redondeada', () => {
-    const [base, former, other] = legacy;
-    const free = { ...other!, label: 'Clienta frecuente' };
-    expect(initializePrices([base!, former!, free])[2]?.label).toBe('Clienta frecuente');
-    expect(initializePrices([base!, former!, { ...other!, label: 'al 69,0 %' }])[1]?.label).toBe(former?.label);
-    const sameRatio = { ...other!, multiplier: '1.79' };
-    expect(initializePrices([base!, former!, sameRatio]).map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', '75 %']);
+  it('reusa un nombre que otra fila libera y conserva los datos de las filas', () => {
+    const input = [legacy[0]!, legacy[1]!, { ...legacy[2]!, label: 'al 69,0 %' }];
+    const normalized = initializePrices(input);
+    expect(normalized.map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', 'Al 67 %']);
+    expect(normalized.map(({ id, multiplier }) => ({ id, multiplier })))
+      .toEqual(input.map(({ id, multiplier }) => ({ id, multiplier })));
+    expect(initializePrices(input)).toEqual(normalized);
+    expect(input.map(({ label }) => label)).toEqual(['100 %', '80 %', 'al 69,0 %']);
+  });
+
+  it('resuelve un empate entre proporciones redondeadas por el orden guardado', () => {
+    const [base, first, second] = legacy;
+    const sameRatio = { ...second!, multiplier: '1.79' };
+    expect(initializePrices([base!, first!, sameRatio]).map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', '75 %']);
+    expect(initializePrices([base!, sameRatio, first!]).map(({ label }) => label)).toEqual(['100 %', 'Al 69 %', '80 %']);
+  });
+
+  it('conserva el nombre original si el otro precio mantiene la proporción disputada', () => {
+    const [base, first, second] = legacy;
+    const incumbent = { ...second!, label: 'al 69,0 %', multiplier: '1.79' };
+    expect(initializePrices([base!, first!, incumbent]).map(({ label }) => label)).toEqual(['100 %', '80 %', 'Al 69 %']);
+    expect(initializePrices([base!, first!, { ...second!, label: 'Clienta frecuente' }])[2]?.label).toBe('Clienta frecuente');
+  });
+
+  it('reconsidera un empate cuando la primera opción impediría un intercambio de nombres', () => {
+    const [base, first, second] = legacy;
+    const input = [
+      base!,
+      { ...first!, id: 'tie', label: '75 %', multiplier: '1.75' },
+      { ...first!, label: '90 %', multiplier: '1.75' },
+      { ...second!, label: '67 %', multiplier: '2.34' },
+    ];
+    expect(initializePrices(input).map(({ label }) => label)).toEqual(['100 %', '75 %', 'Al 67 %', 'Al 90 %']);
   });
 
   it('cuantiza una vez a cuatro decimales sin cambiar el porcentaje original', () => {

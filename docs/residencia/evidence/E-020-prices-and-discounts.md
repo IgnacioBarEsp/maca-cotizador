@@ -143,3 +143,18 @@ G1 calcula una referencia a partir del precio completo. El recorrido montado ver
 | Primer vistazo · G1 al 80 % | PASA | Vio primero el texto grande y oscuro, después el rectángulo con borde y al final la barra de pestañas. [Registro](E-020/edge-g1-80.png.frio.json) |
 | Prueba en frío · G1 al 100 % | PASA | Reconoció la consulta del precio completo y la ganancia. Describió la acción como confirmar el precio completo y preguntó si el botón cambia con la regla. [Registro](E-020/edge-g1-100.png.frio.json) |
 | Primer vistazo · G1 al 100 % | PASA | Vio primero el texto grande y oscuro, después el rectángulo inferior con borde y al final la barra de pestañas. [Registro](E-020/edge-g1-100.png.frio.json) |
+
+## Correcciones de la revisión de código del 1 de diciembre de 2026
+
+La revisión de `c78b386` registró **0 Blockers, 0 Majors, 3 Minors y 1 Question**. La hizo el mismo autor de D y E. La revisión independiente sigue pendiente.
+
+| Hallazgo | Corrección verificada |
+|---|---|
+| R-01 · Minor | Los nombres se resuelven sobre la lista final y los empates se evalúan por orden. Shared prueba un nombre liberado, un empate de redondeo, una colisión que permanece y un intercambio de nombres. |
+| R-02 · Minor | Android recibe el rango interno 100–500 y el factor decimal como texto accesible. Web conserva los decimales en ARIA. Hay pruebas unitarias de ambos casos y una comprobación de ARIA en Edge. |
+| R-03 · Minor | El cálculo comprueba el costo y las referencias antes de convertir los centavos exactos a `Number`. La vista previa omite los importes no calculables y la cotización rechaza el desborde. Las pruebas cubren el máximo de 9,007,199,254,740,991 centavos y el primer centavo fuera de rango, además de la conservación del borrador y su bandeja al rechazar un recálculo. |
+| R-04 · Question | Edge comprueba que 49, 101 y 81.5 al confirmar, y 100.5 al salir del campo, conservan el porcentaje, el factor, la ganancia y el alta. |
+
+- PASS · Shared 103 pruebas, Server 123 y App 393 de Vitest y 9 de Node. Pasaron los tres typechecks, OpenSpec estricto 18/18, Edge 7/7 y la transición D4/D8 1/1.
+- PASS · Las tres capturas nominales de E1 y G1 a 360 × 800 en Edge tienen el mismo SHA-256 que las de la sección anterior.
+- Pendiente · Galaxy S21 con TalkBack, revisión independiente y archivo del cambio.

@@ -256,6 +256,9 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await baseScale.focus();
       await page.keyboard.press('ArrowRight');
       await button('Agregar «Al 80 %» con × 2.12').waitFor();
+      assert.equal(await baseScale.getAttribute('aria-valuemin'), '1');
+      assert.equal(await baseScale.getAttribute('aria-valuemax'), '5');
+      assert.equal(await baseScale.getAttribute('aria-valuenow'), '2.65');
       await page.keyboard.press('ArrowLeft');
       await at80.waitFor();
       await button('Cambiar tu precio completo').click();
@@ -338,6 +341,34 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         const faded = getComputedStyle(row).backgroundColor.match(/^rgba\([^,]+,[^,]+,[^,]+, ([\d.]+)\)$/);
         return !!faded && Number(faded[1]) > 0 && Number(faded[1]) < 1;
       }, undefined, { timeout: 900 });
+    });
+
+    await suite.test('G1 descarta entradas inválidas y conserva el último porcentaje confirmado', async () => {
+      await prices();
+      await button('Calcular porcentaje').click();
+      const scale = page.getByRole('slider', { name: 'Porcentaje de tu precio completo' });
+      const add = button('Agregar «Al 80 %» con × 2.08');
+
+      for (const [invalid, blur] of [['49', false], ['101', false], ['81.5', false], ['100.5', true]]) {
+        await button('Editar porcentaje 80').click();
+        const field = box('Porcentaje');
+        await field.fill('');
+        await field.pressSequentially(invalid);
+        assert.equal(await field.inputValue(), invalid);
+        if (blur) await text('Calcular porcentaje').click();
+        else await field.press('Enter');
+
+        await button('Editar porcentaje 80').waitFor();
+        assert.equal(await scale.getAttribute('aria-valuenow'), '80');
+        await text('2.08').waitFor();
+        await page.getByLabel('ganas $216', { exact: true }).waitFor();
+        assert.equal(await add.isEnabled(), true);
+      }
+
+      await add.click();
+      await button('Seleccionar Al 80 %').waitFor();
+      await text('2.08').waitFor();
+      assert.equal(await page.getByRole('button', { name: /^Seleccionar Al / }).count(), 4);
     });
 
     assert.deepEqual(errors, []);

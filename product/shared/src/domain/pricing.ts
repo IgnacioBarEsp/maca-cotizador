@@ -46,8 +46,23 @@ export function lineCost(line: QuoteLine): Rational {
   return qty.mul(packagePrice).div(Rational.of(line.unitsPerPackage));
 }
 
+const MAX_PERSISTED_CENTS = BigInt(Number.MAX_SAFE_INTEGER);
+
+export class PricingRangeError extends RangeError {
+  constructor(readonly field: 'costCents' | 'references') {
+    super('Importe fuera del rango de centavos persistibles');
+    this.name = 'PricingRangeError';
+  }
+}
+
+function persistableCents(amount: Rational, field: PricingRangeError['field']): number {
+  const cents = amount.roundHalfUp();
+  if (cents < 0n || cents > MAX_PERSISTED_CENTS) throw new PricingRangeError(field);
+  return Number(cents);
+}
+
 export function priceFromCosts(costs: Pick<Totals, 'factorCost' | 'plainCost'>, multiplier: string): number {
-  return Number(costs.factorCost.mul(Rational.fromDecimal(multiplier)).add(costs.plainCost).roundHalfUp());
+  return persistableCents(costs.factorCost.mul(Rational.fromDecimal(multiplier)).add(costs.plainCost), 'references');
 }
 
 export function totals(lines: QuoteLine[], factors: Factor[]): Totals {
@@ -58,13 +73,14 @@ export function totals(lines: QuoteLine[], factors: Factor[]): Totals {
     if (line.applyFactor) factorCost = factorCost.add(cost);
     else plainCost = plainCost.add(cost);
   }
+  const costCents = persistableCents(factorCost.add(plainCost), 'costCents');
   const references = factors.map((factor) => ({
     factorId: factor.id,
     label: factor.label,
     multiplier: factor.multiplier,
     priceCents: priceFromCosts({ factorCost, plainCost }, factor.multiplier),
   }));
-  return { factorCost, plainCost, costCents: Number(factorCost.add(plainCost).roundHalfUp()), references };
+  return { factorCost, plainCost, costCents, references };
 }
 
 export interface FinalPriceCheck {
