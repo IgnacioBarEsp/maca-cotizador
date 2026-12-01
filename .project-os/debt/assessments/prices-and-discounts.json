@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "flow": "prices-and-discounts",
+  "date": "2026-12-01",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Restaurar el porcentaje de G1 al ocultar el teclado en Android",
+      "artifact": "product/app/src/ui/PriceCalculator.tsx",
+      "source": "Prueba en Galaxy S21 de #121 (S-01)",
+      "category": "defect",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "En Android, ocultar el teclado o tocar fuera no quita el foco al campo de porcentaje. Un valor inválido como «Al 101» sigue visible junto al factor del porcentaje confirmado hasta que el foco cambia. El alta sigue apagada, así que no se guarda un valor incorrecto.",
+      "remediation": "Al ocultarse el teclado en Android, quitar el foco al campo o restaurar el último porcentaje confirmado. Cubrirlo con una prueba de la app y confirmarlo en el S21.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026",
+          "date": "2026-12-01"
+        }
+      ],
+      "verification": {
+        "method": "En el S21 se escribieron 49 y 101, se ocultó el teclado y se tocó fuera. Después se movió el foco con Tab.",
+        "result": "Confirmado: el campo conserva el texto inválido con foco y vuelve al porcentaje confirmado solo cuando el foco se mueve.",
+        "date": "2026-12-01"
+      }
+    },
+    {
+      "title": "Anunciar en TalkBack el factor decimal de la regla del completo",
+      "artifact": "product/app/src/ui/fixedPriceScaleAccessibility.ts",
+      "source": "Prueba con TalkBack en Galaxy S21 de #121 (S-02)",
+      "category": "defect",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "TalkBack lee la regla del completo como «260, Ajustar tu precio completo, 2.60, Slider». El nombre lleva el decimal, pero el estado anuncia el entero interno que se introdujo con R-02, y al ajustar puede leer solo ese entero.",
+      "remediation": "Publicar en Android el factor decimal como estado hablado, sin el entero interno, conservando los incrementos accesibles. Verificarlo con TalkBack en el S21 con una persona, no con toques inyectados.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026",
+          "date": "2026-12-01"
+        },
+        {
+          "type": "code-reference",
+          "ref": "product/app/src/ui/fixedPriceScaleAccessibility.ts",
+          "date": "2026-12-01"
+        }
+      ],
+      "verification": {
+        "method": "TalkBack 15.1 con la salida de voz visible en pantalla, al enfocar la regla del completo. Lectura de fixedPriceScaleAccessibilityValue para Android.",
+        "result": "Confirmado: Android publica now con el entero interno y el texto decimal; TalkBack lee primero el entero.",
+        "date": "2026-12-01"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cierre de #121. Las revisiones de código, la propia y la independiente, quedaron sin Blockers ni Majors abiertos tras 14f2bbd y 8eb441b. La mitad de diseño deja solo la Question sobre «× 2.60», que decide Ignacio en el PR. La prueba en el S21 dejó dos Minors, S-01 y S-02, y la Question S-03 sobre el valor de respaldo."
+}

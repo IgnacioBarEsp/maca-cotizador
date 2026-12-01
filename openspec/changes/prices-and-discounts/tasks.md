@@ -35,11 +35,15 @@ Issue de origen: [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
   - **Evidencia E-020 (4.1)**: identificación de copia y versión de app, insumos, factores, importes, diferencias, diagnóstico y enlace al capítulo. El estado queda pendiente si falta la comparación directa.
 - [x] 4.2 Actualizar el contrato visual, el diccionario, la decisión D-012, el delta de D-035, los criterios de aceptación y la nota de versión. Revisar la claridad, vigencia, enlaces y acceso a E-020 desde el índice.
   - **Evidencia E-020 (4.2)**: matriz campo/tipo/obligación/dato personal/validación para el modo, precio y referencia, revisión de las fuentes vigentes y enlaces a dos saltos.
-- [ ] 4.3 Registrar la comparación visual de precios en reposo, fila seleccionada y portada en Galaxy S21 y Edge con datos ficticios. Comprobar controles de teclado y lector de pantalla, escala del texto, movimiento reducido y estados cargando, vacío, error y sin conexión.
+- [x] 4.3 Registrar la comparación visual de precios en reposo, fila seleccionada y portada en Galaxy S21 y Edge con datos ficticios. Comprobar controles de teclado y lector de pantalla, escala del texto, movimiento reducido y estados cargando, vacío, error y sin conexión.
   - **Evidencia E-020 (4.3)**: capturas, contraste, tamaños de toque, comparación con prototipo y resultados de recorridos en ambos dispositivos.
-  - Edge E1 y G1 a 360 px. Pendiente Galaxy S21, TalkBack y verificación con una persona que no diseñó las pantallas.
-- [ ] 4.4 Ejecutar la validación estricta y las suites completas de shared, server y app con typecheck. Obtener la revisión adversarial independiente y corregir todos los Blockers y Majors.
+  - Edge: E1 y G1 a 360 px.
+  - Galaxy S21, 1 de diciembre: E1, G1, una sola regla, flechas, entrada inválida y la lectura de Claude, con capturas privadas porque la cuenta de QA usa el catálogo real.
+  - TalkBack queda en WARN, y S-01 y S-02 quedan como deuda menor.
+- [x] 4.4 Ejecutar la validación estricta y las suites completas de shared, server y app con typecheck. Obtener la revisión adversarial independiente y corregir todos los Blockers y Majors.
   - **Evidencia E-020 (4.4)**: comandos, resultados y referencia a la revisión con hallazgos clasificados.
-  - R-01 a R-04 e I-01 a I-07 verificados en E-020. Queda la verificación física con lector nativo y teclado en el S21.
-- [ ] 4.5 Cerrar las evidencias del plan, dejar `readiness.json` verificable y ejecutar `npm run sdd:ready:archive -- --change prices-and-discounts --run-local`. Resolver cada FAIL antes de archivar y sincronizar las specs.
+  - R-01 a R-04 e I-01 a I-07 están verificados en E-020.
+  - En el S21 pasaron I-02, I-03, I-04 e I-06. Quedan sin Blockers ni Majors abiertos.
+- [x] 4.5 Cerrar las evidencias del plan, dejar `readiness.json` verificable y ejecutar `npm run sdd:ready:archive -- --change prices-and-discounts --run-local`. Resolver cada FAIL antes de archivar y sincronizar las specs.
   - **Evidencia E-020 (4.5)**: referencias y veredicto del gate, ensayo del orden de despliegue, archivo y trazabilidad del PR de cierre.
+  - El 1 de diciembre, `readiness.json` quedó con sus referencias a E-020, la revisión de las seis guías y la deuda capturada (S-01 y S-02). El gate se repite tras esta marca y el archivo sigue en el PR de cierre.

@@ -184,3 +184,37 @@ La revisión de `c78b386` registró **0 Blockers, 3 Majors, 4 Minors y 0 Questio
 | Primer vistazo · factor preciso | PASA | Vio el título, luego los números grandes y al final el botón. [Registro](E-020/edge-g1-factor-preciso.png.frio.json) |
 
 Quedan la lectura humana, el Galaxy S21 con TalkBack y teclado físico, y el archivo.
+
+## Galaxy S21 del 1 de diciembre de 2026
+
+Se instaló el APK de release 0.4.0 de `8eb441b` como app de QA (`com.residencia.maca.settingsqa`, SHA-256 `45dd596fe6286ac0…`). El teléfono tiene Android 15 a 360 × 800 dp y TalkBack 15.1. Ignacio entró con la cuenta de QA. Esa cuenta usa el catálogo real del taller, así que las capturas del S21 quedan en la carpeta privada y no se versionan. Esta sección no registra importes.
+
+| Comprobación | Resultado |
+|---|---|
+| App anterior antes de instalar | PASS. Mostraba «Actualiza la app para seguir guardando» con la bandeja vacía, según el orden Worker → app de D8. |
+| E1 en reposo | PASS. «Al 100 %», «Al 69 %» y «Al 67 %» con × 2.60, × 1.80 y × 1.75, cada fila con su venta y su ganancia. |
+| G1 al 80 % y al 100 % | PASS. Al 80 % muestra × 2.08 y «Agregar «Al 80 %» con × 2.08». Al 100 % el alta queda apagada con «Ya es tu precio al 100 %». Un porcentaje que ya existe la apaga con «Ya tienes «Al 67 %»». |
+| I-03 · una regla | PASS. Al abrir la regla del completo se oculta la del porcentaje. Al cerrarla, esa regla vuelve con su valor. |
+| I-04 · sin borrador | PASS. Abrir G1, mover la regla y salir no deja borrador ni pendientes. |
+| I-06 · flechas | PASS. Con la regla enfocada por Tab, las teclas que adb inyecta como teclado la llevan de 80 a 81, luego a 79 y de vuelta a 80, y el alta sigue al valor. No había un teclado Bluetooth; las teclas recorren el mismo camino que las de un teclado de hardware. |
+| I-02 · entrada inválida | PASS. 49 y 101 apagan el alta, y la regla y el factor se quedan en el porcentaje confirmado. Al pasar el foco con Tab, el campo vuelve a ese porcentaje. |
+| S-01 · Minor | En Android, ocultar el teclado o tocar fuera no quita el foco al campo. «Al 101» sigue visible junto al factor del porcentaje confirmado hasta que el foco cambia. El alta sigue apagada. Queda registrado como deuda. |
+| S-02 · Minor | TalkBack anuncia la regla del completo como «260, Ajustar tu precio completo, 2.60, Slider». El nombre lleva el decimal, pero el estado lee el entero interno que se introdujo con R-02. Queda registrado como deuda. |
+| S-03 · Question | Mientras se edita, el valor de respaldo es el porcentaje confirmado al entrar al campo. No es el último válido que se escribió: de 80 a 49 regresa a 67. La decisión queda para Ignacio en el PR. |
+| TalkBack | WARN. Los toques que inyecta adb no respetan la exploración táctil y activaron controles. El borrador resultante se descartó sin guardarse y sin dejar pendientes. Se escucharon el regreso, la regla del completo y la venta con la ganancia. Faltan la indicación «Escribe un entero de 50 a 100.» y el orden del foco con el lector. El árbol accesible sigue este orden: título, regreso, precio completo, porcentaje, factor, resultado, regla y alta. |
+| Lectura de Claude | PASS, sin ser independiente. En E1, los niveles se leen como precios del taller con su venta y su ganancia, «+» agrega un nivel y «Calcular porcentaje» abre la calculadora. En G1, el porcentaje, el factor y el alta se entienden a la primera. El alcance de la regla del completo es menos claro, como en la prueba en frío. |
+
+## Mitad de diseño de la revisión adversarial
+
+Gemini revisó desde un chat aparte las capturas de Edge de E1 y de G1 al 80 % y al 100 %. Claude clasificó cada hallazgo contra el diseño que aprobó Ignacio.
+
+| Hallazgo | Clasificación |
+|---|---|
+| «× 2.60» editable en G1 cambia el precio completo desde la calculadora | Gemini lo marcó como Blocker. Pasa a Question para Ignacio en el PR: dejarlo editable, como se aprobó, o solo de lectura, con la base editable en la primera fila de E1. |
+| Filas de E1 que no parecen editables y botón de contorno dominante | Major según Gemini, no aplica: es el diseño aprobado, y el primer vistazo y la prueba en frío pasaron. |
+| Duplicar «Al 69 %» | Question resuelta: el alta se apaga con «Ya tienes «Al 69 %»». |
+| «costo ×» en E1 frente a «×» en G1 | Minor opcional. |
+| Tamaño del enlace de regreso | Minor del encabezado común, que este change no modifica. |
+| 51 marcas en 360 px y «+» junto a «Calcular porcentaje» | Minor y observación sobre el diseño aprobado. |
+
+Resultado: 0 Blockers y 0 Majors abiertos. Queda la Question sobre «× 2.60».

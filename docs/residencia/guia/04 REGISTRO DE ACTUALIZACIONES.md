@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 1 de diciembre de 2026: precios y descuentos
+
+- **Precios y descuentos (#121).** Cada precio se nombra por su porcentaje real respecto del completo, por ejemplo «Al 69 %» para × 1.80. Los nombres que eligió la florista se conservan. La calculadora G1 agrega un precio a partir del completo. Se probó en Edge y en el Galaxy S21. [E-020](../evidence/E-020-prices-and-discounts.md).
+
 ## 29 de noviembre de 2026 – Pedidos
 
 - La rama local #123 reúne el piloto. Se comparan sus pantallas con la tarjeta del cliente y la landing. [E-017](../evidence/E-017-build-orders.md) y [contrato visual](../ux/07-contrato-visual.md).

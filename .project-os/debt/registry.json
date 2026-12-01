@@ -483,6 +483,75 @@
       "createdAt": "2026-11-29",
       "updatedAt": "2026-11-29",
       "resolution": null
+    },
+    {
+      "id": "debt-02583e821964",
+      "title": "Restaurar el porcentaje de G1 al ocultar el teclado en Android",
+      "description": "Restaurar el porcentaje de G1 al ocultar el teclado en Android",
+      "category": "defect",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/PriceCalculator.tsx",
+      "consequence": "En Android, ocultar el teclado o tocar fuera no quita el foco al campo de porcentaje. Un valor inválido como «Al 101» sigue visible junto al factor del porcentaje confirmado hasta que el foco cambia. El alta sigue apagada, así que no se guarda un valor incorrecto.",
+      "remediation": "Al ocultarse el teclado en Android, quitar el foco al campo o restaurar el último porcentaje confirmado. Cubrirlo con una prueba de la app y confirmarlo en el S21.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026",
+          "date": "2026-12-01"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "prices-and-discounts",
+          "date": "2026-12-01"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-01",
+      "updatedAt": "2026-12-01",
+      "resolution": null
+    },
+    {
+      "id": "debt-77b03cd629ba",
+      "title": "Anunciar en TalkBack el factor decimal de la regla del completo",
+      "description": "Anunciar en TalkBack el factor decimal de la regla del completo",
+      "category": "defect",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/fixedPriceScaleAccessibility.ts",
+      "consequence": "TalkBack lee la regla del completo como «260, Ajustar tu precio completo, 2.60, Slider». El nombre lleva el decimal, pero el estado anuncia el entero interno que se introdujo con R-02, y al ajustar puede leer solo ese entero.",
+      "remediation": "Publicar en Android el factor decimal como estado hablado, sin el entero interno, conservando los incrementos accesibles. Verificarlo con TalkBack en el S21 con una persona, no con toques inyectados.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026",
+          "date": "2026-12-01"
+        },
+        {
+          "type": "code-reference",
+          "ref": "product/app/src/ui/fixedPriceScaleAccessibility.ts",
+          "date": "2026-12-01"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "prices-and-discounts",
+          "date": "2026-12-01"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-01",
+      "updatedAt": "2026-12-01",
+      "resolution": null
     }
   ],
   "schemaVersion": 1
