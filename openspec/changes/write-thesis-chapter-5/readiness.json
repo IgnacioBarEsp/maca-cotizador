@@ -65,7 +65,7 @@
     {
       "id": "doctor-json-check",
       "status": "passed",
-      "evidence": "npm run project-os:doctor:json, antes de commit: veredicto PASS (14 PASS, 0 FAIL, 2 WARN, 13 SKIP). WARN git.working-tree por los cambios en curso y debt.github por modo no mutante.",
+      "evidence": "npm run project-os:doctor:json tras 72eea0e: 15 PASS, 0 FAIL, 1 WARN (debt.github, modo no mutante) y 13 SKIP.",
       "justification": null,
       "profileCondition": null
     }
@@ -82,9 +82,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Revisión independiente de la versión integrada pendiente.",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-chapter-5/tasks.md#revisión-adversarial-del-30-de-noviembre-de-2026",
+      "justification": "Revisión independiente de 3d057c4: 5 Blockers, 8 Majors, 4 Minors y 1 Question. Se aplicaron las 17 correcciones en 72eea0e; Q1 continúa abierta para la sesión con MACA.",
       "profileCondition": null
     },
     {
@@ -115,12 +115,12 @@
   "rollback": {
     "strategy": "Revertir los commits documentales del capítulo y validar enlaces, OpenSpec y estado de residencia.",
     "status": "verified",
-    "evidence": "git apply --reverse --check aceptó el parche binario de los diez archivos de contenido, incluidos los tres PNG.",
+    "evidence": "git apply --reverse --check aceptó el parche binario de los diez archivos de contenido, incluidos los tres PNG. La comprobación inversa del parche binario de 72eea0e también pasó.",
     "justification": "El cambio es reversible por Git y solo contiene documentación y figuras."
   },
   "adversarialReview": {
     "status": "pending",
-    "ref": null,
+    "ref": "openspec/changes/write-thesis-chapter-5/tasks.md#revisión-adversarial-del-30-de-noviembre-de-2026",
     "blockers": 0,
     "majors": 0
   },
