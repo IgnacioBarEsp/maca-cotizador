@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 143,
+  "change": "write-thesis-introduction-and-competencies",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "30 nov 2026, hora de Ciudad de México. npm run openspec:validate con OpenSpec local 1.6.0 antes del archivo: 17 especificaciones y el change, 18 PASS y 0 FAIL. Después del archivo: 17 especificaciones válidas, 0 FAIL y ningún change activo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Antes del archivo: introducción, competencias, glosario, índice de tesis y artefactos del change presentes. npm run residency:state:check: PASS de la revisión de estado y de 15 carpetas privadas ignoradas y sin archivos rastreados. npm run residency:state:test: 24 PASS; npm run design:test: 17 PASS; ambas sin FAIL. Después del archivo, el change conserva sus artefactos en la carpeta fechada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre 16 archivos de docs/residencia/tesis y del change: 111 enlaces relativos y anclas verificadas, 0 rotos (30 nov 2026). Después del archivo se ajustaron dos enlaces del change a la nueva profundidad y la comprobación repitió 111 enlaces, 0 rotos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "Las tres piezas se enlazan desde el índice de la tesis y desde el índice de residencia, a dos saltos del README raíz. Se conserva la excepción existente de AGENTS.md debt-bf0200baa373.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "Cotejo de las seis competencias con evidencias E-007, E-009, E-011, E-013, E-015–E-019 y #150, #152 y #154. Tras la revisión, el propósito incluye la comparación con la hoja, la medición se declara provisional y el veredicto del primer vistazo se describe con el mismo orden observado. Las personas se aluden por su rol y no se añadieron importes, factores ni datos de clientes. El capítulo VI y la validación con MACA permanecen pendientes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check, 30 nov 2026: sin mutación, cero operaciones y estado estable antes del archivo. Tras archivar y verificar LF, `project-os sync` y `project-os sync --check` dieron IN_SYNC con cero operaciones y sin mutación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:opsx:check, 30 nov 2026: 38 PASS y 0 FAIL.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor:json tras el archivo, 30 nov 2026: veredicto PASS (14 PASS, 0 FAIL, 2 WARN, 13 SKIP). Los avisos corresponden al árbol en edición y a debt.github en modo no mutante.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/143",
+      "justification": "Gate de propuesta 13 PASS, 0 FAIL y 0 EXCEPTION.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/blob/053eb8191d9b77da51fb644ba4d8c92b555f9222/openspec/changes/write-thesis-introduction-and-competencies/tasks.md#revisi%C3%B3n-adversarial-del-30-de-noviembre-de-2026",
+      "justification": "Revisión independiente sobre 95c43b8: 0 Blockers, 1 Major, 3 Minors y 0 Questions nuevas. Se aplicaron las cuatro correcciones en 96c2a3c y el registro se fijó en 053eb81. Q1 continúa abierta para la sesión con MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-11-30-write-thesis-introduction-and-competencies/proposal.md",
+      "justification": "Cambio documental y de su preparación local.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-11-30-write-thesis-introduction-and-competencies/residency-state-review.json",
+      "justification": "Se revisaron las seis guías y se cotejaron los textos con los capítulos y su evidencia.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-11-30-write-thesis-introduction-and-competencies/brownfield-baseline.md",
+      "justification": "Se conserva el alcance de V y VI del índice de tesis. Las actividades de campo y sus resultados quedan pendientes.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits de redacción y comprobar el índice y los enlaces de residencia.",
+    "status": "verified",
+    "evidence": "git apply --reverse --check aceptó el parche de las cinco rutas documentales de 96c2a3c. El registro de la revisión y el cambio archivado se revierten con sus commits.",
+    "justification": "El alcance se limita a archivos versionados y artefactos locales de prueba."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/blob/053eb8191d9b77da51fb644ba4d8c92b555f9222/openspec/changes/write-thesis-introduction-and-competencies/tasks.md#revisi%C3%B3n-adversarial-del-30-de-noviembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
