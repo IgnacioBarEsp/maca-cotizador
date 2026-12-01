@@ -15,7 +15,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | Capítulo | Contenido | Rubro del Anexo XXVIII | Puntos (Anexo XXX) |
 |---|---|---|---|
 | Preliminares | Portada, agradecimientos, resumen, índices | 1 – 4 | 7 |
-| Introducción general | Contexto, propósito y guía de lectura | 5 | 2 |
+| [Introducción general](introduccion-general.md) | Contexto, propósito y guía de lectura | 5 | 2 |
 | I. Generalidades | Planteamiento del problema, problemas priorizados, objetivos, justificación, hipótesis y limitaciones | 7, 8 y 9 | 11 |
 | II. Marco contextual | MACA D'tallitos, su proceso y el puesto del residente | 6 | Sin puntaje propio en el Anexo XXX |
 | III. Marco teórico | Fundamentos y herramientas, cada una con su historia, su justificación y sus fuentes | 10 | 10 |
@@ -23,9 +23,9 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | [V. Desarrollo del sistema](capitulo-5-desarrollo.md) | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
 | VI. Resultados | Pruebas, métricas contra la línea base, usabilidad, impacto económico y social | 12 y 13 | (con V) |
 | Conclusiones | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
-| Competencias | Competencias desarrolladas o aplicadas | 15 | 3 |
+| [Competencias](competencias.md) | Competencias desarrolladas o aplicadas | 15 | 3 |
 | Fuentes de información | Referencias en APA 7 | 16 | 2 |
-| Anexos | Manual de usuario, carta de autorización, glosario y evidencias | 17 y 18 | — |
+| Anexos | Manual de usuario, carta de autorización, [glosario](glosario.md) y evidencias | 17 y 18 | — |
 
 Los capítulos V y VI pesan 45 de 100 puntos. Por eso se alimentan durante todo el desarrollo con las evidencias E-0xx y las capturas de antes y después.
 
