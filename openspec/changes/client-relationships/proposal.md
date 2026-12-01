@@ -19,6 +19,7 @@ Las cotizaciones y los pedidos ya contienen los vínculos necesarios y la ficha 
 - **Datos incompletos honestos.** Una cotización o pedido ilegible asociado a la ficha marca sus cifras como incompletas. Si el vínculo no se puede leer, Clientes advierte que algunas cifras pueden estar incompletas en vez de atribuirlo arbitrariamente.
 - **Historial sin ruido.** Una cronología con título, fecha y «Pedido» o «Cotización». Una conversión no imprime dos filas para el mismo ramo. No muestra precios, saldos, folios, vencimiento ni estados.
 - **Acciones reutilizando lo existente.** Nombre y nota abren el editor con ese campo enfocado. Escribir abre WhatsApp y Llamar el marcador, sin enviar nada automáticamente. El «+» abre el flujo de cotización desde un ramo con la clienta ya asignada y vuelve a su ficha.
+- **Listas largas (D11, Ignacio, 1 de diciembre).** El historial de la ficha y la lista de Precios y descuentos muestran 3 filas y «Ver …» cuando tienen más de 4, para que el «+» siga a la vista. En la lista de Clientes, el «+» sube a la fila del título.
 - **Contrato visual.** La pieza nueva queda separada del formulario que sí necesita controles de formulario. `designContract.test.ts` comprueba serif, moño único, subrayado, ausencia de patrones genéricos y casos negativos.
 
 ## Issues: in and out

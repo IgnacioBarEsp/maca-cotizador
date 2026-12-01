@@ -36,3 +36,29 @@ The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus 
 - **WHEN** a person who did not participate in the implementation looks at the fictitious client file for five seconds without prior instructions
 - **THEN** she can identify what the underlined name and note do and what Escribir, Llamar and «+» do
 - **AND** the observed result is recorded in E-021 without substituting an implementer's self-assessment for the test.
+
+## ADDED Requirements
+
+### Requirement: Long lists keep their action in view
+
+A list of more than four rows in the client file history or in «Precios y descuentos» SHALL show its first three rows followed by a «Ver …» row that expands the rest in place. The add action SHALL follow that row. A list of four rows or fewer SHALL show every row. In «Precios y descuentos» the list SHALL expand by itself whenever a row is added, inserted by the calculator, selected, edited or restored beyond the first three, so that no hidden row is ever edited. The Clientes list SHALL NOT be cut, and its add action SHALL sit in the title row.
+
+#### Scenario: A long client history
+- **WHEN** a fictitious client file has nine history entries
+- **THEN** the file shows the three most recent entries, a «Ver sus 9 ramos ›» row and the «+» below it, and tapping that row shows all nine entries in place.
+
+#### Scenario: Many workshop prices
+- **WHEN** the price list holds seven prices
+- **THEN** «Precios y descuentos» shows the base and the next two prices, a «Ver tus 7 precios ›» row, then «+» and «Calcular porcentaje ›».
+
+#### Scenario: A calculated price lands beyond the visible rows
+- **WHEN** the list is collapsed and the calculator inserts a price at the fifth position
+- **THEN** the list is expanded and the inserted row is visible and highlighted.
+
+#### Scenario: Four rows or fewer
+- **WHEN** a list holds four rows
+- **THEN** all four rows are visible and no «Ver …» row appears.
+
+#### Scenario: Adding a client from a long list
+- **WHEN** the Clientes list holds more people than fit on screen
+- **THEN** the add action is reachable in the title row without scrolling.

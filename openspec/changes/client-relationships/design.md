@@ -125,6 +125,20 @@ Lista y ficha se extraen a una pieza presentacional de Clientes, mientras `Clien
 
 La evidencia del ejemplo aprobado mantiene 12 elementos de contenido y 0 líneas de ayuda. Avisos de error/integridad y más filas del historial son estados variables, no instrucciones añadidas al diseño base.
 
+### D11. Las listas largas muestran tres filas y la acción sigue a la vista (Ignacio, 1 de diciembre de 2026)
+
+La revisión de diseño encontró que, con un historial largo, el «+» de la ficha queda fuera de la vista. Ignacio pidió aplicar el mismo límite a Precios y descuentos, porque con muchos precios pasa lo mismo.
+
+- **Ficha:** con más de 4 movimientos, el historial muestra los 3 más recientes y una fila «Ver sus N ramos ›». Tocarla despliega el resto en el mismo lugar. El «+» sigue debajo, como en el prototipo aprobado, que dibuja tres filas.
+- **Precios y descuentos (E1):** con más de 4 precios, la lista muestra los 3 primeros, empezando por la base, y una fila «Ver tus N precios ›». Debajo siguen el «+» y «Calcular porcentaje ›». La lista se despliega sola si la florista agrega una fila con «+», si G1 inserta un precio fuera de los 3 visibles o si una selección, edición o deshacer cae en una fila oculta. Así nunca se edita algo que no se ve.
+- **Con 4 filas o menos se muestran todas.** Una fila «Ver …» que esconde una sola fila no ahorra espacio.
+- **Lista de Clientes:** no se recorta, porque las personas son el contenido y la búsqueda ya está arriba. Con decenas de clientas, el «+» del final quedaría lejos. Por eso el «+» sube a la fila del título, como en Contactos. Es la única lista donde la acción va arriba.
+
+**Alternativas descartadas:**
+- un «+» arriba en la ficha o en Precios, porque junto al nombre o al título se lee como «agregar clienta» o «agregar algo» y compite con lo importante;
+- un botón flotante, porque es un patrón genérico que prohíbe el contrato visual;
+- el «+» antes del historial, porque rompe el patrón de la casa de poner el «+» al final de la lista.
+
 ## Risks / Trade-offs
 
 - **Umbrales sin distribución real.** Se adopta una regla explícita y exhaustiva sin afirmar calibración empírica; las pruebas fijan los bordes y una revisión futura exigirá evidencia agregada.
@@ -132,7 +146,8 @@ La evidencia del ejemplo aprobado mantiene 12 elementos de contenido y 0 líneas
 - **Duplicados fuera de línea.** El conjunto de `quoteId` evita inflar conversiones; el detalle del pedido conserva la resolución de conflictos ya existente.
 - **Contacto externo.** Android, iOS y web pueden resolver los esquemas de forma distinta. Las URLs se prueban con espías y el recorrido físico no contacta a nadie real.
 - **Regresiones de navegación.** La nueva ruta del «+» se prueba al elegir ramo, cancelar y regresar, además de las rutas ya existentes.
-- **Presupuesto visual.** Historiales largos se desplazan; la autoauditoría usa el mismo ejemplo ficticio aprobado y no agrega encabezados ni explicaciones para “resolver” excepciones.
+- **Presupuesto visual.** Los historiales y las listas de precios largos se recortan a tres filas, según D11. La autoauditoría usa el mismo ejemplo ficticio aprobado y no agrega encabezados ni explicaciones para «resolver» excepciones.
+- **Filas ocultas en Precios.** Editar una fila que no se ve sería un error silencioso. Por eso D11 despliega la lista en cada camino que crea, selecciona o restaura una fila oculta, y las pruebas lo cubren.
 
 ## Migration Plan
 
