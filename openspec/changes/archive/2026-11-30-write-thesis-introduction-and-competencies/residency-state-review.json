@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "write-thesis-introduction-and-competencies",
+  "issue": 143,
+  "reviewedOn": "2026-11-30",
+  "evidenceRef": "docs/residencia/tesis/competencias.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "El índice de la tesis es la entrada a esta entrega documental.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance y las horas del plan se conservan.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La sesión con MACA conserva sus decisiones y mediciones pendientes.",
+      "canonicalSources": [
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción remite al ciclo de la tesis registrado en su índice.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "Las versiones y notas de esta entrega quedan en el índice y en el expediente del change.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El dictamen de alcance y titulación sigue sujeto a las decisiones institucionales registradas.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

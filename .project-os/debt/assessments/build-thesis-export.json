@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "build-thesis-export",
+  "date": "2026-12-01",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Exportación reproducible de la tesis. La revisión independiente sobre 00b6c7c registró 3 Majors y 4 Minors; las siete correcciones se aplicaron en 1440f9c y quedaron registradas en tasks.md. La exportación regenerada verificó portada sin número, preliminares i–ix, cuerpo desde 1, márgenes de 3.0/2.5 cm, índices General→Figuras→Tablas con entradas navegables, 89 enlaces externos y 146 destinos internos. La confirmación del encabezado, periodo y logotipos de portada con el ITESZ queda como pendiente de contenido, no como deuda técnica."
+}

@@ -6,6 +6,11 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 - **Precios y descuentos (#121).** Cada precio se nombra por su porcentaje real respecto del completo, por ejemplo «Al 69 %» para × 1.80. Los nombres que eligió la florista se conservan. La calculadora G1 agrega un precio a partir del completo. Se probó en Edge y en el Galaxy S21. [E-020](../evidence/E-020-prices-and-discounts.md).
 
+## Corte del 30 de noviembre de 2026 – Tesis
+
+- **Capítulo V archivado (#143).** Se documentaron requisitos, arquitectura, datos, experiencia e implementación. Se incorporaron ocho figuras y se corrigieron los hallazgos de la revisión. Queda por confirmar en la sesión con MACA qué catálogo, casos y entorno se usarán para medir. [Capítulo V](../tesis/capitulo-5-desarrollo.md).
+- **Introducción, competencias y glosario archivados (#143).** El propósito incluye la comparación con la hoja de cálculo; el diseño de medición se declara provisional y el protocolo se confirmará con MACA. [Introducción general](../tesis/introduccion-general.md), [competencias](../tesis/competencias.md) y [glosario](../tesis/glosario.md).
+
 ## 29 de noviembre de 2026 – Pedidos
 
 - La rama local #123 reúne el piloto. Se comparan sus pantallas con la tarjeta del cliente y la landing. [E-017](../evidence/E-017-build-orders.md) y [contrato visual](../ux/07-contrato-visual.md).
