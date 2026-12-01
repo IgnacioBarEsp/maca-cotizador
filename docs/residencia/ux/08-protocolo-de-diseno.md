@@ -12,7 +12,7 @@ En #121, la primera propuesta tenía 3 pantallas para una sola tarea, unos 25 el
 4. **Las specs obligaban a poner texto** («the screen SHALL explain…»), y lo que dice la spec se programa.
 5. **No había un límite medible** de elementos ni de líneas de texto.
 
-El 1 de diciembre de 2026 el protocolo se recortó después de 12 rondas de la calculadora de #121: varias reglas empujaban a agregar texto, tamaño y adornos. El detalle está en los [aprendizajes de #121](09-aprendizajes-121.md). **Una regla nueva entra solo si quita o aclara otra.**
+El 30 de noviembre de 2026 el protocolo se recortó después de 12 rondas de la calculadora de #121: varias reglas empujaban a agregar texto, tamaño y adornos. El detalle está en los [aprendizajes de #121](09-aprendizajes-121.md). **Una regla nueva entra solo si quita o aclara otra.**
 
 ## Paso 0. El problema y el modelo mental, antes de dibujar
 
