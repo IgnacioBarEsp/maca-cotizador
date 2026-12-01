@@ -104,10 +104,12 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 
 #### Scenario: Creating a client in place
 - **WHEN** the florist taps «+» in Clientes
-- **THEN** an empty file opens with «Nombre» focused in place
+- **THEN** an empty file opens with «Nombre» focused in place, followed by the underlined «Canal», «Teléfono» and «Nota» examples in their usual order
 - **AND** the client is created only when a non-empty name is confirmed
 - **AND WHEN** she types a name that does not exist in «¿Para quién es?»
-- **THEN** a «+» row with that name creates and assigns the client without a form screen.
+- **THEN** a «+» row with that name creates and assigns the client without a form screen
+- **AND WHEN** a client with that normalized name reaches this phone before the creation is written
+- **THEN** the picker stays open and shows the current matches for the florist to choose.
 
 #### Scenario: Contact actions never act by themselves
 - **WHEN** a fictitious client has phone +525550000001 and the florist taps Escribir or Llamar

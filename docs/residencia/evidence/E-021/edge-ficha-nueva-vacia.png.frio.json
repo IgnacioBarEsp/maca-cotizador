@@ -1,35 +1,34 @@
 {
   "captura": "edge-ficha-nueva-vacia.png",
-  "sha256": "10cc2811a22ae979680b93e9dd963301f2536c5c74ee0570445df03dcd5ab78d",
+  "sha256": "d620c529e387af91001fa5101bc38db85818a85aea4881671113558d239a3f8f",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-12-01T20:02:21.239Z",
+  "fecha": "2026-12-01T20:38:00.168Z",
   "esperado": {
-    "proposito": "Dar de alta una clienta escribiendo su nombre en una ficha vacía.",
-    "accion_principal": "Escribir y confirmar el nombre para crear la ficha."
+    "proposito": "Dar de alta una clienta escribiendo su nombre; el canal, el teléfono y la nota aparecen en la misma ficha.",
+    "accion_principal": "Escribir y confirmar Nombre para crear la ficha antes de completar el resto."
   },
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Para registrar a un nuevo cliente en mi base de datos.",
-    "accion_principal": "Poder escribir el nombre del cliente para guardarlo en la aplicación.",
+    "proposito": "Para registrar los datos de un nuevo cliente o editar la información de uno que ya tengo.",
+    "accion_principal": "Guardar la información del cliente para que aparezca en mi lista de Clientes.",
     "dudas": [
-      "¿Qué otros datos necesito llenar además del nombre?",
-      "¿Dónde se guarda la información una vez que termine de escribir?",
-      "¿Aparecen más campos si empiezo a escribir o tengo que bajar la pantalla?"
+      "¿A qué se refiere con 'Canal'?",
+      "¿Puedo poner más de una nota o solo una?"
     ]
   },
-  "veredicto": "PASA",
-  "motivo": "El usuario comprendió correctamente el propósito de registro y la acción principal de escribir el nombre.",
+  "veredicto": "FALLA",
+  "motivo": "No identificó la acción específica de escribir y confirmar el nombre antes de completar el resto de los datos.",
   "primer_vistazo": {
     "esperado": [
       "El campo Nombre enfocado en serif grande",
-      "La barra de pestañas",
+      "Los ejemplos de canal, teléfono y nota",
       "El regreso a Clientes"
     ],
     "miro": [
-      "el texto grande y oscuro en la parte superior izquierda",
-      "la línea horizontal larga debajo del texto",
-      "la fila de iconos pequeños en la base"
+      "el texto grande y oscuro en la parte superior",
+      "la barra de iconos en la parte inferior",
+      "el pequeño icono en la esquina superior izquierda"
     ],
     "zonas": [
       1,

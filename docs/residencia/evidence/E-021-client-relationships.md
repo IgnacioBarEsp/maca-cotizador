@@ -145,9 +145,9 @@ La florista corrige el dato que está mirando, completa una ficha al conocer el 
 | Nombre y nota | PASS | Edge comprueba foco, posición y serif de 32 en el nombre, guardado con Enter o al salir, nombre vacío restaurado y nota vacía borrada. [Nombre en edición](E-021/edge-ficha-nombre-en-edicion.png) |
 | Teléfono | PASS | Edge comprueba teclado telefónico, rechazo de número inválido, normalización E.164, borrado y aviso con «Usar esa ficha». |
 | Canal | PASS | Edge mide las seis opciones de 48 px y comprueba el check de tinta, la selección con teclado, el guardado y el repliegue. La ficha muestra las opciones debajo del canal y repliega temporalmente los datos de relación para respetar el presupuesto. [Canal desplegado](E-021/edge-ficha-canal-desplegado.png) |
-| Alta desde Clientes | PASS | Una ficha vacía presenta «Nombre» enfocado. Edge confirma que volver sin nombre no escribe y confirmar crea una sola ficha. [Ficha vacía](E-021/edge-ficha-nueva-vacia.png) |
+| Alta desde Clientes | PASS | Una ficha vacía enfoca «Nombre», con «Canal», «Teléfono» y «Nota» subrayados. Edge confirma que volver sin nombre no escribe, que confirmar crea una sola ficha y que luego se puede llenar cada dato. [Ficha vacía](E-021/edge-ficha-nueva-vacia.png) |
 | Alta desde Cotizar | PASS | El selector muestra la fila con «+» y el nombre escrito cuando no hay coincidencia exacta. Edge comprueba que tocarla crea y asigna a Ágata Ficticia y llega a su revisión. Las búsquedas por teléfono o con coincidencia exacta lo omiten. [Alta en el selector](E-021/edge-selector-alta-en-linea.png) |
-| Concurrencia | PASS | `repository.test.ts` comprueba los cuatro parches de un campo, el duplicado y las revisiones en el mismo campo y en campos distintos. Edge comprueba el aviso de C-02 y que el campo vuelve a enfocar el valor actual. |
+| Concurrencia | PASS | `repository.test.ts` comprueba los cuatro parches de un campo, el duplicado y las revisiones en el mismo campo y en campos distintos. Edge comprueba el aviso de C-02, la conservación del borrador y que se puede volver al valor vigente con Escape. |
 | Contrato visual | PASS | Las mutaciones detectan una pantalla de formulario, el subrayado perdido y controles genéricos. Los recorridos verifican que la ficha o el selector siguen en su lugar durante las acciones. |
 | Prueba física | SKIP | D2 revisada queda para el siguiente lote en S21. |
 
@@ -155,7 +155,7 @@ La [ficha sin lápiz](E-021/edge-ficha-sin-lapiz.png) muestra la implementación
 
 | Autoauditoría D2 a 360 × 800 | Resultado observado |
 |---|---|
-| Elementos visibles | PASS · ficha 12, canal desplegado 11, ficha vacía 2, selector 4. El listón y su cifra muestran la misma relación en un solo grupo. |
+| Elementos visibles | PASS · ficha 12, canal desplegado 11, ficha vacía 5 con los ejemplos de la segunda revisión, selector 4. El listón y su cifra muestran la misma relación en un solo grupo. |
 | Jerarquía y color | PASS · serif 32 en el nombre, contraste y tamaños de la ficha, un solo moño en la ficha de Lía. Canal y variante usan tinta. |
 | Ayudas, duplicados e interfaz genérica | PASS · 0 líneas de ayuda, 0 datos repetidos, 0 tarjetas, 0 píldoras y 0 botones con relleno. |
 | Objetivos | PASS · mínimo 48 px para campo y acciones comprobados en Edge. |
@@ -170,7 +170,7 @@ PASS · App 45 archivos, 468 pruebas Vitest y 9 Node. Shared 10 archivos y 103 p
 |---|---|---|
 | [Nombre en edición](E-021/edge-ficha-nombre-en-edicion.png.frio.json) | FAIL · FALLA | Entendió que podía consultar la ficha y abrir WhatsApp. Pasó por alto la edición activa. |
 | [Canal desplegado](E-021/edge-ficha-canal-desplegado.png.frio.json) | FAIL · FALLA | Esperó abrir el perfil de una red social al tocar un canal. |
-| [Ficha nueva](E-021/edge-ficha-nueva-vacia.png.frio.json) | PASS · PASA | Reconoció el alta al escribir y guardar el nombre. |
+| Ficha nueva en 95c52ac | PASS · PASA | Reconoció el alta al escribir y guardar el nombre. La prueba vigente con ejemplos está en la segunda revisión. |
 | [Alta en el selector](E-021/edge-selector-alta-en-linea.png.frio.json) | PASS · PASA | Reconoció el propósito de elegir o registrar a alguien y asignar a Ágata. Expresó duda sobre si el «+» abriría un formulario. |
 | [Ficha sin lápiz](E-021/edge-ficha-sin-lapiz.png.frio.json) | PASS · PASA | Al tocar el nombre, dudó entre que no ocurriera nada y poder editar la ficha. |
 | [Ficha con lápiz](E-021/edge-ficha-con-lapiz.png.frio.json) | PASS · PASA | Identificó la edición con más certeza y anticipó que se abriría otra pantalla. |
@@ -179,6 +179,53 @@ El juez marcó ambas fichas como PASA. Las respuestas sobre tocar el nombre toda
 
 ### Primer vistazo
 
-PASS · Las seis capturas obtuvieron PASA con un orden explícito. En las cinco fichas se vio primero el nombre o su campo. En el selector se vio primero la búsqueda, seguida del título. La acción quedó detrás de lo importante en los seis registros.
+PASS · Las seis capturas de la primera corrida de D2 obtuvieron PASA con un orden explícito. En las cinco fichas se vio primero el nombre o su campo. En el selector se vio primero la búsqueda, seguida del título. La acción quedó detrás de lo importante en los seis registros.
 
 Los SHA-256 de los seis registros coinciden con sus capturas de 360 × 800. LM Studio corrió las pruebas con un solo modelo, google/gemma-4-12b-qat. Al terminar, lms unload --all lo descargó y lms ps confirmó que no quedaban modelos cargados.
+
+## Segunda revisión de 134-A
+
+La revisión independiente de código de 95c52ac registró 0 Blockers, 4 Majors, 1 Minor y 1 Question. D-01 a D-04 se corrigieron. D-06 quedó precisado en D2. De los hallazgos de esa revisión queda 1 Major pendiente de Ignacio, D-05.
+
+| Hallazgo | Comprobación |
+|---|---|
+| D-01 · Major | PASS · El botón de regreso y Atrás del sistema esperan el guardado. Edge simula Atrás con el guardado ya iniciado por desenfoque. Si hay conflicto o error, quedan la ficha, el aviso y el texto escrito. Si se guarda, regresa a la lista. |
+| D-02 · Major | PASS · Edge activa otro campo y el canal con un clic directo, con y sin desenfoque previo. Cuenta un solo parche de nombre y confirma que el siguiente control se abre tras el éxito. Si falla, el borrador queda disponible para corregirlo o confirmar de nuevo. |
+| D-03 · Major | PASS · Edge intercala una revisión de «Agata Carrera» justo antes de escribir «Ágata  Carrera». El selector se actualiza y solo asigna después de que la florista elige. La prueba de repositorio conserva el alta de homónimas desde Clientes. |
+| D-04 · Minor | PASS · Edge comprueba el foco y el siguiente Tab después de guardar por teclado, plegar el canal y desplegar el historial. |
+| D-05 · Major | Pendiente de Ignacio. La prueba en frío del nombre en edición y del canal desplegado sigue en FALLA. ¿El lápiz de tinta ayuda a reconocer qué se edita en el lugar? El lápiz se muestra en la fixture. [Sin lápiz](E-021/edge-ficha-sin-lapiz.png) · [Con lápiz](E-021/edge-ficha-con-lapiz.png) |
+| D-06 · Question | PASS · D2 precisa que el aviso aparece si la revisión de la socia sobre el mismo campo ya llegó a este teléfono. Si ambas editaron sin recibir el cambio de la otra, se aplica el último valor aceptado por campo. La reconciliación sigue el protocolo vigente. |
+
+### Segunda revisión de diseño
+
+La evaluación conjunta dejó 0 Blockers abiertos y un Major válido, la ficha vacía sin los ejemplos del resto de la ficha. La florista da de alta con el nombre y completa lo demás conforme lo conoce. Cambiar el nombre del primer campo habría dejado ocultos los otros datos. Fuente D2 revisada y el patrón «Editar en el lugar».
+
+| Hallazgo | Resultado |
+|---|---|
+| Gemini #1 y #3 | El conteo excluye la barra de pestañas y agrupa los datos relacionados según el protocolo. El «+» de la ficha usa el patrón de la casa. |
+| Gemini #2 · Major | PASS · Después del nombre se ven «Canal», «Teléfono» y «Nota», subrayados y en el orden de una ficha llena. La ficha tiene 5 elementos y 0 líneas de ayuda. Edge mide los objetivos de 48 px, confirma que no hay escritura sin nombre y completa los tres datos después del alta. [Ficha nueva a 360 × 800](E-021/edge-ficha-nueva-vacia.png) |
+| Gemini #4 · Minor | «5 de 8» cuenta cotizaciones enviadas convertidas y «Ver sus 9 ramos» cuenta el historial. El rótulo queda para decisión de Ignacio. |
+| Gemini #5 y #6 | Edge comprueba que la fila «+» crea y asigna. El listón conserva el gesto aprobado. |
+| Gemini #7 | La revisión encontró que el lápiz ayuda a reconocer la edición. En la prueba por captura el modelo anticipó otra pantalla. Ignacio decide con la comparación de D-05. |
+
+Las capturas regeneradas coincidieron con la corrida anterior salvo la ficha nueva. Los ejemplos se muestran antes de escribir. Se pueden editar cuando se confirma el nombre. SKIP · Atrás se simuló en Edge. La verificación física de D2 queda para un lote posterior y sigue pendiente la prueba con una florista en esta versión.
+
+### Suites
+
+PASS · App 45 archivos, 469 pruebas Vitest y 9 Node. Shared 10 archivos y 103 pruebas.
+
+### Tipos y OpenSpec
+
+PASS · Typecheck de App y Shared. OpenSpec estricto 18 de 18.
+
+### Edge
+
+PASS · Clientes 20 de 20 y Ajustes 14 de 14. Sin avisos inesperados de consola.
+
+### Prueba en frío de la ficha nueva
+
+FAIL · FALLA. El modelo reconoció el registro de una clienta y que la información aparecía en Clientes. Pasó por alto que se confirma el nombre primero y preguntó qué significa «Canal». Queda como señal para revisión de Ignacio. [Registro](E-021/edge-ficha-nueva-vacia.png.frio.json)
+
+### Primer vistazo de la ficha nueva
+
+PASS · PASA. Con el orden esperado de nombre, ejemplos y regreso, vio primero «Nombre». La acción quedó detrás. El SHA-256 del registro coincide con la captura. Se descargó el único modelo de LM Studio al terminar y se comprobó que no quedó ninguno cargado.

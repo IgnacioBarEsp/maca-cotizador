@@ -11,7 +11,7 @@ import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFa
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
-  anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  anotherVersion, changedPriceSuggestion, createClientFromPicker, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
   newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
@@ -582,6 +582,24 @@ describe('cotizaciones y clientes de la app', () => {
     expect((await loadQuotes(deps.store)).clients[0]).toMatchObject({
       id, phone: '+525550000002', channel: 'instagram', notes: 'Rosas blancas', createdAt: deps.now(),
     });
+  });
+
+  it('revalida el alta del selector al escribir y conserva las homónimas en Clientes', async () => {
+    const deps = dependencies();
+    const store = deps.store;
+    const getRecord = store.getRecord.bind(store);
+    vi.spyOn(store, 'getRecord').mockImplementationOnce(async (entity, id) => {
+      await store.applyPullPage([{
+        entity: 'client', id: 'clienta-remota', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
+        fields: { name: 'Agata Carrera', channel: 'whatsapp', createdBy: 'socia', createdAt: deps.now() },
+      }], {});
+      return getRecord(entity, id);
+    });
+    expect(await createClientFromPicker(deps, ' Ágata  Carrera ')).toEqual({ status: 'exists' });
+    expect((await loadQuotes(store)).clients.map(({ id }) => id)).toEqual(['clienta-remota']);
+    expect(await store.listPending()).toEqual([]);
+    expect(await saveClient(deps, null, { ...clientInput, phone: '', name: 'Ágata Carrera' })).toMatchObject({ status: 'saved' });
+    expect((await loadQuotes(store)).clients).toHaveLength(2);
   });
 
   it.each(['name', 'notes'] as const)('preserva %s cuando la socia cambió ese mismo campo antes de guardar', async (field) => {

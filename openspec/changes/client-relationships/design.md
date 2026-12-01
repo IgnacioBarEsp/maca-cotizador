@@ -37,7 +37,7 @@ La búsqueda por nombre y teléfono se conserva. El selector de clientas de una 
 **Decisión de Ignacio.** Abrir otra pantalla con un formulario para cambiar un nombre es anticuado y genérico. Si algo está subrayado, al tocarlo se edita ahí mismo. Desde ahora es norma de la casa: una acción sencilla nunca abre otra pantalla, y cada acción de cada pantalla se audita con el protocolo 08. Esta decisión sustituye el texto anterior de D2, que se conserva abajo como historia.
 
 - **Nombre:** al tocar el nombre subrayado, se vuelve un campo de texto en el mismo lugar, con la misma serif de 32, el subrayado y el teclado abierto.
-  - Enter o salir del campo guarda con el parche de un solo campo sobre la base vista. Si la socia cambió el mismo campo, aplica el aviso de C-02.
+  - Enter o salir del campo guarda con el parche de un solo campo sobre la base vista. El aviso de C-02 aparece si la revisión de la socia sobre el mismo campo ya llegó a este teléfono. Si ambos cambios se hicieron sin recibir el de la otra socia, el protocolo vigente aplica el último valor aceptado por campo.
   - Un nombre vacío regresa al anterior.
 - **Nota:** igual. Su ejemplo es «Nota», subrayado; dejarla vacía borra la nota.
 - **Teléfono:** aparece subrayado en su propia línea, debajo del canal. Sin teléfono, el ejemplo «Teléfono» va subrayado.
@@ -46,7 +46,7 @@ La búsqueda por nombre y teléfono se conserva. El selector de clientas de una 
 - **Canal:** la palabra del canal va subrayada («Te escribe por WhatsApp»). Al tocarla, los seis canales se despliegan debajo como filas de la casa, con un check de tinta en el elegido; elegir uno guarda y repliega. No es un segundo dorado.
 - **Una clienta nueva:** el «+» de la lista abre una ficha vacía con «Nombre» enfocado en el lugar.
   - La ficha se crea al confirmar un nombre no vacío; si se sale sin nombre, no se crea nada.
-  - El teléfono y el canal se completan en la misma ficha.
+  - La ficha vacía muestra los ejemplos subrayados «Canal», «Teléfono» y «Nota» en el orden de la ficha llena. Después del nombre se completan en el lugar.
 - **Una clienta nueva desde «¿Para quién es?»:** al escribir un nombre que no existe en la búsqueda, aparece una fila con «+» y ese nombre. Tocarla crea la ficha con ese nombre y la asigna. No se abre ningún formulario.
 - **Sin pantalla de formulario:** `ClientForm` desaparece de los tres caminos. La validación, la normalización, el aviso de duplicado, la concurrencia con base y C-02 pasan a cada campo en el lugar.
 - **Lápiz:** la persona nueva propuso un ícono de editar para personas mayores. Queda como pregunta para Ignacio, con capturas de antes y después; no se agrega sin su elección.

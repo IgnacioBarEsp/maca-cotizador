@@ -122,6 +122,27 @@ async function seed() {
 }
 
 let initial: ReturnType<typeof seed> | null = null;
+let beforeChange: (() => Promise<boolean>) | null = null;
+
+browser.holdNextClientChange = (save: boolean) => {
+  const wait = new Promise<void>((release) => { browser.releaseClientChange = release; });
+  browser.clientChangeStarted = false;
+  beforeChange = async () => {
+    browser.clientChangeStarted = true;
+    await wait;
+    return save;
+  };
+};
+browser.clientAppearsOnWrite = (name: string) => {
+  const id = newId();
+  beforeChange = async () => {
+    await store.applyPullPage([{ entity: 'client', id, revision: 1, seq: 100, lastOpId: null, updatedBy: null, deleted: false,
+      fields: { name, phone: null, notes: null, channel: 'whatsapp', createdAt: deps.now(), createdBy: deps.author } }], {});
+    return true;
+  };
+  return id;
+};
+browser.clientOperations = async () => (await store.listPending()).map(({ op }) => op).filter(({ entity }) => entity === 'client');
 
 export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
@@ -145,6 +166,9 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
     failed: [], conflicts: [], remindersAvailable: false,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
       try {
+        const gate = beforeChange;
+        beforeChange = null;
+        if (gate && !(await gate())) return null;
         const result = await action(deps);
         const quoteData = await loadQuotes(store);
         setData((current) => current && { ...current, quoteData });

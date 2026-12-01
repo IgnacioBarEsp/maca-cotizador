@@ -21,7 +21,7 @@ async function customizeClientAudit(project) {
   const profile = '<View>\n      {name}';
   const values = [
     '<Text accessibilityRole={field === \'name\' ? \'header\' : undefined} style={[typography, styles.editable]}\n        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</Text>',
-    '<Text style={[styles.detail, styles.editable]}>{line.channel}</Text>',
+    '<Text style={[styles.detail, styles.editable]}>{channelLabel}</Text>',
   ];
   assert.ok(original.includes(list) && original.includes(profile));
   const helper = [
@@ -50,6 +50,19 @@ async function customizeClientAudit(project) {
     example = example.replace(value, '<FixturePenRow>' + value + '</FixturePenRow>');
   }
   await writeFile(path, "import Svg, { Path } from 'react-native-svg';\n" + example + '\n' + helper + '\n');
+  const backPath = join(project, 'src/ui/back.tsx');
+  const back = await readFile(backPath, 'utf8');
+  assert.ok(back.includes("BackHandler.addEventListener('hardwareBackPress',"));
+  await writeFile(backPath, back.replace("BackHandler.addEventListener('hardwareBackPress',", 'fixtureBack(') + [
+    '',
+    'const backListeners: Array<() => boolean> = [];',
+    'function fixtureBack(handler: () => boolean) {',
+    '  backListeners.push(handler);',
+    '  return { remove: () => backListeners.splice(backListeners.indexOf(handler), 1) };',
+    '}',
+    '(globalThis as any).clientHardwareBack = () => [...backListeners].reverse().some((handler) => handler());',
+    '',
+  ].join('\n'));
 }
 
 const privateClientData = /\$\s*\d|\b(?:folio|saldo|borrador|enviada|aceptada|rechazada|cancelada|confirmado|entregado|cancelado)\b|\b[A-Z]\d+-\d{4}\b/iu;
@@ -169,6 +182,16 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await button('Agregar clienta').click();
       const blank = await focus('Nombre');
       assert.equal(await blank.inputValue(), '');
+      let y = (await blank.boundingBox()).y;
+      for (const [example, control] of [['Canal', 'Canal'], ['Teléfono', 'Editar teléfono'], ['Nota', 'Agregar nota']]) {
+        const placeholder = button(control);
+        assert.equal(await placeholder.isEnabled(), false);
+        assert.ok(await placeholder.getByText(example, { exact: true }).evaluate((node) => parseFloat(getComputedStyle(node).borderBottomWidth) > 0));
+        await target(placeholder);
+        const position = (await placeholder.boundingBox()).y;
+        assert.ok(position > y);
+        y = position;
+      }
       await assertNoForm();
       await capture('edge-ficha-nueva-vacia');
       await clientsBack.click();
@@ -315,7 +338,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await phone.fill('12');
       await phone.press('Enter');
       await text('Revisa el número o deja el campo vacío.').waitFor();
-      await button('Editar teléfono').click();
+      assert.equal(await phone.inputValue(), '12');
       await phone.fill('(555) 000-0001');
       await phone.press('Enter');
       await text('Ese teléfono ya está en la ficha de Lía Ficticia.').waitFor();
@@ -377,7 +400,22 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await assertNoForm();
       const after = await clientState();
       assert.equal(after.length, before.length + 1);
-      assert.equal(after.find(({ name }) => name === 'Alma Ficticia Nueva').phone, null);
+      const created = after.find(({ name }) => name === 'Alma Ficticia Nueva');
+      assert.equal(created.phone, null);
+      await button('Editar canal, Te escribe por WhatsApp').click();
+      await page.getByRole('radio', { name: 'Instagram', exact: true }).click();
+      await button('Editar canal, Te escribe por Instagram').waitFor();
+      await button('Editar teléfono').click();
+      await (await focus('Teléfono')).fill('55 5000 0049');
+      await fieldBox('Teléfono').press('Enter');
+      await button('Editar teléfono, 55 5000 0049').waitFor();
+      await button('Agregar nota').click();
+      await (await focus('Nota')).fill('Nota ficticia del alta');
+      await fieldBox('Nota').press('Enter');
+      await button('Editar nota, Nota ficticia del alta').waitFor();
+      const complete = await clientState();
+      assert.equal(complete.length, after.length);
+      assert.deepEqual(complete.find(({ id }) => id === created.id), { ...created, channel: 'instagram', phone: '+525550000049', notes: 'Nota ficticia del alta' });
     });
 
     await suite.test('la variante de captura muestra cuatro lápices de tinta solo en la fixture', async () => {
@@ -433,7 +471,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await capture('edge-s01-historial-largo');
     });
 
-    await suite.test('C-02 muestra el aviso de Precios y enfoca el valor actual sin guardar el conflicto', async () => {
+    await suite.test('C-02 conserva el borrador y muestra el cambio recibido sin pisarlo', async () => {
       for (const [field, label, control] of [['name', 'Nombre', name], ['notes', 'Nota', note]]) {
         await openClients();
         await lia.click();
@@ -442,9 +480,11 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
         await page.evaluate(([key, value]) => globalThis.clientFromOtherPhone(key, value), [field, 'Dato remoto ficticio']);
         await fieldBox(label).press('Enter');
         await text('La ficha cambió mientras la editabas. Revisa los datos actuales.').waitFor();
-        assert.equal(await (await focus(label)).inputValue(), 'Dato remoto ficticio');
+        assert.equal(await fieldBox(label).inputValue(), 'Dato local ficticio');
+        const liaId = await page.evaluate(() => globalThis.liaId);
+        assert.equal((await clientState()).find(({ id }) => id === liaId)[field], 'Dato remoto ficticio');
         await assertNoForm();
-        await fieldBox(label).press('Enter');
+        await fieldBox(label).press('Escape');
         await button((field === 'name' ? 'Editar nombre, ' : 'Editar nota, ') + 'Dato remoto ficticio').waitFor();
       }
       await openClients();
@@ -456,6 +496,110 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await input.press('Enter');
       await button('Editar nombre, Lía de prueba').waitFor();
       await button('Editar nota, Nota remota ficticia').waitFor();
+    });
+
+    await suite.test('D-01 vuelve solo si el guardado de la ficha termina bien', async () => {
+      const conflict = 'La ficha cambió mientras la editabas. Revisa los datos actuales.';
+      await openClients();
+      await lia.click();
+      await name.click();
+      await (await focus('Nombre')).fill('Nombre local ficticio');
+      await page.evaluate(() => globalThis.clientFromOtherPhone('name', 'Nombre de la socia'));
+      await clientsBack.click();
+      await text(conflict).waitFor();
+      assert.equal(await fieldBox('Nombre').inputValue(), 'Nombre local ficticio');
+
+      for (const save of [false, true]) {
+        await openClients();
+        await lia.click();
+        await name.click();
+        const input = await focus('Nombre');
+        await input.fill('Nombre local ficticio');
+        await page.evaluate((ok) => globalThis.holdNextClientChange(ok), save);
+        await input.blur();
+        await page.waitForFunction(() => globalThis.clientChangeStarted);
+        assert.equal(await page.evaluate(() => globalThis.clientHardwareBack()), true);
+        assert.equal(await clientsBack.isVisible(), true);
+        assert.equal(await input.inputValue(), 'Nombre local ficticio');
+        await page.evaluate(() => globalThis.releaseClientChange());
+        if (save) await button('Nombre local ficticio, 6 pedidos, Clienta de casa').waitFor();
+        else {
+          await text('No se guardó la ficha.').waitFor();
+          assert.equal(await input.inputValue(), 'Nombre local ficticio');
+          await clientsBack.evaluate((node) => node.click());
+          assert.equal(await input.inputValue(), 'Nombre local ficticio');
+          assert.equal(await name.count(), 0);
+        }
+      }
+    });
+
+    await suite.test('D-02 cierra el campo una sola vez al activar otro control, antes o después de blur', async () => {
+      for (const blur of [false, true]) {
+        await openClients();
+        await lia.click();
+        await name.click();
+        const input = await focus('Nombre');
+        await input.fill('Nombre local ficticio');
+        const next = blur ? note : canalWhatsApp;
+        const operations = () => page.evaluate(() => globalThis.clientOperations());
+        const before = (await operations()).length;
+        await page.evaluate(() => globalThis.holdNextClientChange(true));
+        if (blur) await input.blur();
+        await next.evaluate((node) => node.click());
+        await page.waitForFunction(() => globalThis.clientChangeStarted);
+        assert.equal(await input.inputValue(), 'Nombre local ficticio');
+        assert.equal(await page.getByRole('radio').count(), 0);
+        assert.equal(await fieldBox('Nota').count(), 0);
+        await page.evaluate(() => globalThis.releaseClientChange());
+        if (blur) await focus('Nota');
+        else await page.getByRole('radio', { name: 'Instagram' }).waitFor();
+        const writes = (await operations()).slice(before);
+        assert.equal(writes.length, 1);
+        assert.deepEqual(writes[0].fields, { name: 'Nombre local ficticio' });
+      }
+
+      await openClients();
+      await lia.click();
+      await name.click();
+      const input = await focus('Nombre');
+      await input.fill('Borrador ficticio');
+      await page.evaluate(() => globalThis.holdNextClientChange(false));
+      await input.blur();
+      await page.waitForFunction(() => globalThis.clientChangeStarted);
+      await page.evaluate(() => globalThis.releaseClientChange());
+      await text('No se guardó la ficha.').waitFor();
+      await note.evaluate((node) => node.click());
+      assert.equal(await input.inputValue(), 'Borrador ficticio');
+      assert.equal(await fieldBox('Nota').count(), 0);
+      await input.press('Enter');
+      await button('Editar nombre, Borrador ficticio').waitFor();
+    });
+
+    await suite.test('D-04 el foco de teclado conserva su lugar y el siguiente Tab avanza', async () => {
+      await openClients();
+      await lia.click();
+      await name.press('Enter');
+      const input = await focus('Nombre');
+      await input.fill('Nombre local ficticio');
+      await input.press('Enter');
+      const saved = button('Editar nombre, Nombre local ficticio');
+      await saved.waitFor();
+      assert.equal(await saved.evaluate((node) => node === document.activeElement), true);
+      await page.keyboard.press('Tab');
+      assert.equal(await canalWhatsApp.evaluate((node) => node === document.activeElement), true);
+      await page.keyboard.press('Enter');
+      await page.getByRole('radio', { name: 'Instagram' }).press('Space');
+      const channel = button('Editar canal, Te escribe por Instagram');
+      await channel.waitFor();
+      assert.equal(await channel.evaluate((node) => node === document.activeElement), true);
+      await page.keyboard.press('Tab');
+      assert.equal(await button('Editar teléfono, 55 5000 0001').evaluate((node) => node === document.activeElement), true);
+      const history = page.getByRole('button', { name: /, (Pedido|Cotización)$/ });
+      await button('Ver sus 9 ramos').press('Enter');
+      assert.equal(await history.count(), 9);
+      assert.equal(await history.nth(3).evaluate((node) => node === document.activeElement), true);
+      await page.keyboard.press('Tab');
+      assert.equal(await history.nth(4).evaluate((node) => node === document.activeElement), true);
     });
 
     await suite.test('C-04 rechaza importes, saldos, folios y estados en la lista y la ficha', async () => {
@@ -530,6 +674,28 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(after.length, before.length + 1);
       assert.ok((await quoteState()).some(({ clientId }) => clientId === created.id));
       assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
+    });
+
+    await suite.test('D-03 el selector ofrece la ficha recibida justo antes del alta', async () => {
+      await page.goto(url);
+      await page.getByRole('button', { name: /^Desde un ramo/ }).click();
+      await page.getByRole('button', { name: /Ramo de muestra/ }).click();
+      await button('Lista para enviar').click();
+      await search.fill('Ágata  Carrera');
+      const add = button('Agregar «Ágata  Carrera»');
+      await add.waitFor();
+      const before = await clientState();
+      const id = await page.evaluate(() => globalThis.clientAppearsOnWrite('Agata Carrera'));
+      await add.evaluate((node) => node.click());
+      const existing = button('Agata Carrera, Nueva');
+      await existing.waitFor();
+      await text('¿Para quién es?').waitFor();
+      assert.equal(await add.count(), 0);
+      assert.equal((await clientState()).length, before.length + 1);
+      assert.equal((await quoteState()).some(({ clientId }) => clientId === id), false);
+      await existing.click();
+      await text('Para Agata Carrera').waitFor();
+      assert.ok((await quoteState()).some(({ clientId }) => clientId === id));
     });
 
     for (const warning of warnings) suite.diagnostic('Aviso de Edge: ' + warning);

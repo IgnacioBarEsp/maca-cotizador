@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, TextInput, View, type StyleProp, type TextStyle } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/quote';
 import { clientContactLine, clientHistoryDate, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
@@ -75,19 +75,37 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
 }
 
 type InlineEditing = { field: ClientEditField; value: string };
+type ValueFocus = { field: keyof ClientInput };
 
-function InlineClientValue({ field, value, editing, typography, onEdit, onChange, onFinish }: {
+function focusControl(control: View | null) {
+  if (!control) return;
+  control.focus();
+  if (Platform.OS !== 'web') {
+    const tag = findNodeHandle(control);
+    if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
+  }
+}
+
+function InlineClientValue({ field, value, editing, saving, disabled, focusValue, typography, onEdit, onChange, onFinish, onCancel }: {
   field: ClientEditField;
   value?: string | null;
   editing: InlineEditing | null;
+  saving: boolean;
+  disabled?: boolean;
+  focusValue: ValueFocus | null;
   typography: StyleProp<TextStyle>;
   onEdit: (field: ClientEditField) => void;
   onChange: (field: ClientEditField, value: string) => void;
-  onFinish: (field: ClientEditField) => void;
+  onFinish: (field: ClientEditField, confirmed?: boolean) => void;
+  onCancel: (field: ClientEditField) => void;
 }) {
   const example = fieldNames[field];
   const [textHeight, setTextHeight] = useState(0);
   const [growingHeight, setGrowingHeight] = useState(0);
+  const control = useRef<View>(null);
+  useLayoutEffect(() => {
+    if (focusValue?.field === field) focusControl(control.current);
+  }, [field, focusValue]);
   if (editing?.field === field) {
     const multiline = field !== 'phone';
     const measured = textHeight || (StyleSheet.flatten(typography)?.lineHeight ?? 19) + 4.5;
@@ -98,34 +116,39 @@ function InlineClientValue({ field, value, editing, typography, onEdit, onChange
         style={[typography, styles.editable, styles.inlineInput, { height, paddingTop: (rowHeight - measured) / 2 },
           Platform.OS === 'web' && webWriteStyle]} value={editing.value}
         autoCapitalize={field === 'name' ? 'words' : field === 'notes' ? 'sentences' : 'none'} autoCorrect={false}
-        multiline={multiline} inputMode={field === 'phone' ? 'tel' : 'text'} enterKeyHint="done"
+        multiline={multiline} editable={!saving} inputMode={field === 'phone' ? 'tel' : 'text'} enterKeyHint="done"
         maxLength={field === 'notes' ? NOTE_MAX : field === 'name' ? SHORT_TEXT_MAX : undefined}
         {...(Platform.OS === 'web' ? { blurOnSubmit: true } : { submitBehavior: 'blurAndSubmit' as const, underlineColorAndroid: 'transparent' })}
         onContentSizeChange={multiline ? ({ nativeEvent }) => {
           if (nativeEvent.contentSize.height > height) setGrowingHeight(nativeEvent.contentSize.height);
         } : undefined}
-        onChangeText={(next) => onChange(field, next)} onSubmitEditing={() => onFinish(field)} onBlur={() => onFinish(field)} />
+        onChangeText={(next) => onChange(field, next)} onSubmitEditing={() => onFinish(field, true)} onBlur={() => onFinish(field)}
+        onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Escape') onCancel(field); }}
+        onAccessibilityEscape={() => onCancel(field)} />
     );
   }
   const label = field === 'notes' && !value ? 'Agregar nota' : `Editar ${example.toLocaleLowerCase('es-MX')}${value ? `, ${value}` : ''}`;
   return (
-    <Tap accessibilityLabel={label} onPress={() => { setGrowingHeight(0); onEdit(field); }} style={styles.editTarget}>
+    <Tap ref={control} disabled={disabled} accessibilityLabel={label} onPress={() => { setGrowingHeight(0); onEdit(field); }} style={styles.editTarget}>
       <Text accessibilityRole={field === 'name' ? 'header' : undefined} style={[typography, styles.editable]}
         onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</Text>
     </Tap>
   );
 }
 
-export function ClientProfile({ client, relationship, editing, channelOpen, feedback, onEdit, onChange, onFinish,
+export function ClientProfile({ client, relationship, editing, saving, channelOpen, feedback, focusValue, onEdit, onChange, onFinish, onCancel,
   onToggleChannel, onChannel, onContact, onOpenQuote, onOpenOrder, onNewQuote }: {
   client: ClientRecord | null;
   relationship: ClientRelationship;
   editing: InlineEditing | null;
+  saving: boolean;
   channelOpen: boolean;
+  focusValue: ValueFocus | null;
   feedback?: { field: keyof ClientInput; content: ReactNode };
   onEdit: (field: ClientEditField) => void;
   onChange: (field: ClientEditField, value: string) => void;
-  onFinish: (field: ClientEditField) => void;
+  onFinish: (field: ClientEditField, confirmed?: boolean) => void;
+  onCancel: (field: ClientEditField) => void;
   onToggleChannel: () => void;
   onChannel: (channel: ClientChannel) => void;
   onContact: (action: 'write' | 'call') => void;
@@ -137,34 +160,44 @@ export function ClientProfile({ client, relationship, editing, channelOpen, feed
   const history = relationship.history(client?.id ?? '');
   const [expanded, setExpanded] = useState(false);
   const shown = previewRows(history, expanded);
+  const firstRevealed = useRef<View>(null);
+  const channelControl = useRef<View>(null);
+  const firstRevealedIndex = previewRows(history, false).rows.length;
+  useLayoutEffect(() => {
+    if (expanded) focusControl(firstRevealed.current);
+  }, [expanded]);
+  useLayoutEffect(() => {
+    if (focusValue?.field === 'channel') focusControl(channelControl.current);
+  }, [focusValue]);
   const line = client && clientContactLine(client);
-  const inline = { editing, onEdit, onChange, onFinish };
+  const channelLabel = line?.channel ?? 'Canal';
+  const inline = { editing, saving, focusValue, onEdit, onChange, onFinish, onCancel };
   const name = <InlineClientValue field="name" value={client?.name} typography={styles.profileName} {...inline} />;
   const notice = (field: keyof ClientInput) => feedback?.field === field ? feedback.content : null;
   return (
     <View>
       {name}
       {notice('name')}
-      {client && line && <>
-        {level && <View style={styles.level}>
-          <RelationshipBow />
-          <Text style={[styles.detail, styles.goldText]}>{level}</Text>
-        </View>}
-        <Tap accessibilityLabel={`Editar canal, ${line.channel}`} onPress={onToggleChannel} expanded={channelOpen} style={styles.channelTarget}>
-          <Text style={[styles.detail, styles.editable]}>{line.channel}</Text>
-          {line.since && <Text style={styles.detail}>{` · ${line.since}`}</Text>}
+      {client && level && <View style={styles.level}>
+        <RelationshipBow />
+        <Text style={[styles.detail, styles.goldText]}>{level}</Text>
+      </View>}
+      <Tap ref={channelControl} disabled={!client} accessibilityLabel={client ? `Editar canal, ${channelLabel}` : channelLabel} onPress={onToggleChannel} expanded={channelOpen} style={styles.channelTarget}>
+        <Text style={[styles.detail, styles.editable]}>{channelLabel}</Text>
+        {line?.since && <Text style={styles.detail}>{` · ${line.since}`}</Text>}
+      </Tap>
+      {client && channelOpen && CLIENT_CHANNELS.map((channel, index) => (
+        <Tap key={channel} accessibilityRole="radio" checked={channel === client.channel} accessibilityLabel={channelNames[channel]}
+          onPress={() => onChannel(channel)} style={[styles.channelRow, index < CLIENT_CHANNELS.length - 1 && styles.divider]} wide>
+          <Text style={styles.channelName}>{channelNames[channel]}</Text>
+          {channel === client.channel && <Icon name="check" size={18} tint={color.ink} />}
         </Tap>
-        {channelOpen && CLIENT_CHANNELS.map((channel, index) => (
-          <Tap key={channel} accessibilityRole="radio" checked={channel === client.channel} accessibilityLabel={channelNames[channel]}
-            onPress={() => onChannel(channel)} style={[styles.channelRow, index < CLIENT_CHANNELS.length - 1 && styles.divider]} wide>
-            <Text style={styles.channelName}>{channelNames[channel]}</Text>
-            {channel === client.channel && <Icon name="check" size={18} tint={color.ink} />}
-          </Tap>
-        ))}
-        {notice('channel')}
-        <InlineClientValue field="phone" value={client.phone && phoneForDisplay(client.phone)} typography={styles.detail} {...inline} />
-        {notice('phone')}
-        {!channelOpen && <>
+      ))}
+      {notice('channel')}
+      <InlineClientValue field="phone" disabled={!client} value={client?.phone && phoneForDisplay(client.phone)} typography={styles.detail} {...inline} />
+      {notice('phone')}
+      {!channelOpen && <>
+        {client && <>
           <View style={styles.actions}>
             <Tap accessibilityLabel="Escribir" disabled={!client.phone} onPress={() => onContact('write')} style={styles.contact}>
               <Icon name="message" size={26} />
@@ -186,15 +219,17 @@ export function ClientProfile({ client, relationship, editing, channelOpen, feed
             ) : !warning && <Text style={styles.conversion}>Todavía no hay cotizaciones enviadas</Text>}
             {warning && <Text style={styles.detail} accessibilityLiveRegion="polite">{warning}</Text>}
           </View>
-          <View style={styles.noteTarget}>
-            <InlineClientValue field="notes" value={client.notes} typography={styles.note} {...inline} />
-            {notice('notes')}
-          </View>
+        </>}
+        <View style={styles.noteTarget}>
+          <InlineClientValue field="notes" disabled={!client} value={client?.notes} typography={styles.note} {...inline} />
+          {notice('notes')}
+        </View>
+        {client && <>
           {shown.rows.map((item, index) => {
             const label = item.kind === 'order' ? 'Pedido' : 'Cotización';
             const date = clientHistoryDate(item.createdAt);
             return (
-              <Tap key={`${item.kind}-${item.id}`} wide
+              <Tap key={`${item.kind}-${item.id}`} ref={index === firstRevealedIndex ? firstRevealed : undefined} wide
                 accessibilityLabel={`${item.title}, ${date}, ${label}`}
                 onPress={() => item.kind === 'order' ? onOpenOrder(item.id) : onOpenQuote(item.id)}
                 style={[styles.historyRow, history.length >= 4 && index < shown.rows.length - 1 && styles.divider]}>

@@ -5,7 +5,7 @@ import type { ClientChannel } from '../../../shared/src/domain/quote';
 import { normalizePhone } from '../../../shared/src/protocol/types';
 import { openClientContact } from '../platform/clientContact';
 import { readClientRelationships, type ClientRelationship } from '../quote/clientRelationship';
-import { clientInputOf, newClientName, saveClient, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
+import { clientInputOf, createClientFromPicker, newClientName, saveClient, saveClientField, type ClientInput, type ClientRecord, type QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { ClientList, ClientProfile, type ClientEditField } from './ClientRelationships';
 import { BackBar, Empty, Notice, Screen, Tap, Title, useBack } from './kit';
@@ -32,9 +32,9 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
     setCreating(true);
     setError(false);
     try {
-      const result = await api.change((deps) => saveClient(deps, null, { ...clientInputOf(), name: suggestion }));
+      const result = await api.change((deps) => createClientFromPicker(deps, suggestion));
       if (result?.status === 'saved') onPick(result.id);
-      else setError(true);
+      else if (!result) setError(true);
     } catch {
       setError(true);
     } finally {
@@ -57,7 +57,7 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
   );
 }
 
-type Edit = { field: ClientEditField; value: string; base: ClientInput };
+type Edit = { field: ClientEditField; value: string; base: ClientInput; conflictBase?: ClientInput };
 type Feedback = { field: keyof ClientInput; message: string } | { field: 'phone'; duplicate: ClientRecord };
 
 function editOf(field: ClientEditField, client?: ClientRecord | null): Edit {
@@ -77,8 +77,14 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
 }) {
   const [edit, setEdit] = useState<Edit | null>(() => client ? null : editOf('name'));
   const currentEdit = useRef(edit);
+  const currentClient = useRef(client);
+  currentClient.current = client;
   const writing = useRef(false);
   const afterWrite = useRef<(() => void) | null>(null);
+  const returnToValue = useRef(false);
+  const failedDraft = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [focusValue, setFocusValue] = useState<{ field: keyof ClientInput } | null>(null);
   const [seenChannel, setSeenChannel] = useState<ClientInput | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
@@ -87,94 +93,158 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
     setEdit(next);
   }
 
-  function begin(field: ClientEditField) {
-    if (writing.current) {
-      afterWrite.current = () => begin(field);
-      return;
-    }
+  function closeText(field: ClientEditField) {
+    const next = afterWrite.current;
+    afterWrite.current = null;
+    const focus = returnToValue.current;
+    failedDraft.current = false;
+    returnToValue.current = false;
+    showEdit(null);
+    if (next) next();
+    else if (focus) setFocusValue({ field });
+  }
+
+  function closeChannel(focus = true) {
     setSeenChannel(null);
-    setFeedback(null);
-    showEdit(editOf(field, client));
+    if (focus) setFocusValue({ field: 'channel' });
+  }
+
+  function afterDraft(next: () => void) {
+    afterWrite.current = next;
+    if (writing.current) return;
+    const draft = currentEdit.current;
+    if (draft) finish(draft.field);
+    else {
+      afterWrite.current = null;
+      next();
+    }
+  }
+
+  function begin(field: ClientEditField) {
+    if (currentEdit.current?.field === field) return;
+    afterDraft(() => {
+      const latest = currentClient.current;
+      if (!latest) return;
+      closeChannel(false);
+      setFeedback(null);
+      showEdit(editOf(field, latest));
+    });
   }
 
   function change(field: ClientEditField, value: string) {
     const draft = currentEdit.current;
-    if (draft?.field === field) showEdit({ ...draft, value });
+    if (writing.current || draft?.field !== field) return;
+    failedDraft.current = false;
+    showEdit({ field, value, base: draft.conflictBase ?? draft.base });
   }
 
   async function storeField<K extends keyof ClientInput>(field: K, value: ClientInput[K], base: ClientInput) {
-    if (writing.current) return;
     writing.current = true;
+    setSaving(true);
+    const editingClient = currentClient.current;
     let saved = false;
     try {
-      const result = await api.change((deps) => client
-        ? saveClientField(deps, client.id, base, field, value)
+      const result = await api.change((deps) => editingClient
+        ? saveClientField(deps, editingClient.id, base, field, value)
         : saveClient(deps, null, { ...base, [field]: value }));
       if (result?.status === 'saved') {
         saved = true;
-        if (!client) onProfile(result.id);
+        if (!editingClient) onProfile(result.id);
       } else if (result?.status === 'duplicate') {
         setFeedback({ field: 'phone', duplicate: result.client });
       } else if (result?.status === 'conflict') {
         setFeedback({ field: result.field, message: 'La ficha cambió mientras la editabas. Revisa los datos actuales.' });
-        if (result.field === 'channel') setSeenChannel(clientInputOf(result.client));
-        else showEdit(editOf(result.field, result.client));
+        const latest = clientInputOf(result.client);
+        const draft = currentEdit.current;
+        if (result.field === 'channel') setSeenChannel(latest);
+        else if (draft?.field === result.field) showEdit({ ...draft, conflictBase: latest });
       } else setFeedback({ field, message: api.message || 'No se guardó la ficha.' });
     } catch {
       setFeedback({ field, message: 'No se guardó la ficha.' });
     } finally {
       writing.current = false;
-      const next = afterWrite.current;
-      afterWrite.current = null;
-      if (saved) next?.();
+      setSaving(false);
+      if (!saved) {
+        failedDraft.current = field !== 'channel';
+        afterWrite.current = null;
+        returnToValue.current = false;
+      } else if (field === 'channel') {
+        const next = afterWrite.current;
+        afterWrite.current = null;
+        closeChannel(!next);
+        next?.();
+      } else {
+        closeText(field);
+      }
     }
   }
 
-  function finish(field: ClientEditField) {
+  function finish(field: ClientEditField, confirmed = false) {
     const draft = currentEdit.current;
-    if (draft?.field !== field || writing.current) return;
-    showEdit(null);
-    setFeedback(null);
+    if (draft?.field !== field) return;
+    if (confirmed) returnToValue.current = true;
+    if (writing.current) return;
+    if (failedDraft.current && !confirmed) {
+      afterWrite.current = null;
+      return;
+    }
     const value = draft.value.trim();
-    if (value === draft.base[field] || (field === 'name' && !value)) return;
+    if (value === draft.base[field] || (field === 'name' && !value)) {
+      setFeedback(null);
+      closeText(field);
+      return;
+    }
     const error = field === 'name' && value.length > SHORT_TEXT_MAX ? 'Escribe un nombre más corto.'
       : field === 'notes' && value.length > NOTE_MAX ? 'Escribe una nota más corta.'
       : field === 'phone' && value && !/^\+[1-9]\d{7,14}$/.test(normalizePhone(value)) ? 'Revisa el número o deja el campo vacío.' : null;
     if (error) {
+      failedDraft.current = true;
+      afterWrite.current = null;
+      returnToValue.current = false;
       setFeedback({ field, message: error });
       return;
     }
+    setFeedback(null);
     void storeField(field, value, draft.base);
   }
 
-  function toggleChannel() {
-    if (writing.current) {
-      afterWrite.current = toggleChannel;
+  function cancel(field: ClientEditField) {
+    if (writing.current || currentEdit.current?.field !== field) return;
+    if (!currentClient.current) {
+      showEdit(null);
+      onBack();
       return;
     }
-    if (!client) return;
     setFeedback(null);
-    setSeenChannel(seenChannel ? null : clientInputOf(client));
+    returnToValue.current = true;
+    closeText(field);
+  }
+
+  function toggleChannel() {
+    if (seenChannel && writing.current) return;
+    afterDraft(() => {
+      const latest = currentClient.current;
+      if (!latest) return;
+      setFeedback(null);
+      if (seenChannel) closeChannel();
+      else setSeenChannel(clientInputOf(latest));
+    });
   }
 
   function chooseChannel(channel: ClientChannel) {
     if (!seenChannel || writing.current) return;
-    setSeenChannel(null);
     setFeedback(null);
-    if (channel !== seenChannel.channel) void storeField('channel', channel, seenChannel);
+    if (channel === seenChannel.channel) closeChannel();
+    else void storeField('channel', channel, seenChannel);
   }
 
   function back() {
-    afterWrite.current = null;
-    if (seenChannel) {
-      setSeenChannel(null);
+    if (seenChannel && !writing.current && !currentEdit.current) {
+      setFeedback(null);
+      closeChannel();
       return;
     }
-    if (!client && writing.current) return;
-    const draft = currentEdit.current;
-    if (draft && client) finish(draft.field);
-    else showEdit(null);
-    onBack();
+    afterDraft(onBack);
   }
 
   useBack(back, api.phase === 'lista');
@@ -191,8 +261,8 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
     <View style={styles.flex}>
       <BackBar label="Clientes" onPress={back} />
       <Screen>
-        <ClientProfile client={client} relationship={relationship} editing={edit} channelOpen={seenChannel !== null} feedback={notice}
-          onEdit={begin} onChange={change} onFinish={finish} onToggleChannel={toggleChannel} onChannel={chooseChannel}
+        <ClientProfile client={client} relationship={relationship} editing={edit} saving={saving} channelOpen={seenChannel !== null} feedback={notice} focusValue={focusValue}
+          onEdit={begin} onChange={change} onFinish={finish} onCancel={cancel} onToggleChannel={toggleChannel} onChannel={chooseChannel}
           onContact={(action) => { void openClientContact(action, client?.phone ?? null).catch(() => {}); }}
           onOpenQuote={(id) => {
             const quote = api.quoteData?.quotes.find((item) => item.id === id);
@@ -204,7 +274,7 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
   );
 }
 
-type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile'; id: string };
+type ClientView = { kind: 'list' } | { kind: 'new' } | { kind: 'profile'; id: string; createdHere: boolean };
 
 export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
   api: SessionApi; onOpenQuote: (quote: QuoteRecord) => void; onOpenOrder: (id: string) => void; onNewQuote: (clientId: string) => void;
@@ -215,7 +285,7 @@ export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
   const relationship = useClientRelationships(api);
   const client = view.kind === 'profile' ? clients.find((item) => item.id === view.id) : null;
   const showList = () => setView({ kind: 'list' });
-  const showProfile = (id: string) => setView({ kind: 'profile', id });
+  const showProfile = (id: string) => setView({ kind: 'profile', id, createdHere: view.kind === 'new' });
   useBack(showList, api.phase === 'lista' && view.kind === 'profile' && !client);
 
   if (view.kind === 'profile' && !client) {
@@ -226,7 +296,7 @@ export function ClientsScreen({ api, onOpenQuote, onOpenOrder, onNewQuote }: {
   }
 
   if (view.kind !== 'list') {
-    return <ClientProfileScreen key={client?.id ?? 'new'} api={api} client={client ?? null} relationship={relationship}
+    return <ClientProfileScreen key={view.kind === 'profile' && !view.createdHere ? view.id : 'new'} api={api} client={client ?? null} relationship={relationship}
       onBack={showList} onProfile={showProfile} onOpenQuote={onOpenQuote} onOpenOrder={onOpenOrder} onNewQuote={onNewQuote} />;
   }
 

@@ -559,6 +559,32 @@ class ClientChanged extends Error {
 
 const clientWrites = new WeakMap<RecordStore, Promise<unknown>>();
 
+class ClientNameTaken extends Error {}
+
+async function createClientRecord(deps: CatalogDeps, fields: Fields, checkBeforeWrite?: () => Promise<void>) {
+  const created = { createdBy: deps.author, createdAt: deps.now(), ...fields };
+  quoteValidation('client', created);
+  const id = deps.newId();
+  await deps.engine.create('client', id, created, checkBeforeWrite);
+  return { status: 'saved', id } as const;
+}
+
+export async function createClientFromPicker(deps: CatalogDeps, name: string) {
+  const wanted = normalizeName(name);
+  try {
+    return await createClientRecord(deps, clientFields({ ...clientInputOf(), name }), async () => {
+      const records = await deps.store.listRecords();
+      if (records.some((record) => {
+        const client = record.entity === 'client' && !record.deleted ? readClient(record) : null;
+        return client && normalizeName(client.name) === wanted;
+      })) throw new ClientNameTaken();
+    });
+  } catch (error) {
+    if (error instanceof ClientNameTaken) return { status: 'exists' } as const;
+    throw error;
+  }
+}
+
 export function saveClientField<K extends keyof ClientInput>(
   deps: CatalogDeps, id: string, base: ClientInput, field: K, value: ClientInput[K],
 ): Promise<ClientSaveResult> {
@@ -591,13 +617,7 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
       const client = duplicate ? readClient(duplicate) : null;
       if (client) return { status: 'duplicate', client };
     }
-    if (id === null) {
-      const created = { createdBy: deps.author, createdAt: deps.now(), ...fields };
-      quoteValidation('client', created);
-      const newId = deps.newId();
-      await deps.engine.create('client', newId, created);
-      return { status: 'saved', id: newId };
-    }
+    if (id === null) return createClientRecord(deps, fields);
     if (Object.keys(patch).length > 0) {
       try {
         await deps.engine.update('client', id, patch, (current) => {
