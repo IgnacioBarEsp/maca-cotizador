@@ -4,6 +4,7 @@
 import type { EntityName, FieldValue, Fields, OperationKind } from '../protocol/types';
 import { CLIENT_CHANNELS, QUOTE_ENTRIES, QUOTE_STATUSES, inconsistentNumbers, reasonRequired, type QuoteReference, type QuoteSnapshotLine } from './quote';
 import { CANCEL_OUTCOMES, DELIVERY_MODES, ORDER_ORIGINS, ORDER_STATES, PAYMENT_METHODS, deliveriesOf, orderTransition, type DeliveryMode, type StateChange } from './order';
+import { MAX_PRICES, PRICING_MODES, factorFromPercent, isMultiplier, isPercent, isPricingMode, type WorkshopPrice } from './workshop-pricing';
 
 export const SHORT_TEXT_MAX = 120;
 export const NOTE_MAX = 500;
@@ -127,8 +128,8 @@ const isRuleOverride = (entry: unknown): boolean =>
   && isId(entry.rule) && isShortText(entry.reason, NOTE_MAX);
 
 const isFactor = (entry: unknown): boolean =>
-  isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.multiplier === 'string'
-  && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier) && typeof entry.isBase === 'boolean';
+  isObject(entry) && isId(entry.id) && isShortText(entry.label) && isMultiplier(entry.multiplier)
+  && typeof entry.isBase === 'boolean';
 
 const isShift = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.id) && isShortText(entry.label) && typeof entry.start === 'string' && LOCAL_TIME.test(entry.start)
@@ -167,7 +168,8 @@ const isQuoteLine = (entry: unknown): boolean => {
 const isReference = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.factorId) && isShortText(entry.label) && typeof entry.multiplier === 'string'
   && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier)
-  && isSafeCents(entry.priceCents);
+  && isSafeCents(entry.priceCents)
+  && (!Object.hasOwn(entry, 'pricingMode') || isPricingMode(entry.pricingMode));
 
 const uniqueFactorIds = (items: unknown[]): boolean => new Set(items.map((item) => (isObject(item) ? item.factorId : undefined))).size === items.length;
 
@@ -186,7 +188,8 @@ const common: Record<string, FieldRule> = {
 const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
   setting: {
     ...common,
-    factors: req(jsonList(isFactor, 1, 10, (items) => exactlyOneBase(items) && uniqueIds(items))),
+    factors: req(jsonList(isFactor, 1, MAX_PRICES, (items) => exactlyOneBase(items) && uniqueIds(items))),
+    pricingMode: opt(oneOf(PRICING_MODES)),
     depositPercent: req(integer(0, 100)),
     leadTimeHours: req(integer(0, 24 * 60)),
     shifts: req(jsonList(isShift, 1, 10, uniqueIds)),
@@ -323,9 +326,23 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
 
 /** Rules over the whole record, after every field passed (build-quoter design, decision 3). */
 const WHOLE: Partial<Record<EntityName, (fields: Fields) => string | null>> = {
+  setting: (fields) => {
+    const prices = JSON.parse(fields.factors as string) as WorkshopPrice[];
+    if (!isPricingMode(fields.pricingMode)) {
+      return prices.some((price) => Object.hasOwn(price, 'percent') || Object.hasOwn(price, 'isPromo'))
+        ? 'bad_fields:pricingMode:obligatorio' : null;
+    }
+    if (prices.some((price) => !isPercent(price.percent) || typeof price.isPromo !== 'boolean')) {
+      return 'bad_fields:factors:elemento';
+    }
+    const base = prices.find((price) => price.isBase);
+    return base && prices.every((price) => price.isBase || factorFromPercent(base.multiplier, price.percent) !== null)
+      ? null : 'bad_fields:factors:derivado';
+  },
   quote: (fields) => {
     const lines = JSON.parse(fields.lines as string) as QuoteSnapshotLine[];
     const references = JSON.parse(fields.references as string) as QuoteReference[];
+    if (references.slice(1).some((reference) => reference.pricingMode !== undefined)) return 'bad_fields:references:modo';
     const finalPriceCents = typeof fields.finalPriceCents === 'number' ? fields.finalPriceCents : null;
     const effectiveFactor = typeof fields.effectiveFactor === 'string' ? fields.effectiveFactor : null;
     const wrong = inconsistentNumbers({ lines, references, costCents: fields.costCents as number, finalPriceCents, effectiveFactor });

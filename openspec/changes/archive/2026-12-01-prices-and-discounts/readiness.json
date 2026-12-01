@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 121,
+  "change": "prices-and-discounts",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "Fase 1: validación estricta de prices-and-discounts y npm run openspec:validate (18 válidos, 0 fallidos). Repetir al cerrar la implementación.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición · 2.1 y 2.2: contrato v3 de push y pull, 426 antes de entregar datos a v1 y v2, y rechazo de lista o modo por separado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición · ACK perdido, par incompleto rechazado y propuesta conservada ante bad_fields:factors:par. R-03 rechaza el desborde de centavos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición · Matriz app anterior ↔ Worker v3 con 426 y outbox conservado. En el S21, la app anterior mostró «Actualiza la app» sin pendientes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026 · La app anterior muestra el estado 426 en Tu cuenta y la app v3 queda «todo está guardado y al día» con la cuenta de QA.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#preparación-y-cálculo-compartido · 1.3 lectura idempotente de registros antiguos sin escribir. I-01 proyecta el fixture v3 anterior conservando IDs y nombres.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#reverificación-independiente-de-71a4f53 · M-02: Worker anterior, reversión y regreso a v3 con D1 e IndexedDB conservando IDs. 2.3 proyecta ajustes a cuatro campos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición · 2.3: lote de D1 abortado y reintento con el mismo ID, restauración del par respaldado y snapshots enviados sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición · 2.1: edición simultánea de modo y lista, convergencia de dos clientes y reintento idempotente. N-07: mismo opId en dos páginas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#documentación-de-producto · Diccionario, D-012, D-035, criterios, contrato visual, nota de versión, E-020 y seis guías revisadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#documentación-de-producto · Enlaces nuevos verificados y residency:state:check en PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#documentación-de-producto · README raíz → docs/residencia/README.md → E-020.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md · E-020 separa PASS, WARN, deuda y pendientes. Las capturas del S21 no se versionan porque la cuenta de QA usa el catálogo real, y no se registran sus importes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#correcciones-de-la-revisión-independiente-del-1-de-diciembre-de-2026 · Shared 103, Server 123, App 397 de Vitest y 9 de Node, typechecks y Edge 10/10.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026 · Nombres, roles y estados apagados en Edge y S21. Una sola regla, flechas y entrada inválida en el S21. TalkBack en WARN, con S-02 como deuda menor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#edge-v312-a-360--800 · Capturas de E1 y G1 comparadas con el prototipo aprobado. El S21 repite E1 y G1 con capturas privadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#edge-v312-a-360--800 · 360 × 800 en Edge y 360 × 800 dp en el Galaxy S21.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/prices-and-discounts/proposal.md",
+      "justification": "DoR de #121: 13 PASS, 0 FAIL, pertenencia a Residencia MACA 2026 y dependencia #126 cerrada.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/prices-and-discounts/proposal.md",
+      "justification": "Superficies documentation, ui, backend-api y data-migration-sync declaradas y revisadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#documentación-de-producto",
+      "justification": "4.2: matriz de campo, tipo, obligación, dato personal y validación del par de precios y de las referencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026",
+      "justification": "APK de release de 8eb441b instalado con SHA-256 verificado, cuenta de QA sincronizada y sin pendientes.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/prices-and-discounts/design.md",
+      "justification": "D4 versiona el protocolo y responde 426 a clientes v1 y v2 sin perder su bandeja.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#corte-y-recuperación-en-qa",
+      "justification": "Ignacio aprobó la ventana de QA en f5e2a62. El S21 se probó con su cuenta de QA.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición",
+      "justification": "2.3: respaldo y restauración del par de precios con datos ficticios en D1, SQLite e IndexedDB.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#persistencia-contrato-y-transición",
+      "justification": "2.3 no copia registros privados ni cambia la retención. Las capturas del S21 con el catálogo real quedan en la carpeta privada.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/prices-and-discounts/residency-state-review.json",
+      "justification": "Seis guías revisadas; 02 y 04 actualizadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/prices-and-discounts/design.md",
+      "justification": "D1 a D8 registran las decisiones y E-020 anota cada diferencia observada.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#comparación-con-excel",
+      "justification": "Tres casos de D7 iguales al centavo frente a la copia recalculada de la hoja.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#galaxy-s21-del-1-de-diciembre-de-2026",
+      "justification": "Flechas en la regla, foco con Tab y árbol accesible verificados en el S21. TalkBack en WARN con S-02 registrado como deuda.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#pantalla-y-cotizaciones",
+      "justification": "3.1: falta de ramo, lectura, error, descarte y cambios sin conexión.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#correcciones-de-la-revisión-independiente-del-1-de-diciembre-de-2026",
+      "justification": "Código: autorrevisión con 0 Blockers y 0 Majors, y revisión independiente desde contexto limpio con 3 Majors corregidos en 8eb441b. Diseño revisado con veredictos en E-020.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Restablecer los factores propios en v3 y ensayar el Worker de recuperación. Para volver al protocolo anterior, preservar configuración y bandejas con una proyección controlada, sin mutar snapshots congelados.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-020-prices-and-discounts.md#reverificación-independiente-de-71a4f53",
+    "justification": "M-02 ensayó el Worker anterior, la reversión y el regreso a v3 conservando IDs. El procedimiento de QA está en la sección de corte y recuperación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-020-prices-and-discounts.md#correcciones-de-la-revisión-independiente-del-1-de-diciembre-de-2026",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

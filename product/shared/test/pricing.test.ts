@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rational } from '../src/domain/rational';
-import { checkFinalPrice, lineCost, totals, type Factor, type QuoteLine } from '../src/domain/pricing';
+import { checkFinalPrice, lineCost, priceFromCosts, PricingRangeError, totals, type Factor, type QuoteLine } from '../src/domain/pricing';
 
 const factors: Factor[] = [
   { id: 'f100', label: '100 %', multiplier: '2.6', isBase: true },
@@ -65,6 +65,17 @@ describe('cálculo exacto de costos y referencias (D-044)', () => {
     // Three lines of a third of a cent: rounding per line would give 0; the exact total gives 1.
     const result = totals([material('1', 'unidad', 1, 3), material('1', 'unidad', 1, 3), material('1', 'unidad', 1, 3)], factors);
     expect(result.costCents).toBe(1);
+  });
+
+  it('valida en centavos exactos el límite persistible del costo y la referencia', () => {
+    const limit = Number.MAX_SAFE_INTEGER;
+    const costs = { factorCost: Rational.of(limit), plainCost: Rational.of(0) };
+    expect(priceFromCosts(costs, '1')).toBe(limit);
+    expect(() => priceFromCosts({ ...costs, plainCost: Rational.of(1) }, '1')).toThrow(PricingRangeError);
+
+    const complete = [material('1', 'unidad', limit, 1)];
+    expect(totals(complete, []).costCents).toBe(limit);
+    expect(() => totals([...complete, material('1', 'unidad', 1, 1, false)], [])).toThrow(PricingRangeError);
   });
 
   it('rechaza decimales inválidos y unidades por paquete inválidas', () => {

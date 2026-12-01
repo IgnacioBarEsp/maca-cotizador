@@ -31,6 +31,8 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 
 Los capítulos V y VI pesan 45 de 100 puntos. Por eso se alimentan durante todo el desarrollo con las evidencias E-0xx y las capturas de antes y después.
 
+El [apartado de comparación de precios del capítulo VI](capitulo-6-resultados.md#comparación-del-cálculo-con-la-hoja-del-taller) incorpora los resultados ficticios de #121. La redacción y aprobación del resto del capítulo sigue su ciclo.
+
 ## Cómo se escribe cada capítulo
 
 Cada capítulo es un ciclo SDD propio. Hasta el capítulo III, el siguiente empezaba cuando Ignacio aprobaba el anterior. Desde el 30 de noviembre de 2026, Ignacio revisa la tesis completa al final y cada capítulo cierra con su revisión adversarial:

@@ -98,7 +98,7 @@ export class MemoryRecordStore implements RecordStore {
       // Purge before adding: the commit's own conflicts and failed ops stay visible, for example the
       // conflict of a create the server never stored, which arrives together with its local tombstone.
       purgeTraces(draft, tombstoneKeys(commit.records));
-      draft.conflicts.push(...clone(commit.conflicts));
+      draft.conflicts = upsertConflicts(draft.conflicts, commit.conflicts);
       draft.failed.push(...clone(commit.failed));
       // Checked after the writes on purpose: the draft is discarded, so nothing above persists.
       const missing = missingFailedOp(commit, inOutbox);
@@ -106,10 +106,11 @@ export class MemoryRecordStore implements RecordStore {
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
     this.transaction((draft) => {
       for (const record of records) draft.records.set(recordKey(record.entity, record.id), clone(record));
       purgeTraces(draft, tombstoneKeys(records));
+      draft.conflicts = upsertConflicts(draft.conflicts, conflicts);
       applyMeta(draft, meta);
     });
   }
@@ -145,6 +146,10 @@ export class MemoryRecordStore implements RecordStore {
   async wipe(): Promise<void> {
     this.state = MemoryRecordStore.empty();
   }
+}
+
+function upsertConflicts(current: Conflict[], incoming: Conflict[]): Conflict[] {
+  return [...new Map([...current, ...clone(incoming)].map((entry) => [entry.opId, entry])).values()];
 }
 
 function purgeTraces(draft: MemoryState, keys: Set<string>): void {

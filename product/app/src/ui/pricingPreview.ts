@@ -1,0 +1,111 @@
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { priceFromCosts, PricingRangeError, type Factor, type Totals } from '../../../shared/src/domain/pricing';
+import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { factorFromPercent, isMultiplier, isPricingMode, normalizeHistoricalPriceLabels, PERCENT_LABEL, percentOfFactor, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
+import { changesPricing } from '../../../shared/src/protocol/types';
+import { formatMoney } from '../catalog/format';
+import { modelCost, readWorkshopPricing, type Catalog } from '../catalog/repository';
+import { referenceName } from './labels';
+
+export const pricingMoney = (cents: number | bigint) => formatMoney(cents).replace(/\.00$/, '');
+
+export function priceGainLabel(priceCents: number, costCents: number): string {
+  const gain = priceCents - costCents;
+  return gain < 0 ? `queda ${pricingMoney(-gain)} debajo de tu costo` : `ganas ${pricingMoney(gain)}`;
+}
+
+export function firstPricingExample(catalog: Catalog, factors: Factor[]) {
+  for (const model of catalog.models) {
+    const cost = modelCost(model, catalog.materials, factors);
+    if (cost.ok) return { model, totals: cost.totals };
+  }
+  return null;
+}
+
+export function formatCalculatedFactor(multiplier: string): string {
+  const [whole, fraction = ''] = multiplier.split('.');
+  return whole + '.' + fraction.replace(/0+$/, '').padEnd(2, '0');
+}
+
+export function calculatorAmounts(totals: Totals | undefined, base: string, multiplier: string | null) {
+  if (!totals) return {};
+  try {
+    const full = priceFromCosts(totals, base);
+    if (multiplier === null) return { full };
+    const sale = priceFromCosts(totals, multiplier);
+    return { full, sale, gain: sale - totals.costCents };
+  } catch (error) {
+    if (error instanceof PricingRangeError) return null;
+    throw error;
+  }
+}
+
+export function priceName(price: WorkshopPrice): string {
+  const label = referenceName(price);
+  if (PERCENT_LABEL.test(price.label.trim())) return label[0]!.toUpperCase() + label.slice(1);
+  return label;
+}
+
+export interface PriceDraft {
+  pricing: WorkshopPricing;
+  newIds: string[];
+}
+
+export function compilePriceDraft({ pricing, newIds }: PriceDraft): WorkshopPricing {
+  const base = pricing.prices.find((price) => price.isBase);
+  return { mode: 'independent', prices: pricing.prices.map((price) => ({
+    ...price,
+    label: price.label.trim(),
+    percent: base && isMultiplier(base.multiplier) && isMultiplier(price.multiplier) && newIds.includes(price.id) ? percentOfFactor(base.multiplier, price.multiplier) : price.percent,
+  })) };
+}
+
+export function quoteStaleNotice(pricesChanged: boolean, staleCount: number): string | null {
+  if (pricesChanged && staleCount > 0) {
+    return `Este borrador usa precios anteriores de «Precios y descuentos» y hay ${staleCount === 1 ? 'un precio' : `${staleCount} precios`} para revisar en tu cotización.`;
+  }
+  if (pricesChanged) return 'Este borrador usa precios anteriores de «Precios y descuentos».';
+  if (staleCount === 1) return 'Hay un precio para revisar en tu cotización.';
+  if (staleCount > 1) return `Hay ${staleCount} precios para revisar en tu cotización.`;
+  return null;
+}
+
+export function invalidPricingPriceNames(pricing: WorkshopPricing): string[] {
+  const base = pricing.prices.find((price) => price.isBase);
+  if (!base) return [];
+  if (!isMultiplier(base.multiplier)) return [priceName(base)];
+  return pricing.prices.flatMap((price) => {
+    const multiplier = !price.isBase
+      ? factorFromPercent(base.multiplier, price.percent)
+      : price.multiplier;
+    return isMultiplier(price.multiplier) && isMultiplier(multiplier) ? [] : [priceName(price)];
+  });
+}
+
+export function failedPricingDraft(entry: FailedOp, current: WorkshopPricing): WorkshopPricing {
+  const proposed = proposedPricing(entry, current);
+  if (proposed) return proposed;
+  const fields = { ...SEED_SETTINGS, pricingMode: current.mode, ...entry.op.fields };
+  if (typeof entry.op.fields.factors === 'string' && !validateRecord('setting', fields)) return readWorkshopPricing(fields);
+  return current;
+}
+
+export function proposedPricing(conflict: Conflict | FailedOp, current: WorkshopPricing): WorkshopPricing | null {
+  if (!changesPricing(conflict.op.entity, conflict.op.fields)) return null;
+  const fields = { ...SEED_SETTINGS, ...conflict.op.fields };
+  if (validateRecord('setting', fields)) return null;
+  const proposed = readWorkshopPricing(fields);
+  if (isPricingMode(fields.pricingMode)) return { ...proposed, prices: normalizeHistoricalPriceLabels(proposed.prices) };
+  const byId = new Map(current.prices.map((price) => [price.id, price]));
+  const base = proposed.prices.find((price) => price.isBase);
+  return {
+    mode: 'independent',
+    prices: proposed.prices.map((price) => {
+      const saved = byId.get(price.id);
+      if (!saved) return price;
+      const keepPercent = price.isBase || (base && factorFromPercent(base.multiplier, saved.percent) !== null);
+      return { ...price, percent: keepPercent ? saved.percent : price.percent, isPromo: saved.isPromo };
+    }),
+  };
+}

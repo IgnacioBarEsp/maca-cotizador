@@ -57,9 +57,26 @@ La barra abre cinco destinos, en este orden: **Cotizar · Pedidos · Clientes ·
 
 Ignacio aprobó el prototipo v4 el 29 de noviembre de 2026. La pantalla 1 fija el tablero 1B de Ajustes, la 7 las filas de Preferencias y la 12 el menú de Catálogo. Las referencias de aprobación están en el [issue #126](https://github.com/IgnacioBarEsp/maca-cotizador/issues/126). Las verificaciones se registran en [E-019](../evidence/E-019-reorganize-app-settings.md).
 
+## Se entiende al verlo
+
+Ignacio lo pidió el 29 de noviembre de 2026 para toda la app, no solo para Ajustes: quien abre una pantalla debe saber qué hace cada cosa sin que nadie se lo explique, y sin leer párrafos. Aplica a todo rediseño y a toda pantalla nueva, incluidos Precios y descuentos (#121), Clientes (#134), Fechas especiales (#135) y el pase de #127.
+
+- **El nombre dice el efecto.** Un control se nombra por lo que hace al usarlo, con verbo y objeto en palabras de florería. Por ejemplo, «Reducir movimiento» y no «Movimiento», o «Cargar desde Excel» y no «Importar».
+- **Un interruptor nombra su estado encendido.** Si al leerlo no se sabe qué pasa al encenderlo, el nombre está mal.
+- **Se explica con un dato, no con un párrafo.** Una entrada muestra el número o el ejemplo que la explica, como «$200 de costo → $500», «Vigencia 10 días · anticipo 30 %» o «Al 80 % · $416». Una línea de ayuda solo se agrega cuando el dato no basta.
+- **El lugar se llama como lo que guarda.** Cada cosa vive en un solo destino, y ese destino lleva el nombre de lo que la florista busca ahí.
+- **Nada que necesite un tutorial.** Sin palabras de sistema («factor», «sincronizar», «registro», «dispositivo») y sin siglas.
+- **Misma familia visual que Ajustes:**
+  - el tablero 1B, con el nombre en serif a la izquierda y el dato a la derecha;
+  - el listón como detalle de identidad;
+  - un momento dorado;
+  - filas de dos líneas como máximo.
+
 ## Indicadores de diseño genérico
 
-Estas reglas se aplican a Ajustes, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
+Estas reglas se aplican a Ajustes, Precios y descuentos, Preferencias, Reglas de tus cotizaciones, Ayuda, el menú de Catálogo y el asistente de carga. La jerarquía tiene hasta tres niveles, con un protagonista y una acción principal. En las filas caben un nombre y un dato secundario, con texto completo. Los colores de la marca se toman de tokens sólidos, incluida la tinta suave.
+
+En E1, la foto del ramo acompaña el costo. Cada fila muestra nombre, venta, ganancia o pérdida y «costo ×» con dos decimales. Solo la selección tiene fondo dorado. La regla aparece debajo de la lista al seleccionar. Para un costo de $200, «Al 80 %» muestra × 1.80 y $360. [#121](https://github.com/IgnacioBarEsp/maca-cotizador/issues/121) · [E-020](../evidence/E-020-prices-and-discounts.md).
 
 | # | Indicador | Regla en MACA |
 |---|---|---|
@@ -108,3 +125,4 @@ Antes de diseñar, sigue el [protocolo de diseño](08-protocolo-de-diseno.md): m
 1. Capturar la pantalla en el S21 y ponerla junto a la tarjeta del cliente o a la pantalla de la dirección B que le corresponde.
 2. Si se ve como un formulario genérico, corregirla antes de justificar la diferencia.
 3. Si aparece una pieza nueva que otras pantallas van a repetir, llevarla al kit y agregar su comprobación a la prueba de contrato.
+4. **Prueba del recién llegado.** Con la captura en la mano, nombrar en 5 segundos qué hace cada entrada y cada control, sin leer ayudas. Si alguno no se puede nombrar, se corrige su nombre o su dato antes de cerrar. La revisión adversarial incluye esta prueba.

@@ -3,7 +3,7 @@
 // carry a cost or reference that does not follow from its own lines (ADR-001 §5.2: one pricing module).
 
 import { type Material, type Model, recipeLines, trimDecimal } from './catalog';
-import { checkFinalPrice, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
+import { checkFinalPrice, PricingRangeError, totals, type AdjustmentLine, type Factor, type FinalPriceCheck, type MaterialLine, type Totals } from './pricing';
 import { Rational } from './rational';
 
 export const QUOTE_STATUSES = ['borrador', 'enviada', 'aceptada', 'rechazada', 'cancelada'] as const;
@@ -55,6 +55,7 @@ export interface QuoteReference {
   label: string;
   multiplier: string;
   priceCents: number;
+  pricingMode?: import('./workshop-pricing').PricingMode;
 }
 
 /** Snapshot lines of a bouquet, with the size and season options; the bouquet itself is never changed. */
@@ -104,9 +105,11 @@ export function quoteNumbers(lines: QuoteSnapshotLine[], factors: Factor[], fina
 }
 
 /** The stored numbers of a quote, computed from its lines (cost, references and effective factor). */
-export function storedNumbers(lines: QuoteSnapshotLine[], factors: Factor[], finalPriceCents: number | null): { costCents: number; references: QuoteReference[]; effectiveFactor: string | null } {
+export function storedNumbers(lines: QuoteSnapshotLine[], factors: Factor[], finalPriceCents: number | null, pricingMode?: QuoteReference['pricingMode']): { costCents: number; references: QuoteReference[]; effectiveFactor: string | null } {
   const { totals: result, check } = quoteNumbers(lines, factors, finalPriceCents);
-  return { costCents: result.costCents, references: result.references, effectiveFactor: check?.effectiveFactor ?? null };
+  const references: QuoteReference[] = result.references;
+  if (pricingMode && references[0]) references[0].pricingMode = pricingMode;
+  return { costCents: result.costCents, references, effectiveFactor: check?.effectiveFactor ?? null };
 }
 
 /**
@@ -117,8 +120,8 @@ export function inconsistentNumbers(input: { lines: QuoteSnapshotLine[]; referen
   let expected: ReturnType<typeof storedNumbers>;
   try {
     expected = storedNumbers(input.lines, factorsOf(input.references), input.finalPriceCents ?? null);
-  } catch {
-    return 'costCents';
+  } catch (error) {
+    return error instanceof PricingRangeError ? error.field : 'costCents';
   }
   if (expected.costCents !== input.costCents) return 'costCents';
   if (expected.references.some((reference, index) => reference.priceCents !== input.references[index]?.priceCents)) return 'references';

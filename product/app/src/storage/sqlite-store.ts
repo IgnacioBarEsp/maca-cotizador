@@ -275,10 +275,14 @@ export class SqliteRecordStore implements RecordStore {
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
     await this.transaction(async () => {
       for (const record of records) await putRecord(this.db, record);
       await purgeTraces(this.db, tombstoneKeys(records));
+      for (const { opId, op, current } of conflicts) {
+        await this.db.runAsync('INSERT OR REPLACE INTO conflicts (op_id, op, current) VALUES (?, ?, ?)',
+          opId, JSON.stringify(op), JSON.stringify(current));
+      }
       await writeMeta(this.db, meta);
     });
   }

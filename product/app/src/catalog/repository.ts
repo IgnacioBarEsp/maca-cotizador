@@ -5,8 +5,9 @@
 import { MissingMaterialError, duplicateNames, modelTotals, modelsUsingMaterial, normalizeName, recipeLines, type Material, type Model, type RecipeLine, type Variant } from '../../../shared/src/domain/catalog';
 import { draftFields, type MaterialDraft } from '../../../shared/src/domain/catalog-import';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
-import { totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
+import { PricingRangeError, totals, type Factor, type Totals } from '../../../shared/src/domain/pricing';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { DEFAULT_PRICING_MODE, initializePrices, isPricingMode, normalizeHistoricalPriceLabels, resolveFactors, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
 import type { SyncEngine } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import type { FieldValue, Fields } from '../../../shared/src/protocol/types';
@@ -29,6 +30,9 @@ export interface Catalog {
   materials: MaterialRecord[];
   models: ModelRecord[];
   factors: Factor[];
+  pricing: WorkshopPricing;
+  /** The stored pair can differ from the independent calculation used by the app. */
+  storedPricing?: WorkshopPricing;
   /** False while the device has no `setting/global` (unlinked local mode): the seed factors are shown read-only. */
   settingsEditable: boolean;
 }
@@ -70,6 +74,7 @@ export function describeProblem(reason: string): string {
   if (field === 'recipe' && problem === 'lista') return 'La receta debe tener de 1 a 60 líneas.';
   if (field === 'recipe') return 'Revisa la receta: cada flor o insumo necesita una cantidad mayor que cero.';
   if (field === 'factors' && problem === 'lista') return 'Debe haber de 1 a 10 precios, uno de ellos el principal, sin repetir.';
+  if (field === 'factors' && problem === 'derivado') return 'Revisa los porcentajes: uno queda fuera de los precios que se pueden guardar.';
   if (field === 'factors') return 'Revisa tus precios: cada uno necesita nombre y un número mayor que cero.';
   if (field === 'variants') return 'Revisa los tamaños: cada uno necesita nombre y un número mayor que cero.';
   const label = FIELD_LABELS[field] ?? field;
@@ -126,13 +131,24 @@ function toModel(record: LocalRecord): ModelRecord {
 
 const byName = <T extends { name: string }>(a: T, b: T) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es');
 
+export function readWorkshopPricing(fields: Fields): WorkshopPricing {
+  const prices = list<WorkshopPrice>(fields.factors);
+  return isPricingMode(fields.pricingMode)
+    ? { mode: fields.pricingMode, prices }
+    : { mode: DEFAULT_PRICING_MODE, prices: initializePrices(prices) };
+}
+
 export function readCatalog(records: LocalRecord[]): Catalog {
   const live = records.filter((record) => !record.deleted);
   const setting = live.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
+  const storedPricing = readWorkshopPricing(setting?.fields ?? SEED_SETTINGS);
+  const pricing = { mode: DEFAULT_PRICING_MODE, prices: normalizeHistoricalPriceLabels(storedPricing.prices) };
   return {
     materials: live.filter((record) => record.entity === 'material').map(toMaterial).sort(byName),
     models: live.filter((record) => record.entity === 'model').map(toModel).sort(byName),
-    factors: list<Factor>(setting ? setting.fields.factors : SEED_SETTINGS.factors),
+    factors: resolveFactors(pricing) ?? [],
+    pricing,
+    storedPricing,
     settingsEditable: setting !== undefined,
   };
 }
@@ -141,7 +157,7 @@ export async function loadCatalog(store: RecordStore): Promise<Catalog> {
   return readCatalog(await store.listRecords());
 }
 
-export type CostResult = { ok: true; totals: Totals } | { ok: false; missingMaterialId: string };
+export type CostResult = { ok: true; totals: Totals } | { ok: false; missingMaterialId: string } | { ok: false; overflow: true };
 
 /** Current cost and references of a model or variant, always computed from today's catalog prices. */
 export function modelCost(model: Model, materials: Material[], factors: Factor[], variantId?: string | null): CostResult {
@@ -149,6 +165,7 @@ export function modelCost(model: Model, materials: Material[], factors: Factor[]
     return { ok: true, totals: modelTotals(model, new Map(materials.map((material) => [material.id, material])), factors, variantId) };
   } catch (error) {
     if (error instanceof MissingMaterialError) return { ok: false, missingMaterialId: error.materialId };
+    if (error instanceof PricingRangeError) return { ok: false, overflow: true };
     throw error;
   }
 }
@@ -285,9 +302,18 @@ function bouquetPriceImpact(catalog: Catalog, id: string, edit?: { before: Field
   pricedBefore.set(id, before);
   pricedAfter.set(id, after);
 
+  const references = (model: Model, materials: Map<string, Material>, variantId: string | null, useSeason: boolean) => {
+    try {
+      return totals(recipeLines(model, materials, variantId, useSeason), catalog.factors).references;
+    } catch (error) {
+      if (error instanceof PricingRangeError) return null;
+      throw error;
+    }
+  };
   const changesPrice = (model: Model, useSeason: boolean) => [null, ...model.variants.map(({ id: variantId }) => variantId)].some((variantId) => {
-    const previous = totals(recipeLines(model, pricedBefore, variantId, useSeason), catalog.factors).references;
-    const next = totals(recipeLines(model, pricedAfter, variantId, useSeason), catalog.factors).references;
+    const previous = references(model, pricedBefore, variantId, useSeason);
+    const next = references(model, pricedAfter, variantId, useSeason);
+    if (!previous || !next) return previous !== next;
     return previous.some((reference, index) => reference.priceCents !== next[index]?.priceCents);
   });
 
@@ -366,20 +392,28 @@ export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]
 
 export async function saveFactors(
   deps: CatalogDeps,
-  factors?: Factor[],
+  pricing?: WorkshopPricing,
   { quoteValidDays, depositPercent }: { quoteValidDays?: number; depositPercent?: number } = {},
+  expectedPricing?: WorkshopPricing,
 ): Promise<void> {
   const existing = await deps.store.getRecord('setting', SETTING_ID);
   if (!existing || existing.deleted) throw new Error('Entra con tu cuenta para cambiar tus precios; así también los ve tu socia.');
   const patch: Fields = {};
-  if (factors !== undefined) {
-    const value = JSON.stringify(factors.map((factor) => ({ id: factor.id, label: factor.label.trim(), multiplier: factor.multiplier, isBase: factor.isBase })));
-    if (existing.fields.factors !== value) patch.factors = value;
+  if (pricing !== undefined) {
+    const { prices, mode } = pricing;
+    const value = JSON.stringify(prices.map((price) => ({ ...price, label: price.label.trim() })));
+    if (existing.fields.factors !== value || existing.fields.pricingMode !== mode) {
+      patch.factors = value;
+      patch.pricingMode = mode;
+    }
   }
   if (quoteValidDays !== undefined && existing.fields.quoteValidDays !== quoteValidDays) patch.quoteValidDays = quoteValidDays;
   if (depositPercent !== undefined && existing.fields.depositPercent !== depositPercent) patch.depositPercent = depositPercent;
   if (Object.keys(patch).length === 0) return;
   await deps.engine.update('setting', SETTING_ID, patch, (current) => {
+    if (expectedPricing && JSON.stringify(readWorkshopPricing(current.fields)) !== JSON.stringify(expectedPricing)) {
+      throw new Error('Los precios cambiaron mientras los editabas. Descarta los cambios y ábrelos de nuevo para revisar lo que quedó.');
+    }
     const problem = validateRecord('setting', { ...current.fields, ...patch });
     if (problem) throw new ValidationError(problem);
   });

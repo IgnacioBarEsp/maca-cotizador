@@ -45,6 +45,8 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
   } else if (op.entity === 'client' && reason.startsWith('bad_fields:')) {
     recovery = field === 'phone' ? 'Revisa el número de teléfono en la ficha y guarda otra vez.'
       : 'Abre la ficha en «Clientes», revisa los datos y guarda otra vez.';
+  } else if (reason === 'bad_fields:factors:par') {
+    recovery = 'El cambio de precios quedó incompleto. Revisa la lista guardada antes de volver a guardar.';
   } else if (reason.startsWith('bad_fields:')) {
     const message = describeProblem(reason);
     if (message !== `Revisa ${field}.`) recovery = message;

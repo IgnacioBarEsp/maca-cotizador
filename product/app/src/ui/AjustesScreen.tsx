@@ -14,15 +14,17 @@ import { preferenceSummary, settingsRows, type SettingsPage } from './settingsRo
 import { SettingsScreen } from './SettingsScreen';
 import { color, space, TARGET, type } from './theme';
 
-export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: {
+export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote, onOpenPage, active = true }: {
   api: SessionApi; status: SaveStatus; initialOpen?: SettingsPage | null; onOpenQuote: (quote: QuoteRecord) => void;
+  onOpenPage?: (page: SettingsPage | null) => void; active?: boolean;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen);
-  const close = () => { api.setMessage(''); setOpen(null); };
-  if (open === 'precios') return <SettingsScreen api={api} onDone={close} />;
+  const selectPage = (page: SettingsPage | null) => { setOpen(page); onOpenPage?.(page); };
+  const close = () => { api.setMessage(''); selectPage(null); };
+  if (open === 'precios') return <SettingsScreen api={api} active={active} onDone={close} />;
   if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
   if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
-  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} />;
+  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
   if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
 
   const pending = api.failed.length + api.conflicts.length;
@@ -40,13 +42,15 @@ export function AjustesScreen({ api, status, initialOpen = null, onOpenQuote }: 
         <View>
           {rows.map(({ page, title, detail, value }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
-              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value].filter(Boolean).join('. ')}
-                onPress={() => { api.setMessage(''); setOpen(page); }}>
+              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'tu ganancia'].filter(Boolean).join('. ')}
+                onPress={() => { api.setMessage(''); selectPage(page); }}>
                 <View style={styles.copy}>
                   <Text style={type.heading}>{title}</Text>
                   {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
                 </View>
-                {value ? <Text style={type.heading}>{value}</Text> : <Icon name="chevron" size={14} tint={color.muted} />}
+                {value && page === 'precios' ? <View style={styles.pricingValue}>
+                  <Text style={type.heading}>{value}</Text><Text style={type.small}>tu ganancia</Text>
+                </View> : <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
             </View>
           ))}
@@ -61,6 +65,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
+  pricingValue: { alignItems: 'flex-end', maxWidth: '36%' },
   preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
 });

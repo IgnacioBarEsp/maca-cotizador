@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 1 de diciembre de 2026: precios y descuentos
+
+- **Precios y descuentos (#121).** Cada precio se nombra por su porcentaje real respecto del completo, por ejemplo «Al 69 %» para × 1.80. Los nombres que eligió la florista se conservan. La calculadora G1 agrega un precio a partir del completo. Se probó en Edge y en el Galaxy S21. [E-020](../evidence/E-020-prices-and-discounts.md).
+
 ## Corte del 30 de noviembre de 2026 – Tesis
 
 - **Capítulo V archivado (#143).** Se documentaron requisitos, arquitectura, datos, experiencia e implementación. Se incorporaron ocho figuras y se corrigieron los hallazgos de la revisión. Queda por confirmar en la sesión con MACA qué catálogo, casos y entorno se usarán para medir. [Capítulo V](../tesis/capitulo-5-desarrollo.md).

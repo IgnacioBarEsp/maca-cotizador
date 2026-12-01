@@ -10,11 +10,11 @@ describe('rutas de las cinco pestañas', () => {
     ['cotizar', 'HomeScreen'], ['pedidos', 'OrdersScreen'], ['clientes', 'ClientsScreen'],
     ['catalogo', 'CatalogScreen'], ['ajustes', 'AjustesScreen'],
   ])('%s tiene una pantalla de entrada', (tab, screen) => {
-    expect(root).toMatch(new RegExp("tab === '" + tab + "' && <(?:" + screen + ")\\b"));
+    expect(root).toMatch(new RegExp("tab === '" + tab + "'[\\s\\S]*?<" + screen + "\\b"));
   });
 
   it('la barra de marca abre Cuenta en Ajustes', () => {
-    expect(root).toMatch(/const openAccount = \(\) => \{\s*setSettingsOpen\('cuenta'\);[\s\S]*?setTab\('ajustes'\);/);
+    expect(root).toMatch(/const openAccount = \(\) => \{[\s\S]*?setSettingsOpen\('cuenta'\);[\s\S]*?setTab\('ajustes'\);/);
     expect(root).toContain('onPress={openAccount}');
     expect(root).toContain('initialOpen={settingsOpen}');
     const brand = readFileSync(join(__dirname, '../ui/kit.tsx'), 'utf8').split('export function BrandBar')[1]?.split('export function BackBar')[0];

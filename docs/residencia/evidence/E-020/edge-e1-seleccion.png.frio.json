@@ -1,0 +1,42 @@
+{
+  "captura": "edge-e1-seleccion.png",
+  "sha256": "d4fbd96ebf67b196f313e70402f4668b316086990a6c235f7fc7adbc576b6470",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T04:20:01.042Z",
+  "esperado": {
+    "proposito": "Ver los precios y ajustar el precio de la fila elegida.",
+    "accion_principal": "Mover la regla ajusta el precio y la ganancia de la fila seleccionada."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para configurar los márgenes de ganancia y los porcentajes de descuento que quiero aplicar a mis ramos.",
+    "accion_principal": "Creo que sirve para crear un nuevo nivel de descuento o ajustar el multiplicador del costo usando la barra deslizante.",
+    "dudas": [
+      "¿El botón 'Quitar' borra todos los niveles o solo el último que cree?",
+      "¿Si muevo la barra, se actualizan automáticamente los precios de todos mis productos o solo los nuevos?",
+      "¿Cómo se guarda este cambio para que aparezca en la pestaña de Cotizar?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende que la pantalla sirve para configurar niveles de descuento generales y no para ajustar el precio de una fila específica.",
+  "primer_vistazo": {
+    "esperado": [
+      "la fila elegida con su fondo dorado",
+      "la regla",
+      "Quitar"
+    ],
+    "miro": [
+      "la imagen grande y colorida de un postre en la parte superior central",
+      "la franja horizontal amarilla en el centro",
+      "la barra de navegación con iconos en la parte inferior"
+    ],
+    "zonas": [
+      0,
+      1,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

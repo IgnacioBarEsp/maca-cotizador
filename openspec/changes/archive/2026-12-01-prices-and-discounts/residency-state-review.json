@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "prices-and-discounts",
+  "issue": 121,
+  "reviewedOn": "2026-12-01",
+  "evidenceRef": "docs/residencia/evidence/E-020-prices-and-discounts.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La entrada no describe la pantalla de precios. E-020 se encuentra desde el índice de evidencias.",
+      "canonicalSources": [
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Los nombres por porcentaje real y la calculadora G1 no cambian los módulos ni los entregables del plan.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "Las floristas conocen sus precios como 80 y 75 %. La sesión del prototipo comprueba si reconocen «Al 69 %» y «Al 67 %» o si los renombran. No agrega preguntas nuevas a MACA.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/evidence/E-020-prices-and-discounts.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La secuencia #134 → #135 vive en los issues. El plan de acción conserva el piloto y la sesión de validación.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agregó el hito del 1 de diciembre con #121 y el enlace a E-020.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-020-prices-and-discounts.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance comprometido no cambia: se renombran precios existentes y se agrega una calculadora dentro de Ajustes.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

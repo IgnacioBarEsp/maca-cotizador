@@ -1,0 +1,42 @@
+{
+  "captura": "edge-g1-100.png",
+  "sha256": "e1615fbe54f933b0a26c2b25c928922791669828ea2bf399ce8982fa0b1a75ef",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T17:56:14.255Z",
+  "esperado": {
+    "proposito": "Consultar el precio completo al 100 % con sus montos de venta y ganancia.",
+    "accion_principal": "La acción de agregar queda apagada porque ese precio ya existe."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para ver cuánto dinero gano por cada ramo y ajustar el precio final si quiero darle un descuento al cliente.",
+    "accion_principal": "Confirmar que el precio de venta se mantenga al 100% sin aplicar ningún descuento.",
+    "dudas": [
+      "¿Qué pasa si muevo la barrita hacia la izquierda?",
+      "¿El descuento se resta del precio de venta o del costo?",
+      "¿Por qué aparece esta pantalla si ya sé mis precios en el catálogo?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario no identifica que la acción de agregar está deshabilitada por la existencia del precio.",
+  "primer_vistazo": {
+    "esperado": [
+      "el resultado de venta y ganancia junto al porcentaje y el factor grandes",
+      "la regla con marcas",
+      "el botón apagado al pie"
+    ],
+    "miro": [
+      "el número grande y oscuro en la parte superior central",
+      "el rectángulo blanco alargado con borde en el centro inferior",
+      "la barra horizontal de iconos pequeños en la base"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

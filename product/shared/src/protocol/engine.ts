@@ -10,9 +10,9 @@ import {
 } from './store';
 import {
   ORDERS_CAPABILITY,
-  ORDERS_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
   PUSH_BATCH_LIMIT,
+  changesPricing,
   formatFolio,
   isAppendOnly,
   isProtected,
@@ -26,6 +26,7 @@ import {
   type PushRequest,
   type PushResponse,
 } from './types';
+import { SETTING_ID } from '../domain/seed';
 import { validateRecord } from '../domain/dictionary';
 
 export class NetworkError extends Error {
@@ -43,7 +44,7 @@ export interface TransportResponse<T> {
 /** Sends protocol requests. Throws NetworkError when the server cannot be reached or the response is lost. */
 export interface Transport {
   push(request: PushRequest): Promise<TransportResponse<PushResponse>>;
-  pull(cursor: number, epoch: string): Promise<TransportResponse<PullResponse>>;
+  pull(cursor: number, epoch: string, pricingReceipts?: readonly string[]): Promise<TransportResponse<PullResponse>>;
 }
 
 export type SyncState = 'synced' | 'offline' | 'backoff' | 'needs_password' | 'revoked' | 'update_required';
@@ -89,6 +90,7 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
 
@@ -175,7 +177,7 @@ export class SyncEngine {
       const existing = await this.store.getRecord(entity, id);
       if (!existing || existing.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
       checkCurrent?.(existing);
-      const chain = isProtected(entity)
+      const chain = isProtected(entity) || changesPricing(entity, patch)
         ? { baseRevision: existing.revision, prevOpId: await this.lastPendingOpId(entity, id) }
         : {};
       const op = this.op(entity, id, 'update', patch, chain);
@@ -269,19 +271,12 @@ export class SyncEngine {
       const ordersEnabled = await this.ordersEnabled();
       const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity)) && !held.has(recordKey(op.entity, op.entityId))).slice(0, PUSH_BATCH_LIMIT);
       if (batch.length === 0) break;
-      const includesOrders = batch.some(({ op }) => isOrderWrite(op.entity));
       let response: TransportResponse<PushResponse>;
       try {
-        response = await this.transport.push({ protocolVersion: includesOrders ? ORDERS_PROTOCOL_VERSION : PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
+        response = await this.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch, ops: batch.map((entry) => entry.op) });
       } catch (error) {
         if (error instanceof NetworkError) return this.finish(report, 'offline');
         throw error;
-      }
-      if (includesOrders && response.status === 426 && (response.body as ErrorBody).error === 'protocol_unsupported') {
-        // A rollback can happen between the last pull and this request. The v1 Worker rejects the
-        // entire envelope before it writes anything. Keep these captures and keep syncing quotes.
-        await this.store.setMeta({ [META.ordersCapability]: null });
-        continue;
       }
       if (response.status !== 200) return this.handleRequestError(response.body as ErrorBody, report, afterEpochChange);
       const body = response.body as PushResponse;
@@ -319,7 +314,37 @@ export class SyncEngine {
         const kept = recovered.filter((entry) => !deleted.has(recordKey(entry.entity, entry.id)));
         if (kept.length !== recovered.length) meta[META.recovered] = JSON.stringify(kept);
       }
-      await this.store.applyPullPage(records, meta);
+      const restored = body.records.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
+      const conflicts: Conflict[] = [];
+      if (restored) {
+        const proposals = JSON.parse((await this.store.getMeta(META.restoredPricingOps)) ?? '[]') as Operation[];
+        if (!restored.deleted && proposals.length) {
+          const acknowledged = new Set<string>();
+          for (let offset = 0; offset < proposals.length; offset += PUSH_BATCH_LIMIT) {
+            const ids = proposals.slice(offset, offset + PUSH_BATCH_LIMIT).map((op) => op.opId);
+            let receipts: TransportResponse<PullResponse>;
+            try {
+              receipts = await this.transport.pull(Number.MAX_SAFE_INTEGER, epoch, ids);
+            } catch (error) {
+              if (error instanceof NetworkError) return this.finish(report, 'offline');
+              throw error;
+            }
+            if (receipts.status !== 200) return this.handleRequestError(receipts.body as ErrorBody, report, afterEpochChange);
+            const matched = (receipts.body as PullResponse).acknowledgedPricingOps;
+            // A Worker without receipt support cannot distinguish a missing ACK from a lost write.
+            if (!Array.isArray(matched)) return this.finish(report, 'backoff');
+            for (const opId of matched) acknowledged.add(opId);
+          }
+          for (const op of proposals) {
+            if (restored.lastOpId !== op.opId && !acknowledged.has(op.opId)) {
+              conflicts.push({ opId: op.opId, op, current: restored });
+            }
+          }
+        }
+        if (proposals.length) meta[META.restoredPricingOps] = null;
+      }
+      await this.store.applyPullPage(records, meta, conflicts);
+      report.conflicts += conflicts.length;
       report.pulled += records.length;
       cursor = body.nextCursor;
       if (!body.hasMore) break;
@@ -430,17 +455,21 @@ export class SyncEngine {
   private async changeEpoch(epoch: string, restoredAtSeq: number): Promise<void> {
     const records = await this.store.listRecords();
     const pending = await this.store.listPending();
-    const pendingKeys = new Set(pending.map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
+    const failed = await this.store.listFailed();
+    const conflicts = await this.store.listConflicts();
     const lost = records.filter((record) => record.seq > restoredAtSeq);
     const lostKeys = new Set(lost.map((record) => recordKey(record.entity, record.id)));
-    // Pending, failed and conflicting ops of a lost record would all point at a record the server no
-    // longer has (review N3), so they leave together with it.
-    const ofLost = (op: Operation) => lostKeys.has(recordKey(op.entity, op.entityId));
-    const dropOpIds = [
-      ...pending.filter((entry) => ofLost(entry.op)).map((entry) => entry.op.opId),
-      ...(await this.store.listFailed()).filter((entry) => ofLost(entry.op)).map((entry) => entry.op.opId),
-      ...(await this.store.listConflicts()).filter((conflict) => ofLost(conflict.op)).map((conflict) => conflict.opId),
-    ];
+    // A rejected price write stays in the failed list with its original reason and patch.
+    const discardedFailures = failed.filter(({ op }) => !changesPricing(op.entity, op.fields));
+    const operations = [...pending, ...discardedFailures, ...conflicts].map(({ op }) => op);
+    // Pricing writes are reviewed against the restored pair, even if that record's old sequence survived.
+    const previousProposals = JSON.parse((await this.store.getMeta(META.restoredPricingOps)) ?? '[]') as Operation[];
+    const pricing = operations.filter((op) => changesPricing(op.entity, op.fields));
+    const proposals = new Map([...previousProposals, ...pricing].map((op) => [op.opId, op]));
+    const dropOpIds = operations.filter((op) =>
+      lostKeys.has(recordKey(op.entity, op.entityId)) || proposals.has(op.opId)).map((op) => op.opId);
+    const dropped = new Set(dropOpIds);
+    const pendingKeys = new Set(pending.filter(({ op }) => !dropped.has(op.opId)).map(({ op }) => recordKey(op.entity, op.entityId)));
     const previous = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
     const recovered = [
       ...previous,
@@ -455,6 +484,7 @@ export class SyncEngine {
         [META.epoch]: epoch,
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
+        [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,
     );

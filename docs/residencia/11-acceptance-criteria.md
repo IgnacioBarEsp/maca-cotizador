@@ -21,16 +21,18 @@
 
 | ID | Criterio | Evidencia | Respaldo |
 |---|---|---|---|
-| CA-COT-01 | Con un costo de $100.00 y factores ×2.6, ×1.8 y ×1.75, se muestran las referencias $260.00, $180.00 y $175.00. Con precio final $210.00, el factor efectivo es ×2.10 y se puede anotar un motivo opcional. | Prueba unitaria | HU-02, D-012 |
+| CA-COT-01 | En «Porcentajes de antes», con un costo de $100.00 y factores ×2.6, ×1.8 y ×1.75, las referencias son $260.00, $180.00 y $175.00. Con precio final $210.00, el factor efectivo es ×2.10 y el motivo es opcional. | Prueba unitaria | HU-02, D-012 |
 | CA-COT-02 | Con solo líneas sin factor, el factor efectivo queda vacío; un precio final menor que el costo sin factor, o menor que la referencia más baja (descuento), exige un motivo. | Prueba unitaria | Modelo, sección 4.5; D-013 |
 | CA-COT-03 | En los cinco casos de validación, el costo y las referencias coinciden al centavo con la hoja. En el caso de diagnóstico, el sistema calcula el costo correcto y la diferencia queda documentada, sin montos. | Prueba con los casos privados; resultado en la evidencia | D-030, #24, #51 |
 | CA-COT-04 | Cotizar desde un modelo no exige recapturar la receta, y ajustar cantidades en la cotización no cambia el modelo, salvo que la usuaria la guarde como modelo nuevo. | Prueba de integración | HU-01 |
 | CA-COT-05 | Por presupuesto, se listan los modelos cuya referencia más baja es menor o igual al presupuesto y cuya referencia base es mayor o igual, con su último precio cobrado. Si ninguno cabe, se muestran los 3 modelos cuya referencia base está más cerca del presupuesto, con la opción de ajustar su receta. | Prueba unitaria | HU-04 |
-| CA-COT-06 | Un borrador avisa cuando cambió un precio del catálogo; al actualizar muestra el nuevo factor efectivo sin cambiar el precio final. Una cotización enviada no cambia. | Prueba de integración | HU-05 |
+| CA-COT-06 | Un borrador avisa cuando cambia el catálogo, un precio efectivo o la forma de calcular. Al actualizar, recalcula la sugerencia y conserva el importe y motivo escritos. Una cotización enviada mantiene su copia. | Prueba de integración | HU-05, #121 |
 | CA-COT-07 | Una cotización desde cero puede guardarse como modelo nuevo, y una cotización acepta ajustes especiales de monto libre, con o sin factor. | Prueba de integración | #48, #49 |
 | CA-COT-08 | Una cotización puede usar el precio de temporada de los materiales que lo tienen, y la línea registra que lo usó. | Prueba unitaria | D-027 |
 | CA-COT-09 | La imagen de referencia queda en la cotización y pasa al pedido, comprimida a 400 KB como máximo y hasta 3 por cotización; no aparece en lo compartido salvo que se elija. | Prueba de integración y revisión manual | HU-03, D-022 |
 | CA-COT-10 | La ficha de cliente se busca por teléfono o nombre y muestra su historial, incluido el de las fichas fusionadas. Dos fichas con el mismo teléfono generan una propuesta de fusión que se puede rechazar, y dos fichas sin teléfono se fusionan a mano. | Prueba de integración y simulador | HU-06, HU-16, D-013 |
+| CA-COT-11 | Con costo $200 y base ×2.6, «Forma de calcular» muestra $416 en actualizado y $360 en el cálculo de antes para «Al 80 %». El modo guardado llega al otro teléfono y cada precio conserva su porcentaje y su factor. | Pruebas de interfaz, repositorio y Worker | #121, [E-020](evidence/E-020-prices-and-discounts.md) |
+| CA-COT-12 | El mismo ramo ficticio, cotizado en el cálculo de antes, coincide al centavo con la copia recalculada del Excel en costo y referencias de los tres casos. | Comparación directa en la tesis | #121, [E-020](evidence/E-020-prices-and-discounts.md) |
 
 ## Nota al cliente (#53, #54, #93)
 

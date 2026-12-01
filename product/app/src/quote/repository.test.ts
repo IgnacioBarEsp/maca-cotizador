@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
+import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
-import { loadCatalog, materialInputOf, modelInputOf, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
+import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
@@ -87,6 +90,38 @@ describe('cotizaciones y clientes de la app', () => {
     const manual = repriceDraft(negotiated, catalog.materials, undefined, factors);
     expect(manual).toMatchObject({ finalPriceCents: 27000, finalReason: 'Precio acordado' });
     expect(changedPriceSuggestion(manual)).toBe(35000);
+  });
+
+  it('rechaza actualizar a un importe fuera de rango y conserva el borrador persistido', async () => {
+    const { deps, catalog, draft, operations } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    const current = draftFromRecord(saved);
+    const oversized = catalog.materials.map((material) => ({ ...material, packagePriceCents: Number.MAX_SAFE_INTEGER }));
+    const before = await operations();
+
+    expect(() => repriceDraft(current, oversized, false, catalog.factors)).toThrow(PricingRangeError);
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)).toEqual(saved);
+    expect(await operations()).toEqual(before);
+  });
+
+  it('avisa aunque los dos modos den el mismo importe y preserva la procedencia hasta actualizar', async () => {
+    const { deps, draft, catalog, model } = await fixture();
+    expect(draftPricesChanged(draft, catalog.factors, 'independent')).toBe(false);
+    expect(draftPricesChanged(draft, catalog.factors, 'percentage')).toBe(true);
+    const updated = openBouquetQuote(model, catalog.materials, catalog.factors, null, false, 'percentage');
+    const stored = await saveDraft(deps, updated);
+    const reopened = draftFromRecord(stored);
+    expect(reopened.references[0]?.pricingMode).toBe('percentage');
+    expect(reopened.references.slice(1).some((ref) => ref.pricingMode)).toBe(false);
+    expect(draftPricesChanged(reopened, catalog.factors, 'independent')).toBe(true);
+    const manual = editDraft(reopened, { finalPriceCents: 25000, finalReason: 'Precio acordado' });
+    expect(manual.references[0]?.pricingMode).toBe('percentage');
+    const repriced = repriceDraft(manual, catalog.materials, undefined, catalog.factors, 'independent');
+    expect(repriced).toMatchObject({ finalPriceCents: 25000, finalReason: 'Precio acordado' });
+    expect(repriced.references[0]?.pricingMode).toBe('independent');
+    expect(draftPricesChanged(repriced, catalog.factors, 'independent')).toBe(false);
+    const copy = await anotherVersion(deps, stored);
+    expect(copy.references[0]?.pricingMode).toBe('independent');
   });
 
   it('cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike', async () => {
@@ -311,6 +346,25 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await operations()).toHaveLength(4);
   });
 
+  it('conserva los nombres congelados aunque la lista histórica v3 se proyecte con nombres reales', async () => {
+    const { deps, catalog, model } = await fixture();
+    const fields = { ...SEED_SETTINGS, ...LEGACY_PRICING_V3 };
+    const historical = readWorkshopPricing(fields);
+    const draft = openBouquetQuote(model, catalog.materials, resolveFactors(historical)!, null, false, historical.mode);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    const snapshot = await deps.store.getRecord('quote', sent.id);
+    await deps.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false, fields,
+    }], {});
+
+    expect((await loadCatalog(deps.store)).pricing.prices[1]?.label).toBe('Al 69 %');
+    expect(sent.references[1]).toMatchObject({ label: '80 %', multiplier: '2.08', priceCents: 20800 });
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === sent.id)).toEqual(sent);
+    expect(await deps.store.getRecord('quote', sent.id)).toEqual(snapshot);
+    expect((await deps.store.listPending()).filter(({ op }) => op.entity === 'setting')).toHaveLength(0);
+  });
+
   it('descarta un borrador sin borrarlo y lo saca de la lista de borradores', async () => {
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, draft);
@@ -413,8 +467,8 @@ describe('cotizaciones y clientes de la app', () => {
     };
     await deps.store.applyPullPage([setting], {});
     expect(await loadQuotes(deps.store)).toMatchObject({ validDays: 3, depositPercent: 50 });
-    await saveFactors(deps, catalog.factors, { quoteValidDays: 7 });
-    await expect(saveFactors(deps, catalog.factors, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
+    await saveFactors(deps, catalog.pricing, { quoteValidDays: 7 });
+    await expect(saveFactors(deps, catalog.pricing, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
     const clientId = await addClient(deps);
     const quote = await saveDraft(deps, editDraft(draft, { clientId }));
     expect(await transitionQuote(deps, quote.id, 'enviada')).toMatchObject({ validUntil: '2026-12-03' });

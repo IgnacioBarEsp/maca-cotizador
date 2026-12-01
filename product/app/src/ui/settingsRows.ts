@@ -1,10 +1,10 @@
 import { DEFAULT_QUOTE_VALID_DAYS } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
-import { formatMoney } from '../catalog/format';
-import { modelCost, type Catalog } from '../catalog/repository';
+import type { Catalog } from '../catalog/repository';
 import type { DevicePreferences } from '../platform/preferences-store';
 import type { QuoteBook } from '../quote/repository';
-import { baseFactor, basePriceOf } from './labels';
+import { baseFactor } from './labels';
+import { firstPricingExample, pricingMoney } from './pricingPreview';
 
 export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
 
@@ -12,7 +12,7 @@ export function preferenceSummary({ vibration, reminders, motion }: DevicePrefer
   return [
     vibration ? 'Vibra' : 'Sin vibrar',
     reminders && remindersReady ? 'con avisos' : 'sin avisos',
-    motion === 'reducido' ? 'menos movimiento' : 'movimiento como el teléfono',
+    motion === 'reducido' ? 'menos movimiento' : 'según el teléfono',
   ].join(' · ');
 }
 
@@ -27,16 +27,12 @@ function priceExample(catalog: Catalog | null) {
   const base = baseFactor(catalog?.factors ?? []);
   if (!catalog || !base) return { detail: 'Define tu costo ×' };
 
-  const multiplier = '× ' + base.multiplier;
-  for (const model of catalog.models) {
-    const price = basePriceOf(model, catalog.materials, catalog.factors);
-    if (price === null) continue;
-    const cost = modelCost(model, catalog.materials, catalog.factors);
-    if (!cost.ok) continue;
-    const amount = (cents: number) => formatMoney(cents).replace(/\.00$/, '');
-    return { value: multiplier, detail: amount(cost.totals.costCents) + ' de costo → ' + amount(price) };
-  }
-  return { detail: 'Tu costo ' + multiplier };
+  const value = '× ' + base.multiplier;
+  const example = firstPricingExample(catalog, catalog.factors);
+  const price = example?.totals.references.find((reference) => reference.factorId === base.id);
+  return price && example
+    ? { value, detail: 'Te cuesta ' + pricingMoney(example.totals.costCents) + ', lo vendes en ' + pricingMoney(price.priceCents) }
+    : { value };
 }
 
 export function settingsRows(

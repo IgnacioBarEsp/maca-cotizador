@@ -1,9 +1,9 @@
 // MACA components, direction B (D-046): one light theme, targets of 48 px, buttons of 56 px, visible labels,
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
-import { Children, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from 'react';
 import {
   AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle,
+  Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selectionTick } from '../platform/haptics';
@@ -46,13 +46,15 @@ export function useReducedMotion(): boolean {
 }
 
 /** On the web, Space must also toggle switches and select radios (WAI-ARIA); Enter already presses any control. */
-function spaceKey(action: () => void): object {
+function spaceKey(action: () => void, onKeyDown?: (event: KeyboardEvent) => void): object {
   if (Platform.OS !== 'web') return {};
   return {
-    onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+    onKeyDown: (event: KeyboardEvent) => {
       if (event.key === ' ' || event.key === 'Spacebar') {
         event.preventDefault();
         action();
+      } else {
+        onKeyDown?.(event);
       }
     },
   };
@@ -72,6 +74,7 @@ interface TapProps {
   wide?: boolean;
   /** Frequent actions answer at once, without any animation (motion rule 1). */
   instant?: boolean;
+  onKeyDown?: (event: KeyboardEvent) => void;
 }
 
 const pressTransition = {
@@ -84,12 +87,16 @@ const touchRetention = { top: 12, bottom: 12, left: 12, right: 12 };
 const immediatePress = Platform.OS === 'web' ? { delayPressIn: 0 } : { unstable_pressDelay: 0 };
 
 /** Move the visual surface while its target remains fixed. */
-export function Tap({ onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant }: TapProps) {
+export const Tap = forwardRef<View, TapProps>(function Tap(
+  { onPress, children, style, accessibilityLabel, accessibilityRole = 'button', disabled, selected, expanded, checked, wide, instant, onKeyDown }: TapProps,
+  ref,
+) {
   const reduced = useReducedMotion();
   const keyboardPress = useRef(false);
   const animatePress = canAnimatePress({ reduced, wide, instant, disabled, tab: accessibilityRole === 'tab' });
   return (
     <Pressable
+      ref={ref}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       aria-disabled={!!disabled}
@@ -99,10 +106,11 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
       disabled={disabled}
       onPress={onPress}
       onPressIn={(event) => { keyboardPress.current = Platform.OS === 'web' && event.type === 'keydown'; }}
+      {...(Platform.OS === 'web' && onKeyDown ? { onKeyDown } : {})}
       hitSlop={4}
       pressRetentionOffset={touchRetention}
       {...immediatePress}
-      {...(accessibilityRole === 'radio' && !disabled ? spaceKey(onPress) : {})}
+      {...(accessibilityRole === 'radio' && !disabled ? spaceKey(onPress, onKeyDown) : {})}
     >
       {({ pressed }) => (
         <Animated.View style={[
@@ -114,7 +122,7 @@ export function Tap({ onPress, children, style, accessibilityLabel, accessibilit
       )}
     </Pressable>
   );
-}
+});
 
 export function Screen({ children, footer, scrollKey }: { children: ReactNode; footer?: ReactNode; scrollKey?: string | number }) {
   const scroll = useRef<ScrollView>(null);

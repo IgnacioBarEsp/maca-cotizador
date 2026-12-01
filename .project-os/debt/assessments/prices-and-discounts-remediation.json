@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "flow": "prices-and-discounts-remediation",
+  "date": "2026-12-01",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-77b03cd629ba",
+      "evidence": "product/app/src/ui/PriceCalculator.tsx ya no monta la regla decimal del completo: G1 muestra «(× 2.60)» como texto de solo lectura y su única regla es la entera de 50 a 100. Prueba de Edge «G1 calcula con el completo de solo lectura y únicamente agrega una fila disponible»: no hay botón «Cambiar tu precio completo» y hay un solo slider. Edge 10/10, App 397 y 9, y typecheck (1 dic 2026)."
+    }
+  ],
+  "notes": "Decisión de Ignacio en el PR de #121: «× 2.60» queda de solo lectura en G1 y la base se edita solo en la primera fila de E1. Sin la regla decimal en G1, S-02 deja de existir. S-01 sigue abierta."
+}

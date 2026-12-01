@@ -29,7 +29,7 @@ describe('cotizaciones y clientes en el Worker', () => {
     const client = await newClient();
     const id = crypto.randomUUID();
     const fields = quoteFields(client, 1000, { clientId: 'cliente-ficticio' });
-    const created = await client.transport.push({ protocolVersion: 1, epoch: client.link.epoch, ops: [{
+    const created = await client.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [{
       protocolVersion: 1, opId: crypto.randomUUID(), deviceId: client.link.deviceId,
       entity: 'quote', entityId: id, kind: 'create', fields, baseRevision: 0, prevOpId: null,
     }] });
@@ -68,7 +68,10 @@ describe('cotizaciones y clientes en el Worker', () => {
     expect(await pushOne(client, 'quote', draft.id, 'update', sent, 1))
       .toMatchObject({ status: 'applied', record: { revision: 2, fields: sent } });
 
+    const references = JSON.parse(String(draft.fields.references));
+    references[0].pricingMode = 'percentage';
     for (const [key, patch] of [
+      ['references', { references: JSON.stringify(references) }],
       ['finalPriceCents', quotePriceFields(1200)],
       ['validUntil', { validUntil: '2026-11-30' }],
       ['clientId', { clientId: 'otro-cliente-ficticio' }],

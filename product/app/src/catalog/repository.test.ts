@@ -5,6 +5,7 @@ import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { UnlinkedTransport } from '../sync/http-transport';
+import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
 import {
   ValidationError,
   deactivateMaterial,
@@ -234,7 +235,7 @@ describe('catálogo de la app', () => {
     const catalog = await loadCatalog(d.store);
     expect(catalog.settingsEditable).toBe(false);
     expect(catalog.factors.map((factor) => factor.multiplier)).toEqual(['2.6', '1.8', '1.75']);
-    await expect(saveFactors(d, catalog.factors)).rejects.toThrow('Entra con tu cuenta');
+    await expect(saveFactors(d, catalog.pricing)).rejects.toThrow('Entra con tu cuenta');
   });
 
   it('importa una lista pegada: crea los materiales válidos con su autor y reporta lo demás (CA-CAT-07)', async () => {
@@ -253,12 +254,46 @@ describe('catálogo de la app', () => {
   it('edita los factores y exige exactamente un factor base', async () => {
     const d = deps();
     await d.store.applyPullPage([{ entity: 'setting', id: SETTING_ID, revision: 1, lastOpId: null, updatedBy: null, seq: 1, deleted: false, fields: { ...SEED_SETTINGS } }], {});
-    const { factors } = await loadCatalog(d.store);
-    await expect(saveFactors(d, factors.map((factor) => ({ ...factor, isBase: true })))).rejects.toThrow('uno de ellos el principal');
-    await saveFactors(d, factors.map((factor) => (factor.id === 'f100' ? { ...factor, multiplier: '2.7' } : factor)));
-    const after = readCatalog(await d.store.listRecords());
-    expect(after.factors.find((factor) => factor.isBase)?.multiplier).toBe('2.7');
-    expect(Object.keys((await d.store.listPending())[0]?.op.fields ?? {})).toEqual(['factors']);
+    const { pricing } = await loadCatalog(d.store);
+    expect(pricing.mode).toBe('independent');
+    expect((await loadCatalog(d.store)).pricing).toEqual(pricing);
+    expect(await d.store.listPending()).toHaveLength(0);
+    await expect(saveFactors(d, { ...pricing, prices: pricing.prices.map((price) => ({ ...price, isBase: true })) })).rejects.toThrow('uno de ellos el principal');
+    const prices = pricing.prices.map((price) => price.isBase ? { ...price, multiplier: '2.7' } : price);
+    await saveFactors(d, { mode: 'percentage', prices });
+    const legacyMode = await loadCatalog(d.store);
+    expect(legacyMode.storedPricing?.mode).toBe('percentage');
+    expect(legacyMode.pricing.mode).toBe('independent');
+    expect(legacyMode.factors.map((factor) => factor.multiplier)).toEqual(['2.7', '1.8', '1.75']);
+    expect(await d.store.listPending()).toHaveLength(1);
+    expect((await d.store.listPending())[0]?.op.fields).toEqual({ factors: JSON.stringify(prices), pricingMode: 'percentage' });
+    await saveFactors(d, { mode: 'independent', prices });
+    const switched = readCatalog(await d.store.listRecords());
+    expect(switched.pricing.prices).toEqual(prices);
+    expect(switched.factors.map((factor) => factor.multiplier)).toEqual(['2.7', '1.8', '1.75']);
+    await expect(saveFactors(d, { mode: 'percentage', prices }, {}, pricing)).rejects.toThrow('cambiaron mientras los editabas');
+    expect((await loadCatalog(d.store)).pricing).toEqual(switched.pricing);
+  });
+
+  it('proyecta los nombres de la semilla v3 sin escribir ni tocar los nombres elegidos', async () => {
+    const d = deps();
+    const fields = { ...SEED_SETTINGS, ...LEGACY_PRICING_V3 };
+    const setting = { entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false, fields } as const;
+    await d.store.applyPullPage([setting], {});
+    const historical = JSON.parse(fields.factors);
+    const catalog = await loadCatalog(d.store);
+    expect(catalog.storedPricing).toEqual({ mode: 'percentage', prices: historical });
+    expect(catalog.pricing.prices).toEqual([
+      historical[0], { ...historical[1], label: 'Al 69 %' }, { ...historical[2], label: 'Al 67 %' },
+      historical[3], historical[4],
+    ]);
+    expect(await loadCatalog(d.store)).toEqual(catalog);
+    expect((await d.store.getRecord('setting', SETTING_ID))?.fields).toEqual(fields);
+    expect(await d.store.listPending()).toEqual([]);
+
+    const chosen = { ...historical[1], label: 'Al 80 %' };
+    const custom = readCatalog([{ ...setting, fields: { ...fields, factors: JSON.stringify([historical[0], chosen]) } }]);
+    expect(custom.pricing.prices[1]).toEqual(chosen);
   });
 
   it('guardar solo la vigencia conserva un cambio de precios de la otra cuenta', async () => {

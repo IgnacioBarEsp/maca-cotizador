@@ -2,7 +2,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { storedNumbers } from '../../../shared/src/domain/quote';
 import { META, NetworkError, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
-import { ORDERS_CAPABILITY, ORDERS_PROTOCOL_VERSION, type Operation, type OpResult, type RemoteRecord } from '../../../shared/src/protocol/types';
+import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type OpResult, type RemoteRecord } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
@@ -60,22 +60,22 @@ describe('durable order conversion', () => {
     expect(await deps.store.listPending()).toEqual([]);
     await deps.engine.create('quote', 'cotizacion-ficticia', { status: 'borrador' });
     await deps.engine.sync();
-    expect(sent.mock.calls.map(([request]) => [request.protocolVersion, request.ops.map((op) => op.entity)])).toEqual([[1, ['quote']]]);
+    expect(sent.mock.calls.map(([request]) => [request.protocolVersion, request.ops.map((op) => op.entity)])).toEqual([[PROTOCOL_VERSION, ['quote']]]);
   });
 
-  it('leaves queued orders intact if the old Worker rejects their envelope after rollback', async () => {
+  it('leaves queued orders and quotes intact if the old Worker rejects v3', async () => {
     const transport = fakeTransport((op) => ({ opId: op.opId, status: 'applied', record: remote(op) }), null);
-    const original = transport.push;
-    const sent = vi.spyOn(transport, 'push').mockImplementation((request) => request.protocolVersion === ORDERS_PROTOCOL_VERSION
-      ? Promise.resolve({ status: 426, body: { error: 'protocol_unsupported' } }) : original(request));
+    const sent = vi.spyOn(transport, 'push').mockResolvedValue({ status: 426, body: { error: 'protocol_unsupported' } });
     const { deps } = await fixture(transport);
     await convertOrder(deps, 'pedido-ficticio', source, delivery);
     await deps.engine.create('quote', 'cotizacion-ficticia', { status: 'borrador' });
-    expect(await deps.engine.sync()).toMatchObject({ state: 'synced', pushed: 1, pending: 1 });
+    expect(await deps.engine.sync()).toMatchObject({ state: 'update_required', pushed: 0, pending: 2 });
     expect(sent.mock.calls.map(([request]) => [request.protocolVersion, request.ops.map((op) => op.entity)]))
-      .toEqual([[2, ['order', 'quote']], [1, ['quote']]]);
-    expect(await deps.engine.ordersEnabled()).toBe(false);
-    expect(await deps.store.listPending()).toMatchObject([{ op: { entity: 'order', entityId: 'pedido-ficticio' } }]);
+      .toEqual([[PROTOCOL_VERSION, ['order', 'quote']]]);
+    expect(await deps.store.listPending()).toMatchObject([
+      { op: { entity: 'order', entityId: 'pedido-ficticio' } },
+      { op: { entity: 'quote', entityId: 'cotizacion-ficticia' } },
+    ]);
   });
 
   it.each(['applied', 'duplicate'] as const)('retains an advance for review when %s lacks its canonical payment', async (status) => {

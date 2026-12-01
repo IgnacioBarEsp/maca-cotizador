@@ -18,7 +18,7 @@ describe('simulador de convergencia', () => {
 
   it('las semillas ejercitan conflictos, borrados, fusiones, fallas de red y folios repetidos', () => {
     // Guards against a simulator that silently stops exercising the hard cases.
-    for (const key of ['conflicts', 'gone', 'clientMerge', 'sync_offline', 'folioCounterReset', 'paymentReverse']) {
+    for (const key of ['conflicts', 'pricingConflicts', 'gone', 'clientMerge', 'sync_offline', 'folioCounterReset', 'paymentReverse']) {
       expect(totals[key] ?? 0, `${key} · ${JSON.stringify(totals)}`).toBeGreaterThan(0);
     }
   });

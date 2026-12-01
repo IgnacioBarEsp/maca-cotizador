@@ -1,6 +1,7 @@
 // Words of the florist for the catalog data (plan de experiencia §3): kinds, units in plural, prices per piece or per
 // package, and the reference prices named as MACA names them («al 100 %»).
 import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
+import { PERCENT_LABEL } from '../../../shared/src/domain/workshop-pricing';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
 import { formatMoney } from '../catalog/format';
@@ -61,7 +62,8 @@ export function baseFactor(factors: Factor[]): Factor | undefined {
 
 /** «al 100 %» from the factor label «100 %», or the label as is when it has another form. */
 export function referenceName(factor: Pick<Factor, 'label'>): string {
-  return /^\d/.test(factor.label.trim()) ? `al ${factor.label.trim()}` : factor.label.trim();
+  const label = factor.label.trim();
+  return PERCENT_LABEL.test(label) ? `al ${label.replace(/^(?:al\s+)?/i, '')}` : label;
 }
 
 export function basePriceOf(model: ModelRecord, materials: MaterialRecord[], factors: Factor[]): number | null {

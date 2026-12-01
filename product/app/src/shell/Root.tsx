@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { ModelRecord } from '../catalog/repository';
 import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
@@ -20,6 +21,7 @@ import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
 import { BackBar, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
+import { DeviceScreen } from '../ui/DeviceScreen';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
@@ -163,18 +165,23 @@ function Shell({ api }: { api: SessionApi }) {
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
   const [settingsKey, setSettingsKey] = useState(0);
+  const [keepPrices, setKeepPrices] = useState(false);
+  const [accountCover, setAccountCover] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState<'cuenta' | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
   const openAccount = () => {
-    setSettingsOpen('cuenta');
-    setSettingsKey((key) => key + 1);
+    if (keepPrices) setAccountCover(true);
+    else {
+      setSettingsOpen('cuenta');
+      setSettingsKey((key) => key + 1);
+    }
     setTab('ajustes');
   };
   const header = <BrandBar status={status} onPress={openAccount} />;
   const begin = (model: ModelRecord) => {
     if (!api.catalog) return;
     try {
-      setQuote(openBouquetQuote(model, api.catalog.materials, api.catalog.factors));
+      setQuote(openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode));
       api.setMessage('');
     } catch {
       api.setMessage('No pude calcular este ramo. Revisa que tenga todas sus flores e insumos.');
@@ -192,9 +199,14 @@ function Shell({ api }: { api: SessionApi }) {
   const recoverOrder = (order: OrderRecord) => {
     if (!api.catalog) return;
     const clientId = api.quoteData?.clients.some((client) => client.id === order.clientId) ? order.clientId : null;
-    setQuote(recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
-      modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
-      lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors));
+    try {
+      setQuote(recoverQuoteDraft({ entry: order.origin === 'mostrador' ? 'mostrador' : 'modelo',
+        modelId: order.modelId, variantId: typeof order.fields.variantId === 'string' ? order.fields.variantId : null, clientId, title: order.description,
+        lines: order.lines, finalPriceCents: order.itemsCents }, api.catalog.factors, api.catalog.pricing.mode));
+    } catch (error) {
+      if (!(error instanceof PricingRangeError)) throw error;
+      api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
+    }
   };
   const finishOrder = (order: OrderRecord) => {
     setConversion(null);
@@ -226,6 +238,8 @@ function Shell({ api }: { api: SessionApi }) {
   useEffect(() => {
     if (reminderReady) return listenForOrderReminder((ids) => openReminder.current(ids));
   }, [reminderReady]);
+  const pricesVisible = tab === 'ajustes' && !accountCover;
+  const closeAccountCover = () => { api.setMessage(''); setAccountCover(false); };
   const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
   return (
     <View style={styles.root}>
@@ -237,7 +251,15 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} header={header} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId} />}
           {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
-          {tab === 'ajustes' && <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote} />}
+          {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
+            aria-hidden={!pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
+            <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
+              <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote}
+                active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPrices(page === 'precios')} />
+            </BackScope>
+          </View>}
+          {tab === 'ajustes' && accountCover && <DeviceScreen api={api} onDone={closeAccountCover}
+            onOpenQuote={openQuote} onOpenPrices={closeAccountCover} />}
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
@@ -263,7 +285,7 @@ function Shell({ api }: { api: SessionApi }) {
         <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={() => setCounterPicker(false)} onPick={(model) => {
           if (!api.catalog) return;
           try {
-            startConversion({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors) });
+            startConversion({ kind: 'counter', id: randomUUID(), draft: openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode) });
           } catch {
             api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
           }
@@ -275,7 +297,7 @@ function Shell({ api }: { api: SessionApi }) {
       ) : pickingBouquet ? (
         <BouquetPicker api={api} onPick={begin} onBack={() => { api.setMessage(''); setPickingBouquet(false); }} />
       ) : history ? null : (
-        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setSettingsOpen(null); setTab(next); }} />
+        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setSettingsOpen(null); setAccountCover(false); setTab(next); }} />
       )}
     </View>
   );

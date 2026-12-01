@@ -19,6 +19,7 @@ const broken = { ...model, id: 'incompleto', recipe: [{ ...model.recipe[0]!, mat
 const catalog: Catalog = {
   models: [broken, model, { ...model, id: 'otro', recipe: [{ ...model.recipe[0]!, qty: '2' }] }],
   materials: [flower], settingsEditable: true,
+  pricing: { mode: 'percentage', prices: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true, percent: '100', isPromo: false }] },
   factors: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true }],
 };
 const summary = preferenceSummary({ vibration: true, reminders: false, motion: 'reducido' }, true);
@@ -26,8 +27,8 @@ const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 describe('portada y pantallas de Ajustes', () => {
   it.each([
-    [false, 'sistema', 'movimiento como el teléfono', false],
-    [true, 'sistema', 'movimiento como el teléfono', true],
+    [false, 'sistema', 'según el teléfono', false],
+    [true, 'sistema', 'según el teléfono', true],
     [false, 'reducido', 'menos movimiento', true],
     [true, 'reducido', 'menos movimiento', true],
   ] as const)('resume movimiento con el sistema en %s y la app en %s', (system, motion, label, reduced) => {
@@ -37,7 +38,7 @@ describe('portada y pantallas de Ajustes', () => {
   });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {
     expect(settingsRows(catalog, { validDays: 10, depositPercent: 0 }, summary, 'Todo guardado')).toEqual([
-      { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: '$200 de costo → $500' },
+      { page: 'precios', title: 'Precios y descuentos', value: '× 2.5', detail: 'Te cuesta $200, lo vendes en $500' },
       { page: 'reglas', title: 'Reglas de tus cotizaciones', detail: 'Vigencia 10 días · anticipo 0 %' },
       { page: 'preferencias', title: 'Preferencias', detail: 'Vibra · sin avisos · menos movimiento' },
       { page: 'cuenta', title: 'Tu cuenta y este teléfono', detail: 'Todo guardado' },
@@ -47,19 +48,19 @@ describe('portada y pantallas de Ajustes', () => {
 
   it('sin un ramo calculable usa la fórmula sin importes de ejemplo', () => {
     expect(settingsRows({ ...catalog, models: [broken] }, null, summary, 'Guardado solo aquí')).toMatchObject([
-      { detail: 'Tu costo × 2.5' }, { detail: 'Vigencia 3 días · anticipo 50 %' },
+      { value: '× 2.5' }, { detail: 'Vigencia 3 días · anticipo 50 %' },
       { detail: summary }, { detail: 'Guardado solo aquí' }, { page: 'ayuda' },
     ]);
-    expect(settingsRows({ ...catalog, models: [] }, null, summary, '')[0]?.value).toBeUndefined();
+    expect(settingsRows({ ...catalog, models: [] }, null, summary, '')[0]?.detail).toBeUndefined();
   });
 
   it('Precios y descuentos conserva diez precios y el aviso del borrador lo nombra', () => {
     const prices = source('SettingsScreen.tsx');
     expect(prices).toContain('<Title>Precios y descuentos</Title>');
-    expect(prices).toContain('const MAX_FACTORS = 10;');
-    expect(prices).toContain('saveFactors(deps, prices)');
+    expect(prices).toContain('pricing.prices.length < MAX_PRICES');
+    expect(prices).toContain('saveFactors(deps, compiled, {}, edit.seen)');
     expect(prices).not.toMatch(/Días de vigencia|Anticipo para reservar/);
-    expect(source('QuoteFlow.tsx')).toContain('Este borrador usa precios anteriores de «Precios y descuentos».');
+    expect(source('QuoteFlow.tsx')).toContain('quoteStaleNotice(pricesChanged, stale.length)');
   });
 
   it('las reglas editan solo vigencia y anticipo y conservan sus límites', () => {

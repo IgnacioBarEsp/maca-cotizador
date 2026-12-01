@@ -180,7 +180,7 @@ function editableFields(quote: QuoteValues): Fields {
   };
 }
 
-function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[]): QuoteDraft {
+function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[], mode: QuoteReference['pricingMode']): QuoteDraft {
   const { lines } = values;
   const orderedFactors = orderedQuoteFactors(factors);
   const numbers = storedNumbers(lines, orderedFactors, null);
@@ -194,7 +194,7 @@ function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 
     manualPriceReferenceCents: null,
     finalReason: null,
     shareImage: false,
-    ...storedNumbers(lines, orderedFactors, finalPriceCents),
+    ...storedNumbers(lines, orderedFactors, finalPriceCents, mode),
   };
 }
 
@@ -205,16 +205,17 @@ export function openBouquetQuote(
   factors: Factor[],
   variantId: string | null = null,
   useSeasonPrices = false,
+  mode?: QuoteReference['pricingMode'],
 ): QuoteDraft {
   return newDraft({
     entry: 'modelo', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices,
     lines: linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, useSeasonPrices),
-  }, factors);
+  }, factors, mode);
 }
 
-export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[]): QuoteDraft {
+export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[], mode?: QuoteReference['pricingMode']): QuoteDraft {
   const { finalPriceCents, ...snapshot } = values;
-  return editDraft(newDraft({ ...snapshot, useSeasonPrices: false }, factors), { finalPriceCents });
+  return editDraft(newDraft({ ...snapshot, useSeasonPrices: false }, factors, mode), { finalPriceCents });
 }
 
 export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
@@ -229,11 +230,12 @@ type QuoteEdits = Pick<QuoteDraft, 'title' | 'variantId' | 'clientId' | 'lines' 
 export function editDraft(draft: QuoteDraft, changes: Partial<QuoteEdits>): QuoteDraft {
   const next = { ...draft, ...changes };
   const factors = factorsOf(draft.references);
-  const numbers = storedNumbers(next.lines, factors, next.finalPriceCents);
+  const mode = draft.references[0]?.pricingMode;
+  const numbers = storedNumbers(next.lines, factors, next.finalPriceCents, mode);
   const reference = numbers.references[0]?.priceCents ?? null;
   if ('finalPriceCents' in changes) next.manualPriceReferenceCents = reference;
   if (next.manualPriceReferenceCents === null && next.finalPriceCents !== reference) {
-    return { ...next, finalPriceCents: reference, ...storedNumbers(next.lines, factors, reference) };
+    return { ...next, finalPriceCents: reference, ...storedNumbers(next.lines, factors, reference, mode) };
   }
   return { ...next, ...numbers };
 }
@@ -272,7 +274,8 @@ function orderedQuoteFactors(factors: Factor[]): Factor[] {
   return [...factors].sort((a, b) => Number(b.isBase) - Number(a.isBase));
 }
 
-export function draftPricesChanged(draft: Pick<QuoteDraft, 'references'>, factors: Factor[]): boolean {
+export function draftPricesChanged(draft: Pick<QuoteDraft, 'references'>, factors: Factor[], mode?: QuoteReference['pricingMode']): boolean {
+  if (mode !== undefined && (draft.references[0]?.pricingMode ?? 'independent') !== mode) return true;
   const previous = factorsOf(draft.references);
   const current = orderedQuoteFactors(factors);
   return previous.length !== current.length || current.some((factor, index) => {
@@ -283,9 +286,12 @@ export function draftPricesChanged(draft: Pick<QuoteDraft, 'references'>, factor
   });
 }
 
-export function repriceDraft(draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices, factors = factorsOf(draft.references)): QuoteDraft {
+export function repriceDraft(
+  draft: QuoteDraft, materials: Material[], useSeasonPrices = draft.useSeasonPrices,
+  factors = factorsOf(draft.references), mode = draft.references[0]?.pricingMode,
+): QuoteDraft {
   const lines = refreshLines(draft.lines, new Map(materials.map((material) => [material.id, material])), useSeasonPrices);
-  const numbers = storedNumbers(lines, orderedQuoteFactors(factors), draft.finalPriceCents);
+  const numbers = storedNumbers(lines, orderedQuoteFactors(factors), draft.finalPriceCents, mode);
   return editDraft({ ...draft, references: numbers.references }, { lines, useSeasonPrices });
 }
 
@@ -477,12 +483,12 @@ export async function transitionQuote(
 }
 
 export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Promise<QuoteRecord> {
-  const { materials, factors } = await loadCatalog(deps.store);
+  const { materials, factors, pricing } = await loadCatalog(deps.store);
   const lines = refreshLines(quote.lines, new Map(materials.map((material) => [material.id, material])), quote.useSeasonPrices);
   const draft = newDraft({
     entry: quote.entry, modelId: quote.modelId, variantId: quote.variantId, clientId: quote.clientId,
     title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices,
-  }, factors);
+  }, factors, pricing.mode);
   const copy = quote.finalPriceCents === null ? draft : editDraft(draft, {
     finalPriceCents: quote.finalPriceCents, finalReason: quote.finalReason,
   });

@@ -38,7 +38,7 @@ function renderRamo(photoKey: string, rejectedPhotoKeys: ReadonlySet<string>) {
     createdBy: 'cuenta-ficticia', createdAt: '2026-11-28T00:00:00Z',
   };
   const api: Pick<SessionApi, 'phase' | 'catalog' | 'rejectedPhotoKeys'> = {
-    phase: 'lista', catalog: { materials: [], factors: [], models: [model], settingsEditable: false }, rejectedPhotoKeys,
+    phase: 'lista', catalog: { materials: [], factors: [], pricing: { mode: 'percentage', prices: [] }, models: [model], settingsEditable: false }, rejectedPhotoKeys,
   };
   return renderToStaticMarkup(createElement(RamoScreen, { api: api as SessionApi, model, onDone() {}, onQuote() {} }));
 }

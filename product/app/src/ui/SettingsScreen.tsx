@@ -1,82 +1,263 @@
-// The reference prices (D-012) named as MACA names them: al 100 %, al 80 %, al 75 %.
-import { useState } from 'react';
-import { View } from 'react-native';
-import type { Factor } from '../../../shared/src/domain/pricing';
-import type { SessionApi } from '../shell/useSession';
-import { parseMultiplier } from '../catalog/format';
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useState } from 'react';
+import { Image, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } from '../../../shared/src/domain/workshop-pricing';
+import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
-import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Title, Toggle, useBack } from './kit';
-import { referenceName } from './labels';
-import { color } from './theme';
+import type { SessionApi } from '../shell/useSession';
+import { Icon } from './art';
+import { failedChangeNotice } from './deviceNotices';
+import { BackBar, Body, Button, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
+import { PriceCalculator } from './PriceCalculator';
+import { PriceEditor } from './PriceEditor';
+import { PriceRuler } from './PriceRuler';
+import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, type PriceDraft } from './pricingPreview';
+import { color, radius, space, TARGET, type } from './theme';
+import { useImage } from './useImage';
 
-const MAX_FACTORS = 10;
-let counter = 0;
+type Edit = PriceDraft & { seen: WorkshopPricing; initialPrices: WorkshopPrice[]; conflictId?: string; failedId?: string };
+type Removed = { price: WorkshopPrice; index: number };
 
-export function SettingsScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
-  const saved = api.catalog?.factors ?? [];
-  const editable = api.catalog?.settingsEditable ?? false;
-  const [editedFactors, setEditedFactors] = useState<Factor[] | null>(null);
-  const factors = editedFactors ?? saved;
+const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing, seen, initialPrices: pricing.prices, newIds: [] });
+const hasPriceChanges = (edit: Edit, compiled = compilePriceDraft(edit)) => JSON.stringify(compiled.prices) !== JSON.stringify(edit.initialPrices);
+
+export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
+  const { catalog } = api;
+  const [edit, setEdit] = useState<Edit | null>(null);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const [touched, setTouched] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
-  useBack(onDone, api.phase === 'lista');
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const reduced = useReducedMotion();
+  const sessionVisible = active && api.phase === 'lista';
+  const editable = !!catalog?.settingsEditable && !saving && sessionVisible;
+  const saved = catalog?.pricing;
+  const stored = catalog?.storedPricing ?? saved;
+  const pricing = edit?.pricing ?? saved;
+  const compiled = edit ? compilePriceDraft(edit) : pricing;
+  const example = catalog && compiled ? firstPricingExample(catalog, compiled.prices) : null;
+  const photo = useImage(api, example?.model.photoKey);
+  const selected = pricing?.prices.find(({ id }) => selectedId === id);
 
-  const setFactors = (edit: (current: Factor[]) => Factor[]) => setEditedFactors((current) => edit(current ?? saved));
-  const update = (id: string, patch: Partial<Factor>) => setFactors((current) => current.map((factor) => (factor.id === id ? { ...factor, ...patch } : factor)));
-  const valid = factors.length > 0 && factors.every((factor) => factor.label.trim() !== '' && parseMultiplier(factor.multiplier) !== null) && factors.filter((factor) => factor.isBase).length === 1;
-
-  const save = async () => {
-    if (!valid) {
-      setNotice('Revisa los nombres y los precios antes de guardar.');
-      return;
-    }
-    setSaving(true);
-    const ok = await api.change(async (deps) => {
-      const prices = editedFactors?.map((factor) => ({ ...factor, multiplier: parseMultiplier(factor.multiplier) ?? factor.multiplier }));
-      await saveFactors(deps, prices);
-      return true;
+  function select(id: string | null, focusName = false) {
+    setSelectedId(id);
+    if (id) setFlashId(null);
+    setFocusRequest((current) => focusName ? current + 1 : 0);
+    setEdit((current) => {
+      const next = withoutEmptyPriceRows(current, id);
+      if (next && !next.conflictId && !next.failedId && !hasPriceChanges(next)) return null;
+      return next;
     });
-    setSaving(false);
-    if (ok) {
-      setEditedFactors((current) => current === editedFactors ? null : current);
-      setNotice('Listo. Guardé tus precios.');
-    }
-  };
+    if (!focusName) Keyboard.dismiss();
+  }
 
-  return (
-    <View style={{ flex: 1, backgroundColor: color.cream }}>
+  function back() {
+    if (calculatorOpen) setCalculatorOpen(false);
+    else if (selectedId) select(null);
+    else onDone();
+  }
+
+  useBack(back, sessionVisible);
+  useEffect(() => { if (!sessionVisible) Keyboard.dismiss(); }, [sessionVisible]);
+  useEffect(() => {
+    if (!flashId) return;
+    const timeout = setTimeout(() => setFlashId(null), 1000);
+    return () => clearTimeout(timeout);
+  }, [flashId]);
+
+  if (!catalog || !pricing || !saved || !stored || !compiled) return <Screen><Loading label="Cargando tus precios" /></Screen>;
+  const beforeEdit = stored;
+  const savedPrices = saved;
+  const valid = !validateRecord('setting', { ...SEED_SETTINGS, pricingMode: compiled.mode, factors: JSON.stringify(compiled.prices) });
+  const changed = !!edit && hasPriceChanges(edit, compiled);
+  const incomplete = !!edit?.newIds.some((id) => pricing.prices.some((row) => row.id === id && !row.label.trim()));
+  const invalidNames = edit && !valid && !incomplete ? invalidPricingPriceNames(compiled) : [];
+
+  function patch(update: (draft: Edit) => Edit) {
+    setEdit((current) => update(current ?? makeEdit(savedPrices, beforeEdit)));
+    setNotice('');
+    api.setMessage('');
+  }
+
+  function changePrice(id: string, fields: Pick<WorkshopPrice, 'label'> | Pick<WorkshopPrice, 'multiplier'>) {
+    const row = (edit?.pricing ?? savedPrices).prices.find((price) => price.id === id);
+    if (!row || ('label' in fields ? row.label === fields.label : row.multiplier === fields.multiplier)) return;
+    patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
+      prices: draft.pricing.prices.map((row) => row.id === id ? { ...row, ...fields } : row),
+    } }));
+  }
+
+  function addPrice() {
+    const draft = withoutEmptyPriceRows(edit ?? makeEdit(savedPrices, beforeEdit), null)!;
+    if (!editable || draft.pricing.prices.length >= MAX_PRICES) return;
+    if (draft.pricing.prices.length === MAX_PRICES - 1) setRemoved(null);
+    const last = draft.pricing.prices.at(-1);
+    if (!last) return;
+    const price: WorkshopPrice = { id: randomUUID(), label: '', multiplier: last.multiplier, percent: '100', isBase: false, isPromo: false };
+    setEdit({ ...draft, newIds: [...draft.newIds, price.id],
+      pricing: { ...draft.pricing, prices: [...draft.pricing.prices, price] },
+    });
+    setSelectedId(price.id);
+    setFocusRequest((current) => current + 1);
+  }
+
+  function addCalculatedPrice(label: string, multiplier: string) {
+    const draft = withoutEmptyPriceRows(edit ?? makeEdit(savedPrices, beforeEdit), null)!;
+    const prices = [...draft.pricing.prices];
+    const key = priceNameKey(label);
+    if (!editable || prices.length >= MAX_PRICES || prices.some((row) => priceNameKey(row.label) === key)) return;
+    if (prices.length === MAX_PRICES - 1) setRemoved(null);
+    const price: WorkshopPrice = { id: randomUUID(), label, multiplier, percent: '100', isBase: false, isPromo: false };
+    prices.push(price);
+    prices.sort((left, right) => Number(right.isBase) - Number(left.isBase) || Number(right.multiplier) - Number(left.multiplier));
+    setEdit({ ...draft, pricing: { ...draft.pricing, prices }, newIds: [...draft.newIds, price.id] });
+    setSelectedId(null);
+    setFocusRequest(0);
+    setTouched((current) => [...current, price.id]);
+    setFlashId(price.id);
+    setCalculatorOpen(false);
+  }
+
+  function removePrice(price: WorkshopPrice) {
+    if (!pricing || price.isBase || !editable) return;
+    setRemoved({ price, index: pricing.prices.findIndex(({ id }) => price.id === id) });
+    patch((draft) => ({ ...draft, pricing: { ...draft.pricing,
+      prices: draft.pricing.prices.filter(({ id }) => id !== price.id),
+    } }));
+    if (selectedId === price.id) {
+      setSelectedId(null);
+      setFocusRequest(0);
+      Keyboard.dismiss();
+    }
+  }
+
+  function undo() {
+    if (!removed || !pricing || pricing.prices.length >= MAX_PRICES) return;
+    patch((draft) => {
+      const prices = [...draft.pricing.prices];
+      prices.splice(removed.index, 0, removed.price);
+      return { ...draft, pricing: { ...draft.pricing, prices } };
+    });
+    setRemoved(null);
+  }
+
+  async function save() {
+    if (!edit || !compiled || !valid || saving) return;
+    setSaving(true);
+    try {
+      const ok = await api.change(async (deps) => {
+        await saveFactors(deps, compiled, {}, edit.seen);
+        return true;
+      });
+      if (ok) {
+        setEdit(null);
+        setSelectedId(null);
+        setFocusRequest(0);
+        setTouched([]);
+        setRemoved(null);
+        setNotice('Guardé tus precios en este teléfono.');
+        if (edit.conflictId) await api.dismissConflict(edit.conflictId);
+        if (edit.failedId) await api.discardFailed(edit.failedId);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const base = pricing.prices.find((row) => row.isBase);
+  if (calculatorOpen && base) return <PriceCalculator base={base} prices={pricing.prices} totals={example?.totals}
+    editable={editable} vibration={api.preferences.vibration} onBack={back} onAdd={addCalculatedPrice} />;
+
+  return <View style={styles.flex}>
     <BackBar label="Ajustes" onPress={onDone} />
     <Screen>
-      <Title>Precios y descuentos</Title>
-      <Body muted>Así se calcula el precio de cada ramo: lo que te cuesta × el número de cada precio. Los regalos y adicionales se suman a su precio.</Body>
-      {!editable && <Notice tone="warn">Estos son los precios de tu hoja. Para cambiarlos, primero entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
-      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      {notice !== '' && <Notice>{notice}</Notice>}
-      {factors.map((factor, index) => (
-        <Card key={factor.id}>
-          {editable ? (
-            <>
-              <Field label={`Nombre del precio ${index + 1}`} value={factor.label} onChangeText={(label) => update(factor.id, { label })} error={factor.label.trim() === '' ? 'Escribe el nombre.' : null} />
-              <Field label="Tu costo ×" value={factor.multiplier} onChangeText={(multiplier) => update(factor.id, { multiplier })} keyboardType="decimal-pad" error={parseMultiplier(factor.multiplier) === null ? 'Un número mayor que cero, como 2.6.' : null} />
-              <Toggle label="Es el precio principal" value={factor.isBase} onChange={(isBase) => setFactors((current) => current.map((entry) => ({ ...entry, isBase: entry.id === factor.id ? isBase : isBase ? false : entry.isBase })))} hint="El que ves en grande en cada ramo; solo puede haber uno." />
-              {factors.length > 1 && <Button compact variant="danger" label="Quitar este precio" onPress={() => setFactors((current) => current.filter((entry) => entry.id !== factor.id))} accessibilityLabel={`Quitar el precio ${factor.label || index + 1}`} />}
-            </>
-          ) : (
-            <Body>
-              Precio {referenceName(factor)}: tu costo ×{factor.multiplier}
-              {factor.isBase ? ' · el principal' : ''}
-            </Body>
-          )}
-        </Card>
-      ))}
-      {editable && (
-        <Row>
-          {factors.length < MAX_FACTORS && <Button variant="secondary" label="Agregar otro precio" onPress={() => setFactors((current) => [...current, { id: `f${Date.now().toString(36)}${counter++}`, label: '', multiplier: '1', isBase: false }])} />}
-          <Button label={saving ? 'Guardando…' : 'Guardar precios'} onPress={() => void save()} disabled={saving} />
-          <Button variant="secondary" label="Descartar cambios" onPress={() => { setEditedFactors(null); setNotice(''); }} />
-        </Row>
-      )}
+      <View style={styles.content}>
+        <Pressable accessible={false} focusable={false} onPress={selected ? () => select(null) : undefined} style={styles.intro}>
+          <Title>Precios y descuentos</Title>
+          {photo && <Image source={{ uri: photo }} resizeMode="cover" style={styles.photo}
+            accessibilityLabel="Ramo de demostración" accessibilityRole="image" />}
+          {example && <Text style={styles.caption}>Ramo de demostración · te cuesta {pricingMoney(example.totals.costCents)}</Text>}
+        </Pressable>
+        {!catalog.settingsEditable && <Notice>Para cambiar precios, entra con tu cuenta en «Tu cuenta y este teléfono».</Notice>}
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+        {notice !== '' && <Notice>{notice}</Notice>}
+        {api.pending > 0 && <Body muted>Tienes cambios por enviar.</Body>}
+        {!changed && editable && api.conflicts.map((conflict) => {
+          const proposal = proposedPricing(conflict, saved);
+          return proposal && <Button key={conflict.opId} variant="secondary" label="Revisar un cambio de precios pendiente"
+            onPress={() => { setEdit({ ...makeEdit(proposal, stored), conflictId: conflict.opId }); setNotice('Revisa estos precios antes de guardarlos.'); }} />;
+        })}
+        {!edit?.failedId && !changed && editable && api.failed.filter(({ op }) => changesPricing(op.entity, op.fields)).map((entry) =>
+          <Button key={entry.op.opId} variant="secondary" label="Revisar un precio que no se guardó"
+            onPress={() => {
+              setEdit({ ...makeEdit(failedPricingDraft(entry, saved), stored), failedId: entry.op.opId });
+              setNotice(failedChangeNotice(entry));
+            }} />)}
+        <View style={styles.table}>
+          {[...pricing.prices].sort((left, right) => Number(right.isBase) - Number(left.isBase)).map((price) => (
+            <PriceEditor key={price.id} name={priceName(price)} multiplier={price.multiplier}
+              price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
+              cost={example?.totals.costCents} promo={price.isPromo} editable={editable}
+              selected={editable && selectedId === price.id} focusRequest={focusRequest}
+              flash={sessionVisible && flashId === price.id && !selectedId} reduced={reduced}
+              faint={!!edit?.newIds.includes(price.id) && !touched.includes(price.id)}
+              onSelect={() => select(selectedId === price.id ? null : price.id)}
+              onEditName={() => select(price.id, true)} onName={(label) => changePrice(price.id, { label })}
+              onRemove={price.isBase || !editable ? undefined : () => removePrice(price)} />
+          ))}
+        </View>
+        {editable && pricing.prices.length < MAX_PRICES && <Tap instant accessibilityLabel="Agregar precio" style={styles.plus} onPress={addPrice}>
+          <Icon name="plus" size={22} weight={1.65} />
+        </Tap>}
+        {editable && selected && <PriceRuler priceId={selected.id} name={priceName(selected)} value={selected.multiplier}
+          reduced={reduced} vibration={api.preferences.vibration}
+          onTouch={() => setTouched((ids) => ids.includes(selected.id) ? ids : [...ids, selected.id])}
+          onChange={(multiplier) => changePrice(selected.id, { multiplier })}
+          onRemove={selected.isBase ? undefined : () => removePrice(selected)} />}
+        {removed && <Button compact variant="quiet" label="Deshacer" onPress={undo} />}
+        {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
+        {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
+          <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />
+          <Button variant="secondary" label="Descartar cambios" disabled={saving}
+            onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
+        </View>}
+        {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}
+        <Tap wide instant style={styles.calculatorLink} accessibilityLabel="Calcular porcentaje" onPress={() => {
+          select(null);
+          setFlashId(null);
+          setCalculatorOpen(true);
+        }}>
+          <Text style={type.heading}>Calcular porcentaje</Text><Icon name="chevron" size={15} tint={color.muted} />
+        </Tap>
+      </View>
     </Screen>
-    </View>
-  );
+  </View>;
 }
+
+function withoutEmptyPriceRows(edit: Edit | null, keepId: string | null): Edit | null {
+  if (!edit) return null;
+  const emptyIds = edit.newIds.filter((id) => id !== keepId
+    && edit.pricing.prices.some((row) => row.id === id && !row.label.trim()));
+  if (!emptyIds.length) return edit;
+  return { ...edit, newIds: edit.newIds.filter((id) => !emptyIds.includes(id)),
+    pricing: { ...edit.pricing, prices: edit.pricing.prices.filter(({ id }) => !emptyIds.includes(id)) } };
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: color.cream },
+  content: { gap: space.xs },
+  intro: { gap: space.md },
+  photo: { width: '100%', height: 120, borderRadius: radius.lg, backgroundColor: color.photo },
+  caption: { ...type.small, textAlign: 'center', marginBottom: space.sm },
+  table: { marginHorizontal: -space.xl, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
+  plus: { minHeight: TARGET, width: TARGET, justifyContent: 'center' },
+  dismissArea: { minHeight: TARGET },
+  actions: { gap: space.sm },
+  calculatorLink: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+});

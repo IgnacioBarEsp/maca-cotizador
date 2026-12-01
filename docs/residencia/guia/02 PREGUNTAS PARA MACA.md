@@ -1,6 +1,6 @@
 # Preguntas vigentes para MACA
 
-Actualizado el **29 de noviembre de 2026**. La sesión del prototipo (#35) está prevista para el 2 o 3 de diciembre. El ejercicio usa el cotizador desde un ramo y un catálogo ficticio. [Guion de la sesión](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
+Actualizado el **1 de diciembre de 2026**. La sesión del prototipo (#35) está prevista para el 2 o 3 de diciembre. El ejercicio usa el cotizador desde un ramo y un catálogo ficticio. [Guion de la sesión](../ux/05-plan-de-experiencia-maca.md#plan-10--validación-con-maca).
 
 Ignacio acordó confirmar a distancia los supuestos reversibles de Pedidos con un Google Form de unos 15 minutos, un mensaje de WhatsApp y una videollamada de 40 minutos. Solo se le pregunta a MACA lo que ella puede decidir. Se conserva el acuerdo de trabajar sin pedir acceso al Sheet. [D-049](../03-decisions.md#confirmación-a-distancia-28-de-noviembre-de-2026).
 
@@ -28,6 +28,7 @@ Ignacio acordó confirmar a distancia los supuestos reversibles de Pedidos con u
 - **Anticipo en lo compartido.** Confirmar que aparece en la tarjeta y en el texto.
 - **Motivo obligatorio para un precio por debajo de la referencia más baja.** Intentar avanzar con un precio inferior y confirmar que la app pide el motivo.
 - **Cliente obligatorio para enviar.** Intentar avanzar sin cliente y confirmar que la app pide elegir o crear una ficha.
+- **Nombres de los precios.** La app los muestra por su porcentaje real del completo, como «Al 69 %» para × 1.80 y «Al 67 %» para × 1.75 ([E-020](../evidence/E-020-prices-and-discounts.md)). Anotar si los reconocen o si los renombran desde Precios y descuentos.
 
 Anotar en la minuta qué reglas validan las floristas y qué ajustes solicitan. Hacer estas comprobaciones después del cronometraje del guion.
 
