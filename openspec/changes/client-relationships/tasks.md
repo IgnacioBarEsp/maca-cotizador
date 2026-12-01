@@ -33,11 +33,11 @@ Cada tarea se marca solo cuando su evidencia existe. Toda la evidencia se regist
 - [x] 2.4 Dar formato al canal y al mes de `createdAt` en la zona del taller para todos los canales existentes, sin agregar `llamada`, `recomendacion`, cumpleaños ni descubrimiento.
   - **Evidencia esperada en E-021:** casos de WhatsApp, Instagram, Facebook, visita, plataforma, otro y cambio de mes por zona horaria, todos ficticios.
 
-- [ ] 2.5 Aplicar D11 en la ficha: con más de 4 movimientos, mostrar los 3 más recientes, la fila «Ver sus N ramos ›», que despliega en el mismo lugar, y el «+» debajo. Con 4 o menos, mostrar todos.
+- [x] 2.5 Aplicar D11 en la ficha: con más de 4 movimientos, mostrar los 3 más recientes, la fila «Ver sus N ramos ›», que despliega en el mismo lugar, y el «+» debajo. Con 4 o menos, mostrar todos.
   - **Evidencia esperada en E-021:** pruebas de render con 3, 4, 5 y 9 movimientos; recorrido de Edge que despliega la lista y alcanza el «+» sin desplazar al abrir; captura nueva de la ficha.
-- [ ] 2.6 Aplicar D11 en Precios y descuentos (E1): con más de 4 precios, mostrar la base y los 2 siguientes, «Ver tus N precios ›», «+» y «Calcular porcentaje ›». Desplegar la lista sola si se agrega una fila con «+», si G1 inserta un precio fuera de las 3 visibles o si una selección, edición o deshacer cae en una fila oculta.
+- [x] 2.6 Aplicar D11 en Precios y descuentos (E1): con más de 4 precios, mostrar la base y los 2 siguientes, «Ver tus N precios ›», «+» y «Calcular porcentaje ›». Desplegar la lista sola si se agrega una fila con «+», si G1 inserta un precio fuera de las 3 visibles o si una selección, edición o deshacer cae en una fila oculta.
   - **Evidencia esperada en E-021:** pruebas con 3, 4, 5 y 10 precios; los recorridos de Edge de Ajustes siguen pasando y un caso nuevo cubre la inserción de G1 en la quinta posición y el deshacer de una fila oculta; captura nueva de E1 con muchos precios.
-- [ ] 2.7 Subir el «+» de la lista de Clientes a la fila del título (D11). La lista no se recorta.
+- [x] 2.7 Subir el «+» de la lista de Clientes a la fila del título (D11). La lista no se recorta.
   - **Evidencia esperada en E-021:** prueba de que el «+» es alcanzable sin desplazar con 30 clientas ficticias; captura nueva de la lista.
 
 ## 3. Contacto y nueva cotización
