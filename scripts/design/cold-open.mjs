@@ -5,9 +5,12 @@
 // Uso: npm run design:cold-open -- <captura.png> "<propósito esperado>" ["<acción principal esperada>"]
 //      [--model google/gemma-4-12b-qat] [--url http://127.0.0.1:1234] [--context "<pantalla anterior>"]
 //      [--ask "<texto de un control>"]: además pregunta qué cree que pasa al tocar ese control
-//      [--orden "<1.º>|<2.º>|<acción>"]: prueba del primer vistazo. Desenfoca la captura (como entrecerrar
-//      los ojos) y pide las 3 zonas que atrapan primero la mirada. PASA si la primera coincide con la 1.ª
-//      esperada y la acción principal (la última) está entre las tres. Necesita Edge (EDGE_PATH).
+//      [--orden "<lo importante>|<el control>|<la acción>"]: prueba del primer vistazo. Desenfoca la
+//      captura (como entrecerrar los ojos) y pide las 3 zonas que atrapan primero la mirada. Un juez
+//      clasifica cada zona y el código decide: FALLA si la acción se ve antes que lo importante o si lo
+//      importante no aparece. El título o la foto primero, o una acción tranquila fuera de las tres, PASA
+//      (aprendizajes de #121, #154). Necesita Edge (EDGE_PATH).
+// Las pruebas son señales, no compuertas: el modelo cambia de respuesta entre corridas (protocolo 08).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -15,18 +18,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+// Quien mira es una florista del taller, no una desconocida: así no se agrega texto para dudas que ella no
+// tiene (aprendizajes de #121).
+export const SHOP_CONTEXT = [
+  'Eres florista en un taller pequeño de México y usas esta aplicación para cotizar ramos.',
+  'Conoces tu oficio y tu hoja de Excel: cada precio es tu costo multiplicado por un factor (por ejemplo × 2.6),',
+  'y nombras tus precios por porcentaje («Al 100 %»). Conoces las pestañas de la app: Cotizar, Pedidos,',
+  'Clientes, Catálogo y Ajustes. Pero nunca habías visto esta pantalla y nadie te la explicó.',
+].join('\n');
+
 export const NEWCOMER_PROMPT = [
-  'Eres florista en un taller pequeño de México. Nunca has visto esta aplicación ni te explicaron nada.',
+  SHOP_CONTEXT,
   'Solo ves esta pantalla del teléfono. Responde en español y solo con JSON, sin texto alrededor:',
   '{"proposito": "en una frase, para qué sirve esta pantalla",',
   ' "accion_principal": "qué crees que pasa si tocas la acción o el botón principal",',
-  ' "dudas": ["cada cosa que no entiendes; vacío si todo se entiende"]}',
+  ' "dudas": ["cada cosa que no entiendes aun conociendo tu taller; vacío si todo se entiende"]}',
 ].join('\n');
 
 export const JUDGE_PROMPT = [
   'Comparas lo que entendió una persona nueva con lo que la pantalla debía comunicar.',
   'PASA solo si su propósito coincide en lo esencial con el esperado y, si hay acción esperada, también la acción.',
-  'Las dudas sobre detalles menores no hacen fallar; una duda sobre para qué sirve la pantalla, sí.',
+  'Las dudas sobre detalles menores, o las que una florista resuelve con su oficio, no hacen fallar;',
+  'una duda sobre para qué sirve la pantalla, sí.',
   'Responde solo con JSON: {"veredicto": "PASA" | "FALLA", "motivo": "una frase"}',
 ].join('\n');
 
@@ -38,11 +51,21 @@ export const GLANCE_PROMPT = [
 ].join('\n');
 
 export const GLANCE_JUDGE_PROMPT = [
-  'Comparas el orden en que una persona miró una pantalla desenfocada con el orden que el diseño buscaba.',
-  'PASA solo si su primera zona corresponde a la primera esperada y la última esperada (la acción principal)',
-  'aparece entre sus tres zonas. La segunda puede variar. Responde solo con JSON:',
-  '{"veredicto": "PASA" | "FALLA", "motivo": "una frase"}',
+  'Una persona miró una pantalla desenfocada y describió las zonas que vio, en orden ("miro").',
+  'El diseño enumera sus elementos ("esperado"), numerados desde 1. Para cada zona de "miro", di el número',
+  'del elemento esperado que describe, o 0 si no corresponde a ninguno (por ejemplo, el título o una foto).',
+  'Responde solo con JSON, con un número por zona: {"zonas": [n, n, n], "motivo": "una frase"}',
 ].join('\n');
+
+// El veredicto lo calcula el código, no el modelo. Lo importante es el 1.º esperado y la acción, el último.
+export function glanceVerdict(zones, expectedCount) {
+  const seen = (Array.isArray(zones) ? zones : []).map(Number);
+  const important = seen.indexOf(1);
+  const action = expectedCount > 1 ? seen.indexOf(expectedCount) : -1;
+  if (important === -1) return { veredicto: 'FALLA', motivo: 'Lo importante no aparece entre las zonas que se ven primero.' };
+  if (action !== -1 && action < important) return { veredicto: 'FALLA', motivo: 'La acción se ve antes que lo importante.' };
+  return { veredicto: 'PASA', motivo: action === -1 ? 'Lo importante se ve; la acción queda tranquila.' : 'Lo importante se ve antes que la acción.' };
+}
 
 export function parseArgs(argv) {
   const out = { positional: [], model: 'google/gemma-4-12b-qat', url: 'http://127.0.0.1:1234', context: '', ask: '', order: '' };
@@ -102,24 +125,31 @@ async function chat(url, model, messages) {
   const res = await fetch(`${url}/v1/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model, messages, temperature: 0, max_tokens: 3000 }),
+    // El modelo razona antes de responder: con 3000 tokens a veces no llegaba al JSON (SKIP).
+    body: JSON.stringify({ model, messages, temperature: 0, max_tokens: 8000 }),
   });
   if (!res.ok) throw new Error(`El servidor respondió ${res.status}`);
   const body = await res.json();
   return body.choices?.[0]?.message?.content ?? '';
 }
 
+// Una respuesta sin JSON se reintenta una vez antes de rendirse (SKIP).
+export async function askJson(send, url, model, messages) {
+  try { return extractJson(await send(url, model, messages)); } catch { return extractJson(await send(url, model, messages)); }
+}
+
 export async function firstGlance({ image, order, model, url }, send = chat, blur = blurImage) {
   const blurred = blur(image);
   const dataUrl = `data:image/png;base64,${fs.readFileSync(blurred).toString('base64')}`;
-  const seen = extractJson(await send(url, model, [
+  const seen = await askJson(send, url, model, [
     { role: 'user', content: [{ type: 'text', text: GLANCE_PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }] },
-  ]));
-  const judged = extractJson(await send(url, model, [
+  ]);
+  const miro = seen.orden ?? [];
+  const judged = await askJson(send, url, model, [
     { role: 'system', content: GLANCE_JUDGE_PROMPT },
-    { role: 'user', content: JSON.stringify({ esperado: order, miro: seen.orden ?? [] }) },
-  ]));
-  return { esperado: order, miro: seen.orden ?? [], veredicto: judged.veredicto === 'PASA' ? 'PASA' : 'FALLA', motivo: judged.motivo ?? '' };
+    { role: 'user', content: JSON.stringify({ esperado: order.map((e, i) => `${i + 1}. ${e}`), miro }) },
+  ]);
+  return { esperado: order, miro, zonas: Array.isArray(judged.zonas) ? judged.zonas : [], ...glanceVerdict(judged.zonas, order.length) };
 }
 
 export async function coldOpen({ image, purpose, action, model, url, context, ask = '' }, send = chat) {
@@ -128,13 +158,13 @@ export async function coldOpen({ image, purpose, action, model, url, context, as
   let intro = context ? `${NEWCOMER_PROMPT}\nLlegaste aquí desde otra pantalla: ${context}` : NEWCOMER_PROMPT;
   if (ask) intro += `\nAgrega al JSON la clave "al_tocar": qué crees que pasa si tocas «${ask}».`;
   const expectedKey = ask ? `al_tocar «${ask}»` : 'accion_principal';
-  const seen = extractJson(await send(url, model, [
+  const seen = await askJson(send, url, model, [
     { role: 'user', content: [{ type: 'text', text: intro }, { type: 'image_url', image_url: { url: dataUrl } }] },
-  ]));
-  const judged = extractJson(await send(url, model, [
+  ]);
+  const judged = await askJson(send, url, model, [
     { role: 'system', content: JUDGE_PROMPT },
     { role: 'user', content: JSON.stringify({ esperado: { proposito: purpose, [expectedKey]: action || null }, entendio: seen }) },
-  ]));
+  ]);
   const verdict = judged.veredicto === 'PASA' ? 'PASA' : 'FALLA';
   return {
     captura: path.basename(image),

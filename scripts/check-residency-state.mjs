@@ -166,10 +166,15 @@ export function validateDesignAudit(surfaces, evidenceText, errors) {
   const lines = String(evidenceText ?? '').split(/\r?\n/);
   for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {
     const rows = lines.filter((line) => pattern.test(line));
+    // Las pruebas son señales (#154): un FALLA vale si Ignacio aceptó ese diseño, y lo dice la fila.
+    const accepted = (line) => /\bFALLA\b/.test(line) && /aceptad[oa] por Ignacio/i.test(line);
+    const unaccepted = rows.filter((line) => /\bFALLA\b/.test(line) && !accepted(line));
     if (rows.length === 0) {
       errors.push(`El change declara la superficie ui: su evidencia debe registrar ${label} (protocolo 08, #150).`);
-    } else if (!rows.some((line) => /\bPASA\b/.test(line))) {
-      errors.push(`La evidencia registra ${label}, pero ninguna fila dice PASA (protocolo 08, #150).`);
+    } else if (unaccepted.length > 0) {
+      errors.push(`La evidencia registra ${label} con FALLA sin «aceptado por Ignacio» (protocolo 08, #154).`);
+    } else if (!rows.some((line) => /\bPASA\b/.test(line) || accepted(line))) {
+      errors.push(`La evidencia registra ${label}, pero ninguna fila dice PASA ni «FALLA, aceptado por Ignacio» (protocolo 08, #154).`);
     }
   }
 }

@@ -15,12 +15,14 @@ export const UI_CODE = /(^|[\\/])(product[\\/]app[\\/]src[\\/](ui|shell)[\\/].+|
 export const GATE = [
   'ARNÉS DE DISEÑO (protocolo docs/residencia/ux/08-protocolo-de-diseno.md): este pedido toca algo visible.',
   'Aunque sea pequeño o llegue a mitad del chat, antes de programar o de mostrarlo:',
-  '0) modelo mental de las floristas, con su fuente; 1) una tarea por pantalla, 12 elementos como máximo, 0 líneas de ayuda;',
-  '2) prueba en frío y del primer vistazo: captura a 360 × 800 y `npm run design:cold-open -- <captura> "<propósito>" "<acción>" --orden "<protagonista>|<control>|<acción>"`;',
-  '   jerarquía: el protagonista es lo más grande; 3 tamaños de texto como máximo además del título; la acción no le gana al protagonista;',
-  '   si es una herramienta, admite una línea de propósito (para qué sirve, nunca cómo se usa);',
-  '3) patrones de la casa y un solo dorado; 4) prototipo con alternativas y la elección de Ignacio antes del código;',
-  '5) tabla de autoauditoría. Toda revisión adversarial de algo visible lleva sus dos mitades.',
+  '0) ¿se arregla corrigiendo un dato o un nombre? Luego el modelo mental de las floristas, con su fuente;',
+  '1) una tarea por pantalla, 12 elementos como máximo, 0 líneas de ayuda; el título dice para qué sirve;',
+  '2) prueba en frío y del primer vistazo, como señales y no compuertas: captura a 360 × 800 y `npm run design:cold-open -- <captura> "<propósito>" "<acción>" --orden "<lo importante>|<el control>|<la acción>"`;',
+  '   la ve una florista del taller; en el primer vistazo la acción no va antes que lo importante; registra el veredicto real;',
+  '   tamaños: los de la pantalla aprobada más parecida, sin inventar;',
+  '3) patrones de la casa y un solo dorado con un gesto que ya existe, sin adornos nuevos;',
+  '4) alternativas solo en la primera ronda (una es lo más simple de la casa) con una crítica externa; después, solo lo que pidió Ignacio; él elige antes del código;',
+  '5) tabla de autoauditoría. Lo aprendido: docs/residencia/ux/09-aprendizajes-121.md. Toda revisión adversarial de algo visible lleva sus dos mitades.',
 ].join('\n');
 
 export function readStdin() {
