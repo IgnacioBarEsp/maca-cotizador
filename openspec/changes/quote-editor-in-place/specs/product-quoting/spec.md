@@ -66,9 +66,20 @@ The catalog quote editor SHALL keep material search, client search and creation,
 
 #### Scenario: Choosing a client before preview
 
-- **WHEN** the florist taps «Lista para enviar» without an assigned client
+- **WHEN** the florist taps «Ver tarjeta» without an assigned client
 - **THEN** the «Para» row opens the search and the inline client creation from 134-A
 - **AND** picking or creating a client continues to the preview.
+
+#### Scenario: Returning from a counter sale
+
+- **WHEN** the florist opens «Venta en tienda» from «Para» after editing a quote and returns without saving a sale
+- **THEN** the editor resumes the edited draft under the same identifier.
+
+#### Scenario: An invalid quantity in a collapsed recipe
+
+- **WHEN** the florist opens the card or goes back with an invalid quantity
+- **THEN** the editor expands the recipe and focuses the first invalid quantity
+- **AND** saving the draft requires correcting the quantity first.
 
 #### Scenario: Back with changes
 

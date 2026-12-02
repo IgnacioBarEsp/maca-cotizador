@@ -18,15 +18,21 @@ Usar el stepper de la casa, el nombre subrayado con lápiz y la búsqueda en el 
 
 ### D3. Precio, ganancia y opciones
 
-Aplicar P1 con $ y monto en serif de 34 y «ganas» con importe de 22. El cálculo de ganancia resta el costo del importe final en centavos. Al ajustar el precio aparece la referencia «Precio de lista». La fila de temporada abre las opciones y permite consultar el costo, los precios de referencia y el factor efectivo existentes. Tamaño y motivo usan filas con check de tinta, siguiendo P2. P3 se aplica a «Lista para enviar». El título expresa el ajuste y el nombre editable identifica el ramo que saldrá en la tarjeta.
+Aplicar P1 con $ y monto en serif de 34 y «ganas» con importe de 22. El cálculo de ganancia resta el costo del importe final en centavos. Al ajustar el precio aparece la referencia «Precio de lista». La fila de temporada abre las opciones y permite consultar el costo, los precios de referencia y el factor efectivo existentes. Tamaño y motivo usan filas con check de tinta, siguiendo P2. P3 se aplica a «Ver tarjeta». El título expresa el ajuste y el nombre editable identifica el ramo que saldrá en la tarjeta.
 
 ### D4. Clienta y vista previa
 
-Reusar la búsqueda y la fila de alta «+» de 134-A dentro de «Para». Pedir clienta en la misma fila si se pulsa «Lista para enviar» sin asignarla y continuar a la vista previa al elegirla. La vista previa de un borrador ofrece «Guardar como ramo nuevo» junto a Compartir.
+Reusar la búsqueda y la fila de alta «+» de 134-A dentro de «Para». Pedir clienta en la misma fila si se pulsa «Ver tarjeta» sin asignarla y continuar a la vista previa al elegirla. La vista previa de un borrador ofrece «Guardar como ramo nuevo» junto a Compartir.
 
 ### D5. Salir de la edición
 
 Al regresar tras editar, P6 abre la confirmación junto a Regresar. Guardar borrador conserva el guardado previo, Seguir editando cierra la confirmación y Descartar cancela el borrador si existe. Una consulta sin cambios sale directamente. Se conservan el autosave y las guardas contra cambios de la otra cuenta.
+
+### D6. Correcciones acordadas tras la revisión
+
+«Venta en tienda» pasa dentro de «Para». Al salir hacia la venta, el flujo padre conserva la versión del borrador ya guardada por el editor. Las dos búsquedas del editor usan la caja de B. Los controles devuelven el foco al plegarse y el teclado recorre las opciones. Si una cantidad inválida está plegada, el editor la despliega y enfoca antes de permitir salir o preparar la tarjeta. La franja de regreso suspende la edición y «Seguir editando» rearma la cola tras un fallo de descarte.
+
+El nombre de un ramo nuevo se escribe junto a Compartir con el subrayado y el lápiz de la casa. El motivo obligatorio ofrece solo motivos válidos. El 1 de diciembre a las 23:20 Ignacio eligió «Ver tarjeta» como acción del editor. La vista previa conserva «Lista para enviar». Se conservan el total en «Ver las N», la fila aprobada de temporada y el regreso propio de las vistas internas.
 
 ## Risks / Trade-offs
 

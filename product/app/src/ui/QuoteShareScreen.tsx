@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { quoteOrder } from '../order/repository';
@@ -12,8 +12,10 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Tag, Title, useBack } from './kit';
-import { color, fontAssets, radius, space, type } from './theme';
+import { BackBar, Body, Button, Card, Notice, Row, Screen, Tag, Tap, Title, useBack } from './kit';
+import { Icon } from './art';
+import { webWriteStyle } from './OrderKit';
+import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImageSource } from './useImage';
 
 interface Props {
@@ -44,8 +46,23 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [more, setMore] = useState(false);
   const [copyName, setCopyName] = useState<string | null>(null);
+  const [copyFocused, setCopyFocused] = useState(false);
+  const copyAction = useRef<View>(null);
+  const restoreCopyFocus = useRef(false);
+  const closeCopy = () => {
+    restoreCopyFocus.current = true;
+    setCopyName(null);
+    setCopyFocused(false);
+  };
+
   const [closing, setClosing] = useState<ClosingStatus | null>(null);
   const [busy, setBusy] = useState(false);
+  useLayoutEffect(() => {
+    if (copyName === null && restoreCopyFocus.current && !busy) {
+      restoreCopyFocus.current = false;
+      copyAction.current?.focus();
+    }
+  }, [copyName, busy]);
   const writing = useRef(false);
   const card = useRef<View>(null);
   const [cardLayout, setCardLayout] = useState('');
@@ -219,30 +236,43 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {feedback && <Notice animated tone={feedback.tone}>{feedback.message}</Notice>}
         {api.message !== '' && <Notice animated tone="error">{api.message}</Notice>}
         {expired && <Notice tone="warn">Ya venció. Haz otra versión para enviarla con una nueva vigencia.</Notice>}
-        {shareable && (
+        {(shareable || draft) && (
           <View style={styles.actions}>
-            <Button label="Compartir" onPress={() => share()} disabled={busy || !prepared} />
-            {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
-            {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
+            {shareable && (
+              <>
+                <Button label="Compartir" onPress={() => share()} disabled={busy || !prepared} />
+                {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
+                {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
+              </>
+            )}
+            {draft && (copyName === null ? (
+              <Tap ref={copyAction} style={styles.copyAction} disabled={busy} onPress={() => setCopyName(current.title)}>
+                <Text style={styles.copyActionText}>Guardar como ramo nuevo</Text>
+              </Tap>
+            ) : (
+              <>
+                <View style={styles.copyNameRow}>
+                  <TextInput autoFocus selectTextOnFocus accessibilityLabel="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName}
+                    style={[styles.copyInput, copyFocused && styles.copyInputFocused, Platform.OS === 'web' && webWriteStyle]} editable={!busy}
+                    onFocus={() => setCopyFocused(true)} onBlur={() => setCopyFocused(false)}
+                    onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Escape' && !writing.current) closeCopy(); }}
+                    onAccessibilityEscape={() => { if (!writing.current) closeCopy(); }} />
+                  <Icon name="pencil" size={14} />
+                </View>
+                <Row>
+                  <Button variant="quiet" label="Guardar" disabled={busy || !copyName.trim()} onPress={() => perform(async () => {
+                    const result = await api.change((deps) => saveQuoteAsModel(deps, current, copyName.trim(), description ?? ''));
+                    if (result) {
+                      closeCopy();
+                      setFeedback({ tone: 'ok', message: 'El ramo nuevo ya está en tu catálogo.' });
+                    }
+                  })} />
+                  <Button variant="quiet" label="Cancelar" disabled={busy} onPress={closeCopy} />
+                </Row>
+              </>
+            ))}
           </View>
         )}
-        {draft && (copyName === null ? (
-          <Button variant="quiet" label="Guardar como ramo nuevo" disabled={busy} onPress={() => setCopyName(current.title)} />
-        ) : (
-          <View style={styles.actions}>
-            <Field label="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName} autoFocus editable={!busy} />
-            <Row>
-              <Button variant="secondary" label="Guardar ramo nuevo" disabled={busy || !copyName.trim()} onPress={() => perform(async () => {
-                const result = await api.change((deps) => saveQuoteAsModel(deps, current, copyName.trim(), description ?? ''));
-                if (result) {
-                  setCopyName(null);
-                  setFeedback({ tone: 'ok', message: 'El ramo nuevo ya está en tu catálogo.' });
-                }
-              })} />
-              <Button variant="quiet" label="Cancelar" disabled={busy} onPress={() => setCopyName(null)} />
-            </Row>
-          </View>
-        ))}
         {conversion?.recovered && <Notice tone="info">Esta cotización ya tiene un pedido. Usa el folio que quedó en la cuenta.</Notice>}
         {conversion && (linkedOrder ? (
           <Button label={`Ver pedido ${linkedOrder.folio}`} onPress={() => onOrder(linkedOrder.id)} />
@@ -287,4 +317,9 @@ const styles = StyleSheet.create({
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   totalLabel: { ...type.label, color: color.goldText },
   actions: { gap: space.sm },
+  copyAction: { minHeight: TARGET, justifyContent: 'center', alignItems: 'center' },
+  copyActionText: { ...type.button, color: color.blue },
+  copyNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  copyInput: { ...type.heading, flex: 1, minHeight: TARGET, padding: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
+  copyInputFocused: { borderBottomWidth: 2, borderBottomColor: color.blue },
 });

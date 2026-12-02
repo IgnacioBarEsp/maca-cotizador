@@ -50,7 +50,7 @@ export function ClientPicker({ api, onPick, onWriting }: { api: SessionApi; onPi
       {error && <Notice tone="error">{api.message || 'No se guardó la ficha.'}</Notice>}
       <ClientList clients={clients} relationship={relationship} query={query}
         onSearch={(value) => { if (!writing.current) { setQuery(value); setError(false); } }}
-        onOpen={(id) => { if (!writing.current) onPick(id); }} onNew={() => void create()} createName={suggestion} disabled={creating} autoFocus />
+        onOpen={(id) => { if (!writing.current) onPick(id); }} onNew={() => void create()} createName={suggestion} disabled={creating} autoFocus focusFrame />
     </>
   );
 }

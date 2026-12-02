@@ -15,7 +15,7 @@ Worktree limpio en `5fb02cd` antes de editar la app. El gate de propuesta dio 13
 
 PASS · OpenSpec 1.6.0 validó el change con --strict antes de editar la app.
 
-## Verificación funcional
+## Verificación funcional de la primera entrega
 
 | Validación | Resultado |
 |---|---|
@@ -63,10 +63,10 @@ Ramo, cantidades, importes y clientas ficticios. La foto es la [demo de rosas ro
 | Contraste | PASS · Sobre crema, tinta 8.20:1, texto secundario 5.04:1, acción azul 4.84:1 y subrayado 3.14:1. |
 | Objetivos de 48 px | PASS · Precio, nombre, stepper, tamaño, «Para», «Agregar flor o insumo» y «Lista para enviar» medidos en Edge. |
 | Recién llegado | SKIP · falta una prueba con una persona. |
-| Prueba en frío | FALLA de interpretación. El juez automático imprimió PASA. La respuesta entendió la edición, pero leyó la acción como «Enviar la cotización final al cliente». La acción prepara la vista previa y pide clienta si falta. |
-| Primer vistazo | PASA. Vio la foto, las cifras y después los controles de la receta. |
+| Señal en frío de la primera entrega | FALLA de interpretación. El juez automático imprimió PASA. La respuesta entendió la edición, pero leyó la acción como «Enviar la cotización final al cliente». La acción prepara la vista previa y pide clienta si falta. |
+| Primer vistazo de la primera entrega | PASA. Vio la foto, las cifras y después los controles de la receta. |
 
-Se ejecutó `npm run design:cold-open` con Gemma local y `--orden 'precio final grande y ganancia debajo, justo bajo la foto|filas de receta con cantidad|Lista para enviar abajo a la derecha'`. En la primera corrida el juez marcó FALLA por el mismo equívoco. El [JSON de la captura final](E-022/edge-editor.png.frio.json) conserva el dictamen automático y la respuesta literal. `lms unload --all` descargó el modelo al terminar.
+Se ejecutó `npm run design:cold-open` con Gemma local y `--orden 'precio final grande y ganancia debajo, justo bajo la foto|filas de receta con cantidad|Lista para enviar abajo a la derecha'`. En la primera corrida el juez marcó FALLA por el mismo equívoco. El [JSON del primer editor en f955c8c](https://github.com/IgnacioBarEsp/maca-cotizador/blob/f955c8c0f0e8572909524723bf31e94b693aa3b4/docs/residencia/evidence/E-022/edge-editor.png.frio.json) conserva el dictamen automático y la respuesta literal. `lms unload --all` descargó el modelo al terminar.
 
 ### Revisión de código y diseño
 
@@ -77,4 +77,62 @@ Se ejecutó `npm run design:cold-open` con Gemma local y `--orden 'precio final 
 | Percepción de que «Lista para enviar» envía de inmediato. | Major de diseño · pregunta para Ignacio | Se mantuvo el texto aprobado. ¿Conviene conservarlo después de ver la respuesta en frío? |
 | El prototipo muestra las pestañas y la ruta de edición existente usa un flujo con regreso. | Question | Se conservó el regreso de la ruta. ¿Deben aparecer también las pestañas dentro del editor? |
 
-La segunda mitad de la revisión comparó las capturas con B y P1–P6. Se verificaron el precio sobre el fondo, el tamaño y el motivo por filas, el alta de 134-A, los subrayados con lápiz y la confirmación junto al regreso. El cierre de revisión con Ignacio queda pendiente.
+La segunda mitad de la revisión comparó las capturas con B y P1–P6. Se verificaron el precio sobre el fondo, el tamaño y el motivo por filas, el alta de 134-A, los subrayados con lápiz y la confirmación junto al regreso. Las decisiones de la revisión posterior se registran abajo.
+
+## Correcciones de las revisiones de código y diseño
+
+Las revisiones independientes de Codex y Antigravity se hicieron sobre `f955c8c`. La tabla registra la respuesta a cada hallazgo.
+
+| Hallazgo | Estado | Resultado y evidencia |
+|---|---|---|
+| R-01 · Revocación con escritura en cola | Major previo · deuda | Reproducido por la revisión en `5fb02cd`. La comprobación debe ocurrir dentro de la cola del motor que se comparte con la revocación. En la app, comprobar antes de encolar deja la misma carrera. |
+| R-02 · Regreso de Venta en tienda | Corregido | El padre recibe el borrador guardado, con su ID, antes de abrir la venta. Edge ajusta 12 → 13, regresa y vuelve a editar a 14. El almacén conserva un solo ID y una sola creación. |
+| R-03 · Fallo de Descartar | Corregido | «Seguir editando» rearma la edición pendiente en el mismo escritor. Repositorio y Edge verifican la escritura por el temporizador sin llamar a `flush()`. Se conserva la protección ante cambios de otra cuenta. |
+| R-04 · Cantidad inválida plegada | Corregido | Edge escribe 0 en la quinta fila, pliega y verifica que «Ver tarjeta» y Regresar abren la receta y enfocan esa cantidad. «Guardar borrador» aparece después de corregirla. |
+| R-05 · Edición durante la confirmación | Corregido | Edge comprueba que el stepper, la cantidad escrita, el precio y las filas quedan bloqueados. «Seguir editando» devuelve el foco al regreso y reactiva la edición. |
+| R-06 · Foco y teclado | Corregido | Edge recorrió tamaño y motivo con flechas, cerró búsquedas y motivo con Escape y comprobó el retorno al control que abrió cada bloque, incluida la misma fila al cambiar rosas rojas por blancas. |
+| R-07 · Se confunde preparar con enviar | Decidido · señal abierta | «Ver tarjeta» es la acción del editor. La prueba nueva dejó de atribuirle envío inmediato y sigue sin identificar la vista previa. |
+| R-08 · Recuadro exterior | Corregido | El contrato visual comprueba los antecesores del bloque de precio. Los controles negativos añaden un envoltorio con fondo, borde o estilo de hoja de estilos y provocan el fallo esperado. |
+| D-01 · Etiqueta de la acción | Corregido por decisión de Ignacio | El editor dice «Ver tarjeta». Edge comprueba «Lista para enviar» como título de la vista previa. |
+| D-02 · Venta como elemento 13 | Corregido | «Venta en tienda» solo aparece con «Para» abierto, debajo de la búsqueda y del alta. [Captura de Para](E-022/edge-clienta.png). |
+| D-03 · Buscadores distintos | Corregido | Ambos reutilizan la caja B. Edge verifica que el input no tiene contorno y que el contenedor indica el foco. Se conserva la fila de alta de 134-A. [Búsqueda de insumos](E-022/edge-busqueda.png). |
+| D-04 · Texto de lista larga | Decidido | Sigue «Ver las N flores e insumos», en línea con el total elegido por Ignacio en 134-A. |
+| D-05 · Guardar como ramo nuevo | Corregido | Está junto a las acciones de la vista previa. El nombre se edita subrayado y con lápiz. Guardar y Cancelar son acciones de texto. [Captura de edición](E-022/edge-guardar-ramo.png). |
+| D-06 · Motivo obligatorio | Corregido | El motivo obligatorio omite «Sin motivo» y deja 12 px de aire sobre la fila siguiente al desplegarse. [Captura del motivo](E-022/edge-motivo.png). |
+| D-07 · Filete del pie fijo | Decidido | El pie queda liso. Las vistas de Precios y la ficha de 134-A usan `Screen` sin pie fijo con filete. |
+| D-08 · Confirmación P6 | Corregido | La pregunta se conserva. «Descartar» va en rojo de texto, las tres acciones caben en una línea a 360 px y un filete cierra la franja. [Captura del regreso](E-022/edge-regreso.png). |
+| D-09 · Alineación y lápiz | Corregido | El «+» va a ras de la receta. El subrayado sigue el ancho medido del importe y el lápiz mide 14 px. La ganancia tiene 4 px de margen superior. [Captura del editor](E-022/edge-editor.png). |
+| D-10 · Fila «Precios de temporada» | Minor aceptado | Se mantiene la fila aprobada por Ignacio para su siguiente revisión. |
+| Barra de pestañas | Decidido | El editor conserva solo el regreso de las vistas internas. |
+
+### Decisiones registradas
+
+- El 1 de diciembre de 2026, a las 23:20 en Ciudad de México, Ignacio eligió «Ver tarjeta» para el pie. «Lista para enviar» sigue como título de la vista previa.
+- La acción de venta queda dentro de «Para» y conserva su función.
+- La lista larga sigue mostrando el total, como en 134-A.
+- El pie del editor conserva la superficie lisa de las referencias aprobadas.
+- La pregunta «¿Descartar este borrador?» se conserva.
+- «Precios de temporada» queda como Minor aceptado hasta la revisión de Ignacio.
+- Las vistas internas del editor navegan con regreso.
+- R-01 queda como deuda previa. La intervención en el motor compartido requiere su propio alcance.
+
+### Validación de las correcciones
+
+Las capturas vigentes se generaron en Edge a 360 × 800 con el mismo ramo ficticio y la foto demo. En reposo se conservan 12 elementos, cero líneas de ayuda y el precio y la ganancia sobre el fondo. Se mantiene la comparación de los siete casos al centavo. La prueba física de Android, incluido TalkBack, queda para el lote previsto.
+
+| Validación | Resultado |
+|---|---|
+| App | PASS · 476 pruebas de Vitest y 9 de Node, typecheck PASS |
+| Shared | PASS · 103 pruebas, typecheck PASS |
+| OpenSpec local estricto | PASS · 18 de 18 |
+| Project OS y guion de diseño | PASS · `project-os:check` y 17 pruebas del guion |
+| Edge a 360 × 800 | PASS · 10 comprobaciones del editor y 35 de Clientes y Ajustes. El recorrido del editor registró 0 errores y 0 avisos |
+
+### Señales con «Ver tarjeta»
+
+Se repitió `npm run design:cold-open` con Gemma local y `--orden 'precio final grande y ganancia debajo, justo bajo la foto|filas de receta con cantidad|Ver tarjeta abajo a la derecha'`. El recibo coincide por SHA-256 con la captura vigente y LM Studio quedó sin modelos tras `lms unload --all`. [Respuesta literal y dictamen automático](E-022/edge-editor.png.frio.json).
+
+| Medida | Resultado |
+|---|---|
+| Prueba en frío | FALLA de interpretación. Reconoció para qué sirve el editor y dejó de atribuirle un envío inmediato. Identificó editar la receta como acción principal y preguntó «¿Qué significa 'Ver tarjeta' al final?». El juez automático imprimió PASA al tratar esa duda como secundaria. La etiqueta elegida por Ignacio se conserva y la señal queda abierta. |
+| Primer vistazo | PASA. Vio la foto, las cifras y los controles de la receta. «Ver tarjeta» quedó fuera de las tres zonas dominantes. |

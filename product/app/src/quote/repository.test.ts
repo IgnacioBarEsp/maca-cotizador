@@ -249,7 +249,8 @@ describe('cotizaciones y clientes de la app', () => {
     expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({ title: 'Primer nombre', status: 'cancelada' });
   });
 
-  it('reintenta guardar si falló el descarte y no cancela encima de cambios de otra cuenta', async () => {
+  it('rearma el autosave si falló el descarte y no cancela encima de cambios de otra cuenta', async () => {
+    vi.useFakeTimers();
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, draft);
     const base = draftFromRecord(saved);
@@ -257,7 +258,9 @@ describe('cotizaciones y clientes de la app', () => {
     const next = editDraft(base, { title: 'Edición en cola' });
     autosave.change(next);
     await expect(autosave.discardPending(async () => { throw new Error('Sin conexión'); })).rejects.toThrow('Sin conexión');
-    const updated = await autosave.flush();
+    autosave.resumePending();
+    await vi.advanceTimersByTimeAsync(1750);
+    const updated = (await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id);
     expect(updated).toMatchObject({ id: saved.id, title: 'Edición en cola' });
     await expect(discardDraft(deps, base)).rejects.toThrow('Esta cotización cambió');
     expect(await discardDraft(deps, draftFromRecord(updated!))).toMatchObject({ id: saved.id, status: 'cancelada' });

@@ -18,3 +18,9 @@ La evidencia de cada tarea queda en [E-022](../../../docs/residencia/evidence/E-
 - [x] 3.2 Recorrer Edge a 360 × 800 con datos ficticios. Adjuntar capturas, auditoría del paso 5, prueba en frío y primer vistazo con `--orden`.
 - [x] 3.3 Ejecutar suites completas, typecheck y OpenSpec estricto. Registrar la revisión de código y de diseño.
 - [ ] 3.4 Cierre posterior con Ignacio. Preparar readiness, ejecutar el gate previo a archivo, archivar y pasar por PR y CI cuando se autorice.
+
+## 4. Correcciones de revisión
+
+- [x] 4.1 Resolver R-02 a R-06 y R-08 con pruebas de repositorio, teclado, navegación y contrato visual.
+- [x] 4.2 Aplicar D-02, D-03 y D-05 a D-09 según las decisiones de la tarea. Registrar en E-022 el resto de los hallazgos y decisiones.
+- [x] 4.3 Repetir suites, typecheck, OpenSpec estricto, recorridos y capturas de Edge, prueba en frío y primer vistazo.

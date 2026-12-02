@@ -649,7 +649,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     });
 
     async function prepareForLia() {
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await text('Para Lía Ficticia').waitFor();
       await button('Compartir').waitFor();
       assert.equal(await text('¿Para quién es?').count(), 0);
@@ -669,12 +669,12 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await page.getByRole('button', { name: /^Desde un ramo/ }).click();
       await page.getByRole('button', { name: /Ramo de muestra/ }).click();
       const before = await quoteState();
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await search.waitFor();
       await button('Para, Sin asignar').click();
       assert.deepEqual(await quoteState(), before);
       assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await lia.click();
       await text('Para Lía Ficticia').waitFor();
       await button('Compartir').waitFor();
@@ -685,7 +685,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await page.goto(url);
       await page.getByRole('button', { name: /^Desde un ramo/ }).click();
       await page.getByRole('button', { name: /Ramo de muestra/ }).click();
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await search.waitFor();
       const before = await clientState();
       await search.fill('  LIA FICTICIA ');
@@ -715,7 +715,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await page.goto(url);
       await page.getByRole('button', { name: /^Desde un ramo/ }).click();
       await page.getByRole('button', { name: /Ramo de muestra/ }).click();
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await search.fill('Ágata  Carrera');
       const add = button('Agregar «Ágata  Carrera»');
       await add.waitFor();

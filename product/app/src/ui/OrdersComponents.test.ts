@@ -19,7 +19,9 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
+vi.mock('./art', () => ({ Icon: () => null }));
 vi.mock('./OrderKit', () => ({
+  webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
   PaperSegments: () => null, PaperRow: () => null, PaymentRing: () => null,
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),

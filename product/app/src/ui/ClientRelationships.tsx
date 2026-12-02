@@ -26,7 +26,7 @@ function RelationshipBow() {
   return <GoldDrawing kind="bow" size={22} />;
 }
 
-export function ClientList({ title, clients, relationship, query, onSearch, onOpen, onNew, createName, disabled, autoFocus }: {
+export function ClientList({ title, clients, relationship, query, onSearch, onOpen, onNew, createName, disabled, autoFocus, focusFrame }: {
   title?: string;
   clients: ClientRecord[];
   relationship: ClientRelationship;
@@ -37,6 +37,7 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
   createName?: string | null;
   disabled?: boolean;
   autoFocus?: boolean;
+  focusFrame?: boolean;
 }) {
   const found = searchClients(clients, query);
   const add = <Tap accessibilityLabel="Agregar clienta" onPress={onNew} style={styles.listAdd}>
@@ -48,7 +49,7 @@ export function ClientList({ title, clients, relationship, query, onSearch, onOp
         <Text accessibilityRole="header" style={styles.listTitle}>{title}</Text>
         {add}
       </View>}
-      <SearchBox plain autoFocus={autoFocus} value={query} onChangeText={onSearch} placeholder="Buscar por nombre" accessibilityLabel="Buscar por nombre o teléfono" />
+      <SearchBox plain={!focusFrame} focusFrame={focusFrame} autoFocus={autoFocus} value={query} onChangeText={onSearch} placeholder="Buscar por nombre" accessibilityLabel="Buscar por nombre o teléfono" />
       {relationship.unreadableWithoutClient && <Text style={styles.detail} accessibilityLiveRegion="polite">{possiblyIncompleteFigures}</Text>}
       {found.length === 0 && !createName && <Empty title={query.trim() ? 'No encontramos a nadie con esa búsqueda' : 'Todavía no hay clientes'} art={null} />}
       {found.map((client, index) => {

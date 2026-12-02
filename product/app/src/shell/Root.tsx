@@ -296,7 +296,10 @@ function Shell({ api }: { api: SessionApi }) {
       ) : quote ? (
         <QuoteFlow key={quote.id ?? 'new'} api={api} initial={quote} backLabel={history ? 'Tus cotizaciones' : pickingBouquet ? 'Desde un ramo' : tabLabel}
           onBack={() => { api.setMessage(''); setQuote(null); }} onConvert={(id) => startConversion({ kind: 'quote', id })}
-          onCounter={(draft) => startConversion({ kind: 'counter', id: randomUUID(), draft })} onOrder={setOpenOrderId} />
+          onCounter={(draft) => {
+            setQuote(draft);
+            startConversion({ kind: 'counter', id: randomUUID(), draft });
+          }} onOrder={setOpenOrderId} />
       ) : pickingBouquet ? (
         <BouquetPicker api={api} backLabel={pickingBouquet.clientId ? 'Clientes' : 'Cotizar'}
           onPick={(model) => begin(model, pickingBouquet.clientId)}

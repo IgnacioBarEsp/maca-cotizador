@@ -67,10 +67,14 @@ async function seed() {
   browser.editorPrices = Object.fromEntries(Object.entries({ initial, step, replace, add, size, season, manual }).map(([key, quote]) => [
     key, { price: quote.finalPriceCents, cost: quote.costCents, refs: quote.references.map(({ priceCents }) => priceCents) },
   ]));
-  return { catalog, quoteData: await loadQuotes(store) };
+  const quoteData = await loadQuotes(store);
+  browser.editorQuotes = quoteData.quotes;
+  return { catalog, quoteData };
 }
 
 let initial: ReturnType<typeof seed> | null = null;
+let failNextChange = false;
+browser.failNextQuoteEditorChange = () => { failNextChange = true; };
 
 export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
@@ -88,9 +92,15 @@ export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: Sessio
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: false,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
+      if (failNextChange) {
+        failNextChange = false;
+        return null;
+      }
       try {
         const result = await action(deps);
-        setData({ catalog: await loadCatalog(store), quoteData: await loadQuotes(store) });
+        const quoteData = await loadQuotes(store);
+        browser.editorQuotes = quoteData.quotes;
+        setData({ catalog: await loadCatalog(store), quoteData });
         return result;
       } catch (error) {
         setMessage(String(error));

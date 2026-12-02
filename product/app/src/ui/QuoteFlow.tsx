@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { AccessibilityInfo, AppState, findNodeHandle, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
@@ -8,13 +8,13 @@ import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/f
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, saveQuoteAsModel, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { ClientPicker } from './ClientsScreen';
-import { BackBar, Button, Notice, Photo, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, Title, useBack, styles as kit } from './kit';
+import { BackBar, Button, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, Title, useBack, styles as kit } from './kit';
 import { referenceName, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
@@ -26,6 +26,7 @@ const REASONS = ['', ...FINAL_REASONS, 'Otro'] as const;
 const QUOTE_CALCULATION_PROBLEM = 'No pude preparar esta cotización. Revisa el aviso y vuelve a intentar.';
 type Reason = (typeof REASONS)[number];
 type EditorPanel = 'title' | 'reason' | 'size' | 'season' | 'client' | 'add' | number;
+type EditorFocus = EditorPanel | 'back' | 'keepEditing' | 'send' | 'reasonInput' | `quantity-${number}`;
 const REASON_NAMES: Record<Reason, string> = {
   '': 'Sin motivo',
   'Cliente recurrente': 'Cliente recurrente',
@@ -93,6 +94,26 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const clientWriting = useRef(false);
   const continueAfterClient = useRef(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirmOpen = useRef(false);
+  const panelOpener = useRef<EditorFocus | null>(null);
+  const controls = useRef(new Map<EditorFocus, View | TextInput>()).current;
+  const [focusRequest, setFocusRequest] = useState<{ target: EditorFocus } | null>(null);
+  const focus = useCallback((target: EditorFocus) => setFocusRequest({ target }), []);
+  const control = (target: EditorFocus) => (node: View | TextInput | null) => {
+    if (node) controls.set(target, node);
+    else controls.delete(target);
+  };
+  const editorDisabled = busy || creatingClient || confirmDiscard;
+  useLayoutEffect(() => {
+    if (!focusRequest) return;
+    const node = controls.get(focusRequest.target) ?? controls.get('add');
+    if (!node) return;
+    node.focus();
+    if (Platform.OS !== 'web') {
+      const tag = findNodeHandle(node);
+      if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
+    }
+  }, [controls, focusRequest]);
   const [removedLines, setRemovedLines] = useState<(RemovedQuoteLine & { id: number })[]>([]);
   const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>()).current;
   const removalId = useRef(0);
@@ -123,7 +144,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   }, [undoTimers]);
 
   const update = (calculate: (current: QuoteDraft) => QuoteDraft): boolean => {
-    if (busyRef.current || clientWriting.current) return false;
+    if (busyRef.current || clientWriting.current || confirmOpen.current) return false;
     const current = draftRef.current;
     let next: QuoteDraft;
     try {
@@ -145,7 +166,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   };
 
   const exit = async () => {
-    if (busyRef.current) return;
+    if (busyRef.current || invalidQty) return;
     busyRef.current = true;
     setBusy(true);
     try {
@@ -171,30 +192,68 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       onBack();
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'No pude descartar este borrador.');
+      focus('keepEditing');
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   };
-  const togglePanel = (next: EditorPanel) => {
-    if (clientWriting.current || busyRef.current || confirmDiscard) return;
+  function openPanel(next: EditorPanel, opener: EditorFocus = next) {
     continueAfterClient.current = false;
-    setPanel(panel === next ? null : next);
+    panelOpener.current = opener;
+    setPanel(next);
+  }
+  const closePanel = useCallback((target = panelOpener.current) => {
+    setPanel(null);
+    continueAfterClient.current = false;
+    panelOpener.current = null;
+    if (target !== null) focus(target);
+  }, [focus]);
+  const togglePanel = (next: EditorPanel) => {
+    if (clientWriting.current || busyRef.current || confirmOpen.current) return;
+    if (panel === next) closePanel();
+    else openPanel(next);
+  };
+
+  const requiresReason = draft.finalPriceCents !== null && reasonRequired(draft.lines, draft.references, draft.finalPriceCents);
+  const invalidIndex = draft.lines.findIndex((_, index) => quantities[index] !== undefined && parseQuantity(quantities[index]) === null);
+  const invalidQty = invalidIndex !== -1;
+  const revealInvalidQuantity = () => {
+    setShowChecks(true);
+    closePanel(`quantity-${invalidIndex}`);
+    setShowRecipe(true);
+  };
+  const keepEditing = () => {
+    if (busyRef.current) return;
+    confirmOpen.current = false;
+    setConfirmDiscard(false);
+    autosave.resumePending();
+    focus('back');
   };
   const back = () => {
     if (busyRef.current || clientWriting.current) return;
-    if (draftRef.current === initial && title === initial.title && !Object.values(quantities).some((value) => parseQuantity(value) === null)) {
+    if (confirmOpen.current) { keepEditing(); return; }
+    if (invalidQty) { revealInvalidQuantity(); return; }
+    if (draftRef.current === initial && title === initial.title) {
       onBack();
       return;
     }
-    setPanel(null);
-    continueAfterClient.current = false;
+    closePanel(null);
+    confirmOpen.current = true;
     setConfirmDiscard(true);
+    focus('keepEditing');
   };
   useBack(back, api.phase === 'lista');
-
-  const requiresReason = draft.finalPriceCents !== null && reasonRequired(draft.lines, draft.references, draft.finalPriceCents);
-  const invalidQty = Object.values(quantities).some((value) => parseQuantity(value) === null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || api.phase !== 'lista' || panel === null) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || clientWriting.current || busyRef.current) return;
+      event.preventDefault();
+      closePanel();
+    };
+    document.addEventListener('keydown', escape, true);
+    return () => document.removeEventListener('keydown', escape, true);
+  }, [api.phase, closePanel, panel]);
   const invalidPrice = parseMoney(amount) === null;
   const invalidTitle = quoteTitleForClient(title) === null;
   const invalidReason = requiresReason && !draft.finalReason?.trim();
@@ -207,12 +266,14 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const pricesChanged = api.catalog !== null && draftPricesChanged(draft, api.catalog.factors, api.catalog.pricing.mode);
   const beforePreview = async () => {
     setShowChecks(true);
-    if (busyRef.current || clientWriting.current || invalidQty || invalidPrice) return;
-    if (invalidReason) { setPanel('reason'); return; }
-    if (invalidTitle) { setPanel('title'); return; }
+    if (busyRef.current || clientWriting.current || confirmOpen.current) return;
+    if (invalidQty) { revealInvalidQuantity(); return; }
+    if (invalidPrice) return;
+    if (invalidReason) { openPanel('reason', 'send'); return; }
+    if (invalidTitle) { openPanel('title', 'send'); return; }
     if (!client) {
+      openPanel('client', 'send');
       continueAfterClient.current = true;
-      setPanel('client');
       return;
     }
     await openPreview();
@@ -235,11 +296,28 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   };
 
+  const startCounter = async () => {
+    if (busyRef.current || clientWriting.current || confirmOpen.current || invalidQty || invalidPrice || invalidTitle || invalidReason || !api.ordersEnabled) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const saved = await autosave.flush();
+      onCounter(saved ? draftFromRecord(saved) : draftRef.current);
+    } catch {
+      setProblem('No pude guardar la cotización antes de abrir la venta.');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
   const chooseReason = (next: Reason) => {
-    setPanel(next === 'Otro' ? 'reason' : null);
-    if (next === reason) return;
-    setReason(next);
-    update((current) => editDraft(current, { finalReason: next === 'Otro' ? otherReason.trim() || null : next || null }));
+    if (next !== reason) {
+      if (!update((current) => editDraft(current, { finalReason: next === 'Otro' ? otherReason.trim() || null : next || null }))) return;
+      setReason(next);
+    }
+    if (next === 'Otro') focus('reasonInput');
+    else closePanel();
   };
   const replaceAt = (index: number, replacement: QuoteDraft['lines'][number]) =>
     update((current) => editDraft(current, { lines: current.lines.map((line, i) => i === index ? replacement : line) }));
@@ -263,7 +341,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     const lines = restoreQuoteLine(current.lines, entry);
     if (lines === current.lines || !update(() => editDraft(current, { lines }))) return;
     clearRemoval(entry.id);
-    if (typeof panel === 'number') setPanel(null);
+    if (typeof panel === 'number') closePanel();
     setQuantities({});
   };
   const canAddLine = draft.lines.length + removedLines.length < LIST_MAX_ITEMS;
@@ -275,7 +353,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       : panel === 'add' && canAddLine && update(() => editDraft(current, { lines: [...current.lines, lineFromMaterial(item, 'unidad', '1', current.useSeasonPrices)] }));
     if (!updated) return;
     if (typeof panel === 'number') setQuantities(({ [panel]: replaced, ...remaining }) => remaining);
-    setPanel(null);
+    closePanel();
   };
 
 
@@ -285,46 +363,54 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
 
   return (
     <View style={styles.page}>
-      <BackBar label={backLabel} onPress={back} />
+      <BackBar controlRef={control('back')} label={backLabel} onPress={back} />
       {confirmDiscard && (
         <View style={styles.confirm}>
           <Text style={type.body}>¿Descartar este borrador?</Text>
-          <Row>
-            <Button compact variant="quiet" label="Descartar" disabled={busy} onPress={() => void discard()} />
-            <Button compact variant="quiet" label="Guardar borrador" disabled={busy} onPress={() => void exit()} />
-            <Button compact variant="quiet" label="Seguir editando" disabled={busy} onPress={() => setConfirmDiscard(false)} />
-          </Row>
+          <View style={styles.confirmActions}>
+            <Tap instant style={styles.confirmAction} disabled={busy} onPress={() => void discard()}>
+              <Text style={[styles.confirmText, styles.discardText]}>Descartar</Text>
+            </Tap>
+            {!invalidQty && <Tap instant style={styles.confirmAction} disabled={busy} onPress={() => void exit()}>
+              <Text style={styles.confirmText}>Guardar borrador</Text>
+            </Tap>}
+            <Tap ref={control('keepEditing')} instant style={styles.confirmAction} disabled={busy} onPress={keepEditing}>
+              <Text style={styles.confirmText}>Seguir editando</Text>
+            </Tap>
+          </View>
           {canLeave && <Button variant="quiet" label="Salir sin guardar los últimos cambios" onPress={onBack} />}
         </View>
       )}
       <Screen contentStyle={styles.editorContent} footer={<View style={styles.footer}>
-        <Tap instant style={styles.send} disabled={busy || creatingClient || confirmDiscard} onPress={() => void beforePreview()}>
-          <Text style={styles.sendText}>{busy ? 'Guardando…' : 'Lista para enviar'}</Text>
+        <Tap ref={control('send')} instant style={styles.send} disabled={editorDisabled} onPress={() => void beforePreview()}>
+          <Text style={styles.sendText}>{busy ? 'Guardando…' : 'Ver tarjeta'}</Text>
         </Tap>
       </View>}>
-        <View testID="quote-editor">
+        <View testID="quote-editor" aria-hidden={confirmDiscard} importantForAccessibility={confirmDiscard ? 'no-hide-descendants' : 'auto'}
+          onAccessibilityEscape={() => { if (panel !== null && !editorDisabled) closePanel(); }}>
           <Title>Ajustar la cotización</Title>
           {panel === 'title' ? (
             <View style={styles.nameRow}>
               <TextInput autoFocus selectTextOnFocus accessibilityLabel="Nombre del ramo en la tarjeta" value={title}
-                enterKeyHint="done" style={[styles.titleInput, invalidTitle && styles.invalid]} editable={!busy && !creatingClient}
+                enterKeyHint="done" style={[styles.titleInput, invalidTitle && styles.invalid]} editable={!editorDisabled}
                 onChangeText={(text) => {
                   setEnteredTitle(text);
                   const next = quoteTitleForClient(text);
                   if (next !== null && next !== draftRef.current.title) update((current) => editDraft(current, { title: next }));
-                }} onSubmitEditing={() => { if (!invalidTitle) setPanel(null); }} />
+                }} onSubmitEditing={() => { if (!invalidTitle) closePanel(); }} />
               <Icon name="pencil" size={14} />
             </View>
           ) : (
-            <Tap instant style={styles.nameRow} accessibilityLabel={`Nombre del ramo en la tarjeta, ${title}`} onPress={() => togglePanel('title')}>
+            <Tap ref={control('title')} instant style={styles.nameRow} disabled={editorDisabled} accessibilityLabel={`Nombre del ramo en la tarjeta, ${title}`} onPress={() => togglePanel('title')}>
               <Text style={styles.name} numberOfLines={1}>{title || 'Nombre del ramo en la tarjeta'}</Text>
               <Icon name="pencil" size={14} />
             </Tap>
           )}
           {invalidTitle && <Text style={styles.error}>Escribe un nombre de hasta {SHORT_TEXT_MAX} caracteres.</Text>}
           <Photo uri={image} fallback={bouquetFor(draft.modelId ?? draft.title)} height={84} />
-          <FinalPrice draft={draft} amount={amount} invalid={showChecks && invalidPrice} busy={busy || creatingClient}
+          <FinalPrice draft={draft} amount={amount} invalid={showChecks && invalidPrice} busy={editorDisabled}
             onChangeAmount={(text) => {
+              if (busyRef.current || clientWriting.current || confirmOpen.current) return;
               setEnteredAmount(text);
               const finalPriceCents = parseMoney(text);
               if (finalPriceCents !== draftRef.current.finalPriceCents || draftRef.current.manualPriceReferenceCents === null) {
@@ -336,32 +422,34 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           {suggestedPrice !== null && mainReference && (
             <View style={styles.feedbackRow}>
               <Text style={[type.small, styles.flex]}>El precio {referenceName(mainReference)} cambió a {formatMoney(suggestedPrice)}.</Text>
-              <Button compact variant="quiet" label={`Usar ${formatMoney(suggestedPrice)}`} onPress={() => { setEnteredAmount(null); update(useSuggestedPrice); }} />
+              <Button compact variant="quiet" disabled={editorDisabled} label={`Usar ${formatMoney(suggestedPrice)}`} onPress={() => { setEnteredAmount(null); update(useSuggestedPrice); }} />
             </View>
           )}
           {(requiresReason || reason !== '' || !atMainPrice(draft)) && (
             <>
-              <EditorRow label="Motivo" value={REASON_NAMES[reason]} expanded={panel === 'reason'} onPress={() => togglePanel('reason')} />
+              <EditorRow controlRef={control('reason')} disabled={editorDisabled} label="Motivo" value={requiresReason && reason === '' ? 'Elegir' : REASON_NAMES[reason]} expanded={panel === 'reason'} onPress={() => togglePanel('reason')} />
               {panel === 'reason' && (
                 <>
-                  <QuoteOptions options={REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
-                  {reason === 'Otro' && <TextInput autoFocus accessibilityLabel="Motivo del precio" value={otherReason} editable={!busy}
+                  <QuoteOptions label="Motivo" options={requiresReason ? REASONS.slice(1) : REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
+                  {reason === 'Otro' && <TextInput ref={control('reasonInput')} accessibilityLabel="Motivo del precio" value={otherReason} editable={!busy}
                     placeholder="Motivo del precio" placeholderTextColor={color.muted} style={styles.titleInput}
                     onChangeText={(text) => {
                       setOtherReason(text);
                       update((current) => editDraft(current, { finalReason: text.trim() || null }));
-                    }} onSubmitEditing={() => { if (otherReason.trim()) setPanel(null); }} />}
+                    }} onSubmitEditing={() => { if (otherReason.trim()) closePanel(); }} />}
                 </>
               )}
               {showChecks && invalidReason && <Text style={styles.error}>Elige un motivo para continuar.</Text>}
             </>
           )}
-          <EditorRow label="Precios de temporada" value={draft.useSeasonPrices ? 'Sí' : 'No'} expanded={panel === 'season'}
-            onPress={() => togglePanel('season')} />
+          <View style={panel === 'reason' ? styles.afterReason : undefined}>
+            <EditorRow controlRef={control('season')} disabled={editorDisabled} label="Precios de temporada"
+              value={draft.useSeasonPrices ? 'Sí' : 'No'} expanded={panel === 'season'} onPress={() => togglePanel('season')} />
+          </View>
           {panel === 'season' && (
             <>
-              <QuoteOptions options={['no', 'si']} value={draft.useSeasonPrices ? 'si' : 'no'} names={{ no: 'Precios habituales', si: 'Precios de temporada' }}
-                onChange={(option) => { if (update((current) => current.useSeasonPrices === (option === 'si') ? current : toggleSeasonPrices(current, materials, option === 'si'))) setPanel(null); }} />
+              <QuoteOptions label="Precios de temporada" options={['no', 'si']} value={draft.useSeasonPrices ? 'si' : 'no'} names={{ no: 'Precios habituales', si: 'Precios de temporada' }}
+                onChange={(option) => { if (update((current) => current.useSeasonPrices === (option === 'si') ? current : toggleSeasonPrices(current, materials, option === 'si'))) closePanel(); }} />
               <View style={styles.references}>
                 <Text style={type.small}>Te cuesta {formatMoney(draft.costCents)}</Text>
                 {draft.references.map((reference) => (
@@ -378,21 +466,21 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           {staleNotice && (
             <View style={styles.feedbackRow}>
               <Text style={[type.small, styles.flex]}>{staleNotice}</Text>
-              <Button variant="quiet" compact label="Usar los precios de hoy" onPress={() => update((current) => repriceDraft(current, materials, undefined, api.catalog?.factors, api.catalog?.pricing.mode))} />
+              <Button variant="quiet" compact disabled={editorDisabled} label="Usar los precios de hoy" onPress={() => update((current) => repriceDraft(current, materials, undefined, api.catalog?.factors, api.catalog?.pricing.mode))} />
             </View>
           )}
           {(problem || api.message) !== '' && <Notice tone="error">{problem || api.message}</Notice>}
           {model && model.variants.length > 0 && (
             <>
-              <EditorRow label="Tamaño" value={model.variants.find((item) => item.id === draft.variantId)?.label ?? 'Original'}
+              <EditorRow controlRef={control('size')} disabled={editorDisabled} label="Tamaño" value={model.variants.find((item) => item.id === draft.variantId)?.label ?? 'Original'}
                 expanded={panel === 'size'} onPress={() => togglePanel('size')} />
-              {panel === 'size' && <QuoteOptions options={['', ...model.variants.map((item) => item.id)]} value={draft.variantId ?? ''}
+              {panel === 'size' && <QuoteOptions label="Tamaño" options={['', ...model.variants.map((item) => item.id)]} value={draft.variantId ?? ''}
                 names={Object.fromEntries([['', 'Original'], ...model.variants.map((item) => [item.id, item.label])])}
                 onChange={(variantId) => {
                   try {
                     if (update((current) => resizeDraft(current, variantId || null, model.variants))) {
                       setQuantities({});
-                      setPanel(null);
+                      closePanel();
                     }
                   } catch {
                     setProblem('Revisa las cantidades antes de cambiar de tamaño.');
@@ -403,15 +491,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           <View style={styles.recipe}>
             {visibleLines.map((line, index) => line.type === 'material' ? (
               <RecipeRow key={`material-${index}`} inline first={index === 0} name={line.name} detail={lineDetail(line)} note={line.note}
-                action={{ label: 'Cambiar', accessibilityLabel: `Cambiar o quitar ${line.name}`, expanded: panel === index, onPress: () => togglePanel(index) }}
+                action={{ label: 'Cambiar', accessibilityLabel: `Cambiar o quitar ${line.name}`, expanded: panel === index, disabled: editorDisabled, controlRef: control(index), onPress: () => togglePanel(index) }}
                 below={panel === index && <MaterialSearch materials={materials} useSeasonPrices={draft.useSeasonPrices}
                   replacing={line} alternatives={model?.recipe.find((item) => item.materialId === line.materialId)?.alternatives ?? []}
-                  onPick={pickMaterial} onRemove={draft.lines.length > 1 ? () => { removeLine(index); setPanel(null); } : undefined} />}
-                stepper={<Stepper value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} name={line.name}
+                  onPick={pickMaterial} onRemove={draft.lines.length > 1 ? () => { removeLine(index); closePanel(); } : undefined} />}
+                stepper={<Stepper disabled={editorDisabled} inputRef={control(`quantity-${index}`)} value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} name={line.name}
                   unit={unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number(quantities[index] ?? line.qty))}
                   invalid={quantities[index] !== undefined && parseQuantity(quantities[index]) === null}
                   onChange={(text) => {
-                    if (busyRef.current || clientWriting.current) return;
+                    if (busyRef.current || clientWriting.current || confirmOpen.current) return;
                     continueAfterClient.current = false;
                     const qty = parseQuantity(text);
                     if (qty !== null && qty !== line.qty && !replaceAt(index, { ...line, qty })) return;
@@ -424,8 +512,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               </View>
             ))}
             {longRecipe && (
-              <Tap wide instant style={styles.more} expanded={showRecipe}
-                onPress={() => { if (typeof panel === 'number' && panel >= 3) setPanel(null); setShowRecipe(!showRecipe); }}>
+              <Tap wide instant style={styles.more} disabled={editorDisabled} expanded={showRecipe}
+                onPress={() => { if (typeof panel === 'number' && panel >= 3) closePanel(null); setShowRecipe(!showRecipe); }}>
                 <Text style={styles.actionText}>{showRecipe ? 'Ver menos' : `Ver las ${draft.lines.length} flores e insumos`}</Text>
                 <View style={{ transform: [{ rotate: showRecipe ? '-90deg' : '90deg' }] }}>
                   <Icon name="chevron" size={16} tint={color.muted} />
@@ -437,29 +525,35 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               return (
                 <View key={entry.id} style={[styles.feedbackRow, kit.recipeLineBorder]}>
                   <Text style={[type.small, styles.flex]}>Quitaste {name}.</Text>
-                  <Button compact variant="quiet" label="Deshacer" accessibilityLabel={`Deshacer: volver a poner ${name}`} onPress={() => undoRemoval(entry)} />
+                  <Button compact variant="quiet" disabled={editorDisabled} label="Deshacer" accessibilityLabel={`Deshacer: volver a poner ${name}`} onPress={() => undoRemoval(entry)} />
                 </View>
               );
             })}
             {panel === 'add' ? <MaterialSearch materials={materials} useSeasonPrices={draft.useSeasonPrices} onPick={pickMaterial}
-              onClose={() => setPanel(null)} /> : (
-              <RecipeAddRow label="Agregar flor o insumo" disabled={!canAddLine} onPress={() => togglePanel('add')} />
+              onClose={() => closePanel()} /> : (
+              <RecipeAddRow inline controlRef={control('add')} label="Agregar flor o insumo" disabled={editorDisabled || !canAddLine} onPress={() => togglePanel('add')} />
             )}
           </View>
           {showChecks && invalidQty && <Text style={styles.error}>Escribe una cantidad mayor que cero en cada línea.</Text>}
-          <EditorRow label="Para" value={client?.name ?? 'Sin asignar'} expanded={panel === 'client'} onPress={() => togglePanel('client')} />
-          {panel === 'client' && <ClientPicker api={api} onWriting={(writing) => { clientWriting.current = writing; setCreatingClient(writing); }}
-            onPick={(clientId) => {
-              const continueToPreview = continueAfterClient.current;
-              if (!update((current) => current.clientId === clientId ? current : editDraft(current, { clientId }))) return;
-              setPanel(null);
-              if (continueToPreview) {
-                continueAfterClient.current = false;
-                void openPreview();
-              }
-            }} />}
-          <Button variant="quiet" label="Venta en tienda" disabled={busy || creatingClient || confirmDiscard || invalidTitle || invalidPrice || invalidQty || invalidReason}
-            onPress={() => onCounter(draftRef.current)} />
+          <EditorRow controlRef={control('client')} disabled={editorDisabled} label="Para" value={client?.name ?? 'Sin asignar'} expanded={panel === 'client'} onPress={() => togglePanel('client')} />
+          {panel === 'client' && (
+            <>
+              <ClientPicker api={api} onWriting={(writing) => { clientWriting.current = writing; setCreatingClient(writing); }}
+                onPick={(clientId) => {
+                  const continueToPreview = continueAfterClient.current;
+                  if (!update((current) => current.clientId === clientId ? current : editDraft(current, { clientId }))) return;
+                  if (continueToPreview) {
+                    closePanel(null);
+                    void openPreview();
+                  } else closePanel();
+                }} />
+              <Tap wide instant style={styles.counterRow}
+                disabled={editorDisabled || invalidTitle || invalidPrice || invalidQty || invalidReason || !api.ordersEnabled}
+                onPress={() => void startCounter()}>
+                <Text style={styles.actionText}>Venta en tienda</Text>
+              </Tap>
+            </>
+          )}
         </View>
       </Screen>
     </View>
@@ -479,42 +573,67 @@ function atMainPrice(draft: QuoteDraft): boolean {
 }
 
 
-function EditorRow({ label, value, expanded, onPress }: {
-  label: string; value: string; expanded: boolean; onPress: () => void;
+function EditorRow({ label, value, expanded, disabled, controlRef, onPress }: {
+  label: string; value: string; expanded: boolean; disabled: boolean; controlRef: Ref<View>;
+  onPress: () => void;
 }) {
   return (
-    <Tap wide instant onPress={onPress} expanded={expanded} accessibilityLabel={`${label}, ${value}`} style={styles.option}>
+    <Tap ref={controlRef} wide instant disabled={disabled} onPress={onPress} expanded={expanded}
+      accessibilityLabel={`${label}, ${value}`} style={styles.option}>
       <Text style={type.small}>{label}</Text>
       <Text numberOfLines={1} style={[type.strong, styles.name]}>{value}</Text>
     </Tap>
   );
 }
 
-function QuoteOptions<T extends string>({ options, value, names, onChange }: {
-  options: readonly T[]; value: T; names: Record<T, string>; onChange: (value: T) => void;
+function QuoteOptions<T extends string>({ label, options, value, names, onChange }: {
+  label: string; options: readonly T[]; value: T; names: Record<T, string>; onChange: (value: T) => void;
 }) {
-  return options.map((option) => (
-    <Tap key={option} wide instant accessibilityRole="radio" checked={value === option} onPress={() => onChange(option)} style={[styles.option, kit.recipeLineBorder]}>
-      <Text style={value === option ? type.strong : type.body}>{names[option]}</Text>
-      {value === option && <Icon name="check" size={16} />}
-    </Tap>
-  ));
+  const [active, setActive] = useState(() => Math.max(0, options.indexOf(value)));
+  const controls = useRef<(View | null)[]>([]);
+  useLayoutEffect(() => {
+    if (Platform.OS === 'web') controls.current[active]?.focus();
+  }, [active]);
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map((option, index) => (
+        <Tap key={option} ref={(node) => { controls.current[index] = node; }} wide instant accessibilityRole="radio"
+          tabIndex={index === active ? 0 : -1} checked={value === option} onPress={() => onChange(option)}
+          onKeyDown={(event) => {
+            const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1
+              : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0;
+            if (!delta) return;
+            event.preventDefault();
+            setActive((index + delta + options.length) % options.length);
+          }} style={[styles.option, kit.recipeLineBorder]}>
+          <Text style={value === option ? type.strong : type.body}>{names[option]}</Text>
+          {value === option && <Icon name="check" size={16} />}
+        </Tap>
+      ))}
+    </View>
+  );
 }
 
 function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
   draft: QuoteDraft; amount: string; invalid: boolean; busy: boolean; onChangeAmount: (text: string) => void;
 }) {
+  const [amountWidth, setAmountWidth] = useState(0);
   const gain = draft.finalPriceCents === null ? null : draft.finalPriceCents - draft.costCents;
   const listPrice = draft.references[0]?.priceCents;
   return (
     <View style={styles.price} testID="quote-editor-price">
       <View>
-        <View style={[styles.priceEntry, invalid && styles.invalid]}>
-          <Text style={styles.priceSign}>$</Text>
-          <TextInput value={amount} onChangeText={onChangeAmount} editable={!busy} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
-            accessibilityLabel="Tu precio final, lo que vas a cobrar" placeholder="0.00" placeholderTextColor={color.muted} style={[styles.priceInput, { width: Math.min(190, Math.max(80, amount.length * 20)) }]} />
+        <View style={styles.priceEntry}>
+          <Text aria-hidden style={[styles.amountType, styles.priceMeasure]}
+            onLayout={({ nativeEvent }) => setAmountWidth(nativeEvent.layout.width)}>{'$' + (amount || '0.00')}</Text>
+          <Text style={[styles.amountType, styles.priceSign]}>$</Text>
+          <TextInput value={amount} onChangeText={onChangeAmount} editable={!busy} tabIndex={busy ? -1 : undefined} keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done" selectTextOnFocus
+            accessibilityLabel="Tu precio final, lo que vas a cobrar" placeholder="0.00" placeholderTextColor={color.muted}
+            style={[styles.amountType, styles.priceInput, { width: Math.max(TARGET, Math.min(190, Math.ceil(amountWidth) - 12)) }]} />
+          <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(210, amountWidth + 2) }]} />
+          <Icon name="pencil" size={14} />
         </View>
-        {gain !== null && <Text style={type.small} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
+        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
       </View>
       {listPrice !== undefined && !atMainPrice(draft) && (
         <Text style={styles.listPrice}>Precio de lista <Text style={type.strong}>{formatMoney(listPrice)}</Text></Text>
@@ -543,7 +662,7 @@ function MaterialSearch({ materials, useSeasonPrices, replacing, alternatives = 
   const options = [...matches.filter((item) => alternatives.includes(item.id)), ...matches.filter((item) => !alternatives.includes(item.id))];
   return (
     <View style={styles.search}>
-      <SearchBox autoFocus value={query} onChangeText={setQuery} placeholder="Buscar flor o insumo" />
+      <SearchBox autoFocus focusFrame value={query} onChangeText={setQuery} placeholder="Buscar flor o insumo" />
       {options.map((item) => (
         <Tap key={item.id} wide instant onPress={() => onPick(item)} style={[styles.option, kit.recipeLineBorder]}>
           <Text style={[type.strong, styles.flex]}>{item.name}</Text>
@@ -563,7 +682,14 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: space.xl, alignItems: 'flex-end', backgroundColor: color.cream },
   send: { minHeight: TARGET, justifyContent: 'center' },
   sendText: { ...type.button, color: color.blue },
-  confirm: { marginHorizontal: space.xl, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: color.line },
+  confirm: {
+    marginHorizontal: space.xl, paddingVertical: space.sm,
+    borderTopWidth: 1, borderTopColor: color.line, borderBottomWidth: 1, borderBottomColor: color.line,
+  },
+  confirmActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.sm },
+  confirmAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
+  confirmText: { ...type.strong, fontSize: 14, color: color.blue },
+  discardText: { color: color.danger },
   flex: { flex: 1 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   name: {
@@ -575,6 +701,8 @@ const styles = StyleSheet.create({
   option: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm,
   },
+  afterReason: { marginTop: space.md },
+  counterRow: { minHeight: TARGET, justifyContent: 'center' },
   more: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     borderTopWidth: 1, borderTopColor: color.line,
@@ -589,11 +717,15 @@ const styles = StyleSheet.create({
     columnGap: space.sm, paddingTop: space.sm,
   },
   priceEntry: {
-    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderBottomWidth: 1, borderBottomColor: color.clientEditable,
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
   },
   invalid: { borderBottomColor: color.danger },
-  priceSign: { fontFamily: fontAssets.serif, fontSize: 34, color: color.ink, marginRight: 2 },
-  priceInput: { ...textInputTarget, fontFamily: fontAssets.serif, fontSize: 34, color: color.ink, padding: 0 },
+  amountType: { fontFamily: fontAssets.serif, fontSize: 34, color: color.ink },
+  priceSign: { marginRight: 2 },
+  priceInput: { ...textInputTarget, padding: 0, marginRight: space.xs },
+  priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0 },
+  priceUnderline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
+  gain: { marginTop: space.xs },
   listPrice: { ...type.small, paddingBottom: space.xs },
   error: { ...type.small, color: color.danger },
 });

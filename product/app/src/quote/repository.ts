@@ -435,6 +435,14 @@ export function createQuoteAutosave(
     }
   }
 
+  function resumePending(): void {
+    if (!pending) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      void flush().catch((error) => callbacks.onError?.(error));
+    }, 1500);
+  }
+
   function change(draft: QuoteDraft): void {
     pending = draft;
     clearTimeout(timer);
@@ -444,9 +452,7 @@ export function createQuoteAutosave(
       });
       return;
     }
-    timer = setTimeout(() => {
-      void flush().catch((error) => callbacks.onError?.(error));
-    }, 1500);
+    resumePending();
   }
 
   async function discardPending(discard: (latest: QuoteRecord | null) => Promise<void>): Promise<void> {
@@ -464,7 +470,7 @@ export function createQuoteAutosave(
     }
   }
 
-  return { change, flush, discardPending };
+  return { change, flush, discardPending, resumePending };
 }
 
 export async function transitionQuote(

@@ -58,6 +58,22 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       const box = await control.boundingBox();
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
     };
+    const focused = async (control) => {
+      const node = await control.elementHandle();
+      try {
+        await page.waitForFunction((target) => target === document.activeElement, node, { timeout: 3500 });
+      } finally {
+        await node.dispose();
+      }
+    };
+    const searchFrame = async (control) => {
+      const geometry = await control.evaluate((node) => ({
+        outline: getComputedStyle(node).outlineStyle,
+        border: getComputedStyle(node.parentElement).borderTopColor,
+        background: getComputedStyle(node.parentElement).backgroundColor,
+      }));
+      assert.deepEqual(geometry, { outline: 'none', border: 'rgb(74, 109, 140)', background: 'rgb(255, 253, 249)' });
+    };
     const capture = async (name) => {
       if (!captureDir) return;
       await mkdir(captureDir, { recursive: true });
@@ -88,8 +104,13 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await cents('initial');
       assert.equal(await page.getByRole('textbox', { name: /^Cantidad/ }).count(), 3);
       await capture('edge-editor');
+      const priceBlock = page.getByTestId('quote-editor-price');
+      assert.equal(await priceBlock.locator('svg').count(), 1);
+      const underline = await priceBlock.getByTestId('quote-price-underline').boundingBox();
+      const amountText = await priceBlock.locator('[aria-hidden="true"]').filter({ hasText: '$488.23' }).boundingBox();
+      assert.ok(Math.abs(underline.width - amountText.width) <= 3);
       for (const control of [price, button('Nombre del ramo en la tarjeta, Ramo de rosas de muestra'), button('Agregar uno de Rosas rojas'),
-        button('Tamaño, Original'), button('Para, Sin asignar'), button('Lista para enviar'), add]) {
+        button('Tamaño, Original'), button('Para, Sin asignar'), button('Ver tarjeta'), add]) {
         await target(control);
       }
       const box = await add.boundingBox();
@@ -132,12 +153,15 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await option('Precios de temporada').click();
       await cents('season');
       await price.fill('480.15');
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await text('Elige un motivo para continuar.').waitFor();
       await option('Cliente recurrente').click();
       await cents('manual');
       await button('Motivo, Cliente recurrente').click();
       assert.equal(await option('Cliente recurrente').locator('svg').count(), 1);
+      const lastReason = await option('Otro').boundingBox();
+      const season = await button('Precios de temporada, Sí').boundingBox();
+      assert.ok(Math.abs(season.y - (lastReason.y + lastReason.height) - 12) < 1);
       await capture('edge-motivo');
     });
 
@@ -158,16 +182,21 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await capture('edge-clienta');
       await createClient.click();
       await button('Para, Vera Ficticia').waitFor();
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await text('Para Vera Ficticia').waitFor();
+      await page.getByRole('heading', { name: 'Lista para enviar' }).waitFor();
       await text('Rosas del patio').waitFor();
       await page.waitForFunction(() => !document.querySelector('[aria-label="Compartir"]')?.getAttribute('aria-disabled')?.includes('true'));
       await button('Guardar como ramo nuevo').scrollIntoViewIfNeeded();
       await capture('edge-vista-previa');
       await button('Guardar como ramo nuevo').click();
       const copy = page.getByRole('textbox', { name: 'Nombre del ramo nuevo' });
+      await focused(copy);
+      assert.equal(await copy.locator('..').locator('svg').count(), 1);
+      assert.equal(await copy.evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
+      await capture('edge-guardar-ramo');
       await copy.fill('Ramo independiente');
-      await button('Guardar ramo nuevo').click();
+      await button('Guardar').click();
       await text('El ramo nuevo ya está en tu catálogo.').waitFor();
       const state = await page.evaluate(() => globalThis.editorState());
       assert.equal(state.models.length, 2);
@@ -180,7 +209,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await enter();
       const back = button('Regresar a Desde un ramo');
       assert.equal(await button('Descartar').count(), 0);
-      await button('Lista para enviar').click();
+      await button('Ver tarjeta').click();
       await clientSearch.waitFor();
       await title.waitFor();
       await button('Para, Sin asignar').click();
@@ -198,6 +227,155 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       const { quotes } = await page.evaluate(() => globalThis.editorState());
       assert.deepEqual(quotes.map(({ status }) => status), ['cancelada']);
     });
+
+    await suite.test('R-02 y D-02 la venta vive en Para y el regreso conserva el borrador', async () => {
+      await enter();
+      assert.equal(await button('Venta en tienda').count(), 0);
+      await button('Agregar uno de Rosas rojas').click();
+      await button('Para, Sin asignar').click();
+      await clientSearch.fill('Vera Ficticia');
+      const sale = button('Venta en tienda');
+      const addClient = button('Agregar «Vera Ficticia»');
+      assert.ok((await sale.boundingBox()).y > (await addClient.boundingBox()).y);
+      await sale.scrollIntoViewIfNeeded();
+      await capture('edge-clienta');
+      await sale.click();
+      const saleBack = button('Regresar a Pedidos');
+      await saleBack.waitFor();
+      const before = await page.evaluate(() => globalThis.editorState());
+      await saleBack.click();
+      await title.waitFor();
+      assert.equal(await quantity('Rosas rojas').inputValue(), '13');
+      await button('Agregar uno de Rosas rojas').click();
+      await page.waitForFunction((id) => {
+        const quotes = globalThis.editorQuotes;
+        return quotes.length === 1 && quotes[0].id === id && quotes[0].lines[0].qty === '14';
+      }, before.quotes[0].id);
+      const after = await page.evaluate(() => globalThis.editorState());
+      assert.equal(after.writes.filter(({ kind }) => kind === 'create').length, 1);
+      assert.deepEqual(after.quotes.map(({ id, lines }) => [id, lines[0].qty]), [[before.quotes[0].id, '14']]);
+    });
+
+    await suite.test('R-03 retoma el temporizador de escritura tras fallar Descartar', async () => {
+      await enter();
+      const plus = button('Agregar uno de Rosas rojas');
+      await plus.click();
+      await page.waitForFunction(() => globalThis.editorQuotes[0]?.lines[0]?.qty === '13');
+      await plus.click();
+      await page.evaluate(() => globalThis.failNextQuoteEditorChange());
+      await button('Regresar a Desde un ramo').click();
+      await button('Descartar').click();
+      await text('No pude descartar este borrador.').waitFor();
+      assert.equal((await page.evaluate(() => globalThis.editorState())).quotes[0].lines[0].qty, '13');
+      await button('Seguir editando').click();
+      await page.waitForFunction(() => globalThis.editorQuotes[0]?.lines[0]?.qty === '14');
+      assert.equal((await page.evaluate(() => globalThis.editorState())).quotes[0].lines[0].qty, '14');
+    });
+
+    await suite.test('R-04 revela y enfoca una cantidad plegada desde Ver tarjeta y desde Regresar', async () => {
+      await enter();
+      const more = button('Ver las 5 flores e insumos');
+      await more.click();
+      const ribbon = quantity('Listón de satén');
+      await ribbon.fill('0');
+      const less = button('Ver menos');
+      for (const trigger of [button('Ver tarjeta'), button('Regresar a Desde un ramo')]) {
+        await less.click();
+        assert.equal(await ribbon.count(), 0);
+        await trigger.click();
+        await focused(ribbon);
+        assert.equal(await ribbon.inputValue(), '0');
+        assert.equal(await button('Guardar borrador').count(), 0);
+      }
+      await ribbon.fill('2');
+      await button('Regresar a Desde un ramo').click();
+      await button('Guardar borrador').click();
+      await page.getByRole('button', { name: /Ramo de rosas de muestra/ }).waitFor();
+      assert.equal((await page.evaluate(() => globalThis.editorState())).quotes[0].lines[4].qty, '2');
+    });
+
+    await suite.test('R-05 y D-08 la confirmación bloquea el editor y mantiene las tres acciones en línea', async () => {
+      await enter();
+      await button('Agregar uno de Rosas rojas').click();
+      const back = button('Regresar a Desde un ramo');
+      await back.click();
+      const keep = button('Seguir editando');
+      await focused(keep);
+      const discard = button('Descartar');
+      const save = button('Guardar borrador');
+      const actionBoxes = await Promise.all([discard, save, keep].map((action) => action.boundingBox()));
+      assert.equal(new Set(actionBoxes.map(({ y }) => y)).size, 1);
+      assert.equal(await discard.locator('div[dir="auto"]').evaluate((node) => getComputedStyle(node).color), 'rgb(155, 44, 44)');
+      const disabledQuantity = page.locator('input[aria-label^="Cantidad de Rosas rojas"]');
+      const disabledPrice = page.locator('input[aria-label^="Tu precio final"]');
+      const disabledPlus = page.locator('[aria-label="Agregar uno de Rosas rojas"]');
+      const disabledSize = page.locator('[aria-label="Tamaño, Original"]');
+      for (const control of [disabledQuantity, disabledPrice, disabledPlus, disabledSize]) {
+        assert.equal(await control.isEditable().catch(() => false), false);
+        const box = await control.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.keyboard.type('0');
+      }
+      assert.equal(await disabledQuantity.inputValue(), '13');
+      assert.equal(await disabledPrice.inputValue(), '511.64');
+      assert.equal(await page.getByRole('radiogroup').count(), 0);
+      await keep.click();
+      await focused(back);
+      await button('Agregar uno de Rosas rojas').click();
+      assert.equal(await quantity('Rosas rojas').inputValue(), '14');
+    });
+
+    await suite.test('R-06 el teclado restaura el origen, cierra con Escape y recorre las opciones', async () => {
+      await enter();
+      const first = button('Cambiar o quitar Rosas rojas');
+      await first.press('Enter');
+      await focused(materials);
+      await searchFrame(materials);
+      await page.keyboard.press('Escape');
+      await focused(first);
+      await first.press('Enter');
+      await materials.fill('blanca');
+      await page.getByRole('button', { name: /^Rosa blanca/ }).press('Enter');
+      await focused(button('Cambiar o quitar Rosa blanca'));
+      await add.press('Enter');
+      await focused(materials);
+      await button('Cancelar').press('Enter');
+      await focused(add);
+
+      const size = button('Tamaño, Original');
+      await size.press('Enter');
+      await focused(option('Original'));
+      assert.equal(await page.getByRole('radiogroup', { name: 'Tamaño' }).count(), 1);
+      await page.keyboard.press('ArrowDown');
+      await focused(option('Mediano'));
+      await page.keyboard.press('ArrowRight');
+      await focused(option('Grande'));
+      await page.keyboard.press('Space');
+      await focused(button('Tamaño, Grande'));
+
+      await price.fill('480.15');
+      await button('Ver tarjeta').click();
+      assert.equal(await option('Sin motivo').count(), 0);
+      await focused(option('Cliente recurrente'));
+      await page.keyboard.press('ArrowUp');
+      await focused(option('Otro'));
+      await page.keyboard.press('Escape');
+      await focused(button('Ver tarjeta'));
+      await button('Motivo, Elegir').press('Enter');
+      await option('Cliente recurrente').press('Enter');
+      await focused(button('Motivo, Cliente recurrente'));
+
+      const forClient = button('Para, Sin asignar');
+      await forClient.press('Enter');
+      await focused(clientSearch);
+      await searchFrame(clientSearch);
+      await page.keyboard.press('Escape');
+      await focused(forClient);
+      await forClient.press('Enter');
+      await button('Lía Ficticia, Nueva').press('Enter');
+      await focused(button('Para, Lía Ficticia'));
+    });
+
     assert.deepEqual([...new Set(warnings)], []);
     assert.deepEqual(errors, []);
   } finally {
