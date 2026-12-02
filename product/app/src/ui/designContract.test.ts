@@ -107,9 +107,12 @@ function clientRelationshipViolations(text: string): string[] {
   const violations = reorganizedViolations(text);
   const ordered = [
     'styles.profileName', '<RelationshipBow', 'onPress={onToggleChannel}', 'field="phone"', 'accessibilityLabel="Escribir"',
-    'accessibilityLabel="Llamar"', 'styles.ribbon}', 'styles.conversion}', 'field="notes"', 'shown.rows.map', 'Ver sus', 'accessibilityLabel="Nueva cotización"',
+    'accessibilityLabel="Llamar"', 'accessibilityLabel="Cotizar"', 'styles.ribbon}', 'styles.conversion}', 'field="notes"', 'history.map',
   ];
   const profile = text.split('export function ClientProfile')[1]?.split('const styles')[0] ?? '';
+  if (/<Icon\b[^>]*\bname=["']plus["']|<ChevronRow\b|\bVer\s+(?:sus|los|tus)\b|\bpreviewRows\(/.test(profile)) {
+    violations.push('acciones retiradas de la ficha');
+  }
   let position = -1;
   for (const part of ordered) {
     const next = profile.indexOf(part, position + 1);
@@ -129,6 +132,7 @@ function clientRelationshipViolations(text: string): string[] {
   }
   if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
     || (profile.match(/<RelationshipBow\b/g) ?? []).length !== 1
+    || !profile.includes("{atHome && <RelationshipBow />}") || !profile.includes("const atHome = level === 'Clienta de casa'")
     || (text.match(/<RelationshipBow\b/g) ?? []).length !== 2
     || /variant="gold"|<(?:BowRule|GoldRibbon)\b|color\.(?:logoGold\w*|softGold|goldInk|gold)\b/.test(text)
     || (text.match(/color\.goldText\b/g) ?? []).length !== 1) violations.push('moño único');
@@ -136,7 +140,7 @@ function clientRelationshipViolations(text: string): string[] {
     violations.push('datos o controles fuera de Clientes');
   }
   if (!/ribbonFill:\s*\{[^}]*backgroundColor: color\.ink/.test(text)
-    || !text.includes('history.length >= 4 && index < shown.rows.length - 1 && styles.divider')) violations.push('listón y divisores');
+    || !text.includes('history.length >= 4 && index < history.length - 1 && styles.divider')) violations.push('listón y divisores');
   const datum = /^\s*datum:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
   const historyType = /^\s*historyType:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
   if ([datum, historyType].some((style) => !/\bflexShrink:\s*0\b/.test(style) || /\bmaxWidth\b/.test(style))
@@ -168,6 +172,8 @@ describe('contrato visual', () => {
     ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
     ['subrayado de edición', 'typography, styles.editable, styles.inlineInput', 'typography, styles.inlineInput'],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
+    ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
+    ['acciones retiradas de la ficha', '{client && history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{client && history.map'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{formatMoney(price)}</Text>'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{paymentSummary(order.total)}</Text>'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{order.folio} {order.state}</Text>'],

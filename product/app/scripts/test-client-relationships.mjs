@@ -13,17 +13,14 @@ const captures = process.env.MACA_CLIENT_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
 
-// The leaked data and the pencil comparison exist only in the sandbox bundle.
+// The leaked data and the version without an underline exist only in the sandbox bundle.
 async function customizeClientAudit(project) {
   const path = join(project, 'src/ui/ClientRelationships.tsx');
   const original = await readFile(path, 'utf8');
   const list = '<View style={styles.list}>';
   const profile = '<View>\n      {name}';
-  const values = [
-    '<Text accessibilityRole={field === \'name\' ? \'header\' : undefined} style={[typography, styles.editable]}\n        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</Text>',
-    '<Text style={[styles.detail, styles.editable]}>{channelLabel}</Text>',
-  ];
-  assert.ok(original.includes(list) && original.includes(profile));
+  const underline = 'borderBottomColor: color.clientEditable,';
+  assert.ok(original.includes(list) && original.includes(profile) && original.includes(underline));
   const helper = [
     'function workshopLabel(values: { total: number; balance: number; reference: string; situation: string }) {',
     "  return '$' + (values.total / 100) + ' Saldo $' + (values.balance / 100) + ' ' + values.reference + ' ' + values.situation;",
@@ -35,21 +32,11 @@ async function customizeClientAudit(project) {
     '  if (mode === "helper") return <Text>{workshopLabel((globalThis as any).clientFixtureAmounts)}</Text>;',
     '  return null;',
     '}',
-    'function FixturePenRow({ children }: { children: ReactNode }) {',
-    "  if (!new URLSearchParams(location.search).has('pencil')) return children;",
-    "  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>{children}",
-    '    <View testID="pencil-preview" aria-hidden><Svg width={13} height={13} viewBox="0 0 16 16">',
-    '      <Path d="M2 12.5l-.5 2 2-.5L13 4.5 11.5 3zM10.5 4l1.5 1.5" fill="none" stroke={color.ink} strokeWidth={1.2} />',
-    '    </Svg></View></View>;',
-    '}',
   ].join('\n');
-  let example = original.replace(list, list + '\n      <FixtureLeak />')
-    .replace(profile, '<View>\n      <FixtureLeak />\n      {name}');
-  for (const value of values) {
-    assert.ok(example.includes(value));
-    example = example.replace(value, '<FixturePenRow>' + value + '</FixturePenRow>');
-  }
-  await writeFile(path, "import Svg, { Path } from 'react-native-svg';\n" + example + '\n' + helper + '\n');
+  const example = original.replace(list, list + '\n      <FixtureLeak />')
+    .replace(profile, '<View>\n      <FixtureLeak />\n      {name}')
+    .replace(underline, "borderBottomColor: new URLSearchParams(location.search).has('solo-lapiz') ? 'transparent' : color.clientEditable,");
+  await writeFile(path, example + '\n' + helper + '\n');
   const backPath = join(project, 'src/ui/back.tsx');
   const back = await readFile(backPath, 'utf8');
   assert.ok(back.includes("BackHandler.addEventListener('hardwareBackPress',"));
@@ -99,13 +86,16 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     const note = button('Editar nota, Prefiere peonías blancas');
     const clientsTab = page.getByRole('tab', { name: 'Clientes', exact: true });
     const clientsBack = button('Regresar a Clientes');
-    const newQuote = button('Nueva cotización');
+    const newQuote = button('Cotizar');
     const quoteState = () => page.evaluate(() => globalThis.quoteState());
     const clientState = () => page.evaluate(() => globalThis.clientState());
     const search = page.getByRole('searchbox', { name: 'Buscar por nombre o teléfono' })
       .or(page.getByRole('textbox', { name: 'Buscar por nombre o teléfono' }));
-    const canalWhatsApp = button('Editar canal, Te escribe por WhatsApp');
+    const canalWhatsApp = button('Editar canal, Te contacta por WhatsApp');
     const fieldBox = (label) => page.getByRole('textbox', { name: label, exact: true });
+    const pencil = (within) => within.locator('svg:has(path[d^="M4 16l-1 5"])');
+    const bow = (within) => within.locator('svg:has(path[d^="M 32,30 C 19,12"])');
+    const channelWindow = page.getByTestId('client-channel-window');
     const openClients = async (reading = '') => {
       await page.goto(url + reading);
       await clientsTab.click();
@@ -171,7 +161,12 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.ok(add.x + add.width <= 360 && add.x >= 250 && add.y < 100);
       await assertClientContent();
       assert.ok(await lia.getByText('Lía Ficticia').evaluate((node) => getComputedStyle(node).fontFamily.includes('LibreCaslonText')));
-      await capture('edge-lista');
+      assert.equal(await button('Agregar clienta').locator('svg path').getAttribute('stroke'), '#5E6873');
+      assert.equal(await bow(lia).count(), 1);
+      for (const other of ['Ada Ficticia, 3 pedidos', 'Vera Ficticia, Nueva']) {
+        assert.equal(await bow(button(other)).count(), 0);
+      }
+      await capture('edge-lista-d12-plus-gris');
       await search.fill('LIA');
       assert.equal(await button('Ada Ficticia, 3 pedidos').count(), 0);
       await lia.waitFor();
@@ -183,7 +178,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       const blank = await focus('Nombre');
       assert.equal(await blank.inputValue(), '');
       let y = (await blank.boundingBox()).y;
-      for (const [example, control] of [['Canal', 'Canal'], ['Teléfono', 'Editar teléfono'], ['Nota', 'Agregar nota']]) {
+      for (const [example, control] of [['Te contacta por', 'Te contacta por'], ['Teléfono', 'Editar teléfono'], ['Nota', 'Agregar nota']]) {
         const placeholder = button(control);
         assert.equal(await placeholder.isEnabled(), false);
         assert.ok(await placeholder.getByText(example, { exact: true }).evaluate((node) => parseFloat(getComputedStyle(node).borderBottomWidth) > 0));
@@ -193,7 +188,8 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
         y = position;
       }
       await assertNoForm();
-      await capture('edge-ficha-nueva-vacia');
+      assert.equal(await pencil(page).count(), 4);
+      await capture('edge-ficha-d12-nueva-vacia');
       await clientsBack.click();
       await lia.waitFor();
       assert.deepEqual(await clientState(), before);
@@ -217,13 +213,11 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       const quote = button('Tulipanes de muestra, 2 de noviembre, Cotización');
       for (const row of [order, quote]) await target(row);
       assert.equal(await button('Peonías de papel, 30 de noviembre, Cotización').count(), 0);
-      const expansion = button('Ver sus 9 ramos');
-      await target(expansion);
-      assert.equal(await expansion.getAttribute('aria-expanded'), 'false');
-      const add = await newQuote.boundingBox();
-      assert.ok(add.y + add.height < 729);
-      await capture('edge-ficha-sin-lapiz');
-      await expansion.click();
+      assert.equal(await page.getByRole('button', { name: /Ver .*ramos|Nueva cotización/ }).count(), 0);
+      const actions = await Promise.all([button('Escribir'), button('Llamar'), newQuote].map((action) => action.boundingBox()));
+      assert.ok(actions.every((action, index) => action.y === actions[0].y && action.y + action.height < 729
+        && (index === 0 || action.x >= actions[index - 1].x + actions[index - 1].width)));
+      assert.equal(await bow(page).count(), 1);
       await button('Tulipanes de papel, 11 de abril, Pedido').waitFor();
       await order.click();
       await text('D1-0001').waitFor();
@@ -237,7 +231,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await lia.click();
       const serif = await name.getByText('Lía Ficticia').evaluate((node) => getComputedStyle(node).font);
       const resting = await name.boundingBox();
-      await name.press('Enter');
+      await pencil(name).click();
       const nameBox = await focus('Nombre');
       await assertNoForm();
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).font), serif);
@@ -261,7 +255,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await nameBox.fill('Lía Ficticia');
       await nameBox.press('Tab');
       await name.waitFor();
-      await note.click();
+      await pencil(note).click();
       const noteBox = await focus('Nota');
       await assertNoForm();
       await noteBox.fill('Peonías los viernes');
@@ -332,7 +326,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await openClients();
       await button('Vera Ficticia, Nueva').click();
       const before = await clientState();
-      await button('Editar teléfono').click();
+      await pencil(button('Editar teléfono')).click();
       const phone = await focus('Teléfono');
       assert.equal(await phone.getAttribute('inputmode'), 'tel');
       await phone.fill('12');
@@ -361,29 +355,44 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal((await clientState()).find(({ name }) => name === 'Vera Ficticia').phone, null);
     });
 
-    await suite.test('abre seis canales en la ficha y el check de tinta sigue al elegido', async () => {
+    await suite.test('D12 abre una ventana pequeña de seis canales y guarda un solo campo con C-02', async () => {
       await openClients();
       await lia.click();
       await target(canalWhatsApp);
-      await canalWhatsApp.click();
-      const options = page.getByRole('radio');
-      const whatsapp = page.getByRole('radio', { name: 'WhatsApp', exact: true });
-      const instagram = page.getByRole('radio', { name: 'Instagram', exact: true });
+      await pencil(canalWhatsApp).click();
+      await page.getByRole('dialog', { name: 'Canal de contacto' }).waitFor();
+      const window = await channelWindow.boundingBox();
+      assert.ok(window && window.width > 200 && window.width <= 280 && window.height < 400);
+      assert.equal(await name.isVisible(), true);
+      const options = channelWindow.getByRole('radio');
+      const option = (name) => channelWindow.getByRole('radio', { name, exact: true });
+      const whatsapp = option('WhatsApp');
+      const instagram = option('Instagram');
       assert.equal(await options.count(), 6);
       assert.equal(await whatsapp.getAttribute('aria-checked'), 'true');
       assert.equal(await whatsapp.locator('svg path').getAttribute('stroke'), '#2E4A63');
-      for (const option of await options.all()) await target(option);
+      for (const row of await options.all()) await target(row);
       await assertNoForm();
-      await capture('edge-ficha-canal-desplegado');
+      await capture('edge-ficha-d12-ventana-canal');
+      const operations = () => page.evaluate(() => globalThis.clientOperations());
+      const before = (await operations()).length;
       await instagram.press('Space');
-      const updated = button('Editar canal, Te escribe por Instagram');
+      await channelWindow.waitFor({ state: 'hidden' });
+      const updated = button('Editar canal, Te contacta por Instagram');
       await updated.waitFor();
-      assert.equal(await options.count(), 0);
+      assert.deepEqual((await operations()).slice(before).map(({ fields }) => fields), [{ channel: 'instagram' }]);
       assert.equal((await clientState()).find(({ name }) => name === 'Lía Ficticia').channel, 'instagram');
+
       await updated.click();
       assert.equal(await instagram.getAttribute('aria-checked'), 'true');
-      await updated.click();
-      await name.waitFor();
+      await page.evaluate(() => globalThis.clientFromOtherPhone('channel', 'facebook'));
+      await option('Otro').click();
+      await channelWindow.getByText('La ficha cambió mientras la editabas. Revisa los datos actuales.').waitFor();
+      assert.equal(await option('Facebook').getAttribute('aria-checked'), 'true');
+      assert.equal((await operations()).length, before + 1);
+      await page.keyboard.press('Escape');
+      await channelWindow.waitFor({ state: 'hidden' });
+      await button('Editar canal, Te contacta por Facebook').waitFor();
     });
 
     await suite.test('el + de Clientes crea una ficha en el lugar solo al confirmar el nombre', async () => {
@@ -402,9 +411,9 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(after.length, before.length + 1);
       const created = after.find(({ name }) => name === 'Alma Ficticia Nueva');
       assert.equal(created.phone, null);
-      await button('Editar canal, Te escribe por WhatsApp').click();
+      await button('Editar canal, Te contacta por WhatsApp').click();
       await page.getByRole('radio', { name: 'Instagram', exact: true }).click();
-      await button('Editar canal, Te escribe por Instagram').waitFor();
+      await button('Editar canal, Te contacta por Instagram').waitFor();
       await button('Editar teléfono').click();
       await (await focus('Teléfono')).fill('55 5000 0049');
       await fieldBox('Teléfono').press('Enter');
@@ -418,25 +427,50 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.deepEqual(complete.find(({ id }) => id === created.id), { ...created, channel: 'instagram', phone: '+525550000049', notes: 'Nota ficticia del alta' });
     });
 
-    await suite.test('la variante de captura muestra cuatro lápices de tinta solo en la fixture', async () => {
-      await openClients('?pencil');
-      await lia.click();
-      await name.waitFor();
-      assert.equal(await page.getByTestId('pencil-preview').count(), 4);
-      await capture('edge-ficha-con-lapiz');
+    await suite.test('D12 compara el mismo lápiz de tinta con y sin subrayado solo en la fixture', async () => {
+      for (const underlined of [true, false]) {
+        await openClients(underlined ? '' : '?solo-lapiz');
+        await lia.click();
+        await name.waitFor();
+        const phone = button('Editar teléfono, 55 5000 0001');
+        for (const [control, label] of [[name, 'Lía Ficticia'], [canalWhatsApp, 'Te contacta por WhatsApp'],
+          [phone, '55 5000 0001'], [note, 'Prefiere peonías blancas']]) {
+          const icon = pencil(control);
+          assert.equal(await icon.count(), 1);
+          assert.equal(await icon.getAttribute('width'), '14');
+          assert.equal(await icon.locator('path').first().getAttribute('stroke'), '#2E4A63');
+          const border = await control.getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).borderBottomColor);
+          assert.equal(border, underlined ? 'rgb(125, 138, 150)' : 'rgba(0, 0, 0, 0)');
+        }
+        await capture(underlined ? 'edge-ficha-d12-subrayado-lapiz' : 'edge-ficha-d12-solo-lapiz');
+      }
     });
 
-    await suite.test('D11 deja todo el historial disponible y mantiene el alta junto al título con 30 clientas', async () => {
+    await suite.test('D12 reserva el moño y el dorado para Clienta de casa', async () => {
+      for (const [row, level, ink, count] of [
+        [lia, 'Clienta de casa', 'rgb(117, 91, 0)', 1],
+        [button('Ada Ficticia, 3 pedidos'), 'Frecuente', 'rgb(94, 104, 115)', 0],
+        [button('Vera Ficticia, Nueva'), 'Nueva', 'rgb(94, 104, 115)', 0],
+      ]) {
+        await openClients();
+        await row.click();
+        const badge = text(level);
+        await badge.waitFor();
+        assert.equal(await badge.evaluate((node) => getComputedStyle(node).color), ink);
+        assert.equal(await bow(page).count(), count);
+      }
+    });
+
+    await suite.test('D12 muestra todo el historial y mantiene el alta junto al título con 30 clientas', async () => {
       for (const size of [3, 4, 5, 9, 10]) {
         await openClients('?history=' + size);
         await page.getByRole('button', { name: /^Lía Ficticia,/ }).click();
         await name.waitFor();
         const rows = page.getByRole('button', { name: /, (Pedido|Cotización)$/ });
-        assert.equal(await rows.count(), size > 4 ? 3 : size);
-        if (size > 4) {
-          await button('Ver sus ' + size + ' ramos').click();
-          assert.equal(await rows.count(), size);
-        }
+        assert.equal(await rows.count(), size);
+        assert.equal(await page.getByRole('button', { name: /Ver .*ramos/ }).count(), 0);
+        await rows.last().scrollIntoViewIfNeeded();
+        assert.equal(await rows.last().isVisible(), true);
       }
       await openClients('?many');
       const clients = page.getByRole('button', { name: /Ficticia,/ });
@@ -589,17 +623,16 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(await canalWhatsApp.evaluate((node) => node === document.activeElement), true);
       await page.keyboard.press('Enter');
       await page.getByRole('radio', { name: 'Instagram' }).press('Space');
-      const channel = button('Editar canal, Te escribe por Instagram');
+      const channel = button('Editar canal, Te contacta por Instagram');
       await channel.waitFor();
-      assert.equal(await channel.evaluate((node) => node === document.activeElement), true);
+      await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Editar canal, Te contacta por Instagram');
       await page.keyboard.press('Tab');
       assert.equal(await button('Editar teléfono, 55 5000 0001').evaluate((node) => node === document.activeElement), true);
       const history = page.getByRole('button', { name: /, (Pedido|Cotización)$/ });
-      await button('Ver sus 9 ramos').press('Enter');
       assert.equal(await history.count(), 9);
-      assert.equal(await history.nth(3).evaluate((node) => node === document.activeElement), true);
+      await history.first().focus();
       await page.keyboard.press('Tab');
-      assert.equal(await history.nth(4).evaluate((node) => node === document.activeElement), true);
+      assert.equal(await history.nth(1).evaluate((node) => node === document.activeElement), true);
     });
 
     await suite.test('C-04 rechaza importes, saldos, folios y estados en la lista y la ficha', async () => {
@@ -621,7 +654,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
     }
 
-    await suite.test('C-05 desde el + prepara directamente la revisión de Lía', async () => {
+    await suite.test('C-05 desde Cotizar en la ficha prepara directamente la revisión de Lía', async () => {
       await openClients();
       await lia.click();
       await newQuote.click();

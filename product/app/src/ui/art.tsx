@@ -4,7 +4,7 @@ import { color } from './theme';
 
 export type IconName =
   | 'cotizar' | 'cotizaciones' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes' | 'mas' | 'back' | 'search' | 'check' | 'plus' | 'minus'
-  | 'camera' | 'chevron' | 'whatsapp' | 'message' | 'phone' | 'lock' | 'cloud' | 'file' | 'tag' | 'bow';
+  | 'camera' | 'chevron' | 'whatsapp' | 'message' | 'phone' | 'pencil' | 'lock' | 'cloud' | 'file' | 'tag' | 'bow';
 
 const PATHS: Record<IconName, string[]> = {
   cotizar: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 12h6M9 16h4'],
@@ -28,6 +28,7 @@ const PATHS: Record<IconName, string[]> = {
   whatsapp: ['M4 20l1.3-4A8 8 0 1 1 8.4 19z', 'M9 9.5c.3 2.5 2.2 4.4 4.7 4.8l1.3-1.2 1.8.8'],
   message: ['M3.5 6.5A2.5 2.5 0 0 1 6 4h12a2.5 2.5 0 0 1 2.5 2.5v8A2.5 2.5 0 0 1 18 17h-7.5L6 21v-4a2.5 2.5 0 0 1-2.5-2.5z'],
   phone: ['M7 3h2.5l1.6 4.6L8.9 9.2a12 12 0 0 0 5.9 5.9l1.6-2.2L21 14.5V17a4 4 0 0 1-4 4C9.3 21 3 14.7 3 7a4 4 0 0 1 4-4Z'],
+  pencil: ['M4 16l-1 5 5-1L21 7l-4-4Z', 'M14 6l4 4'],
   lock: ['M6 11h12v9H6z', 'M8.5 11V8a3.5 3.5 0 0 1 7 0v3'],
   cloud: ['M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7 9.5 4.25 4.25 0 0 0 7 18z'],
   file: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 13l2 2 4-4'],

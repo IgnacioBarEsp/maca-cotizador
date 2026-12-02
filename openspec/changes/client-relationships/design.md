@@ -43,10 +43,10 @@ La búsqueda por nombre y teléfono se conserva. El selector de clientas de una 
 - **Teléfono:** aparece subrayado en su propia línea, debajo del canal. Sin teléfono, el ejemplo «Teléfono» va subrayado.
   - Se edita en el lugar, con teclado telefónico y la normalización E.164 que ya existe.
   - Si el número pertenece a otra ficha, no se guarda. Aparece el aviso de la casa con «Usar esa ficha», el mismo texto del formulario actual.
-- **Canal:** la palabra del canal va subrayada («Te escribe por WhatsApp»). Al tocarla, los seis canales se despliegan debajo como filas de la casa, con un check de tinta en el elegido; elegir uno guarda y repliega. No es un segundo dorado.
+- **Canal:** el texto va subrayado. Los seis canales se muestran como filas de la casa con un check de tinta en el elegido. D12 añade el lápiz y abre las opciones en una ventana pequeña.
 - **Una clienta nueva:** el «+» de la lista abre una ficha vacía con «Nombre» enfocado en el lugar.
   - La ficha se crea al confirmar un nombre no vacío; si se sale sin nombre, no se crea nada.
-  - La ficha vacía muestra los ejemplos subrayados «Canal», «Teléfono» y «Nota» en el orden de la ficha llena. Después del nombre se completan en el lugar.
+  - La ficha vacía muestra los ejemplos subrayados «Te contacta por», «Teléfono» y «Nota» en el orden de la ficha llena según D12. Después del nombre se completan en el lugar.
 - **Una clienta nueva desde «¿Para quién es?»:** al escribir un nombre que no existe en la búsqueda, aparece una fila con «+» y ese nombre. Tocarla crea la ficha con ese nombre y la asigna. No se abre ningún formulario.
 - **Sin pantalla de formulario:** `ClientForm` desaparece de los tres caminos. La validación, la normalización, el aviso de duplicado, la concurrencia con base y C-02 pasan a cada campo en el lugar.
 - **Lápiz:** la persona nueva propuso un ícono de editar para personas mayores. Queda como pregunta para Ignacio, con capturas de antes y después; no se agrega sin su elección.
@@ -67,7 +67,7 @@ Nombre y nota llevan el subrayado fino `#7D8A96`. Al tocar cualquiera de los dos
 
 `ClientRecord` agrega `createdAt: string` y `readClient` lo copia después de la validación existente. `ClientInput`, `saveClient`, el diccionario y el Worker no cambian.
 
-La línea usa el canal actual y el mes de `createdAt` en `America/Mexico_City`, por ejemplo «Te escribe por WhatsApp · desde marzo». Las variantes son «Te escribe por Instagram/Facebook/la plataforma», «Te visita» y «Te contacta por otro medio». El mes visible sigue el prototipo; el instante completo conserva su año y no se reescribe.
+La línea usa el canal actual y el mes de `createdAt` en `America/Mexico_City`, por ejemplo «Te contacta por WhatsApp · desde marzo». Las variantes son «Te contacta por Instagram/Facebook/la plataforma», «Te contacta por una visita» y «Te contacta por otro medio». El mes visible sigue el prototipo; el instante completo conserva su año y no se reescribe.
 
 **Alternativa descartada:** inferir la fecha de la primera cotización. Una ficha puede existir antes de cotizar y esa regla cambiaría «desde» al cargar historial.
 
@@ -128,17 +128,17 @@ No se incluye texto prellenado, destinatario adicional ni envío automático. Si
 
 **Alternativa descartada:** reutilizar `react-native-share`. Abre una hoja genérica para compartir contenido, no una acción de contacto con el teléfono de la ficha.
 
-### D9. El «+» preasigna la clienta dentro del flujo de ramo existente
+### D9. Cotizar preasigna la clienta dentro del flujo de ramo existente
 
-El «+» abre el selector de ramos actual. Al elegir uno, `Root` crea el borrador con `openBouquetQuote` y aplica `editDraft(..., { clientId })` antes de mostrarlo. La cotización ya lleva a la persona, no vuelve a preguntar «¿Para quién es?» y conserva la regla de que solo mirar no guarda. Cancelar el selector o regresar de la cotización devuelve a la ficha.
+Cotizar abre el selector de ramos actual. D12 movió aquí la acción que antes abría el «+» de la ficha. Al elegir uno, `Root` crea el borrador con `openBouquetQuote` y aplica `editDraft(..., { clientId })` antes de mostrarlo. La cotización ya lleva a la persona, no vuelve a preguntar «¿Para quién es?» y conserva la regla de que solo mirar no guarda. Cancelar el selector o regresar de la cotización devuelve a la ficha.
 
-**Alternativa descartada:** estrenar una cotización vacía `entry: 'cero'`. Ese recorrido no existe hoy y ampliaría alcance; el «+» solo necesita preasignar el cliente al flujo que ya funciona.
+**Alternativa descartada:** estrenar una cotización vacía `entry: 'cero'`. Cotizar preasigna a la clienta en el flujo de ramo existente. Crear una cotización vacía ampliaría el alcance.
 
 ### D10. La pieza visual nueva queda separada del formulario y bajo contrato
 
 Lista y ficha quedan en una pieza presentacional de Clientes. La edición en el lugar usa esa misma ficha y el selector comparte la lista. `designContract.test.ts` audita la pieza y rechaza el regreso de una pantalla de formulario.
 
-- El nombre usa `fontAssets.serif`; la lista no lleva inicial (alternativa A, aprobada el 30 de noviembre de 2026). El moño reutiliza `GoldDrawing kind="bow"` a tamaño pequeño, en la ficha junto al nivel y en la lista junto al dato de cada clienta de casa, y es el único acento dorado de cada pantalla.
+- El nombre usa `fontAssets.serif`; la lista no lleva inicial (alternativa A, aprobada el 30 de noviembre de 2026). El moño reutiliza `GoldDrawing kind="bow"` a tamaño pequeño, en la ficha junto al nivel Clienta de casa y en la lista junto al dato de cada clienta de casa, y es el único acento dorado de cada pantalla.
 - El listón de conversión usa tinta sobre línea, no un segundo listón dorado.
 - Se agrega un token sólido para `#7D8A96`; la prueba calcula al menos 3:1 contra `color.cream`. Texto y controles conservan 4.5:1/3:1 y objetivos de 48 px.
 - La pieza no usa tarjetas, píldoras, badges, eyebrows, `rgba`, interletrado negativo, títulos con punto ni texto recortado.
@@ -168,7 +168,7 @@ Estos cambios responden al FALLA en frío de la lista y de la ficha nueva. Las p
 
 La revisión de diseño encontró que, con un historial largo, el «+» de la ficha queda fuera de la vista. Ignacio pidió aplicar el mismo límite a Precios y descuentos, porque con muchos precios pasa lo mismo.
 
-- **Ficha:** con más de 4 movimientos, el historial muestra los 3 más recientes y una fila «Ver sus N ramos ›». Tocarla despliega el resto en el mismo lugar. El «+» sigue debajo, como en el prototipo aprobado, que dibuja tres filas.
+- **Ficha (evidencia histórica, sustituida por D12):** con más de 4 movimientos, el historial muestra los 3 más recientes y una fila «Ver sus N ramos ›». Tocarla despliega el resto en el mismo lugar. El «+» sigue debajo, como en el prototipo aprobado, que dibuja tres filas.
 - **Precios y descuentos (E1):** con más de 4 precios, la lista muestra los 3 primeros, empezando por la base, y una fila «Ver tus N precios ›». Debajo siguen el «+» y «Calcular porcentaje ›». La lista se despliega sola si la florista agrega una fila con «+», si G1 inserta un precio fuera de los 3 visibles o si una selección, edición o deshacer cae en una fila oculta. Así nunca se edita algo que no se ve.
 - **Con 4 filas o menos se muestran todas.** Una fila «Ver …» que esconde una sola fila no ahorra espacio.
 - **Lista de Clientes:** no se recorta, porque las personas son el contenido y la búsqueda ya está arriba. Con decenas de clientas, el «+» del final quedaría lejos. Por eso el «+» sube a la fila del título, como en Contactos. Es la única lista donde la acción va arriba.
@@ -184,8 +184,8 @@ La revisión de diseño encontró que, con un historial largo, el «+» de la fi
 - **Lectura parcial.** Atribuir ilegibles solo por un `clientId` legible puede dejar baches sin dueño. D6 los declara globalmente en vez de ocultarlos o asignarlos mal.
 - **Duplicados fuera de línea.** El conjunto de `quoteId` evita inflar conversiones; el detalle del pedido conserva la resolución de conflictos ya existente.
 - **Contacto externo.** Android, iOS y web pueden resolver los esquemas de forma distinta. Las URLs se prueban con espías y el recorrido físico no contacta a nadie real.
-- **Regresiones de navegación.** La nueva ruta del «+» se prueba al elegir ramo, cancelar y regresar, además de las rutas ya existentes.
-- **Presupuesto visual.** Los historiales y las listas de precios largos se recortan a tres filas, según D11. La autoauditoría usa el mismo ejemplo ficticio aprobado y no agrega encabezados ni explicaciones para «resolver» excepciones.
+- **Regresiones de navegación.** La ruta de Cotizar en la ficha se prueba al elegir ramo, cancelar y regresar, además de las rutas ya existentes.
+- **Presupuesto visual.** Las listas largas de precios se recortan a tres filas según D11. El historial completo se recorre con el scroll normal según D12. La autoauditoría usa el mismo ejemplo ficticio aprobado y no agrega encabezados ni explicaciones para «resolver» excepciones.
 - **Filas ocultas en Precios.** Editar una fila que no se ve sería un error silencioso. Por eso D11 despliega la lista en cada camino que crea, selecciona o restaura una fila oculta, y las pruebas lo cubren.
 
 ## Migration Plan

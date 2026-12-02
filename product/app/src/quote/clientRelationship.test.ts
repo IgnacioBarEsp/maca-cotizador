@@ -81,9 +81,9 @@ describe('cifras de relación e historial', () => {
 
 describe('canal y fechas del taller', () => {
   it.each([
-    ['whatsapp', 'Te escribe por WhatsApp'], ['instagram', 'Te escribe por Instagram'],
-    ['facebook', 'Te escribe por Facebook'], ['visita', 'Te visita'],
-    ['plataforma', 'Te escribe por la plataforma'], ['otro', 'Te contacta por otro medio'],
+    ['whatsapp', 'Te contacta por WhatsApp'], ['instagram', 'Te contacta por Instagram'],
+    ['facebook', 'Te contacta por Facebook'], ['visita', 'Te contacta por una visita'],
+    ['plataforma', 'Te contacta por la plataforma'], ['otro', 'Te contacta por otro medio'],
   ] as const)('formatea %s con el mes local aunque en UTC ya sea abril', (channel, label) => {
     expect(clientContactLine({ channel, createdAt: march })).toEqual({ channel: label, since: 'desde marzo' });
   });
@@ -96,12 +96,12 @@ describe('canal y fechas del taller', () => {
 
   it.each(['2026-02-31T18:00:00Z', '2026-99-99T00:00:00Z', '2026-03-31T24:00:00Z', '2026-03-31T23:59:60Z'])(
     'usa solo el canal para %s', (createdAt) => {
-      expect(clientContactLine({ channel: 'whatsapp', createdAt })).toEqual({ channel: 'Te escribe por WhatsApp', since: null });
+      expect(clientContactLine({ channel: 'whatsapp', createdAt })).toEqual({ channel: 'Te contacta por WhatsApp', since: null });
     },
   );
 
   it('admite el día bisiesto y las fracciones de segundo, y cambia de mes en la zona del taller', () => {
-    expect(clientContactLine({ channel: 'visita', createdAt: '2024-02-29T19:00:00.1Z' })).toEqual({ channel: 'Te visita', since: 'desde febrero' });
+    expect(clientContactLine({ channel: 'visita', createdAt: '2024-02-29T19:00:00.1Z' })).toEqual({ channel: 'Te contacta por una visita', since: 'desde febrero' });
     expect(clientContactLine({ channel: 'visita', createdAt: april }).since).toBe('desde abril');
   });
 });

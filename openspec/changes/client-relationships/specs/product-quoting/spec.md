@@ -6,7 +6,9 @@ A client file SHALL hold the name, the phone normalized to E.164 (a 10-digit num
 
 The Clientes list SHALL show only each person's serif name and one relationship datum: delivered-order count when there is one, otherwise sent-quote count when there is one, otherwise «Nueva». A «Clienta de casa» row SHALL show the client file's bow next to its datum. It SHALL NOT show prices, balances, folios, quote states or order states.
 
-The client file SHALL follow the approved 134-A order: the large serif name that opens editing when tapped, the gold bow and level, the contact channel and creation month, Escribir and Llamar, the conversion ribbon and figures, the note that opens editing when tapped, the bouquet history, and «+» for a new quote assigned to that client. The underlined name, note, phone and channel SHALL be edited in place, in the same typography, without opening another screen or an «Editar ficha» button. Each in-place edit SHALL keep the existing validation, E.164 normalization, duplicate-phone warning and single-field patch against the seen base. Creating a client from Clientes or from «¿Para quién es?» SHALL also happen in place, without a form screen. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer; neither action SHALL send a message or place a call without the florist confirming it in the external app.
+The client file SHALL follow the order approved in D12. It shows the large serif name, the relationship level, «Te contacta por <channel>» and the creation month, the phone, Escribir, Llamar and Cotizar in one row, the conversion ribbon and figures, the note, and the complete bouquet history. The gold bow SHALL appear only with «Clienta de casa». Other levels SHALL use ordinary text.
+
+The name, phone, note and channel SHALL show a thin underline and a small ink pencil within the same editing target. Tapping the value or its pencil SHALL edit the name, phone or note in place in the same typography. The channel SHALL open a compact window with the existing channels and an ink check beside the current one. Choosing a channel SHALL save and close the window. Each edit SHALL keep the existing validation, E.164 normalization, duplicate-phone warning and single-field patch against the seen base, including the C-02 warning. Creating a client from Clientes or from «¿Para quién es?» SHALL happen in place without a form screen. Escribir SHALL open WhatsApp and Llamar SHALL open the phone dialer. Each action SHALL leave confirmation of the message or call to the florist in the external app.
 
 «Pedidos» SHALL count only readable, non-practice orders for that client whose state is `entregado`. Cancelled and practice orders SHALL NOT count toward orders, levels or conversion. A linked delivered order that is still pending synchronization SHALL count. The relationship figures SHALL be computed as follows:
 - the quote count and conversion denominator SHALL be the number of the client's quotes with `sentAt`, regardless of their later state;
@@ -18,7 +20,7 @@ The levels SHALL be «Nueva» with zero or one delivered order, «Frecuente» wi
 
 When an unreadable quote or order has a readable `clientId`, that client's figures SHALL say they are incomplete. When an unreadable quote or order has no readable `clientId`, Clientes SHALL say that some figures may be incomplete rather than assigning it to a client or presenting every figure as complete. Unreadable payments SHALL NOT affect these figures.
 
-The history SHALL combine the client's readable quotes and non-practice orders into rows showing only bouquet title, date and «Pedido» or «Cotización». A quote with a readable associated order SHALL be represented by that order's row rather than duplicated. History rows SHALL NOT show price, balance, folio, expiry, quote state or order state, and SHALL open the corresponding existing quote or order. The «+» SHALL reuse the bouquet quote flow with `clientId` already assigned and SHALL return to the client file on cancellation or exit. Merging, archiving and deletion on request remain out of this requirement for 134-C and #97.
+The history SHALL combine the client's readable quotes and non-practice orders into rows showing only bouquet title, date and «Pedido» or «Cotización». A quote with a readable associated order SHALL be represented by that order's row rather than duplicated. History rows SHALL NOT show price, balance, folio, expiry, quote state or order state, and SHALL open the corresponding existing quote or order. Cotizar SHALL reuse the bouquet quote flow with `clientId` already assigned and SHALL return to the client file on cancellation or exit. Merging, archiving and deletion on request remain out of this requirement for 134-C and #97.
 
 #### Scenario: Searching by phone
 - **WHEN** the florist types «555 000 0001» and a fictitious client has the phone +525550000001
@@ -84,19 +86,21 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 
 #### Scenario: Creation month and contact channel
 - **WHEN** a fictitious client has `createdAt` in March and channel `whatsapp`
-- **THEN** the file shows «Te escribe por WhatsApp · desde marzo» using the shop's time zone
+- **THEN** the file shows «Te contacta por WhatsApp · desde marzo» using the shop's time zone
 - **AND** no field other than the already stored `createdAt` is needed.
 
 #### Scenario: Editing in place
-- **WHEN** the florist taps the underlined name, note or phone
+- **WHEN** the florist taps the underlined name, note or phone, or its ink pencil
 - **THEN** that value becomes an input in the same place and typography, with the keyboard open
 - **AND** confirming saves a single-field patch against the seen base, and an empty name restores the previous one
 - **AND** no other screen opens.
 
 #### Scenario: Choosing the channel in place
-- **WHEN** the florist taps the underlined channel
-- **THEN** the six channels unfold below with an ink check on the current one
-- **AND** choosing one saves it and folds the list.
+- **WHEN** the florist taps «Te contacta por» or its pencil in an existing file
+- **THEN** a compact window above the file shows the six existing channels and an ink check on the current one
+- **AND** choosing an option saves one field and closes the window
+- **AND WHEN** an incoming change to that field is already on this phone and conflicts with her selection
+- **THEN** the window stays open with the C-02 warning.
 
 #### Scenario: A duplicate phone typed in place
 - **WHEN** the florist types the phone of another client in the file
@@ -104,7 +108,7 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 
 #### Scenario: Creating a client in place
 - **WHEN** the florist taps «+» in Clientes
-- **THEN** an empty file opens with «Nombre» focused in place, followed by the underlined «Canal», «Teléfono» and «Nota» examples in their usual order
+- **THEN** an empty file opens with «Nombre» focused in place, followed by the underlined «Te contacta por», «Teléfono» and «Nota» examples, each with a small ink pencil in their usual order
 - **AND** the client is created only when a non-empty name is confirmed
 - **AND WHEN** she types a name that does not exist in «¿Para quién es?»
 - **THEN** a «+» row with that name creates and assigns the client without a form screen
@@ -120,13 +124,13 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 
 #### Scenario: A client's history without quoting or order chrome
 - **WHEN** the florist opens a fictitious client's file with quotes and converted orders
-- **THEN** the history shows bouquet title, date and «Pedido» or «Cotización»
+- **THEN** the complete history is available through normal scrolling and each row shows bouquet title, date and «Pedido» or «Cotización»
 - **AND** a converted quote is represented once by its order row
 - **AND** no price, balance, folio, expiry, quote state or order state appears
 - **AND** tapping a row opens its existing quote or order.
 
 #### Scenario: A new quote for this client
-- **WHEN** the florist taps «+» on Lía Ficticia's file and chooses a bouquet
+- **WHEN** the florist taps Cotizar on Lía Ficticia's file and chooses a bouquet
 - **THEN** the new quote opens with Lía's `clientId` already assigned
 - **AND** the product does not ask for a client again
 - **AND WHEN** she cancels the bouquet picker or returns without editing

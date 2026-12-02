@@ -153,7 +153,7 @@ export function ClientRelationshipsFixture({ Gate }: { Gate: ComponentType<{ api
   browser.quoteState = async () => (await loadQuotes(store)).quotes.map(({ id, status, clientId }) => ({ id, status, clientId }));
   browser.clientState = async () => (await loadQuotes(store)).clients;
   browser.liaId = data.liaId;
-  browser.clientFromOtherPhone = async (field: 'name' | 'notes', value: string) => {
+  browser.clientFromOtherPhone = async (field: 'name' | 'notes' | 'channel', value: string) => {
     const record = (await store.getRecord('client', data.liaId))!;
     await store.applyPullPage([{ ...record, revision: record.revision + 1, seq: record.seq + 1,
       fields: { ...record.fields, [field]: value } }], {});

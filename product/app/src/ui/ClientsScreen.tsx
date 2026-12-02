@@ -268,7 +268,7 @@ function ClientProfileScreen({ api, client, relationship, onBack, onProfile, onO
             const quote = api.quoteData?.quotes.find((item) => item.id === id);
             if (quote) onOpenQuote(quote);
           }}
-          onOpenOrder={onOpenOrder} onNewQuote={() => { if (client) onNewQuote(client.id); }} />
+          onOpenOrder={onOpenOrder} onNewQuote={() => { if (client) afterDraft(() => onNewQuote(client.id)); }} />
       </Screen>
     </View>
   );

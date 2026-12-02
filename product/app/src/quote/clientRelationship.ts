@@ -5,11 +5,11 @@ import type { ClientRecord, QuoteRecord } from './repository';
 const month = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: SHOP_TIME_ZONE });
 const historyDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: SHOP_TIME_ZONE });
 const channelText: Record<ClientChannel, string> = {
-  whatsapp: 'Te escribe por WhatsApp',
-  instagram: 'Te escribe por Instagram',
-  facebook: 'Te escribe por Facebook',
-  visita: 'Te visita',
-  plataforma: 'Te escribe por la plataforma',
+  whatsapp: 'Te contacta por WhatsApp',
+  instagram: 'Te contacta por Instagram',
+  facebook: 'Te contacta por Facebook',
+  visita: 'Te contacta por una visita',
+  plataforma: 'Te contacta por la plataforma',
   otro: 'Te contacta por otro medio',
 };
 

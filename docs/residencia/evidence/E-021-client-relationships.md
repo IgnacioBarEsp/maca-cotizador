@@ -185,7 +185,7 @@ Los SHA-256 de los seis registros coinciden con sus capturas de 360 × 800. LM S
 
 ## Segunda revisión de 134-A
 
-La revisión independiente de código de 95c52ac registró 0 Blockers, 4 Majors, 1 Minor y 1 Question. D-01 a D-04 se corrigieron. D-06 quedó precisado en D2. De los hallazgos de esa revisión queda 1 Major pendiente de Ignacio, D-05.
+La revisión independiente de código de 95c52ac registró 0 Blockers, 4 Majors, 1 Minor y 1 Question. D-01 a D-04 se corrigieron. D-06 quedó precisado en D2. En esa ronda quedó 1 Major para Ignacio, D-05. Su decisión posterior y las nuevas pruebas están en D12.
 
 | Hallazgo | Comprobación |
 |---|---|
@@ -229,3 +229,56 @@ FAIL · FALLA. El modelo reconoció el registro de una clienta y que la informac
 ### Primer vistazo de la ficha nueva
 
 PASS · PASA. Con el orden esperado de nombre, ejemplos y regreso, vio primero «Nombre». La acción quedó detrás. El SHA-256 del registro coincide con la captura. Se descargó el único modelo de LM Studio al terminar y se comprobó que no quedó ninguno cargado.
+
+## D12 · Tercera ronda de la ficha de Clientes
+
+La florista reconoce a la persona por su nombre, corrige el dato que está mirando y cotiza para ella desde la misma ficha. Cambiar una etiqueta habría dejado la acción al final del historial. D12, aprobada por Ignacio, reúne Cotizar con el contacto y conserva el historial como una cronología que se recorre con el scroll.
+
+| Recorrido | Evidencia |
+|---|---|
+| Cotizar | PASS · Escribir, Llamar y Cotizar están en la misma fila. Cotizar abre el selector de ramos con Lía preasignada. Cancelar o mirar sin editar conserva el almacén. Una edición real crea el borrador asociado a Lía. |
+| Historial | PASS · Edge recorre hasta el último movimiento con 3, 4, 5, 9 y 10 filas. El contrato falla en copias que reintroducen «+» o «Ver …» en la ficha. |
+| Lápices | PASS · Cuatro lápices de tinta de 14 px. Edge abre nombre, teléfono y nota desde sus lápices y mantiene la edición en el lugar. El lápiz del canal abre la ventana. |
+| Canal | PASS · Ventana de 264 × 296 px sobre la ficha, con seis opciones y el check en tinta. Edge comprueba el nombre accesible, Escape, foco y siguiente Tab. La selección emite un parche de un campo. Con C-02 la ventana sigue abierta con el aviso y el canal vigente. [Ventana](E-021/edge-ficha-d12-ventana-canal.png) |
+| Nivel | PASS · Edge comprueba el moño y el texto dorado en Clienta de casa y el texto normal en Frecuente y Nueva. |
+| Lista | PASS · El «+» gris de 48 px queda junto al título con 30 clientas. [Lista](E-021/edge-lista-d12-plus-gris.png) |
+| Alta | PASS · «Nombre» enfocado y ejemplos de canal, teléfono y nota en orden, con lápices. Salir sin nombre conserva el almacén. [Ficha nueva](E-021/edge-ficha-d12-nueva-vacia.png) |
+
+Ignacio puede comparar la misma ficha en reposo. **A** es la app con subrayado y lápiz. **B** usa solo el lápiz en la fixture de Edge. [A · Subrayado y lápiz](E-021/edge-ficha-d12-subrayado-lapiz.png) · [B · Solo lápiz](E-021/edge-ficha-d12-solo-lapiz.png)
+
+| Autoauditoría a 360 × 800 | Resultado |
+|---|---|
+| Elementos visibles | PASS · Ficha 11, ventana 6, lista 4 y ficha nueva 5. El historial cuenta como una lista de datos propios y la barra de pestañas queda fuera del conteo. |
+| Texto y adornos | PASS · 0 líneas de ayuda o de propósito, 0 datos repetidos, 0 tarjetas de contenido y 0 píldoras. Se conservaron las tipografías y tamaños aprobados. |
+| Dorado, contraste y objetivos | PASS · Un momento dorado en Clienta de casa. Contraste verificado en texto activo, tinta y subrayado. Las acciones, los campos editables y las seis filas de canal tienen objetivo mínimo de 48 px. |
+| Recién llegado y Galaxy S21 | SKIP · La prueba con una persona y la verificación física corresponden a una ronda posterior. Las capturas y pruebas de esta ronda se hicieron en Edge con datos ficticios. |
+
+### Suites
+
+PASS · App 45 archivos, 471 pruebas Vitest y 9 Node. Shared 10 archivos y 103 pruebas.
+
+### Tipos y OpenSpec
+
+PASS · Typecheck de App y Shared. OpenSpec estricto 18 de 18.
+
+### Edge
+
+PASS · Clientes 21 de 21 y Ajustes 14 de 14. D11 continúa en Precios y descuentos. Sin avisos inesperados de consola.
+
+### Prueba en frío
+
+| Captura | Resultado | Qué interpretó |
+|---|---|---|
+| [A · Subrayado y lápiz](E-021/edge-ficha-d12-subrayado-lapiz.png.frio.json) | PASS · PASA | Reconoció Cotizar para Lía y que tocar su nombre permite editar. Anticipó una pantalla aparte. |
+| [B · Solo lápiz](E-021/edge-ficha-d12-solo-lapiz.png.frio.json) | PASS · PASA | Reconoció Cotizar para Lía y que tocar su nombre permite editar. También anticipó una pantalla aparte. |
+| [Ventana](E-021/edge-ficha-d12-ventana-canal.png.frio.json) | PASS · PASA | Reconoció el cambio de canal. Dudó si una opción se guardaba al tocarla. |
+| [Lista](E-021/edge-lista-d12-plus-gris.png.frio.json) | FAIL · FALLA | Reconoció el registro y sus cifras. Tomó el alta como acción principal. |
+| [Ficha nueva](E-021/edge-ficha-d12-nueva-vacia.png.frio.json) | PASS · PASA | Reconoció el alta al escribir el nombre y preguntó cómo confirmar. |
+
+Cuatro de cinco capturas obtuvieron PASA. La observación de que se abriría otra pantalla fue igual para A y B. La elección del subrayado y el FALLA de la lista quedan para Ignacio.
+
+### Primer vistazo
+
+PASS · En las variantes A y B se vio el nombre antes que la fila de acciones. En la lista se vio primero el encabezado y en la ficha nueva, «Nombre». FAIL · En la ventana del canal se distinguió el recuadro, sin reconocer los nombres de las opciones entre las primeras zonas. Cuatro de cinco capturas obtuvieron PASA. El FALLA de la ventana queda para Ignacio.
+
+Los cinco registros incluyen el orden esperado y coinciden por SHA-256 con las capturas de 360 × 800. Se descargó el único modelo de LM Studio al terminar y se comprobó que no quedó ningún modelo cargado.
