@@ -228,6 +228,22 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       assert.deepEqual(quotes.map(({ status }) => status), ['cancelada']);
     });
 
+    await suite.test('R-01 el guardado pendiente sobrevive al bloqueo del mismo ámbito', async () => {
+      await enter();
+      const addRose = button('Agregar uno de Rosas rojas');
+      await addRose.click();
+      await page.waitForFunction(async () => (await globalThis.editorState()).quotes[0]?.lines[0].qty === '13');
+      await addRose.click();
+      assert.equal(await quantity('Rosas rojas').inputValue(), '14');
+      assert.equal((await page.evaluate(() => globalThis.editorState())).quotes[0].lines[0].qty, '13');
+      await page.evaluate(() => globalThis.lockQuoteEditorFixture());
+      await page.getByRole('heading', { name: 'MACA se bloqueó' }).waitFor();
+      await button('Desbloquear').click();
+      assert.equal(await quantity('Rosas rojas').inputValue(), '14');
+      await page.waitForFunction(async () => (await globalThis.editorState()).quotes[0]?.lines[0].qty === '14');
+      assert.equal((await page.evaluate(() => globalThis.editorState())).quotes.length, 1);
+    });
+
     await suite.test('R-02 y D-02 la venta vive en Para y el regreso conserva el borrador', async () => {
       await enter();
       assert.equal(await button('Venta en tienda').count(), 0);

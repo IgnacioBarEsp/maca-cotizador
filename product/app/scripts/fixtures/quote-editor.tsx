@@ -4,12 +4,12 @@ import { useFonts } from 'expo-font';
 import { useEffect, useState, type ComponentType } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { lineFromMaterial } from '../../../shared/src/domain/quote';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { LocalWriteScopeError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders } from '../../src/order/repository';
 import { editDraft, loadQuotes, openBouquetQuote, resizeDraft, saveClient, toggleSeasonPrices } from '../../src/quote/repository';
-import type { SessionApi } from '../../src/shell/useSession';
+import type { Phase, Session, SessionApi } from '../../src/shell/useSession';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 
 const store = new MemoryRecordStore();
@@ -19,7 +19,7 @@ const deps: CatalogDeps = {
   store, newId, now: () => new Date().toISOString(), author: 'florista-ficticia',
   engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
 };
-const session = { store, images: transport, linkedCode: null };
+const session: Session = { dataScope: 'editor-fixture', store, engine: deps.engine, author: deps.author, images: null, linkedCode: null };
 const browser = globalThis as typeof globalThis & Record<string, unknown>;
 
 async function seed() {
@@ -79,8 +79,10 @@ browser.failNextQuoteEditorChange = () => { failNextChange = true; };
 export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
+  const [phase, setPhase] = useState<Phase>('lista');
   const [message, setMessage] = useState('');
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
+  browser.lockQuoteEditorFixture = () => setPhase('bloqueada');
   if (!fonts || !data) return null;
   browser.editorState = async () => ({
     quotes: (await loadQuotes(store)).quotes,
@@ -88,10 +90,12 @@ export function QuoteEditorFixture({ Gate }: { Gate: ComponentType<{ api: Sessio
     writes: (await store.listPending()).map(({ op }) => op).filter(({ entity }) => entity === 'quote'),
   });
   const api = {
-    ...data, phase: 'lista', session, message, setMessage, pending: 0, ordersEnabled: true, orderData: readOrders([]),
+    ...data, phase, session, message, setMessage, pending: 0, ordersEnabled: true, orderData: readOrders([]),
     preferences: { vibration: false, reminders: false, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: false,
-    change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
+    requestUnlock: async () => setPhase('lista'),
+    change: async (action: (deps: CatalogDeps) => Promise<unknown>, dataScope?: string) => {
+      if (dataScope !== undefined && dataScope !== session.dataScope) throw new LocalWriteScopeError();
       if (failNextChange) {
         failNextChange = false;
         return null;

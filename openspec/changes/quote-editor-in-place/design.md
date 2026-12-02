@@ -34,6 +34,10 @@ Al regresar tras editar, P6 abre la confirmación junto a Regresar. Guardar borr
 
 El nombre de un ramo nuevo se escribe junto a Compartir con el subrayado y el lápiz de la casa. El motivo obligatorio ofrece solo motivos válidos. El 1 de diciembre a las 23:20 Ignacio eligió «Ver tarjeta» como acción del editor. La vista previa conserva «Lista para enviar». Se conservan el total en «Ver las N», la fila aprobada de temporada y el regreso propio de las vistas internas.
 
+### D7. Aislar escrituras al revocar la sesión (R-01)
+
+El motor cierra la escritura antes de limpiar el almacén al recibir `device_revoked`. Cada mutación comprueba la vigencia dentro de la cola del motor antes de persistir. El guardado del editor queda vinculado al ámbito de datos que lo abrió. Bloquear, desbloquear, volver a renderizar o renovar la credencial del mismo ámbito mantiene ese guardado. Cuando se reemplaza el ámbito de datos, el editor anterior deja de escribir y solo queda el aviso de sesión que corresponda. Se conservan el formato del almacén y el contrato del Worker.
+
 ## Risks / Trade-offs
 
 El precio y el borrador son riesgos de regresión. Comparar cifras en centavos con las mismas recetas ficticias y ejercitar cambios concurrentes y errores. Comparar jerarquía, densidad y foco en Edge a 360 × 800.

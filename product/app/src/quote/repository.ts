@@ -8,6 +8,7 @@ import {
 } from '../../../shared/src/domain/quote';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
@@ -400,6 +401,13 @@ export function createQuoteAutosave(
   let saved: QuoteRecord | null = null;
   let active: { input: QuoteDraft; result: Promise<QuoteRecord> } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let invalidated: LocalWriteScopeError | null = null;
+
+  function invalidate(error: LocalWriteScopeError): void {
+    clearTimeout(timer);
+    pending = null;
+    invalidated = error;
+  }
 
   function savePending() {
     if (active) return active;
@@ -412,7 +420,11 @@ export function createQuoteAutosave(
       callbacks.onSaved?.(record);
       return record;
     }, (error: unknown) => {
-      pending ??= next;
+      if (error instanceof LocalWriteScopeError) {
+        invalidate(error);
+      } else {
+        pending ??= next;
+      }
       throw error;
     }).finally(() => {
       active = null;
@@ -424,13 +436,14 @@ export function createQuoteAutosave(
   async function flush(): Promise<QuoteRecord | null> {
     clearTimeout(timer);
     for (;;) {
+      if (invalidated) throw invalidated;
       const save = savePending();
       if (!save) return saved;
       try {
         await save.result;
       } catch (error) {
         // A failed write must not consume a different edit queued while it was running.
-        if (pending === save.input) throw error;
+        if (invalidated || pending === save.input) throw error;
       }
     }
   }
@@ -439,11 +452,14 @@ export function createQuoteAutosave(
     if (!pending) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      void flush().catch((error) => callbacks.onError?.(error));
+      void flush().catch((error) => {
+        if (!(error instanceof LocalWriteScopeError)) callbacks.onError?.(error);
+      });
     }, 1500);
   }
 
   function change(draft: QuoteDraft): void {
+    if (invalidated) return;
     pending = draft;
     clearTimeout(timer);
     if (!draft.id && !saved && !active) {
@@ -462,10 +478,12 @@ export function createQuoteAutosave(
     pending = null;
     try {
       await active?.result.catch(() => {});
+      if (invalidated) throw invalidated;
       await discard(saved);
       pending = null;
     } catch (error) {
-      pending = queued ?? pending;
+      if (error instanceof LocalWriteScopeError) invalidate(error);
+      else pending = queued ?? pending;
       throw error;
     }
   }

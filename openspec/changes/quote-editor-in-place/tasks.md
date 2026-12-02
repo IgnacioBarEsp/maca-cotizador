@@ -17,7 +17,8 @@ La evidencia de cada tarea queda en [E-022](../../../docs/residencia/evidence/E-
 - [x] 3.1 Probar render, repositorio y contrato visual. Comparar importes al centavo contra `5fb02cd`.
 - [x] 3.2 Recorrer Edge a 360 × 800 con datos ficticios. Adjuntar capturas, auditoría del paso 5, prueba en frío y primer vistazo con `--orden`.
 - [x] 3.3 Ejecutar suites completas, typecheck y OpenSpec estricto. Registrar la revisión de código y de diseño.
-- [x] 3.4 Cierre posterior con Ignacio. Preparar readiness, ejecutar el gate previo a archivo, archivar y pasar por PR y CI cuando se autorice. Ignacio eligió «Ver tarjeta»; readiness y residency-state-review completos; R-01 en #169.
+- [x] 3.4 Preparar readiness y residency-state-review. Registrar la elección de Ignacio («Ver tarjeta») y el hallazgo R-01 (#169).
+- [x] 3.5 Sanear R-01 dentro de #164. Verificar que un guardado en cola no sobreviva a la revocación y que el editor mantenga los guardados del mismo ámbito.
 
 ## 4. Correcciones de revisión
 

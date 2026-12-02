@@ -4,6 +4,7 @@ import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dicti
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
+import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
@@ -120,18 +121,19 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const image = useImage(api, model?.photoKey);
   const materials = api.catalog?.materials ?? [];
   const client = api.quoteData?.clients.find((item) => item.id === draft.clientId);
+  const dataScope = useRef(api.session?.dataScope).current;
   const change = useRef(api.change);
   change.current = api.change;
   const autosave = useMemo(() => createQuoteAutosave(
     async (editing: QuoteDraft) => {
-      const result = await change.current((deps) => saveDraft(deps, editing));
+      const result = await change.current((deps) => saveDraft(deps, editing), dataScope);
       if (!result) throw new Error('No pude guardar la cotización. Revisa el aviso y vuelve a intentar.');
       return result;
     }, {
       onSaved: () => setCanLeave(false),
       onError: (error) => setProblem(error instanceof Error ? error.message : 'No pude guardar la cotización.'),
     },
-  ), []);
+  ), [dataScope]);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state !== 'active' && !busyRef.current) void autosave.flush().catch(() => {});
@@ -172,8 +174,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     try {
       await autosave.flush();
       onBack();
-    } catch {
-      setCanLeave(true);
+    } catch (error) {
+      if (!(error instanceof LocalWriteScopeError)) setCanLeave(true);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -186,13 +188,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     try {
       await autosave.discardPending(async (latest) => {
         if (!latest && initial.id === null) return;
-        const discarded = await change.current((deps) => discardDraft(deps, latest ?? initial));
+        const discarded = await change.current((deps) => discardDraft(deps, latest ?? initial), dataScope);
         if (!discarded) throw new Error('No pude descartar este borrador.');
       });
       onBack();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : 'No pude descartar este borrador.');
-      focus('keepEditing');
+      if (!(error instanceof LocalWriteScopeError)) {
+        setProblem(error instanceof Error ? error.message : 'No pude descartar este borrador.');
+        focus('keepEditing');
+      }
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -288,8 +292,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       autosave.change(editing);
       const ready = await autosave.flush();
       if (ready) onPreview(ready);
-    } catch {
-      setProblem(QUOTE_CALCULATION_PROBLEM);
+    } catch (error) {
+      if (!(error instanceof LocalWriteScopeError)) setProblem(QUOTE_CALCULATION_PROBLEM);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -303,8 +307,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     try {
       const saved = await autosave.flush();
       onCounter(saved ? draftFromRecord(saved) : draftRef.current);
-    } catch {
-      setProblem('No pude guardar la cotización antes de abrir la venta.');
+    } catch (error) {
+      if (!(error instanceof LocalWriteScopeError)) setProblem('No pude guardar la cotización antes de abrir la venta.');
     } finally {
       busyRef.current = false;
       setBusy(false);

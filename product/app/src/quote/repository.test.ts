@@ -4,7 +4,7 @@ import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { LocalWriteScopeError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
@@ -58,6 +58,32 @@ async function addClient(deps: CatalogDeps): Promise<string> {
 
 describe('cotizaciones y clientes de la app', () => {
   afterEach(() => vi.useRealTimers());
+
+  it('descarta el guardado pendiente de un editor revocado sin avisar de un error de guardado', async () => {
+    const { deps, draft } = await fixture();
+    const revoked = { status: 401, body: { error: 'device_revoked' } } as const;
+    deps.engine = new SyncEngine(deps.store, {
+      push: async () => revoked,
+      pull: async () => revoked,
+    }, { deviceId: 'linked-fixture', deviceCode: 'A1' }, deps.newId);
+    const write = vi.fn((editing) => saveDraft(deps, editing));
+    const onError = vi.fn();
+    const onSaved = vi.fn();
+    const save = createQuoteAutosave(write, { onError, onSaved });
+
+    const sync = deps.engine.sync();
+    save.change(draft);
+    await expect(save.flush()).rejects.toBeInstanceOf(LocalWriteScopeError);
+    await expect(sync).resolves.toMatchObject({ state: 'revoked', pending: 0 });
+    expect(await deps.store.listRecords()).toEqual([]);
+    expect(await deps.store.listPending()).toEqual([]);
+
+    save.change(editDraft(draft, { title: 'Otro título de prueba' }));
+    await expect(save.flush()).rejects.toBeInstanceOf(LocalWriteScopeError);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
 
   it('sigue el precio principal al ajustar cantidades, tamaño, temporada y líneas si se conserva la sugerencia', async () => {
     const { draft, model, catalog } = await fixture();

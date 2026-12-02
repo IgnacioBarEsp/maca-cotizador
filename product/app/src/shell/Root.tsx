@@ -158,7 +158,10 @@ function Shell({ api }: { api: SessionApi }) {
   const [tab, setTab] = useState<Tab>('cotizar');
   const [pickingBouquet, setPickingBouquet] = useState<{ clientId: string | null } | null>(null);
   const [history, setHistory] = useState(false);
-  const [quote, setQuote] = useState<QuoteDraft | QuoteRecord | null>(null);
+  const dataScope = api.session?.dataScope;
+  const [openedQuote, setOpenedQuote] = useState<{ value: QuoteDraft | QuoteRecord; dataScope: typeof dataScope } | null>(null);
+  const quote = openedQuote?.dataScope === dataScope ? openedQuote?.value ?? null : null;
+  const setQuote = (value: QuoteDraft | QuoteRecord | null) => setOpenedQuote(value ? { value, dataScope } : null);
   const [counterPicker, setCounterPicker] = useState(false);
   const [conversion, setConversion] = useState<{ source: OrderSource; orderId: string } | null>(null);
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);

@@ -4,11 +4,11 @@
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
-import { META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
+import { LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
-import type { Conflict, FailedOp, RecordStore } from '../../../shared/src/protocol/store';
+import type { RecordStore } from '../../../shared/src/protocol/store';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
-import { readCatalog, type Catalog, type CatalogDeps } from '../catalog/repository';
+import { readCatalog, type CatalogDeps } from '../catalog/repository';
 import { readOrders } from '../order/repository';
 import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
@@ -38,6 +38,8 @@ const POLL_INTERVAL_MS = 12_000;
 const CHANGE_DEBOUNCE_MS = 400;
 
 export interface Session {
+  /** Identity of these local data. A lock or credential renewal keeps the same scope. */
+  dataScope: string;
   store: RecordStore;
   engine: SyncEngine;
   linkedCode: string | null;
@@ -55,7 +57,7 @@ export interface WebInfo {
   serviceWorker: string;
 }
 
-async function startSession(store: RecordStore): Promise<Session> {
+async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
   const deviceId = await store.getMeta('deviceId');
   const deviceCode = await store.getMeta('deviceCode');
   const credential = await readCredential(store);
@@ -63,26 +65,30 @@ async function startSession(store: RecordStore): Promise<Session> {
   if (deviceId && deviceCode && credential) {
     const transport = new HttpTransport(API_BASE, () => credential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
-    return { store, engine: new SyncEngine(store, transport, { deviceId, deviceCode }, newId), linkedCode: deviceCode, author, images: transport };
+    return { dataScope, store, engine: new SyncEngine(store, transport, { deviceId, deviceCode }, newId), linkedCode: deviceCode, author, images: transport };
   }
-  return { store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR, images: null };
+  return { dataScope, store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR, images: null };
+}
+
+async function readSessionSnapshot(session: Session) {
+  const { store, engine } = session;
+  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts] = await Promise.all([
+    store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
+    store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(),
+  ]);
+  return {
+    session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records),
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
+  };
 }
 
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
   const [passphraseIsNew, setPassphraseIsNew] = useState(false);
-  const [session, setSession] = useState<Session | null>(null);
-  const [catalog, setCatalog] = useState<Catalog | null>(null);
-  const [quoteData, setQuoteData] = useState<ReturnType<typeof readQuotes> | null>(null);
-  const [orderData, setOrderData] = useState<ReturnType<typeof readOrders> | null>(null);
-  const [ordersEnabled, setOrdersEnabled] = useState(false);
-  const [lastPullAt, setLastPullAt] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof readSessionSnapshot>> | null>(null);
+  const session = snapshot?.session ?? null;
   const [reminderStatus, setReminderStatus] = useState<ReminderStatus>('off');
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
-  const [failed, setFailed] = useState<FailedOp[]>([]);
-  const [conflicts, setConflicts] = useState<Conflict[]>([]);
-  const [pending, setPending] = useState(0);
-  const [rejectedPhotoKeys, setRejectedPhotoKeys] = useState<ReadonlySet<string>>(new Set());
   const [report, setReport] = useState<SyncReport | null>(null);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
@@ -115,30 +121,22 @@ export function useSession() {
   }, []);
 
   const refresh = useCallback(async (current: Session) => {
-    const [records, rejected, pullAt, canWriteOrders] = await Promise.all([
-      current.store.listRecords(), rejectedPhotos(current.store), current.store.getMeta(META.lastPullAt), current.engine.ordersEnabled(),
-    ]);
-    if (sessionRef.current !== current) return;
-    setCatalog(readCatalog(records));
-    setRejectedPhotoKeys(rejected);
-    setQuoteData(readQuotes(records));
-    setOrderData(readOrders(records));
-    setOrdersEnabled(canWriteOrders);
-    setLastPullAt(pullAt);
-    setPending((await current.store.listPending()).length + (await pendingImages(current.store)));
-    setFailed(await current.store.listFailed());
-    setConflicts(await current.store.listConflicts());
+    const loaded = await readSessionSnapshot(current);
+    if (sessionRef.current === current) setSnapshot(loaded);
   }, []);
 
   const adopt = useCallback(
-    async (next: Session) => {
+    async (next: Session, previous = sessionRef.current): Promise<boolean> => {
       await phonePreferences.load(async () => Boolean(next.linkedCode && (await next.store.getMeta(LEGACY_REMINDERS_META)) === 'yes'));
+      const loaded = await readSessionSnapshot(next);
+      if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
-      setSession(next);
-      await refresh(next);
+      // Publish the new identity and its data together, including when the store object stays the same.
+      setSnapshot(loaded);
       void refreshReminders(next);
+      return true;
     },
-    [refresh, refreshReminders],
+    [refreshReminders],
   );
 
   const open = useCallback(
@@ -219,9 +217,9 @@ export function useSession() {
   const forgetPassphrase = useCallback(async () => {
     const open = sessionRef.current;
     sessionRef.current = null;
-    setSession(null);
-    setCatalog(null);
+    setSnapshot(null);
     try {
+      await open?.engine.retire();
       await updateReminders(false, []);
       await cleanShareCache(true).catch(() => {});
       await forgetLocalData(open?.store);
@@ -271,13 +269,19 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>, { background = false }: { background?: boolean } = {}): Promise<boolean> => {
+    async (work: (current: Session) => Promise<void>, { background = false, dataScope }: { background?: boolean; dataScope?: string } = {}): Promise<boolean> => {
       const current = sessionRef.current;
+      if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
       if (!current) return false;
       // A background sync keeps the last message, so an error of the florist's own save stays visible.
       if (!background) setMessage('');
       const result = await runSessionAction(() => work(current), () => refresh(current));
+      if (dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
+        if (result.error instanceof LocalWriteScopeError) {
+          if (dataScope !== undefined) throw result.error;
+          return false;
+        }
         setMessage(floristError(result.error));
       } else if (!result.refreshed) {
         setMessage((message) => message || 'No pude actualizar lo que ves. Vuelve a entrar a la pantalla.');
@@ -295,6 +299,7 @@ export function useSession() {
     try {
       await run(async (current) => {
         const result = await current.engine.sync();
+        if (sessionRef.current !== current) return;
         if (result.state === 'synced') void refreshReminders(current);
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
@@ -302,8 +307,9 @@ export function useSession() {
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
           await cleanShareCache(true).catch(() => {});
+          if (sessionRef.current !== current) return;
           await clearCredential(current.store);
-          await adopt(await startSession(current.store));
+          if (!(await adopt(await startSession(current.store), current))) return;
           await updateReminders(false, []);
           setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
@@ -325,11 +331,13 @@ export function useSession() {
 
   /** Runs a catalog write with the session dependencies, then refreshes and schedules a push. */
   const change = useCallback(
-    async <T>(work: (deps: CatalogDeps) => Promise<T>): Promise<T | null> => {
+    async <T>(work: (deps: CatalogDeps) => Promise<T>, dataScope?: string): Promise<T | null> => {
       let result: T | null = null;
       const ok = await run(async (current) => {
+        current.engine.assertWritable();
         result = await work({ store: current.store, engine: current.engine, author: current.author, now: () => new Date().toISOString(), newId: () => Crypto.randomUUID() });
-      });
+        if (dataScope !== undefined) current.engine.assertWritable();
+      }, { dataScope });
       if (ok) {
         syncSoon();
         if (sessionRef.current) void refreshReminders(sessionRef.current);
@@ -380,6 +388,7 @@ export function useSession() {
       setBusy(true);
       try {
         return await run(async (current) => {
+          current.engine.assertWritable();
           if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
           const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
           const deviceId = await current.store.getMeta('deviceId');
@@ -393,19 +402,31 @@ export function useSession() {
           }
           // An expired device keeps its outbox and its code: only the credential rotates.
           const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: expired ? deviceId : undefined, installId });
+          if (sessionRef.current !== current) throw new LocalWriteScopeError();
+          current.engine.assertWritable();
           // Local-mode data is fictitious and never synchronized: a first link starts from a clean store.
-          if (!expired) await current.store.wipe();
-          await saveCredential(current.store, linked.credential);
-          await current.store.setMeta({
-            installId,
-            deviceId: linked.deviceId,
-            deviceCode: linked.deviceCode,
-            [UID_META]: linked.uid,
-            syncState: null,
-            ...(expired ? {} : { [META.epoch]: linked.epoch, [META.folioServerHigh]: String(linked.folioHighWater) }),
-          });
-          const next = await startSession(current.store);
-          await adopt(next);
+          let dataScope = current.dataScope;
+          if (!expired) await current.engine.retire();
+          try {
+            if (!expired) {
+              await current.store.wipe();
+              dataScope = Crypto.randomUUID();
+            }
+            await saveCredential(current.store, linked.credential);
+            await current.store.setMeta({
+              installId,
+              deviceId: linked.deviceId,
+              deviceCode: linked.deviceCode,
+              [UID_META]: linked.uid,
+              syncState: null,
+              ...(expired ? {} : { [META.epoch]: linked.epoch, [META.folioServerHigh]: String(linked.folioHighWater) }),
+            });
+          } catch (error) {
+            if (!expired && sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
+            throw error;
+          }
+          const next = await startSession(current.store, dataScope);
+          if (!(await adopt(next, current))) throw new LocalWriteScopeError();
           setReport(await next.engine.sync());
         });
       } finally {
@@ -430,20 +451,20 @@ export function useSession() {
     phase,
     passphraseIsNew,
     session,
-    catalog,
-    quoteData,
-    orderData,
-    ordersEnabled,
-    lastPullAt,
+    catalog: snapshot?.catalog ?? null,
+    quoteData: snapshot?.quoteData ?? null,
+    orderData: snapshot?.orderData ?? null,
+    ordersEnabled: snapshot?.ordersEnabled ?? false,
+    lastPullAt: snapshot?.lastPullAt ?? null,
     reminderStatus,
     preferences,
     remindersSupported: orderNotificationPlatform.supported,
     remindersAvailable: orderNotificationPlatform.supported && Boolean(session?.linkedCode),
     savePhonePreferences,
-    pending,
-    rejectedPhotoKeys,
-    failed,
-    conflicts,
+    pending: snapshot?.pending ?? 0,
+    rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
+    failed: snapshot?.failed ?? [],
+    conflicts: snapshot?.conflicts ?? [],
     report,
     web,
     message,

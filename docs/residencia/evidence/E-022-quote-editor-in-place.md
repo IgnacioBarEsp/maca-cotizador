@@ -85,7 +85,7 @@ Las revisiones independientes de Codex y Antigravity se hicieron sobre `f955c8c`
 
 | Hallazgo | Estado | Resultado y evidencia |
 |---|---|---|
-| R-01 · Revocación con escritura en cola | Major previo · deuda | Reproducido por la revisión en `5fb02cd`. La comprobación debe ocurrir dentro de la cola del motor que se comparte con la revocación. En la app, comprobar antes de encolar deja la misma carrera. |
+| R-01 · Revocación con escritura en cola | Corregido en el saneamiento | Detectado sobre la base `5fb02cd`. El motor invalida las mutaciones dentro de la cola y el editor conserva el ámbito de datos vigente. |
 | R-02 · Regreso de Venta en tienda | Corregido | El padre recibe el borrador guardado, con su ID, antes de abrir la venta. Edge ajusta 12 → 13, regresa y vuelve a editar a 14. El almacén conserva un solo ID y una sola creación. |
 | R-03 · Fallo de Descartar | Corregido | «Seguir editando» rearma la edición pendiente en el mismo escritor. Repositorio y Edge verifican la escritura por el temporizador sin llamar a `flush()`. Se conserva la protección ante cambios de otra cuenta. |
 | R-04 · Cantidad inválida plegada | Corregido | Edge escribe 0 en la quinta fila, pliega y verifica que «Ver tarjeta» y Regresar abren la receta y enfocan esa cantidad. «Guardar borrador» aparece después de corregirla. |
@@ -114,7 +114,7 @@ Las revisiones independientes de Codex y Antigravity se hicieron sobre `f955c8c`
 - La pregunta «¿Descartar este borrador?» se conserva.
 - «Precios de temporada» queda como Minor aceptado hasta la revisión de Ignacio.
 - Las vistas internas del editor navegan con regreso.
-- R-01 queda como deuda previa. La intervención en el motor compartido requiere su propio alcance. Se registró como deuda Major del cierre y se resuelve en [#169](https://github.com/IgnacioBarEsp/maca-cotizador/issues/169).
+- R-01 era deuda previa del motor compartido, registrada en [#169](https://github.com/IgnacioBarEsp/maca-cotizador/issues/169). El saneamiento se integra en #164 como D7 y declara `auth-security` y `data-migration-sync`.
 
 ### Validación de las correcciones
 
@@ -136,3 +136,19 @@ Se repitió `npm run design:cold-open` con Gemma local y `--orden 'precio final 
 |---|---|
 | Prueba en frío | FALLA de interpretación. Reconoció para qué sirve el editor y dejó de atribuirle un envío inmediato. Identificó editar la receta como acción principal y preguntó «¿Qué significa 'Ver tarjeta' al final?». El juez automático imprimió PASA al tratar esa duda como secundaria. FALLA, aceptado por Ignacio: la etiqueta es la que él eligió el 1 de diciembre y se conserva (protocolo 08). |
 | Primer vistazo | PASA. Vio la foto, las cifras y los controles de la receta. «Ver tarjeta» quedó fuera de las tres zonas dominantes. |
+
+## Saneamiento de R-01
+
+El 2 de diciembre el motor pasó a cerrar la escritura de la sesión revocada antes de borrar su copia local. La comprobación se ejecuta dentro de la cola de mutaciones. El editor conserva el ámbito con el que abrió, descarta los guardados invalidados y omite su aviso de guardado cuando la app ya está en otro ámbito. El bloqueo conserva el mismo ámbito. El Worker, el contrato de sincronización y el formato de las bases conservan sus versiones.
+
+- **Motor compartido.** Las pruebas de estado revocado comprueban que la cola rechaza una escritura obsoleta y que quedan cero registros y operaciones pendientes. Una limpieza interrumpida se reintenta con la escritura cerrada.
+- **Editor.** El repositorio descarta los guardados invalidados y no los reintenta. Edge mantiene el mismo borrador mientras el editor se bloquea y desbloquea con un guardado pendiente.
+- **Privilegios y recuperación.** Se conserva el modelo del teléfono perdido de [E-012](E-012-product-base-and-catalog.md), con una comprobación local adicional para la escritura. Las rutas, permisos y credenciales del Worker conservan su contrato. El ensayo de respaldo y restauración de E-012 sigue aplicando al formato. Revertir el PR y reinstalar la versión anterior conserva la lectura de los datos no revocados.
+
+| Comprobación | Resultado |
+|---|---|
+| App | PASS · 477 de Vitest, 9 de Node y typecheck |
+| Shared | PASS · 105 pruebas y typecheck |
+| Worker | PASS · 123 pruebas y typecheck |
+| OpenSpec local estricto | PASS · 18 de 18 |
+| Edge a 360 × 800 | PASS · 11 comprobaciones del editor y 35 de Clientes y Ajustes |
