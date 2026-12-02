@@ -146,6 +146,24 @@ Lista y ficha quedan en una pieza presentacional de Clientes. La edición en el 
 
 La evidencia del ejemplo aprobado mantiene 12 elementos de contenido y 0 líneas de ayuda. Avisos de error/integridad y más filas del historial son estados variables, no instrucciones añadidas al diseño base.
 
+### D12. La ficha, tercera ronda (Ignacio, 1 de diciembre de 2026, por la tarde)
+
+Ignacio revisó las capturas de la edición en el lugar, la prueba de la persona nueva, las dos críticas de Gemini y el FALLA en frío (D-05). Decidió:
+
+- **Lápiz de tinta pequeño** junto al nombre, el teléfono, la nota y el canal: separa «tocar para corregir» de «tocar para llamar o escribir».
+  - Se prueban dos variantes: **subrayado con lápiz** y **solo lápiz, sin subrayado**. Ignacio elige con las capturas lado a lado.
+  - La app queda con subrayado y lápiz hasta que elija.
+- **«Te contacta por WhatsApp»** sustituye a «Te escribe por». Tocar la línea, o su lápiz, abre una **ventana pequeña** (no una pantalla) con los canales como filas y un check de tinta. Elegir uno guarda y cierra.
+  - En 134-A van los canales que ya existen.
+  - Los canales nuevos (llamada, SMS, página web, X, Telegram) cambian el modelo compartido y pasan a **134-B**, con su orden seguro: primero la app que tolera valores desconocidos, luego el Worker y luego la app que los escribe.
+- **Sin «+» al final de la ficha:** la acción **«Cotizar»**, con su ícono, va junto a Escribir y Llamar, con tres acciones en la misma línea. Abre la cotización con la clienta ya asignada, como hacía el «+».
+- **Sin «Ver sus N ramos»:** el historial de la ficha muestra todos sus movimientos y se recorre con el scroll normal. D11 sigue vigente en Precios y descuentos.
+- **El moño, solo en las clientas de casa:** en «Nueva» y «Frecuente», el nivel va en texto normal, sin dorado. Así coincide con la lista.
+- **El «+» de la lista de Clientes** se queda en la fila del título, en **gris callado**, para que los nombres manden.
+- **La ficha nueva vacía** muestra «Te contacta por» en lugar de «Canal», con sus lápices.
+
+Estos cambios responden al FALLA en frío de la lista y de la ficha nueva. Las pruebas se repiten con la versión resultante.
+
 ### D11. Las listas largas muestran tres filas y la acción sigue a la vista (Ignacio, 1 de diciembre de 2026)
 
 La revisión de diseño encontró que, con un historial largo, el «+» de la ficha queda fuera de la vista. Ignacio pidió aplicar el mismo límite a Precios y descuentos, porque con muchos precios pasa lo mismo.
