@@ -36,7 +36,7 @@ El nombre de un ramo nuevo se escribe junto a Compartir con el subrayado y el l�
 
 ### D7. Aislar escrituras al revocar la sesión (R-01)
 
-El motor cierra la escritura antes de limpiar el almacén al recibir `device_revoked`. Cada mutación comprueba la vigencia dentro de la cola del motor antes de persistir. El guardado del editor queda vinculado al ámbito de datos que lo abrió. Bloquear, desbloquear, volver a renderizar o renovar la credencial del mismo ámbito mantiene ese guardado. Cuando se reemplaza el ámbito de datos, el editor anterior deja de escribir y solo queda el aviso de sesión que corresponda. Se conservan el formato del almacén y el contrato del Worker.
+El motor cierra la escritura antes de limpiar el almacén al recibir `device_revoked`. Cada mutación comprueba la vigencia dentro de la cola del motor antes de persistir. El guardado del editor queda vinculado al ámbito de datos que lo abrió. Bloquear, desbloquear, volver a renderizar o renovar la credencial del mismo ámbito mantiene ese guardado. La renovación se serializa con el mismo motor. La marca de revocación persistida protege la apertura de otro motor vinculado antes del primer sync. Cuando se reemplaza el ámbito de datos, el editor anterior deja de escribir y solo queda el aviso de sesión que corresponda. Se conservan el formato del almacén y el contrato del Worker.
 
 ## Risks / Trade-offs
 

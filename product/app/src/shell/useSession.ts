@@ -43,6 +43,7 @@ export interface Session {
   store: RecordStore;
   engine: SyncEngine;
   linkedCode: string | null;
+  renewCredential?: (renew: () => Promise<string>) => Promise<void>;
   author: string;
   /** Uploads and downloads bouquet photos; null in the unlinked local mode. */
   images: ImageTransport | null;
@@ -63,9 +64,14 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
   const credential = await readCredential(store);
   const newId = () => Crypto.randomUUID();
   if (deviceId && deviceCode && credential) {
-    const transport = new HttpTransport(API_BASE, () => credential);
+    let deviceCredential = credential;
+    const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
-    return { dataScope, store, engine: new SyncEngine(store, transport, { deviceId, deviceCode }, newId), linkedCode: deviceCode, author, images: transport };
+    const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
+    return {
+      dataScope, store, engine, linkedCode: deviceCode, author, images: transport,
+      renewCredential: (renew) => engine.renewCredential(async () => { deviceCredential = await renew(); }),
+    };
   }
   return { dataScope, store, engine: new SyncEngine(store, new UnlinkedTransport(), LOCAL_IDENTITY, newId), linkedCode: null, author: LOCAL_AUTHOR, images: null };
 }
@@ -392,7 +398,6 @@ export function useSession() {
           if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
           const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
           const deviceId = await current.store.getMeta('deviceId');
-          const expired = report?.state === 'needs_password' && deviceId !== null;
           // One random id per installation, saved before the request: a retry after a lost response
           // gets the same device back instead of leaving an orphan one on the server.
           let installId = await current.store.getMeta('installId');
@@ -400,41 +405,52 @@ export function useSession() {
             installId = Crypto.randomUUID();
             await current.store.setMeta({ installId });
           }
-          // An expired device keeps its outbox and its code: only the credential rotates.
-          const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: expired ? deviceId : undefined, installId });
+          // Renew on the same engine so neither a sync with the old credential nor a new queue can race it.
+          if (deviceId && current.renewCredential && (await current.store.getMeta(META.syncState)) === 'needs_password') {
+            await current.renewCredential(async () => {
+              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: deviceId, installId });
+              if (sessionRef.current !== current) throw new LocalWriteScopeError();
+              current.engine.assertWritable();
+              await saveCredential(current.store, linked.credential);
+              return linked.credential;
+            });
+            syncSoon();
+            return;
+          }
+          const linked = await linkDevice(API_BASE, idToken, { installId });
           if (sessionRef.current !== current) throw new LocalWriteScopeError();
           current.engine.assertWritable();
           // Local-mode data is fictitious and never synchronized: a first link starts from a clean store.
           let dataScope = current.dataScope;
-          if (!expired) await current.engine.retire();
+          await current.engine.retire();
           try {
-            if (!expired) {
-              await current.store.wipe();
-              dataScope = Crypto.randomUUID();
-            }
+            if (sessionRef.current !== current) throw new LocalWriteScopeError();
+            await current.store.wipe();
+            dataScope = Crypto.randomUUID();
             await saveCredential(current.store, linked.credential);
             await current.store.setMeta({
               installId,
               deviceId: linked.deviceId,
               deviceCode: linked.deviceCode,
               [UID_META]: linked.uid,
-              syncState: null,
-              ...(expired ? {} : { [META.epoch]: linked.epoch, [META.folioServerHigh]: String(linked.folioHighWater) }),
+              [META.syncState]: null,
+              [META.epoch]: linked.epoch,
+              [META.folioServerHigh]: String(linked.folioHighWater),
             });
           } catch (error) {
-            if (!expired && sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
+            if (sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
             throw error;
           }
           const next = await startSession(current.store, dataScope);
           if (!(await adopt(next, current))) throw new LocalWriteScopeError();
-          setReport(await next.engine.sync());
+          syncSoon();
         });
       } finally {
         linking.current = false;
         setBusy(false);
       }
     },
-    [run, adopt, report],
+    [run, adopt, syncSoon],
   );
 
   const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);

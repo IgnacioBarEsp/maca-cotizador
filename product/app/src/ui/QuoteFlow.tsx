@@ -174,8 +174,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     try {
       await autosave.flush();
       onBack();
-    } catch (error) {
-      if (!(error instanceof LocalWriteScopeError)) setCanLeave(true);
+    } catch {
+      setCanLeave(true);
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -193,7 +193,9 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
       });
       onBack();
     } catch (error) {
-      if (!(error instanceof LocalWriteScopeError)) {
+      if (error instanceof LocalWriteScopeError) {
+        setCanLeave(true);
+      } else {
         setProblem(error instanceof Error ? error.message : 'No pude descartar este borrador.');
         focus('keepEditing');
       }

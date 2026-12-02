@@ -13,3 +13,13 @@ The local synchronization engine SHALL reject writes on the revoked engine insta
 
 - **WHEN** the editor is re-rendered or the same session locks and unlocks while a save is pending
 - **THEN** the valid write persists in its original data scope.
+
+#### Scenario: A persisted revocation is already known
+
+- **WHEN** a linked engine opens local data marked as revoked
+- **THEN** the engine rejects local mutations before it makes a network request.
+
+#### Scenario: An expired credential is renewed
+
+- **WHEN** the credential of the same device is renewed while a valid write is pending
+- **THEN** the engine keeps the write in the same queue and future syncs use the renewed credential.

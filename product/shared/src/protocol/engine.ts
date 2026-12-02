@@ -126,6 +126,14 @@ export class SyncEngine {
     await this.serialWork;
   }
 
+  /** Renews a linked credential between sync passes and preserves the same local queue. */
+  renewCredential(renew: () => Promise<void>): Promise<void> {
+    return this.serializeMutation(async () => {
+      await renew();
+      await this.store.setMeta({ [META.syncState]: null });
+    });
+  }
+
   async ordersEnabled(): Promise<boolean> {
     return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
   }
@@ -280,10 +288,9 @@ export class SyncEngine {
       epochChanged: afterEpochChange,
     };
     if (this.closed === 'retired' || this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
-    if (this.closed === 'revoking') return this.wipeRevokedStore(report);
-    if (this.closed === 'revoked' || (await this.store.getMeta(META.syncState)) === 'revoked') {
-      this.closed = 'revoked';
-      return this.finish(report, 'revoked');
+    if (this.closed === 'revoked') return this.finish(report, 'revoked');
+    if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
+      return this.wipeRevokedStore(report);
     }
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
@@ -561,7 +568,11 @@ export class SyncEngine {
   }
 
   private serializeMutation<T>(work: () => Promise<T>): Promise<T> {
-    return this.serialize(() => {
+    return this.serialize(async () => {
+      this.assertWritable();
+      if (this.identity.deviceCode !== 'L0' && (await this.store.getMeta(META.syncState)) === 'revoked') {
+        this.closed = 'revoking';
+      }
       this.assertWritable();
       return work();
     });
