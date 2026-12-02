@@ -224,6 +224,45 @@ describe('cotizaciones y clientes de la app', () => {
     expect(third).toMatchObject({ kind: 'update', prevOpId: second?.opId });
   });
 
+
+  it('descarta después de la escritura en curso sin guardar la edición en cola', async () => {
+    vi.useFakeTimers();
+    const { deps, draft, operations } = await fixture();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const write = vi.fn(async (editing: typeof draft) => {
+      await held;
+      return saveDraft(deps, editing);
+    });
+    const autosave = createQuoteAutosave(write);
+    autosave.change(editDraft(draft, { title: 'Primer nombre' }));
+    autosave.change(editDraft(draft, { title: 'Nombre sin escribir' }));
+    const discarded = autosave.discardPending(async (latest) => {
+      expect(latest?.title).toBe('Primer nombre');
+      await discardDraft(deps, latest!);
+    });
+    release();
+    await discarded;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect((await operations()).map(({ fields }) => fields.title)).not.toContain('Nombre sin escribir');
+    expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({ title: 'Primer nombre', status: 'cancelada' });
+  });
+
+  it('reintenta guardar si falló el descarte y no cancela encima de cambios de otra cuenta', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    const base = draftFromRecord(saved);
+    const autosave = createQuoteAutosave(deps);
+    const next = editDraft(base, { title: 'Edición en cola' });
+    autosave.change(next);
+    await expect(autosave.discardPending(async () => { throw new Error('Sin conexión'); })).rejects.toThrow('Sin conexión');
+    const updated = await autosave.flush();
+    expect(updated).toMatchObject({ id: saved.id, title: 'Edición en cola' });
+    await expect(discardDraft(deps, base)).rejects.toThrow('Esta cotización cambió');
+    expect(await discardDraft(deps, draftFromRecord(updated!))).toMatchObject({ id: saved.id, status: 'cancelada' });
+  });
+
   it('conserva el cambio más reciente mientras termina el guardado anterior', async () => {
     const { deps, draft, operations } = await fixture();
     const save = createQuoteAutosave(deps);

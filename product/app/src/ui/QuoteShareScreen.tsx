@@ -9,10 +9,10 @@ import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
 import { useQuoteClock } from '../quote/useQuoteClock';
-import { anotherVersion, transitionQuote, type QuoteRecord } from '../quote/repository';
+import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Notice, Row, Screen, Tag, Title, useBack } from './kit';
+import { BackBar, Body, Button, Card, Field, Notice, Row, Screen, Tag, Title, useBack } from './kit';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -43,6 +43,7 @@ const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [more, setMore] = useState(false);
+  const [copyName, setCopyName] = useState<string | null>(null);
   const [closing, setClosing] = useState<ClosingStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
@@ -225,6 +226,23 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
             {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
           </View>
         )}
+        {draft && (copyName === null ? (
+          <Button variant="quiet" label="Guardar como ramo nuevo" disabled={busy} onPress={() => setCopyName(current.title)} />
+        ) : (
+          <View style={styles.actions}>
+            <Field label="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName} autoFocus editable={!busy} />
+            <Row>
+              <Button variant="secondary" label="Guardar ramo nuevo" disabled={busy || !copyName.trim()} onPress={() => perform(async () => {
+                const result = await api.change((deps) => saveQuoteAsModel(deps, current, copyName.trim(), description ?? ''));
+                if (result) {
+                  setCopyName(null);
+                  setFeedback({ tone: 'ok', message: 'El ramo nuevo ya está en tu catálogo.' });
+                }
+              })} />
+              <Button variant="quiet" label="Cancelar" disabled={busy} onPress={() => setCopyName(null)} />
+            </Row>
+          </View>
+        ))}
         {conversion?.recovered && <Notice tone="info">Esta cotización ya tiene un pedido. Usa el folio que quedó en la cuenta.</Notice>}
         {conversion && (linkedOrder ? (
           <Button label={`Ver pedido ${linkedOrder.folio}`} onPress={() => onOrder(linkedOrder.id)} />

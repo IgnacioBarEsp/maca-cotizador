@@ -1,0 +1,43 @@
+{
+  "captura": "edge-editor.png",
+  "sha256": "b08cf8c0b5c78296ec5dfcc99d4ef18a2ae2780b2ec9640a7b8723bebb4b464c",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-02T05:01:53.103Z",
+  "esperado": {
+    "proposito": "Ajustar la receta y el precio de una cotización de un ramo y saber cuánto ganas.",
+    "accion_principal": "Lista para enviar prepara la vista previa de la tarjeta y pide elegir clienta si falta."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para modificar las cantidades, ingredientes y ver el desglose de costos de un ramo específico antes de enviarle la cotización al cliente.",
+    "accion_principal": "Enviar la cotización final al cliente.",
+    "dudas": [
+      "¿Cómo calcula automáticamente la ganancia de $286.85 si yo manejo mis precios por factor?",
+      "¿Qué significa que los precios de temporada estén en 'No' y cómo se activan?",
+      "¿A quién se refiere con 'Sin asignar' en la parte de 'Para'?",
+      "¿Dónde están las otras 2 flores e insumos que no se ven a simple vista?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de ajustar la cotización y la acción principal de envío.",
+  "primer_vistazo": {
+    "esperado": [
+      "precio final grande y ganancia debajo, justo bajo la foto",
+      "filas de receta con cantidad",
+      "Lista para enviar abajo a la derecha"
+    ],
+    "miro": [
+      "la imagen rectangular de colores cálidos y oscuros en la parte superior central",
+      "los números grandes y oscuros situados en el centro a la izquierda",
+      "la serie de círculos pequeños y líneas horizontales en la mitad inferior"
+    ],
+    "zonas": [
+      0,
+      1,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

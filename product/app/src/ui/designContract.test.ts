@@ -360,18 +360,39 @@ describe('contrato visual', () => {
   it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
     const text = source(file);
     expect(text).toContain('<RecipeRow');
-    expect(text).toContain('style={kit.recipeCard}');
+    expect(text).toContain(file === 'RamoScreen.tsx' ? 'style={kit.recipeCard}' : 'style={styles.recipe}');
     // Every stepper sits inside a recipe row, never stacked under the name with its own buttons below.
     expect(text.match(/<Stepper/g)?.length).toBe(text.match(/stepper=\{<Stepper/g)?.length);
     expect(text).not.toMatch(/<Row>\s*<Button compact variant="quiet" label="Cambiar por…"/);
   });
 
-  it('la cotización muestra el precio final en el panel crema-dorado, con la serif, y no en un campo de formulario', () => {
-    const text = source('QuoteFlow.tsx');
-    expect(text).toContain('<FinalPrice');
-    expect(text).not.toMatch(/<Field label="Lo que vas a cobrar"/);
-    expect(styleOf('QuoteFlow.tsx', 'price')).toContain('color.softGold');
-    expect(styleOf('QuoteFlow.tsx', 'priceInput')).toContain('fontAssets.serif');
+
+  it('el editor usa el stepper de la casa, los nombres subrayados y una acción de texto', () => {
+    const editor = source('QuoteFlow.tsx');
+    expect(editor).toContain('<Title>Ajustar la cotización</Title>');
+    expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
+    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*textDecorationLine: 'underline'/);
+    expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Lista para enviar'/);
+    expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor|border/);
+    expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('rechaza chips, segmentos, eyebrows y recuadros en el precio y la ganancia', () => {
+    const file = 'QuoteFlow.tsx';
+    const check = (read: (name: string) => string) => {
+      const editor = read(file);
+      const price = renderedKitSource(file, editor, ['FinalPrice']);
+      expect(editor).not.toMatch(/<(?:Chips|Segmented|PaperSegments|Eyebrow|Tag|Card|AmountPanel)\b|type\.(?:eyebrow|label)\b/);
+      expect(price).not.toMatch(/backgroundColor\s*:|border(?:Color|Radius|Width|Top|Right|Left)\w*\s*:/);
+    };
+    check(source);
+    expect(styleOf(file, 'priceInput')).toContain('fontAssets.serif');
+    for (const generic of ['Chips', 'Segmented', 'PaperSegments', 'Eyebrow']) {
+      withMutatedCopy(file, '<FinalPrice', '<' + generic + ' /><FinalPrice', (read) => expect(() => check(read)).toThrow());
+    }
+    for (const panel of ['backgroundColor: color.softGold', 'borderWidth: 1']) {
+      withMutatedCopy(file, '  price: {', '  price: { ' + panel + ',', (read) => expect(() => check(read)).toThrow());
+    }
   });
 
   it.each(['CatalogScreen.tsx', 'QuoteLists.tsx'])('%s pone los ramos en BouquetGrid, en columnas parejas', (file) => {

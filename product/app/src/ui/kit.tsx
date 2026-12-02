@@ -124,8 +124,8 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
   );
 });
 
-export function Screen({ children, footer, scrollKey, scrollRef }: {
-  children: ReactNode; footer?: ReactNode; scrollKey?: string | number; scrollRef?: React.RefObject<ScrollView | null>;
+export function Screen({ children, footer, scrollKey, scrollRef, contentStyle }: {
+  children: ReactNode; footer?: ReactNode; scrollKey?: string | number; scrollRef?: React.RefObject<ScrollView | null>; contentStyle?: StyleProp<ViewStyle>;
 }) {
   const internalScroll = useRef<ScrollView>(null);
   const scroll = scrollRef ?? internalScroll;
@@ -135,7 +135,7 @@ export function Screen({ children, footer, scrollKey, scrollRef }: {
   return (
     <LayoutAnimationConfig skipExiting>
       <View style={styles.flex} collapsable={false}>
-        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
         {footer}
@@ -592,28 +592,31 @@ export function Stepper({ value, onChange, step, unit, name, invalid }: { value:
  * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
  * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
  */
-export function RecipeRow({ name, detail, note, action, stepper, below, first }: {
-  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean;
-  action?: { label: string; accessibilityLabel: string; onPress: () => void };
+export function RecipeRow({ name, detail, note, action, stepper, below, first, inline }: {
+  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean;
+  action?: { label: string; accessibilityLabel: string; onPress: () => void; expanded?: boolean };
 }) {
   const text = (
     <View style={styles.recipeText}>
-      <Text style={styles.recipeName} numberOfLines={2}>{name}</Text>
-      {detail || action ? (
+      <View style={inline ? styles.recipeEditableName : undefined}>
+        <Text style={inline ? [type.heading, styles.recipeUnderlined] : styles.recipeName} numberOfLines={inline ? 1 : 2}>{name}</Text>
+        {inline && <Icon name="pencil" size={14} />}
+      </View>
+      {detail || (action && !inline) ? (
         <Text style={styles.recipeDetail} numberOfLines={2}>
           {detail}
-          {detail && action ? '  ·  ' : ''}
-          {action ? <Text style={styles.recipeAction}>{action.label}</Text> : null}
+          {detail && action && !inline ? '  ·  ' : ''}
+          {action && !inline ? <Text style={styles.recipeAction}>{action.label}</Text> : null}
         </Text>
       ) : null}
       {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
     </View>
   );
   return (
-    <View style={[styles.recipeLine, !first && styles.recipeLineBorder]}>
+    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, !first && styles.recipeLineBorder]}>
       <View style={styles.recipeRow}>
         <View style={styles.flex}>
-          {action ? <Tap instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} style={styles.recipeTap}>{text}</Tap> : text}
+          {action ? <Tap instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} expanded={action.expanded} style={styles.recipeTap}>{text}</Tap> : text}
         </View>
         {stepper}
       </View>
@@ -698,13 +701,13 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain }: {
-  value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel?: string; plain?: boolean;
+export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus }: {
+  value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel?: string; plain?: boolean; autoFocus?: boolean;
 }) {
   return (
     <View style={plain ? styles.plainSearch : styles.search}>
       <Icon name="search" size={18} tint={color.muted} />
-      <TextInput accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={[styles.searchInput, plain && styles.plainSearchInput]} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search" />
+      <TextInput autoFocus={autoFocus} accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={[styles.searchInput, plain && styles.plainSearchInput]} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search" />
     </View>
   );
 }
@@ -784,6 +787,9 @@ export const styles = StyleSheet.create({
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
+  recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  recipeUnderlined: { flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },

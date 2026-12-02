@@ -449,7 +449,22 @@ export function createQuoteAutosave(
     }, 1500);
   }
 
-  return { change, flush };
+  async function discardPending(discard: (latest: QuoteRecord | null) => Promise<void>): Promise<void> {
+    clearTimeout(timer);
+    // Let an in-flight autosave settle before discarding its record. Do not write queued edits just to discard them.
+    const queued = pending;
+    pending = null;
+    try {
+      await active?.result.catch(() => {});
+      await discard(saved);
+      pending = null;
+    } catch (error) {
+      pending = queued ?? pending;
+      throw error;
+    }
+  }
+
+  return { change, flush, discardPending };
 }
 
 export async function transitionQuote(
@@ -512,9 +527,16 @@ export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Pro
   });
 }
 
-export function discardDraft(deps: CatalogDeps, quote: QuoteRecord): Promise<QuoteRecord> {
-  if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
-  return transitionQuote(deps, quote.id, 'cancelada', { expected: quote });
+export async function discardDraft(deps: CatalogDeps, quote: QuoteRecord | QuoteDraft): Promise<QuoteRecord> {
+  if (quote.status !== 'borrador' || quote.id === null) throw new Error('Esta cotización ya no es un borrador.');
+  if (!('base' in quote)) return transitionQuote(deps, quote.id, 'cancelada', { expected: quote });
+
+  const existing = await deps.store.getRecord('quote', quote.id);
+  const record = existing && !existing.deleted ? readQuote(existing) : null;
+  if (!record || !quote.base || Object.keys(fieldsChanged(editableFields(record), quote.base)).length > 0) {
+    throw new Error('Esta cotización cambió. Ábrela otra vez para continuar.');
+  }
+  return transitionQuote(deps, quote.id, 'cancelada', { expected: record });
 }
 
 export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValues, 'lines'>, name: string, description = '') {
