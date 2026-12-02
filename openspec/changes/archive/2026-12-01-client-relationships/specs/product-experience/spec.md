@@ -22,7 +22,7 @@ The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus 
 - **WHEN** a change adds a price, balance, folio, quote state, order state, card or pill to the Clientes list or client file
 - **THEN** `designContract.test.ts` fails before the change can close.
 
-#### Scenario: Comparing the settings reorganization with its approved prototype
+#### Scenario: Comparing with the approved prototype
 - **WHEN** the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo menu or the import wizard is captured on the Galaxy S21 with fictitious data
 - **THEN** it matches its approved prototype v4 screen in order, hierarchy and text, and the comparison is recorded in E-019.
 

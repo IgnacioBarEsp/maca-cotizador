@@ -122,6 +122,14 @@ The history SHALL combine the client's readable quotes and non-practice orders i
 - **AND WHEN** no phone exists
 - **THEN** both controls are disabled.
 
+#### Scenario: A client's quotes
+- **WHEN** the florist opens a client's file
+- **THEN** her quotes appear in the history with bouquet title, date and «Cotización», without their states or amounts.
+
+#### Scenario: A client's orders
+- **WHEN** the florist opens a client's file that has converted orders
+- **THEN** those orders appear in the history with bouquet title, date and «Pedido», without folio, total or remaining balance, and each converted quote appears once as its order.
+
 #### Scenario: A client's history without quoting or order chrome
 - **WHEN** the florist opens a fictitious client's file with quotes and converted orders
 - **THEN** the complete history is available through normal scrolling and each row shows bouquet title, date and «Pedido» or «Cotización»
