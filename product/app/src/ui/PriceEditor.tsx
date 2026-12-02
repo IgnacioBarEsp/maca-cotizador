@@ -32,8 +32,9 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
     if (flash && !reduced) highlight.value = withTiming(0, { duration: 1000, reduceMotion: ReduceMotion.Never });
   }, [flash, highlight, reduced]);
   const flashStyle = useAnimatedStyle(() => ({
-    backgroundColor: reduced ? color.priceSelected : interpolateColor(highlight.value, [0, 1], ['transparent', color.priceSelected]),
+    backgroundColor: interpolateColor(highlight.value, [0, 1], ['transparent', color.priceSelected]),
   }));
+  const stillFlash = flash && reduced && !selected ? styles.selected : undefined;
   useEffect(() => {
     if (selected && focusRequest > 0) nameInput.current?.focus();
   }, [selected, focusRequest]);
@@ -46,7 +47,7 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
   }), []);
   const gain = price === undefined || cost === undefined ? undefined : price - cost;
   return (
-    <Animated.View style={[styles.row, selected && styles.selected, flash && !selected && flashStyle]} {...swipe.panHandlers}>
+    <Animated.View style={[styles.row, selected && styles.selected, stillFlash, flash && !selected && !reduced && flashStyle]} {...swipe.panHandlers}>
       <View style={styles.copy}>
         <View style={styles.nameLine}>
           {selected && editable ? (

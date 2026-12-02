@@ -1,0 +1,42 @@
+{
+  "captura": "edge-ficha-d12-subrayado-lapiz.png",
+  "sha256": "f97fb11a3ee48e9ae451710433b59f049a2437e121fce9e6de94faafbdc3ab16",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-02T03:35:11.262Z",
+  "esperado": {
+    "proposito": "Consultar la ficha de Lía, editar sus datos y cotizar para ella.",
+    "accion_principal": "Tocar el nombre o su lápiz para editar el nombre en la misma ficha."
+  },
+  "contexto": null,
+  "pregunta": "Lía Ficticia",
+  "entendio": {
+    "proposito": "Ver el perfil, las preferencias y el historial de pedidos de una cliente específica.",
+    "accion_principal": "Se abre la pantalla para crear una nueva cotización para esta cliente.",
+    "dudas": [
+      "¿Qué significa exactamente el distintivo 'Clienta de casa'?",
+      "¿Cómo se actualiza automáticamente el dato de cuántas cotizaciones se volvieron pedido?"
+    ],
+    "al_tocar": "Se abre una pantalla para editar el nombre o los datos básicos de la cliente."
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de consulta y la acción de edición de datos.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre de Lía en serif grande",
+      "El contacto y su historia",
+      "Las acciones Escribir, Llamar y Cotizar"
+    ],
+    "miro": [
+      "El texto grande y oscuro en la parte superior izquierda",
+      "Los tres iconos alineados horizontalmente en el centro",
+      "La barra de navegación con cinco iconos en la base"
+    ],
+    "zonas": [
+      1,
+      3,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

@@ -106,7 +106,7 @@ export function PaperSegments<T extends string>({ options, value, names, onChang
 }
 
 // React Native Web forwards these CSS properties. They are only applied on web.
-const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
+export const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
 
 export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {

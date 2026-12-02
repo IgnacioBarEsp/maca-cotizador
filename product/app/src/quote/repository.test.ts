@@ -11,11 +11,12 @@ import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFa
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
-  anotherVersion, changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  readQuotes, repriceDraft, resizeDraft, saveClient, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
+  anotherVersion, changedPriceSuggestion, createClientFromPicker, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
+  newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
 import { unreadableText } from '../ui/labels';
+import { readClientRelationships } from './clientRelationship';
 
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
@@ -51,7 +52,7 @@ const clientInput: ClientInput = { name: 'Lía Ficticia', phone: '(555) 000 0001
 
 async function addClient(deps: CatalogDeps): Promise<string> {
   const result = await saveClient(deps, null, clientInput);
-  if (result.status === 'duplicate') throw new Error('La ficha ficticia ya existe.');
+  if (result.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
   return result.id;
 }
 
@@ -131,12 +132,37 @@ describe('cotizaciones y clientes de la app', () => {
     const stored = records.find((record) => record.entity === 'quote' && record.id === saved.id)!;
     const newer = { ...stored, id: 'cotizacion-de-una-version-nueva', fields: { ...stored.fields, status: 'en_pedido' } };
     const spike = { ...stored, id: 'cotizacion-del-spike', fields: { name: 'Ramo del spike', totalCents: 1000 } };
-    const book = readQuotes([...records, newer, spike]);
+    const forClient = { ...newer, id: 'cotizacion-de-lia', fields: { ...newer.fields, clientId: 'lia' } };
+    const book = readQuotes([...records, newer, spike, forClient, { ...forClient, id: 'de-baja', deleted: true }]);
     expect(book.quotes.map(({ id }) => id)).toEqual([saved.id]);
-    expect(book.unreadable).toBe(1);
+    expect(book.unreadable).toBe(2);
+    expect(book.unreadableWithoutClient).toBe(true);
+    expect(book.unreadableClientIds).toEqual(new Set(['lia']));
+    expect(readQuotes([...records, spike]).unreadableWithoutClient).toBe(false);
     expect(readQuotes(records).unreadable).toBe(0);
     expect(unreadableText(1)).toBe('Hay 1 cotización que esta versión de la app no puede mostrar. Actualiza la app para verla.');
     expect(unreadableText(3)).toContain('Hay 3 cotizaciones');
+  });
+
+  it.each(['references', 'lines'] as const)('proyecta huecos de Clientes para una enviada sin %s sin alterar el contador de Cotizar', async (field) => {
+    const { deps, draft } = await fixture();
+    const clientId = await addClient(deps);
+    const saved = await saveDraft(deps, editDraft(draft, { clientId }));
+    await transitionQuote(deps, saved.id, 'enviada');
+    const record = (await deps.store.getRecord('quote', saved.id))!;
+    const fields = { ...record.fields };
+    delete fields[field];
+    const spike = { ...record, id: 'spike', fields: { totalCents: 520, clientId, note: 'Prueba del spike' } };
+    const knownBook = readQuotes([{ ...record, fields }, spike]);
+    expect(knownBook).toMatchObject({ unreadable: 0, unreadableClientIds: new Set([clientId]), unreadableWithoutClient: false });
+    expect(readClientRelationships(knownBook, null).figures(clientId)).toMatchObject({
+      listDatum: 'Cifras incompletas', warning: 'Cifras incompletas', level: null, conversion: null,
+    });
+    const globalBook = readQuotes([{ ...record, fields: { ...fields, clientId: null } }, spike]);
+    expect(globalBook).toMatchObject({ unreadable: 0, unreadableClientIds: new Set(), unreadableWithoutClient: true });
+    expect(readClientRelationships(globalBook, null).figures(clientId)).toMatchObject({
+      listDatum: null, warning: 'Algunas cifras pueden estar incompletas', level: null, conversion: null,
+    });
   });
 
   it('conserva un precio escrito incluso si igualaba la sugerencia al guardar y reabrir', async () => {
@@ -536,11 +562,113 @@ describe('cotizaciones y clientes de la app', () => {
     expect(a.status).toBe('saved');
     expect(b).toMatchObject({ status: 'duplicate', client: { name: 'Lía Ficticia', phone: '+525550000001' } });
     const { clients } = await loadQuotes(deps.store);
+    expect(clients[0]?.createdAt).toBe(deps.now());
     expect(searchClients(clients, 'LIA FICT')).toEqual(clients);
     expect(searchClients(clients, '555 000-0001')).toEqual(clients);
     expect(searchClients(clients, '+52 (555) 000-0001')).toEqual(clients);
     expect(searchClients(clients, '555 000-0002')).toEqual([]);
     await expect(saveClient(deps, null, { ...clientInput, phone: '12' })).rejects.toThrow('Revisa el número');
     expect(await deps.store.listPending()).toHaveLength(1);
+  });
+
+  it('editar la nota a partir de la ficha vista conserva el teléfono y canal cambiados por la socia', async () => {
+    const deps = dependencies();
+    const id = await addClient(deps);
+    const record = (await deps.store.getRecord('client', id))!;
+    await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2,
+      fields: { ...record.fields, phone: '+525550000002', channel: 'instagram' },
+    }], {});
+    await expect(saveClientField(deps, id, clientInput, 'notes', 'Rosas blancas')).resolves.toEqual({ status: 'saved', id });
+    expect((await loadQuotes(deps.store)).clients[0]).toMatchObject({
+      id, phone: '+525550000002', channel: 'instagram', notes: 'Rosas blancas', createdAt: deps.now(),
+    });
+  });
+
+  it('revalida el alta del selector al escribir y conserva las homónimas en Clientes', async () => {
+    const deps = dependencies();
+    const store = deps.store;
+    const getRecord = store.getRecord.bind(store);
+    vi.spyOn(store, 'getRecord').mockImplementationOnce(async (entity, id) => {
+      await store.applyPullPage([{
+        entity: 'client', id: 'clienta-remota', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
+        fields: { name: 'Agata Carrera', channel: 'whatsapp', createdBy: 'socia', createdAt: deps.now() },
+      }], {});
+      return getRecord(entity, id);
+    });
+    expect(await createClientFromPicker(deps, ' Ágata  Carrera ')).toEqual({ status: 'exists' });
+    expect((await loadQuotes(store)).clients.map(({ id }) => id)).toEqual(['clienta-remota']);
+    expect(await store.listPending()).toEqual([]);
+    expect(await saveClient(deps, null, { ...clientInput, phone: '', name: 'Ágata Carrera' })).toMatchObject({ status: 'saved' });
+    expect((await loadQuotes(store)).clients).toHaveLength(2);
+  });
+
+  it.each(['name', 'notes'] as const)('preserva %s cuando la socia cambió ese mismo campo antes de guardar', async (field) => {
+    const deps = dependencies();
+    const id = await addClient(deps);
+    const record = (await deps.store.getRecord('client', id))!;
+    const pending = (await deps.store.listPending()).length;
+    await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, [field]: 'Valor remoto ficticio' } }], {});
+    expect(await saveClientField(deps, id, clientInput, field, 'Valor local ficticio')).toMatchObject({
+      status: 'conflict', field, client: { id, [field]: 'Valor remoto ficticio' },
+    });
+    expect(await saveClientField(deps, id, clientInput, field, 'Valor remoto ficticio')).toEqual({ status: 'saved', id });
+    expect(await deps.store.listPending()).toHaveLength(pending);
+    expect((await deps.store.getRecord('client', id))?.fields[field]).toBe('Valor remoto ficticio');
+  });
+
+  it.each(['notes', 'name'] as const)('conserva una revisión de %s llegada entre la lectura y la escritura', async (remoteField) => {
+    const deps = dependencies();
+    const id = await addClient(deps);
+    const record = (await deps.store.getRecord('client', id))!;
+    const read = deps.store.getRecord.bind(deps.store);
+    vi.spyOn(deps.store, 'getRecord').mockImplementationOnce(async (entity, key) => {
+      const old = await read(entity, key);
+      await deps.store.applyPullPage([{ ...record, revision: 2, seq: 2, fields: { ...record.fields, [remoteField]: 'Valor remoto ficticio' } }], {});
+      return old;
+    });
+    const result = await saveClientField(deps, id, clientInput, 'notes', 'Nota local ficticia');
+    expect(result.status).toBe(remoteField === 'notes' ? 'conflict' : 'saved');
+    const notes = remoteField === 'notes' ? 'Valor remoto ficticio' : 'Nota local ficticia';
+    expect((await read('client', id))?.fields).toMatchObject({ notes, [remoteField]: 'Valor remoto ficticio' });
+  });
+
+  it.each([
+    ['name', 'Lía de prueba', 'Lía de prueba'],
+    ['notes', '', null],
+    ['phone', '(555) 000-0002', '+525550000002'],
+    ['channel', 'instagram', 'instagram'],
+  ] as const)('la edición en el lugar de %s encola solo su campo', async (field, value, stored) => {
+    const deps = dependencies();
+    const base = { ...clientInput, notes: 'Prefiere peonías blancas' };
+    const created = await saveClient(deps, null, base);
+    if (created.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
+    expect(await saveClientField(deps, created.id, base, field, value)).toEqual(created);
+    const pending = await deps.store.listPending();
+    expect(pending).toHaveLength(2);
+    expect(pending.at(-1)?.op.fields).toEqual({ [field]: stored });
+  });
+
+  it('rechaza el nombre vacío y el teléfono duplicado como cambios de un campo', async () => {
+    const deps = dependencies();
+    const existing = await addClient(deps);
+    const base = { ...clientInput, name: 'Vera Ficticia', phone: '' };
+    const created = await saveClient(deps, null, base);
+    if (created.status !== 'saved') throw new Error('No se creó la ficha ficticia.');
+    await expect(saveClientField(deps, created.id, base, 'name', ' ')).rejects.toThrow();
+    expect(await saveClientField(deps, created.id, base, 'phone', clientInput.phone)).toMatchObject({
+      status: 'duplicate', client: { id: existing },
+    });
+    expect(await deps.store.listPending()).toHaveLength(2);
+    expect((await loadQuotes(deps.store)).clients.find(({ id }) => id === created.id)).toMatchObject({ name: base.name, phone: null });
+  });
+
+  it('sugiere el nombre de alta con sus acentos y omite coincidencias exactas y búsquedas por teléfono', async () => {
+    const deps = dependencies();
+    await addClient(deps);
+    const { clients } = await loadQuotes(deps.store);
+    expect(newClientName(clients, '  Ágata Ficticia  ')).toBe('Ágata Ficticia');
+    expect(newClientName(clients, '  LIA FICTICIA ')).toBeNull();
+    expect(newClientName(clients, '(555) 000-0001')).toBeNull();
+    expect(newClientName(clients, '   ')).toBeNull();
   });
 });

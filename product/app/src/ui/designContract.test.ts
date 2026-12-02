@@ -103,7 +103,104 @@ function usesOriginalOrderPieces(text: string, expected: string[]) {
     && !/<(?:Chips|Field|Icon|Empty)\b|\b(?:iconCircle|iconBubble)\b/.test(text);
 }
 
+function clientRelationshipViolations(text: string): string[] {
+  const violations = reorganizedViolations(text);
+  const ordered = [
+    'styles.profileName', '<RelationshipBow', 'onPress={onToggleChannel}', 'field="phone"', 'accessibilityLabel="Escribir"',
+    'accessibilityLabel="Llamar"', 'accessibilityLabel="Cotizar"', 'styles.ribbon}', 'styles.conversion}', 'field="notes"', 'history.map',
+  ];
+  const profile = text.split('export function ClientProfile')[1]?.split('const styles')[0] ?? '';
+  if (/<Icon\b[^>]*\bname=["']plus["']|<ChevronRow\b|\bVer\s+(?:sus|los|tus)\b|\bpreviewRows\(/.test(profile)) {
+    violations.push('acciones retiradas de la ficha');
+  }
+  let position = -1;
+  for (const part of ordered) {
+    const next = profile.indexOf(part, position + 1);
+    if (next === -1) {
+      violations.push('orden de la ficha');
+      break;
+    }
+    position = next;
+  }
+  if (!['listName', 'profileName', 'note', 'historyName'].every((style) =>
+    new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
+  if (!/editable:\s*\{[^}]*borderBottomColor: color\.clientEditable[^}]*borderBottomWidth: 1\.5/.test(text)
+    || !text.includes('style={[typography, styles.editable, styles.inlineInput,')
+    || !text.includes('style={[typography, styles.editable]}')
+    || !profile.includes('style={[styles.detail, styles.editable]}')) {
+    violations.push('subrayado de edición');
+  }
+  if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
+    || (profile.match(/<RelationshipBow\b/g) ?? []).length !== 1
+    || !profile.includes("{atHome && <RelationshipBow />}") || !profile.includes("const atHome = level === 'Clienta de casa'")
+    || (text.match(/<RelationshipBow\b/g) ?? []).length !== 2
+    || /variant="gold"|<(?:BowRule|GoldRibbon)\b|color\.(?:logoGold\w*|softGold|goldInk|gold)\b/.test(text)
+    || (text.match(/color\.goldText\b/g) ?? []).length !== 1) violations.push('moño único');
+  if (/\b(?:formatMoney|paymentSummary|balance|folio|statusNames|isExpired|state|status)\b|<(?:Card|AmountPanel|PaperRow)\b|Sus ramos|Editar ficha/.test(text)) {
+    violations.push('datos o controles fuera de Clientes');
+  }
+  if (!/ribbonFill:\s*\{[^}]*backgroundColor: color\.ink/.test(text)
+    || !text.includes('history.length >= 4 && index < history.length - 1 && styles.divider')) violations.push('listón y divisores');
+  const datum = /^\s*datum:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
+  const historyType = /^\s*historyType:\s*\{([^}]*)\}/m.exec(text)?.[1] ?? '';
+  if ([datum, historyType].some((style) => !/\bflexShrink:\s*0\b/.test(style) || /\bmaxWidth\b/.test(style))
+    || !text.includes('style={[styles.historyDetail, styles.historyType]}>{label}')) violations.push('dato de una línea');
+  if (!/^\s*listName:\s*\{[^}]*\bflex:\s*1\b[^}]*\bminWidth:\s*0\b/m.test(text)
+    || !text.includes("native: { numberOfLines: 2, ellipsizeMode: 'clip' as const }")
+    || !text.includes("web: { maxHeight: listNameLineHeight * 2, overflow: 'hidden' as const }")
+    || !text.includes('<Text style={styles.listName} {...nativeListNameLimit}>')) violations.push('nombre hasta dos líneas');
+  return violations;
+}
+
+function clientFormViolations(text: string) {
+  return /\bClientForm\b|<(?:Field|Chips|Card)\b|(?:Editar|Nueva|Guardar) ficha|kind:\s*['"]edit['"]/.test(text);
+}
+
 describe('contrato visual', () => {
+  it('Clientes conserva la ficha aprobada y su subrayado se distingue sobre crema', () => {
+    expect(clientRelationshipViolations(source('ClientRelationships.tsx'))).toEqual([]);
+    expect(source('ClientsScreen.tsx')).toContain('<ClientList title="Clientes"');
+    expect(source('ClientRelationships.tsx')).toMatch(/<Text accessibilityRole="header" style=\{styles\.listTitle\}>\{title\}<\/Text>\s*\{add\}/);
+    expect(source('SettingsScreen.tsx')).toMatch(/<ChevronRow label=\{.*Ver tus.*\}[\s\S]*<ChevronRow label="Calcular porcentaje"/);
+    expect(clientFormViolations(source('ClientsScreen.tsx') + source('ClientRelationships.tsx'))).toBe(false);
+    expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
+    for (const ink of [color.ink, color.muted, color.goldText]) expect(contrast(ink, color.cream)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([
+    ['serif', 'listName: { fontFamily: fontAssets.serif', 'listName: { fontFamily: fontAssets.sans'],
+    ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
+    ['subrayado de edición', 'typography, styles.editable, styles.inlineInput', 'typography, styles.inlineInput'],
+    ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
+    ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
+    ['acciones retiradas de la ficha', '{client && history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{client && history.map'],
+    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{formatMoney(price)}</Text>'],
+    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{paymentSummary(order.total)}</Text>'],
+    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{order.folio} {order.state}</Text>'],
+    ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{quote.status}</Text>'],
+    ['datos o controles fuera de Clientes', '<RelationshipBow />', '<Card><RelationshipBow /></Card>'],
+    ['píldora', '{atHome && <RelationshipBow />}', '{atHome && <Badge />}'],
+    ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
+    ['color no sólido', 'borderBottomColor: color.clientEditable', "borderBottomColor: 'rgba(46,74,99,0.5)'"],
+    ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
+    ['título con punto', '{value || example}</Text>', '<Title>Clientes.</Title></Text>'],
+    ['texto cortado', '<Text style={styles.listName}', '<Text numberOfLines={1} style={styles.listName}'],
+    ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
+    ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
+    ['nombre hasta dos líneas', 'numberOfLines: 2, ellipsizeMode:', 'numberOfLines: 3, ellipsizeMode:'],
+    ['nombre hasta dos líneas', "ellipsizeMode: 'clip' as const", "ellipsizeMode: 'tail' as const"],
+    ['nombre hasta dos líneas', 'maxHeight: listNameLineHeight * 2', 'maxHeight: listNameLineHeight * 3'],
+  ])('Clientes detecta %s en una copia modificada', (rule, before, after) => {
+    withMutatedCopy('ClientRelationships.tsx', before, after, (read) =>
+      expect(clientRelationshipViolations(read('ClientRelationships.tsx'))).toContain(rule));
+  });
+
+  it.each(['<ClientForm />', '<Field label="Nombre" />', "type Next = { kind: 'edit' }", '<Title>Guardar ficha</Title>'])(
+    'Clientes rechaza la pantalla de formulario %s', (mutation) => {
+      expect(clientFormViolations(source('ClientsScreen.tsx') + mutation)).toBe(true);
+    },
+  );
+
   it.each(reorganizedScreens)('%s conserva el contrato visual de la reorganización', (file) => {
     const screen = source(file);
     expect(reorganizedViolations(screen)).toEqual([]);
@@ -237,7 +334,7 @@ describe('contrato visual', () => {
     for (const token of [color.priceEditable, color.pricePlaceholder]) {
       expect(contrast(token, color.cream)).toBeGreaterThanOrEqual(3);
     }
-    withMutatedCopy('theme.ts', color.priceEditable, '#C3C7C8', (read) => {
+    withMutatedCopy('theme.ts', `priceEditable: '${color.priceEditable}'`, "priceEditable: '#C3C7C8'", (read) => {
       const weak = /priceEditable: '(#[0-9A-F]{6})'/.exec(read('theme.ts'))?.[1];
       expect(weak && contrast(weak, color.cream)).toBeLessThan(3);
     });

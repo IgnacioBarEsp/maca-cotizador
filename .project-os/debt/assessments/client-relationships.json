@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "client-relationships",
+  "date": "2026-12-01",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
+      "artifact": "product/app/src/ui/ClientsScreen.tsx",
+      "source": "Cierre de 134-A: S21 por lotes por decisión de Ignacio",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La edición en el lugar del nombre, la nota, el teléfono y el canal, Cotizar y la ventana del canal se verificaron en Edge, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto que en Edge.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64, y verificar en el S21 o en el emulador maca_qa: la edición en el lugar, el teclado, Atrás con un guardado pendiente, la ventana del canal y Cotizar con la clienta preasignada.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-021-client-relationships.md",
+          "date": "2026-12-01"
+        }
+      ],
+      "verification": {
+        "method": "Revisión de E-021: el S21 cubrió fc63190 y a32d72b; D2 y D12 solo Edge.",
+        "result": "Confirmado: falta la verificación física de D2 y D12.",
+        "date": "2026-12-01"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cierre de 134-A. Dos revisiones independientes de código y dos de diseño, todo corregido o decidido por Ignacio (D-05 → D12). Los canales nuevos pasan a 134-B por cambiar el modelo compartido; no son deuda, sino alcance de 134-B."
+}

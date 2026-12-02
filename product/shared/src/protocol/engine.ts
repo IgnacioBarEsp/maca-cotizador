@@ -116,11 +116,12 @@ export class SyncEngine {
     if (isOrderWrite(entity) && !(await this.ordersEnabled())) throw new Error(ORDERS_PAUSED);
   }
 
-  create(entity: EntityName, id: string, fields: Fields): Promise<Operation> {
+  create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>): Promise<Operation> {
     return this.serialize(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
+      if (checkBeforeWrite) await checkBeforeWrite();
       const op = this.op(entity, id, 'create', fields, isProtected(entity) ? { baseRevision: 0, prevOpId: null } : {});
       await this.store.saveLocalMutation(this.localRecord(entity, id, fields), op);
       return op;

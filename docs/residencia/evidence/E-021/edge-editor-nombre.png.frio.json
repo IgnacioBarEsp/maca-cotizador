@@ -1,0 +1,42 @@
+{
+  "captura": "edge-editor-nombre.png",
+  "sha256": "a488e858858f787ba3f1a2ec17271910c7799ff65b5922536837f9fe9c1b64f5",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T18:36:20.210Z",
+  "esperado": {
+    "proposito": "Editar la ficha de Lía con el nombre listo para escribir.",
+    "accion_principal": "Guardar los cambios a la ficha."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para actualizar o editar la información de contacto y las preferencias de un cliente específico.",
+    "accion_principal": "Se guardarán los cambios que hice en los datos del cliente, como su teléfono, redes sociales o sus gustos personales.",
+    "dudas": [
+      "¿Qué pasa si selecciono 'Otro' en el método de contacto?",
+      "¿A qué se refiere exactamente con 'Plataforma'?",
+      "¿Puedo agregar más de un número de teléfono si el cliente tiene varios?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de edición y la acción de guardar los cambios en la ficha del cliente.",
+  "primer_vistazo": {
+    "esperado": [
+      "El título Editar ficha y el campo Nombre con foco",
+      "Los controles de teléfono, canal y nota",
+      "El botón Guardar ficha al pie de la pantalla"
+    ],
+    "miro": [
+      "el botón rectangular azul oscuro grande en la parte inferior",
+      "el botón ovalado azul oscuro pequeño a la izquierda en el centro",
+      "el recuadro rectangular blanco grande sobre el botón inferior"
+    ],
+    "zonas": [
+      3,
+      0,
+      1
+    ],
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
+  }
+}

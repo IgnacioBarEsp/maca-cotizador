@@ -1,0 +1,43 @@
+{
+  "captura": "edge-ficha-5-de-8.png",
+  "sha256": "2f3b50692828ba74d36f1292eb27ed4cc324ea73170b0e781a7f6e6a1b3d6438",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T19:16:54.209Z",
+  "esperado": {
+    "proposito": "Ver la ficha y los ramos de Lía y poder cotizarle de nuevo.",
+    "accion_principal": "Abrir una cotización nueva para Lía con el signo más al final del historial."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver el historial de pedidos, preferencias y datos de contacto de una cliente específica.",
+    "accion_principal": "Contactar directamente a la cliente por WhatsApp o llamada telefónica.",
+    "dudas": [
+      "¿Qué significa exactamente el distintivo 'Clienta de casa'?",
+      "¿Cómo se calcula automáticamente que 5 de 8 cotizaciones se volvieron pedido?",
+      "¿Dónde puedo ver los precios finales que pagó por esos ramos?",
+      "¿El botón de 'Ver sus 9 ramos' me lleva a las fotos o solo a la lista de nombres?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario no identificó la acción principal de abrir una nueva cotización, enfocándose en el contacto directo.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre grande Lía Ficticia",
+      "Los últimos ramos y la fila Ver sus 9 ramos",
+      "El signo más debajo de los ramos"
+    ],
+    "miro": [
+      "el bloque de texto grande y oscuro en la parte superior izquierda",
+      "la barra horizontal con iconos en la base inferior",
+      "el pequeño punto amarillo debajo del título principal"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "captura": "edge-ficha-d12-ventana-canal.png",
+  "sha256": "b8a5cd6fd660e52f1a274b22d246d6a3a38fdb1a4708616bbe86e8742c259127",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-02T03:36:57.766Z",
+  "esperado": {
+    "proposito": "Elegir el canal por el que Lía contacta al taller.",
+    "accion_principal": "Tocar un canal para guardarlo y cerrar esta ventana en la ficha de Lía."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver la información de contacto y el historial de pedidos de una cliente específica.",
+    "accion_principal": "Seleccionar o cambiar el canal por el cual la cliente se comunica conmigo.",
+    "dudas": [
+      "¿Puedo seleccionar más de una opción a la vez?",
+      "¿Se guarda automáticamente al tocar una opción o hay que darle a algún botón de guardar?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente la acción principal de seleccionar el canal de contacto.",
+  "primer_vistazo": {
+    "esperado": [
+      "Los nombres de los seis canales",
+      "El canal actual con check",
+      "La fila que se toca para cambiar el canal"
+    ],
+    "miro": [
+      "el rectángulo blanco grande en el centro",
+      "la línea de texto oscura y gruesa en la parte superior izquierda",
+      "la barra horizontal gris con iconos en la parte inferior"
+    ],
+    "zonas": [
+      0,
+      0,
+      3
+    ],
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
+  }
+}

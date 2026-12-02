@@ -28,14 +28,15 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toMatch(/<BackScope active=\{!hideTabs\}>[\s\S]+?<ClientsScreen[\s\S]+?<\/BackScope>/);
     expect(root).toMatch(/<QuoteFlow[\s\S]+?backLabel=\{history.*: tabLabel\}/);
     expect(root).toContain("onBack={() => { api.setMessage(''); setQuote(null); }}");
-    expect(clients).toContain('onPress={() => onOpenQuote(quote)}');
+    expect(clients).toContain('if (quote) onOpenQuote(quote);');
   });
 
   it('Atrás cierra la vista de la pestaña antes de volver a Cotizar', () => {
     expect(root.indexOf('<TabRootBack tab=')).toBeLessThan(root.indexOf('<BackScope active='));
     expect(root).toContain("active={api.phase === 'lista' && !hideTabs} onSelect={setTab}");
-    expect(clients).toContain("api.phase === 'lista' && view.kind !== 'list' && !formOpen");
-    expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/\{header\}\s*<Screen>\s*<Title size="title">Clientes<\/Title>/);
+    expect(clients).toContain("api.phase === 'lista' && view.kind === 'profile' && !client");
+    expect(clients).toContain("useBack(back, api.phase === 'lista')");
+    expect(clients.split('export function ClientsScreen')[1]?.split('const styles')[0]).toMatch(/<Screen>\s*<ClientList title="Clientes"/);
   });
 
   it('la respuesta a un aviso abre Pedidos y carga el destino calculado', () => {

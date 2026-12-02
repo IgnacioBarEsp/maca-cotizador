@@ -55,7 +55,17 @@ El 30 de noviembre de 2026 el protocolo se recortó después de 12 rondas de la 
 
 ## Paso 3. Patrones de la casa
 
+- **Editar en el lugar:** lo subrayado se edita ahí mismo, con su misma tipografía; una acción sencilla (nombre, nota, teléfono, una opción) nunca abre otra pantalla ni un formulario genérico. Cada acción de cada pantalla se audita con este protocolo, también las más básicas (Ignacio, 1 de diciembre de 2026, D2 de #134).
+- **Lápiz junto a lo editable:** un lápiz de tinta pequeño acompaña lo subrayado que se edita en el lugar (nombre, teléfono, canal, nota). Separa «tocar para corregir» de «tocar para llamar o escribir» (Ignacio, 1 de diciembre de 2026, D12 de #134).
+- **Patrones aprobados por Ignacio el 1 de diciembre de 2026** (rondas 1 del editor de cotización, el detalle del pedido, convertir en pedido y #135):
+  - **P1:** la cifra protagonista (precio, saldo, anticipo) va sobre el fondo, sin recuadro de color.
+  - **P2:** las opciones son filas con un check de tinta, sin fondo, sin segmentos ni chips. El crema dorado queda para la fila elegida de una lista editable, como en E1.
+  - **P3:** la acción principal es texto, o contorno si es la única de la pantalla; nunca relleno.
+  - **P4:** el título nombra el ramo y la clienta, no un folio.
+  - **P5:** sin asistentes de pasos para menos de 6 datos; las filas se llenan en el lugar.
+  - **P6:** «Descartar» aparece al regresar con cambios, como confirmación en el lugar, no como botón fijo.
 - **Agregar:** un «+» de trazo fino al final de la lista agrega una fila vacía igual a las demás, como en Recordatorios de Apple y en Things. Sin hojas, sin listas de sugerencias y sin botones con relleno.
+- **Listas largas:** con más de 4 filas, se muestran 3 y una fila «Ver …», que despliega el resto en el mismo lugar, para que el «+» siga a la vista. Una lista que es el contenido de la pantalla y tiene búsqueda, como Clientes, no se recorta: su «+» va en la fila del título, como en Contactos (Ignacio, 1 de diciembre de 2026, D11 de #134).
 - **Quitar:** deslizar a la izquierda, con «Deshacer». Por accesibilidad hay además una alternativa con un solo toque: dejar la fila vacía, o mantenerla presionada para ver «Quitar». Nunca un bloque rojo permanente.
 - **Herramientas y detalles avanzados:** se esconden detrás de una fila que abre su pantalla, como «Calcular porcentaje ›» al final de Precios y descuentos. Así la complejidad no se siente (Moonlitt).
 - **Referencia callada:** un dato de contexto que casi no cambia (el precio completo en la calculadora) va en gris y es de solo lectura. Se edita en su propia fila, porque cada acción tiene un solo efecto (Ignacio, 1 de diciembre de 2026, en #121; antes era un número subrayado que desplegaba su control, de Gemini, v3.11).

@@ -1,0 +1,42 @@
+{
+  "captura": "edge-e1-lista-larga.png",
+  "sha256": "a10f8fd3c2b0fd84f00643efe9e8142a7273071d419e208e7d302f94b0f5defa",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T19:17:49.783Z",
+  "esperado": {
+    "proposito": "Revisar o editar los precios del taller y poder desplegar la lista de nueve precios.",
+    "accion_principal": "Abrir la calculadora con Calcular porcentaje."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para configurar los diferentes niveles de precios y márgenes de ganancia que le doy a mis ramos según el descuento.",
+    "accion_principal": "Crear un nuevo nivel de precio con un factor de costo diferente al estándar.",
+    "dudas": [
+      "¿Qué significa 'Ver tus 9 precios' exactamente?",
+      "¿Cómo se vinculan estos porcentajes automáticamente cuando estoy en la pestaña de Cotizar?",
+      "¿Para qué sirve el botón de 'Calcular porcentaje' si ya conozco mis factores?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que la pantalla sirve para configurar los niveles de precios y márgenes.",
+  "primer_vistazo": {
+    "esperado": [
+      "El título Precios y descuentos y la foto del ramo",
+      "Los tres primeros precios y la fila Ver tus 9 precios",
+      "Calcular porcentaje al final"
+    ],
+    "miro": [
+      "el rectángulo grande de tonos cálidos en la parte superior central",
+      "la barra horizontal con iconos en la base inferior",
+      "el bloque de líneas horizontales oscuras en el centro"
+    ],
+    "zonas": [
+      1,
+      0,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

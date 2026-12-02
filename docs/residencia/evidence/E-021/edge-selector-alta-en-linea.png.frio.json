@@ -1,0 +1,41 @@
+{
+  "captura": "edge-selector-alta-en-linea.png",
+  "sha256": "676f68eb417dfc3c5a64c66555525ec6ce7e5e776e117b42274ca7581adb1780",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:03:04.112Z",
+  "esperado": {
+    "proposito": "Elegir la persona para una cotización o dar de alta el nombre buscado.",
+    "accion_principal": "Tocar la fila con + para crear a Ágata Ficticia y asignarla a la cotización."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para elegir a qué cliente le voy a hacer el presupuesto o para registrar uno nuevo.",
+    "accion_principal": "Seleccionar al cliente 'Agata Ficticia' para empezar a armar su cotización.",
+    "dudas": [
+      "¿Qué pasa si el cliente no está en la lista?",
+      "¿Si le doy al botón de '+' se abre un formulario para poner más datos del cliente como teléfono o dirección?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de elegir o registrar un cliente y la acción principal de asignar a Ágata Ficticia.",
+  "primer_vistazo": {
+    "esperado": [
+      "El título Para quién es",
+      "El nombre buscado",
+      "La fila con + y el nombre Ágata Ficticia"
+    ],
+    "miro": [
+      "el rectángulo blanco con borde oscuro en la parte superior central",
+      "la línea de texto oscura y gruesa sobre el rectángulo",
+      "el icono y texto pequeño en la esquina superior izquierda"
+    ],
+    "zonas": [
+      0,
+      1,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

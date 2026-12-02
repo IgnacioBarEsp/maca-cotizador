@@ -1,0 +1,42 @@
+{
+  "captura": "edge-lista-d12-plus-gris.png",
+  "sha256": "f52498f70c1cd2f7eda911c48df0ad85b014f7c2fc207335c771782eb73696f4",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-02T03:37:46.436Z",
+  "esperado": {
+    "proposito": "Encontrar a la clienta en el registro del taller.",
+    "accion_principal": "Tocar una fila para abrir la ficha de esa clienta."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es una lista de mis clientes donde puedo ver cuántos pedidos o cotizaciones ha hecho cada uno.",
+    "accion_principal": "Registrar a un cliente nuevo en mi base de datos.",
+    "dudas": [
+      "¿Qué significa el icono de las tijeras que aparece junto al nombre de Lía Ficticia?",
+      "¿Por qué Vera Ficticia dice 'Nueva' en lugar de mostrar un número de pedidos?",
+      "Si toco el nombre de una persona, ¿me deja ver su historial completo o solo sus datos de contacto?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "La acción principal entendida (registrar un cliente) no coincide con la acción esperada (abrir la ficha de una clienta).",
+  "primer_vistazo": {
+    "esperado": [
+      "Los nombres de las clientas",
+      "El campo de búsqueda",
+      "El + gris para agregar una clienta"
+    ],
+    "miro": [
+      "El texto grande y oscuro en la esquina superior izquierda",
+      "El pequeño punto amarillo en el centro de la lista",
+      "La barra de iconos pequeños y grises en la base inferior"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

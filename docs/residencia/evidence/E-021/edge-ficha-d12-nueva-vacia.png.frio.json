@@ -1,0 +1,40 @@
+{
+  "captura": "edge-ficha-d12-nueva-vacia.png",
+  "sha256": "41872ab3c8231cba399bd82a2496cd9bfed001959beab9e7d3be1b28e1384b16",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-02T03:38:44.500Z",
+  "esperado": {
+    "proposito": "Dar de alta una clienta en la ficha vacía.",
+    "accion_principal": "Escribir y confirmar Nombre para dar de alta a la clienta."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para registrar los datos de un cliente nuevo o editar la información de uno que ya tengo.",
+    "accion_principal": "Poder escribir el nombre, teléfono y notas del cliente para guardarlos en mi lista.",
+    "dudas": [
+      "No veo ningún botón de 'Guardar' o 'Aceptar' para confirmar los datos que escriba."
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de registro y la acción principal de escribir el nombre.",
+  "primer_vistazo": {
+    "esperado": [
+      "El campo Nombre enfocado en serif grande",
+      "Los ejemplos de canal, teléfono y nota",
+      "El regreso a Clientes"
+    ],
+    "miro": [
+      "el bloque de texto grande y oscuro en la parte superior central",
+      "la barra de navegación con iconos en la parte inferior",
+      "el icono pequeño en la esquina superior izquierda"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

@@ -124,11 +124,14 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
   );
 });
 
-export function Screen({ children, footer, scrollKey }: { children: ReactNode; footer?: ReactNode; scrollKey?: string | number }) {
-  const scroll = useRef<ScrollView>(null);
+export function Screen({ children, footer, scrollKey, scrollRef }: {
+  children: ReactNode; footer?: ReactNode; scrollKey?: string | number; scrollRef?: React.RefObject<ScrollView | null>;
+}) {
+  const internalScroll = useRef<ScrollView>(null);
+  const scroll = scrollRef ?? internalScroll;
   useEffect(() => {
     if (scrollKey !== undefined) scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [scrollKey]);
+  }, [scroll, scrollKey]);
   return (
     <LayoutAnimationConfig skipExiting>
       <View style={styles.flex} collapsable={false}>
@@ -138,6 +141,14 @@ export function Screen({ children, footer, scrollKey }: { children: ReactNode; f
         {footer}
       </View>
     </LayoutAnimationConfig>
+  );
+}
+
+export function ChevronRow({ label, onPress, expanded }: { label: string; onPress: () => void; expanded?: boolean }) {
+  return (
+    <Tap wide instant style={styles.chevronRow} accessibilityLabel={label} expanded={expanded} onPress={onPress}>
+      <Text style={type.heading}>{label}</Text><Icon name="chevron" size={15} tint={color.muted} />
+    </Tap>
   );
 }
 
@@ -357,6 +368,7 @@ interface FieldProps {
   prefix?: string;
   plain?: boolean;
   editable?: boolean;
+  autoFocus?: boolean;
 }
 
 const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']>, TextInputProps['inputMode']>> = {
@@ -365,7 +377,7 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
   'phone-pad': 'tel',
 };
 
-export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable }: FieldProps) {
+export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus }: FieldProps) {
   return (
     <View style={styles.field}>
       <Text style={plain ? type.strong : type.label}>{label}</Text>
@@ -381,6 +393,7 @@ export function Field({ label, value, onChangeText, error, hint, placeholder, ke
           style={[styles.input, multiline && styles.inputMultiline]}
           value={value}
           editable={editable}
+          autoFocus={autoFocus}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={color.muted}
@@ -685,11 +698,13 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function SearchBox({ value, onChangeText, placeholder }: { value: string; onChangeText: (text: string) => void; placeholder: string }) {
+export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain }: {
+  value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel?: string; plain?: boolean;
+}) {
   return (
-    <View style={styles.search}>
+    <View style={plain ? styles.plainSearch : styles.search}>
       <Icon name="search" size={18} tint={color.muted} />
-      <TextInput accessibilityLabel={placeholder} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={styles.searchInput} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search" />
+      <TextInput accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted} style={[styles.searchInput, plain && styles.plainSearchInput]} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search" />
     </View>
   );
 }
@@ -700,6 +715,7 @@ export const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   screen: { flex: 1, backgroundColor: color.cream },
   content: { padding: space.xl, gap: space.lg, paddingBottom: 110 },
+  chevronRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   brandBar: { backgroundColor: color.logo, paddingHorizontal: space.xl, paddingTop: space.md, paddingBottom: 24, zIndex: 2 },
   brandClip: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
   brandFlowers: { position: 'absolute', right: -10, bottom: -26, opacity: 0.95 },
@@ -792,4 +808,6 @@ export const styles = StyleSheet.create({
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
   searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  plainSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },
+  plainSearchInput: { fontSize: 13.5 },
 });

@@ -1,0 +1,42 @@
+{
+  "captura": "edge-cotizacion-preasignada.png",
+  "sha256": "55fda2be08ed6105482aa012d3d5e74d1db16b35f0e33c57ff7798b07f1d56e5",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T18:40:30.467Z",
+  "esperado": {
+    "proposito": "Preparar una cotización de un ramo que ya tiene asignada a Lía Ficticia.",
+    "accion_principal": "Continuar a revisar la cotización antes de enviarla con Lista para enviar."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para armar la cotización detallada de un ramo específico para un cliente, mostrando el desglose de precios según diferentes márgenes.",
+    "accion_principal": "Enviar la cotización final al cliente o guardarla como pedido.",
+    "dudas": [
+      "¿Qué significan exactamente los porcentajes del 69% y 56% en mi negocio?",
+      "¿A dónde se envía la información cuando le doy a 'Lista para enviar' (¿WhatsApp, correo o solo se guarda?)?",
+      "¿El nombre 'Ramo de muestra' es lo que verá el cliente o es solo un espacio para yo ponerle un nombre interno?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende que la acción principal es enviar o guardar la cotización, cuando la acción esperada es continuar revisándola antes de enviarla.",
+  "primer_vistazo": {
+    "esperado": [
+      "El bloque Para tu cliente y la fila de Lía Ficticia",
+      "El precio o la receta del ramo",
+      "El botón Lista para enviar al pie de la pantalla"
+    ],
+    "miro": [
+      "el número grande y oscuro en la parte superior central",
+      "el botón rectangular azul oscuro en la parte inferior",
+      "la franja horizontal dorada en la parte superior"
+    ],
+    "zonas": [
+      2,
+      3,
+      0
+    ],
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
+  }
+}

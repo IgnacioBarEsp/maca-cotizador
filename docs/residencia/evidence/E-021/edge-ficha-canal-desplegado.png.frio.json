@@ -1,0 +1,42 @@
+{
+  "captura": "edge-ficha-canal-desplegado.png",
+  "sha256": "965f4a211cbfebd28d428a1c2211506000cad18eaea810aca246dd90d4438550",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:01:41.710Z",
+  "esperado": {
+    "proposito": "Cambiar el canal por el que Lía contacta al taller en su ficha.",
+    "accion_principal": "Elegir otro canal tocando una fila de la lista."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la ficha de contacto de una cliente específica para ver por qué medios se comunica conmigo y desde cuándo es cliente.",
+    "accion_principal": "Si toco uno de los iconos como Instagram o Facebook, creo que me llevará directamente a su perfil o me mostrará más información sobre ese contacto.",
+    "dudas": [
+      "¿Qué significa exactamente 'Plataforma'?",
+      "¿Puedo editar estos datos desde aquí o tengo que ir a otra sección?",
+      "¿Cómo puedo agregar una nueva cliente si no veo ningún botón de 'añadir'?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende la pantalla como una vista informativa y no como una acción para cambiar el canal de contacto.",
+  "primer_vistazo": {
+    "esperado": [
+      "El nombre y el canal actual",
+      "La lista de seis canales",
+      "El check de la opción elegida"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior izquierda",
+      "la barra de iconos pequeños en la base inferior",
+      "las líneas horizontales delgadas en el centro"
+    ],
+    "zonas": [
+      1,
+      0,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

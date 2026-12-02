@@ -1,0 +1,41 @@
+{
+  "captura": "edge-ficha-nueva-vacia.png",
+  "sha256": "d620c529e387af91001fa5101bc38db85818a85aea4881671113558d239a3f8f",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-01T20:38:00.168Z",
+  "esperado": {
+    "proposito": "Dar de alta una clienta escribiendo su nombre; el canal, el teléfono y la nota aparecen en la misma ficha.",
+    "accion_principal": "Escribir y confirmar Nombre para crear la ficha antes de completar el resto."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para registrar los datos de un nuevo cliente o editar la información de uno que ya tengo.",
+    "accion_principal": "Guardar la información del cliente para que aparezca en mi lista de Clientes.",
+    "dudas": [
+      "¿A qué se refiere con 'Canal'?",
+      "¿Puedo poner más de una nota o solo una?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "No identificó la acción específica de escribir y confirmar el nombre antes de completar el resto de los datos.",
+  "primer_vistazo": {
+    "esperado": [
+      "El campo Nombre enfocado en serif grande",
+      "Los ejemplos de canal, teléfono y nota",
+      "El regreso a Clientes"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior",
+      "la barra de iconos en la parte inferior",
+      "el pequeño icono en la esquina superior izquierda"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

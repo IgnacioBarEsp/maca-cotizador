@@ -1,5 +1,5 @@
 import { normalizeName, trimDecimal, type Material, type Variant } from '../../../shared/src/domain/catalog';
-import { validateRecord } from '../../../shared/src/domain/dictionary';
+import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
@@ -11,6 +11,7 @@ import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
+import { addClientReadGap, clientReadGaps } from './unreadableClients';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -64,12 +65,15 @@ export interface ClientRecord {
   phone: string | null;
   channel: ClientChannel;
   notes: string | null;
+  createdAt: string;
 }
 
 export interface QuoteBook {
   quotes: QuoteRecord[];
   /** Quotes made by the quoter that this version cannot read, for example after a newer version adds a field. */
   unreadable: number;
+  unreadableClientIds: ReadonlySet<string>;
+  unreadableWithoutClient: boolean;
   clients: ClientRecord[];
   validDays: number;
   depositPercent: number;
@@ -82,6 +86,12 @@ function readQuote(record: LocalRecord): QuoteRecord | null {
   // The pre-quoter spike records have no snapshot. They cannot be opened as real quotes.
   if (validateRecord('quote', record.fields)) return null;
   return presentQuote(record.id, record.fields);
+}
+
+const spikeQuoteFields = new Set(['totalCents', 'clientId', 'name', 'note']);
+
+function isSpikeQuote(fields: Fields): boolean {
+  return typeof fields.totalCents === 'number' && Object.keys(fields).every((field) => spikeQuoteFields.has(field));
 }
 
 function presentQuote(id: string, fields: Fields): QuoteRecord {
@@ -122,6 +132,7 @@ function readClient(record: LocalRecord): ClientRecord | null {
     phone: typeof record.fields.phone === 'string' ? normalizePhone(record.fields.phone) || null : null,
     channel: record.fields.channel as ClientChannel,
     notes: optionalText(record.fields.notes),
+    createdAt: record.fields.createdAt as string,
   };
 }
 
@@ -139,15 +150,18 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
   const quotes: QuoteRecord[] = [];
   const clients: ClientRecord[] = [];
   let unreadable = 0;
+  const gaps = clientReadGaps();
   let settings: Fields | undefined;
   for (const record of records) {
     if (record.deleted) continue;
     if (record.entity === 'quote') {
       const quote = readQuote(record);
       if (quote) quotes.push(quote);
-      // The pre-quoter spike records carry no price snapshot and are skipped on purpose; anything else is counted so
-      // the florist learns that a quote exists that she cannot see yet (debt-f75fe431ecf7).
-      else if ('references' in record.fields && 'lines' in record.fields) unreadable += 1;
+      else if (!isSpikeQuote(record.fields)) {
+        // Cotizar keeps its existing count; Clientes also needs to know about incomplete snapshots.
+        if ('references' in record.fields && 'lines' in record.fields) unreadable += 1;
+        addClientReadGap(gaps, record.fields.clientId);
+      }
     } else if (record.entity === 'client') {
       const client = readClient(record);
       if (client) clients.push(client);
@@ -157,7 +171,7 @@ export function readQuotes(records: LocalRecord[]): QuoteBook {
   }
   quotes.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || a.id.localeCompare(b.id));
   clients.sort((a, b) => normalizeName(a.name).localeCompare(normalizeName(b.name), 'es') || a.id.localeCompare(b.id));
-  return { quotes, unreadable, clients, ...settingValues(settings) };
+  return { quotes, unreadable, ...gaps, clients, ...settingValues(settings) };
 }
 
 export async function loadQuotes(store: RecordStore): Promise<QuoteBook> {
@@ -523,8 +537,59 @@ export function searchClients(clients: ClientRecord[], query: string): ClientRec
   return clients.filter((client) => normalizeName(client.name).includes(name) || (phoneDigits !== '' && client.phone?.includes(phoneDigits)));
 }
 
-type ClientSaveResult = { status: 'saved'; id: string } | { status: 'duplicate'; client: ClientRecord };
+export function newClientName(clients: readonly ClientRecord[], query: string): string | null {
+  const name = query.trim();
+  const normalized = normalizeName(name);
+  return name && name.length <= SHORT_TEXT_MAX && !/^[+\d().\s-]+$/.test(name)
+    && !clients.some((client) => normalizeName(client.name) === normalized) ? name : null;
+}
+
+export function clientInputOf(client?: ClientRecord): ClientInput {
+  return { name: client?.name ?? '', phone: client?.phone ?? '', channel: client?.channel ?? 'whatsapp', notes: client?.notes ?? '' };
+}
+
+type ClientConflict = { status: 'conflict'; client: ClientRecord; field: keyof ClientInput };
+type ClientSaveResult = { status: 'saved'; id: string } | { status: 'duplicate'; client: ClientRecord } | ClientConflict;
+
+class ClientChanged extends Error {
+  constructor(readonly conflict: ClientConflict) {
+    super('La ficha cambió mientras la editabas.');
+  }
+}
+
 const clientWrites = new WeakMap<RecordStore, Promise<unknown>>();
+
+class ClientNameTaken extends Error {}
+
+async function createClientRecord(deps: CatalogDeps, fields: Fields, checkBeforeWrite?: () => Promise<void>) {
+  const created = { createdBy: deps.author, createdAt: deps.now(), ...fields };
+  quoteValidation('client', created);
+  const id = deps.newId();
+  await deps.engine.create('client', id, created, checkBeforeWrite);
+  return { status: 'saved', id } as const;
+}
+
+export async function createClientFromPicker(deps: CatalogDeps, name: string) {
+  const wanted = normalizeName(name);
+  try {
+    return await createClientRecord(deps, clientFields({ ...clientInputOf(), name }), async () => {
+      const records = await deps.store.listRecords();
+      if (records.some((record) => {
+        const client = record.entity === 'client' && !record.deleted ? readClient(record) : null;
+        return client && normalizeName(client.name) === wanted;
+      })) throw new ClientNameTaken();
+    });
+  } catch (error) {
+    if (error instanceof ClientNameTaken) return { status: 'exists' } as const;
+    throw error;
+  }
+}
+
+export function saveClientField<K extends keyof ClientInput>(
+  deps: CatalogDeps, id: string, base: ClientInput, field: K, value: ClientInput[K],
+): Promise<ClientSaveResult> {
+  return saveClient(deps, id, { ...base, [field]: value }, base);
+}
 
 export function saveClient(deps: CatalogDeps, id: string | null, input: ClientInput, base?: ClientInput): Promise<ClientSaveResult> {
   const previous = clientWrites.get(deps.store) ?? Promise.resolve();
@@ -532,7 +597,19 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
     const fields = clientFields(input);
     const existing = id === null ? null : await deps.store.getRecord('client', id);
     if (id !== null && (!existing || existing.deleted)) throw new Error('Esta ficha ya no está disponible.');
-    const patch = existing ? fieldsChanged(base ? clientFields(base) : existing.fields, fields) : fields;
+    const snapshot = existing && readClient(existing);
+    if (existing && !snapshot) throw new Error('Esta ficha ya no está disponible.');
+    const currentFields = snapshot ? clientFields(clientInputOf(snapshot)) : {};
+    const seen = base ? clientFields(base) : currentFields;
+    const proposed = snapshot ? fieldsChanged(seen, fields) : fields;
+    const patch = fieldsChanged(currentFields, proposed);
+    function conflictWith(client: ClientRecord, values: Fields): ClientConflict | null {
+      const field = (Object.keys(patch) as (keyof ClientInput)[]).find((key) =>
+        (values[key] ?? null) !== (seen[key] ?? null) && (values[key] ?? null) !== patch[key]);
+      return field ? { status: 'conflict', client, field } : null;
+    }
+    const conflict = snapshot && conflictWith(snapshot, currentFields);
+    if (conflict) return conflict;
     if (patch.phone) {
       const duplicate = (await deps.store.listRecords()).find((record) =>
         !record.deleted && record.entity === 'client' && record.id !== id && !record.fields.mergedInto
@@ -540,15 +617,20 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
       const client = duplicate ? readClient(duplicate) : null;
       if (client) return { status: 'duplicate', client };
     }
-    if (id === null) {
-      const created = { createdBy: deps.author, createdAt: deps.now(), ...fields };
-      quoteValidation('client', created);
-      const newId = deps.newId();
-      await deps.engine.create('client', newId, created);
-      return { status: 'saved', id: newId };
-    }
+    if (id === null) return createClientRecord(deps, fields);
     if (Object.keys(patch).length > 0) {
-      await deps.engine.update('client', id, patch, (current) => quoteValidation('client', { ...current.fields, ...patch }));
+      try {
+        await deps.engine.update('client', id, patch, (current) => {
+          const client = readClient(current);
+          if (!client) throw new Error('Esta ficha ya no está disponible.');
+          const conflict = conflictWith(client, clientFields(clientInputOf(client)));
+          if (conflict) throw new ClientChanged(conflict);
+          quoteValidation('client', { ...current.fields, ...patch });
+        });
+      } catch (error) {
+        if (error instanceof ClientChanged) return error.conflict;
+        throw error;
+      }
     }
     return { status: 'saved', id };
   });
