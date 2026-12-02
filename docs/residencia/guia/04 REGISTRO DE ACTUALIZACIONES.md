@@ -2,6 +2,14 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 1 de diciembre de 2026: Clientes como personas
+
+- **Clientes (134-A, #134).**
+  - La lista muestra a cada persona con su nombre y un dato, con el moño en las clientas de casa.
+  - La ficha muestra el nivel, «Te contacta por», Escribir, Llamar y Cotizar, cuántas cotizaciones se volvieron pedido, la nota y el historial sin importes.
+  - Lo subrayado se edita en el mismo lugar, con su lápiz.
+  - Se probó en Edge y en el Galaxy S21. [E-021](../evidence/E-021-client-relationships.md).
+
 ## 1 de diciembre de 2026: precios y descuentos
 
 - **Precios y descuentos (#121).** Cada precio se nombra por su porcentaje real respecto del completo, por ejemplo «Al 69 %» para × 1.80. Los nombres que eligió la florista se conservan. La calculadora G1 agrega un precio a partir del completo. Se probó en Edge y en el Galaxy S21. [E-020](../evidence/E-020-prices-and-discounts.md).

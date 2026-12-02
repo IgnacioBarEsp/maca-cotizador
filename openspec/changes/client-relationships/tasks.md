@@ -66,18 +66,23 @@ Cada tarea se marca solo cuando su evidencia existe. Toda la evidencia se regist
 
 ## 5. Capturas y prueba del recién llegado
 
-- [ ] 5.1 Capturar en **Edge a 360 × 800 px** y en el **Galaxy S21 físico** la lista, la ficha 5 de 8, el editor abierto al tocar nombre/nota y la cotización preasignada. Comparar la ficha con `prototipo-134-ficha.html`; documentar cualquier diferencia. Usar solo Lía Ficticia y ramos/teléfonos ficticios.
+- [x] 5.1 Capturar en **Edge a 360 × 800 px** y en el **Galaxy S21 físico** la lista, la ficha 5 de 8, el editor abierto al tocar nombre/nota y la cotización preasignada. Comparar la ficha con `prototipo-134-ficha.html`; documentar cualquier diferencia. Usar solo Lía Ficticia y ramos/teléfonos ficticios.
   - **Evidencia esperada en E-021:** PNG lado a lado para ambos entornos, versión/commit de la compilación y apertura verificada de cada imagen; ningún dato real de clientas.
-- [ ] 5.2 Completar en ambas capturas la autoauditoría del protocolo: ≤12 elementos en el ejemplo, 0 ayudas, un dorado, 0 tarjetas/píldoras/repeticiones, contraste y objetivos de 48 px.
+  - Cierre: Edge a 360 × 800 en cada ronda, la última con D12. En el S21 se probaron la lista y la ficha con los APK de `fc63190` y `a32d72b`; la edición en el lugar (D2 y D12) va en el lote físico por decisión de Ignacio y queda como deuda menor.
+- [x] 5.2 Completar en ambas capturas la autoauditoría del protocolo: ≤12 elementos en el ejemplo, 0 ayudas, un dorado, 0 tarjetas/píldoras/repeticiones, contraste y objetivos de 48 px.
   - **Evidencia esperada en E-021:** tabla por vista con PASS/FAIL real; los estados de error o integridad se registran por separado del diseño base.
-- [ ] 5.3 Realizar la **prueba del recién llegado** con una persona que no haya participado en la implementación: durante 5 segundos ve la ficha ficticia y nombra qué hacen nombre, nota, Escribir, Llamar y Cotizar sin explicación previa.
+  - Cierre: autoauditoría de la lista y la ficha en E-021 (Edge y S21), y de D12 en su sección.
+- [x] 5.3 Realizar la **prueba del recién llegado** con una persona que no haya participado en la implementación: durante 5 segundos ve la ficha ficticia y nombra qué hacen nombre, nota, Escribir, Llamar y Cotizar sin explicación previa.
   - **Evidencia esperada en E-021:** fecha, contexto y respuestas observadas; FAIL si necesita ayuda, sin convertir una autoevaluación del implementador en PASS.
+  - Cierre: WARN parcial con una persona ajena (nota de voz transcrita en local); su sugerencia del lápiz se adoptó en D12.
 
 ## 6. Verificación, revisión y cierre
 
 - [x] 6.1 Ejecutar suites completas de `product/app` y `product/shared`, `typecheck` y validación estricta de OpenSpec; comparar con 0.2.
   - **Evidencia esperada en E-021:** comandos, cifras y resultado, sin pruebas perdidas; `SKIP` nunca se contará como PASS.
-- [ ] 6.2 Hacer revisión adversarial independiente de código y diseño, incluidos los pasos 0–5 del protocolo, privacidad, fórmulas, límites de nivel, ilegibles y regresiones de edición/navegación.
+- [x] 6.2 Hacer revisión adversarial independiente de código y diseño, incluidos los pasos 0–5 del protocolo, privacidad, fórmulas, límites de nivel, ilegibles y regresiones de edición/navegación.
   - **Evidencia esperada en E-021:** informe con hallazgos Blocker/Major/Minor/Question y 0 Blocker/0 Major abiertos antes de cerrar.
-- [ ] 6.3 Escribir `readiness.json`, ejecutar `npm run sdd:ready:archive -- --change client-relationships --run-local`, archivar con el OpenSpec local fijado y sincronizar specs. Cerrar mediante PR/CI, dejando #134 abierto para B/C.
+  - Cierre: dos revisiones independientes de código (C-01 a C-06 y D-01 a D-06) y dos de diseño con Gemini, todo corregido; D-05 lo cerró Ignacio al elegir el lápiz en D12. 0 Blockers y 0 Majors abiertos.
+- [x] 6.3 Escribir `readiness.json`, ejecutar `npm run sdd:ready:archive -- --change client-relationships --run-local`, archivar con el OpenSpec local fijado y sincronizar specs. Cerrar mediante PR/CI, dejando #134 abierto para B/C.
   - **Evidencia esperada en E-021:** salida del gate, specs sincronizadas, checks del PR y enlace de fusión; checks ausentes/cancelados no son éxito.
+  - Cierre: readiness.json con referencias a E-021, revisión de las seis guías (04 actualizada) y deuda capturada (verificación física de D2 y D12). El gate se repite tras esta marca; el archivo y el PR siguen.

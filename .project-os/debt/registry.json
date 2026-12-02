@@ -555,6 +555,38 @@
         "flow": "prices-and-discounts-remediation",
         "evidence": "product/app/src/ui/PriceCalculator.tsx ya no monta la regla decimal del completo: G1 muestra «(× 2.60)» como texto de solo lectura y su única regla es la entera de 50 a 100. Prueba de Edge «G1 calcula con el completo de solo lectura y únicamente agrega una fila disponible»: no hay botón «Cambiar tu precio completo» y hay un solo slider. Edge 10/10, App 397 y 9, y typecheck (1 dic 2026)."
       }
+    },
+    {
+      "id": "debt-9c78e8262732",
+      "title": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
+      "description": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/ClientsScreen.tsx",
+      "consequence": "La edición en el lugar del nombre, la nota, el teléfono y el canal, Cotizar y la ventana del canal se verificaron en Edge, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto que en Edge.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64, y verificar en el S21 o en el emulador maca_qa: la edición en el lugar, el teclado, Atrás con un guardado pendiente, la ventana del canal y Cotizar con la clienta preasignada.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-021-client-relationships.md",
+          "date": "2026-12-01"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "client-relationships",
+          "date": "2026-12-02"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-02",
+      "updatedAt": "2026-12-02",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

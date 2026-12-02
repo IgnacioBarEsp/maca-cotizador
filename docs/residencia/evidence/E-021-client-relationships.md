@@ -101,7 +101,7 @@ En E1 la florista revisa el precio base y cómo cambian los otros precios con su
 | Contraste en crema | PASS · tinta 8.20:1, texto secundario 5.04:1, dorado 5.73:1. | PASS · mismos contrastes y subrayado 3.14:1. |
 | Objetivos de 48 px | PASS · búsqueda, filas y «+» medidos en Edge. | PASS · edición, contacto, regreso, historial, despliegue y «+» medidos en Edge. |
 | Recién llegado | SKIP · por comprobar con una persona ajena a la implementación. | SKIP · por comprobar con una persona ajena a la implementación. |
-| Prueba en frío | FAIL · FALLA. Identificó la lista y leyó el alta como acción principal. | FAIL · FALLA. Identificó la ficha y leyó el contacto como acción principal. |
+| Prueba en frío | FAIL · FALLA. Identificó la lista y leyó el alta como acción principal. | FAIL · FALLA. Identificó la ficha y leyó el contacto como acción principal. Señales de la primera ronda, aceptado por Ignacio el 1 de diciembre: la ficha se rehízo con D2 y D12, y la lista quedó con el «+» gris. |
 | Primer vistazo | PASS · PASA. El título atrajo la mirada antes del alta. | PASS · PASA. El nombre atrajo primero la mirada. |
 
 ### Prueba en frío y primer vistazo
@@ -193,7 +193,7 @@ La revisión independiente de código de 95c52ac registró 0 Blockers, 4 Majors,
 | D-02 · Major | PASS · Edge activa otro campo y el canal con un clic directo, con y sin desenfoque previo. Cuenta un solo parche de nombre y confirma que el siguiente control se abre tras el éxito. Si falla, el borrador queda disponible para corregirlo o confirmar de nuevo. |
 | D-03 · Major | PASS · Edge intercala una revisión de «Agata Carrera» justo antes de escribir «Ágata  Carrera». El selector se actualiza y solo asigna después de que la florista elige. La prueba de repositorio conserva el alta de homónimas desde Clientes. |
 | D-04 · Minor | PASS · Edge comprueba el foco y el siguiente Tab después de guardar por teclado, plegar el canal y desplegar el historial. |
-| D-05 · Major | Pendiente de Ignacio. La prueba en frío del nombre en edición y del canal desplegado sigue en FALLA. ¿El lápiz de tinta ayuda a reconocer qué se edita en el lugar? El lápiz se muestra en la fixture. [Sin lápiz](E-021/edge-ficha-sin-lapiz.png) · [Con lápiz](E-021/edge-ficha-con-lapiz.png) |
+| D-05 · Major | Cerrado por D12. Ignacio revisó la prueba en frío con FALLA del nombre en edición y del canal desplegado y eligió el lápiz con subrayado: aceptado por Ignacio el 1 de diciembre. Con D12, la ficha pasa la prueba en frío y el primer vistazo. [Sin lápiz](E-021/edge-ficha-sin-lapiz.png) · [Con lápiz](E-021/edge-ficha-con-lapiz.png) |
 | D-06 · Question | PASS · D2 precisa que el aviso aparece si la revisión de la socia sobre el mismo campo ya llegó a este teléfono. Si ambas editaron sin recibir el cambio de la otra, se aplica el último valor aceptado por campo. La reconciliación sigue el protocolo vigente. |
 
 ### Segunda revisión de diseño
@@ -282,3 +282,13 @@ Cuatro de cinco capturas obtuvieron PASA. La observación de que se abriría otr
 PASS · En las variantes A y B se vio el nombre antes que la fila de acciones. En la lista se vio primero el encabezado y en la ficha nueva, «Nombre». FAIL · En la ventana del canal se distinguió el recuadro, sin reconocer los nombres de las opciones entre las primeras zonas. Cuatro de cinco capturas obtuvieron PASA. El FALLA de la ventana queda para Ignacio.
 
 Los cinco registros incluyen el orden esperado y coinciden por SHA-256 con las capturas de 360 × 800. Se descargó el único modelo de LM Studio al terminar y se comprobó que no quedó ningún modelo cargado.
+
+## Decisiones de Ignacio después de D12 (1 de diciembre de 2026)
+
+- **Variante del lápiz:** subrayado y lápiz, que es lo que queda en la app ([captura](E-021/edge-ficha-d12-subrayado-lapiz.png)). D-05 se cierra: Ignacio revisó las pruebas en frío y eligió el lápiz. Con D12, la ficha nueva y las dos variantes pasan la prueba en frío y el primer vistazo.
+- **Señales aceptadas por Ignacio:**
+  - La lista con el «+» gris falla la prueba en frío: el modelo sigue leyendo el «+» como acción, porque es el único control explícito. Las filas son el contenido.
+  - La ventana del canal abierta falla el primer vistazo: la ventana activa llama la atención mientras se elige.
+- **Canales nuevos** (llamada, SMS, página web, X, Telegram): pasan a 134-B, porque cambian el modelo compartido.
+- **Patrones P1 a P6** del protocolo 08: aprobados por Ignacio.
+- **SKIP:** la verificación física de D2 y D12 en el S21 o en el emulador va en el siguiente lote de pantallas, por decisión de Ignacio. Queda registrada como deuda menor.
