@@ -12,7 +12,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
     - el «+» busca flores e insumos sin abrir otra pantalla.
   - El botón del pie dice «Ver tarjeta», como eligió Ignacio.
   - Los importes coinciden al centavo con la versión anterior.
-  - Se probó en Edge a 360 px; el S21 queda para el siguiente lote. [E-022](../evidence/E-022-quote-editor-in-place.md).
+  - Pasó en Edge y en el lote Android de `maca_qa`, junto con las ediciones de Clientes. #169 corrige los guardados pendientes cuando se revoca el dispositivo. [E-022](../evidence/E-022-quote-editor-in-place.md).
 
 ## 1 de diciembre de 2026: Clientes como personas
 

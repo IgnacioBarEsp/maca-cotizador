@@ -1,4 +1,4 @@
-La evidencia de cada tarea queda en [E-022](../../../docs/residencia/evidence/E-022-quote-editor-in-place.md).
+La evidencia de cada tarea queda en [E-022](../../../../docs/residencia/evidence/E-022-quote-editor-in-place.md).
 
 ## 1. Preparación
 

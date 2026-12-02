@@ -118,7 +118,7 @@ Las revisiones independientes de Codex y Antigravity se hicieron sobre `f955c8c`
 
 ### Validación de las correcciones
 
-Las capturas vigentes se generaron en Edge a 360 × 800 con el mismo ramo ficticio y la foto demo. En reposo se conservan 12 elementos, cero líneas de ayuda y el precio y la ganancia sobre el fondo. Se mantiene la comparación de los siete casos al centavo. La prueba física de Android, incluido TalkBack, queda para el lote previsto. Se registró como deuda menor del cierre.
+Las capturas vigentes se generaron en Edge a 360 × 800 con el mismo ramo ficticio y la foto demo. En reposo se conservan 12 elementos, cero líneas de ayuda y el precio y la ganancia sobre el fondo. Se mantiene la comparación de los siete casos al centavo. En ese corte quedó pendiente el lote de Android. El resultado del lote está al final de esta evidencia.
 
 | Validación | Resultado |
 |---|---|
@@ -142,13 +142,30 @@ Se repitió `npm run design:cold-open` con Gemma local y `--orden 'precio final 
 El 2 de diciembre el motor pasó a cerrar la escritura de la sesión revocada antes de borrar su copia local. La comprobación se ejecuta dentro de la cola de mutaciones. El editor conserva el ámbito con el que abrió, descarta los guardados invalidados y omite su aviso de guardado cuando la app ya está en otro ámbito. El bloqueo conserva el mismo ámbito. El Worker, el contrato de sincronización y el formato de las bases conservan sus versiones.
 
 - **Motor compartido.** Las pruebas de estado revocado comprueban que la cola rechaza una escritura obsoleta y que quedan cero registros y operaciones pendientes. Una limpieza interrumpida se reintenta con la escritura cerrada.
+- **Renovación y reapertura.** La revisión de OpenCode señaló dos bordes que se reforzaron en `07e89d7`. La renovación usa el mismo motor y la misma cola. Un motor vinculado comprueba la marca local de revocación antes de escribir. Shared ejerce ambos casos con datos ficticios. El bloqueo de app y web conserva el ámbito mientras el almacén siga abierto.
 - **Editor.** El repositorio descarta los guardados invalidados y no los reintenta. Edge mantiene el mismo borrador mientras el editor se bloquea y desbloquea con un guardado pendiente.
 - **Privilegios y recuperación.** Se conserva el modelo del teléfono perdido de [E-012](E-012-product-base-and-catalog.md), con una comprobación local adicional para la escritura. Las rutas, permisos y credenciales del Worker conservan su contrato. El ensayo de respaldo y restauración de E-012 sigue aplicando al formato. Revertir el PR y reinstalar la versión anterior conserva la lectura de los datos no revocados.
 
 | Comprobación | Resultado |
 |---|---|
 | App | PASS · 477 de Vitest, 9 de Node y typecheck |
-| Shared | PASS · 105 pruebas y typecheck |
+| Shared | PASS · 107 pruebas y typecheck |
 | Worker | PASS · 123 pruebas y typecheck |
 | OpenSpec local estricto | PASS · 18 de 18 |
 | Edge a 360 × 800 | PASS · 11 comprobaciones del editor y 35 de Clientes y Ajustes |
+
+## Lote de Android · 2 de diciembre de 2026
+
+El APK de QA de `07e89d7` incluye `arm64-v8a` y `x86_64`. La firma, el hash instalado y la alineación ZIP y ELF de 16 KB de las 42 bibliotecas pasaron. La app de QA arranca en `maca_qa`, Android 15 a 360 × 800 dp, con su propio almacén cifrado y catálogo ficticio de prueba local. El SHA-256 verificado es `0ef82c2f76bb7861a1af368dc99198e92e111989d00c97e65be19ea875e80700`.
+
+| Recorrido | Resultado |
+|---|---|
+| Editor #164 | PASS · Stepper de 12 a 13, reemplazo en la misma fila, búsqueda por el «+» e incorporación al borrador, selección de clienta y «Ver tarjeta». Atrás del sistema dentro del intervalo de autosave mostró la confirmación. Guardar borrador regresó al selector. |
+| Clientes D2 y D12 | PASS · Nombre, nota, teléfono y canal se cambiaron en la misma ficha. Los cuatro datos se conservaron al reabrir. «Cotizar» abrió el selector de ramos y precargó a la clienta en «Para». |
+| TalkBack en dispositivo físico | SKIP · Este lote verificó los recorridos táctiles y el teclado nativo en el emulador. |
+
+Las capturas del lote se conservan en la carpeta privada. Gradle informó advertencias de APIs obsoletas en sus plugins. El APK se compiló, instaló y ejecutó con el SDK local.
+
+La verificación cierra R-01 y las deudas de Android del editor y de Clientes. El registro conserva los tres hallazgos y sus resoluciones.
+
+El gate de archivo pasó 17 de 17 y el plan de producto volvió a quedar activo con 3 de 5 unidades de deuda. OpenSpec integró las tres capacidades el 2 de diciembre de 2026.

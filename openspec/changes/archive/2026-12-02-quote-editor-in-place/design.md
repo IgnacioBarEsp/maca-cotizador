@@ -1,6 +1,6 @@
 ## Context
 
-La auditoría y la crítica externa de la ronda 1 se registraron en «Editor de cotización» de RONDA1-DECISIONES. Ignacio aprobó B con sus correcciones el 1 de diciembre de 2026 en [#164](https://github.com/IgnacioBarEsp/maca-cotizador/issues/164). Aplica el [protocolo 08](../../../docs/residencia/ux/08-protocolo-de-diseno.md), incluida la auditoría del paso 5 en E-022.
+La auditoría y la crítica externa de la ronda 1 se registraron en «Editor de cotización» de RONDA1-DECISIONES. Ignacio aprobó B con sus correcciones el 1 de diciembre de 2026 en [#164](https://github.com/IgnacioBarEsp/maca-cotizador/issues/164). Aplica el [protocolo 08](../../../../docs/residencia/ux/08-protocolo-de-diseno.md), incluida la auditoría del paso 5 en E-022.
 
 ## Goals / Non-Goals
 
@@ -10,7 +10,7 @@ Mantener los ajustes y las cifras de la cotización a la vista. Conservar cálcu
 
 ### D1. Ajustar la cotización
 
-Cambiar un nombre arregla el título, pero deja fuera del editor la elección de flores y clientas. La florista parte de un ramo de su catálogo, ajusta tallos, paquetes o insumos según el pedido y revisa el precio y la ganancia antes de mandarlo. Fuente [E-015](../../../docs/residencia/evidence/E-015-build-quoter.md) según #164 y el flujo «Desde un ramo».
+Cambiar un nombre arregla el título, pero deja fuera del editor la elección de flores y clientas. La florista parte de un ramo de su catálogo, ajusta tallos, paquetes o insumos según el pedido y revisa el precio y la ganancia antes de mandarlo. Fuente [E-015](../../../../docs/residencia/evidence/E-015-build-quoter.md) según #164 y el flujo «Desde un ramo».
 
 ### D2. Receta de la alternativa B
 

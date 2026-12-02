@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "change": "quote-editor-in-place",
   "issue": 164,
-  "reviewedOn": "2026-12-01",
+  "reviewedOn": "2026-12-02",
   "evidenceRef": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
   "reviews": [
     {
@@ -35,7 +35,7 @@
     {
       "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
       "status": "reviewed-no-change",
-      "rationale": "La secuencia de #165, #166, #135, #167, #168 y #169 vive en los issues; el plan de acción conserva el piloto.",
+      "rationale": "La cola de #165, #166, #135, #167 y #168 vive en los issues. R-01 (#169) se sanea dentro de #164 y se conserva el plan del piloto.",
       "canonicalSources": [
         "docs/residencia/05-backlog-and-hours.md",
         "docs/residencia/ux/05-plan-de-experiencia-maca.md"

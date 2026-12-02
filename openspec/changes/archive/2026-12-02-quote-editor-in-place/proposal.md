@@ -1,4 +1,4 @@
-Issue de origen #164. [Editor de cotización](https://github.com/IgnacioBarEsp/maca-cotizador/issues/164). Forma parte de [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) y del [plan de residencia](../../../docs/residencia/README.md). #163 (134-A) está en `main` desde `5fb02cd`.
+Issue de origen #164. [Editor de cotización](https://github.com/IgnacioBarEsp/maca-cotizador/issues/164). Forma parte de [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) y del [plan de residencia](../../../../docs/residencia/README.md). #163 (134-A) está en `main` desde `5fb02cd`.
 
 ## Why
 

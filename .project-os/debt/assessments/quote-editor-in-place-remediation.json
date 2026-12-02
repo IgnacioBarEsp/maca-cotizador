@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "flow": "quote-editor-in-place-remediation",
+  "date": "2026-12-02",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-6787d52e9d41",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Saneamiento R-01: la cola y la marca persistida de revocación, el reintento de limpieza, la renovación en el mismo motor y el guardado del mismo ámbito tienen regresiones. Commits 3a2a7b0 y 07e89d7."
+    },
+    {
+      "id": "debt-3fde45d8a42b",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
+    },
+    {
+      "id": "debt-9c78e8262732",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con D2 y D12 de Clientes. Nombre, nota, teléfono y canal guardados. Cotizar abre el editor con clienta preasignada."
+    }
+  ],
+  "notes": "Pruebas del lote con datos ficticios. El S21 físico y TalkBack quedan fuera de este recorrido."
+}
