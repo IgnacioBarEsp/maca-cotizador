@@ -9,78 +9,78 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · OpenSpec estricto 18/18 después de las correcciones (66df31b).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · E-022, design D1–D5, deltas de product-quoting y product-experience, hito de la guía 04 e índice de evidencias.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Enlaces de E-022 a sus capturas y al JSON de la prueba en frío comprobados; E-022 está en el índice de evidencias.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · README raíz → docs/residencia/README.md → E-022.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · E-022 separa PASS, SKIP, FALLA aceptada por Ignacio y deuda. Solo datos ficticios y la foto demo; sin rutas de private/.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · App 476 de Vitest y 9 de Node, Shared 103, typecheck y Edge 10/10 del editor y 35 de Clientes y Ajustes.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Nombres accesibles, objetivos de 48 px, foco y teclado (R-06), contraste del subrayado 3.14:1 y del texto 4.5:1 o más.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Capturas de Edge a 360 × 800 comparadas con la alternativa B y P1–P6; contrato visual con antecesores y controles negativos (R-08).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Edge a 360 × 800; las tres acciones de la confirmación caben en una línea (D-08). El S21 va en el lote, como deuda menor.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "dependency-signal-review",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Sin cambios de manifiestos ni lockfiles en origin/main...HEAD.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "secret-scan",
-      "status": "pending",
-      "evidence": null,
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Diff sin secretos ni datos reales; ramo ficticio y foto demo; sin rutas de private/.",
       "justification": null,
       "profileCondition": null
     }
@@ -97,69 +97,69 @@
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/quote-editor-in-place/proposal.md",
+      "justification": "Superficies documentation y ui; solo product/app, sin shared, Worker ni D1.",
       "profileCondition": null
     },
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/quote-editor-in-place/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 lleva el hito del editor.",
       "profileCondition": null
     },
     {
       "id": "recorded-drift-decisions",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "openspec/changes/quote-editor-in-place/design.md",
+      "justification": "D1–D5 y las decisiones registradas en E-022: «Ver tarjeta», venta dentro de «Para», pie liso, regreso sin pestañas y R-01 como deuda en #169.",
       "profileCondition": null
     },
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Editor comparado con la alternativa B aprobada y P1–P6; importes al centavo en los siete casos contra la versión anterior.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Teclado y foco en Edge (R-04, R-05 y R-06); nombres accesibles. TalkBack y el S21 van en el lote, como deuda menor.",
       "profileCondition": null
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Cantidad inválida plegada (R-04), fallo al descartar (R-03), cotización nueva sin clienta y guardado local sin conexión del repositorio.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Revisión de código de Codex (R-01..R-08) y de diseño de Antigravity (D-01..D-10) sobre f955c8c; todo corregido en 66df31b o decidido por Ignacio. R-01 es previo, del motor compartido, y queda como deuda en #169.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir el cambio y publicar la app anterior. Los borradores conservan su formato.",
-    "status": "pending",
-    "evidence": null,
-    "justification": null
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+    "justification": "Solo cambia la app: revertir el PR y publicar la versión anterior. Los borradores y cotizaciones conservan el formato que esa versión lee."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
     "blockers": 0,
     "majors": 0
   },

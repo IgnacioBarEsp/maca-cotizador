@@ -55,15 +55,15 @@ Ramo, cantidades, importes y clientas ficticios. La foto es la [demo de rosas ro
 | Medida | Editor en reposo |
 |---|---|
 | Paso 0 | Corregir el título ayuda a reconocer la tarea. La edición de receta y clienta también requiere mover las acciones a sus filas. La florista ajusta tallos e insumos según lo que pidió su clienta y comprueba cuánto cobra y gana. Fuente [E-015](E-015-build-quoter.md) y [#164](https://github.com/IgnacioBarEsp/maca-cotizador/issues/164). |
-| Elementos visibles | PASS · 12. Regreso, título, nombre, foto, bloque de precio y ganancia, temporada, tamaño, receta, «Ver las 5 flores e insumos», «Agregar flor o insumo», «Para» y «Lista para enviar». |
+| Elementos visibles | PASS · 12. Regreso, título, nombre, foto, bloque de precio y ganancia, temporada, tamaño, receta, «Ver las 5 flores e insumos», «Agregar flor o insumo», «Para» y «Ver tarjeta». |
 | Ayudas y línea de propósito | PASS · 0 y 0. |
 | Dorado | 0 en reposo. P1 lleva el precio al fondo y P2 usa check de tinta para las opciones. |
 | Fondos, píldoras y datos repetidos | PASS · 0 recuadros en el precio, 0 píldoras, chips, segmentos o eyebrows, 0 datos repetidos en reposo. |
 | Tamaños | PASS · Título 28, precio 34 y ganancia 22 en serif, nombre de ingrediente 18, cantidad 20, unidad 10.5 y acción 15.5. |
 | Contraste | PASS · Sobre crema, tinta 8.20:1, texto secundario 5.04:1, acción azul 4.84:1 y subrayado 3.14:1. |
-| Objetivos de 48 px | PASS · Precio, nombre, stepper, tamaño, «Para», «Agregar flor o insumo» y «Lista para enviar» medidos en Edge. |
+| Objetivos de 48 px | PASS · Precio, nombre, stepper, tamaño, «Para», «Agregar flor o insumo» y «Ver tarjeta» medidos en Edge. |
 | Recién llegado | SKIP · falta una prueba con una persona. |
-| Señal en frío de la primera entrega | FALLA de interpretación. El juez automático imprimió PASA. La respuesta entendió la edición, pero leyó la acción como «Enviar la cotización final al cliente». La acción prepara la vista previa y pide clienta si falta. |
+| Señal en frío de la primera entrega | FALLA de interpretación. El juez automático imprimió PASA. La respuesta entendió la edición, pero leyó la acción como «Enviar la cotización final al cliente». La acción prepara la vista previa y pide clienta si falta. Ignacio respondió cambiando la etiqueta a «Ver tarjeta»; su señal está en «Señales con «Ver tarjeta»». |
 | Primer vistazo de la primera entrega | PASA. Vio la foto, las cifras y después los controles de la receta. |
 
 Se ejecutó `npm run design:cold-open` con Gemma local y `--orden 'precio final grande y ganancia debajo, justo bajo la foto|filas de receta con cantidad|Lista para enviar abajo a la derecha'`. En la primera corrida el juez marcó FALLA por el mismo equívoco. El [JSON del primer editor en f955c8c](https://github.com/IgnacioBarEsp/maca-cotizador/blob/f955c8c0f0e8572909524723bf31e94b693aa3b4/docs/residencia/evidence/E-022/edge-editor.png.frio.json) conserva el dictamen automático y la respuesta literal. `lms unload --all` descargó el modelo al terminar.
@@ -74,8 +74,8 @@ Se ejecutó `npm run design:cold-open` con Gemma local y `--orden 'precio final 
 |---|---|---|
 | Una actualización de la sesión recreaba el guardado automático y podía dejar un borrador tras Descartar. | Major · corregido | El editor conserva un escritor por montaje y utiliza la sesión vigente. Edge comprueba un solo borrador y su estado cancelado después del descarte. |
 | Descartar con una escritura activa podía guardar también la edición que estaba en cola. | Major · corregido | El repositorio espera la operación activa, descarta la cola y conserva el reintento si falla la cancelación. |
-| Percepción de que «Lista para enviar» envía de inmediato. | Major de diseño · pregunta para Ignacio | Se mantuvo el texto aprobado. ¿Conviene conservarlo después de ver la respuesta en frío? |
-| El prototipo muestra las pestañas y la ruta de edición existente usa un flujo con regreso. | Question | Se conservó el regreso de la ruta. ¿Deben aparecer también las pestañas dentro del editor? |
+| Percepción de que «Lista para enviar» envía de inmediato. | Major de diseño · decidido por Ignacio | Ignacio eligió «Ver tarjeta» para el pie (D-01 y R-07, abajo). |
+| El prototipo muestra las pestañas y la ruta de edición existente usa un flujo con regreso. | Question · decidido | El editor conserva solo el regreso de las vistas internas («Barra de pestañas», abajo). |
 
 La segunda mitad de la revisión comparó las capturas con B y P1–P6. Se verificaron el precio sobre el fondo, el tamaño y el motivo por filas, el alta de 134-A, los subrayados con lápiz y la confirmación junto al regreso. Las decisiones de la revisión posterior se registran abajo.
 
@@ -91,7 +91,7 @@ Las revisiones independientes de Codex y Antigravity se hicieron sobre `f955c8c`
 | R-04 · Cantidad inválida plegada | Corregido | Edge escribe 0 en la quinta fila, pliega y verifica que «Ver tarjeta» y Regresar abren la receta y enfocan esa cantidad. «Guardar borrador» aparece después de corregirla. |
 | R-05 · Edición durante la confirmación | Corregido | Edge comprueba que el stepper, la cantidad escrita, el precio y las filas quedan bloqueados. «Seguir editando» devuelve el foco al regreso y reactiva la edición. |
 | R-06 · Foco y teclado | Corregido | Edge recorrió tamaño y motivo con flechas, cerró búsquedas y motivo con Escape y comprobó el retorno al control que abrió cada bloque, incluida la misma fila al cambiar rosas rojas por blancas. |
-| R-07 · Se confunde preparar con enviar | Decidido · señal abierta | «Ver tarjeta» es la acción del editor. La prueba nueva dejó de atribuirle envío inmediato y sigue sin identificar la vista previa. |
+| R-07 · Se confunde preparar con enviar | Decidido por Ignacio | «Ver tarjeta» es la acción del editor. La prueba nueva dejó de atribuirle envío inmediato y sigue sin identificar la vista previa. |
 | R-08 · Recuadro exterior | Corregido | El contrato visual comprueba los antecesores del bloque de precio. Los controles negativos añaden un envoltorio con fondo, borde o estilo de hoja de estilos y provocan el fallo esperado. |
 | D-01 · Etiqueta de la acción | Corregido por decisión de Ignacio | El editor dice «Ver tarjeta». Edge comprueba «Lista para enviar» como título de la vista previa. |
 | D-02 · Venta como elemento 13 | Corregido | «Venta en tienda» solo aparece con «Para» abierto, debajo de la búsqueda y del alta. [Captura de Para](E-022/edge-clienta.png). |
@@ -114,11 +114,11 @@ Las revisiones independientes de Codex y Antigravity se hicieron sobre `f955c8c`
 - La pregunta «¿Descartar este borrador?» se conserva.
 - «Precios de temporada» queda como Minor aceptado hasta la revisión de Ignacio.
 - Las vistas internas del editor navegan con regreso.
-- R-01 queda como deuda previa. La intervención en el motor compartido requiere su propio alcance.
+- R-01 queda como deuda previa. La intervención en el motor compartido requiere su propio alcance. Se registró como deuda Major del cierre y se resuelve en [#169](https://github.com/IgnacioBarEsp/maca-cotizador/issues/169).
 
 ### Validación de las correcciones
 
-Las capturas vigentes se generaron en Edge a 360 × 800 con el mismo ramo ficticio y la foto demo. En reposo se conservan 12 elementos, cero líneas de ayuda y el precio y la ganancia sobre el fondo. Se mantiene la comparación de los siete casos al centavo. La prueba física de Android, incluido TalkBack, queda para el lote previsto.
+Las capturas vigentes se generaron en Edge a 360 × 800 con el mismo ramo ficticio y la foto demo. En reposo se conservan 12 elementos, cero líneas de ayuda y el precio y la ganancia sobre el fondo. Se mantiene la comparación de los siete casos al centavo. La prueba física de Android, incluido TalkBack, queda para el lote previsto. Se registró como deuda menor del cierre.
 
 | Validación | Resultado |
 |---|---|
@@ -134,5 +134,5 @@ Se repitió `npm run design:cold-open` con Gemma local y `--orden 'precio final 
 
 | Medida | Resultado |
 |---|---|
-| Prueba en frío | FALLA de interpretación. Reconoció para qué sirve el editor y dejó de atribuirle un envío inmediato. Identificó editar la receta como acción principal y preguntó «¿Qué significa 'Ver tarjeta' al final?». El juez automático imprimió PASA al tratar esa duda como secundaria. La etiqueta elegida por Ignacio se conserva y la señal queda abierta. |
+| Prueba en frío | FALLA de interpretación. Reconoció para qué sirve el editor y dejó de atribuirle un envío inmediato. Identificó editar la receta como acción principal y preguntó «¿Qué significa 'Ver tarjeta' al final?». El juez automático imprimió PASA al tratar esa duda como secundaria. FALLA, aceptado por Ignacio: la etiqueta es la que él eligió el 1 de diciembre y se conserva (protocolo 08). |
 | Primer vistazo | PASA. Vio la foto, las cifras y los controles de la receta. «Ver tarjeta» quedó fuera de las tres zonas dominantes. |
