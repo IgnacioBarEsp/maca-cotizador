@@ -30,4 +30,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 - [E-022 — Editor de cotización](E-022-quote-editor-in-place.md) — #164: alternativa B, importes al centavo y recorrido en Edge.
 
+- [E-033 — Fechas especiales y precio de promoción](E-033-special-dates-reminders.md) — #135: verificación local del aviso, la promoción preparada y la tarjeta del cliente.
+
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

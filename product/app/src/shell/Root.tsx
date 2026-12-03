@@ -12,7 +12,9 @@ import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { ModelRecord } from '../catalog/repository';
 import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
-import { listenForOrderReminder } from '../platform/notifications';
+import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
+import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
+import type { SettingsPage } from '../ui/settingsRows';
 import { draftFromRecord, editDraft, openBouquetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
@@ -170,7 +172,8 @@ function Shell({ api }: { api: SessionApi }) {
   const [settingsKey, setSettingsKey] = useState(0);
   const [keepPrices, setKeepPrices] = useState(false);
   const [accountCover, setAccountCover] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState<'cuenta' | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState<SettingsPage | null>(null);
+  const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
   const openAccount = () => {
     if (keepPrices) setAccountCover(true);
@@ -243,6 +246,26 @@ function Shell({ api }: { api: SessionApi }) {
   useEffect(() => {
     if (reminderReady) return listenForOrderReminder((ids) => openReminder.current(ids));
   }, [reminderReady]);
+  const specialDateReady = api.phase === 'lista' && api.catalog !== null;
+  const openSpecialDate = useRef<(payload: { dateId?: string; name?: string }) => void>(() => {});
+  openSpecialDate.current = (payload) => {
+    const name = resolveSpecialDateOpenTarget(payload, api.specialDates.dates);
+    if (!name) return;
+    setPreparedPromo({ key: randomUUID(), name });
+    setAccountCover(false);
+    setSettingsOpen('precios');
+    if (!keepPrices) setSettingsKey((key) => key + 1);
+    setQuote(null);
+    setConversion(null);
+    setCounterPicker(false);
+    setPickingBouquet(null);
+    setOpenOrderId(null);
+    setHistory(false);
+    setTab('ajustes');
+  };
+  useEffect(() => {
+    if (specialDateReady) return listenForSpecialDateReminder((payload) => openSpecialDate.current(payload));
+  }, [specialDateReady]);
   const pricesVisible = tab === 'ajustes' && !accountCover;
   const closeAccountCover = () => { api.setMessage(''); setAccountCover(false); };
   const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
@@ -260,8 +283,17 @@ function Shell({ api }: { api: SessionApi }) {
           {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
             aria-hidden={!pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
-              <AjustesScreen key={settingsKey} api={api} status={status} initialOpen={settingsOpen} onOpenQuote={openQuote}
-                active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPrices(page === 'precios')} />
+              <AjustesScreen
+                key={settingsKey}
+                api={api}
+                status={status}
+                initialOpen={settingsOpen}
+                preparedPromo={preparedPromo}
+                onConsumePreparedPromo={() => setPreparedPromo(null)}
+                onOpenQuote={openQuote}
+                active={!hideTabs && pricesVisible}
+                onOpenPage={(page) => setKeepPrices(page === 'precios')}
+              />
             </BackScope>
           </View>}
           {tab === 'ajustes' && accountCover && <DeviceScreen api={api} onDone={closeAccountCover}

@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026 · Fechas especiales
+
+- Fechas editables en Ajustes, aviso local que prepara una promoción y precio anterior tachado en la tarjeta del cliente. Las pruebas locales están registradas y el cambio sigue en revisión. [E-033](../evidence/E-033-special-dates-reminders.md)
+
 ## 1 de diciembre de 2026: editor de cotización en el lugar
 
 - **Editor de cotización (#164).**

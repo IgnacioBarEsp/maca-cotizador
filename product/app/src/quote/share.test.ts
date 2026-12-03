@@ -43,6 +43,21 @@ describe('cotización para compartir', () => {
     );
     expect(buildQuoteText(projection)).toContain('*Ramo amanecer*\nTotal: *$79.00*');
   });
+
+  it('incluye precio anterior y leyenda cuando la cotización tiene promoción activa (#135)', () => {
+    const projection = buildSharedQuote(
+      { title: 'Ramo Día de Muertos', finalPriceCents: 52000, validUntil: '2026-12-03' },
+      {
+        description: '',
+        depositPercent: 50,
+        promo: { factorId: 'p1', label: 'Promoción Día de Muertos', regularPriceCents: 65000, promoPriceCents: 52000 },
+      },
+    );
+    expect(projection.promo).toEqual({ label: 'Promoción Día de Muertos', regularPrice: '$650.00' });
+    const text = buildQuoteText(projection);
+    expect(text).toContain('Promoción Día de Muertos (antes $650.00)');
+    expect(text).toContain('Total: *$520.00*');
+  });
 });
 
 describe('foto de la tarjeta (revisión 2)', () => {

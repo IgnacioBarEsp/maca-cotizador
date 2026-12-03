@@ -3,7 +3,9 @@ import type { Material, Model } from '../src/domain/catalog';
 import { changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../src/domain/dictionary';
 import type { Factor } from '../src/domain/pricing';
 import {
+  activeQuotePromo,
   addDays,
+  factorsOf,
   inconsistentNumbers,
   isExpired,
   lineFromMaterial,
@@ -290,5 +292,43 @@ describe('diccionario de cotizaciones y clientes', () => {
   it('inconsistentNumbers detecta un factor sin precio final', () => {
     const numbers = storedNumbers(hundredPesos, factors, null);
     expect(inconsistentNumbers({ lines: hundredPesos, references: numbers.references, costCents: numbers.costCents, finalPriceCents: null, effectiveFactor: '2.1000' })).toBe('effectiveFactor');
+  });
+
+  it('propaga isPromo y resuelve activeQuotePromo incluso ante precios iguales (#135)', () => {
+    const promoFactors: Factor[] = [
+      { id: 'f100', label: 'Al 100 %', multiplier: '2.6', isBase: true },
+      { id: 'f80', label: 'Al 80 %', multiplier: '2.0', isBase: false },
+      { id: 'fpromo', label: 'Promoción Día de Muertos', multiplier: '2.0', isBase: false, isPromo: true },
+    ];
+    const numbers = storedNumbers(hundredPesos, promoFactors, 20000);
+    expect(numbers.references.find((r) => r.factorId === 'fpromo')?.isPromo).toBe(true);
+    expect(factorsOf(numbers.references).find((f) => f.id === 'fpromo')?.isPromo).toBe(true);
+
+    // Empate sin selected no activa promoción falsa.
+    expect(activeQuotePromo({ references: numbers.references, finalPriceCents: 20000 })).toBeNull();
+
+    // Al seleccionar explícitamente la referencia promocional, activeQuotePromo devuelve ambos importes.
+    const withPromo = numbers.references.map((r) => r.factorId === 'fpromo' ? { ...r, selected: true } : r);
+    expect(activeQuotePromo({ references: withPromo, finalPriceCents: 20000 })).toEqual({
+      factorId: 'fpromo',
+      label: 'Promoción Día de Muertos',
+      regularPriceCents: 26000,
+      promoPriceCents: 20000,
+    });
+
+    // Seleccionar la referencia habitual con mismo importe no activa promoción.
+    const withRegular = numbers.references.map((r) => r.factorId === 'f80' ? { ...r, selected: true } : r);
+    expect(activeQuotePromo({ references: withRegular, finalPriceCents: 20000 })).toBeNull();
+
+    const regular = numbers.references[0]!;
+    const promo = numbers.references.find((r) => r.factorId === 'fpromo')!;
+    expect(activeQuotePromo({ references: [regular, promo], finalPriceCents: 20000 })?.factorId).toBe(promo.factorId);
+    expect(activeQuotePromo({ references: [regular, promo, { ...promo, factorId: 'otro' }], finalPriceCents: 20000 })).toBeNull();
+    expect(activeQuotePromo({ references: [{ ...regular, selected: false }, promo], finalPriceCents: 20000 })).toBeNull();
+
+    // El diccionario acepta isPromo/selected booleanos y rechaza otros tipos.
+    expect(validateRecord('quote', { ...quoteRecord(hundredPesos, {}, 20000), references: JSON.stringify(withPromo) })).toBeNull();
+    const invalidPromo = numbers.references.map((r) => r.factorId === 'fpromo' ? { ...r, isPromo: 'si' } : r);
+    expect(validateRecord('quote', { ...quoteRecord(hundredPesos), references: JSON.stringify(invalidPromo) })).toBe('bad_fields:references:elemento');
   });
 });

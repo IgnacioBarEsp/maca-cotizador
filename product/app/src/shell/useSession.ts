@@ -13,9 +13,12 @@ import { readOrders } from '../order/repository';
 import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
-import { orderNotificationPlatform } from '../platform/notifications';
+import { orderNotificationPlatform, specialDateNotificationPlatform } from '../platform/notifications';
 import { phonePreferences } from '../platform/preferences';
 import type { DevicePreferences } from '../platform/preferences-store';
+import { phoneSpecialDates } from '../platform/specialDates';
+import { DEFAULT_SPECIAL_DATES, MAX_SPECIAL_DATES, type SpecialDate } from '../specialDates/dates';
+import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
 import { clearCredential, readCredential, saveCredential } from '../platform/vault';
@@ -32,6 +35,7 @@ const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
 const UID_META = 'uid';
 const updateReminders = createReminderController(orderNotificationPlatform);
+const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
 const LOCK_AFTER_MS = 5 * 60 * 1000;
 // 12 s polling while active, a sync on returning to the foreground, and a debounced push after a change.
 const POLL_INTERVAL_MS = 12_000;
@@ -94,7 +98,9 @@ export function useSession() {
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof readSessionSnapshot>> | null>(null);
   const session = snapshot?.session ?? null;
   const [reminderStatus, setReminderStatus] = useState<ReminderStatus>('off');
+  const [specialDateReminderStatus, setSpecialDateReminderStatus] = useState<ReminderStatus>('off');
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
+  const specialDates = useSyncExternalStore(phoneSpecialDates.subscribe, phoneSpecialDates.getSnapshot, phoneSpecialDates.getSnapshot);
   const [report, setReport] = useState<SyncReport | null>(null);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
@@ -102,8 +108,29 @@ export function useSession() {
   const [busy, setBusy] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
+  const specialDateReminderVersion = useRef(0);
   const requestReminderPermission = useRef(false);
+  const requestSpecialDatePermission = useRef(false);
   const lastActivity = useRef(Date.now());
+
+  const refreshSpecialDateReminders = useCallback(async () => {
+    if (!specialDateNotificationPlatform.supported) return;
+    const version = ++specialDateReminderVersion.current;
+    try {
+      await phoneSpecialDates.load();
+      if (specialDateReminderVersion.current !== version) return;
+      const state = phoneSpecialDates.getSnapshot();
+      const request = state.enabled && requestSpecialDatePermission.current;
+      if (request) requestSpecialDatePermission.current = false;
+      const now = new Date();
+      const plan = state.enabled ? planSpecialDateReminders(state.dates, now) : [];
+      const keepDelivered = state.enabled ? planSpecialDateReminders(state.dates, now, true) : [];
+      const status = await updateSpecialDateReminders(state.enabled, plan, request, keepDelivered);
+      if (specialDateReminderVersion.current === version) setSpecialDateReminderStatus(status);
+    } catch {
+      if (specialDateReminderVersion.current === version) setSpecialDateReminderStatus('error');
+    }
+  }, []);
 
   const refreshReminders = useCallback(async (current: Session) => {
     if (!orderNotificationPlatform.supported) return;
@@ -133,16 +160,20 @@ export function useSession() {
 
   const adopt = useCallback(
     async (next: Session, previous = sessionRef.current): Promise<boolean> => {
-      await phonePreferences.load(async () => Boolean(next.linkedCode && (await next.store.getMeta(LEGACY_REMINDERS_META)) === 'yes'));
+      await Promise.all([
+        phonePreferences.load(async () => Boolean(next.linkedCode && (await next.store.getMeta(LEGACY_REMINDERS_META)) === 'yes')),
+        phoneSpecialDates.load(),
+      ]);
       const loaded = await readSessionSnapshot(next);
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
       // Publish the new identity and its data together, including when the store object stays the same.
       setSnapshot(loaded);
       void refreshReminders(next);
+      void refreshSpecialDateReminders();
       return true;
     },
-    [refreshReminders],
+    [refreshReminders, refreshSpecialDateReminders],
   );
 
   const open = useCallback(
@@ -170,7 +201,7 @@ export function useSession() {
     let cancelled = false;
     const start = async () => {
       if (usesPassphrase) {
-        await phonePreferences.load();
+        await Promise.all([phonePreferences.load(), phoneSpecialDates.load()]);
         setPassphraseIsNew(!(await passphraseExists()));
         if (!cancelled) setPhase('frase');
         return;
@@ -354,6 +385,14 @@ export function useSession() {
   );
 
   useEffect(() => {
+    if (!session || !specialDateNotificationPlatform.supported) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshSpecialDateReminders();
+    });
+    return () => subscription.remove();
+  }, [session, refreshSpecialDateReminders]);
+
+  useEffect(() => {
     if (!session?.linkedCode || phase === 'otra-pestaña' || phase === 'cargando') return;
     const visible = () => (Platform.OS === 'web' ? document.visibilityState === 'visible' : AppState.currentState === 'active');
     void sync();
@@ -463,6 +502,53 @@ export function useSession() {
     },
   ), [refreshReminders]);
 
+  const toggleSpecialDates = useCallback(async (enabled: boolean) => {
+    await phoneSpecialDates.save((current) => ({ ...current, enabled }));
+    if (specialDateNotificationPlatform.supported) {
+      requestSpecialDatePermission.current = enabled;
+      await refreshSpecialDateReminders();
+    }
+  }, [refreshSpecialDateReminders]);
+
+  const saveSpecialDate = useCallback(async (input: { id?: string; name: string; month: number; day: number }) => {
+    await phoneSpecialDates.save((current) => {
+      const existing = input.id ? current.dates.find((item) => item.id === input.id) : undefined;
+      if (existing) {
+        return {
+          ...current,
+          dates: current.dates.map((item) => item.id === input.id
+            ? { ...item, name: input.name, month: input.month, day: input.day }
+            : item),
+        };
+      }
+      const nextDate: SpecialDate = {
+        id: input.id ?? Crypto.randomUUID(),
+        name: input.name,
+        month: input.month,
+        day: input.day,
+        custom: true,
+      };
+      return { ...current, dates: [...current.dates, nextDate].slice(0, MAX_SPECIAL_DATES) };
+    });
+    await refreshSpecialDateReminders();
+  }, [refreshSpecialDateReminders]);
+
+  const removeSpecialDate = useCallback(async (id: string) => {
+    await phoneSpecialDates.save((current) => ({
+      ...current,
+      dates: current.dates.filter((item) => item.id !== id),
+    }));
+    await refreshSpecialDateReminders();
+  }, [refreshSpecialDateReminders]);
+
+  const restoreSpecialDates = useCallback(async () => {
+    await phoneSpecialDates.save((current) => {
+      const custom = current.dates.filter((item) => item.custom && !DEFAULT_SPECIAL_DATES.some((base) => base.id === item.id));
+      return { ...current, dates: [...DEFAULT_SPECIAL_DATES, ...custom].slice(0, MAX_SPECIAL_DATES) };
+    });
+    await refreshSpecialDateReminders();
+  }, [refreshSpecialDateReminders]);
+
   return {
     phase,
     passphraseIsNew,
@@ -477,6 +563,13 @@ export function useSession() {
     remindersSupported: orderNotificationPlatform.supported,
     remindersAvailable: orderNotificationPlatform.supported && Boolean(session?.linkedCode),
     savePhonePreferences,
+    specialDates,
+    specialDateReminderStatus,
+    specialDatesSupported: specialDateNotificationPlatform.supported,
+    toggleSpecialDates,
+    saveSpecialDate,
+    removeSpecialDate,
+    restoreSpecialDates,
     pending: snapshot?.pending ?? 0,
     rejectedPhotoKeys: snapshot?.rejectedPhotoKeys ?? new Set<string>(),
     failed: snapshot?.failed ?? [],

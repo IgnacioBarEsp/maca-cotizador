@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
+import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
@@ -94,9 +94,10 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const sharedDescription = draft ? description : current.shareDescription;
   const validUntil = draft ? validUntilFor(now, validDays) : current.validUntil;
   const { title, finalPriceCents } = current;
+  const promo = useMemo(() => activeQuotePromo({ references: current.references, finalPriceCents }), [current.references, finalPriceCents]);
   const shared = useMemo(() => finalPriceCents !== null && validUntil
-    ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent })
-    : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent]);
+    ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent, promo })
+    : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent, promo]);
   const shareable = Boolean(current.clientId && shared && canShareQuote(current, now));
   const prepared = photoSettled && image && image.content === shared && image.layout === cardLayout && image.photo === cardPhoto
     ? image.result
@@ -142,10 +143,11 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     const updated = await api.change((deps) => transitionQuote(deps, current.id, status, {
       expected: current,
       checkPreview: status === 'enviada' && shared ? (candidate) => {
-        const { title, finalPriceCents, validUntil } = candidate;
+        const { title, finalPriceCents, validUntil, references } = candidate;
+        const candidatePromo = activeQuotePromo({ references, finalPriceCents });
         const next = finalPriceCents !== null && validUntil ? buildSharedQuote(
           { title, finalPriceCents, validUntil },
-          { description: candidate.shareDescription, depositPercent: candidate.shareDepositPercent ?? DEFAULT_DEPOSIT },
+          { description: candidate.shareDescription, depositPercent: candidate.shareDepositPercent ?? DEFAULT_DEPOSIT, promo: candidatePromo },
         ) : null;
         if (JSON.stringify(next) !== JSON.stringify(shared)) {
           throw new Error('La tarjeta cambió. Revísala antes de compartir.');
@@ -225,8 +227,19 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
                 <Text style={styles.totalLabel}>Total</Text>
                 <Text style={type.small}>{`Válida hasta el ${shared.validity}`}</Text>
               </View>
-              <Text style={type.bigPrice}>{shared.finalPrice}</Text>
+              <View style={styles.priceGroup}>
+                {shared.promo && (
+                  <Text
+                    style={styles.regularPrice}
+                    accessibilityLabel={`Precio anterior ${shared.promo.regularPrice}`}
+                  >
+                    {shared.promo.regularPrice}
+                  </Text>
+                )}
+                <Text style={type.bigPrice}>{shared.finalPrice}</Text>
+              </View>
             </View>
+            {shared.promo && <Text style={styles.promoLabel}>{shared.promo.label}</Text>}
             <Text style={styles.description}>{`Anticipo para reservar: ${shared.deposit}`}</Text>
           </View>
         ) : (
@@ -240,7 +253,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <View style={styles.actions}>
             {shareable && (
               <>
-                <Button label="Compartir" onPress={() => share()} disabled={busy || !prepared} />
+                <Button label="Compartir" variant={shared?.promo ? 'secondary' : 'primary'}
+                  style={shared?.promo && { borderColor: color.ink }} onPress={() => share()} disabled={busy || !prepared} />
                 {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
                 {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
               </>
@@ -314,6 +328,9 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: 160, borderRadius: radius.md },
   description: { ...type.body, textAlign: 'center' },
   total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
+  priceGroup: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
+  regularPrice: { fontFamily: fontAssets.serif, fontSize: 18, color: color.muted, textDecorationLine: 'line-through' },
+  promoLabel: { ...type.small, color: color.goldText, textAlign: 'center' },
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   totalLabel: { ...type.label, color: color.goldText },
   actions: { gap: space.sm },

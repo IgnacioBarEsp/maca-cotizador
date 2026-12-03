@@ -9,7 +9,7 @@ import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/f
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -459,7 +459,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <View style={styles.references}>
                 <Text style={type.small}>Te cuesta {formatMoney(draft.costCents)}</Text>
                 {draft.references.map((reference) => (
-                  <Text key={reference.factorId} style={type.small}>{referenceName(reference)} {formatMoney(reference.priceCents)}</Text>
+                  <Tap key={reference.factorId} wide instant disabled={editorDisabled} style={styles.option}
+                    accessibilityLabel={`Usar ${referenceName(reference)} ${formatMoney(reference.priceCents)}`}
+                    onPress={() => {
+                      setEnteredAmount(null);
+                      update((current) => selectQuoteReference(current, reference.factorId));
+                    }}>
+                    <Text style={type.small}>{referenceName(reference)} {formatMoney(reference.priceCents)}</Text>
+                    {reference.selected && draft.finalPriceCents === reference.priceCents && <Icon name="check" size={16} />}
+                  </Tap>
                 ))}
                 {((finalCheck?.effectiveFactorShown && !finalCheck.effectiveFactorShown.startsWith('-')) || priceDetail(draft)) && (
                   <Text style={type.small}>{(finalCheck?.effectiveFactorShown && !finalCheck.effectiveFactorShown.startsWith('-')

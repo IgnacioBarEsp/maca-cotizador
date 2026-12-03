@@ -169,7 +169,9 @@ const isReference = (entry: unknown): boolean =>
   isObject(entry) && isId(entry.factorId) && isShortText(entry.label) && typeof entry.multiplier === 'string'
   && decimalPattern(4).test(entry.multiplier) && isPositiveDecimal(entry.multiplier)
   && isSafeCents(entry.priceCents)
-  && (!Object.hasOwn(entry, 'pricingMode') || isPricingMode(entry.pricingMode));
+  && (!Object.hasOwn(entry, 'pricingMode') || isPricingMode(entry.pricingMode))
+  && (!Object.hasOwn(entry, 'isPromo') || typeof entry.isPromo === 'boolean')
+  && (!Object.hasOwn(entry, 'selected') || typeof entry.selected === 'boolean');
 
 const uniqueFactorIds = (items: unknown[]): boolean => new Set(items.map((item) => (isObject(item) ? item.factorId : undefined))).size === items.length;
 
