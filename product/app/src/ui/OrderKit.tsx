@@ -109,8 +109,8 @@ export function PaperSegments<T extends string>({ options, value, names, onChang
 export const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
 
-export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
-  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string;
+export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
+  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string; plainLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
@@ -126,7 +126,7 @@ export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline
     onBlur?.(event);
   };
   return <View style={styles.write}>
-    <Eyebrow>{label}</Eyebrow>
+    {plainLabel ? <Body muted>{label}</Body> : <Eyebrow>{label}</Eyebrow>}
     <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, focused && styles.writeFocused]}>
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
@@ -139,17 +139,17 @@ export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline
   </View>;
 }
 
-export function PaperRow({ label, detail, selected, onPress }: {
-  label: string; detail?: string; selected?: boolean; onPress: () => void;
+export function PaperRow({ label, detail, selected, onPress, plain, disabled }: {
+  label: string; detail?: string; selected?: boolean; onPress: () => void; plain?: boolean; disabled?: boolean;
 }) {
   return <Tap wide instant accessibilityLabel={detail ? label + ', ' + detail : label}
-    accessibilityRole={selected === undefined ? 'button' : 'radio'} checked={selected} onPress={onPress}
-    style={[styles.paperRow, selected && styles.paperRowSelected]}>
+    accessibilityRole={selected === undefined ? 'button' : 'radio'} checked={selected} onPress={onPress} disabled={disabled}
+    style={[styles.paperRow, plain && styles.paperRowPlain, selected && !plain && styles.paperRowSelected]}>
     <View style={styles.paperRowCopy}>
       <Text style={type.heading}>{label}</Text>
       {detail && <Body muted>{detail}</Body>}
     </View>
-    <Text aria-hidden style={styles.disclosureSign}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
+    <Text aria-hidden style={[styles.disclosureSign, plain && styles.paperRowInk]}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
   </Tap>;
 }
 
@@ -200,6 +200,8 @@ const styles = StyleSheet.create({
   paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
     paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
   paperRowSelected: { borderBottomColor: color.goldText, borderBottomWidth: 2 },
+  paperRowPlain: { backgroundColor: 'transparent' },
+  paperRowInk: { color: color.ink },
   paperRowCopy: { flex: 1, minWidth: 0, gap: space.xs },
   disclosure: { borderTopWidth: 1, borderTopColor: color.line },
   disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },

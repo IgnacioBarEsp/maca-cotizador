@@ -1,0 +1,43 @@
+{
+  "captura": "entrega.png",
+  "sha256": "db9fab46fef4595ac324f91019150baed1d5b2b9c1a4349f54835a67840871bc",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T07:45:09.200Z",
+  "esperado": {
+    "proposito": "confirmar la entrega de un pedido con domicilio visible y quién recibió el ramo",
+    "accion_principal": "Confirmar entrega registra la entrega con los datos capturados"
+  },
+  "contexto": null,
+  "pregunta": "Confirmar entrega",
+  "entendio": {
+    "proposito": "Sirve para registrar que el ramo ya fue entregado al cliente final.",
+    "accion_principal": "Creo que marca el pedido como completado y cambia el estatus de 'En camino' a 'Entregado'.",
+    "dudas": [
+      "¿Qué significa el saldo de $480.00, si es lo que falta por cobrar o el total del pedido?",
+      "¿Quién debe presionar este botón, yo desde el taller o el repartidor que lleva las flores?",
+      "¿Por qué aparece la relación 'Amistad' en los datos del envío?"
+    ],
+    "al_tocar": "El pedido se cierra como entregado y probablemente se actualice el estado en la pestaña de Pedidos."
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que la pantalla sirve para registrar la entrega del ramo y actualizar su estado.",
+  "primer_vistazo": {
+    "esperado": [
+      "domicilio y campos subrayados de quién recibió y hora",
+      "saldo grande $480.00 al pie izquierdo",
+      "texto azul Confirmar entrega sin recuadro"
+    ],
+    "miro": [
+      "la imagen rectangular de tonos marrones y anaranjados en la parte superior central",
+      "el número grande y oscuro en la zona inferior derecha",
+      "el texto grande y negrita en la esquina inferior izquierda"
+    ],
+    "zonas": [
+      0,
+      0,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
