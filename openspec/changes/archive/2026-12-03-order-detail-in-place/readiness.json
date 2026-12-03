@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 165,
+  "change": "order-detail-in-place",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · OpenSpec 1.6.0 estricto 18 de 18.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Propuesta, diseño D1–D5, delta de product-orders, tareas, TLDR, línea base, E-023, guía 04 e índice de evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Enlaces relativos a las cinco capturas, los recibos de Gemma, el guion de Edge y los índices comprobados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · README raíz → docs/residencia/README.md → E-023.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Separa PASS, SKIP del lote Android y hallazgos corregidos. Solo datos ficticios y foto demo; sin rutas privadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · App 483 Vitest y 9 Node, Shared 107, typechecks y recorrido reproducible en Edge con guardado retenido, anulación y respaldo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Radios con Espacio, objetivos de 48 px medidos en Edge y contraste 4.5:1 / 3:1 en los tokens de la pantalla.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Cinco capturas en Edge comparadas con la alternativa A y P1–P6; designContract con controles negativos y ancestros del saldo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Edge a 360 × 800 y 320 × 560 sin desborde horizontal; lote Android diferido como deuda menor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Sin cambios en package.json ni lockfiles en origin/main...HEAD.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md · Diff sin secretos ni datos reales de MACA; solo datos ficticios y foto demo.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-order-detail-in-place/proposal.md",
+      "justification": "DoR 13/13 después de fusionar #164.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-order-detail-in-place/proposal.md",
+      "justification": "Documentación e interfaz. Solo product/app y docs; sin cambios en shared, Worker ni D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-order-detail-in-place/residency-state-review.json",
+      "justification": "Seis guías revisadas; la guía 04 registra el hito de #165.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-order-detail-in-place/design.md",
+      "justification": "D1–D5 alineados con la alternativa A y P1–P6 aprobados por Ignacio el 1 de diciembre de 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+      "justification": "Inventario de 10 acciones antes/después sin pérdidas, capturas frente al prototipo A y señales PASA de Gemma 4.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+      "justification": "Teclado en radios y etiquetas accesibles comprobados en Edge; lote físico Android/TalkBack diferido como deuda menor.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+      "justification": "Red bloqueada en Edge, fallo reteniendo importe en pago, bloqueo de Atrás durante escritura y respaldo sin foto de catálogo.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+      "justification": "Revisión en ambas mitades (OpenCode + revisión independiente de cierre): hallazgos corregidos y verificados en App, Shared y Edge.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la versión de la app y comprobar la lectura del pedido y los pagos con su formato vigente.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+    "justification": "Solo cambia product/app: revertir el PR conserva intactos los datos y las reglas de Pedidos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "order-detail-in-place",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar en el S21 o el emulador el detalle del pedido en el lugar (#165)",
+      "artifact": "product/app/src/ui/OrderDetail.tsx",
+      "source": "Cierre de order-detail-in-place: S21 por lotes por decisión de Ignacio",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "El detalle del pedido en el lugar, los pagos, la entrega, la cancelación, la corrección y Atrás con guardado en curso se verificaron en Edge a 360 × 800 y 320 × 560, no en un teléfono Android físico ni con TalkBack.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64-v8a y x86_64 y verificar en el S21 o en el emulador maca_qa el detalle completo, el teclado y Atrás del sistema durante una escritura.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Revisión de E-023: la verificación de Android y TalkBack quedó como SKIP por lote diferido.",
+        "result": "Confirmado: falta la verificación física de #165.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cierre de #165. Revisión adversarial en dos mitades (código y diseño) sin Blockers ni Majors pendientes; pruebas en frío y primer vistazo PASA con Gemma 4."
+}
