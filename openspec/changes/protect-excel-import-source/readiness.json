@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 179,
+  "change": "protect-excel-import-source",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "npx openspec validate --all --strict --no-interactive PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "verified",
+      "evidence": "openspec/changes/protect-excel-import-source/residency-state-review.json",
+      "justification": "Seis guías vigentes revisadas; guía 04 actualizada con #179.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "npm run residency:state:check PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "verified",
+      "evidence": "docs/residencia/README.md",
+      "justification": "E-029 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Solo datos y archivos ficticios; cero fuentes privadas citadas ni versionadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "verified",
+      "evidence": "product/app/src/ui/catalogImportFlow.test.ts",
+      "justification": "Shared, App Vitest (incluido catalogImportFlow.test.ts), Node y Edge PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "verified",
+      "evidence": "product/app/scripts/test-excel-import-recovery.mjs",
+      "justification": "Botón de recuperación >= 48 px, contrastes verificados y designContract.test.ts PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Capturas a 360x800 y 320x560 con Gemma 4 PASA en frío y PASA primer vistazo [1, 0, 2].",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "verified",
+      "evidence": "product/app/scripts/test-excel-import-recovery.mjs",
+      "justification": "Sin desborde a 320x560 y botón fijo pulsable completo sobre la barra inferior.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Sin dependencias nuevas ni cambios en package.json / package-lock.json.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Sin secretos ni datos reales en archivos versionados.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/protect-excel-import-source/proposal.md",
+      "justification": "Issue #179 enlazado sobre línea base origin/main 3a30373 (DoR 13/13 PASS).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/protect-excel-import-source/design.md",
+      "justification": "Superficies documentation y ui; cambios limitados a ImportScreen.tsx, import-files.native.ts y pruebas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Gemma 4 PASA en frío / primer vistazo y Codex CLI r3 0 Blockers / 0 Majors en UX.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/protect-excel-import-source/design.md",
+      "justification": "Documentado el ajuste menor a import-files.native.ts y el comportamiento de plan JSON frente a sincronización.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Comparación visual y funcional verificada contra diseño aprobado del 3 de diciembre.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-excel-import-recovery.mjs",
+      "justification": "Foco, roles accesibles, Notice polite/alert y objetivos >= 48 px verificados en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-excel-import-recovery.mjs",
+      "justification": "Cancelación, >2MB, size=null, lectura lenta/tardía, fallo JSON, 0 filas válidas y listas mixtas verificadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "interrupted-run-and-rollback-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/protect-excel-import-source/design.md",
+      "justification": "Sin cambios de esquema o servidor; retroceso limpio en ImportScreen.tsx e import-files.native.ts.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+      "justification": "Tres rondas Codex CLI (review-codex-179.md, r2 y r3) cerradas con 0 Blockers y 0 Majors en código y UX.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio en ImportScreen.tsx e import-files.native.ts manteniendo intactos el dominio catalog-import y los insumos existentes.",
+    "status": "verified",
+    "evidence": "openspec/changes/protect-excel-import-source/design.md",
+    "justification": "Cambio acotado a dos archivos de UI/plataforma web-nativa sin migración de datos."
+  },
+  "adversarialReview": {
+    "status": "pass",
+    "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
