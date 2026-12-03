@@ -167,12 +167,15 @@ function Shell({ api }: { api: SessionApi }) {
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
+  const catalogGuard = useRef<(() => boolean) | null>(null);
   const [settingsKey, setSettingsKey] = useState(0);
   const [keepPrices, setKeepPrices] = useState(false);
   const [accountCover, setAccountCover] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState<'cuenta' | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
+  const canLeaveCurrentTab = (next: Tab) => tab !== 'catalogo' || next === 'catalogo' || !catalogGuard.current || catalogGuard.current();
   const openAccount = () => {
+    if (!canLeaveCurrentTab('ajustes')) return;
     if (keepPrices) setAccountCover(true);
     else {
       setSettingsOpen('cuenta');
@@ -256,7 +259,8 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
-          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
+          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin}
+            onGuardChange={(guard) => { catalogGuard.current = guard; }} />}
           {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
             aria-hidden={!pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
@@ -308,7 +312,13 @@ function Shell({ api }: { api: SessionApi }) {
           onPick={(model) => begin(model, pickingBouquet.clientId)}
           onBack={() => { api.setMessage(''); setPickingBouquet(null); }} />
       ) : history ? null : (
-        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setSettingsOpen(null); setAccountCover(false); setTab(next); }} />
+        <BottomNav items={TABS} active={tab} onChange={(next) => {
+          if (!canLeaveCurrentTab(next)) return;
+          api.setMessage('');
+          setSettingsOpen(null);
+          setAccountCover(false);
+          setTab(next);
+        }} />
       )}
     </View>
   );

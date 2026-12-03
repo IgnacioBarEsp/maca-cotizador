@@ -44,6 +44,7 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 30. [E-020 — Precios y descuentos](evidence/E-020-prices-and-discounts.md) registra cálculo, transición a v3, comparación para la tesis y verificación de #121. Incluye la [nota de versión](nota-version-121.md).
 31. [E-021 — Clientes como personas](evidence/E-021-client-relationships.md) registra la lista de personas, la ficha aprobada, las cifras de la relación y los niveles de 134-A.
 32. [E-022 — Editor de cotización](evidence/E-022-quote-editor-in-place.md) registra la comparación al centavo y la revisión de la alternativa B.
+33. [E-026 — Ficha del ramo en el lugar](evidence/E-026-bouquet-sheet-in-place.md) documenta el rediseño de la ficha del ramo, receta con búsqueda en línea, tamaños y pruebas de #168.
 
 ## Guías para Ignacio
 
