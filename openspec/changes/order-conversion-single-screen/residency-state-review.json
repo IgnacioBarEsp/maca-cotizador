@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "order-conversion-single-screen",
+  "issue": 166,
+  "reviewedOn": "2026-12-03",
+  "evidenceRef": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no detalla pantallas individuales de Pedidos; E-024 queda enlazado desde el índice de evidencias.",
+      "canonicalSources": [
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "#166 rehace el flujo de conversión y venta en tienda dentro de la app existente sin alterar entregables ni plazos del plan.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "#166 no agrega preguntas para MACA; el diseño A y los patrones P1–P6 los aprobó Ignacio el 1 de diciembre.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La secuencia de la cola (#165 → #166 → #167 → #168 → #135) vive en los issues y conserva el plan de piloto vigente.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se registró el hito del 3 de diciembre de 2026 con la conversión a pedido y venta en tienda en una sola pantalla (#166).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-024-order-conversion-single-screen.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance comprometido no cambia: todas las acciones de conversión y mostrador de E-017 se conservan en una sola pantalla.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

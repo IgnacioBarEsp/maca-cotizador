@@ -10,7 +10,7 @@ import type { QuoteRecord } from '../quote/repository';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { OrderDetail } from './OrderDetail';
-import { OrderDepositFields } from './OrderWizard';
+import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
 import { AgendaResults } from './OrdersScreen';
 
 vi.mock('react-native', () => ({
@@ -36,7 +36,8 @@ vi.mock('./kit', () => {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
     Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
-    BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null, Screen: block, useBack: () => {},
+    BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null, useBack: () => {},
+    Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
     RecipeRow: block, styles: { recipeCard: {} },
@@ -116,13 +117,72 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).not.toContain('Pedido guardado');
   });
 
-  it('muestra una pista neutral y pone el anticipo sugerido fuera del importe recibido vacío', () => {
+  it('muestra la conversión y la venta en tienda en una sola pantalla sin pasos ni segmentos', () => {
+    const quote = { id: 'cotizacion-ficticia', status: 'aceptada', clientId: 'cliente-ficticia', modelId: null,
+      title: 'Rosas rojas', finalPriceCents: 1000, lines: [] };
+    const wizardApi = {
+      ...api,
+      quoteData: { ...api.quoteData!, quotes: [quote], clients: [{ id: 'cliente-ficticia', name: 'Mariana' }] },
+    } as unknown as SessionApi;
+    const fromQuote = renderToStaticMarkup(createElement(OrderWizard, {
+      api: wizardApi, source: { kind: 'quote', id: quote.id }, orderId: 'nuevo-pedido', onBack() {}, onSaved() {},
+    }));
+    expect(fromQuote).toContain('Apartar Rosas rojas · Mariana');
+    expect(fromQuote).toContain('>Confirmar pedido</button>');
+    expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
+    expect(fromQuote).not.toContain('data-stacked');
+
+    const counter = renderToStaticMarkup(createElement(OrderWizard, {
+      api: wizardApi,
+      source: { kind: 'counter', id: 'venta-ficticia', draft: { title: 'Ramo de mostrador', modelId: null, clientId: null, finalPriceCents: 1000 } as never },
+      orderId: 'nueva-venta', onBack() {}, onSaved() {},
+    }));
+    expect(counter).toContain('Venta: Ramo de mostrador');
+    expect(counter).toContain('>Guardar venta</button>');
+    expect(counter).not.toContain('Escribir dirección');
+  });
+
+  it('pone el anticipo sugerido fuera del importe recibido vacío y sin texto de ayuda', () => {
     const markup = renderToStaticMarkup(createElement(OrderDepositFields, {
       deposit: '', onDeposit() {}, total: 1000, advance: 500, method: 'efectivo', onMethod() {},
     }));
-    expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*value=""/);
-    expect(markup).toContain('Escribe lo que recibiste.');
+    expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
+    expect(markup).toContain('de $10.00');
+    expect(markup).not.toContain('Escribe lo que recibiste.');
     expect(markup).toContain('<button data-variant="quiet">Usar anticipo de $5.00</button>');
+  });
+
+  it('valida fechas reales de calendario y sanea campos ocultos al preparar la conversión', () => {
+    expect(isValidCalendarDate('2026-11-30')).toBe(true);
+    expect(isValidCalendarDate('2026-02-31')).toBe(false);
+    expect(isValidCalendarDate('2026-13-01')).toBe(false);
+
+    const cleaned = buildCleanDeliveryInput({
+      input: {
+        modality: 'recoleccion', deliveryDate: '2026-11-30', shippingCents: 3500, shiftId: 't1',
+        zoneId: 'z1', address: 'Domicilio descartado', addressRefs: 'Ref', recipientName: 'Lía',
+        recipientPhone: '5550000000', cardMessage: 'Tarjeta apagada', pickupByOther: true, advanceReason: 'Motivo',
+      },
+      hasCard: false,
+      shippingAmount: 3500,
+      withoutAdvance: true,
+      paid: 15000,
+      method: 'transferencia',
+      effectiveDate: '2026-11-30',
+    });
+    expect(cleaned).toMatchObject({
+      modality: 'recoleccion',
+      shippingCents: 0,
+      shiftId: undefined,
+      zoneId: undefined,
+      address: undefined,
+      addressRefs: undefined,
+      recipientPhone: undefined,
+      cardMessage: undefined,
+      pickupByOther: true,
+      advanceReason: 'Motivo',
+      payment: undefined,
+    });
   });
 
   it('renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen', () => {

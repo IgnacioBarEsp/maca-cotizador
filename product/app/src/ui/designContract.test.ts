@@ -14,7 +14,7 @@ const hasHistoryContract = (text: string) => ['<Card>', '<Photo', '<Title size="
   .every((piece) => text.includes(piece)) && !text.includes('<Chips') && text.includes('<PaperSegments') && text.includes('<OrderDisclosure');
 
 const orderScreens = {
-  'OrderWizard.tsx': ['<GoldRibbon', '<OrderWrite', '<PaperSegments', '<AmountPanel'],
+  'OrderWizard.tsx': ['<Photo', '<OrderWrite', '<PaperRow'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<GoldDrawing', '<PaperSegments', '<OrderEmpty', '<AmountPanel', 'styles.shiftHours'],
   'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
@@ -68,6 +68,9 @@ function renderedKitSource(fileName: string, text: string, components: readonly 
 
 
 const hasOrderDetailInPlaceContract = (text: string) => !/<(?:AmountPanel|PaperSegments|Eyebrow|Tag|Chips)\b/.test(text);
+
+const hasOrderConversionSingleScreenContract = (text: string) =>
+  !/<(?:AmountPanel|PaperSegments|Eyebrow|Tag|Chips|GoldRibbon|GoldDrawing|Card)\b|\bcolor\.softGold\b|\bSTEPS\b/.test(text);
 
 function balanceAncestorStyles(text: string): string {
   const file = ts.createSourceFile('OrderDetail.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -501,12 +504,15 @@ describe('contrato visual', () => {
     expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
   });
 
-  it('el asistente usa el precio compartido de la tarjeta y conserva el área tocable', () => {
-    expect(source('OrderWizard.tsx')).toContain('<AmountPanel');
-    expect(source('OrderWizard.tsx')).not.toMatch(/<Field label="Total del pedido"/);
-    expect(styleOf('kit.tsx', 'amountPanel')).toContain('color.softGold');
-    expect(source('kit.tsx')).toContain('<Text style={type.bigPrice}>{amount}</Text>');
-    expect(styleOf('kit.tsx', 'input')).toContain('textInputTarget');
+  it('la conversión a pedido comparte una sola pantalla sin pasos ni panel de importe', () => {
+    const wizard = source('OrderWizard.tsx');
+    expect(hasOrderConversionSingleScreenContract(wizard)).toBe(true);
+    expect(wizard).toContain('<OrderWrite');
+    expect(wizard).toContain('<PaperRow');
+    expect(wizard).not.toMatch(/\bdepositPaper\b/);
+    for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
+      expect(hasOrderConversionSingleScreenContract(wizard + regression)).toBe(false);
+    }
   });
 
   it('el historial usa tarjetas de papel con foto, nombre editorial, precio y un solo menú', () => {
@@ -517,13 +523,13 @@ describe('contrato visual', () => {
     expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
   });
 
-  it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
+  it.each(['OrdersScreen.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
     const screen = source(file);
     expect(screen).toContain('<AmountPanel');
     expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
   });
 
-  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx'])('%s conserva las acciones en el lugar sin segmentos ni recuadro de saldo', (file) => {
+  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderWizard.tsx'])('%s conserva las acciones en el lugar sin segmentos ni recuadro de saldo', (file) => {
     const screen = source(file);
     expect(hasOrderDetailInPlaceContract(screen)).toBe(true);
     for (const forbidden of ['<AmountPanel', '<PaperSegments', '<Eyebrow', '<Tag', '<Chips']) {

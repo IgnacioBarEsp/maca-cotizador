@@ -45,6 +45,7 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 31. [E-021 — Clientes como personas](evidence/E-021-client-relationships.md) registra la lista de personas, la ficha aprobada, las cifras de la relación y los niveles de 134-A.
 32. [E-022 — Editor de cotización](evidence/E-022-quote-editor-in-place.md) registra la comparación al centavo y la revisión de la alternativa B.
 33. [E-023 — Detalle del pedido](evidence/E-023-order-detail-in-place.md) registra el inventario de acciones y el recorrido de la alternativa A en Edge.
+34. [E-024 — Convertir en pedido](evidence/E-024-order-conversion-single-screen.md) registra la pantalla única de conversión y venta en tienda, el plegado en anticipo, el saneamiento y la revisión adversarial.
 
 ## Guías para Ignacio
 

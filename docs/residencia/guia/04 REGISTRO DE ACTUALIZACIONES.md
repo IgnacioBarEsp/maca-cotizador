@@ -2,6 +2,14 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026: conversión a pedido y venta en tienda en una sola pantalla
+
+- **Conversión a pedido y venta en tienda (#166).**
+  - Fecha y hora, modalidad de entrega, turno, dirección, destinatario, tarjeta y anticipo viven en una sola pantalla con filas subrayadas que se editan en el lugar, sin pasos ni listón dorado.
+  - Al abrir el anticipo, la entrega se pliega en una fila resumen para mantener hasta 12 elementos visibles y vuelve con un toque sin perder lo capturado.
+  - Se validan fechas de calendario reales (`2026-02-31` bloqueado), retorno del foco al editar con teclado, confirmación en el lugar al salir con cambios (P6) y limpieza de envío/tarjeta al guardar.
+  - Pasó en Edge a 360 × 800 y 320 × 560, pruebas de App y Shared, `export:web:local` y Gemma 4 (`conversion-reposo`, `conversion-anticipo`); el lote físico Android permanece diferido. [E-024](../evidence/E-024-order-conversion-single-screen.md).
+
 ## 3 de diciembre de 2026: detalle del pedido en el lugar
 
 - **Detalle del pedido (#165).**

@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 166,
+  "change": "order-conversion-single-screen",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "npx openspec validate --all --strict --no-interactive PASS (18/18).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "verified",
+      "evidence": "openspec/changes/order-conversion-single-screen/residency-state-review.json",
+      "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con el hito #166.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "npm run residency:state:check verifica enlaces relativos y estructura.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "verified",
+      "evidence": "docs/residencia/README.md",
+      "justification": "E-024 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Solo se documentan datos ficticios y fotos demo sin datos reales de MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "verified",
+      "evidence": "product/app/src/ui/OrdersComponents.test.ts",
+      "justification": "Shared 107/107 y App 485 Vitest + 9 Node PASS incluyendo OrderWizard, isValidCalendarDate y buildCleanDeliveryInput.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "verified",
+      "evidence": "product/app/scripts/test-order-conversion.mjs",
+      "justification": "Retorno de foco con teclado (Enter/Espacio), radiogroup/switches, live regions y objetivos >= 48 px verificados en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024/conversion-reposo.png.frio.json",
+      "justification": "Capturas E-024 inspeccionadas + Gemma 4 cold-open/primer vistazo PASA en reposo y anticipo + designContract.test.ts PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Edge 360x800 y 320x560 con scrollWidth <= 320 sin desborde horizontal.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Sin dependencias nuevas ni cambios en package.json / package-lock.json.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Verificación automática sin secretos ni datos privados en archivos versionados.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/order-conversion-single-screen/proposal.md",
+      "justification": "Issue #166 enlazado sobre la rama de #165 (PR #181 pendiente de merge).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/order-conversion-single-screen/proposal.md",
+      "justification": "Superficies documentation e ui; reutiliza convertOrder y repositorio sin tocar shared, Worker ni D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Vocabulario e inventario de acciones verificados en E-024.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Sin deriva frente a la alternativa A aprobada el 1 de diciembre de 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Cinco capturas en Edge comparadas contra el prototipo A y revisadas con Gemma 4.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-order-conversion.mjs",
+      "justification": "Navegación por Enter/Espacio, retorno de foco, switches y roles ARIA comprobados en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-order-conversion.mjs",
+      "justification": "Guardado diferido con bloqueo de doble envío/Atrás, fallo de red conservando importe, fecha inválida y P6 verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+      "justification": "Revisión adversarial independiente de Codex (código y diseño) resuelta sin Blockers ni Majors abiertos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y publicar la versión anterior de la app; no hay datos ni Worker que revertir.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+    "justification": "El cambio se limita a UI, pruebas y documentación."
+  },
+  "adversarialReview": {
+    "status": "verified",
+    "ref": "docs/residencia/evidence/E-024-order-conversion-single-screen.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

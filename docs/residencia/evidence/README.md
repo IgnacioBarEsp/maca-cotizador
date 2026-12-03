@@ -30,5 +30,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 - [E-022 — Editor de cotización](E-022-quote-editor-in-place.md) — #164: alternativa B, importes al centavo y recorrido en Edge.
 - [E-023 — Detalle del pedido](E-023-order-detail-in-place.md) — #165: alternativa A, saldo, movimientos y acciones dentro del pedido.
+- [E-024 — Convertir en pedido en una sola pantalla](E-024-order-conversion-single-screen.md) — #166: alternativa A y P1–P6, plegado en anticipo, saneamiento y venta en tienda en Edge.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
