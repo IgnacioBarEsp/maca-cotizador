@@ -33,7 +33,9 @@ vi.mock('./kit', () => {
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
+    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block,
+    Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
+    Row: block, Tag: block,
     BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null, Screen: block, useBack: () => {},
     Button: ({ label, disabled, accessibilityLabel }: { label: string; disabled?: boolean; accessibilityLabel?: string }) =>
       createElement('button', { disabled, 'aria-label': accessibilityLabel }, label),
@@ -108,5 +110,80 @@ describe('Pedidos en el árbol renderizado', () => {
     }
     expect(receipt).toContain('D4-0142-B');
     expect(card).toContain('Ramo ficticio');
+  });
+
+  it('muestra título de estado, botón primario y filas secundarias correctas en los 6 estados de cotización (#172)', () => {
+    const future = '2099-12-31';
+    const past = '2026-01-01';
+    const baseQuote = {
+      id: 'cot-estado', clientId: 'cli-1', title: 'Ramo Primaveral',
+      finalPriceCents: 145000, costCents: 65432, shareDescription: 'Rosas y eucalipto',
+      shareDepositPercent: 50, shareImage: false, sharePhotoKey: null,
+      references: [{ label: 'Ref secreta', priceCents: 99999 }],
+    } as unknown as QuoteRecord;
+    const baseApi = {
+      ...api,
+      quoteData: { ...api.quoteData, validDays: 3, quotes: [], clients: [{ id: 'cli-1', name: 'Valeria Ficticia', phone: '5550001111', notes: 'NOTA_SECRETA' }] },
+      orderData: { ...api.orderData, orders: [] },
+    } as unknown as SessionApi;
+
+    const renderQuote = (patch: Record<string, unknown>, extraApi?: Partial<SessionApi>) => {
+      const q = { ...baseQuote, ...patch } as unknown as QuoteRecord;
+      const scopedApi = { ...baseApi, ...extraApi, quoteData: { ...baseApi.quoteData, quotes: [q] } } as unknown as SessionApi;
+      return renderToStaticMarkup(createElement(QuoteShareScreen, {
+        api: scopedApi, quote: q, backLabel: 'Cotizar',
+        onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
+      }));
+    };
+
+    const draftHtml = renderQuote({ status: 'borrador', validUntil: future });
+    expect(draftHtml).toContain('Lista para enviar');
+    expect(draftHtml).toContain('Para Valeria Ficticia');
+    expect(draftHtml).toContain('Compartir</button>');
+    expect(draftHtml).toContain('Ya la envié');
+    expect(draftHtml).toContain('Guardar como ramo nuevo');
+    expect(draftHtml).not.toMatch(/654\.32|999\.99|NOTA_SECRETA|5550001111/);
+
+    const sentHtml = renderQuote({ status: 'enviada', validUntil: future });
+    expect(sentHtml).toContain('Cotización enviada');
+    expect(sentHtml).toContain('Compartir</button>');
+    expect(sentHtml).toContain('Hacer otra versión');
+    expect(sentHtml).toContain('Ya aceptó');
+    expect(sentHtml).toContain('No le interesó');
+    expect(sentHtml).toContain('Cancelar cotización');
+
+    const expiredHtml = renderQuote({ status: 'enviada', validUntil: past });
+    expect(expiredHtml).toContain('Cotización vencida');
+    expect(expiredHtml).toContain('Hacer otra versión</button>');
+    expect(expiredHtml).not.toContain('Compartir</button>');
+    expect(expiredHtml).toContain('Ya aceptó');
+
+    const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
+    expect(acceptedConvertHtml).toContain('Cotización aceptada');
+    expect(acceptedConvertHtml).toContain('Convertir en pedido</button>');
+    expect(acceptedConvertHtml).toContain('Hacer otra versión');
+
+    const acceptedOrderHtml = renderQuote(
+      { id: 'cotizacion-ficticia', status: 'aceptada', validUntil: future },
+      { orderData: api.orderData },
+    );
+    expect(acceptedOrderHtml).toContain('Ver pedido D4-0142-B</button>');
+
+    const rejectedHtml = renderQuote({ status: 'rechazada', validUntil: future });
+    expect(rejectedHtml).toContain('Cotización rechazada');
+    expect(rejectedHtml).toContain('Hacer otra versión');
+    expect(rejectedHtml).not.toContain('Compartir</button>');
+
+    const canceledHtml = renderQuote({ status: 'cancelada', validUntil: future });
+    expect(canceledHtml).toContain('Cotización cancelada');
+    expect(canceledHtml).toContain('Hacer otra versión');
+    expect(canceledHtml).not.toContain('Compartir</button>');
+
+    const blockedHtml = renderQuote(
+      { id: 'cot-bloqueada', status: 'aceptada', validUntil: future },
+      { failed: [{ opId: 'op-1', op: { entity: 'order', entityId: 'ord-1', kind: 'create', fields: { quoteId: 'cot-bloqueada' } } }] as unknown as SessionApi['failed'] },
+    );
+    expect(blockedHtml).toContain('data-tone="info"');
+    expect(blockedHtml).not.toContain('data-tone="warn"');
   });
 });

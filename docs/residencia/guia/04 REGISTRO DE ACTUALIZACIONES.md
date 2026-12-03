@@ -2,6 +2,13 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026: vista previa de cotización con Compartir junto a la tarjeta
+
+- **Vista previa de cotización (#172):**
+  - **Compartir** en contorno azul tinta vive inmediatamente debajo de la tarjeta del cliente conservando su lugar exacto incluso al pasar a «Compartir texto» por fallo PNG.
+  - Los seis estados (`borrador`, `enviada`, `vencida`, `aceptada`, `rechazada`, `cancelada`) usan títulos limpios, único momento dorado para el total de la tarjeta, lista plana con líneas divisoras y una sola confirmación inline con retorno de foco.
+  - `checkPreview`, el reloj de vigencia y el cierre concurrente protegen el envío y el foco en teclado. [E-030](../evidence/E-030-quote-preview-share-next-to-card.md).
+
 ## 1 de diciembre de 2026: editor de cotización en el lugar
 
 - **Editor de cotización (#164).**
