@@ -1,0 +1,3 @@
+# Comprobante del pedido con Compartir fijo al pie
+
+El 2 de diciembre de 2026 Ignacio eligió la variante B para el comprobante del pedido: el regalo dorado como único acento dorado, total en tinta sobre el papel (retirando el rótulo redundante sobre el folio), casilla opcional para incluir la foto autorizada de referencia y acción fija «Compartir» al pie fuera del desplazamiento, con recuperación limpia a comprobante sin foto si falla la imagen y respaldo «Compartir texto» si falla la captura. La evidencia se registra en [E-031](../../../docs/residencia/evidence/E-031-order-receipt-fixed-share.md).

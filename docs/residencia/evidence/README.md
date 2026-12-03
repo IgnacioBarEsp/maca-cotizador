@@ -29,5 +29,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-020 — Precios y descuentos](E-020-prices-and-discounts.md) — #121: nombres por porcentaje real, calculadora G1, transición a v3 y pruebas en Edge y el S21.
 - [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 - [E-022 — Editor de cotización](E-022-quote-editor-in-place.md) — #164: alternativa B, importes al centavo y recorrido en Edge.
+- [E-031 — Comprobante del pedido](E-031-order-receipt-fixed-share.md) — #173: variante B con pie fijo «Compartir», `AmountPanel plain`, casilla opcional de foto y respaldo estable a «Compartir texto».
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
