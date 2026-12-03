@@ -1,0 +1,39 @@
+# E-027. Consistencia de precios al cambiar de tamaño en el cotizador
+
+Cambio asociado a [#180](https://github.com/IgnacioBarEsp/maca-cotizador/issues/180) (`keep-quote-size-price-consistent`). Línea base anterior: `3a30373` (`origin/main`), tras cerrar `#164` (`E-022`); DoR 13/13 PASS.
+
+## Problema reproducido y comportamiento posterior
+
+| Caso con datos ficticios | Antes (`3a30373`) | Después (`keep-quote-size-price-consistent`) |
+| --- | --- | --- |
+| `0.5 × 1.3333` (`$480.00`, factor `× 2`) | Catálogo `0.66665` (`83198` c) vs `resizeDraft` `0.667` (`83232` c): **34 centavos** de diferencia | Ambas rutas devuelven `0.66665`, costo `31999` c y venta `83198` c (**0 centavos** de diferencia) |
+| Cantidad pequeña `0.001 × 0.2` | Catálogo `0.0002`, `resizeDraft` rechazaba como cero | Ambas rutas devuelven `0.0002` exacto |
+| Divisiones pequeñas (`0.001 / 3` tras `×3 → Normal`) | Rechazado por redondeo a 3 decimales | Mantiene 3 decimales (`0.333` en `1 / 3`) y usa 7 decimales (`0.0003333` o `0.0000667`) cuando 3 darían cero |
+| Edición de otra línea / cambios sucesivos | Recalculaba desde el valor redondeado previo | `WeakMap` por objeto de línea conserva la base racional exacta de las líneas intactas |
+| Botones `−` y `+` en `Stepper` (`kit.tsx`) | `0.66665 → + → −` corrompía a `0.667`; `0.0002 → +` devolvía `0.5` | `stepQuantity` suma/resta exactamente en `Rational` hasta 7 decimales (`0.66665` y `0.0002`) |
+| Desborde (`500000000 × 2`) | Solo lo rechazaba `resizeDraft` tras calcular | Validación compartida (`assertRepresentableLines`) lo rechaza tanto al abrir desde Catálogo como al cambiar tamaño |
+
+## Verificación automática y en Edge
+
+| Validación | Resultado |
+| --- | --- |
+| App | PASS · 46 archivos, 478 pruebas de Vitest (`repository.test.ts` 48/48, `format.test.ts` 4/4, `QuoteFlow.test.ts` 2/2, `designContract.test.ts` 88/88, `vocabulary.test.ts` 86/86) y 9 de Node, `typecheck` PASS y `export:web:local` PASS |
+| Shared | PASS · 11 archivos, 107 pruebas y `typecheck` PASS |
+| OpenSpec local estricto | PASS · 18 de 18 |
+| Regresión Edge en cotizador (`test-quote-editor.mjs`) | PASS · flujo completo de `QuoteFlow` en Edge a 360 × 800 y 320 × 560 sin errores de consola |
+| Lote Android físico / emulador | SKIP · diferido para validación conjunta en `maca_qa` / S21 |
+
+## Revisión adversarial independiente (Codex CLI)
+
+La revisión independiente de Codex (`gpt-6.2-sol`, sandbox `read-only`, excluyendo `docs/residencia/private/`) reportó **0 Blockers**, **4 Majors** y **2 Minors** (más 1 pregunta sobre copia al catálogo):
+
+1. *Major 1 (base por arreglo completo perdida al agregar o editar otra línea):* se sustituyó `WeakMap` del arreglo completo por `unscaledByLine` indexado por cada objeto de línea individual, manteniendo intacta la base de las líneas no editadas y copiándola en `repriceDraft` / `toggleSeasonPrices`.
+2. *Major 2 (`0.001 / 3` colapsaba a cero):* `formatScaledQuantity` conserva 3 decimales cuando el resultado a 3 lugares es positivo (`0.333`, manteniendo `saveQuoteAsModel` estable) y usa la precisión de 7 decimales cuando a 3 daría cero (`0.0003333`, `0.0000667`).
+3. *Major 3 (`Stepper` en `kit.tsx` truncaba a 3 decimales):* se implementó `stepQuantity` exacto con `Rational` en `format.ts` conectado a `Stepper` (`kit.tsx`) para preservar hasta 7 decimales al usar `−` y `+`.
+4. *Major 4 (`openBouquetQuote` permitía cantidades > 9 dígitos):* `assertRepresentableLines` valida ahora tanto la apertura directa desde Catálogo como `resizeDraft`.
+5. *Minor 5 (texto pendiente al cambiar tamaño con cantidad inválida):* `QuoteFlow.tsx` detecta `invalidQty` al pulsar tamaño, enfoca la línea con error y conserva el texto escrito indicando el límite de hasta 7 decimales.
+6. *Minor 6 y Pregunta 7 («Original» vs «Normal» y precisión de 3 decimales en `saveQuoteAsModel`):* documentados como decisiones vigentes de #164 y regla del diccionario de catálogo (`product-catalog`), fuera del alcance de #180.
+
+## Alcance visual y continuidad del protocolo 08
+
+`#180` no introduce componentes, pantallas ni cambios de diseño respecto al editor de cotización aprobado en [#164 / E-022](E-022-quote-editor-in-place.md). Se conserva vigente la auditoría visual de `E-022` (11 elementos ≤ 12, 0 líneas de ayuda, `primer vistazo` **PASA** y `prueba en frío` con FALLA en el texto «Ver tarjeta» registrada como aceptado por Ignacio el 1 de diciembre de 2026), sin regresiones tras verificar `designContract.test.ts` (`88/88` PASS) y `test-quote-editor.mjs` en Edge.

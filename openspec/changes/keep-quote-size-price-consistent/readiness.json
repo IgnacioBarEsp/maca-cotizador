@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 180,
+  "change": "keep-quote-size-price-consistent",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "npx openspec validate --all --strict --no-interactive PASS (18/18).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "verified",
+      "evidence": "openspec/changes/keep-quote-size-price-consistent/residency-state-review.json",
+      "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con #180.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "npm run residency:state:check PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "verified",
+      "evidence": "docs/residencia/README.md",
+      "justification": "E-027 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Solo datos y precios ficticios; ninguna fuente privada citada ni versionada.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "verified",
+      "evidence": "product/app/src/quote/repository.test.ts",
+      "justification": "Shared 107/107 y App 478 Vitest + 9 Node PASS incluyendo paridad exacta, stepQuantity racional, divisiones periódicas y desbordes.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "verified",
+      "evidence": "product/app/scripts/test-quote-editor.mjs",
+      "justification": "Regresión completa de QuoteFlow en Edge 360x800 y 320x560 más designContract.test.ts 88/88 PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Sin cambios visuales respecto a E-022 (#164); designContract.test.ts y test-quote-editor.mjs PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "verified",
+      "evidence": "product/app/scripts/test-quote-editor.mjs",
+      "justification": "Regresión en Edge a 360x800 y 320x560 PASS sin desborde ni errores.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Sin nuevas dependencias ni cambios en package.json / package-lock.json.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "verified",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Sin secretos ni datos privados en archivos versionados.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/keep-quote-size-price-consistent/proposal.md",
+      "justification": "Issue #180 enlazado con #164 cerrado en origin/main 3a30373 (DoR 13/13 PASS).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/keep-quote-size-price-consistent/proposal.md",
+      "justification": "Superficies documentation e ui; cálculo y edición en product/app sin cambios en product/shared, Worker ni D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Comparativa antes/después y alcance documentados en E-027.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Se conservan documentados el umbral de 3 decimales en copia al catálogo y el diseño de E-022 con FALLA de 'Ver tarjeta' aceptado por Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Regresión de QuoteFlow en Edge verificada respecto al diseño aprobado de E-022.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-quote-editor.mjs",
+      "justification": "Foco en línea inválida y controles Stepper accesibles verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Errores explícitos de cero/desborde en ambas rutas y protección de cantidades inválidas antes de cambiar tamaño.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Revisión adversarial independiente de Codex (0 Blockers; 4 Majors y 1 Minor resueltos).",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y publicar la versión anterior de la app; no hay cambios en shared ni datos por revertir.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+    "justification": "Retroceso acotado a 4 archivos de cálculo y UI de product/app."
+  },
+  "adversarialReview": {
+    "status": "verified",
+    "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -7,7 +7,7 @@ import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
 import { LocalWriteScopeError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
-import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
+import { loadCatalog, materialInputOf, modelCost, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
@@ -738,5 +738,126 @@ describe('cotizaciones y clientes de la app', () => {
     expect(newClientName(clients, '  LIA FICTICIA ')).toBeNull();
     expect(newClientName(clients, '(555) 000-0001')).toBeNull();
     expect(newClientName(clients, '   ')).toBeNull();
+  });
+
+  it('mantiene el mismo precio y hasta siete decimales al abrir un tamaño o cambiar dentro del cotizador (#180)', async () => {
+    const deps = dependencies();
+    const ribbon = await saveMaterial(deps, null, {
+      name: 'Listón de muestra', kind: 'insumo', recipeUnit: 'pieza', packagePriceCents: 48000, unitsPerPackage: 1,
+      seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+    });
+    const extra = await saveMaterial(deps, null, {
+      name: 'Hoja verde', kind: 'follaje', recipeUnit: 'manojo', packagePriceCents: 10000, unitsPerPackage: 1,
+      seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+    });
+    const created = await saveModel(deps, null, {
+      name: 'Ramo de precisión', description: '', active: true,
+      recipe: [{ materialId: ribbon.id, measure: 'paquete', qty: '0.5', alternatives: [] }],
+      variants: [
+        { id: 'v-frac', label: 'Fracción', multiplier: '1.3333' },
+        { id: 'v-mid', label: 'Medio', multiplier: '1.5' },
+        { id: 'v-small', label: 'Chico', multiplier: '0.2' },
+        { id: 'v-third', label: 'Tercio', multiplier: '0.3333' },
+        { id: 'v-triple', label: 'Triple', multiplier: '3' },
+      ],
+    });
+    const { materials, models, factors } = await loadCatalog(deps.store);
+    const model = models.find(({ id }) => id === created.id)!;
+
+    // 1. Paridad 0.5 × 1.3333 = 0.66665 (0 centavos de diferencia respecto al catálogo y apertura directa).
+    const catalogFrac = modelCost(model, materials, factors, 'v-frac');
+    expect(catalogFrac.ok).toBe(true);
+    if (!catalogFrac.ok) return;
+    const direct = openBouquetQuote(model, materials, factors, 'v-frac');
+    const fromBase = resizeDraft(openBouquetQuote(model, materials, factors), 'v-frac', model.variants);
+    expect(direct.lines[0]).toMatchObject({ qty: '0.66665' });
+    expect(fromBase.lines[0]).toMatchObject({ qty: '0.66665' });
+    expect(fromBase.costCents).toBe(direct.costCents);
+    expect(fromBase.finalPriceCents).toBe(catalogFrac.totals.references[0]?.priceCents);
+    expect((await saveDraft(deps, fromBase)).finalPriceCents).toBe((await saveDraft(deps, direct)).finalPriceCents);
+
+    // 2. Cambios sucesivos sin deriva + reapertura exacta al volver al tamaño original.
+    const chain = resizeDraft(resizeDraft(fromBase, 'v-third', model.variants), 'v-triple', model.variants);
+    expect(chain.lines[0]).toMatchObject({ qty: '1.5' });
+    const savedFrac = await saveDraft(deps, fromBase);
+    const reopenedBack = resizeDraft(
+      draftFromRecord((await loadQuotes(deps.store)).quotes.find(({ id }) => id === savedFrac.id)!),
+      null,
+      model.variants,
+    );
+    expect(reopenedBack.lines[0]).toMatchObject({ qty: '0.5' });
+
+    // 3. Conserva insumos agregados, ajustes libres y precio manual al cambiar de tamaño.
+    const customized = editDraft(openBouquetQuote(model, materials, factors), {
+      lines: [
+        ...openBouquetQuote(model, materials, factors).lines,
+        lineFromMaterial(materials.find(({ id }) => id === extra.id)!, 'unidad', '2', false),
+        { type: 'ajuste', label: 'Mano de obra', amountCents: 15000, applyFactor: false },
+      ],
+      finalPriceCents: 99000,
+    });
+    const resizedCustom = resizeDraft(customized, 'v-mid', model.variants);
+    expect(resizedCustom.lines[0]).toMatchObject({ qty: '0.75' });
+    expect(resizedCustom.lines[1]).toMatchObject({ qty: '3' });
+    expect(resizedCustom.lines[2]).toEqual({ type: 'ajuste', label: 'Mano de obra', amountCents: 15000, applyFactor: false });
+    expect(resizedCustom.finalPriceCents).toBe(99000);
+
+    // 4. Cantidad pequeña representable (0.001 × 0.2 = 0.0002) alcanzable por ambas rutas y rechazo fuera de rango.
+    const tinyModel = await saveModel(deps, null, {
+      name: 'Ramo mínimo', description: '', active: true,
+      recipe: [{ materialId: ribbon.id, measure: 'paquete', qty: '0.001', alternatives: [] }],
+      variants: [{ id: 'v-small', label: 'Chico', multiplier: '0.2' }],
+    });
+    const loadedTiny = (await loadCatalog(deps.store)).models.find(({ id }) => id === tinyModel.id)!;
+    const tinyDirect = openBouquetQuote(loadedTiny, materials, factors, 'v-small');
+    const tinyResized = resizeDraft(openBouquetQuote(loadedTiny, materials, factors), 'v-small', loadedTiny.variants);
+    expect(tinyDirect.lines[0]).toMatchObject({ qty: '0.0002' });
+    expect(tinyResized.lines[0]).toMatchObject({ qty: '0.0002' });
+
+    const underflow = editDraft(openBouquetQuote(loadedTiny, materials, factors), {
+      lines: [{ ...tinyDirect.lines[0] as Extract<typeof tinyDirect.lines[number], { type: 'material' }>, qty: '0.0000001' }],
+    });
+    expect(() => resizeDraft(underflow, 'v-small', loadedTiny.variants)).toThrow('quedaría en cero');
+
+    const overflow = editDraft(openBouquetQuote(loadedTiny, materials, factors), {
+      lines: [{ ...tinyDirect.lines[0] as Extract<typeof tinyDirect.lines[number], { type: 'material' }>, qty: '999999999' }],
+    });
+    expect(() => resizeDraft(overflow, 'v-mid', [{ id: 'v-mid', label: 'Medio', multiplier: '2' }])).toThrow('límite permitido');
+
+    // 5. Editar o agregar otra línea conserva la base racional exacta de las líneas intactas.
+    const tripleDraft = resizeDraft(openBouquetQuote(model, materials, factors), 'v-triple', model.variants);
+    const editedAtTriple = editDraft(tripleDraft, {
+      lines: [
+        tripleDraft.lines[0]!,
+        lineFromMaterial(materials.find(({ id }) => id === extra.id)!, 'unidad', '1', false),
+      ],
+    });
+    const atNormal = resizeDraft(editedAtTriple, null, model.variants);
+    const backNormalThenTriple = resizeDraft(
+      editDraft(atNormal, {
+        lines: [
+          ...atNormal.lines,
+          lineFromMaterial(materials.find(({ id }) => id === extra.id)!, 'unidad', '2', false),
+        ],
+      }),
+      'v-triple',
+      model.variants,
+    );
+    expect(backNormalThenTriple.lines[0]).toMatchObject({ qty: '1.5' });
+    expect(backNormalThenTriple.lines[1]).toMatchObject({ qty: '1' });
+    expect(backNormalThenTriple.lines[2]).toMatchObject({ qty: '6' });
+
+    // 6. Cantidad pequeña con división no finita (0.001 / 3) usa 7 decimales válidos en vez de redondear a cero.
+    const thirdTiny = resizeDraft(tinyDirect, null, [{ id: 'v-small', label: 'Chico', multiplier: '3' }]);
+    expect(thirdTiny.lines[0]).toMatchObject({ qty: '0.0000667' });
+
+    // 7. Apertura directa con desborde de enteros también se rechaza antes de crear borrador inválido.
+    const hugeModel = await saveModel(deps, null, {
+      name: 'Ramo enorme', description: '', active: true,
+      recipe: [{ materialId: ribbon.id, measure: 'paquete', qty: '500000000', alternatives: [] }],
+      variants: [{ id: 'v2', label: 'Doble', multiplier: '2' }],
+    });
+    const loadedHuge = (await loadCatalog(deps.store)).models.find(({ id }) => id === hugeModel.id)!;
+    expect(() => openBouquetQuote(loadedHuge, materials, factors, 'v2')).toThrow('límite permitido');
   });
 });
