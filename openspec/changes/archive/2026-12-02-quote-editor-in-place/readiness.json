@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 164,
+  "change": "quote-editor-in-place",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · OpenSpec estricto 18/18 tras añadir el delta de product-foundation.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · E-022, diseño D1–D7, deltas de tres capacidades, guía 04 e índice de evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Enlaces de E-022 a sus capturas y al JSON de la prueba en frío comprobados; E-022 está en el índice de evidencias.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · README raíz → docs/residencia/README.md → E-022.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · E-022 separa PASS, SKIP, FALLA aceptada por Ignacio y deuda. Solo datos ficticios y la foto demo; sin rutas de private/.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · App 477 de Vitest y 9 de Node; Shared 107; Worker 123; typechecks; Edge 11 del editor y 35 de Clientes y Ajustes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Nombres accesibles, objetivos de 48 px, foco y teclado (R-06), contraste del subrayado 3.14:1 y del texto 4.5:1 o más. El lote ejercitó el teclado nativo. TalkBack físico queda como SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Capturas de Edge a 360 × 800 comparadas con la alternativa B y P1–P6; contrato visual con antecesores y controles negativos (R-08).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Edge a 360 × 800 y Android 15 a 360 × 800 dp. La confirmación de Atrás y el teclado se recorrieron en Android.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Sin cambios de manifiestos ni lockfiles en origin/main...HEAD.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Diff sin secretos ni datos reales; ramo ficticio y foto demo; sin rutas de private/.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Las pruebas del Worker comprueban la contraseña reciente, la revocación y la cuenta permitida. El cambio agrega una comprobación de escritura local.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Motor y repositorio rechazan escrituras de la sesión revocada. Edge conserva el guardado de la misma sesión al bloquear y desbloquear. Shared comprueba la marca persistida de revocación antes del siguiente sync.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · El motor revocado deja cero registros y operaciones pendientes. El nuevo motor usa el mismo formato.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Una escritura pendiente se rechaza dentro de la cola. El motor puede reintentar una limpieza interrumpida y el editor conserva los guardados de un bloqueo. La renovación conserva la cola del mismo motor.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · El diff conserva el contrato y las implementaciones de almacenamiento. Las suites leen y escriben el mismo formato, incluidos los registros anteriores de sus fixtures.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · El rollback conserva las versiones de SQLite, IndexedDB y D1. Se revisó el diff de los almacenes y el contrato del Worker, y las pruebas de borradores siguen usando los fixtures previos.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-02-quote-editor-in-place/proposal.md",
+      "justification": "DoR de #164: 13 PASS y 0 FAIL.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-02-quote-editor-in-place/proposal.md",
+      "justification": "Documentation, ui, auth-security por la revocación y data-migration-sync por la cola local. El Worker conserva su contrato.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-02-quote-editor-in-place/residency-state-review.json",
+      "justification": "Seis guías revisadas; la 04 lleva el hito del editor.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-02-quote-editor-in-place/design.md",
+      "justification": "D1–D7. Ignacio eligió «Ver tarjeta» y el saneamiento de R-01 (#169) se incorporó al cambio activo #164.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Editor comparado con la alternativa B aprobada y P1–P6; importes al centavo en los siete casos contra la versión anterior.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Teclado y foco en Edge (R-04 a R-06), nombres accesibles y teclado del emulador en el editor y Clientes. TalkBack físico queda como SKIP.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Cantidad inválida plegada (R-04), fallo al descartar (R-03), cotización nueva sin clienta y guardado local sin conexión del repositorio.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Código R-01 a R-08 y diseño D-01 a D-10. E-022 documenta las correcciones, el saneamiento y la señal en frío aceptada por Ignacio. OpenCode revisó R-01 y se reforzaron la renovación y la marca de revocación.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "E-012 identifica el teléfono perdido. D7 impide que sobrevivan mutaciones en cola de un ámbito revocado.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "La comprobación local impide escribir desde un ámbito revocado. Se revisaron las rutas y permisos existentes del Worker, que conservan su contrato.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Shared verifica el reintento de limpieza con las escrituras cerradas. El Worker verifica que la caducidad de una credencial conserva la cola.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Ignacio encargó sanear #169 dentro de #164 según el traspaso. Las pruebas de esta corrección usaron datos ficticios y se conservó la política de datos de MACA.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-012-product-base-and-catalog.md",
+      "justification": "El ensayo en datos ficticios de E-012 sigue aplicando al formato conservado por D7. El alcance de R-01 es la cola local.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+      "justification": "Se elimina la copia local al revocar. El diff conserva los formatos y plazos de retención. Se utilizaron datos ficticios para comprobar la escritura y el borrado.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio y publicar la app anterior. Los borradores conservan su formato.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+    "justification": "Revertir el PR y volver a distribuir la versión anterior conserva la lectura de los datos vigentes. El alcance de D7 es la cola y la identidad local de la sesión."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

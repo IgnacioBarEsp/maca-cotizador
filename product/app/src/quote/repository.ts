@@ -8,6 +8,7 @@ import {
 } from '../../../shared/src/domain/quote';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
+import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
@@ -400,6 +401,13 @@ export function createQuoteAutosave(
   let saved: QuoteRecord | null = null;
   let active: { input: QuoteDraft; result: Promise<QuoteRecord> } | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let invalidated: LocalWriteScopeError | null = null;
+
+  function invalidate(error: LocalWriteScopeError): void {
+    clearTimeout(timer);
+    pending = null;
+    invalidated = error;
+  }
 
   function savePending() {
     if (active) return active;
@@ -412,7 +420,11 @@ export function createQuoteAutosave(
       callbacks.onSaved?.(record);
       return record;
     }, (error: unknown) => {
-      pending ??= next;
+      if (error instanceof LocalWriteScopeError) {
+        invalidate(error);
+      } else {
+        pending ??= next;
+      }
       throw error;
     }).finally(() => {
       active = null;
@@ -424,18 +436,30 @@ export function createQuoteAutosave(
   async function flush(): Promise<QuoteRecord | null> {
     clearTimeout(timer);
     for (;;) {
+      if (invalidated) throw invalidated;
       const save = savePending();
       if (!save) return saved;
       try {
         await save.result;
       } catch (error) {
         // A failed write must not consume a different edit queued while it was running.
-        if (pending === save.input) throw error;
+        if (invalidated || pending === save.input) throw error;
       }
     }
   }
 
+  function resumePending(): void {
+    if (!pending) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      void flush().catch((error) => {
+        if (!(error instanceof LocalWriteScopeError)) callbacks.onError?.(error);
+      });
+    }, 1500);
+  }
+
   function change(draft: QuoteDraft): void {
+    if (invalidated) return;
     pending = draft;
     clearTimeout(timer);
     if (!draft.id && !saved && !active) {
@@ -444,12 +468,27 @@ export function createQuoteAutosave(
       });
       return;
     }
-    timer = setTimeout(() => {
-      void flush().catch((error) => callbacks.onError?.(error));
-    }, 1500);
+    resumePending();
   }
 
-  return { change, flush };
+  async function discardPending(discard: (latest: QuoteRecord | null) => Promise<void>): Promise<void> {
+    clearTimeout(timer);
+    // Let an in-flight autosave settle before discarding its record. Do not write queued edits just to discard them.
+    const queued = pending;
+    pending = null;
+    try {
+      await active?.result.catch(() => {});
+      if (invalidated) throw invalidated;
+      await discard(saved);
+      pending = null;
+    } catch (error) {
+      if (error instanceof LocalWriteScopeError) invalidate(error);
+      else pending = queued ?? pending;
+      throw error;
+    }
+  }
+
+  return { change, flush, discardPending, resumePending };
 }
 
 export async function transitionQuote(
@@ -512,9 +551,16 @@ export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Pro
   });
 }
 
-export function discardDraft(deps: CatalogDeps, quote: QuoteRecord): Promise<QuoteRecord> {
-  if (quote.status !== 'borrador') throw new Error('Esta cotización ya no es un borrador.');
-  return transitionQuote(deps, quote.id, 'cancelada', { expected: quote });
+export async function discardDraft(deps: CatalogDeps, quote: QuoteRecord | QuoteDraft): Promise<QuoteRecord> {
+  if (quote.status !== 'borrador' || quote.id === null) throw new Error('Esta cotización ya no es un borrador.');
+  if (!('base' in quote)) return transitionQuote(deps, quote.id, 'cancelada', { expected: quote });
+
+  const existing = await deps.store.getRecord('quote', quote.id);
+  const record = existing && !existing.deleted ? readQuote(existing) : null;
+  if (!record || !quote.base || Object.keys(fieldsChanged(editableFields(record), quote.base)).length > 0) {
+    throw new Error('Esta cotización cambió. Ábrela otra vez para continuar.');
+  }
+  return transitionQuote(deps, quote.id, 'cancelada', { expected: record });
 }
 
 export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValues, 'lines'>, name: string, description = '') {

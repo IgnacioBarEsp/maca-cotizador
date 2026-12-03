@@ -36,6 +36,13 @@ export class NetworkError extends Error {
   }
 }
 
+export class LocalWriteScopeError extends Error {
+  constructor() {
+    super('Esta sesión ya no puede guardar cambios.');
+    this.name = 'LocalWriteScopeError';
+  }
+}
+
 export interface TransportResponse<T> {
   status: number;
   body: T | ErrorBody;
@@ -100,6 +107,7 @@ export const META = {
  */
 export class SyncEngine {
   private serialWork: Promise<unknown> = Promise.resolve();
+  private closed: 'retired' | 'revoking' | 'revoked' | null = null;
 
   constructor(
     private readonly store: RecordStore,
@@ -107,6 +115,24 @@ export class SyncEngine {
     private readonly identity: EngineIdentity,
     private readonly newId: () => string,
   ) {}
+
+  assertWritable(): void {
+    if (this.closed !== null) throw new LocalWriteScopeError();
+  }
+
+  /** Stops queued writes and waits for an active mutation before the app replaces the local data. */
+  async retire(): Promise<void> {
+    this.closed ??= 'retired';
+    await this.serialWork;
+  }
+
+  /** Renews a linked credential between sync passes and preserves the same local queue. */
+  renewCredential(renew: () => Promise<void>): Promise<void> {
+    return this.serializeMutation(async () => {
+      await renew();
+      await this.store.setMeta({ [META.syncState]: null });
+    });
+  }
 
   async ordersEnabled(): Promise<boolean> {
     return this.identity.deviceCode === 'L0' || (await this.store.getMeta(META.ordersCapability)) === ORDERS_CAPABILITY;
@@ -117,7 +143,7 @@ export class SyncEngine {
   }
 
   create(entity: EntityName, id: string, fields: Fields, checkBeforeWrite?: () => Promise<void>): Promise<Operation> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Los pagos se registran con appendPayment.');
       await this.requireOrders(entity);
       if (await this.store.getRecord(entity, id)) throw new Error('Esto ya estaba guardado.');
@@ -130,7 +156,7 @@ export class SyncEngine {
 
   /** Assigns the display folio in the same local transaction that creates the order. */
   createOrder(id: string, fields: Fields, counterQuote?: Fields, initialPayment?: Operation['initialPayment']): Promise<Operation> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       await this.requireOrders('order');
       const existing = await this.store.getRecord('order', id);
       if (existing) throw new Error('Este pedido ya estaba guardado.');
@@ -172,7 +198,7 @@ export class SyncEngine {
   }
 
   update(entity: EntityName, id: string, patch: Fields, checkCurrent?: (existing: LocalRecord) => void): Promise<Operation> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se edita: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
@@ -188,7 +214,7 @@ export class SyncEngine {
   }
 
   remove(entity: EntityName, id: string): Promise<Operation> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       if (isAppendOnly(entity)) throw new Error('Un pago no se borra: se registra una reversa.');
       await this.requireOrders(entity);
       const existing = await this.store.getRecord(entity, id);
@@ -205,7 +231,7 @@ export class SyncEngine {
 
   /** Payments are append-only; a correction is a new entry with `reverses` set to the original id. */
   appendPayment(id: string, fields: Fields, check?: () => Promise<void>): Promise<Operation> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       await this.requireOrders('payment');
       if (await this.store.getRecord('payment', id)) throw new Error(`El pago ${id} ya existe.`);
       await check?.();
@@ -217,7 +243,7 @@ export class SyncEngine {
 
   /** The server keeps the older client record, aliases the other one and tombstones it. */
   acceptMerge(clientId: string, otherClientId: string): Promise<Operation> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       const existing = await this.store.getRecord('client', clientId);
       if (!existing || existing.deleted) throw new Error(`El cliente ${clientId} no existe.`);
       const op = this.op('client', clientId, 'accept_merge', { otherClientId });
@@ -237,7 +263,7 @@ export class SyncEngine {
    * tombstone. When later ops of the record are still pending, their acknowledgements decide.
    */
   discardFailed(opId: string): Promise<void> {
-    return this.serialize(async () => {
+    return this.serializeMutation(async () => {
       const failed = (await this.store.listFailed()).find((entry) => entry.op.opId === opId);
       if (!failed) return;
       const { entity, entityId } = failed.op;
@@ -261,8 +287,11 @@ export class SyncEngine {
       pending: 0,
       epochChanged: afterEpochChange,
     };
-    if ((await this.store.getMeta(META.syncState)) === 'revoked') return this.finish(report, 'revoked');
-    if (this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
+    if (this.closed === 'retired' || this.identity.deviceCode === 'L0') return this.finish(report, 'offline');
+    if (this.closed === 'revoked') return this.finish(report, 'revoked');
+    if (this.closed === 'revoking' || (await this.store.getMeta(META.syncState)) === 'revoked') {
+      return this.wipeRevokedStore(report);
+    }
     const epoch = (await this.store.getMeta(META.epoch)) ?? '';
 
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
@@ -433,9 +462,7 @@ export class SyncEngine {
         await this.store.setMeta({ [META.syncState]: 'needs_password' });
         return this.finish(report, 'needs_password');
       case 'device_revoked':
-        await this.store.wipe();
-        await this.store.setMeta({ [META.syncState]: 'revoked' });
-        return this.finish(report, 'revoked');
+        return this.wipeRevokedStore(report);
       case 'epoch_changed':
         if (afterEpochChange || !body.epoch) return this.finish(report, 'backoff');
         await this.changeEpoch(body.epoch, body.restoredAtSeq ?? 0);
@@ -445,6 +472,14 @@ export class SyncEngine {
       default:
         return this.finish(report, 'backoff');
     }
+  }
+
+  private async wipeRevokedStore(report: SyncReport): Promise<SyncReport> {
+    this.closed = 'revoking';
+    await this.store.wipe();
+    await this.store.setMeta({ [META.syncState]: 'revoked' });
+    this.closed = 'revoked';
+    return this.finish(report, 'revoked');
   }
 
   /**
@@ -530,6 +565,17 @@ export class SyncEngine {
     const next = this.serialWork.then(work, work);
     this.serialWork = next.catch(() => undefined);
     return next;
+  }
+
+  private serializeMutation<T>(work: () => Promise<T>): Promise<T> {
+    return this.serialize(async () => {
+      this.assertWritable();
+      if (this.identity.deviceCode !== 'L0' && (await this.store.getMeta(META.syncState)) === 'revoked') {
+        this.closed = 'revoking';
+      }
+      this.assertWritable();
+      return work();
+    });
   }
 }
 

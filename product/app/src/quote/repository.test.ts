@@ -4,7 +4,7 @@ import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
-import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { LocalWriteScopeError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
 import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
@@ -58,6 +58,32 @@ async function addClient(deps: CatalogDeps): Promise<string> {
 
 describe('cotizaciones y clientes de la app', () => {
   afterEach(() => vi.useRealTimers());
+
+  it('descarta el guardado pendiente de un editor revocado sin avisar de un error de guardado', async () => {
+    const { deps, draft } = await fixture();
+    const revoked = { status: 401, body: { error: 'device_revoked' } } as const;
+    deps.engine = new SyncEngine(deps.store, {
+      push: async () => revoked,
+      pull: async () => revoked,
+    }, { deviceId: 'linked-fixture', deviceCode: 'A1' }, deps.newId);
+    const write = vi.fn((editing) => saveDraft(deps, editing));
+    const onError = vi.fn();
+    const onSaved = vi.fn();
+    const save = createQuoteAutosave(write, { onError, onSaved });
+
+    const sync = deps.engine.sync();
+    save.change(draft);
+    await expect(save.flush()).rejects.toBeInstanceOf(LocalWriteScopeError);
+    await expect(sync).resolves.toMatchObject({ state: 'revoked', pending: 0 });
+    expect(await deps.store.listRecords()).toEqual([]);
+    expect(await deps.store.listPending()).toEqual([]);
+
+    save.change(editDraft(draft, { title: 'Otro título de prueba' }));
+    await expect(save.flush()).rejects.toBeInstanceOf(LocalWriteScopeError);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
 
   it('sigue el precio principal al ajustar cantidades, tamaño, temporada y líneas si se conserva la sugerencia', async () => {
     const { draft, model, catalog } = await fixture();
@@ -222,6 +248,48 @@ describe('cotizaciones y clientes de la app', () => {
     expect(await save.flush()).toMatchObject({ id: first?.entityId, title: 'Nombre al salir' });
     const [, , third] = await operations();
     expect(third).toMatchObject({ kind: 'update', prevOpId: second?.opId });
+  });
+
+
+  it('descarta después de la escritura en curso sin guardar la edición en cola', async () => {
+    vi.useFakeTimers();
+    const { deps, draft, operations } = await fixture();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const write = vi.fn(async (editing: typeof draft) => {
+      await held;
+      return saveDraft(deps, editing);
+    });
+    const autosave = createQuoteAutosave(write);
+    autosave.change(editDraft(draft, { title: 'Primer nombre' }));
+    autosave.change(editDraft(draft, { title: 'Nombre sin escribir' }));
+    const discarded = autosave.discardPending(async (latest) => {
+      expect(latest?.title).toBe('Primer nombre');
+      await discardDraft(deps, latest!);
+    });
+    release();
+    await discarded;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(write).toHaveBeenCalledTimes(1);
+    expect((await operations()).map(({ fields }) => fields.title)).not.toContain('Nombre sin escribir');
+    expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({ title: 'Primer nombre', status: 'cancelada' });
+  });
+
+  it('rearma el autosave si falló el descarte y no cancela encima de cambios de otra cuenta', async () => {
+    vi.useFakeTimers();
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, draft);
+    const base = draftFromRecord(saved);
+    const autosave = createQuoteAutosave(deps);
+    const next = editDraft(base, { title: 'Edición en cola' });
+    autosave.change(next);
+    await expect(autosave.discardPending(async () => { throw new Error('Sin conexión'); })).rejects.toThrow('Sin conexión');
+    autosave.resumePending();
+    await vi.advanceTimersByTimeAsync(1750);
+    const updated = (await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id);
+    expect(updated).toMatchObject({ id: saved.id, title: 'Edición en cola' });
+    await expect(discardDraft(deps, base)).rejects.toThrow('Esta cotización cambió');
+    expect(await discardDraft(deps, draftFromRecord(updated!))).toMatchObject({ id: saved.id, status: 'cancelada' });
   });
 
   it('conserva el cambio más reciente mientras termina el guardado anterior', async () => {

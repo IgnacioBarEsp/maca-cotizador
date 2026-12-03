@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "quote-editor-in-place",
+  "issue": 164,
+  "reviewedOn": "2026-12-02",
+  "evidenceRef": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La entrada no describe el editor de cotización. E-022 se encuentra desde el índice de evidencias.",
+      "canonicalSources": [
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "#164 cambia la pantalla del editor; los módulos y entregables del plan no cambian.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "#164 no agrega preguntas a MACA; el diseño y «Ver tarjeta» los decidió Ignacio en rondas.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La cola de #165, #166, #135, #167 y #168 vive en los issues. R-01 (#169) se sanea dentro de #164 y se conserva el plan del piloto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agregó el hito del 1 de diciembre con el editor de cotización en el lugar.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-022-quote-editor-in-place.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance comprometido no cambia: el editor de cotización ya existía y se rediseña.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

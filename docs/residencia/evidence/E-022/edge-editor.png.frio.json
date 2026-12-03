@@ -1,0 +1,43 @@
+{
+  "captura": "edge-editor.png",
+  "sha256": "6c94a43adb2535adf747207707d172310ef2b1e9c36739bc3dde40b9c4ce8f94",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-02T05:29:22.150Z",
+  "esperado": {
+    "proposito": "Ajustar la receta y el precio de una cotización de un ramo y saber cuánto ganas.",
+    "accion_principal": "Ver tarjeta permite revisar la tarjeta de la cotización antes de compartir. Si falta la clienta, primero permite elegirla."
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para modificar los ingredientes, las cantidades y ver el desglose de costos de un ramo que ya estoy cotizando.",
+    "accion_principal": "Cambiar la cantidad de flores o agregar nuevos insumos para actualizar automáticamente el precio total y mi ganancia.",
+    "dudas": [
+      "¿Qué significa 'Ver tarjeta' al final?",
+      "¿Por qué dice que hay 5 flores si solo veo 3 en la lista?",
+      "¿Cómo se aplica mi factor de precio aquí, ya que solo veo el costo por unidad?",
+      "¿A qué se refiere con 'Sin asignar' en la parte de 'Para'?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende perfectamente el propósito de la pantalla y la interacción principal para ajustar la receta y ver ganancias, y su duda sobre 'Ver tarjeta' se considera un detalle menor del flujo.",
+  "primer_vistazo": {
+    "esperado": [
+      "precio final grande y ganancia debajo, justo bajo la foto",
+      "filas de receta con cantidad",
+      "Ver tarjeta abajo a la derecha"
+    ],
+    "miro": [
+      "la imagen rectangular de colores vivos en la parte superior central",
+      "el texto negro grande y grueso debajo de la imagen",
+      "los pequeños elementos azules a la derecha en la parte inferior"
+    ],
+    "zonas": [
+      0,
+      1,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

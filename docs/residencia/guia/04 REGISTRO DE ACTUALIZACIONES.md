@@ -2,6 +2,18 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 1 de diciembre de 2026: editor de cotización en el lugar
+
+- **Editor de cotización (#164).**
+  - La ganancia es lo primero que se ve.
+  - La receta se edita en el mismo lugar:
+    - el nombre subrayado cambia la flor;
+    - el stepper cambia la cantidad;
+    - el «+» busca flores e insumos sin abrir otra pantalla.
+  - El botón del pie dice «Ver tarjeta», como eligió Ignacio.
+  - Los importes coinciden al centavo con la versión anterior.
+  - Pasó en Edge y en el lote Android de `maca_qa`, junto con las ediciones de Clientes. #169 corrige los guardados pendientes cuando se revoca el dispositivo. [E-022](../evidence/E-022-quote-editor-in-place.md).
+
 ## 1 de diciembre de 2026: Clientes como personas
 
 - **Clientes (134-A, #134).**

@@ -582,11 +582,89 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-02",
       "updatedAt": "2026-12-02",
-      "resolution": null
+      "resolution": {
+        "flow": "quote-editor-in-place-remediation",
+        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con D2 y D12 de Clientes. Nombre, nota, teléfono y canal guardados. Cotizar abre el editor con clienta preasignada."
+      }
+    },
+    {
+      "id": "debt-6787d52e9d41",
+      "title": "Una escritura en la cola del motor puede recrear datos después de revocar el dispositivo (R-01)",
+      "description": "Una escritura en la cola del motor puede recrear datos después de revocar el dispositivo (R-01)",
+      "category": "defect",
+      "severity": "major",
+      "transversal": true,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/shared/src/protocol/engine.ts",
+      "consequence": "Si llega device_revoked mientras hay una escritura en la cola del motor, el motor vacía el almacén y luego ejecuta esa escritura: tras la revocación queda un registro y una operación pendiente en el teléfono revocado.",
+      "remediation": "Change propio en #169: vincular el escritor al ámbito de datos de la sesión, comprobar su vigencia dentro de la cola justo antes de persistir e invalidar las escrituras en cola al vaciar el almacén por revocación.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+          "date": "2026-12-01"
+        },
+        {
+          "type": "issue",
+          "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/169",
+          "date": "2026-12-01"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-editor-in-place",
+          "date": "2026-12-02"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-02",
+      "updatedAt": "2026-12-02",
+      "resolution": {
+        "flow": "quote-editor-in-place-remediation",
+        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Saneamiento R-01: la cola y la marca persistida de revocación, el reintento de limpieza, la renovación en el mismo motor y el guardado del mismo ámbito tienen regresiones. Commits 3a2a7b0 y 07e89d7."
+      }
+    },
+    {
+      "id": "debt-3fde45d8a42b",
+      "title": "Verificar en el S21 o el emulador el editor de cotización en el lugar (#164)",
+      "description": "Verificar en el S21 o el emulador el editor de cotización en el lugar (#164)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteFlow.tsx",
+      "consequence": "La receta en el lugar, el stepper, la búsqueda del «+», «Ver tarjeta» y Atrás con un guardado pendiente se verificaron en Edge a 360 px, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64 y verificar en el S21 o en el emulador maca_qa el editor completo, junto con la deuda de Clientes (D2 y D12).",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+          "date": "2026-12-01"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-editor-in-place",
+          "date": "2026-12-02"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-02",
+      "updatedAt": "2026-12-02",
+      "resolution": {
+        "flow": "quote-editor-in-place-remediation",
+        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
+      }
     }
   ],
   "schemaVersion": 1

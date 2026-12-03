@@ -66,6 +66,43 @@ function renderedKitSource(fileName: string, text: string, components: readonly 
     .map((item) => item.getText(file)).join('\n');
 }
 
+
+function priceAncestorStyles(text: string): string {
+  const file = ts.createSourceFile('QuoteFlow.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const styleDeclarations = new Map<string, string>();
+  let price: ts.JsxSelfClosingElement | ts.JsxElement | undefined;
+  function read(node: ts.Node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'styles' && node.initializer && ts.isCallExpression(node.initializer)) {
+      const object = node.initializer.arguments[0];
+      if (object && ts.isObjectLiteralExpression(object)) {
+        for (const entry of object.properties) {
+          if (ts.isPropertyAssignment(entry)) styleDeclarations.set(entry.name.getText(file), entry.initializer.getText(file));
+        }
+      }
+    }
+    if (ts.isJsxSelfClosingElement(node) && node.tagName.getText(file) === 'FinalPrice') price = node;
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'FinalPrice') price = node;
+    ts.forEachChild(node, read);
+  }
+  read(file);
+  if (!price) throw new Error('Falta FinalPrice en el editor.');
+
+  const ancestors: string[] = [];
+  for (let node = price.parent; node && !ts.isFunctionDeclaration(node); node = node.parent) {
+    if (!ts.isJsxElement(node)) continue;
+    for (const attr of node.openingElement.attributes.properties) {
+      if (!ts.isJsxAttribute(attr) || !['style', 'contentStyle'].includes(attr.name.getText(file))) continue;
+      const initializer = attr.initializer?.getText(file) ?? '';
+      let resolved = initializer.replace(/\bstyles\.(\w+)\b/g, (_, key: string) => styleDeclarations.get(key) ?? 'unresolvedStyle');
+      if (initializer === '{styles.page}' && ts.isReturnStatement(node.parent.parent)) {
+        resolved = resolved.replace(/\bbackgroundColor:\s*color\.cream\b/, '');
+      }
+      ancestors.push(resolved);
+    }
+  }
+  return ancestors.join('\n');
+}
+
 function solidColorViolations(read: (file: string) => string): string[] {
   const kit = renderedKitSource('kit.tsx', read('kit.tsx'),
     ['Screen', 'BackBar', 'Tap', 'Title', 'Heading', 'Body', 'Button', 'Field', 'Toggle', 'Notice', 'NoticeMotion', 'BUTTON_COLORS', 'NOTICE_TONES', 'webThumb']);
@@ -360,18 +397,46 @@ describe('contrato visual', () => {
   it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
     const text = source(file);
     expect(text).toContain('<RecipeRow');
-    expect(text).toContain('style={kit.recipeCard}');
+    expect(text).toContain(file === 'RamoScreen.tsx' ? 'style={kit.recipeCard}' : 'style={styles.recipe}');
     // Every stepper sits inside a recipe row, never stacked under the name with its own buttons below.
     expect(text.match(/<Stepper/g)?.length).toBe(text.match(/stepper=\{<Stepper/g)?.length);
     expect(text).not.toMatch(/<Row>\s*<Button compact variant="quiet" label="Cambiar por…"/);
   });
 
-  it('la cotización muestra el precio final en el panel crema-dorado, con la serif, y no en un campo de formulario', () => {
-    const text = source('QuoteFlow.tsx');
-    expect(text).toContain('<FinalPrice');
-    expect(text).not.toMatch(/<Field label="Lo que vas a cobrar"/);
-    expect(styleOf('QuoteFlow.tsx', 'price')).toContain('color.softGold');
-    expect(styleOf('QuoteFlow.tsx', 'priceInput')).toContain('fontAssets.serif');
+
+  it('el editor usa el stepper de la casa, los nombres subrayados y una acción de texto', () => {
+    const editor = source('QuoteFlow.tsx');
+    expect(editor).toContain('<Title>Ajustar la cotización</Title>');
+    expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
+    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*textDecorationLine: 'underline'/);
+    expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver tarjeta'/);
+    expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor|border/);
+    expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('rechaza chips, segmentos, eyebrows y recuadros en el precio y la ganancia', () => {
+    const file = 'QuoteFlow.tsx';
+    const check = (read: (name: string) => string) => {
+      const editor = read(file);
+      const price = renderedKitSource(file, editor, ['FinalPrice']);
+      expect(editor).not.toMatch(/<(?:Chips|Segmented|PaperSegments|Eyebrow|Tag|Card|AmountPanel)\b|type\.(?:eyebrow|label)\b/);
+      expect(price).not.toMatch(/backgroundColor\s*:|border(?:Color|Radius|Width|Top|Right|Left)\w*\s*:/);
+      expect(priceAncestorStyles(editor)).not.toMatch(/unresolvedStyle|(?:background\w*|border\w*)\s*:/);
+    };
+    check(source);
+    expect(styleOf(file, 'amountType')).toContain('fontAssets.serif');
+    for (const generic of ['Chips', 'Segmented', 'PaperSegments', 'Eyebrow']) {
+      withMutatedCopy(file, '<FinalPrice', '<' + generic + ' /><FinalPrice', (read) => expect(() => check(read)).toThrow());
+    }
+    const standalonePrice = /<FinalPrice[\s\S]*?\/>/.exec(source(file))?.[0];
+    expect(standalonePrice).toBeTruthy();
+    withMutatedCopy(file, standalonePrice!, '<View style={styles.footer}>' + standalonePrice + '</View>',
+      (read) => expect(() => check(read)).toThrow());
+    for (const panel of ['backgroundColor: color.softGold', 'borderWidth: 1']) {
+      withMutatedCopy(file, '  price: {', '  price: { ' + panel + ',', (read) => expect(() => check(read)).toThrow());
+      withMutatedCopy(file, standalonePrice!, '<View style={{ ' + panel + ' }}>' + standalonePrice + '</View>',
+        (read) => expect(() => check(read)).toThrow());
+    }
   });
 
   it.each(['CatalogScreen.tsx', 'QuoteLists.tsx'])('%s pone los ramos en BouquetGrid, en columnas parejas', (file) => {

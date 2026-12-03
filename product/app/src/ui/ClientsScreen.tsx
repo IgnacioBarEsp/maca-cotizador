@@ -15,7 +15,7 @@ function useClientRelationships({ quoteData, orderData }: SessionApi) {
   return useMemo(() => readClientRelationships(quoteData, orderData), [quoteData, orderData]);
 }
 
-export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick: (id: string) => void; onBack: () => void }) {
+export function ClientPicker({ api, onPick, onWriting }: { api: SessionApi; onPick: (id: string) => void; onWriting: (writing: boolean) => void }) {
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState(false);
@@ -23,37 +23,35 @@ export function ClientPicker({ api, onPick, onBack }: { api: SessionApi; onPick:
   const relationship = useClientRelationships(api);
   const clients = api.quoteData?.clients ?? [];
   const suggestion = newClientName(clients, query);
-  const back = () => { if (!writing.current) onBack(); };
-  useBack(back, api.phase === 'lista');
 
   async function create() {
     if (!suggestion || writing.current) return;
     writing.current = true;
     setCreating(true);
+    onWriting(true);
     setError(false);
+    let created: string | undefined;
     try {
       const result = await api.change((deps) => createClientFromPicker(deps, suggestion));
-      if (result?.status === 'saved') onPick(result.id);
+      if (result?.status === 'saved') created = result.id;
       else if (!result) setError(true);
     } catch {
       setError(true);
     } finally {
       writing.current = false;
+      onWriting(false);
       setCreating(false);
     }
+    if (created) onPick(created);
   }
 
   return (
-    <View style={styles.flex}>
-      <BackBar label="Cotización" onPress={back} />
-      <Screen>
-        <Title size="title">¿Para quién es?</Title>
-        {error && <Notice tone="error">{api.message || 'No se guardó la ficha.'}</Notice>}
-        <ClientList clients={clients} relationship={relationship} query={query}
-          onSearch={(value) => { if (!writing.current) { setQuery(value); setError(false); } }}
-          onOpen={(id) => { if (!writing.current) onPick(id); }} onNew={() => void create()} createName={suggestion} disabled={creating} />
-      </Screen>
-    </View>
+    <>
+      {error && <Notice tone="error">{api.message || 'No se guardó la ficha.'}</Notice>}
+      <ClientList clients={clients} relationship={relationship} query={query}
+        onSearch={(value) => { if (!writing.current) { setQuery(value); setError(false); } }}
+        onOpen={(id) => { if (!writing.current) onPick(id); }} onNew={() => void create()} createName={suggestion} disabled={creating} autoFocus focusFrame />
+    </>
   );
 }
 
