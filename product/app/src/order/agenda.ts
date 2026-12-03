@@ -3,7 +3,7 @@ import { compareDelivery } from '../../../shared/src/domain/order';
 import { addDays, localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 import type { OrderRecord } from './repository';
 
-export const AGENDA_TABS = ['hoy', 'manana', 'cancelados'] as const;
+export const AGENDA_TABS = ['hoy', 'manana', 'proximos', 'cancelados'] as const;
 export type AgendaTab = (typeof AGENDA_TABS)[number];
 
 export function agendaWeek(instant: Date) {
@@ -13,21 +13,39 @@ export function agendaWeek(instant: Date) {
   return { start, end: addDays(start, 6) };
 }
 
+export function orderMatchesTab(order: OrderRecord, tab: AgendaTab, now: Date): boolean {
+  const today = localDate(now);
+  const tomorrow = addDays(today, 1);
+  if (tab === 'cancelados') return order.state === 'cancelado';
+  if (order.state === 'cancelado') return false;
+  if (tab === 'hoy') return order.deliveryDate === today;
+  if (tab === 'manana') return order.deliveryDate === tomorrow;
+  return order.deliveryDate > tomorrow;
+}
+
+export function agendaDayLabel(order: OrderRecord, now: Date): string {
+  const today = localDate(now);
+  if (order.deliveryDate === today) return 'Hoy';
+  if (order.deliveryDate === addDays(today, 1)) return 'Mañana';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(order.deliveryDate)) return order.deliveryDate;
+  return new Date(order.deliveryDate + 'T12:00:00Z').toLocaleDateString('es-MX', {
+    weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
+  });
+}
+
 export function agendaOrders(
   orders: readonly OrderRecord[], tab: AgendaTab, now: Date,
   query: string, clients: ReadonlyMap<string, string>, shifts: readonly string[],
 ) {
-  const today = localDate(now);
-  const day = tab === 'manana' ? addDays(today, 1) : today;
-  const dayOrders = orders.filter((order) => tab === 'cancelados' ? order.state === 'cancelado'
-    : order.state !== 'cancelado' && order.deliveryDate === day);
+  const tabOrders = orders.filter((order) => orderMatchesTab(order, tab, now));
   const search = normalizeName(query);
   const token = search.replace(/\s/g, '');
+  const pool = search === '' ? tabOrders : orders;
   return {
-    total: dayOrders.length,
-    orders: dayOrders.filter((order) => [order.folio, order.description, clients.get(order.clientId ?? '') ?? '']
+    total: tabOrders.length,
+    orders: pool.filter((order) => search === '' || [order.folio, order.description, clients.get(order.clientId ?? '') ?? '']
       .some((value, index) => normalizeName(value).includes(index === 0 ? token : search)))
-      .sort((a, b) => compareDelivery(a, b, shifts) || a.folio.localeCompare(b.folio)),
+      .sort((a, b) => a.deliveryDate.localeCompare(b.deliveryDate) || compareDelivery(a, b, shifts) || a.folio.localeCompare(b.folio)),
   };
 }
 
@@ -54,9 +72,19 @@ export function groupAgenda(orders: OrderRecord[]) {
   return [...groups.entries()];
 }
 
+const NEIGHBORHOOD_STOP = /\s+(?:#|\d|\b(?:calle|c\.|av\.?|avenida|blvd\.?|bulevar|boulevard|priv\.?|privada|cerrada|andador|prol\.?|prolongacion|prolongación|num\.?|no\.?|int\.?|interior|mz\.?|manzana|lt\.?|lote|entre|esq\.?|esquina|frente|ref\.?)\b)/i;
+
+export function safeNeighborhood(address: string): string | null {
+  const match = /(?:^|[,;\n])\s*((?:col(?:onia)?\.?|barrio|fracc(?:ionamiento)?\.?)\s+[^,;\n]{1,52})(?=\s*[,;\n]|$)/i.exec(address)?.[1]?.trim();
+  if (!match) return null;
+  const trimmed = match.split(NEIGHBORHOOD_STOP)[0]?.trim() ?? '';
+  if (/^(?:col(?:onia)?\.?|barrio|fracc(?:ionamiento)?\.?)$/i.test(trimmed)) return null;
+  return trimmed.length > 32 ? trimmed.slice(0, 32).trim() : trimmed || null;
+}
+
 export function agendaLocation(order: OrderRecord, zones: readonly { id: string; name: string }[]): string {
   if (order.modality === 'recoleccion') return 'Recoge en tienda';
   const address = typeof order.fields.address === 'string' ? order.fields.address : '';
-  const neighborhood = /(?:^|[,;\n])\s*((?:col(?:onia)?\.?|barrio|fracc(?:ionamiento)?\.?)\s+[^,;\n]{1,52})(?=\s*[,;\n]|$)/i.exec(address)?.[1]?.trim();
+  const neighborhood = safeNeighborhood(address);
   return ['Envío', neighborhood ?? zones.find(({ id }) => id === order.fields.zoneId)?.name ?? 'Domicilio en el pedido'].join(' · ');
 }

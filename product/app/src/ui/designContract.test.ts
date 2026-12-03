@@ -10,13 +10,19 @@ import { color } from './theme';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
-const hasHistoryContract = (text: string) => ['<Card>', '<Photo', '<Title size="title">', '<AmountPanel', '<Tag', 'Ver pedido ', 'Convertir en pedido']
-  .every((piece) => text.includes(piece)) && !text.includes('<Chips') && text.includes('<PaperSegments') && text.includes('<OrderDisclosure');
+const hasHistoryListFilterContract = (history: string) =>
+  ['<TitleFilter', '<SearchBox', 'FILTER_TITLES', 'HISTORY_FILTERS'].every((piece) => history.includes(piece))
+  && !/<(?:PaperSegments|OrderDisclosure|AmountPanel|Eyebrow|Tag|Chips|Card|OrderEmpty)\b/.test(history)
+  && !history.includes('Otros estados');
+
+const hasAgendaListFilterContract = (screen: string) =>
+  ['<TitleFilter', '<SearchBox', 'DAYS', 'AGENDA_TABS', 'agendaOrders'].every((piece) => screen.includes(piece))
+  && !/<(?:PaperSegments|Eyebrow|GoldDrawing|OrderEmpty|Chips|Tag|Card|AmountPanel)\b/.test(screen);
 
 const orderScreens = {
   'OrderWizard.tsx': ['<GoldRibbon', '<OrderWrite', '<PaperSegments', '<AmountPanel'],
   'OrderDetail.tsx': ['<EditorialFolio', '<RibbonStitch', '<RecipeRow', '<OrderDisclosure'],
-  'OrdersScreen.tsx': ['<GoldDrawing', '<PaperSegments', '<OrderEmpty', '<AmountPanel', 'styles.shiftHours'],
+  'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<PaymentRing', '<AmountPanel', '<OrderDisclosure'],
   'OrderOutcome.tsx': ['<GoldDrawing', '<OrderWrite', '<PaperSegments'],
   'OrderReceiptScreen.tsx': ['<EditorialFolio', '<GoldDrawing', '<AmountPanel'],
@@ -469,15 +475,24 @@ describe('contrato visual', () => {
     expect(styleOf('kit.tsx', 'input')).toContain('textInputTarget');
   });
 
-  it('el historial usa tarjetas de papel con foto, nombre editorial, precio y un solo menú', () => {
+  it('el historial y la agenda usan el título como filtro en el lugar, sin segmentos, eyebrows ni tarjetas repetidas', () => {
     const history = source('QuoteLists.tsx').split('export function QuoteHistoryScreen')[1] ?? '';
-    expect(hasHistoryContract(history)).toBe(true);
-    expect(hasHistoryContract(history.replaceAll('<AmountPanel', '<Field'))).toBe(false);
-    expect(hasHistoryContract(history + '<Chips options={HISTORY_FILTERS} />')).toBe(false);
+    const agenda = source('OrdersScreen.tsx').split('export function OrdersScreen')[1] ?? '';
+    expect(hasHistoryListFilterContract(history)).toBe(true);
+    expect(hasAgendaListFilterContract(agenda)).toBe(true);
+    expect(source('QuoteLists.tsx')).not.toMatch(/\bcolor\.gold(?:Text)?\b/);
+    expect(source('OrdersScreen.tsx').split('export function AgendaResults')[1] ?? '').not.toMatch(/\bcolor\.gold(?:Text)?\b/);
+    for (const forbidden of ['<PaperSegments', '<Eyebrow', '<OrderDisclosure', '<Chips', '<Card', '<AmountPanel']) {
+      expect(hasHistoryListFilterContract(history + `${forbidden} />`)).toBe(false);
+    }
+    for (const forbidden of ['<PaperSegments', '<Eyebrow', '<GoldDrawing', '<OrderEmpty', '<Chips', '<Card']) {
+      expect(hasAgendaListFilterContract(agenda + `${forbidden} />`)).toBe(false);
+    }
+    expect(hasHistoryListFilterContract(history + 'Otros estados')).toBe(false);
     expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
   });
 
-  it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderPayments.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
+  it.each(['OrderWizard.tsx', 'OrderPayments.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
     const screen = source(file);
     expect(screen).toContain('<AmountPanel');
     expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
@@ -509,7 +524,7 @@ describe('contrato visual', () => {
   });
 
   it('los protagonistas numéricos conservan la serif y el dibujo queda estático con movimiento reducido', () => {
-    for (const [file, style] of [['OrderKit.tsx', 'folio'], ['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day'], ['OrdersScreen.tsx', 'shiftHours']]) {
+    for (const [file, style] of [['OrderKit.tsx', 'folio'], ['OrderKit.tsx', 'amountInput'], ['OrderKit.tsx', 'ringValue'], ['OrdersScreen.tsx', 'day']]) {
       expect(styleOf(file!, style!)).toContain('fontAssets.serif');
     }
     expect(source('theme.ts')).toMatch(/bigPrice:\s*\{\s*fontFamily: fontAssets.serif/);

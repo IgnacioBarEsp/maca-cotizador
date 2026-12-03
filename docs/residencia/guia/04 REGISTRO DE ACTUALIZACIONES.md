@@ -2,6 +2,13 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026: el título es el filtro en historial y agenda
+
+- **Filtros de listas (#167).**
+  - El título del historial («Por responder ⌄») y el de la agenda («Hoy ⌄») despliegan las opciones en el lugar con check de tinta y navegación por teclado, sin `PaperSegments`, `Eyebrow` ni «Otros estados».
+  - La agenda incorpora «Próximos días» estricto después de mañana; «Clienta o ramo» busca en todos los estados o días (etiquetando cada fila que difiere del filtro o en «Todas las cotizaciones» / «Próximos días» / «Cancelados») con precios y saldos en tinta.
+  - Pasó en Edge a 360 × 800 y 320 × 560, pruebas de App (incluyendo 500 cotizaciones y 500 pedidos en memoria bajo 50 ms) y Shared; el lote físico Android permanece diferido. [E-025](../evidence/E-025-list-title-filters.md).
+
 ## 1 de diciembre de 2026: editor de cotización en el lugar
 
 - **Editor de cotización (#164).**

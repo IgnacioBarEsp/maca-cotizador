@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { Icon } from './art';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
 import { color, fontAssets, motion, radius, space, TARGET, textInputTarget, type } from './theme';
 
@@ -139,18 +140,79 @@ export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline
   </View>;
 }
 
-export function PaperRow({ label, detail, selected, onPress }: {
-  label: string; detail?: string; selected?: boolean; onPress: () => void;
+export function PaperRow({ label, detail, selected, onPress, plain, disabled, controlRef, tabIndex, onKeyDown }: {
+  label: string; detail?: string; selected?: boolean; onPress: () => void; plain?: boolean; disabled?: boolean;
+  controlRef?: (node: View | null) => void; tabIndex?: 0 | -1; onKeyDown?: ComponentProps<typeof Tap>['onKeyDown'];
 }) {
-  return <Tap wide instant accessibilityLabel={detail ? label + ', ' + detail : label}
-    accessibilityRole={selected === undefined ? 'button' : 'radio'} checked={selected} onPress={onPress}
-    style={[styles.paperRow, selected && styles.paperRowSelected]}>
+  return <Tap ref={controlRef} wide instant accessibilityLabel={detail ? label + ', ' + detail : label}
+    accessibilityRole={selected === undefined ? 'button' : 'radio'} checked={selected} onPress={onPress} disabled={disabled}
+    tabIndex={tabIndex} onKeyDown={onKeyDown}
+    style={[styles.paperRow, plain && styles.paperRowPlain, selected && !plain && styles.paperRowSelected]}>
     <View style={styles.paperRowCopy}>
       <Text style={type.heading}>{label}</Text>
       {detail && <Body muted>{detail}</Body>}
     </View>
-    <Text aria-hidden style={styles.disclosureSign}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
+    <Text aria-hidden style={[styles.disclosureSign, plain && styles.paperRowInk]}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
   </Tap>;
+}
+
+export function TitleFilter<T extends string>({ label, accessibilityLabel, groupLabel, open, onToggle, options, value, names, onSelect, titleStyle, iconSize = 18 }: {
+  label: string; accessibilityLabel: string; groupLabel: string; open: boolean; onToggle: () => void;
+  options: readonly T[]; value: T; names: Record<T, string>; onSelect: (option: T) => void;
+  titleStyle: TextStyle; iconSize?: number;
+}) {
+  const trigger = useRef<View | null>(null);
+  const items = useRef<(View | null)[]>([]);
+  const [active, setActive] = useState(() => Math.max(0, options.indexOf(value)));
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (open) {
+      if (!wasOpen.current) {
+        const current = Math.max(0, options.indexOf(value));
+        setActive(current);
+        if (Platform.OS === 'web') items.current[current]?.focus();
+      } else if (Platform.OS === 'web') {
+        items.current[active]?.focus();
+      }
+    } else if (wasOpen.current && Platform.OS === 'web') {
+      trigger.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open, active, options, value]);
+  return <>
+    <Tap ref={trigger} wide instant expanded={open} accessibilityLabel={accessibilityLabel} style={styles.filterTrigger} onPress={onToggle}>
+      <Text accessibilityRole="header" style={titleStyle}>{label}</Text>
+      <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+        <Icon name="chevron" size={iconSize} tint={color.ink} />
+      </View>
+    </Tap>
+    {open && (
+      <View accessibilityRole="radiogroup" accessibilityLabel={groupLabel} style={styles.filterMenu}>
+        {options.map((option, index) => (
+          <PaperRow
+            key={option}
+            plain
+            label={names[option]}
+            selected={value === option}
+            controlRef={(node) => { items.current[index] = node; }}
+            tabIndex={index === active ? 0 : -1}
+            onKeyDown={(event) => {
+              const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1
+                : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0;
+              if (delta) {
+                event.preventDefault();
+                setActive((index + delta + options.length) % options.length);
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                onToggle();
+              }
+            }}
+            onPress={() => onSelect(option)}
+          />
+        ))}
+      </View>
+    )}
+  </>;
 }
 
 export function OrderDisclosure({ label, children, openByDefault = false }: { label: string; children: ReactNode; openByDefault?: boolean }) {
@@ -200,7 +262,11 @@ const styles = StyleSheet.create({
   paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
     paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
   paperRowSelected: { borderBottomColor: color.goldText, borderBottomWidth: 2 },
+  paperRowPlain: { backgroundColor: 'transparent' },
+  paperRowInk: { color: color.ink },
   paperRowCopy: { flex: 1, minWidth: 0, gap: space.xs },
+  filterTrigger: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
+  filterMenu: { borderTopWidth: 1, borderColor: color.line },
   disclosure: { borderTopWidth: 1, borderTopColor: color.line },
   disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },
   disclosureLabel: { ...type.strong, flexShrink: 1, fontFamily: fontAssets.sansSemibold },

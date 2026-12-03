@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaDateTime, agendaOrders, agendaWeek } from './agenda';
+import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaWeek, orderMatchesTab } from './agenda';
 import type { OrderRecord } from './repository';
 
 const now = new Date('2026-11-30T05:59:59Z');
@@ -10,24 +10,66 @@ const clients = new Map([['client', 'Lía Ficticia']]);
 const shifts = ['t1', 't2'];
 
 describe('order agenda', () => {
-  it('uses Monday–Sunday and keeps the local calendar independent of the host', () => {
+  it('uses Monday–Sunday and separates today, tomorrow and upcoming days strictly while keeping dates on cancelled orders', () => {
     expect(agendaWeek(now)).toEqual({ start: '2026-11-23', end: '2026-11-29' });
     expect(agendaWeek(new Date('2026-11-30T06:00:00Z'))).toEqual({ start: '2026-11-30', end: '2026-12-06' });
-    const monday = order('D1-0001', '2026-11-30');
-    expect(agendaOrders([monday], 'hoy', now, '', clients, shifts).orders).toEqual([]);
-    expect(agendaOrders([monday], 'manana', now, '', clients, shifts).orders).toEqual([monday]);
+    const today = order('D1-0000', '2026-11-29');
+    const tomorrow = order('D1-0001', '2026-11-30');
+    const upcoming = order('D1-0002', '2026-12-01');
+    const upcomingCancelled = order('D1-0003', '2026-12-02', { state: 'cancelado' });
+    expect(agendaOrders([today, tomorrow, upcoming], 'hoy', now, '', clients, shifts).orders).toEqual([today]);
+    expect(agendaOrders([today, tomorrow, upcoming], 'manana', now, '', clients, shifts).orders).toEqual([tomorrow]);
+    expect(agendaOrders([today, tomorrow, upcoming, upcomingCancelled], 'proximos', now, '', clients, shifts).orders).toEqual([upcoming]);
+    expect(orderMatchesTab(tomorrow, 'proximos', now)).toBe(false);
+    expect(orderMatchesTab(upcoming, 'proximos', now)).toBe(true);
+    expect(agendaDayLabel(today, now)).toBe('Hoy');
+    expect(agendaDayLabel(tomorrow, now)).toBe('Mañana');
+    expect(agendaDayLabel(upcomingCancelled, now)).toMatch(/dic|2/);
     expect(agendaDateTime('2026-11-30T05:59:59Z')).not.toBe(agendaDateTime('2026-11-30T06:00:00Z'));
   });
 
-  it('matches folio, suffix, customer and bouquet in order, and excludes cancelled sales from active totals', () => {
+  it('never leaks street names, numbers or interior details when Col. lacks a comma separator', () => {
+    const bare = order('D1-01', '2026-11-29', { modality: 'envio', fields: { address: 'Col. Ficticia Calle Centinela 13' } });
+    const hash = order('D1-02', '2026-11-29', { modality: 'envio', fields: { address: 'Col. Jardines #45 Int. 2' } });
+    const zoned = order('D1-03', '2026-11-29', { modality: 'envio', fields: { address: 'Col. #45 Calle Oculta', zoneId: 'z1' } });
+    const zones = [{ id: 'z1', name: 'Centro' }];
+    expect(agendaLocation(bare, zones)).toBe('Envío · Col. Ficticia');
+    expect(agendaLocation(hash, zones)).toBe('Envío · Col. Jardines');
+    expect(agendaLocation(zoned, zones)).toBe('Envío · Centro');
+    expect(agendaLocation(bare, zones)).not.toContain('Centinela');
+    expect(agendaLocation(hash, zones)).not.toContain('45');
+  });
+
+  it('matches folio, suffix, customer and bouquet globally across days and cancelled orders', () => {
     const a = order('D1-0142-B', '2026-11-29', { shiftId: 't1', deliveryTime: '13:30' });
     const b = order('D1-0143', '2026-11-29', { shiftId: 't2', deliveryTime: '12:00' });
     const c = order('D1-0190', '2026-11-29', { state: 'cancelado' });
-    const orders = [b, c, a];
-    expect(agendaOrders(orders, 'hoy', now, 'LIA', clients, shifts)).toEqual({ total: 2, orders: [a, b] });
-    expect(agendaOrders(orders, 'hoy', now, 'opalo', clients, shifts).orders).toEqual([a, b]);
+    const d = order('D1-0210', '2026-11-30', { shiftId: 't1', deliveryTime: '10:00' });
+    const orders = [b, c, a, d];
+    expect(agendaOrders(orders, 'hoy', now, 'LIA', clients, shifts)).toEqual({ total: 2, orders: [a, b, c, d] });
+    expect(agendaOrders(orders, 'hoy', now, 'opalo', clients, shifts).orders).toEqual([a, b, c, d]);
     expect(agendaOrders(orders, 'hoy', now, 'd1-0142', clients, shifts).orders).toEqual([a]);
     expect(agendaOrders(orders, 'hoy', now, 'D1-0142-b', clients, shifts).orders).toEqual([a]);
+    expect(agendaOrders(orders, 'hoy', now, '0210', clients, shifts).orders).toEqual([d]);
     expect(agendaOrders(orders, 'cancelados', now, '0190', clients, shifts)).toEqual({ total: 1, orders: [c] });
+  });
+
+  it('searches and prepares 500 matching orders globally under 50 ms', () => {
+    const pool = Array.from({ length: 500 }, (_, i) => order(
+      `D1-${String(i + 1).padStart(4, '0')}`,
+      i % 3 === 0 ? '2026-11-29' : i % 3 === 1 ? '2026-11-30' : '2026-12-03',
+      { description: 'Ramo Ópalo común', shiftId: 't1', deliveryTime: '12:00' },
+    ));
+    agendaOrders(pool, 'hoy', now, 'opalo', clients, shifts);
+    const start = performance.now();
+    const res = agendaOrders(pool, 'hoy', now, 'opalo', clients, shifts);
+    const labels = new Map<string, string>();
+    for (const item of res.orders) {
+      if (!labels.has(item.deliveryDate)) labels.set(item.deliveryDate, agendaDayLabel(item, now));
+    }
+    const elapsedMs = performance.now() - start;
+    expect(res.orders).toHaveLength(500);
+    expect(labels.size).toBe(3);
+    expect(elapsedMs).toBeLessThan(50);
   });
 });
