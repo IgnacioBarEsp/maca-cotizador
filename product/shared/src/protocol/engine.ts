@@ -67,6 +67,10 @@ export interface SyncReport {
   epochChanged: boolean;
 }
 
+export type PaymentReconcileWrite =
+  | { status: 'saved'; op: Operation }
+  | { status: 'already_recorded'; record: LocalRecord };
+
 export interface EngineIdentity {
   deviceId: string;
   deviceCode: string;
@@ -238,6 +242,31 @@ export class SyncEngine {
       const op = this.op('payment', id, 'append', fields);
       await this.store.saveLocalMutation(this.localRecord('payment', id, fields), op);
       return op;
+    });
+  }
+
+  /** Checks canonical payment records and appends inside the same mutation lock as sync pulls. */
+  reconcilePaymentWrite(
+    candidateIds: readonly string[],
+    fallbackId: string,
+    buildFields: () => Promise<Fields> | Fields,
+  ): Promise<PaymentReconcileWrite> {
+    return this.serializeMutation(async () => {
+      for (const candidate of candidateIds) {
+        const existing = await this.store.getRecord('payment', candidate);
+        if (existing && !existing.deleted) return { status: 'already_recorded', record: existing };
+      }
+      await this.requireOrders('payment');
+      const fields = await buildFields();
+      const primary = candidateIds[0] ?? fallbackId;
+      const existingPrimary = await this.store.getRecord('payment', primary);
+      const targetId = existingPrimary ? fallbackId : primary;
+      if (await this.store.getRecord('payment', targetId)) {
+        throw new Error(`El pago ${targetId} ya existe.`);
+      }
+      const op = this.op('payment', targetId, 'append', fields);
+      await this.store.saveLocalMutation(this.localRecord('payment', targetId, fields), op);
+      return { status: 'saved', op };
     });
   }
 
@@ -432,7 +461,8 @@ export class SyncEngine {
         const quoteId = String(entry.op.fields.quoteId);
         latest.set(recordKey('quote', quoteId), tombstone('quote', quoteId));
       }
-      if (initialPayment && (missingInitialPayment || ['invalid', 'conflict', 'gone'].includes(result.status))) {
+      if (initialPayment && (missingInitialPayment || ['invalid', 'conflict', 'gone'].includes(result.status))
+        && !latest.has(recordKey('payment', initialPayment.id))) {
         latest.set(recordKey('payment', initialPayment.id), tombstone('payment', initialPayment.id));
       }
     });

@@ -85,4 +85,39 @@ describe('vigencia de las escrituras del motor', () => {
     expect(await store.listRecords()).toEqual([]);
     expect(await store.listPending()).toEqual([]);
   });
+
+  it('serializa reconcilePaymentWrite con sync() y conserva related en payment_id_in_use', async () => {
+    const store = new MemoryRecordStore();
+    await store.setMeta({ ordersCapability: 'orders-v1' });
+    await store.applyPullPage([
+      { id: 'pedido-a', entity: 'order', revision: 1, seq: 1, fields: {}, deleted: false, lastOpId: null, updatedBy: null },
+      { id: 'pedido-b', entity: 'order', revision: 1, seq: 2, fields: {}, deleted: false, lastOpId: null, updatedBy: null },
+    ], {});
+    const canonical = {
+      id: 'pago-1', entity: 'payment' as const, revision: 1, seq: 3, lastOpId: 'op-a', updatedBy: 'A1', deleted: false,
+      fields: { orderId: 'pedido-a', amountCents: 8800, effectiveDate: '2026-11-27', createdAt: '2026-11-27T12:00:00Z', createdBy: 'u1', method: 'efectivo', reverses: null, note: null },
+    };
+    const { engine } = linkedEngine(store, async () => ({
+      status: 200,
+      body: { epoch: 'e1', records: [canonical], nextCursor: 3, hasMore: false, folioHighWater: 0 },
+    }));
+
+    // Con la sincronización ejecutando un pull que ya trae el pago de A, la conciliación encola B cero veces.
+    const syncing = engine.sync();
+    const outcome = await engine.reconcilePaymentWrite(['pago-1', 'op-perdida'], 'op-perdida', () => ({
+      orderId: 'pedido-b', amountCents: 1200, effectiveDate: '2026-11-29', createdAt: '2026-11-29T12:00:00Z', createdBy: 'u1', method: 'efectivo', reverses: null, note: null,
+    }));
+    await syncing;
+    expect(outcome).toMatchObject({ status: 'already_recorded', record: { id: 'pago-1', fields: { orderId: 'pedido-a', amountCents: 8800 } } });
+    expect(await store.listPending()).toEqual([]);
+
+    // Si payment_id_in_use trae el pago canónico en related, applyPushResults lo conserva en el almacén en lugar de crear un tombstone.
+    await store.applyPushResults({
+      removeOpIds: [],
+      records: [{ id: 'pedido-b-local', entity: 'order', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: true, fields: {} }, canonical],
+      conflicts: [],
+      failed: [],
+    });
+    expect(await store.getRecord('payment', 'pago-1')).toMatchObject({ deleted: false, fields: { orderId: 'pedido-a', amountCents: 8800 } });
+  });
 });

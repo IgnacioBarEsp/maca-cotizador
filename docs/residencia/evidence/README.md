@@ -29,5 +29,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-020 — Precios y descuentos](E-020-prices-and-discounts.md) — #121: nombres por porcentaje real, calculadora G1, transición a v3 y pruebas en Edge y el S21.
 - [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 - [E-022 — Editor de cotización](E-022-quote-editor-in-place.md) — #164: alternativa B, importes al centavo y recorrido en Edge.
+- [E-028 — Mostrar el pedido real al recuperar un pago ya anotado](E-028-show-original-order-on-payment-recovery.md) — #178: identificación del pago canónico (`id_in_use`, `payment_id_in_use` y conciliación serializada), «Pago ya anotado» con «Ver el pedido» y verificación en Edge a 360 × 800 y 320 × 560.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

@@ -7,11 +7,13 @@ import type { SessionApi } from '../shell/useSession';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
-import { OrderPayments } from './OrderPayments';
+import { OrderPayments, PaymentReview } from './OrderPayments';
 import { OrderDepositFields } from './OrderWizard';
 import { AgendaResults } from './OrdersScreen';
 
 vi.mock('react-native', () => ({
+  AccessibilityInfo: { setAccessibilityFocus: vi.fn() },
+  findNodeHandle: () => null,
   StyleSheet: { create: (styles: object) => styles },
   Platform: { OS: 'web' },
   Image: () => null,
@@ -23,7 +25,10 @@ vi.mock('./art', () => ({ Icon: () => null }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
-  PaperSegments: () => null, PaperRow: () => null, PaymentRing: () => null,
+  PaperSegments: () => null,
+  PaperRow: ({ label, detail, selected }: { label: string; detail?: string; selected?: boolean }) =>
+    createElement('button', { role: 'radio', 'aria-checked': Boolean(selected) }, [label, detail].filter(Boolean).join(' · ')),
+  PaymentRing: () => null,
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
   OrderWrite: ({ label, placeholder, value }: { label: string; placeholder?: string; value: string }) =>
     createElement('input', { 'aria-label': label, placeholder, defaultValue: value }),
@@ -108,5 +113,69 @@ describe('Pedidos en el árbol renderizado', () => {
     }
     expect(receipt).toContain('D4-0142-B');
     expect(card).toContain('Ramo ficticio');
+  });
+
+  it('muestra «Pago ya anotado» con importe y fecha canónicos, y protege cuando el pedido aún no descarga (#178)', () => {
+    const failedApi = {
+      ...api,
+      session: { dataScope: 'scope-1', linkedCode: 'D4' },
+      failed: [{
+        localSeq: 1,
+        reason: 'id_in_use',
+        op: {
+          opId: 'op-pago-1', entity: 'payment', entityId: 'abono-ficticio', kind: 'append',
+          deviceId: 'd2', protocolVersion: 3,
+          fields: { orderId: 'otro-ficticio', amountCents: 1200, method: 'efectivo', effectiveDate: '2026-11-29', createdAt: now.toISOString(), createdBy: 'd2', reverses: null },
+        },
+        record: {
+          id: 'abono-ficticio', entity: 'payment', revision: 1, seq: 5, lastOpId: 'op-a', updatedBy: 'd1', deleted: false,
+          fields: { orderId: order.id, amountCents: 8800, method: 'transferencia', effectiveDate: '2026-11-27', createdAt: now.toISOString(), createdBy: 'd1', reverses: null },
+        },
+      }],
+    } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(PaymentReview, {
+      api: failedApi, orders: api.orderData!.orders, payments: api.orderData!.payments, onOpen() {},
+    }));
+    expect(markup).toContain('Pago ya anotado');
+    expect(markup).toContain('$88.00');
+    expect(markup).toContain('2026-11-27');
+    expect(markup).not.toContain('$12.00');
+    expect(markup).toContain('D4-0142-B · Ramo ficticio de envío');
+    expect(markup).toContain('<button>Ver el pedido</button>');
+    expect(markup).not.toContain('Anotar en el pedido elegido');
+    expect(markup).not.toContain('Los pagos de esta lista no se sumaron');
+
+    // Cuando el pedido original A aún no llega en el pull local, no ofrece «Ver el pedido» sino «Actualizar».
+    const missingOrderMarkup = renderToStaticMarkup(createElement(PaymentReview, {
+      api: failedApi, orders: api.orderData!.orders.filter((item) => item.id !== order.id), payments: api.orderData!.payments, onOpen() {},
+    }));
+    expect(missingOrderMarkup).toContain('Pago ya anotado');
+    expect(missingOrderMarkup).not.toContain('<button>Ver el pedido</button>');
+    expect(missingOrderMarkup).toContain('<button>Actualizar</button>');
+
+    // Cuando payment_id_in_use aún no tiene el registro canónico del pago, nunca permite anotarlo en B.
+    const unresolvedCollisionApi = {
+      ...api,
+      session: { dataScope: 'scope-1', linkedCode: 'D4' },
+      failed: [{
+        localSeq: 2,
+        reason: 'payment_id_in_use',
+        record: null,
+        op: {
+          opId: 'op-counter-1', entity: 'order', entityId: 'nuevo-fallido', kind: 'create',
+          deviceId: 'd2', protocolVersion: 3, fields: { quoteId: 'q-1', state: 'confirmado' },
+          initialPayment: { id: 'pago-remoto', fields: { amountCents: 4500, effectiveDate: '2026-11-28', orderId: 'nuevo-fallido' } },
+        },
+      }],
+    } as unknown as SessionApi;
+    const unresolvedMarkup = renderToStaticMarkup(createElement(PaymentReview, {
+      api: unresolvedCollisionApi, orders: api.orderData!.orders, payments: [], onOpen() {},
+    }));
+    expect(unresolvedMarkup).toContain('Pago ya anotado');
+    expect(unresolvedMarkup).toContain('<button>Actualizar</button>');
+    expect(unresolvedMarkup).not.toContain('$45.00');
+    expect(unresolvedMarkup).not.toContain('2026-11-28');
+    expect(unresolvedMarkup).not.toContain('Revisar pago');
+    expect(unresolvedMarkup).not.toContain('Anotar en el pedido elegido');
   });
 });

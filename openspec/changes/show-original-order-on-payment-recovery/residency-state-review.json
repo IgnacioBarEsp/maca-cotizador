@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "show-original-order-on-payment-recovery",
+  "issue": 178,
+  "reviewedOn": "2026-12-03",
+  "evidenceRef": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía de entrada no detalla el manejo de colisiones o recuperación de pagos.",
+      "canonicalSources": [
+        "docs/residencia/10-data-model.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "#178 respeta la secuencia de trabajo posterior al detalle del pedido (#165) y antes de #179/#172/#173.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "#178 implementa la vista aprobada por Ignacio el 3 de diciembre de 2026 sin abrir preguntas nuevas para MACA.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Mantiene el orden de entrega del piloto sin alterar alcance ni criterios pendientes.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se registró el hito del 3 de diciembre de 2026 sobre «Pago ya anotado» y «Ver el pedido» al recuperar pagos existentes o con id_in_use (#178).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La recuperación segura de pagos sin duplicados forma parte de la integridad de Pedidos del piloto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}
