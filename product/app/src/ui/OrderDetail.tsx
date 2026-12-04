@@ -1,21 +1,23 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { correctionStates, deliveriesOf, nextOrderState, ORDER_STATES, orderLabel, type OrderState } from '../../../shared/src/domain/order';
+import { correctionStates, deliveriesOf, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import { agendaDateTime } from '../order/agenda';
+import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
-import { paymentSummary } from '../order/payments';
 import { moveOrder, NEXT_ACTION } from '../order/state';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
-import { AmountPanel, BackBar, Body, Button, Card, Eyebrow, Heading, Notice, RecipeRow, Screen, Title, styles as kit, useBack } from './kit';
-import { OrderStatus, PendingOrder } from './OrdersScreen';
+import { bouquetFor } from './art';
+import { BackBar, Body, Button, Card, Heading, Notice, Photo, RecipeRow, Screen, Tap, Title, styles as kit, useBack } from './kit';
+import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
-import { EditorialFolio, GoldDrawing, GoldRibbon, OrderDisclosure, OrderWrite, PaperRow, RibbonStitch } from './OrderKit';
-import { color, space, type } from './theme';
+import { PendingOrder } from './OrdersScreen';
+import { color, space, TARGET, type } from './theme';
+import { useImage } from './useImage';
 
 type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'cancel' | 'payments' | 'receipt';
 
@@ -26,107 +28,127 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
   const [busy, setBusy] = useState(false);
-  const [tying, setTying] = useState(false);
   const writing = useRef(false);
   const state = order.state;
   const next = nextOrderState(state, order.modality);
   const earlier = correctionStates(state, order.modality);
   const shift = api.orderData?.shifts.find(({ id }) => id === order.shiftId)?.label;
   const client = api.quoteData?.clients.find(({ id }) => id === order.clientId);
-  const payments = (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id);
+  const model = api.catalog?.models.find(({ id }) => id === order.modelId);
+  const photo = useImage(api, model?.photoKey);
+  const payments = (api.orderData?.payments ?? []).filter(({ orderId }) => orderId === order.id);
   const { paid, balance } = paymentSummary(order.totalCents, payments);
   const needsAdvance = state === 'pendiente_anticipo' && paid <= 0n;
-  const closePanel = () => { setMode(null); setReason(''); setTarget(null); api.setMessage(''); };
-  const back = () => { if (!writing.current) mode ? closePanel() : onBack(); };
+  const nextLabel = next === 'entregado' ? 'Marcar entregado'
+    : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
+  const locked = busy || !api.ordersEnabled;
+  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo';
+  const deliveryDay = new Date(order.deliveryDate + 'T12:00:00Z').toLocaleDateString('es-MX', {
+    weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC',
+  });
+  const timing = [deliveryDay, shift, order.deliveryTime].filter(Boolean).join(' · ');
+  const address = order.modality === 'envio' && typeof order.fields.address === 'string' && order.fields.address !== '' ? order.fields.address : null;
+
+  const setSaving = (value: boolean) => {
+    writing.current = value;
+    setBusy(value);
+  };
+  const showPanel = (panel: Panel | null) => {
+    api.setMessage('');
+    setMode(panel);
+    setReason('');
+    setTarget(null);
+  };
+  const closePanel = () => showPanel(null);
+  const select = (panel: Panel) => { if (!writing.current) showPanel(panel); };
+  const back = () => {
+    if (writing.current) return;
+    if (mode) closePanel();
+    else onBack();
+  };
   useBack(back, api.phase === 'lista' && mode !== 'receipt');
 
   const run = async (action: () => Promise<boolean | null>) => {
-    if (writing.current) return;
-    writing.current = true;
-    setBusy(true);
+    if (writing.current || !api.ordersEnabled) return;
+    setSaving(true);
     try {
       if (await action()) {
-        if (mode === 'delivery') { setTying(true); successHaptic(); }
+        if (mode === 'delivery') successHaptic();
         closePanel();
       }
     } finally {
-      writing.current = false;
-      setBusy(false);
+      setSaving(false);
     }
   };
   const move = (to: OrderState, options: Parameters<typeof moveOrder>[3] = {}) => run(() => api.change((deps) => moveOrder(deps, order, to, options)));
-  const nextLabel = next === 'entregado' ? 'Marcar entregado'
-    : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const goNext = () => {
-    if (!next) return;
-    if (next === 'entregado') setMode('delivery');
-    else if (needsAdvance) setMode('deposit');
-    else void move(next, { hasAdvance: paid > 0n });
+    if (!next || writing.current) return;
+    if (next === 'entregado') select('delivery');
+    else if (needsAdvance) select('deposit');
+    else {
+      closePanel();
+      void move(next, { hasAdvance: paid > 0n });
+    }
   };
   if (mode === 'receipt') return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
-
-  if (mode) return (
-    <View style={styles.root}>
-      <BackBar label="Pedido" onPress={back} />
-      <Screen scrollKey={mode}>
-        {(mode === 'payments' || mode === 'deposit') && <OrderPayments api={api} order={order} payments={payments} onBack={closePanel}
-          onPaymentSaved={mode === 'deposit' ? closePanel : undefined} />}
-        {(mode === 'delivery' || mode === 'cancel') && <OrderOutcome api={api} order={order} mode={mode} busy={busy || !api.ordersEnabled} run={(action) => void run(action)} onBack={closePanel} />}
-        {mode === 'advance' && <>
-          <Title>Continuar sin anticipo</Title>
-          <GoldDrawing kind="message" />
-          <OrderWrite label="¿Por qué confirmas sin anticipo?" emphasis="name" multiline value={reason} onChangeText={setReason} />
-          <Button label="Confirmar pedido" disabled={busy || !api.ordersEnabled || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
-        </>}
-        {mode === 'correction' && <>
-          <Title>Volver a un estado anterior</Title>
-          <GoldRibbon progress={0.6} />
-          <Card>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Estado anterior">
-              {earlier.map((item) => <PaperRow key={item} selected={target === item} label={orderLabel(item, order.modality)} onPress={() => setTarget(item)} />)}
-            </View>
-            <OrderWrite label="Motivo del cambio" multiline value={reason} onChangeText={setReason} />
-          </Card>
-          <Button label="Guardar cambio" disabled={busy || !api.ordersEnabled || !target || !reason.trim()} onPress={() => { if (target) void move(target, { reason }); }} />
-        </>}
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      </Screen>
-    </View>
-  );
+  const deliverySummary = <>
+    <Body>{timing}</Body>
+    {address && <Body muted>{address}</Body>}
+    <OrderDisclosure label={order.modality === 'envio' ? 'Datos del envío' : 'Datos de recolección'}>
+      {typeof order.fields.addressRefs === 'string' && order.fields.addressRefs !== '' && <Body muted>{order.fields.addressRefs}</Body>}
+      {typeof order.fields.recipientName === 'string' && order.fields.recipientName !== '' && <Body>Recibe {order.fields.recipientName}</Body>}
+      {typeof order.fields.cardMessage === 'string' && order.fields.cardMessage !== '' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
+      <Button compact variant="quiet" label="Ver en agenda" disabled={busy} onPress={() => { if (!writing.current) onAgenda(); }} />
+    </OrderDisclosure>
+  </>;
 
   return (
     <View style={styles.root}>
-      <BackBar label={backLabel} onPress={back} />
-      <Screen scrollKey="order">
-        <View style={styles.hero}>
-          <Eyebrow>Folio del pedido</Eyebrow>
-          <EditorialFolio value={order.folio} />
-          <Heading>{order.description}</Heading>
-          <OrderStatus order={order} />
+      <BackBar label={mode ? 'Pedido' : backLabel} onPress={back} />
+      <Screen contentStyle={styles.content}>
+        <View style={styles.group}>
+          <Title>{order.description}</Title>
+          <Body muted>{[client?.name, order.folio].filter(Boolean).join(' · ')}</Body>
+          <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={78} />
         </View>
         {recovered && <Notice tone="warn">Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
-        <PendingOrder order={order} onRetry={() => void api.sync()} />
+        <PendingOrder order={order} onRetry={() => { if (!writing.current) void api.sync(); }} />
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {order.folioReview && <Notice tone="warn">Confirma el folio {order.folio} con tu cliente.</Notice>}
-        {next && nextLabel && <Button label={nextLabel} onPress={goNext} disabled={busy || !api.ordersEnabled} />}
-        {needsAdvance && api.ordersEnabled && <Button variant="quiet" label="Continuar sin anticipo" onPress={() => setMode('advance')} />}
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        <OrderTimeline order={order} tying={tying} />
-        <Button variant="quiet" label="Anotar pago" disabled={!api.ordersEnabled} onPress={() => setMode('payments')} />
-        <Button variant="quiet" label="Comprobante del pedido" onPress={() => setMode('receipt')} />
-        <OrderDisclosure label={order.modality === 'envio' ? 'Datos del envío' : 'Datos de recolección'}>
-          <Body>{[order.deliveryDate, shift, order.deliveryTime].filter(Boolean).join(' · ')}</Body>
-          {client && <Body>{client.name}</Body>}
-          {typeof order.fields.address === 'string' && <Body>{order.fields.address}</Body>}
-          {typeof order.fields.addressRefs === 'string' && <Body muted>{order.fields.addressRefs}</Body>}
-          {typeof order.fields.recipientName === 'string' && <Body muted>Recibe {order.fields.recipientName}</Body>}
-          {typeof order.fields.cardMessage === 'string' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
-          <Button compact variant="quiet" label="Ver en agenda" onPress={onAgenda} />
-        </OrderDisclosure>
-        <OrderDisclosure label="Importes">
-          <AmountPanel label="Total" amount={formatMoney(order.totalCents)} />
-          <Body muted>{balance < 0n ? 'Pagado de más' : 'Saldo'} · {formatMoney(balance < 0n ? -balance : balance)}</Body>
-        </OrderDisclosure>
+        <View style={styles.stateRow}>
+          <Heading>{orderLabel(state, order.modality)}</Heading>
+          {next && nextLabel && mode !== 'delivery' && mode !== 'deposit' && <Button compact variant="quiet" label={nextLabel} onPress={goNext} disabled={locked} />}
+        </View>
+        {mode === 'delivery' && <View style={styles.group}>
+          {deliverySummary}
+          <OrderOutcome api={api} order={order} mode="delivery" busy={locked} run={(action) => void run(action)} onBack={back} />
+        </View>}
+        {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+
+        <View style={styles.group}>
+          <Body muted>{balanceLabel}</Body>
+          <Text style={type.bigPrice}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
+          <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
+        </View>
+        {mode === 'payments' || mode === 'deposit'
+          ? <OrderPayments key={mode} api={api} order={order} payments={payments} advance={mode === 'deposit'}
+            onBack={back} onPaymentSaved={closePanel} onSavingChange={setSaving} />
+          : <Tap wide instant expanded={false} accessibilityLabel="Anotar pago" disabled={locked}
+            style={styles.actionRow} onPress={() => select('payments')}>
+            <Text style={type.strong}>Anotar pago</Text>
+            <Text style={styles.actionSign} aria-hidden>+</Text>
+          </Tap>}
+        {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
+          <Heading>Continuar sin anticipo</Heading>
+          <OrderWrite plainLabel label="¿Por qué confirmas sin anticipo?" multiline editable={!busy} value={reason} onChangeText={setReason} />
+          <Button variant="quiet" label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
+          {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+          <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
+        </View> : <Button variant="quiet" label="Continuar sin anticipo" disabled={busy} onPress={() => select('advance')} />)}
+
+        {mode !== 'delivery' && <View style={styles.group}>{deliverySummary}</View>}
+
+        <OrderMovements order={order} payments={payments} author={api.session?.author} />
         <OrderDisclosure label="Receta del ramo">
           <Card style={kit.recipeCard}>
             {order.lines.map((line, index) => <RecipeRow key={index} first={index === 0}
@@ -135,53 +157,76 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
               stepper={null} note={line.type === 'material' ? line.note : undefined} />)}
           </Card>
         </OrderDisclosure>
-        <OrderDisclosure label="Historial del pedido">
-          <Body muted>{agendaDateTime(order.createdAt)} · Pedido guardado</Body>
-          {order.stateHistory.map((change, index) => <View style={styles.entry} key={index}>
-            <Body>{orderLabel(change.to, order.modality)}</Body>
-            <Body muted>{agendaDateTime(change.at)} · {change.by === api.session?.author ? 'Lo cambiaste tú' : 'Lo cambió tu socia'}</Body>
-            {change.reason && <Body muted>{change.reason}</Body>}
-          </View>)}
-          {deliveriesOf(order.fields).map((delivery, index) => <View style={styles.entry} key={index}>
-            <Body>Entrega · {agendaDateTime(delivery.deliveredAt)}</Body>
-            {delivery.receiverName && <Body muted>{[delivery.receiverName, delivery.receiverRelation].filter(Boolean).join(' · ')}</Body>}
-            <Body muted>{delivery.deliveryCapturedBy === api.session?.author ? 'La anotaste tú' : 'La anotó tu socia'} · {agendaDateTime(delivery.deliveryCapturedAt)}</Body>
-          </View>)}
-          {state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
-        </OrderDisclosure>
-        {api.ordersEnabled && (earlier.length > 0 || state !== 'entregado' && state !== 'cancelado') && <OrderDisclosure label="Otras acciones">
-          {earlier.length > 0 && <Button variant="quiet" label="Volver a un estado anterior" onPress={() => setMode('correction')} />}
-          {state !== 'entregado' && state !== 'cancelado' && <Button variant="quiet" label="Cancelar pedido" onPress={() => setMode('cancel')} />}
-        </OrderDisclosure>}
+
+        <Button variant="quiet" label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />
+        {api.ordersEnabled && earlier.length > 0 && (mode === 'correction' ? <View style={styles.panel}>
+          <Heading>Volver a un estado anterior</Heading>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Estado anterior">
+            {earlier.map((item) => <PaperRow key={item} plain selected={target === item} label={orderLabel(item, order.modality)}
+              disabled={busy} onPress={() => setTarget(item)} />)}
+          </View>
+          <OrderWrite plainLabel label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
+          <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
+            onPress={() => { if (target) void move(target, { reason }); }} />
+          {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+          <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
+        </View> : <Button variant="quiet" label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />)}
+        {api.ordersEnabled && state !== 'entregado' && state !== 'cancelado' &&
+          (mode === 'cancel'
+            ? <OrderOutcome api={api} order={order} mode="cancel" busy={locked} run={(action) => void run(action)} onBack={back} />
+            : <Tap wide instant accessibilityLabel="Cancelar pedido" disabled={busy} style={styles.cancelRow} onPress={() => select('cancel')}>
+              <Text style={styles.cancelText}>Cancelar pedido</Text>
+            </Tap>)}
       </Screen>
     </View>
   );
 }
 
-function OrderTimeline({ order, tying }: { order: OrderRecord; tying: boolean }) {
-  const cancelled = order.state === 'cancelado';
-  const stages = ORDER_STATES.filter((state) => state !== 'cancelado' && (state !== 'en_camino' || order.modality === 'envio'));
-  const previous = cancelled ? order.stateHistory.at(-1)?.from : order.state;
-  const reached = stages.findIndex((state) => state === previous);
-  const visible: OrderState[] = cancelled ? [...stages.slice(0, reached + 1), 'cancelado'] : stages;
-  return <Card style={styles.timeline}>
-    <Eyebrow>El camino del ramo</Eyebrow>
-    {visible.map((state, index) => {
-      const active = state === order.state;
-      const mark = active && state === 'entregado' ? 'bow' : state === 'cancelado' ? 'cut' : undefined;
-      return <View key={state} style={styles.stage}>
-        <RibbonStitch stitched={index <= reached} mark={mark} tying={tying} />
-        <Text style={[type.body, index > reached && !active && type.small, active && styles.current]}>{orderLabel(state, order.modality)}</Text>
-      </View>;
-    })}
-  </Card>;
+function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {
+  const [expanded, setExpanded] = useState(false);
+  const movements = [
+    { id: 'created', at: order.createdAt, title: 'Pedido guardado', detail: agendaDateTime(order.createdAt), note: null },
+    ...order.stateHistory.map((change, index) => ({
+      id: 'state-' + index, at: change.at, title: orderLabel(change.to, order.modality),
+      detail: agendaDateTime(change.at) + (change.by === author ? ' · Lo cambiaste tú' : ' · Lo cambió tu socia'),
+      note: change.reason,
+    })),
+    ...deliveriesOf(order.fields).map((delivery, index) => ({
+      id: 'delivery-' + index, at: delivery.deliveryCapturedAt, title: 'Entrega · ' + agendaDateTime(delivery.deliveredAt),
+      detail: [delivery.receiverName, delivery.receiverRelation, delivery.deliveryCapturedBy === author ? 'La anotaste tú' : 'La anotó tu socia'].filter(Boolean).join(' · '),
+      note: null,
+    })),
+    ...payments.map((payment) => ({
+      id: 'payment-' + payment.id, at: payment.createdAt,
+      title: (payment.reverses ? 'Pago anulado' : 'Pago') + ' · ' + formatMoney(payment.amountCents),
+      detail: [payment.effectiveDate, PAYMENT_NAMES[payment.method], payment.createdBy === author ? 'Lo anotaste tú' : 'Lo anotó tu socia'].join(' · '),
+      note: payment.note,
+    })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  const long = movements.length > 4;
+  const visible = long && !expanded ? movements.slice(0, 3) : movements;
+  return <View style={styles.group}>
+    <Heading>Historial del pedido</Heading>
+    {visible.map((entry) => <View key={entry.id} style={styles.entry}>
+      <Body>{entry.title}</Body>
+      <Body muted>{entry.detail}</Body>
+      {entry.note && <Body muted>{entry.note}</Body>}
+    </View>)}
+    {order.state === 'cancelado' && typeof order.fields.cancelNote === 'string' && <Body muted>{order.fields.cancelNote}</Body>}
+    {long && <Button compact variant="quiet" label={expanded ? 'Ver menos' : 'Ver los ' + movements.length + ' movimientos'}
+      onPress={() => setExpanded(!expanded)} />}
+  </View>;
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
-  hero: { gap: space.xs },
-  timeline: { gap: 0, paddingBottom: space.sm },
-  stage: { flexDirection: 'row', alignItems: 'center', minHeight: 42, paddingLeft: 40 },
-  current: { ...type.heading, color: color.ink },
-  entry: { borderTopWidth: 1, borderTopColor: color.line, paddingTop: space.sm, gap: space.xs },
+  content: { gap: space.sm },
+  group: { gap: space.xs },
+  stateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
+  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },
+  actionSign: { ...type.heading, color: color.goldText },
+  cancelRow: { minHeight: TARGET, justifyContent: 'center', alignItems: 'center', borderTopWidth: 1, borderTopColor: color.line },
+  cancelText: { ...type.button, color: color.danger },
+  panel: { gap: space.sm },
+  entry: { gap: space.xs },
 });

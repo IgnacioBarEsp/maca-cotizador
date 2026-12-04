@@ -1,0 +1,4 @@
+# Resultados de la primera revisión de #171
+
+- En [Ajustes con aviso](ajustes-aviso.png), Gemma reconoció los ajustes generales, eligió cambiar el factor de precios como acción principal y vio primero el aviso. La prueba en frío dio **FALLA** con «Tu cuenta» como propósito específico. La [prueba de integración](integracion/ajustes-aviso.png.frio.json) evaluó la configuración general y la ubicación del aviso de cuenta.
+- En [Pedidos antes de integrar #167](pedidos-sin-barra.png), la prueba en frío reconoció la agenda. El primer vistazo dio **FALLA** en la revisión porque la captura priorizaba «Venta en tienda» sobre «Hoy», aunque el veredicto automático había dado PASA. La [prueba de la agenda integrada](integracion/pedidos-sin-barra.png.frio.json) conserva el resultado de la presentación corregida.
