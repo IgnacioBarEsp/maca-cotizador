@@ -63,6 +63,12 @@ Se ejecutaron revisiones adversariales independientes (`gpt-6.2-sol`, sandbox `r
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 480 pruebas PASS · Node `--test`: 9 pruebas PASS · `export:web:local` PASS (`dist` + service worker con 8 archivos precargados, `2601 KB`) |
 | Edge (`scripts/test-order-receipt.mjs`) | PASS · `360×800`, `320×560` y fuente raíz web a `20 px` (`scrollWidth <= 360` y saldo visible sobre el pie; escalado dinámico nativo diferido a Android) con 0 `pageerror` y 0 `console.error` (casilla oculta sin permiso, desmarcada por defecto, Espacio/clic ignorando repetición, alternancias agrupadas en un mismo tick, verificación binaria PNG `IHDR`/`tEXt`/`zTXt`/`iTXt` descomprimido/`IDAT` con autocomprobación negativa más comparación RGBA píxel a píxel contra comprobante limpio sin datos privados ni foto no consentida, abono `$200.00` reflejado al reabrir, fallo `<img>` y URI faltante recuperables, fallback a `Compartir texto`) |
 | Gobierno (`openspec` / residencia / `project-os`) | `openspec validate --all --strict` PASS · `residency:state:check` PASS · `project-os:check` PASS |
-| Android físico / emulador | SKIP · quedan el selector de archivos compartidos y el escalado de fuente nativo (`debt-46d05bbdcb16`) |
+| Android 15 en emulador de 16 KB | PASS · PNG con y sin foto, respaldo de texto y pie fijo con letra al 200 %. Se resolvió `debt-46d05bbdcb16`. |
 
 El recorrido Edge se repitió a 360 y 320 px. Verificó el pie fijo, la selección de foto, las carreras de carga y el respaldo de texto.
+
+## Compartir el comprobante en Android
+
+Con el pedido ficticio D1-0002, el selector mostró PNG [sin foto](E-031/android-sin-foto.png) y [con foto](E-031/android-con-foto.png). La casilla empezó desmarcada. Atrás conservó su selección y el sitio de Compartir. Con un fallo controlado de captura, abrió el [selector de texto](E-031/android-texto.png) con el folio correcto y permitió reintentar. La prueba se detuvo en el selector en ambos formatos.
+
+A 320 × 640 con [fuente del sistema al 200 %](E-031/android-texto-200.png), al desplazar el contenido se podían leer el total y el saldo y activar la casilla. Esta midió 84 px de alto. El botón fijo midió 48 px, quedó sobre el área de navegación de Android y abrió el selector de PNG. La compilación de escalado conservó los márgenes `SafeAreaView` de la app. SHA-256 de los APK `8C253A0CBE97CDF13C958020CDC5F0CD5CD5AFC37CDA8BDF2E53EFDEB72AFFBF` (PNG con y sin foto), `D34AE4A4641DAF7929AC694D50231FDB582EF74C52EE654C1C878DD5F74A3794` (fallo controlado) y `5C9A917B46AC08E5162DF13A1E75EFDD7548445C45BF3684D52DA84D0EBBE726` (escalado).
