@@ -63,6 +63,12 @@ Se ejecutaron revisiones adversariales independientes (`gpt-6.2-sol`, sandbox `r
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 479 pruebas PASS · Node `--test`: 9 pruebas PASS · `export:web:local` PASS (`dist` + service worker con 8 archivos precargados) |
 | Edge (`scripts/test-quote-preview.mjs`) | PASS · `360×800` y `320×560` con 0 `pageerror` y 0 `console.error` (borrador con foto, `longdesc`, fallo PNG conservando posición vertical exacta `<= 1 px`, `Escape` en `TextInput` y botón `Cancelar`, cierre concurrente de panel de copia y de confirmación devolviendo foco al `BackBar`, confirmación única y retorno de foco en `enviada` y `vencida`, `aceptada` / `rechazada` / `cancelada`, `Ver pedido D1-0002`, `Ya la envié`) |
 | Gobierno (`openspec` / residencia / `project-os`) | `openspec validate --all --strict` PASS · `residency:state:check` PASS · `project-os:check` PASS |
-| Android físico / emulador | SKIP · queda comprobar el selector de archivos compartidos de Android (`debt-23573e6f85b4`) |
+| Android 15 en emulador de 16 KB | PASS · selector de PNG con leyenda, cierre y reintento, respaldo de solo texto. Se resolvió `debt-23573e6f85b4`. |
 
 El recorrido Edge se repitió a 360 y 320 px. Se conservaron la posición del botón en el respaldo de texto, el retorno de foco y el recorrido de los seis estados de cotización.
+
+## Compartir en Android
+
+Con una cotización ficticia a 360 × 800, se abrió el [selector de PNG](E-030/android-png.png) con previsualización y texto. `dumpsys activity` mostró `ClipData` de tipo `image/png`. Atrás volvió a la cotización, conservó el área de Compartir (320 × 48) y permitió volver a abrir el selector. La cotización conservó el estado Enviada según el contrato vigente, que lo guarda antes de abrir la hoja. La prueba terminó dentro del selector, sin elegir destinatario.
+
+Una compilación de QA provocó un fallo justo antes de la captura. «Compartir texto» ocupó la misma área y abrió el [selector de texto](E-030/android-texto.png) con la cotización ficticia como texto. SHA-256 de los APK `8C253A0CBE97CDF13C958020CDC5F0CD5CD5AFC37CDA8BDF2E53EFDEB72AFFBF` (PNG) y `D34AE4A4641DAF7929AC694D50231FDB582EF74C52EE654C1C878DD5F74A3794` (fallo controlado). OpenCode revisó el protocolo del selector y sus límites con un ejemplo sintético.
