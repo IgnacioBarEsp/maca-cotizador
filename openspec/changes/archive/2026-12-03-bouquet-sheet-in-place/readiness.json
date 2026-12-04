@@ -9,77 +9,77 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
-      "justification": "npx openspec validate --all --strict --no-interactive PASS (18/18).",
+      "justification": "OpenSpec local fijado, validación estricta de 18 artefactos.",
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
-      "status": "verified",
-      "evidence": "openspec/changes/bouquet-sheet-in-place/residency-state-review.json",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-03-bouquet-sheet-in-place/residency-state-review.json",
       "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con #168.",
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
       "justification": "npm run residency:state:check PASS.",
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/README.md",
       "justification": "E-026 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
       "justification": "Solo datos ficticios, precios demo y foto demo de rosas pastel.",
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/src/ui/RamoScreen.test.ts",
       "justification": "Shared 107/107 y App 482 Vitest + 9 Node PASS incluyendo paridad al centavo, normalización concurrente, conversión Rational y detección de overflow.",
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/scripts/test-bouquet-sheet.mjs",
       "justification": "Retorno de foco con controls refs, enfoque en tamaño nuevo, etiqueta accesible de precio base y objetivos >= 48 px a 360x800 y 320x560 verificados.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-026/ficha-reposo.png.frio.json",
       "justification": "Tres capturas Edge comparadas frente a Ronda 1 + Gemma 4 PASA en reposo (frío y primer vistazo) y primer vistazo en búsqueda; FALLA en frío en búsqueda registrada como aceptada con el diseño aprobado sin hojas modales.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/scripts/test-bouquet-sheet.mjs",
-      "justification": "Edge 360x800 y 320x560 con flexWrap en cabecera, scrollWidth <= 320 y botones de pie >= 48 px.",
+      "justification": "Edge a 360 y 320 px, cabecera con flexWrap, sin desborde horizontal y botón de pie de al menos 48 px.",
       "profileCondition": null
     },
     {
       "id": "dependency-signal-review",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
       "justification": "Sin nuevas dependencias ni cambios en package.json / package-lock.json.",
       "profileCondition": null
     },
     {
       "id": "secret-scan",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
       "justification": "Sin secretos ni datos privados en archivos versionados.",
       "profileCondition": null
@@ -90,7 +90,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/bouquet-sheet-in-place/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-03-bouquet-sheet-in-place/proposal.md",
       "justification": "Issue #168 enlazado con #164 cerrado en origin/main 3a30373 (DoR 13/13 PASS).",
       "profileCondition": null
     },
@@ -98,7 +98,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/bouquet-sheet-in-place/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-03-bouquet-sheet-in-place/proposal.md",
       "justification": "Superficies documentation e ui; reutiliza modelCost y saveModel sin tocar shared, Worker ni D1.",
       "profileCondition": null
     },
@@ -158,7 +158,7 @@
     "justification": "El cambio se limita a UI de la ficha del ramo, guarda de pestaña y documentación."
   },
   "adversarialReview": {
-    "status": "verified",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
     "blockers": 0,
     "majors": 0

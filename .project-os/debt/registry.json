@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-70e1112570df",
+      "title": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "description": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "consequence": "La ficha, la guarda del borrador y el retorno de foco están verificados en Edge. Falta repetir la guarda y el cambio de foco en Android.",
+      "remediation": "En QA Android editar un ramo ficticio, pulsar dos veces Atrás del sistema y comprobar que el borrador continúa. Verificar que el foco vuelve al disparador al cerrar la búsqueda con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "bouquet-sheet-in-place",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

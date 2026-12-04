@@ -25,4 +25,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/src/ui/RamoScreen.tsx`, `RamoScreen.test.ts`, `designContract.test.ts` y recorrido en Edge). No altera `product/shared`, `modelCost`, el almacenamiento de modelos/fotos ni el Worker.
 
-La evidencia se registra en [E-026](../../../docs/residencia/evidence/E-026-bouquet-sheet-in-place.md). El retroceso consiste en revertir el PR; el formato de modelos, recetas y variantes no cambia.
+La evidencia se registra en [E-026](../../../../docs/residencia/evidence/E-026-bouquet-sheet-in-place.md). El retroceso consiste en revertir el PR; el formato de modelos, recetas y variantes no cambia.

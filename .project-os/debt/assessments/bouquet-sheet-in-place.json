@@ -1,0 +1,36 @@
+{
+  "flow": "bouquet-sheet-in-place",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "candidates": [
+    {
+      "title": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "source": "Verificación física diferida en E-026",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La ficha, la guarda del borrador y el retorno de foco están verificados en Edge. Falta repetir la guarda y el cambio de foco en Android.",
+      "remediation": "En QA Android editar un ramo ficticio, pulsar dos veces Atrás del sistema y comprobar que el borrador continúa. Verificar que el foco vuelve al disparador al cerrar la búsqueda con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Contrastar E-026 con la verificación del navegador.",
+        "result": "Edge pasa. Android se conserva como verificación pendiente.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Revisión de código y diseño en E-026. Edge repetido a 360 y 320 px con Playwright local.",
+  "result": "debt",
+  "schemaVersion": 1
+}

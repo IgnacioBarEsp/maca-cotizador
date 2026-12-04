@@ -25,7 +25,7 @@ El [recorrido reproducible](../../../product/app/scripts/test-bouquet-sheet.mjs)
 | OpenSpec local estricto | PASS · 18 de 18 |
 | Contrato visual (`designContract.test.ts`) | PASS · prohíbe `InsumoPicker`, `Chips`, `Eyebrow`, `PaperSegments`, `AmountPanel`, `Card` y color dorado en filas |
 | Edge a 360 × 800 y 320 × 560 | PASS · 0 errores de consola; receta colapsada a 3 filas (`$2,197.00`), búsqueda sin subrayado y retorno de foco, alta y baja en línea, conversión exacta `0.5 paquete` → `2.5 manojo` idempotente, bloqueo por desborde en `Deluxe`, limpieza de confirmación al ocultar, doble Atrás y cambio de pestaña protegidos, persistencia tras guardar/reabrir y 320 px sin desborde ni botones < 48 px |
-| Lote Android físico / emulador | SKIP · lote diferido para validación conjunta en `maca_qa` / S21 |
+| Lote Android físico / emulador | SKIP · quedan Atrás del sistema y retorno de foco con TalkBack (`debt-70e1112570df`) |
 
 Capturas de 360 × 800 con datos ficticios: ficha [en reposo](E-026/ficha-reposo.png), [búsqueda en línea](E-026/ficha-buscar.png) y [tamaños editados](E-026/ficha-tamanos.png).
 
