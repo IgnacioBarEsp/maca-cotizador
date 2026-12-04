@@ -19,7 +19,9 @@ import { useImage } from './useImage';
 type Tab = 'ramos' | 'insumos';
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
 
-export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (model: ModelRecord) => void }) {
+export function CatalogScreen({ api, onQuote, onGuardChange }: {
+  api: SessionApi; onQuote: (model: ModelRecord) => void; onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
+}) {
   const [tab, setTab] = useState<Tab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');
@@ -34,7 +36,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
     setNotice(text);
     setOpen(null);
   };
-  if (open?.kind === 'ramo') return <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} />;
+  if (open?.kind === 'ramo') return <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />;
   if (open?.kind === 'insumo') return <InsumoScreen api={api} material={open.material} onDone={finish} />;
   if (open?.kind === 'importar') return <ImportScreen api={api} onDone={finish} />;
 

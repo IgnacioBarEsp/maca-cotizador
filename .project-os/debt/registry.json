@@ -907,6 +907,41 @@
         "flow": "quote-history-agenda-android",
         "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
       }
+    },
+    {
+      "id": "debt-70e1112570df",
+      "title": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "description": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "consequence": "La ficha, la guarda del borrador y el retorno de foco están verificados en Edge. Falta repetir la guarda y el cambio de foco en Android.",
+      "remediation": "En QA Android editar un ramo ficticio, pulsar dos veces Atrás del sistema y comprobar que el borrador continúa. Verificar que el foco vuelve al disparador al cerrar la búsqueda con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "bouquet-sheet-in-place",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "bouquet-sheet-in-place-android",
+        "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md. Android conservó el borrador tras dos pulsaciones de Atrás y TalkBack volvió a Agregar flor o insumo por ambas rutas."
+      }
     }
   ],
   "schemaVersion": 1

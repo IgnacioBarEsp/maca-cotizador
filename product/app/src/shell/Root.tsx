@@ -5,7 +5,7 @@ import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_
 import { useFonts } from 'expo-font';
 import { randomUUID } from 'expo-crypto';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
@@ -167,12 +167,20 @@ function Shell({ api }: { api: SessionApi }) {
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
+  const catalogGuard = useRef<((onLeave?: () => void) => boolean) | null>(null);
+  const onCatalogGuard = useCallback((guard: ((onLeave?: () => void) => boolean) | null) => { catalogGuard.current = guard; }, []);
   const [keepPricesScope, setKeepPricesScope] = useState<string | null>(null);
   const keepPrices = keepPricesScope !== null && keepPricesScope === settingsScope;
   useEffect(() => {
     setKeepPricesScope(null);
   }, [settingsScope]);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
+  const changeTab = (next: Tab) => {
+    api.setMessage('');
+    setTab(next);
+  };
+  const canLeaveCurrentTab = (next: Tab) => tab !== 'catalogo' || next === 'catalogo' || !catalogGuard.current
+    || catalogGuard.current(() => changeTab(next));
   const begin = (model: ModelRecord, clientId: string | null = null) => {
     if (!api.catalog) return;
     try {
@@ -247,7 +255,8 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
-          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin} />}
+          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin}
+            onGuardChange={onCatalogGuard} />}
           {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
             aria-hidden={!pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
@@ -296,7 +305,10 @@ function Shell({ api }: { api: SessionApi }) {
           onPick={(model) => begin(model, pickingBouquet.clientId)}
           onBack={() => { api.setMessage(''); setPickingBouquet(null); }} />
       ) : history ? null : (
-        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setTab(next); }} />
+        <BottomNav items={TABS} active={tab} onChange={(next) => {
+          if (!canLeaveCurrentTab(next)) return;
+          changeTab(next);
+        }} />
       )}
     </View>
   );
