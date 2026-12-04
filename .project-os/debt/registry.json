@@ -692,11 +692,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-04",
       "updatedAt": "2026-12-04",
-      "resolution": null
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
+      }
     },
     {
       "id": "debt-8ed9091c6714",
@@ -724,11 +727,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-04",
       "updatedAt": "2026-12-04",
-      "resolution": null
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md. Android con TalkBack verificó Ver todas, retorno de cotización y aviso de sesión desvinculada."
+      }
     }
   ],
   "schemaVersion": 1

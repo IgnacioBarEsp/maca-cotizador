@@ -24,11 +24,19 @@ El [recorrido reproducible](../../../product/app/scripts/test-list-filters.mjs) 
 | OpenSpec local estricto | PASS · 18 de 18 |
 | Contrato visual (`designContract.test.ts`) | PASS · prohíbe `PaperSegments`, `Eyebrow`, `OrderDisclosure` («Otros estados»), `Chips`, `Tag`, `Card`, `AmountPanel` y color dorado en filas |
 | Edge a 360 × 800 y 320 × 560 | PASS · 0 errores de consola; 7 estados desde título, navegación por teclado con retorno de foco (`Enter`, `ArrowDown`, `Espacio`), «Todas las cotizaciones», búsqueda global en historial (aceptadas y vencidas) y agenda (`Próximos días` sin traslape, cancelados, folio `D1-0142`), privacidad sin calle ni número en `Col.`, y 320 px sin desborde |
-| Android 15 en emulador de 16 KB | PASS · el primer Atrás cierra el filtro de Agenda y conserva Hoy o Próximos días. El segundo vuelve a Cotizar. En Historial se comprobó el cierre del filtro y la vuelta a Cotizar. SKIP · queda el retorno de foco con TalkBack (`debt-f1ff665cb5e9`). |
+| Android 15 en emulador de 16 KB | PASS · el primer Atrás cierra el filtro de Agenda y conserva Hoy o Próximos días. El segundo vuelve a Cotizar. En Historial se comprobó el cierre del filtro y la vuelta a Cotizar. PASS · TalkBack vuelve al título de Historial y Agenda al elegir y al pulsar Atrás con el filtro abierto. |
 
 La primera ejecución en Android salió de Pedidos con el filtro abierto. La prueba de Edge reprodujo el defecto y verificó que el foco vuelve al título después de la corrección. El APK de prueba de la rama integrada se verificó con datos ficticios a 360 × 800. SHA-256 `3D6D617CC5AC0DF5F2FE4297DD8FB4DCD3FCB33B40D3B6936A815E1D53F8B4DF`.
 
 Capturas de 360 × 800 con datos ficticios: historial [en reposo](E-025/historial-reposo.png), [menú de estados](E-025/historial-menu.png) y [búsqueda global](E-025/historial-busqueda.png); agenda [en reposo](E-025/agenda-reposo.png), [menú de días](E-025/agenda-menu.png) y [búsqueda global](E-025/agenda-busqueda.png).
+
+## TalkBack en Android · 4 de diciembre de 2026
+
+En el APK de control, elegir «Borradores» trasladó el foco a [«Cotizar»](E-025/android-historial-foco-original.png). La corrección de `TitleFilter` espera a que se retire el menú y devuelve el foco accesible al título vigente. El recorrido de Edge confirmó que el foco por teclado se conserva.
+
+- Historial: el foco volvió al título al elegir [«Borradores»](E-025/android-historial-seleccion.png) y al [cerrar con Atrás](E-025/android-historial-atras.png). Abrir una cotización y volver mantuvo el estado seleccionado.
+- Agenda: el foco volvió a «Mañana» al elegirla y al [cerrar con Atrás](E-025/android-agenda-atras.png). El segundo Atrás volvió a Cotizar.
+- Android 15, páginas de memoria de 16 KB, 360 × 800 y datos ficticios. Se comprobó el contorno de foco con el servicio TalkBack activo. El emulador no grabó audio. SHA-256 del APK de prueba `8CFAFE8F9D91828C6A7D6A7AAE46A7778E5CFCC1FB03929CC67E2A532B557CFD`.
 
 ## Revisión adversarial (código y diseño)
 

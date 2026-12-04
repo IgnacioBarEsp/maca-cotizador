@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Icon } from './art';
@@ -166,18 +166,28 @@ export function TitleFilter<T extends string>({ label, accessibilityLabel, group
   const [active, setActive] = useState(() => Math.max(0, options.indexOf(value)));
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
+    const previouslyOpen = wasOpen.current;
+    wasOpen.current = open;
     if (open) {
-      if (!wasOpen.current) {
+      if (!previouslyOpen) {
         const current = Math.max(0, options.indexOf(value));
         setActive(current);
         if (Platform.OS === 'web') items.current[current]?.focus();
       } else if (Platform.OS === 'web') {
         items.current[active]?.focus();
       }
-    } else if (wasOpen.current && Platform.OS === 'web') {
-      trigger.current?.focus();
+    } else if (previouslyOpen) {
+      const title = trigger.current;
+      if (!title) return;
+      if (Platform.OS === 'web') title.focus();
+      if (Platform.OS === 'android') {
+        // Wait for the menu to unmount before restoring the screen reader's focus.
+        const frame = requestAnimationFrame(() => {
+          if (trigger.current === title) AccessibilityInfo.sendAccessibilityEvent(title, 'focus');
+        });
+        return () => cancelAnimationFrame(frame);
+      }
     }
-    wasOpen.current = open;
   }, [open, active, options, value]);
   return <>
     <Tap ref={trigger} wide instant expanded={open} accessibilityLabel={accessibilityLabel} style={styles.filterTrigger} onPress={onToggle}>

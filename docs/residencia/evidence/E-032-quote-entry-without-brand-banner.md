@@ -64,7 +64,7 @@ Se ejecutaron revisiones adversariales independientes (`gpt-6.2-sol`, sandbox `r
 
 - DoR 13/13 y OpenSpec estricto. Restauré los quince escenarios del contrato de cotización y la navegación de cinco pestañas que se perdían al sustituir el requisito durante el archivo. Se actualizó el acceso «Ver todas» y el grupo «Pendientes».
 - PASS App 484 pruebas de Vitest, 9 de Node y tipos. Edge reconfirmó las cuatro combinaciones de modalidades y la apertura de Cuenta. Rutas y edición de Ajustes 15/15. El caso de taller ficticio A → B comprueba que un borrador de precios oculto queda confinado a su ámbito.
-- La integración combina «Ver todas» con el filtro de título aprobado. OpenCode propuso casos de retorno desde detalle, búsqueda global y reinicio al volver a Inicio. Edge verificó los tres y mantuvo la apertura del pedido vinculado. Antigravity (Gemini Hydrogen) revisó el recorrido Android de foco y doble Atrás. El recorrido nativo queda pendiente en el lote correspondiente.
+- La integración combina «Ver todas» con el filtro de título aprobado. OpenCode propuso casos de retorno desde detalle, búsqueda global y reinicio al volver a Inicio. Edge verificó los tres y mantuvo la apertura del pedido vinculado. Antigravity (Gemini Hydrogen) revisó el recorrido Android de foco y doble Atrás. El recorrido nativo y TalkBack se verificaron en el lote de Android descrito abajo.
 
 La integración pasó 489 pruebas de Vitest, 9 de Node y tipos. Los recorridos Edge de Inicio y filtros pasaron a 360 y 320 px. El recorrido conjunto de filtros y Ajustes pasó 16 de 16. La Agenda calcula el día local una sola vez por recorrido de la lista. La prueba existente de 500 pedidos volvió a cumplir sus 50 ms sin cambiar el límite.
 
@@ -78,4 +78,11 @@ La reversión se aplicó a un índice Git temporal y reprodujo exactamente el á
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 47 archivos, 484 pruebas PASS · Node `--test`: 9 pruebas PASS · `export:web:local`: 8 archivos precargados (2601 KB) |
 | Edge (`scripts/test-quote-entry.mjs`) | PASS · `360×800` y `320×560` con 0 `pageerror` (`BrandBar` ausente en `Cotizar`/`Pedidos`/`Catálogo`, fotos `64×64` vs `48×48`, las 4 combinaciones `availableWays` y callbacks `presupuesto`/`especial`, «Muy pronto» no interactivo, `Pendientes` numérico sin truncar fecha/estado, `Ver todas` en `Todas`, `boundingBox()` >= 84/56/48 px en ambos anchos, alertas `needs_password`/`revoked`/`update_required` en Ajustes, catálogo vacío y `lockNote`) |
 | Edge (`scripts/test-settings-routes.mjs`) | PASS · 14/14 pruebas PASS tras retirar `BrandBar` (incluye conservación de borrador en `Precios y descuentos` tras bloqueo, cambio a `Catálogo`, regreso a Ajustes, visita a `Tu cuenta y este teléfono` y conflicto remoto) |
-| Android 15 en emulador de 16 KB | PASS · «Ver todas» abre la lista completa y la reapertura vuelve a mostrar todos los estados. También se comprobó la apertura del aviso de cuenta y el comportamiento de Atrás en Agenda. SKIP · queda TalkBack (`debt-8ed9091c6714`). |
+| Android 15 en emulador de 16 KB | PASS · «Ver todas» abre la lista completa y la reapertura vuelve a mostrar todos los estados. También se comprobó la apertura del aviso de cuenta y el comportamiento de Atrás en Agenda. PASS · TalkBack activo durante el historial, el regreso desde un borrador y la apertura del aviso de sesión desvinculada. |
+
+
+## TalkBack y aviso de cuenta en Android · 4 de diciembre de 2026
+
+«Ver todas» abrió la lista de todos los estados con TalkBack activo. Al volver desde una cotización en «Borradores», el filtro se conservó. Volver a Inicio y tocar «Ver todas» otra vez restableció la lista completa. Los filtros y su foco se documentan en [E-025](E-025-list-title-filters.md).
+
+Con el estado ficticio `revoked` y el dispositivo sin vínculo, Ajustes mostró el [aviso de cuenta](E-032/android-ajustes-revocado.png). Su botón abrió [«Tu cuenta y este teléfono»](E-032/android-cuenta-revocada.png) y TalkBack enfocó el título. Se comprobó el estado «este teléfono se desconectó de la cuenta» sin introducir credenciales. APK de prueba, SHA-256 `D492DD3C0E561E22F2D89866D6D078B816012E3F36EF95F692BADF46495EE2E8`.
