@@ -1,0 +1,3 @@
+# Inicio de Cotizar A y retiro de la barra de marca
+
+El 2 de diciembre de 2026 Ignacio eligió la variante A de Inicio en Cotizar con fotos en «Por presupuesto» y «Ramo especial», pidió retirar la barra de marca de las pestañas principales (`Cotizar`, `Pedidos` y `Catálogo`), ajustar el tamaño de cada modalidad según esté disponible (`64 × 64 px`, altura `>= 72 px` y subtítulo/chevrón) o en «Muy pronto» (`48 × 48 px`, compacto y no interactivo), y renombrar «Tus cotizaciones» a «Ver todas» debajo de «Pendientes» abriendo el historial completo. La evidencia se registra en [E-032](../../../../docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md).

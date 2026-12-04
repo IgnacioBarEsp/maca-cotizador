@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "list-title-filters",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "artifact": "product/app/src/ui/OrderKit.tsx",
+      "source": "Verificación física diferida en E-025",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
+      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Contrastar el estado físico con E-025 y las pruebas de foco en Edge.",
+        "result": "Verificado en Edge. Se conserva pendiente el recorrido nativo.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Revisión independiente de código y diseño registrada en E-025. Android se conserva pendiente para el lote físico."
+}

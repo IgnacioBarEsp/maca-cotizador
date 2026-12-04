@@ -1,0 +1,42 @@
+{
+  "captura": "pedidos-sin-barra.png",
+  "sha256": "26f906784026c92b77d92378f69c0290104e22d3ee86fbf4948e1ec9c09d4b8c",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-04T00:27:33.699Z",
+  "esperado": {
+    "proposito": "Ver y filtrar entregas o pedidos de hoy",
+    "accion_principal": "Filtrar el día tocando el título Hoy"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para ver el calendario de entregas programadas para el día de hoy.",
+    "accion_principal": "Buscar una entrega específica escribiendo el nombre de la clienta o el tipo de ramo.",
+    "dudas": [
+      "¿Qué hace el botón de 'Venta en tienda'?",
+      "¿Si toco la flechita de 'Hoy' puedo ver los pedidos de otros días?",
+      "¿Puedo agregar un pedido nuevo desde aquí o tengo que ir a la pestaña de Cotizar?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito principal de la pantalla para visualizar las entregas del día.",
+  "primer_vistazo": {
+    "esperado": [
+      "Hoy y los pedidos de la agenda",
+      "Clienta o ramo",
+      "Venta en tienda"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la esquina superior izquierda",
+      "la barra blanca horizontal alargada en la parte superior",
+      "la fila de iconos pequeños en el borde inferior"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

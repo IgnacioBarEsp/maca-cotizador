@@ -96,10 +96,12 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [phase, setPhase] = useState('lista');
+  const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
+  browser.changeScopeFixture = () => setDataScope('taller-ficticio-B');
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
   browser.priceFromOtherPhone = async (base = false) => {
@@ -123,7 +125,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
-    ...data, phase, session, message, setMessage, pending, ordersEnabled: true,
+    ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, reminders: true, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,

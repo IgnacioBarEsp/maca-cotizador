@@ -697,6 +697,76 @@
       "createdAt": "2026-12-03",
       "updatedAt": "2026-12-03",
       "resolution": null
+    },
+    {
+      "id": "debt-f1ff665cb5e9",
+      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderKit.tsx",
+      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
+      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "list-title-filters",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
+      }
+    },
+    {
+      "id": "debt-8ed9091c6714",
+      "title": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
+      "description": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/HomeScreen.tsx",
+      "consequence": "La entrada de Historial, avisos de cuenta y los tamaños de las opciones se verificaron en Edge. Queda el recorrido Android con lector y una cuenta ficticia.",
+      "remediation": "Repetir Ver todas, regreso desde una cotización y el acceso al aviso de la cuenta en Android. Comprobar los objetivos con TalkBack en el mismo lote de #167.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-entry-without-brand-banner",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md. Android con TalkBack verificó Ver todas, retorno de cotización y aviso de sesión desvinculada."
+      }
     }
   ],
   "schemaVersion": 1
