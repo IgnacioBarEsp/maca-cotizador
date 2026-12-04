@@ -13,14 +13,16 @@ export function agendaWeek(instant: Date) {
   return { start, end: addDays(start, 6) };
 }
 
-export function orderMatchesTab(order: OrderRecord, tab: AgendaTab, now: Date): boolean {
+export function agendaTabMatcher(tab: AgendaTab, now: Date): (order: OrderRecord) => boolean {
+  if (tab === 'cancelados') return (order) => order.state === 'cancelado';
   const today = localDate(now);
   const tomorrow = addDays(today, 1);
-  if (tab === 'cancelados') return order.state === 'cancelado';
-  if (order.state === 'cancelado') return false;
-  if (tab === 'hoy') return order.deliveryDate === today;
-  if (tab === 'manana') return order.deliveryDate === tomorrow;
-  return order.deliveryDate > tomorrow;
+  return (order) => {
+    if (order.state === 'cancelado') return false;
+    if (tab === 'hoy') return order.deliveryDate === today;
+    if (tab === 'manana') return order.deliveryDate === tomorrow;
+    return order.deliveryDate > tomorrow;
+  };
 }
 
 export function agendaDayLabel(order: OrderRecord, now: Date): string {
@@ -37,7 +39,7 @@ export function agendaOrders(
   orders: readonly OrderRecord[], tab: AgendaTab, now: Date,
   query: string, clients: ReadonlyMap<string, string>, shifts: readonly string[],
 ) {
-  const tabOrders = orders.filter((order) => orderMatchesTab(order, tab, now));
+  const tabOrders = orders.filter(agendaTabMatcher(tab, now));
   const search = normalizeName(query);
   const token = search.replace(/\s/g, '');
   const pool = search === '' ? tabOrders : orders;

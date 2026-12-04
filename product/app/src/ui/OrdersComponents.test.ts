@@ -112,7 +112,7 @@ describe('Pedidos en el árbol renderizado', () => {
   });
 
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
-    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, header: null, onSale() {}, onOpen() {}, onRecover() {} }));
+    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {} }));
     expect(agendaScreen).toContain('Hoy');
     expect(agendaScreen).toContain('Venta en tienda');
 
@@ -122,7 +122,7 @@ describe('Pedidos en el árbol renderizado', () => {
     } as unknown as QuoteRecord;
     const histApi = { ...api, quoteData: { ...api.quoteData!, quotes: [quote], clients: [{ id: 'c-1', name: 'Clienta Ficticia' }] } } as unknown as SessionApi;
     const historyScreen = renderToStaticMarkup(createElement(QuoteHistoryScreen, {
-      api: histApi, active: true, onBack() {}, onOpen() {}, onConvert() {}, onOrder() {},
+      api: histApi, active: true, onBack() {}, onOpen() {},
     }));
     expect(historyScreen).toContain('Por responder');
     expect(historyScreen).toContain('Ramo Esperando');

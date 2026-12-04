@@ -1,11 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import {
-  AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders,
-  orderMatchesTab, type AgendaTab,
+  AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher,
+  type AgendaTab,
 } from '../order/agenda';
 import { paymentSummary, type Payment } from '../order/payments';
 import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
@@ -64,8 +64,8 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   </View>;
 }
 
-export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
-  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
+export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
+  api: SessionApi; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
 }) {
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [menuOpen, setMenuOpen] = useState(false);
@@ -73,7 +73,6 @@ export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
   const now = useQuoteClock();
   return (
     <View style={styles.root}>
-      {header}
       <Screen
         contentStyle={styles.content}
         footer={<View style={styles.footer}>
@@ -128,6 +127,7 @@ export function AgendaResults({ api, tab, query, now, onOpen }: {
     return cached;
   };
   const agenda = agendaOrders(orders, tab, now, query, clients, shifts.map(({ id }) => id));
+  const matchesTab = agendaTabMatcher(tab, now);
   const searching = query.trim() !== '';
 
   if (!agenda.orders.length) {
@@ -148,7 +148,7 @@ export function AgendaResults({ api, tab, query, now, onOpen }: {
         const shift = shifts.find(({ id }) => id === order.shiftId);
         const time = order.deliveryTime?.trim() || null;
         const { balance } = paymentSummary(order.totalCents, paymentsByOrder.get(order.id) ?? []);
-        const showDay = tab === 'proximos' || tab === 'cancelados' || (searching && !orderMatchesTab(order, tab, now));
+        const showDay = tab === 'proximos' || tab === 'cancelados' || (searching && !matchesTab(order));
         const detail = [
           client,
           !time && shift ? shift.label : null,

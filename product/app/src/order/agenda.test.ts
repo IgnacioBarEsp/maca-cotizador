@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaWeek, orderMatchesTab } from './agenda';
+import { agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher, agendaWeek } from './agenda';
 import type { OrderRecord } from './repository';
 
 const now = new Date('2026-11-30T05:59:59Z');
@@ -20,8 +20,9 @@ describe('order agenda', () => {
     expect(agendaOrders([today, tomorrow, upcoming], 'hoy', now, '', clients, shifts).orders).toEqual([today]);
     expect(agendaOrders([today, tomorrow, upcoming], 'manana', now, '', clients, shifts).orders).toEqual([tomorrow]);
     expect(agendaOrders([today, tomorrow, upcoming, upcomingCancelled], 'proximos', now, '', clients, shifts).orders).toEqual([upcoming]);
-    expect(orderMatchesTab(tomorrow, 'proximos', now)).toBe(false);
-    expect(orderMatchesTab(upcoming, 'proximos', now)).toBe(true);
+    const matchesUpcoming = agendaTabMatcher('proximos', now);
+    expect(matchesUpcoming(tomorrow)).toBe(false);
+    expect(matchesUpcoming(upcoming)).toBe(true);
     expect(agendaDayLabel(today, now)).toBe('Hoy');
     expect(agendaDayLabel(tomorrow, now)).toBe('Mañana');
     expect(agendaDayLabel(upcomingCancelled, now)).toMatch(/dic|2/);

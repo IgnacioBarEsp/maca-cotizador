@@ -97,11 +97,11 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
   );
 }
 
-export function QuoteHistoryScreen({ api, onBack, onOpen, active }: {
+export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter = 'enviada' }: {
   api: SessionApi; onBack: () => void; onOpen: (quote: QuoteRecord) => void; active: boolean;
-  onConvert?: (id: string) => void; onOrder?: (id: string) => void;
+  initialFilter?: HistoryFilter;
 }) {
-  const [filter, setFilter] = useState<HistoryFilter>('enviada');
+  const [filter, setFilter] = useState<HistoryFilter>(initialFilter);
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const now = useQuoteClock(active);

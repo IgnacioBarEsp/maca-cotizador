@@ -99,8 +99,10 @@ try {
   await page.goto(url + '/?photo');
 
   // --- Quote history ---
-  await button('Tus cotizaciones').waitFor();
-  await button('Tus cotizaciones').click();
+  await button('Ver todas las cotizaciones').click();
+  await button('Filtrar cotizaciones: Todas las cotizaciones').click();
+  await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' })
+    .getByRole('radio', { name: 'Por responder', exact: true }).click();
   await page.getByRole('button', { name: 'Filtrar cotizaciones: Por responder' }).waitFor();
   await text('Rosas de terciopelo').waitFor();
   await text('Ramo de margaritas').waitFor();
@@ -138,10 +140,10 @@ try {
   await searchQuotes.fill('margaritas');
   await text('Margaritas de boda').waitFor();
   await text('Ramo de margaritas').waitFor();
-  await page.getByText(/Mariana Ruiz .* Aceptada/).waitFor();
+  await button(/Margaritas de boda, Mariana Ruiz .* Aceptada/).waitFor();
   await searchQuotes.fill('tulipanes');
   await text('Tulipanes vencidos').waitFor();
-  await page.getByText(/Mariana Ruiz .* Vencida/).waitFor();
+  await button(/Tulipanes vencidos, Mariana Ruiz .* Vencida/).waitFor();
   await searchQuotes.blur();
   await capture('historial-busqueda');
 
