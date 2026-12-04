@@ -31,6 +31,10 @@ For the pilot, the «Pedidos» tab SHALL open with its title («Hoy») acting as
 - **WHEN** the florist taps «Hoy» on «Pedidos» and chooses «Próximos días»
 - **THEN** only non-cancelled orders with a delivery date strictly after tomorrow appear in date/shift/folio order, each showing its day without duplicating `Hoy` or `Mañana`.
 
+#### Scenario: Closing the agenda filter with system Back
+- **WHEN** the system Back action is used while the agenda title filter is open
+- **THEN** the filter closes and the Agenda keeps its selected day and search.
+
 #### Scenario: Global agenda search across days and cancelled orders
 - **WHEN** the florist is viewing «Hoy» and types a client, bouquet or folio suffix matching tomorrow's or a cancelled order
 - **THEN** the list shows that matching order with its day or «Cancelado» label and keeps full delivery addresses hidden.

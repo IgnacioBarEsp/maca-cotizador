@@ -163,6 +163,14 @@ try {
   assert((await button('Venta en tienda').boundingBox())?.height >= 48);
   await capture('agenda-reposo');
 
+  const today = button('Filtrar pedidos: Hoy');
+  await today.click();
+  await page.getByRole('radiogroup', { name: 'Vista de pedidos' }).waitFor();
+  assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
+  await page.getByRole('radiogroup', { name: 'Vista de pedidos' }).waitFor({ state: 'hidden' });
+  assert.equal(await today.count(), 1, 'Atrás debe cerrar el filtro y permanecer en Pedidos.');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Filtrar pedidos: Hoy');
+
   await page.getByRole('button', { name: 'Filtrar pedidos: Hoy' }).click();
   const agendaGroup = page.getByRole('radiogroup', { name: 'Vista de pedidos' });
   await agendaGroup.waitFor();
