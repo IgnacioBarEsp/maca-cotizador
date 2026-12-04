@@ -692,11 +692,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-04",
       "updatedAt": "2026-12-04",
-      "resolution": null
+      "resolution": {
+        "flow": "special-dates-reminders-android",
+        "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md. Android 15 entregó con la pantalla apagada, abrió la promoción desde frío con cero escrituras y conservó notificaciones de Pedidos al apagar Fechas."
+      }
     }
   ],
   "schemaVersion": 1

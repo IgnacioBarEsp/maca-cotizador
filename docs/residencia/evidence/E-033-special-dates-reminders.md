@@ -11,7 +11,7 @@ Cambio [#135](https://github.com/IgnacioBarEsp/maca-cotizador/issues/135) en rev
 | Worker | PASS 124 pruebas y tipos. Incluye ida y vuelta en D1 y rechazo de cambios de referencia tras enviar la cotización. |
 | App | PASS 487 pruebas de Vitest, 9 de Node, tipos y exportación web local. El aviso entregado se conserva hasta la fecha del evento y el siguiente aviso anual se programa por separado. Se conserva la agenda de fechas ante una lectura o escritura interrumpida. |
 | Edge | PASS a 360 × 800 y 320 × 560 sin solicitudes externas. Se restaura la lista vacía, se opera el interruptor por teclado, se valida y quita una fecha ficticia, se prepara la promoción desde un aviso y se observa el precio anterior tachado. Abrir y descartar el aviso mantiene el conteo de operaciones de precios. Rutas y edición de Ajustes, 14/14. |
-| Android físico | SKIP. La separación de canales y el arranque en frío tienen pruebas con la plataforma simulada. Recorrido en equipo físico registrado como deuda menor `debt-b82458fb57a8`. |
+| Android 15 en emulador de 16 KB | PASS · permiso denegado, entrega con la pantalla dormida, arranque en frío y aislamiento del canal Pedidos. Se resolvió `debt-b82458fb57a8`. |
 
 ## Diseño y capturas
 
@@ -37,10 +37,18 @@ Se devolvió el bloque de Fechas especiales al principio de Ajustes, como en el 
 OpenCode recibió casos ficticios de los dos flujos. Señaló el importe manual que coincide con una promoción, el ciclo anual al volver a primer plano y la posibilidad de confundir una promoción preparada con una guardada.
 
 - Importe manual y retiro de promoción. Las pruebas comprueban el marcador explícito `selected: false`, el empate de referencias y el retiro con otra promoción del mismo importe. Los registros anteriores al cambio carecen de `isPromo`. La lectura de registros sin estado de selección exige coincidencia única.
-- Avisos. Las pruebas comprueban reprogramación con el mismo identificador, separación de Pedidos y conservación del aviso entregado. La anualidad siguiente se reconcilia cuando se vuelve a abrir la app. Queda pendiente verificar el comportamiento de una entrega y arranque en un teléfono.
+- Avisos. Las pruebas comprueban reprogramación con el mismo identificador, separación de Pedidos y conservación del aviso entregado. La anualidad siguiente se reconcilia cuando se vuelve a abrir la app. El recorrido nativo se registra abajo.
 - Promoción preparada. En Edge se abre la fila y se descartan los cambios sin aumentar las operaciones pendientes. La tarjeta se comprueba de extremo a extremo con una promoción seleccionada. La tarjeta habitual se cubre con la suite de compartir.
 
-La revisión de cierre deja cero Blockers y cero Majors. El recorrido nativo diferido es la deuda menor del cambio.
+La revisión de cierre deja cero Blockers y cero Majors.
+
+## Entrega y apertura en Android
+
+Con el permiso denegado, Ajustes mostró [cómo habilitar los avisos en el teléfono](E-033/android-permiso-denegado.png). En el emulador aislado se autorizó el APK de QA y se usaron el controlador, los canales y el listener nativos del producto. La muestra ajustó solo la hora de las alarmas a los siguientes segundos y usó almacenamiento ficticio. No se modificó el reloj.
+
+Android registró tres alarmas tras reconciliar dos veces la misma fecha. Durante `mWakefulness=Asleep`, Android publicó en canales separados «Se acerca Feria ficticia» y «Pedido ficticio para recoger». La [bandeja expandida](E-033/android-avisos.png) permitió tocar el aviso individual. Antes del toque, el proceso de MACA estaba cerrado. Al arrancar se abrió [la promoción preparada](E-033/android-promocion-frio.png). El contador de escrituras de precios permaneció en cero al abrirla y descartarla.
+
+Al apagar Fechas especiales, el aviso de Pedidos ya entregado siguió en la bandeja. En otra reconciliación se comprobó que el interruptor retiró solo una alarma agendada y conservó las dos de Pedidos. SHA-256 del APK de prueba `A6293F846C740475EFC3D719DAECECCBA2BBCF0ACC7A71C187FA352DA4902CA6`. Se usaron nombres y pedidos ficticios.
 
 ## Operación y retroceso
 
