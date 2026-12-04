@@ -66,9 +66,16 @@ export async function prepareQuoteImage(target: View, options?: { name: string }
       async share(text) {
         let uri: string | null = null;
         let chosen = false;
+        let capturing = false;
         try {
-          uri = prepared ?? await capture();
-          prepared = null;
+          if (!prepared) {
+            capturing = true;
+            uri = await capture();
+            capturing = false;
+          } else {
+            uri = prepared;
+            prepared = null;
+          }
           const outgoing = uri;
           await changeCache((paths) => { paths[outgoing] = Date.now() + READ_GRACE_MS; });
           const reply = await NativeShare.open({ url: outgoing, type: 'image/png', message: text, failOnCancel: false, useInternalStorage: true });
@@ -81,7 +88,9 @@ export async function prepareQuoteImage(target: View, options?: { name: string }
           }
           return 'shared';
         } catch {
-          return chosen ? 'shared' : { problem: 'No pudimos compartir la imagen. Intenta de nuevo.' };
+          return chosen
+            ? 'shared'
+            : { problem: capturing ? 'No pudimos preparar la imagen. Puedes compartir el texto.' : 'No pudimos compartir la imagen. Intenta de nuevo.' };
         } finally {
           if (uri && !chosen) forgetCapture(uri);
           if (uri && chosen) {

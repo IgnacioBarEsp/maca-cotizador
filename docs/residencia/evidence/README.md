@@ -30,6 +30,11 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 - [E-022 — Editor de cotización](E-022-quote-editor-in-place.md) — #164: alternativa B, importes al centavo y recorrido en Edge.
 - [E-023 — Detalle del pedido](E-023-order-detail-in-place.md) — #165: alternativa A, saldo, movimientos y acciones dentro del pedido.
+- [E-025 — Filtros de listas en el título](E-025-list-title-filters.md) — #167: el título como filtro en historial (7 estados) y agenda (Hoy, Mañana, Próximos días, Cancelados) con búsqueda global.
+- [E-032 — Inicio de Cotizar A y retiro de la barra de marca](E-032-quote-entry-without-brand-banner.md) — #171: Inicio A con fotos, retiro de `BrandBar` en Cotizar/Pedidos/Catálogo, 4 combinaciones `64/48 px`, «Pendientes» y «Ver todas».
+- [E-029 — Carga desde Excel](E-029-protect-excel-import-source.md) — #179: conservación de fuente al cancelar, invalidación en reemplazo/lectura tardía, identidad nativa y recuperación «Corrige el archivo en Excel».
+- [E-030 — Vista previa de cotización](E-030-quote-preview-share-next-to-card.md) — #172: «Compartir» junto a la tarjeta (variante A), seis estados, confirmación única y respaldo estable a «Compartir texto».
+- [E-031 — Comprobante del pedido](E-031-order-receipt-fixed-share.md) — #173: variante B con pie fijo «Compartir», `AmountPanel plain`, casilla opcional de foto y respaldo estable a «Compartir texto».
 - [E-034 — Catálogo B con pestañas y cuadrícula de fotos](E-034-catalog-tabs-grid.md) — #120: pestañas Ramos/Insumos, cuadrícula fotográfica unificada, desplazamiento independiente, «+» directo, Excel al pie, foto opcional en insumos y recorrido en Edge.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

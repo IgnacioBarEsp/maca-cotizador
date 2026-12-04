@@ -32,6 +32,7 @@ export async function prepareQuoteImage(target: View, options?: { name: string }
     const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
     const file = new File([bytes], options?.name ?? IMAGE_NAME, { type: PNG });
     let url: string | undefined;
+    let released = false;
     return {
       async share(text) {
         try {
@@ -45,15 +46,26 @@ export async function prepareQuoteImage(target: View, options?: { name: string }
         const result = await shareQuoteText(text);
         if (result === 'cancelled') return result;
         url ??= URL.createObjectURL(file);
+        const created = url;
         const link = document.createElement('a');
-        link.href = url;
+        link.href = created;
         link.download = file.name;
         link.click();
+        if (released) {
+          url = undefined;
+          setTimeout(() => URL.revokeObjectURL(created), 0);
+        }
         if (result === 'copied') return 'downloaded-and-copied';
         if (typeof result === 'object') return { problem: 'Guardamos la imagen. No pudimos compartir el texto. Intenta de nuevo.' };
         return 'downloaded';
       },
-      release() { if (url) URL.revokeObjectURL(url); },
+      release() {
+        released = true;
+        if (url) {
+          URL.revokeObjectURL(url);
+          url = undefined;
+        }
+      },
     };
   } catch {
     return CAPTURE_FAILED;

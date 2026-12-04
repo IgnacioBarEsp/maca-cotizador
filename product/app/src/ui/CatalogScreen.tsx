@@ -1,7 +1,7 @@
 // «Catálogo» (alternativa B, ronda 4, #120): pestañas accesibles «Ramos» e «Insumos» arriba, buscador compartido,
 // cuadrícula fotográfica de columnas parejas en ambos lados con desplazamiento vertical independiente, «+» directo
 // para el lado activo, «Cargar desde Excel» y disponibilidad al final, y dos puntos indicadores al pie.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   FlatList, Platform, ScrollView, StyleSheet, Text, View,
   type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle,
@@ -66,7 +66,7 @@ const listWebStyle = Platform.OS === 'web'
   ? ({ overscrollBehaviorY: 'contain', scrollbarWidth: 'none' } as unknown as ViewStyle)
   : undefined;
 
-export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; header: ReactNode; onQuote: (model: ModelRecord) => void }) {
+export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (model: ModelRecord) => void }) {
   const [tab, setTab] = useState<CatalogTab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');
@@ -209,7 +209,6 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
         aria-hidden={subScreen !== null}
         importantForAccessibility={subScreen !== null ? 'no-hide-descendants' : 'auto'}
       >
-        {header}
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <Text style={styles.title} accessibilityRole="header">Catálogo</Text>

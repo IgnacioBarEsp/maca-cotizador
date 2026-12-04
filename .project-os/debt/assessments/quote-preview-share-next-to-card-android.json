@@ -1,0 +1,16 @@
+{
+  "candidates": [],
+  "kind": "remediation",
+  "date": "2026-12-03",
+  "result": "clean",
+  "notes": "Prueba en emulador Android 15 de 16 KB con datos ficticios. El recorrido se detuvo en el selector.",
+  "resolves": [
+    {
+      "id": "debt-23573e6f85b4",
+      "evidence": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md. Android: selector image/png con texto, Atrás vuelve a la vista, se puede reintentar y el respaldo abre solo texto."
+    }
+  ],
+  "exceptions": [],
+  "flow": "quote-preview-share-next-to-card-android",
+  "schemaVersion": 1
+}

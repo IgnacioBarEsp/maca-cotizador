@@ -69,4 +69,31 @@ describe('compartir en el navegador', () => {
     await expect(prepareQuoteImage({} as View)).resolves.toHaveProperty('problem');
     await expect(shareQuoteText('Cotización de prueba')).resolves.toBe('shared');
   });
+
+  it('revoca una URL creada tras release() mientras shareQuoteText estaba en curso (#172)', async () => {
+    vi.useFakeTimers();
+    try {
+      let finishClipboard!: () => void;
+      const writeText = vi.fn(() => new Promise<void>((resolve) => { finishClipboard = resolve; }));
+      const revokeObjectURL = vi.fn();
+      const createObjectURL = vi.fn(() => 'blob:late');
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+      vi.stubGlobal('document', { createElement: () => ({ href: '', download: '', click: vi.fn() }) });
+      captureRef.mockResolvedValue('iVBORw0KGgo=');
+
+      const prepared = await prepareQuoteImage({} as View);
+      if ('problem' in prepared) throw new Error(prepared.problem);
+      const sharing = prepared.share('Texto pendiente');
+      expect(writeText).toHaveBeenCalledTimes(1);
+      prepared.release();
+      finishClipboard();
+      await expect(sharing).resolves.toBe('downloaded-and-copied');
+      expect(createObjectURL).toHaveBeenCalledTimes(1);
+      vi.runAllTimers();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:late');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -46,6 +46,8 @@ Actualizado: **27 de noviembre de 2026**. Esta es la entrada práctica para Igna
 
 ## Qué hacer ahora
 
+El [backlog y la asignación de horas](../05-backlog-and-hours.md) reúnen el alcance y el esfuerzo previsto.
+
 1. **Preparar el ensayo de #112** con el catálogo ficticio y el Galaxy S21. La guía [03](<03 PLAN DE ACCION.md>) indica los pasos y el orden.
 2. **Agendar con MACA la sesión del 2 o 3 de diciembre** (unas 2 horas). Se medirán cinco cotizaciones desde un ramo con cada método y se revisarán los ajustes precargados. [Guía 02](<02 PREGUNTAS PARA MACA.md>).
 3. **Comprobar el estado de los trámites del ITESZ** (#11 a #14 y #78), cuyo objetivo era el 20 de noviembre.
