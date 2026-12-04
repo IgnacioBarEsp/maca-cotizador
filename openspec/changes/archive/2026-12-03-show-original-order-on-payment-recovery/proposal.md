@@ -24,4 +24,4 @@ Ninguna.
 
 Superficies declaradas de documentación, interfaz y sincronización/datos locales (`product/server/src/sync.ts`, `product/shared/src/protocol/engine.ts`, `product/app/src/order/payments.ts`, `product/app/src/ui/OrderPayments.tsx`, `product/app/src/ui/OrdersScreen.tsx`, `product/app/src/ui/deviceNotices.ts` y sus pruebas más `test-payment-recovery.mjs`). Mantiene compatibilidad total sin migraciones D1.
 
-La evidencia se registrará en [E-028](../../../docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md). El retroceso consiste en revertir la vista de recuperación en `product/app` manteniendo los pagos y registros vigentes.
+La evidencia se registra en [E-028](../../../../docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md). Se puede volver al cliente o al Worker anterior conservando el esquema, los pagos y la cola de revisión. El ensayo local compara los saldos y la bitácora restaurada.

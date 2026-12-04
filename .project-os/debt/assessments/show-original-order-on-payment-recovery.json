@@ -1,0 +1,36 @@
+{
+  "flow": "show-original-order-on-payment-recovery",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Comprobar la recuperación de un abono en Android (#178)",
+      "artifact": "product/app/src/ui/OrderPayments.tsx",
+      "source": "Recorrido Android diferido en E-028",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La recuperación y los saldos se verificaron con Edge, el motor y D1 local. Queda el recorrido de foco y navegación táctil nativa.",
+      "remediation": "En Android con datos ficticios, abrir una revisión de abono con el pedido canónico primero ausente y luego presente, verificar el importe y abrir el pedido correcto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Contrastar el resultado nativo con Edge, el motor y las pruebas de D1.",
+        "result": "Los recorridos locales y web pasan. El recorrido nativo sigue pendiente.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Se conserva el recorrido Android separado de las pruebas web y de restauración de D1.",
+  "schemaVersion": 1
+}

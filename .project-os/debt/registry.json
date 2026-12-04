@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-9a041e4922be",
+      "title": "Comprobar la recuperación de un abono en Android (#178)",
+      "description": "Comprobar la recuperación de un abono en Android (#178)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderPayments.tsx",
+      "consequence": "La recuperación y los saldos se verificaron con Edge, el motor y D1 local. Queda el recorrido de foco y navegación táctil nativa.",
+      "remediation": "En Android con datos ficticios, abrir una revisión de abono con el pedido canónico primero ausente y luego presente, verificar el importe y abrir el pedido correcto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "show-original-order-on-payment-recovery",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

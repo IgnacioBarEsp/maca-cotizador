@@ -49,9 +49,17 @@ Se ejecutaron tres rondas de revisión adversarial independiente (`gpt-6.2-sol`,
 
 | Validación | Resultado |
 | --- | --- |
-| Shared (`product/shared`) | `typecheck` PASS · `vitest run`: 11 archivos, 108 pruebas PASS (`engine.test.ts` incluye serialización `reconcilePaymentWrite` y conservación de `related` en `payment_id_in_use`) |
+| Shared (`product/shared`) | `typecheck` PASS · `vitest run`: 11 archivos, 110 pruebas PASS. `engine.test.ts` cubre la cola de conciliación y una colisión por `SyncEngine.sync()` con y sin `related`. |
 | Server (`product/server`) | `typecheck` PASS · `vitest run`: 14 archivos, 124 pruebas PASS (`orders.test.ts` verifica retorno de pago canónico en `related` sobre D1) |
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 480 pruebas PASS + 9 pruebas Node PASS · `export:web:local` PASS |
 | Edge (`scripts/test-payment-recovery.mjs`) | PASS · 360×800 y 320×560 con 0 errores de consola (`id_in_use` con importe/fecha canónicos distintos del intento rechazado, apertura real de D1-0101 y saldo `$350.00`, selector `PaperRow` y objetivos `>= 48 px`) |
 | OpenSpec / Estado / Project OS | `npx openspec validate --all --strict` PASS (18/18) · `npm run residency:state:check` PASS · `npm run project-os:check` PASS |
-| Android físico / emulador | SKIP · diferido al lote conjunto de `maca_qa` |
+| Android físico / emulador | SKIP · queda abrir el pedido canónico desde la revisión de un abono en Android (`debt-9a041e4922be`) |
+
+Con una respuesta del Worker que incluye `related`, el cliente conserva el abono del pedido original antes del siguiente `pull`. Con la respuesta anterior, conserva la revisión y recupera el abono al descargarlo. Tras reabrir el motor y reintentar, ambas rutas resolvieron el mismo importe canónico sin volver a enviar un pago. Se usaron datos ficticios. El cambio conserva el esquema D1 y las reglas vigentes de abonos.
+
+## Compatibilidad y restauración
+
+- El motor de `3a30373` se probó en una copia temporal con ambas respuestas del Worker. En los dos casos descargó el pago canónico en el siguiente `pull` y no volvió a transmitir el anticipo. El motor actual también pasa los dos casos. Se conserva el comportamiento al volver a la versión anterior.
+- Una base D1 ficticia se exportó y restauró en otro directorio con Wrangler local. Coincidieron las siete tablas verificadas, quedó un solo abono y los saldos fueron 6500 y 10000 centavos. SQLite en solo lectura devolvió `integrity_check=ok`. SHA-256 de las filas comparadas `dbe68613908c85d83602f30cd57d0364adbd92e7011c4c14166ad601d71cbbcf`.
+- Ignacio aprobó «Pago ya anotado» y «Ver el pedido» en #178. El ensayo aplica al alcance ficticio de QA bajo las decisiones D-019, D-039 y D-044. El Worker devuelve el registro canónico por la ruta autenticada de sincronización y la interfaz utiliza el importe y la fecha de ese registro. Se conservan los plazos de retención y el requisito de confirmación de MACA para los datos reales.

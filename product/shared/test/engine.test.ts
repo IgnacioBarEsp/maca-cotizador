@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LocalWriteScopeError, META, SyncEngine, type Transport } from '../src/protocol/engine';
 import { MemoryRecordStore } from '../src/protocol/memory-store';
+import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type RemoteRecord } from '../src/protocol/types';
 
 const revoked = { status: 401, body: { error: 'device_revoked' } } as const;
 
@@ -86,7 +87,7 @@ describe('vigencia de las escrituras del motor', () => {
     expect(await store.listPending()).toEqual([]);
   });
 
-  it('serializa reconcilePaymentWrite con sync() y conserva related en payment_id_in_use', async () => {
+  it('serializa reconcilePaymentWrite con sync()', async () => {
     const store = new MemoryRecordStore();
     await store.setMeta({ ordersCapability: 'orders-v1' });
     await store.applyPullPage([
@@ -110,14 +111,55 @@ describe('vigencia de las escrituras del motor', () => {
     await syncing;
     expect(outcome).toMatchObject({ status: 'already_recorded', record: { id: 'pago-1', fields: { orderId: 'pedido-a', amountCents: 8800 } } });
     expect(await store.listPending()).toEqual([]);
+  });
 
-    // Si payment_id_in_use trae el pago canónico en related, applyPushResults lo conserva en el almacén en lugar de crear un tombstone.
-    await store.applyPushResults({
-      removeOpIds: [],
-      records: [{ id: 'pedido-b-local', entity: 'order', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: true, fields: {} }, canonical],
-      conflicts: [],
-      failed: [],
+  it.each([true, false])('reconcilia el anticipo tras una colisión (respuesta incluye related: %s)', async (withRelated) => {
+    const store = new MemoryRecordStore();
+    const canonical: RemoteRecord = {
+      id: 'pago-1', entity: 'payment', revision: 1, seq: 3, lastOpId: 'op-a', updatedBy: 'A1', deleted: false,
+      fields: { orderId: 'pedido-a', amountCents: 8800, effectiveDate: '2026-11-27', createdAt: '2026-11-27T12:00:00Z', createdBy: 'u1', method: 'efectivo', reverses: null, note: null },
+    };
+    const attemptedFields = { ...canonical.fields, orderId: 'pedido-b', amountCents: 1200 };
+    const attempt: Operation = {
+      opId: 'op-b', deviceId: 'linked-fixture', entity: 'order', entityId: 'pedido-b', kind: 'create',
+      protocolVersion: PROTOCOL_VERSION, fields: {}, baseRevision: 0, prevOpId: null,
+      initialPayment: { id: canonical.id, fields: attemptedFields },
+    };
+    await store.setMeta({ [META.ordersCapability]: ORDERS_CAPABILITY });
+    await store.saveLocalMutation(
+      { id: 'pedido-b', entity: 'order', revision: 0, seq: 0, fields: {}, deleted: false, lastOpId: null, updatedBy: null },
+      attempt,
+      {},
+      [{ ...canonical, revision: 0, seq: 0, lastOpId: null, updatedBy: null, fields: attemptedFields }],
+    );
+    const push = vi.fn<Transport['push']>().mockResolvedValue({
+      status: 200,
+      body: {
+        epoch: 'e1',
+        results: [{ opId: 'op-b', status: 'invalid', reason: 'payment_id_in_use', record: null, ...(withRelated && { related: [canonical] }) }],
+      },
     });
-    expect(await store.getRecord('payment', 'pago-1')).toMatchObject({ deleted: false, fields: { orderId: 'pedido-a', amountCents: 8800 } });
+    const pull = vi.fn<Transport['pull']>()
+      .mockResolvedValueOnce({ status: 200, body: { epoch: 'e1', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] } })
+      .mockResolvedValue({ status: 200, body: { epoch: 'e1', records: [canonical], nextCursor: 3, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] } });
+    const transport = { push, pull };
+    const identity = { deviceId: 'linked-fixture', deviceCode: 'B1' };
+    await expect(new SyncEngine(store, transport, identity, () => 'op-not-allowed').sync())
+      .resolves.toMatchObject({ state: 'synced', failed: 1 });
+    expect(await store.listPending()).toEqual([]);
+    expect(await store.listFailed()).toMatchObject([{ op: { opId: 'op-b' }, reason: 'payment_id_in_use' }]);
+    expect(await store.getRecord('payment', canonical.id)).toMatchObject(withRelated
+      ? { deleted: false, fields: { orderId: 'pedido-a', amountCents: 8800 } }
+      : { deleted: true });
+
+    const reopened = new SyncEngine(store, transport, identity, () => 'op-not-allowed');
+    await expect(reopened.sync()).resolves.toMatchObject({ state: 'synced', pending: 0 });
+    const buildFields = vi.fn(() => ({ orderId: 'pedido-b', amountCents: 1200 }));
+    await expect(reopened.reconcilePaymentWrite([canonical.id], 'op-b', buildFields)).resolves.toMatchObject({
+      status: 'already_recorded', record: { id: canonical.id, fields: { orderId: 'pedido-a', amountCents: 8800 } },
+    });
+    expect(buildFields).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(await store.listPending()).toEqual([]);
   });
 });

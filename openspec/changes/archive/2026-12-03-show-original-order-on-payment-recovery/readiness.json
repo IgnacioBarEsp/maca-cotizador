@@ -10,93 +10,107 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "npx openspec validate --all --strict PASS (18/18).",
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
-      "status": "verified",
-      "evidence": "openspec/changes/show-original-order-on-payment-recovery/residency-state-review.json",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-03-show-original-order-on-payment-recovery/residency-state-review.json",
       "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con #178.",
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "npm run residency:state:check PASS.",
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/README.md",
       "justification": "E-028 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "Solo datos y folios ficticios en pruebas, capturas y documentación.",
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/src/ui/OrdersComponents.test.ts",
       "justification": "App 480 Vitest + 9 Node, Shared 108 Vitest y Server 124 Vitest PASS.",
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/scripts/test-payment-recovery.mjs",
       "justification": "PaperRow con radiogroup/radio (>= 48 px, contraste 6,35:1) y foco accesible verificados.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "Diseño «Pago ya anotado» aprobado por Ignacio, Gemma 4 PASA/PASA y designContract.test.ts 88/88 PASS.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028/pago-ya-anotado-320.png",
       "justification": "Verificado en Edge a 360x800 y 320x560 con nombre largo, fecha en una línea y scrollWidth <= 320.",
       "profileCondition": null
     },
     {
       "id": "dependency-signal-review",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "Sin nuevas dependencias ni cambios de manifiestos.",
       "profileCondition": null
     },
     {
       "id": "secret-scan",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "Sin secretos ni rutas privadas en archivos versionados.",
       "profileCondition": null
     },
     {
-      "id": "integrity-and-idempotency-checks",
-      "status": "verified",
-      "evidence": "product/server/test/orders.test.ts",
-      "justification": "payment_id_in_use entrega pago canónico en related, SyncEngine serializa reconcilePaymentWrite e id_in_use nunca duplica abonos.",
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+      "justification": "El motor actual procesa la respuesta del Worker anterior y recupera el pago en el pull siguiente sin repetirlo.",
       "profileCondition": null
     },
     {
-      "id": "reconciliation-and-retention-checks",
-      "status": "verified",
-      "evidence": "product/app/src/order/payments.test.ts",
-      "justification": "Descarga parcial conserva revisión hasta que llega A, orden con id_in_use concilia anticipo libre y cambio de dataScope poda caché.",
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+      "justification": "El motor de 3a30373 se ensayó con las dos respuestas del Worker. El pago original vuelve con el pull y el esquema D1 se conserva.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+      "justification": "La restauración local reprodujo un pago y los dos saldos esperados. En Edge la revisión abrió el pedido canónico.",
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+      "justification": "La cola serializa pull y escritura. Se verificaron ambos formatos de respuesta y la reapertura sin retransmitir un pago.",
       "profileCondition": null
     }
   ],
@@ -105,7 +119,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/show-original-order-on-payment-recovery/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-03-show-original-order-on-payment-recovery/proposal.md",
       "justification": "Issue #178 enlazado en origin/main 3a30373 (DoR 13/13 PASS).",
       "profileCondition": null
     },
@@ -113,7 +127,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/show-original-order-on-payment-recovery/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-03-show-original-order-on-payment-recovery/proposal.md",
       "justification": "Superficies documentation, ui y data-migration-sync cubiertas en Server, Shared y App sin migraciones D1.",
       "profileCondition": null
     },
@@ -172,16 +186,40 @@
       "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
       "justification": "Tres rondas de Codex CLI completadas (ronda 3: 0 Blockers y 0 Majors en código y UX).",
       "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/178",
+      "justification": "Ignacio aprobó la recuperación del pago hacia el pedido original. La evidencia y la autorización se acotan a datos ficticios bajo D-044.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+      "justification": "Dos bases D1 locales e independientes. Las siete tablas y los saldos coincidieron y SQLite verificó la integridad.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+      "justification": "La recuperación usa el registro de la ruta autenticada de sincronización. Se conservan política de retención, identidad del pago y la separación por taller.",
+      "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir el cambio conservando registros de pagos, cola de revisión y esquema D1 intactos.",
     "status": "verified",
     "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
-    "justification": "Sin cambios de esquema D1 ni migraciones; compatibilidad preservada entre Worker y clientes."
+    "justification": "El cliente de 3a30373 se ejecutó contra las respuestas anterior y nueva. Al recuperar el pago por pull conservó el registro original y el esquema."
   },
   "adversarialReview": {
-    "status": "verified",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
     "blockers": 0,
     "majors": 0
