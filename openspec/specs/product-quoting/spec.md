@@ -92,32 +92,38 @@ A draft SHALL keep the prices and calculation mode it was built with. When the p
 
 ### Requirement: Quote states and history
 
-A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain their existing explicit confirmation dialog; dismissing it SHALL leave the quote unchanged. A new version SHALL refresh recipe-line snapshots and references at current catalog snapshots, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The quote history SHALL be opened from «Cotizar» through «Ver todas» (accessible as «Ver todas las cotizaciones») and open on «Todas las cotizaciones» with the title acting as the in-place state selector displaying all seven states («Todas las cotizaciones», «Por responder», «Aceptadas», «Rechazadas», «Vencidas», «Canceladas» and «Borradores») as ink-check rows without segmented controls or an «Otros estados» disclosure. Its search field SHALL be labeled «Clienta o ramo» and search across all quote states ignoring case and accents; rows that do not match the selected filter, or all rows under «Todas las cotizaciones», SHALL show their state on the secondary line. History rows SHALL display the bouquet title, client/date/author context and price in editorial ink without repeated cards, cream-gold panels, tags or eyebrows, and opening a quote SHALL preserve access to conversion and linked order actions in `QuoteShareScreen`. Each quote SHALL show its author and date. A converted accepted quote SHALL show «Ver pedido» with the canonical folio. An accepted quote not yet converted SHALL offer «Convertir en pedido» as its primary next action. «Cotizar» SHALL show drafts, sent quotes without an answer and expired quotes under «Pendientes», with a total count and a summary that opens each listed quote.
+A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain a single explicit in-place confirmation at a time across both active sent and expired states, restoring focus on cancel and leaving the quote unchanged if dismissed; concurrent status transitions SHALL close stale inline confirmation or catalog-copy panels and SHALL guard sending against stale previews. The customer preview SHALL follow approved design A with a single gold total accent on the public card, an outlined primary action button (`>= 48 px`) directly below the card that scrolls with it, preserves its area while image preparation completes, and offers «Compartir texto» if image capture fails, plus flat divider-separated secondary actions including inline «Guardar como ramo nuevo» (with focus return), «Ya la envié», «Hacer otra versión», and «Convertir en pedido» or «Ver pedido». A new version SHALL refresh recipe-line snapshots and references at current catalog snapshots, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The quote history SHALL be opened from «Cotizar» through «Ver todas» (accessible as «Ver todas las cotizaciones») and open on «Todas las cotizaciones» with the title acting as the in-place state selector displaying all seven states («Todas las cotizaciones», «Por responder», «Aceptadas», «Rechazadas», «Vencidas», «Canceladas» and «Borradores») as ink-check rows without segmented controls or an «Otros estados» disclosure. Its search field SHALL be labeled «Clienta o ramo» and search across all quote states ignoring case and accents; rows that do not match the selected filter, or all rows under «Todas las cotizaciones», SHALL show their state on the secondary line. History rows SHALL display the bouquet title, client/date/author context and price in editorial ink without repeated cards, cream-gold panels, tags or eyebrows, and opening a quote SHALL preserve access to conversion and linked order actions in `QuoteShareScreen`. Each quote SHALL show its author and date. A converted accepted quote SHALL show «Ver pedido» with the canonical folio. An accepted quote not yet converted SHALL offer «Convertir en pedido» as its primary next action. «Cotizar» SHALL show drafts, sent quotes without an answer and expired quotes under «Pendientes», with a total count and a summary that opens each listed quote.
 
 #### Scenario: Sending a draft
 - **WHEN** the florist shares a draft that has a client
 - **THEN** the quote becomes `enviada`, with its sending instant and a validity date three local days later
 - **AND** its prices are frozen.
 
+#### Scenario: Sharing the customer card next to it and falling back to text
+- **WHEN** the florist views a shareable quote preview on a 360×800 or 320×560 screen
+- **THEN** the outlined «Compartir» button (`>= 48 px`) sits directly beneath the card and scrolls cleanly with long descriptions or enlarged text
+- **AND WHEN** image capture fails
+- **THEN** the button remains in place labeled «Compartir texto» without shifting controls under the florist's finger, omits costs and reference prices, and marks a draft as sent when shared.
+
+#### Scenario: The client answers
+- **WHEN** the florist taps «Ya aceptó» on a sent quote and confirms in place
+- **THEN** the quote becomes `aceptada`, with its acceptance instant
+- **AND WHEN** she taps «No le interesó» or «Cancelar cotización» and confirms
+- **THEN** that quote transitions accordingly and at most one confirmation panel is open at a time.
+
+#### Scenario: Dismissing a status confirmation
+- **WHEN** the florist dismisses the in-place confirmation for «Ya aceptó», «No le interesó» or «Cancelar cotización»
+- **THEN** the quote keeps its previous state, focus returns to the triggering action, and no operation is written.
+
+#### Scenario: An expired quote
+- **WHEN** the local date passes the validity date of a sent quote
+- **THEN** the preview and lists show it as expired
+- **AND** its stored state stays `enviada`, response confirmations and «Hacer otra versión» remain available, and nothing is written on view.
+
 #### Scenario: Sharing the customer card
 - **WHEN** the florist chooses «Compartir» from «Lista para enviar»
 - **THEN** the same action offers the PNG and its public caption wherever the destination supports both
 - **AND** a browser with text-only sharing shares the text and downloads the PNG.
-
-#### Scenario: The client answers
-- **WHEN** the florist taps «Ya aceptó» on a sent quote and confirms in the dialog
-- **THEN** the quote becomes `aceptada`, with its acceptance instant
-- **AND WHEN** she taps «No le interesó» on another quote and confirms
-- **THEN** that quote becomes `rechazada`, with its closing instant.
-
-#### Scenario: Dismissing a status confirmation
-- **WHEN** the florist dismisses the confirmation for «Ya aceptó» or «No le interesó»
-- **THEN** the quote keeps its previous state and no operation is written.
-
-#### Scenario: An expired quote
-- **WHEN** the local date passes the validity date of a sent quote
-- **THEN** the lists and the quoting tab show it as «Vencida»
-- **AND** its stored state stays `enviada` and nothing is written.
 
 #### Scenario: A transition the data model does not allow
 - **WHEN** an operation moves an accepted quote back to `borrador`

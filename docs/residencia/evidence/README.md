@@ -33,6 +33,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-025 — Filtros de listas en el título](E-025-list-title-filters.md) — #167: el título como filtro en historial (7 estados) y agenda (Hoy, Mañana, Próximos días, Cancelados) con búsqueda global.
 - [E-032 — Inicio de Cotizar A y retiro de la barra de marca](E-032-quote-entry-without-brand-banner.md) — #171: Inicio A con fotos, retiro de `BrandBar` en Cotizar/Pedidos/Catálogo, 4 combinaciones `64/48 px`, «Pendientes» y «Ver todas».
 - [E-029 — Carga desde Excel](E-029-protect-excel-import-source.md) — #179: conservación de fuente al cancelar, invalidación en reemplazo/lectura tardía, identidad nativa y recuperación «Corrige el archivo en Excel».
+- [E-030 — Vista previa de cotización](E-030-quote-preview-share-next-to-card.md) — #172: «Compartir» junto a la tarjeta (variante A), seis estados, confirmación única y respaldo estable a «Compartir texto».
 - [E-028 — Mostrar el pedido real al recuperar un pago ya anotado](E-028-show-original-order-on-payment-recovery.md) — #178: identificación del pago canónico (`id_in_use`, `payment_id_in_use` y conciliación serializada), «Pago ya anotado» con «Ver el pedido» y verificación en Edge a 360 × 800 y 320 × 560.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
