@@ -37,3 +37,9 @@ La revisión independiente de Codex (`gpt-6.2-sol`, sandbox `read-only`, excluye
 ## Alcance visual y continuidad del protocolo 08
 
 `#180` no introduce componentes, pantallas ni cambios de diseño respecto al editor de cotización aprobado en [#164 / E-022](E-022-quote-editor-in-place.md). Se conserva vigente la auditoría visual de `E-022` (11 elementos ≤ 12, 0 líneas de ayuda, `primer vistazo` **PASA** y `prueba en frío` con FALLA en el texto «Ver tarjeta» registrada como aceptado por Ignacio el 1 de diciembre de 2026), sin regresiones tras verificar `designContract.test.ts` (`88/88` PASS) y `test-quote-editor.mjs` en Edge.
+
+## Repetición del recorrido en Edge
+
+Las 478 pruebas de Vitest, las nueve de Node y los tipos pasaron. La repetición de Edge pasó las diez comprobaciones de interacción, incluido el cambio de tamaño, y falló en la comprobación global de consola por tres avisos de foco dentro de un contenedor con `aria-hidden`. Los tres avisos se reprodujeron con el editor original de `3a30373`. En esa ejecución también apareció una diferencia intermitente en la medición del ancho del subrayado del precio.
+
+En una copia temporal, quitar el `aria-hidden` redundante de los paneles con `display: none` y usar `inert` en el contenido visible bajo la confirmación eliminó los avisos sin romper las comprobaciones de retorno de foco. La medición del subrayado todavía falló en esa prueba. La rama conserva el cambio de precios y queda abierta hasta verificar el recorrido completo.

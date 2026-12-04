@@ -4,6 +4,30 @@
 
 The product SHALL let the florist start a quote from a catalog bouquet, from «Cotizar → Desde un ramo» or from «Cotizar este ramo» on the bouquet screen. The quote SHALL show the bouquet's photo, recipe, its price at 100 % and the other reference prices without capturing the recipe again. Inside the quote, the florist SHALL be able to change quantities with − and +, choose a size, replace a line with one of its alternatives or with another flower or supply, remove a line and add one. Choosing a size inside the quote editor SHALL compute scaled representable material quantities up to seven decimal places (`decimalPattern(7)`) using exact rational arithmetic and SHALL preserve exact unrounded rational quantities across consecutive size changes unless material lines are manually edited, so that starting from the same recipe and catalog prices produces the same quantities and the exact same price to the cent whether the size was opened from the catalog or chosen inside the quoter. Any representable positive scaled quantity within the quote precision range SHALL remain selectable across both paths, while quantities that would underflow to zero or exceed nine integer digits SHALL be rejected explicitly. Changing size SHALL preserve florist-edited material lines, added materials, free adjustment lines, and any manually entered final price and reason without mutating catalog bouquets or sent quotes.
 
+Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet SHALL keep the original bouquet and its recipe. A quote SHALL be saved as a draft only after the florist changes it or prepares it to send.
+
+#### Scenario: Price in two taps
+- **WHEN** the florist taps «Desde un ramo» and then a bouquet
+- **THEN** the quote shows the bouquet's photo, its recipe with − and +, its price at 100 % and its gain. The season price row opens the reference prices and cost. The final price and gain are visible in the editor.
+
+#### Scenario: Adjusting the quote keeps the bouquet
+- **WHEN** the florist removes two stems of a flower in the quote
+- **THEN** the quote's prices change
+- **AND** the bouquet in the catalog keeps its recipe and its price.
+
+#### Scenario: Saving the adjustment as a new bouquet
+- **WHEN** the florist taps «Guardar como ramo nuevo» in the draft preview and gives it a name
+- **THEN** the catalog gets a new bouquet with the adjusted recipe
+- **AND** the original bouquet does not change.
+
+#### Scenario: A size
+- **WHEN** the florist picks a size whose multiplier is 2 starting from the base size
+- **THEN** every material quantity of the quote doubles.
+
+#### Scenario: Only looking
+- **WHEN** the florist opens a bouquet's quote and leaves without changing anything
+- **THEN** no draft is saved.
+
 #### Scenario: Parity between opening a size from the catalog and resizing inside the quoter
 - **WHEN** a bouquet has a line with `0.5` packages and a size with multiplier `1.3333`
 - **THEN** opening that size directly and switching to that size from the base size inside the quoter both yield quantity `0.66665` and the exact same cost and reference prices to the cent.

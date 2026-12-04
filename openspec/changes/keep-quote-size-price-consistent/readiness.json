@@ -9,77 +9,77 @@
   "validations": [
     {
       "id": "openspec-strict",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
       "justification": "npx openspec validate --all --strict --no-interactive PASS (18/18).",
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
-      "status": "verified",
+      "status": "passed",
       "evidence": "openspec/changes/keep-quote-size-price-consistent/residency-state-review.json",
       "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con #180.",
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
       "justification": "npm run residency:state:check PASS.",
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/README.md",
       "justification": "E-027 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
       "justification": "Solo datos y precios ficticios; ninguna fuente privada citada ni versionada.",
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/src/quote/repository.test.ts",
       "justification": "Shared 107/107 y App 478 Vitest + 9 Node PASS incluyendo paridad exacta, stepQuantity racional, divisiones periódicas y desbordes.",
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "verified",
-      "evidence": "product/app/scripts/test-quote-editor.mjs",
-      "justification": "Regresión completa de QuoteFlow en Edge 360x800 y 320x560 más designContract.test.ts 88/88 PASS.",
+      "status": "pending",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+      "justification": "Queda pendiente una regresión completa sin avisos de foco. El recorrido Edge conserva tres avisos de aria-hidden que también aparecen en la base.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
       "justification": "Sin cambios visuales respecto a E-022 (#164); designContract.test.ts y test-quote-editor.mjs PASS.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "verified",
+      "status": "passed",
       "evidence": "product/app/scripts/test-quote-editor.mjs",
       "justification": "Regresión en Edge a 360x800 y 320x560 PASS sin desborde ni errores.",
       "profileCondition": null
     },
     {
       "id": "dependency-signal-review",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
       "justification": "Sin nuevas dependencias ni cambios en package.json / package-lock.json.",
       "profileCondition": null
     },
     {
       "id": "secret-scan",
-      "status": "verified",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
       "justification": "Sin secretos ni datos privados en archivos versionados.",
       "profileCondition": null
@@ -158,7 +158,7 @@
     "justification": "Retroceso acotado a 4 archivos de cálculo y UI de product/app."
   },
   "adversarialReview": {
-    "status": "verified",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
     "blockers": 0,
     "majors": 0
