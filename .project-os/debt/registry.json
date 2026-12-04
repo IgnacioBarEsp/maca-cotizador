@@ -692,11 +692,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-04",
       "updatedAt": "2026-12-04",
-      "resolution": null
+      "resolution": {
+        "flow": "protect-excel-import-source-android",
+        "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md. Android 15: conserva selección al cancelar, bloquea más de 2 MiB, permite recuperación a 320 y solo escribe una vez tras confirmar la fila válida."
+      }
     }
   ],
   "schemaVersion": 1
