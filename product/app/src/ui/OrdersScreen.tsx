@@ -11,6 +11,7 @@ import { paymentSummary, type Payment } from '../order/payments';
 import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
+import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
 import { AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, Tag, Tap } from './kit';
 import { OrderDisclosure, TitleFilter } from './OrderKit';
@@ -71,6 +72,7 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const now = useQuoteClock();
+  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen);
   return (
     <View style={styles.root}>
       <Screen
