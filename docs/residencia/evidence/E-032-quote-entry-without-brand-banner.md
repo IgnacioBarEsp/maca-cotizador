@@ -68,6 +68,8 @@ Se ejecutaron revisiones adversariales independientes (`gpt-6.2-sol`, sandbox `r
 
 La integración pasó 489 pruebas de Vitest, 9 de Node y tipos. Los recorridos Edge de Inicio y filtros pasaron a 360 y 320 px. El recorrido conjunto de filtros y Ajustes pasó 16 de 16. La Agenda calcula el día local una sola vez por recorrido de la lista. La prueba existente de 500 pedidos volvió a cumplir sus 50 ms sin cambiar el límite.
 
+La reversión se aplicó a un índice Git temporal y reprodujo exactamente el árbol de #167 (`795aedf`). Shared pasó 107 pruebas y tipos. La exportación local web terminó con ocho archivos precargados (2604 KB). Los avisos de `NO_COLOR` del empaquetador aparecen porque `FORCE_COLOR` está presente y no afectan la salida.
+
 ## Verificación automática y local
 
 | Validación | Resultado |
@@ -76,4 +78,4 @@ La integración pasó 489 pruebas de Vitest, 9 de Node y tipos. Los recorridos E
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 47 archivos, 484 pruebas PASS · Node `--test`: 9 pruebas PASS · `export:web:local`: 8 archivos precargados (2601 KB) |
 | Edge (`scripts/test-quote-entry.mjs`) | PASS · `360×800` y `320×560` con 0 `pageerror` (`BrandBar` ausente en `Cotizar`/`Pedidos`/`Catálogo`, fotos `64×64` vs `48×48`, las 4 combinaciones `availableWays` y callbacks `presupuesto`/`especial`, «Muy pronto» no interactivo, `Pendientes` numérico sin truncar fecha/estado, `Ver todas` en `Todas`, `boundingBox()` >= 84/56/48 px en ambos anchos, alertas `needs_password`/`revoked`/`update_required` en Ajustes, catálogo vacío y `lockNote`) |
 | Edge (`scripts/test-settings-routes.mjs`) | PASS · 14/14 pruebas PASS tras retirar `BrandBar` (incluye conservación de borrador en `Precios y descuentos` tras bloqueo, cambio a `Catálogo`, regreso a Ajustes, visita a `Tu cuenta y este teléfono` y conflicto remoto) |
-| Android físico / emulador | SKIP · diferido al lote conjunto de `maca_qa` |
+| Android físico / emulador | SKIP · quedan la entrada de Historial y los avisos de cuenta con TalkBack en el lote conjunto (`debt-8ed9091c6714`) |

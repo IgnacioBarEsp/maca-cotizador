@@ -29,4 +29,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/assets/demo/*`, `product/app/src/shell/Root.tsx`, `product/app/src/ui/{HomeScreen,OrdersScreen,CatalogScreen,AjustesScreen}.tsx`, pruebas y `test-quote-entry.mjs`). Sin cambios en `product/shared`, esquema de almacenamiento ni Worker.
 
-La evidencia se registrará en [E-032](../../../docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md). El retroceso consiste en revertir `HomeScreen.tsx` y la prop `header` de `Root.tsx`, `OrdersScreen.tsx` y `CatalogScreen.tsx`.
+La evidencia se registrará en [E-032](../../../../docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md). El retroceso consiste en revertir `HomeScreen.tsx` y la prop `header` de `Root.tsx`, `OrdersScreen.tsx` y `CatalogScreen.tsx`.

@@ -10,4 +10,4 @@
 ## 3. Evidencia, revisión y cierre
 
 - [x] 3.1 Actualizar contratos (`settingsRoutes.test.ts`, `designContract.test.ts`, `test-settings-routes.mjs`), añadir `HomeScreen.test.ts` y crear recorrido Edge (`test-quote-entry.mjs` a `360×800` y `320×560` incluyendo las 4 combinaciones).
-- [ ] 3.2 Ejecutar Gemma 4 (`--orden` y descarga inmediata), revisión adversarial de Codex CLI en ambas mitades, corregir hallazgos, redactar `E-032`, completar cierre SDD y hacer commit.
+- [x] 3.2 Ejecutar Gemma 4 con `--orden` y descargar el modelo, documentar las revisiones de código y diseño, resolver la integración con #167 y verificar el retorno a la base en un índice aislado. Resultados en `E-032`.
