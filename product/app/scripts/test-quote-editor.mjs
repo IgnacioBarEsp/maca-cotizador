@@ -403,23 +403,19 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await focused(button('Para, Lía Ficticia'));
     });
 
-    await suite.test('Catálogo abre la cotización con el tamaño y precio que se están viendo', async () => {
+    await suite.test('el precio de cada tamaño en la ficha del ramo es el mismo al elegirlo en el cotizador', async () => {
       await page.goto(url);
       await page.getByRole('tab', { name: 'Catálogo' }).click();
       await page.getByRole('button', { name: /^Ramo de rosas de muestra/ }).click();
-      const catalogSizes = page.getByRole('radiogroup', { name: 'Ver el precio del tamaño' });
-      await catalogSizes.getByRole('radio', { name: 'Grande' }).click();
+      await page.getByRole('textbox', { name: 'Veces que cambia Grande' }).waitFor();
       await text('$976.47').waitFor();
       await button('Cotizar este ramo').click();
+      await cents('initial');
+      await button('Tamaño, Original').click();
+      await option('Grande').click();
       await cents('size');
       await button('Tamaño, Grande').waitFor();
       assert.equal(await quantity('Rosas rojas').inputValue(), '24');
-
-      await button('Regresar a Catálogo').click();
-      await catalogSizes.getByRole('radio', { name: 'Normal' }).click();
-      await button('Cotizar este ramo').click();
-      await cents('initial');
-      await button('Tamaño, Original').waitFor();
     });
 
     assert.deepEqual([...new Set(warnings)], []);

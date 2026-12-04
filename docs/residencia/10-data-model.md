@@ -318,5 +318,5 @@ El corte de v3 y la recuperación local de una escritura interrumpida quedan en 
 ## 9. Lo que este modelo no incluye
 
 - Inventario exacto, compras a proveedores, facturación, contabilidad, cobros o reembolsos.
-- Enlace público de seguimiento y catálogo público (posibilidades condicionadas, #74, #75 y #98).
+- El sitio del catálogo mantiene sus datos en la landing y prepara solicitudes por WhatsApp (#74 y #75). El enlace público de seguimiento sigue condicionado (#98). [Alcance público](01-promise-registry.md#alcance-público).
 - Mensajes automáticos a los clientes (D-016).

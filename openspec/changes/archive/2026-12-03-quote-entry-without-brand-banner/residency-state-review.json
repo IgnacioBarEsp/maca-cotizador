@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "quote-entry-without-brand-banner",
+  "issue": 171,
+  "reviewedOn": "2026-12-03",
+  "evidenceRef": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "La guía de entrada enlaza el backlog canónico con el alcance y las horas del proyecto.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "#171 completa Inicio A aprobado en Cotizar y el retiro de la barra de marca dentro del bloque vigente.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/11-acceptance-criteria.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "#171 aplica la elección aprobada el 2 de diciembre sin abrir nuevas dudas operativas.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La secuencia de trabajo continúa sin alterar fechas ni alcance.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se registró el hito del 3 de diciembre de 2026 sobre Inicio de Cotizar A y el retiro de la barra de marca (#171).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Inicio de Cotizar, la entrada sin barra de marca y el historial en Ajustes/Cotizar conservan la traza completa de promesas.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md",
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

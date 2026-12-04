@@ -65,4 +65,14 @@ describe('comprobante Android', () => {
     expect(mocks.setStringAsync).not.toHaveBeenCalled();
     expect(mocks.releaseCapture).toHaveBeenCalledExactlyOnceWith(file);
   });
+
+  it('distingue fallo de recaptura al volver a compartir para habilitar Compartir texto (#173)', async () => {
+    mocks.open.mockResolvedValueOnce({ success: true, message: 'com.whatsapp.ContactPicker' });
+    const prepared = await image();
+    await expect(prepared.share('Primer envío')).resolves.toBe('shared');
+    mocks.captureRef.mockRejectedValueOnce(new Error('capture fail'));
+    await expect(prepared.share('Segundo envío')).resolves.toEqual({
+      problem: 'No pudimos preparar la imagen. Puedes compartir el texto.',
+    });
+  });
 });

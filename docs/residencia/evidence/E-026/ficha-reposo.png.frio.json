@@ -1,0 +1,43 @@
+{
+  "captura": "ficha-reposo.png",
+  "sha256": "06b96b46a8e2ddde0a808ecd1b9be0e900b1655b82e4a2209fe8812479c59a79",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T09:04:44.118Z",
+  "esperado": {
+    "proposito": "Ver y editar la receta, precios y tamaños de un ramo del catálogo",
+    "accion_principal": "Cotizar o guardar el ramo según haya cambios"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la ficha de detalles de un ramo específico del catálogo para ver sus componentes, cantidades y precio final.",
+    "accion_principal": "Agregar este ramo a una cotización para enviársela a un cliente.",
+    "dudas": [
+      "¿Por qué el precio es de $2,197.00 si la suma de los ingredientes que veo abajo no da esa cantidad?",
+      "¿Cómo calcula el sistema el costo cuando pongo '2 tallos' si el paquete es de 3?",
+      "¿El precio que aparece ya tiene aplicado mi factor de ganancia o es el costo base?",
+      "¿Qué pasa con los '2 más' que no se ven en la lista?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de visualización de detalles y la acción principal de cotizar.",
+  "primer_vistazo": {
+    "esperado": [
+      "La foto y el precio del ramo",
+      "Las flores y cantidades de la receta",
+      "Cotizar este ramo"
+    ],
+    "miro": [
+      "la imagen rectangular grande de color marrón y rosa en la parte superior",
+      "el bloque de texto oscuro y grueso en el centro",
+      "la barra horizontal con iconos en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      2,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

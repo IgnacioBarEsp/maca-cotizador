@@ -112,6 +112,8 @@ An order SHALL follow the seven states of the data model (`pendiente_anticipo`, 
 
 Payments SHALL be append-only records (`amountCents`, `method`, `effectiveDate`, `note`, `createdAt`, `createdBy`) that never process real charges or bank reconciliation. A normal payment SHALL be a positive safe integer in cents. A negative amount SHALL be accepted only as the exact negative of the original positive payment on the same order with `reverses` set to the original ID; each original SHALL have at most one reversal. Order balance SHALL be derived as `totalCents` minus all linked payments and never stored. Editing/deleting SHALL NOT be permitted. Two offline deposits on separate devices SHALL both be kept even when their sum exceeds the total; the UI SHALL show «Pagado de más» and disable «Liquidar restante» unless balance is positive. A second reversal SHALL explain «Ya se anuló este pago». Payment insertion SHALL conditionally verify inside the same D1 batch that its order is active. If deletion wins, the entire payment batch SHALL roll back, and the rejected capture SHALL persist in a review queue across app restart, remain excluded from balance, and require human confirmation before reconciliation. If payment wins first, it SHALL remain recorded before deletion. A losing-device payment SHALL never be automatically relinked.
 
+Failed or conflicted payment operations requiring review—including standalone `payment` writes rejected with `id_in_use` and `initialPayment` captures rejected with `payment_id_in_use`—SHALL appear in «Pagos por revisar», with the Worker returning the canonical payment record in `related` on `payment_id_in_use` and `SyncEngine` preserving it and serializing reconciliation inside the mutation queue against concurrent pulls. Reconciling a payment review against a target order when that payment failed before persisting SHALL save it at most once only after explicit confirmation, clearing confirmation if the selected order changes and keeping the review open if validation or local write fails before saving; unresolved ID collisions SHALL remain blocked from writing to another order. When reconciling or reviewing a payment whose ID was already persisted in original order A, the app SHALL NOT write a duplicate payment (even if the user selected order B), SHALL display «Pago ya anotado» with the canonical persisted payment amount and date identifying order A instead of offering «Anotar en el pedido elegido», SHALL keep the review if order A has not yet synced locally, and SHALL offer «Ver el pedido» to navigate directly to order A once present locally.
+
 #### Scenario: Cash payment received by store staff
 - **WHEN** the florist records a cash payment received at the shop the previous day
 - **THEN** the payment keeps yesterday's `effectiveDate`, today's `createdAt` and her `uid` in `createdBy`
@@ -147,9 +149,18 @@ Payments SHALL be append-only records (`amountCents`, `method`, `effectiveDate`,
 - **WHEN** one device deletes an order and an offline device appends a payment to it before syncing
 - **THEN** the server rejects the payment as `gone` and surfaces the notice to the florist.
 
+#### Scenario: Payment already recorded in order A when reviewing for order B
+- **WHEN** a payment under review already exists for order A (via local record or server `id_in_use` record) and the florist chooses order B or opens the review
+- **THEN** no second payment is written to order B
+- **AND** the UI shows «Pago ya anotado» naming order A, removes the action to record it on another order, and provides «Ver el pedido» which opens order A.
+
+#### Scenario: Concurrent retries and pre-write failures preserve a single payment
+- **WHEN** confirming an unrecorded payment fails before persistence, or two concurrent confirmations target the same review entry
+- **THEN** a pre-write failure leaves the review item available for retry while at most one payment record is written across concurrent attempts, and switching selected target order clears the confirmation toggle.
+
 ### Requirement: Safe shareable order receipt
 
-The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL show brand, folio, state, bouquet title, delivery date/shift/modality and payment summary. It SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. A reference image SHALL be off by default and eligible only when sharing consent exists. The preview SHALL show exactly which photo and fields will leave the device, identically across text/card/PNG. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. Local notifications SHALL show only generic counts and shifts. Their hidden local data SHALL contain only counts, shifts and opaque order IDs, and SHALL be removed on sign-out or permission revocation.
+The product SHALL provide «Comprobante del pedido» with an allowlisted public projection shared by message text, on-screen preview/card and generated PNG. It SHALL follow approved design B: brand header, gift illustration as the sole gold accent, editorial folio without redundant eyebrow label, bouquet title, status, optional reference photo, delivery summary, ink-on-paper total without cream-gold background, paid and balance lines, and a fixed bottom footer (`>= 48 px` target) holding the share action outside the scroll container without covering the balance on 360×800, 320×560, or enlarged text. It SHALL exclude internal costs, reference prices, recipe, rule override notes, internal notes, phone, recipient, full address, delivery references and personal card by default. The preview SHALL show exactly which photo and fields will leave the device. The optional reference photo toggle SHALL use an accessible checkbox unchecked by default, mounted only when sharing consent (`shareImage === true`) and a valid reference exist. If fetching or decoding the reference image resolves empty, rejects or fails, the screen SHALL reset cleanly to a usable photo-free receipt with a one-line explanation; rapid checkbox toggles SHALL discard stale image preparations, double taps SHALL share at most once, and capture failure SHALL keep «Compartir texto» enabled with the same allowlisted public text. Sharing SHALL use the device share sheet or web share/clipboard, without automated client messages, and allow re-sharing after state changes. Sentinel tests SHALL inspect all outputs, including generated PNG and preview. Local notifications SHALL show only generic counts and shifts. Their hidden local data SHALL contain only counts, shifts and opaque order IDs, and SHALL be removed on sign-out or permission revocation.
 
 #### Scenario: Re-sharing after a state change without leaking internal fields
 - **WHEN** an order with internal recipe lines, costs and rule override reasons transitions from `confirmado` to `listo` and the florist opens «Comprobante del pedido»
@@ -161,19 +172,25 @@ The product SHALL provide «Comprobante del pedido» with an allowlisted public 
 - **WHEN** an order contains unique sentinel values in phone, recipient, full address, delivery references, card, costs, recipe, overrides, notes and an unconsented image
 - **THEN** none appears in shared text, preview/card or PNG.
 
+#### Scenario: Sharing the order receipt with fixed footer, photo recovery, and text fallback
+- **WHEN** the florist opens «Comprobante del pedido» on a 360×800 or 320×560 screen
+- **THEN** the optional photo checkbox starts unchecked (or is omitted without consent/reference) and the fixed footer action (`>= 48 px`) stays reachable without obscuring the balance
+- **AND WHEN** loading or decoding the photo resolves empty or fails, or PNG capture fails, or rapid checkbox toggles occur
+- **THEN** failed photos reset cleanly to a working photo-free receipt, stale captures never overwrite the current selection, double taps trigger one share, and PNG failure keeps «Compartir texto» enabled.
+
+#### Scenario: Generic reminders after sign-out
+- **WHEN** a device schedules reminders and then signs out or revokes notification permission
+- **THEN** scheduled and presented reminders are removed.
+
 #### Scenario: Sharing the order receipt
 - **WHEN** the florist chooses «Compartir»
 - **THEN** one share action carries the PNG and the public text together where supported
 - **AND** a browser with text-only sharing shares the text and downloads the PNG, with visible feedback
 - **AND** the native app removes temporary images after a grace period for the receiving app.
 
-#### Scenario: Generic reminders after sign-out
-- **WHEN** a device schedules reminders and then signs out or revokes notification permission
-- **THEN** scheduled and presented reminders are removed.
-
 ### Requirement: Agenda and confirmed supplies summary
 
-For the pilot, the «Pedidos» tab SHALL open on `Hoy` and provide `Mañana`, with search by folio/base/suffix, client or bouquet. The full agenda SHALL define `Semana` as Monday–Sunday in `America/Mexico_City`, sort by local date then shift/time, distinguish last successful pull from local capture time, and expose cancelled orders in searchable history without counting them active. When the post-pilot supplies summary is approved, it SHALL group `type: 'material'` quantities for `confirmado`, `en_produccion` and `listo` by compatible recipe unit only, using exact rational conversion and each line's frozen `unitsPerPackage`; it SHALL flag incompatible units, exclude `ajuste` and cancelled orders, and state that it does not deduct store stock.
+For the pilot, the «Pedidos» tab SHALL open with its title («Hoy») acting as the in-place filter selector for `Hoy`, `Mañana`, `Próximos días` (after tomorrow) and `Cancelados` as ink-check rows, without segmented controls, eyebrows or extra header drawings, and SHALL display the full selected day without truncation. Its search field SHALL be labeled «Clienta o ramo» and search across all delivery days and cancelled orders by folio/base/suffix, client or bouquet, showing the order's day or cancelled label when it differs from the selected filter or under `Próximos días`. Agenda rows SHALL display time, bouquet, client, abbreviated delivery area (never full address) and balance in editorial ink without repeated cards or amount panels. The full agenda SHALL define `Semana` as Monday–Sunday in `America/Mexico_City`, sort by local date then shift/time, distinguish last successful pull from local capture time, and expose cancelled orders in searchable history without counting them active. When the post-pilot supplies summary is approved, it SHALL group `type: 'material'` quantities for `confirmado`, `en_produccion` and `listo` by compatible recipe unit only, using exact rational conversion and each line's frozen `unitsPerPackage`; it SHALL flag incompatible units, exclude `ajuste` and cancelled orders, and state that it does not deduct store stock.
 
 #### Scenario: Supplies summary includes platform orders and excludes adjustments
 - **WHEN** today has one converted order and one platform order in `confirmado`, plus one `cancelado` order and one free-amount `ajuste` line
@@ -195,8 +212,20 @@ For the pilot, the «Pedidos» tab SHALL open on `Hoy` and provide `Mañana`, wi
 - **AND** cancelled orders are findable in history but excluded from active totals.
 
 #### Scenario: Operational details on an agenda card
-- **WHEN** the florist reads a card in Hoy or Mañana or finds it by folio with or without a suffix
-- **THEN** the card shows pickup or delivery, «Recoge en tienda» or the abbreviated delivery area, and the exact remaining or overpaid amount.
+- **WHEN** the florist reads a row in Hoy or Mañana or finds it by folio with or without a suffix
+- **THEN** the row shows pickup or delivery, «Recoge en tienda» or the abbreviated delivery area, and the exact remaining or overpaid amount.
+
+#### Scenario: Filtering the agenda from the title including upcoming days
+- **WHEN** the florist taps «Hoy» on «Pedidos» and chooses «Próximos días»
+- **THEN** only non-cancelled orders with a delivery date strictly after tomorrow appear in date/shift/folio order, each showing its day without duplicating `Hoy` or `Mañana`.
+
+#### Scenario: Closing the agenda filter with system Back
+- **WHEN** the system Back action is used while the agenda title filter is open
+- **THEN** the filter closes and the Agenda keeps its selected day and search.
+
+#### Scenario: Global agenda search across days and cancelled orders
+- **WHEN** the florist is viewing «Hoy» and types a client, bouquet or folio suffix matching tomorrow's or a cancelled order
+- **THEN** the list shows that matching order with its day or «Cancelado» label and keeps full delivery addresses hidden.
 
 ### Requirement: Configurable operational rules with non-blocking warnings
 
@@ -264,4 +293,30 @@ The shared dictionary (`dictionary.ts`) SHALL validate `order` and `payment` on 
 - **WHEN** the pilot acceptance gate is reviewed
 - **THEN** it includes counter sale, own conversion, folio, named states, payments/balance, receipt, `Hoy`/`Mañana` agenda and generic local alerts
 - **AND** platform capture, expanded supplies summary, full configurable rules, daily summary and web-alert parity require an explicit dated approval before they are represented as pilot scope.
+
+### Requirement: In-place order detail and actions
+
+The app SHALL use the saved bouquet title, client and folio, delivery information, state, and derived balance to identify an order. It SHALL show the catalog bouquet photo when available through the existing private channel. The app SHALL keep at most one editing panel open within the detail for payment, advance, delivery, cancellation, and state correction, and SHALL preserve existing validation and storage for these actions.
+
+#### Scenario: Identify an existing order
+- **WHEN** an order opens and its catalog entry was renamed or is absent
+- **THEN** the saved order title, items, amounts, and state remain readable and any unavailable catalog photo is replaced by the existing visual fallback.
+
+#### Scenario: Confirm a delivery
+- **WHEN** a florist opens the delivery confirmation for a shipment
+- **THEN** the delivery address remains visible with the existing receiver, relation, date and time fields.
+- **THEN** a pickup continues to require only the fields already applicable to that pickup.
+
+#### Scenario: Complete or leave a write
+- **WHEN** a payment, state change, delivery, or cancellation is saving
+- **THEN** Back and other editing actions do not close the active panel or create another write.
+- **THEN** an unsuccessful write keeps the inputs available for retry.
+
+#### Scenario: Review a longer history
+- **WHEN** an order contains more than four movements
+- **THEN** the three most recent movements are shown and a single action reveals the full list in place.
+
+#### Scenario: Reach existing order tools
+- **WHEN** the florist uses the order detail
+- **THEN** the receipt, agenda, recipe, and applicable payment and state actions are reachable.
 

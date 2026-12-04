@@ -49,3 +49,9 @@ La rama corrige ambos hallazgos. En web los paneles ocultos usan `display: none`
 El emulador reprodujo el fallo desde la ficha. El tamaño ficticio «Fracción» mostraba $519.99 y «Cotizar este ramo» abría el tamaño Original a $390.00. La ficha pasa ahora al editor la variante que usa para mostrar el precio. El APK corregido abrió «Fracción» con 0.66665 paquetes a $519.99 y el teclado aceptó 0.6666501. PASS en Android 15, 16 KB y 360 × 800. SHA-256 del APK de prueba `958C5C5455B567EE4AEC491BCDF73A340AEE8CC7D49A91D2642BAAC59C1705C3`.
 
 La regresión en Edge fallaba antes con 48823 centavos en el editor frente a 97647 en Catálogo. Después pasó con el tamaño «Grande» y «Normal», con 12 verificaciones de 12 y cero avisos en el recorrido completo. Tipos y 478 pruebas de App más 9 de Node pasaron.
+
+## Integración con `main` después de #168 (4 de diciembre)
+
+La ficha del ramo de #168 (alternativa A, elegida por Ignacio el 1 de diciembre) ya no tiene un selector «Ver el precio del tamaño». Ahora muestra todos los tamaños a la vez, cada uno con su precio, y el precio base junto al nombre. Con ella desaparece la causa del fallo: no hay un tamaño «que se está viendo» con un precio distinto al que se cotiza. Prevalece el diseño aprobado. «Cotizar este ramo» abre el tamaño Original con el precio base que muestra la ficha. El paso de la variante de la ficha (`onQuote(model, variantId)`) no se integra.
+
+La garantía de #180 se conserva y se prueba sobre la ficha nueva. En Edge, la ficha lista «Grande» a $976.47; al cotizar y elegir «Grande» en el editor, el precio es 97647 centavos y la cantidad de rosas es 24. El escenario de `product-quoting` se actualizó a «Size prices on the bouquet sheet match the quoter». Validación: tipos, 512 pruebas de App, `test-quote-editor.mjs` 12 de 12 y `test-bouquet-sheet.mjs` PASS.

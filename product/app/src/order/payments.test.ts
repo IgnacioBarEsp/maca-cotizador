@@ -49,12 +49,144 @@ describe('order payments', () => {
       failed: [failed], conflicts: [],
     });
     const reviews = paymentReviews(await deps.store.listFailed());
-    expect(reviews).toEqual([{ opId: op.opId, fields: op.fields, trace: 'failed' }]);
+    expect(reviews).toMatchObject([{ opId: op.opId, paymentId: 'lost', fields: op.fields, trace: 'failed', reason: 'gone', recoveredOrderId: null }]);
     expect(readPayments(await deps.store.listRecords())).toEqual([]);
     await expect(reconcilePayment(deps, reviews[0]!, 'order', false)).rejects.toThrow('Confirma');
-    await reconcilePayment(deps, reviews[0]!, 'order', true);
-    await reconcilePayment(deps, reviews[0]!, 'order', true);
+    expect(await reconcilePayment(deps, reviews[0]!, 'order', true)).toEqual({ status: 'saved', orderId: 'order' });
+    expect(await reconcilePayment(deps, reviews[0]!, 'order', true)).toEqual({
+      status: 'already_recorded', orderId: 'order', paymentId: op.opId, amountCents: 100, effectiveDate: '2026-11-28',
+    });
     expect(readPayments(await deps.store.listRecords())).toMatchObject([{ id: op.opId, orderId: 'order', amountCents: 100 }]);
     expect(await deps.store.listFailed()).toEqual([]);
+  });
+
+  it('muestra el pedido real A si el pago ya se anotó o llegó id_in_use y mantiene reintento seguro ante fallo previo (#178)', async () => {
+    const deps = await fixture();
+    await deps.store.applyPullPage([
+      { id: 'pedido-a', entity: 'order', revision: 1, seq: 1, fields: {}, deleted: false, lastOpId: null, updatedBy: null },
+      { id: 'pedido-b', entity: 'order', revision: 1, seq: 2, fields: {}, deleted: false, lastOpId: null, updatedBy: null },
+    ], {});
+
+    // 1. Fallo previo al guardar conserva la revisión intacta y reintento posterior escribe una sola vez.
+    const pendingOp = await deps.engine.appendPayment('pago-pendiente', { ...payment, orderId: 'old' });
+    await deps.store.applyPushResults({
+      removeOpIds: [],
+      records: [{ id: 'pago-pendiente', entity: 'payment', deleted: true, fields: {}, revision: 0, seq: 0, updatedBy: null, lastOpId: null }],
+      failed: [{ op: pendingOp, record: null, reason: 'unknown_order', localSeq: 1 }],
+      conflicts: [],
+    });
+    const pendingReviews = paymentReviews(await deps.store.listFailed());
+    await expect(reconcilePayment(deps, pendingReviews[0]!, 'pedido-inexistente', true)).rejects.toThrow('ya no está disponible');
+    expect(await deps.store.listFailed()).toHaveLength(1);
+    const concurrent = await Promise.all([
+      reconcilePayment(deps, pendingReviews[0]!, 'pedido-a', true),
+      reconcilePayment(deps, pendingReviews[0]!, 'pedido-b', true),
+    ]);
+    expect(concurrent[0]).toEqual({ status: 'saved', orderId: 'pedido-a' });
+    expect(readPayments(await deps.store.listRecords())).toHaveLength(1);
+    expect(await deps.store.listFailed()).toEqual([]);
+
+    // 2. Dos intentos con mismo ID producen id_in_use con el registro del pedido A, sin escribir en B,
+    // conservando importe y fecha canónicos ($88.00 / 2026-11-27) distintos del intento rechazado ($12.00 / 2026-11-29).
+    const conflictOp = await deps.engine.appendPayment('pago-compartido', {
+      amountCents: 1200, method: 'efectivo', effectiveDate: '2026-11-29', orderId: 'pedido-b',
+    });
+    const winningRecord = {
+      id: 'pago-compartido', entity: 'payment' as const, revision: 1, seq: 3, lastOpId: 'op-a', updatedBy: 'd1', deleted: false,
+      fields: { amountCents: 8800, method: 'transferencia', effectiveDate: '2026-11-27', orderId: 'pedido-a', createdAt: deps.now(), createdBy: 'd1', reverses: null, note: null },
+    };
+    await deps.store.applyPushResults({
+      removeOpIds: [],
+      records: [winningRecord],
+      failed: [{ op: conflictOp, record: winningRecord, reason: 'id_in_use', localSeq: 2 }],
+      conflicts: [],
+    });
+    const conflictReviews = paymentReviews(await deps.store.listFailed());
+    expect(conflictReviews).toMatchObject([{
+      opId: conflictOp.opId,
+      paymentId: 'pago-compartido',
+      reason: 'id_in_use',
+      recoveredOrderId: 'pedido-a',
+      recoveredPayment: { orderId: 'pedido-a', paymentId: 'pago-compartido', amountCents: 8800, effectiveDate: '2026-11-27' },
+      collisionPending: false,
+    }]);
+    expect(await reconcilePayment(deps, conflictReviews[0]!, 'pedido-b', false)).toEqual({
+      status: 'already_recorded', orderId: 'pedido-a', paymentId: 'pago-compartido', amountCents: 8800, effectiveDate: '2026-11-27',
+    });
+    const allPayments = readPayments(await deps.store.listRecords());
+    expect(allPayments.filter((entry) => entry.id === 'pago-compartido')).toMatchObject([{ orderId: 'pedido-a', amountCents: 8800 }]);
+    expect(allPayments.filter((entry) => entry.orderId === 'pedido-b')).toEqual([]);
+    expect(await deps.store.listFailed()).toEqual([]);
+
+    // 3. initialPayment rechazado por payment_id_in_use sin descargar aún A ni related bloquea escribir en B.
+    const counterFailOp = {
+      opId: 'op-counter-fail', deviceId: 'd2', entity: 'order' as const, entityId: 'pedido-c-rechazado', kind: 'create' as const,
+      fields: { quoteId: 'q-c', state: 'confirmado' }, protocolVersion: 3,
+      initialPayment: { id: 'pago-aun-no-descargado', fields: { ...payment, amountCents: 1200, orderId: 'pedido-c-rechazado', createdAt: deps.now(), createdBy: 'd2', reverses: null, note: null } },
+    };
+    await deps.store.saveLocalMutation(
+      { id: 'pedido-c-rechazado', entity: 'order', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: false, fields: counterFailOp.fields },
+      counterFailOp,
+      {},
+      [{ id: 'pago-aun-no-descargado', entity: 'payment', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: false, fields: counterFailOp.initialPayment.fields }],
+    );
+    await deps.store.applyPushResults({
+      removeOpIds: [],
+      records: [
+        { id: 'pedido-c-rechazado', entity: 'order', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: true, fields: {} },
+        { id: 'pago-aun-no-descargado', entity: 'payment', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: true, fields: {} },
+      ],
+      failed: [{ op: counterFailOp, record: null, reason: 'payment_id_in_use', localSeq: 3 }],
+      conflicts: [],
+    });
+    const pendingCollision = paymentReviews(await deps.store.listFailed());
+    const entry = pendingCollision.find((item) => item.opId === 'op-counter-fail')!;
+    expect(entry).toMatchObject({ recoveredOrderId: null, recoveredPayment: null, collisionPending: true });
+    await expect(reconcilePayment(deps, entry, 'pedido-b', true)).rejects.toThrow('Actualiza tus pedidos');
+    expect(readPayments(await deps.store.listRecords()).filter((item) => item.orderId === 'pedido-b')).toEqual([]);
+
+    // 4. Colisión de pedido (order id_in_use) con anticipo cuyo ID está libre NO marca colisión de pago y sí permite conciliar.
+    const orderCollisionOp = {
+      opId: 'op-order-id-in-use', deviceId: 'd2', entity: 'order' as const, entityId: 'pedido-d-libre', kind: 'create' as const,
+      fields: { quoteId: 'q-d', state: 'confirmado' }, protocolVersion: 3,
+      initialPayment: { id: 'anticipo-libre', fields: { ...payment, amountCents: 3100, orderId: 'pedido-d-libre', createdAt: deps.now(), createdBy: 'd2', reverses: null, note: null } },
+    };
+    await deps.store.saveLocalMutation(
+      { id: 'pedido-d-libre', entity: 'order', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: false, fields: orderCollisionOp.fields },
+      orderCollisionOp,
+      {},
+      [{ id: 'anticipo-libre', entity: 'payment', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: false, fields: orderCollisionOp.initialPayment.fields }],
+    );
+    await deps.store.applyPushResults({
+      removeOpIds: [],
+      records: [
+        { id: 'pedido-d-libre', entity: 'order', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: true, fields: {} },
+        { id: 'anticipo-libre', entity: 'payment', revision: 0, seq: 0, lastOpId: null, updatedBy: null, deleted: true, fields: {} },
+      ],
+      failed: [{ op: orderCollisionOp, record: null, reason: 'id_in_use', localSeq: 4 }],
+      conflicts: [],
+    });
+    const orderColReview = paymentReviews(await deps.store.listFailed()).find((item) => item.opId === 'op-order-id-in-use')!;
+    expect(orderColReview.collisionPending).toBe(false);
+    expect(await reconcilePayment(deps, orderColReview, 'pedido-b', true)).toEqual({ status: 'saved', orderId: 'pedido-b' });
+    expect(readPayments(await deps.store.listRecords()).filter((item) => item.orderId === 'pedido-b')).toMatchObject([{ amountCents: 3100 }]);
+
+    // 5. Descarga parcial: el pago de un pedido aún no descargado devuelve already_recorded pero CONSERVA la revisión persistida.
+    const partialPayment = {
+      id: 'pago-pedido-remoto', entity: 'payment' as const, revision: 1, seq: 9, lastOpId: 'op-rem', updatedBy: 'd1', deleted: false,
+      fields: { amountCents: 5500, method: 'efectivo', effectiveDate: '2026-11-26', orderId: 'pedido-remoto-aun-no-synced', createdAt: deps.now(), createdBy: 'd1', reverses: null, note: null },
+    };
+    const partialOp = await deps.engine.appendPayment('pago-pedido-remoto', { ...payment, orderId: 'pedido-b' });
+    await deps.store.applyPushResults({
+      removeOpIds: [],
+      records: [partialPayment],
+      failed: [{ op: partialOp, record: partialPayment, reason: 'id_in_use', localSeq: 5 }],
+      conflicts: [],
+    });
+    const partialReview = paymentReviews(await deps.store.listFailed()).find((item) => item.opId === partialOp.opId)!;
+    expect(await reconcilePayment(deps, partialReview, 'pedido-b', false)).toMatchObject({
+      status: 'already_recorded', orderId: 'pedido-remoto-aun-no-synced', amountCents: 5500,
+    });
+    expect((await deps.store.listFailed()).some((item) => item.op.opId === partialOp.opId)).toBe(true);
   });
 });

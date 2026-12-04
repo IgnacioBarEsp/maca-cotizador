@@ -5,7 +5,7 @@ Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos to
 ## Requirements
 ### Requirement: Quote from a catalog bouquet
 
-The product SHALL let the florist start a quote from a catalog bouquet, from «Cotizar → Desde un ramo» or from «Cotizar este ramo» on the bouquet screen. The quote SHALL show the bouquet's photo, recipe, its price at 100 % and the other reference prices without capturing the recipe again. Inside the quote, the florist SHALL be able to change quantities with − and +, choose a size, replace a line with one of its alternatives or with another flower or supply, remove a line and add one. Choosing a size inside the quote editor SHALL compute scaled representable material quantities up to seven decimal places (`decimalPattern(7)`) using exact rational arithmetic and SHALL preserve exact unrounded rational quantities across consecutive size changes unless material lines are manually edited, so that starting from the same recipe and catalog prices produces the same quantities and the exact same price to the cent whether the size was opened from the catalog or chosen inside the quoter. Any representable positive scaled quantity within the quote precision range SHALL remain selectable across both paths, while quantities that would underflow to zero or exceed nine integer digits SHALL be rejected explicitly. Changing size SHALL preserve florist-edited material lines, added materials, free adjustment lines, and any manually entered final price and reason without mutating catalog bouquets or sent quotes.
+The product SHALL let the florist start a quote from a catalog bouquet, from «Cotizar → Desde un ramo» or from «Cotizar este ramo» on the bouquet screen. The quote SHALL show the bouquet's photo, recipe, its price at 100 % and the other reference prices without capturing the recipe again. Inside the quote, the florist SHALL be able to change quantities with − and +, choose a size, replace a line with one of its alternatives or with another flower or supply, remove a line and add one. Choosing a size inside the quote editor SHALL compute scaled representable material quantities up to seven decimal places (`decimalPattern(7)`) using exact rational arithmetic and SHALL preserve exact unrounded rational quantities across consecutive size changes unless material lines are manually edited, so that starting from the same recipe and catalog prices produces the same quantities and the exact same price to the cent whether the size price is read from the size list of the bouquet sheet or the size is chosen inside the quoter. Any representable positive scaled quantity within the quote precision range SHALL remain selectable across both paths, while quantities that would underflow to zero or exceed nine integer digits SHALL be rejected explicitly. Changing size SHALL preserve florist-edited material lines, added materials, free adjustment lines, and any manually entered final price and reason without mutating catalog bouquets or sent quotes.
 
 Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet SHALL keep the original bouquet and its recipe. A quote SHALL be saved as a draft only after the florist changes it or prepares it to send.
 
@@ -35,11 +35,11 @@ Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet 
 - **WHEN** a bouquet has a line with `0.5` packages and a size with multiplier `1.3333`
 - **THEN** opening that size directly and switching to that size from the base size inside the quoter both yield quantity `0.66665` and the exact same cost and reference prices to the cent.
 
-#### Scenario: Starting from the size displayed in the bouquet sheet
-- **WHEN** the florist selects a size to see its price on the bouquet sheet and taps «Cotizar este ramo»
-- **THEN** the quote opens with that size, its quantities and its displayed price
-- **AND WHEN** she selects «Normal» before quoting
-- **THEN** the quote uses the base recipe and price.
+#### Scenario: Size prices on the bouquet sheet match the quoter
+- **WHEN** the bouquet sheet lists each size with its price and the florist taps «Cotizar este ramo»
+- **THEN** the quote opens with the base recipe and the base price shown next to the bouquet name
+- **AND WHEN** she chooses one of the listed sizes inside the quote
+- **THEN** the quote shows that size's quantities and the exact price to the cent that the sheet listed for it.
 
 #### Scenario: Small positive scaled quantities remain reachable in both paths
 - **WHEN** a bouquet has quantity `0.001` and a size with multiplier `0.2`
@@ -112,32 +112,38 @@ A draft SHALL keep the prices and calculation mode it was built with. When the p
 
 ### Requirement: Quote states and history
 
-A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain their existing explicit confirmation dialog; dismissing it SHALL leave the quote unchanged. A new version SHALL refresh recipe-line snapshots and references at current catalog prices, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The quote history SHALL be opened from «Cotizar» through «Tus cotizaciones» and list every quote with client, bouquet, total, state and date. The history SHALL filter by state and search by client or bouquet, ignoring case and accents, and each quote SHALL show its author and date. History cards SHALL follow the visual contract: paper cards with the bouquet photo, bouquet name in editorial serif, protagonist price in the cream-gold `color.softGold` panel, and state. State filters SHALL use one segmented control or a menu, not seven pills. A converted accepted quote SHALL show «Ver pedido» with the canonical folio; an accepted quote not yet converted SHALL offer «Convertir en pedido» as its primary next action. «Cotizar» SHALL continue to list drafts and, under «Por responder», sent quotes without an answer.
+A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptada`, `rechazada` and `cancelada`, with its transitions, including a direct single-step transition from `borrador` to `aceptada` when `entry` is `mostrador` (D-017). Sharing a draft or marking it as sent SHALL move it to `enviada` and set its sending and validity dates. Validity SHALL use the local `America/Mexico_City` date plus the editable setting (3 days by default). An expired sent quote SHALL display «Vencida» without a write. «Ya aceptó», «No le interesó» and cancellation SHALL retain a single explicit in-place confirmation at a time across both active sent and expired states, restoring focus on cancel and leaving the quote unchanged if dismissed; concurrent status transitions SHALL close stale inline confirmation or catalog-copy panels and SHALL guard sending against stale previews. The customer preview SHALL follow approved design A with a single gold total accent on the public card, an outlined primary action button (`>= 48 px`) directly below the card that scrolls with it, preserves its area while image preparation completes, and offers «Compartir texto» if image capture fails, plus flat divider-separated secondary actions including inline «Guardar como ramo nuevo» (with focus return), «Ya la envié», «Hacer otra versión», and «Convertir en pedido» or «Ver pedido». A new version SHALL refresh recipe-line snapshots and references at current catalog snapshots, while preserving the negotiated final price and reason; it SHALL never silently reset the agreed amount. The quote history SHALL be opened from «Cotizar» through «Ver todas» (accessible as «Ver todas las cotizaciones») and open on «Todas las cotizaciones» with the title acting as the in-place state selector displaying all seven states («Todas las cotizaciones», «Por responder», «Aceptadas», «Rechazadas», «Vencidas», «Canceladas» and «Borradores») as ink-check rows without segmented controls or an «Otros estados» disclosure. Its search field SHALL be labeled «Clienta o ramo» and search across all quote states ignoring case and accents; rows that do not match the selected filter, or all rows under «Todas las cotizaciones», SHALL show their state on the secondary line. History rows SHALL display the bouquet title, client/date/author context and price in editorial ink without repeated cards, cream-gold panels, tags or eyebrows, and opening a quote SHALL preserve access to conversion and linked order actions in `QuoteShareScreen`. Each quote SHALL show its author and date. A converted accepted quote SHALL show «Ver pedido» with the canonical folio. An accepted quote not yet converted SHALL offer «Convertir en pedido» as its primary next action. «Cotizar» SHALL show drafts, sent quotes without an answer and expired quotes under «Pendientes», with a total count and a summary that opens each listed quote.
 
 #### Scenario: Sending a draft
 - **WHEN** the florist shares a draft that has a client
 - **THEN** the quote becomes `enviada`, with its sending instant and a validity date three local days later
 - **AND** its prices are frozen.
 
+#### Scenario: Sharing the customer card next to it and falling back to text
+- **WHEN** the florist views a shareable quote preview on a 360×800 or 320×560 screen
+- **THEN** the outlined «Compartir» button (`>= 48 px`) sits directly beneath the card and scrolls cleanly with long descriptions or enlarged text
+- **AND WHEN** image capture fails
+- **THEN** the button remains in place labeled «Compartir texto» without shifting controls under the florist's finger, omits costs and reference prices, and marks a draft as sent when shared.
+
+#### Scenario: The client answers
+- **WHEN** the florist taps «Ya aceptó» on a sent quote and confirms in place
+- **THEN** the quote becomes `aceptada`, with its acceptance instant
+- **AND WHEN** she taps «No le interesó» or «Cancelar cotización» and confirms
+- **THEN** that quote transitions accordingly and at most one confirmation panel is open at a time.
+
+#### Scenario: Dismissing a status confirmation
+- **WHEN** the florist dismisses the in-place confirmation for «Ya aceptó», «No le interesó» or «Cancelar cotización»
+- **THEN** the quote keeps its previous state, focus returns to the triggering action, and no operation is written.
+
+#### Scenario: An expired quote
+- **WHEN** the local date passes the validity date of a sent quote
+- **THEN** the preview and lists show it as expired
+- **AND** its stored state stays `enviada`, response confirmations and «Hacer otra versión» remain available, and nothing is written on view.
+
 #### Scenario: Sharing the customer card
 - **WHEN** the florist chooses «Compartir» from «Lista para enviar»
 - **THEN** the same action offers the PNG and its public caption wherever the destination supports both
 - **AND** a browser with text-only sharing shares the text and downloads the PNG.
-
-#### Scenario: The client answers
-- **WHEN** the florist taps «Ya aceptó» on a sent quote and confirms in the dialog
-- **THEN** the quote becomes `aceptada`, with its acceptance instant
-- **AND WHEN** she taps «No le interesó» on another quote and confirms
-- **THEN** that quote becomes `rechazada`, with its closing instant.
-
-#### Scenario: Dismissing a status confirmation
-- **WHEN** the florist dismisses the confirmation for «Ya aceptó» or «No le interesó»
-- **THEN** the quote keeps its previous state and no operation is written.
-
-#### Scenario: An expired quote
-- **WHEN** the local date passes the validity date of a sent quote
-- **THEN** the lists and the quoting tab show it as «Vencida»
-- **AND** its stored state stays `enviada` and nothing is written.
 
 #### Scenario: A transition the data model does not allow
 - **WHEN** an operation moves an accepted quote back to `borrador`
@@ -151,16 +157,16 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 
 #### Scenario: Quotes waiting for an answer
 - **WHEN** there are sent quotes without an answer
-- **THEN** the quoting tab lists them under «Por responder» with their number.
+- **THEN** the quoting tab lists them under «Pendientes» with their waiting state and includes them in the total.
 
 #### Scenario: Searching the history
-- **WHEN** the florist types part of a client's name without its accents in «Tus cotizaciones»
+- **WHEN** the florist types part of a client's name without its accents in the quote history
 - **THEN** the list shows that client's quotes.
 
 #### Scenario: Filtering and viewing the history
-- **WHEN** the florist opens «Tus cotizaciones» and filters by a quote state
-- **THEN** the history shows matching quotes in visual-contract paper cards with the bouquet photo, serif name, cream-gold price and state
-- **AND** the filters appear as one segmented control or a menu, not seven pills.
+- **WHEN** the florist opens the quote history and filters by a quote state
+- **THEN** the history shows matching quotes in editorial rows with the bouquet name, context and price
+- **AND** the title opens the state options as ink-check rows.
 
 #### Scenario: Editing a sent quote on the server
 - **WHEN** an operation changes the lines or the prices of a sent quote
@@ -183,6 +189,24 @@ A quote SHALL have the states of the data model: `borrador`, `enviada`, `aceptad
 #### Scenario: Counter sale in one step
 - **WHEN** the florist taps «Venta en tienda» while creating a counter quote
 - **THEN** the quote is saved with `entry` `mostrador` and status `aceptada` in one step.
+
+#### Scenario: Title as state filter with all seven states
+- **WHEN** the florist opens the quote history and taps its title
+- **THEN** all seven states («Todas las cotizaciones» and the six specific states) expand in place as ink-check rows with no «Otros estados» disclosure or segmented control
+- **AND** selecting «Todas las cotizaciones» updates the title to «Todas las cotizaciones» and includes each row's state on its second line.
+
+#### Scenario: Global search across quote states
+- **WHEN** the florist is on «Por responder» and types a client or bouquet name matching an expired or accepted quote in «Clienta o ramo»
+- **THEN** the list shows that matching quote even outside «Por responder» and labels its row with its actual state.
+
+#### Scenario: Opening unfiltered quote history via Ver todas
+- **WHEN** the florist taps «Ver todas» under «Pendientes» in Cotizar
+- **THEN** the history opens on «Todas las cotizaciones», including all states (`todas`), even after the florist chose «Por responder» during an earlier visit
+- **AND** pressing Back returns to Cotizar.
+
+#### Scenario: Pending quotes summary on Cotizar
+- **WHEN** there are sent, expired or draft quotes
+- **THEN** «Cotizar» displays «Pendientes» with the total count and summary rows that preserve state, client, date and price and open the tapped quote.
 
 ### Requirement: Minimal client file
 

@@ -29,6 +29,14 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-020 — Precios y descuentos](E-020-prices-and-discounts.md) — #121: nombres por porcentaje real, calculadora G1, transición a v3 y pruebas en Edge y el S21.
 - [E-021 — Clientes como personas](E-021-client-relationships.md) — #134-A: lista de personas, ficha aprobada, cifras de la relación y niveles.
 - [E-022 — Editor de cotización](E-022-quote-editor-in-place.md) — #164: alternativa B, importes al centavo y recorrido en Edge.
+- [E-023 — Detalle del pedido](E-023-order-detail-in-place.md) — #165: alternativa A, saldo, movimientos y acciones dentro del pedido.
+- [E-025 — Filtros de listas en el título](E-025-list-title-filters.md) — #167: el título como filtro en historial (7 estados) y agenda (Hoy, Mañana, Próximos días, Cancelados) con búsqueda global.
+- [E-032 — Inicio de Cotizar A y retiro de la barra de marca](E-032-quote-entry-without-brand-banner.md) — #171: Inicio A con fotos, retiro de `BrandBar` en Cotizar/Pedidos/Catálogo, 4 combinaciones `64/48 px`, «Pendientes» y «Ver todas».
+- [E-029 — Carga desde Excel](E-029-protect-excel-import-source.md) — #179: conservación de fuente al cancelar, invalidación en reemplazo/lectura tardía, identidad nativa y recuperación «Corrige el archivo en Excel».
+- [E-030 — Vista previa de cotización](E-030-quote-preview-share-next-to-card.md) — #172: «Compartir» junto a la tarjeta (variante A), seis estados, confirmación única y respaldo estable a «Compartir texto».
+- [E-031 — Comprobante del pedido](E-031-order-receipt-fixed-share.md) — #173: variante B con pie fijo «Compartir», `AmountPanel plain`, casilla opcional de foto y respaldo estable a «Compartir texto».
+- [E-028 — Mostrar el pedido real al recuperar un pago ya anotado](E-028-show-original-order-on-payment-recovery.md) — #178: identificación del pago canónico (`id_in_use`, `payment_id_in_use` y conciliación serializada), «Pago ya anotado» con «Ver el pedido» y verificación en Edge a 360 × 800 y 320 × 560.
+- [E-026 — Ficha del ramo en el lugar](E-026-bouquet-sheet-in-place.md) — #168: receta y búsqueda en línea, conversión de unidad, tamaños en vivo y guardas de salida.
 - [E-027 — Consistencia de precios por tamaño](E-027-keep-quote-size-price-consistent.md) — #180: paridad de cantidades y precios al cambiar tamaño dentro del cotizador.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

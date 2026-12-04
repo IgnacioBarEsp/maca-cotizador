@@ -1,0 +1,273 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
+
+const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
+const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
+const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const captureDir = process.env.MACA_PREVIEW_CAPTURE_DIR;
+const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const temp = await realpath(tmpdir());
+const folder = await mkdtemp(join(temp, 'maca-quote-preview-'));
+
+async function customize(project) {
+  const fixturePath = join(project, 'scripts/fixtures/settings-routes.tsx');
+  let fixture = await readFile(fixturePath, 'utf8');
+  fixture = fixture.replace(
+    `  store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',`,
+    `  store, newId, now: () => new Date().toISOString(), author: 'florista-ficticia',`,
+  );
+  fixture = fixture.replace(
+    `  await saveModel(deps, null, {
+    name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey,
+    recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
+  });`,
+    `  const description = flags.has('longdesc')
+    ? 'Arreglo artesanal con rosas frescas de temporada, eucalipto aromático y envoltura de lino natural listo para entregar.'
+    : '';
+  await saveModel(deps, null, {
+    name: 'Ramo ficticio', description, variants: [], active: true, photoKey,
+    recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
+  });`,
+  );
+  fixture = fixture.replace(
+    `  await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });`,
+    `  await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba', shareDescription: description });
+  const linkDraft = await saveDraft(deps, { ...draft, clientId, title: 'Cotización con pedido' });`,
+  );
+  fixture = fixture.replace(
+    `  const order = (id: string, folio: string, description: string): OrderRecord => ({`,
+    `  const order = (id: string, folio: string, description: string, quoteId = orderQuote.id): OrderRecord => ({`,
+  );
+  fixture = fixture.replace(
+    `    id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,`,
+    `    id, folio, quoteId, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,`,
+  );
+  fixture = fixture.replace(
+    `  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };`,
+    `  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado', linkDraft.id)] };`,
+  );
+  fixture = fixture.replace(
+    `  browser.lockFixture = () => setPhase('bloqueada');`,
+    `  browser.lockFixture = () => setPhase('bloqueada');
+  browser.pullQuotePatch = async (quoteId: string, patch: Record<string, unknown>) => {
+    const existing = await store.getRecord('quote', quoteId);
+    if (!existing) throw new Error('Cotización no encontrada: ' + quoteId);
+    const nowIso = deps.now();
+    const fields = {
+      ...existing.fields,
+      ...(existing.fields.shareDescription ? { shareDescription: existing.fields.shareDescription } : {}),
+      shareDepositPercent: existing.fields.shareDepositPercent ?? 50,
+      shareImage: existing.fields.shareImage ?? false,
+      ...(existing.fields.sharePhotoKey ? { sharePhotoKey: existing.fields.sharePhotoKey } : new URL(location.href).searchParams.has('photo') ? { sharePhotoKey: '0123456789abcdef0123456789abcdef' } : {}),
+      ...(patch.status === 'enviada' && !existing.fields.sentAt ? { sentAt: nowIso } : {}),
+      ...(patch.status === 'aceptada' && !existing.fields.sentAt ? { sentAt: nowIso, acceptedAt: nowIso } : {}),
+      ...patch,
+    };
+    await store.applyPullPage([{ ...existing, revision: existing.revision + 1, seq: existing.seq + 1, fields }], {});
+    const quoteData = await loadQuotes(store);
+    setData((current) => current && { ...current, quoteData });
+  };
+  browser.listPreviewQuotes = async () => (await loadQuotes(store)).quotes;`,
+  );
+  await writeFile(fixturePath, fixture);
+
+  const sharePath = join(project, 'src/platform/share.ts');
+  let share = await readFile(sharePath, 'utf8');
+  share = share.replace(
+    `export async function prepareQuoteImage(target: View, options?: { name: string }): Promise<PreparedQuoteImage | ShareProblem> {
+  try {`,
+    `export async function prepareQuoteImage(target: View, options?: { name: string }): Promise<PreparedQuoteImage | ShareProblem> {
+  try {
+    if ((typeof location !== 'undefined' && new URLSearchParams(location.search).has('failcapture')) || (globalThis as { __macaFailCapture?: boolean }).__macaFailCapture) throw new Error('capture disabled');`,
+  );
+  await writeFile(sharePath, share);
+}
+
+let server;
+let browser;
+let page;
+const errors = [];
+try {
+  server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', photo, customize }));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  browser = await chromium.launch({ executablePath: edge, headless: true });
+  page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(9000);
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
+
+  const tab = (name) => page.getByRole('tab', { name, exact: true });
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
+  const capture = async (name) => {
+    if (!captureDir) return;
+    await mkdir(captureDir, { recursive: true });
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.screenshot({ path: join(captureDir, name + '.png'), animations: 'disabled' });
+  };
+  const focused = async (control) => {
+    const node = await control.elementHandle();
+    try {
+      await page.waitForFunction((target) => target === document.activeElement, node, { timeout: 3500 });
+    } finally {
+      await node.dispose();
+    }
+  };
+
+  // 1. Borrador con foto en 360x800 (variante A aprobada) y 320x560.
+  await page.goto(url + '/?photo');
+  await tab('Clientes').click();
+  await page.getByRole('button', { name: /Florista ficticia/ }).click();
+  await page.getByRole('button', { name: /Cotización de prueba/ }).click();
+  await button('Ver tarjeta').click();
+  await text('Lista para enviar').waitFor();
+  await text('Para Florista ficticia').waitFor();
+  await page.getByLabel('Foto del ramo del catálogo').waitFor();
+  await button('Compartir').waitFor();
+  await page.waitForFunction(() => {
+    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent?.includes('Compartir'));
+    return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
+  });
+  const shareBox = await button('Compartir').boundingBox();
+  const cardBox = await page.getByText('Anticipo para reservar: 50 %', { exact: true }).boundingBox();
+  assert(shareBox && shareBox.height >= 48, 'Botón Compartir debe medir al menos 48 px');
+  assert(cardBox && shareBox.y >= cardBox.y + cardBox.height, 'Compartir debe ir debajo de la tarjeta');
+  await capture('vista-previa-borrador');
+
+  await page.setViewportSize({ width: 320, height: 560 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
+  await page.waitForFunction(() => {
+    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent?.includes('Compartir'));
+    return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
+  });
+  await button('Compartir').scrollIntoViewIfNeeded();
+  const shareBox320 = await button('Compartir').boundingBox();
+  assert(shareBox320 && shareBox320.height >= 48 && shareBox320.width > 120);
+  assert(shareBox320.y + shareBox320.height <= 560, 'Compartir debe ser alcanzable dentro de 320x560');
+  await capture('vista-previa-320');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0;
+  });
+
+  // 2. Guardar como ramo nuevo en línea: Escape desde input y desde botón Cancelar devuelve foco al detonador.
+  await button('Guardar como ramo nuevo').click();
+  await page.getByRole('textbox', { name: 'Nombre del ramo nuevo' }).waitFor();
+  await page.keyboard.press('Escape');
+  await focused(button('Guardar como ramo nuevo'));
+
+  await button('Guardar como ramo nuevo').click();
+  await button('Cancelar').focus();
+  await page.keyboard.press('Escape');
+  await focused(button('Guardar como ramo nuevo'));
+
+  // 3. Cambio concurrente cierra el panel abierto en línea y devuelve foco al BackBar (nunca body).
+  await button('Guardar como ramo nuevo').click();
+  await page.getByRole('textbox', { name: 'Nombre del ramo nuevo' }).waitFor();
+  const quotes = await page.evaluate(() => globalThis.listPreviewQuotes());
+  const draftQuote = quotes.find((q) => q.title === 'Cotización de prueba');
+  assert(draftQuote, 'Debe existir la cotización de prueba');
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2099-12-31' }), draftQuote.id);
+  await text('Cotización enviada').waitFor();
+  assert.equal(await page.getByRole('textbox', { name: 'Nombre del ramo nuevo' }).count(), 0);
+  await focused(page.getByRole('button', { name: /^Regresar a / }));
+  await page.waitForFunction(() => {
+    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent?.includes('Compartir'));
+    return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
+  });
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0;
+  });
+  await capture('vista-previa-enviada');
+
+  // 4. Confirmación única en el lugar para enviada y «No, volver» regresa foco.
+  await button('Ya aceptó').click();
+  await button('No, volver').click();
+  await focused(button('Ya aceptó'));
+
+  // 5. Estado vencida: «No, volver» regresa foco, y confirmación única -> aceptada -> Convertir en pedido -> rechazada/cancelada.
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2026-01-01' }), draftQuote.id);
+  await text('Cotización vencida').waitFor();
+  await button('Hacer otra versión').waitFor();
+  await button('No le interesó').click();
+  await button('No, volver').click();
+  await focused(button('No le interesó'));
+  await button('Ya aceptó').click();
+  await button('Sí, ya aceptó').click();
+  await text('Cotización aceptada').waitFor();
+  await button('Convertir en pedido').waitFor();
+
+  // Cierre concurrente del panel de confirmación también devuelve foco al BackBar.
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2099-12-31' }), draftQuote.id);
+  await text('Cotización enviada').waitFor();
+  await button('Cancelar cotización').click();
+  await button('No, volver').waitFor();
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'rechazada', closedAt: '2026-12-03T12:00:00Z' }), draftQuote.id);
+  await text('Cotización rechazada').waitFor();
+  assert.equal(await button('No, volver').count(), 0);
+  await focused(page.getByRole('button', { name: /^Regresar a / }));
+  await button('Hacer otra versión').waitFor();
+  assert.equal(await button('Compartir').count(), 0);
+
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'cancelada', closedAt: '2026-12-03T12:00:00Z' }), draftQuote.id);
+  await text('Cotización cancelada').waitFor();
+  await button('Hacer otra versión').waitFor();
+  assert.equal(await button('Compartir').count(), 0);
+
+  // 6. Regresar a lista del cliente y abrir «Cotización con pedido» ya aceptada -> Ver pedido D1-0002.
+  await page.getByRole('button', { name: /^Regresar a / }).click();
+  const linkedQuote = (await page.evaluate(() => globalThis.listPreviewQuotes())).find((q) => q.title === 'Cotización con pedido');
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'aceptada', validUntil: '2099-12-31' }), linkedQuote.id);
+  await page.getByRole('button', { name: /Cotización con pedido/ }).click();
+  await text('Cotización aceptada').waitFor();
+  await button('Ver pedido D1-0002').waitFor();
+
+  // 7. Fallo de captura PNG con foto y descripción larga mantiene exactamente la posición vertical de Compartir -> Compartir texto.
+  await page.goto(url + '/?photo&longdesc&failcapture');
+  await tab('Clientes').click();
+  await page.getByRole('button', { name: /Florista ficticia/ }).click();
+  await page.getByRole('button', { name: /Cotización de prueba/ }).click();
+  await button('Ver tarjeta').click();
+  await text('No pude preparar la imagen.').waitFor();
+  const textShareBtn = button('Compartir texto');
+  await textShareBtn.waitFor();
+  assert.equal(await textShareBtn.isDisabled(), false);
+  const textShareBox = await textShareBtn.boundingBox();
+  const errBox = await text('No pude preparar la imagen.').boundingBox();
+  assert(textShareBox && textShareBox.height >= 48);
+  assert(errBox && errBox.y >= textShareBox.y + textShareBox.height, 'El aviso de imagen debe quedar debajo de Compartir texto sin mover el botón');
+
+  // Comparar que la posición vertical con captura normal (+ descripción larga) coincide exactamente con la del fallo PNG.
+  await page.goto(url + '/?photo&longdesc');
+  await tab('Clientes').click();
+  await page.getByRole('button', { name: /Florista ficticia/ }).click();
+  await page.getByRole('button', { name: /Cotización de prueba/ }).click();
+  await button('Ver tarjeta').click();
+  await button('Compartir').waitFor();
+  const normalLongBox = await button('Compartir').boundingBox();
+  assert(normalLongBox && Math.abs(normalLongBox.y - textShareBox.y) <= 1, 'Compartir texto debe conservar el mismo sitio vertical que Compartir');
+
+  // 8. Marcar con «Ya la envié» desde borrador actualiza a «Cotización enviada».
+  await button('Ya la envié').click();
+  await text('Cotización enviada').waitFor();
+  await text('La cotización quedó marcada como enviada.').waitFor();
+
+  assert.deepEqual(errors, []);
+  console.log('PASS Vista previa de cotización en Edge (#172): 360x800 y 320x560 sin desborde, posición idéntica en Compartir texto, Escape/No-volver/cierre concurrente con retorno de foco y los 6 estados verificados.');
+} catch (error) {
+  console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));
+  console.error('ERRORS:', errors);
+  throw error;
+} finally {
+  try {
+    await browser?.close();
+    await server?.close();
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}

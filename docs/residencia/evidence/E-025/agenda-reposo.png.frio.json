@@ -1,0 +1,42 @@
+{
+  "captura": "agenda-reposo.png",
+  "sha256": "c03f82c64d632ee7633a84fb724fdd1f362b2ded302add085c7e8c621a491135",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T08:36:44.576Z",
+  "esperado": {
+    "proposito": "Ver la agenda de pedidos del día filtrable desde el título y buscar pedidos o ventas en tienda",
+    "accion_principal": "Tocar Hoy para cambiar de vista o abrir un pedido de la agenda"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es el calendario o lista de pedidos programados para el día de hoy.",
+    "accion_principal": "Al tocar uno de los pedidos, creo que se abrirán los detalles del mismo para ver la nota del cliente o marcarlo como entregado.",
+    "dudas": [
+      "¿Qué significa exactamente 'Guardado solo aquí'?",
+      "¿Por qué el segundo pedido dice 'Liquidado' en lugar de mostrar el precio?",
+      "¿Puedo ver pedidos de otros días usando la flechita que está junto a 'Hoy'?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de la agenda diaria y la acción principal de abrir los detalles de un pedido.",
+  "primer_vistazo": {
+    "esperado": [
+      "título grande Hoy y buscador Clienta o ramo",
+      "filas de pedidos con hora, ramo, zona y saldo en tinta",
+      "acción de texto Venta en tienda al pie"
+    ],
+    "miro": [
+      "El encabezado rectangular azul con letras amarillas en la parte superior",
+      "La palabra grande y oscura situada en el centro superior",
+      "La barra blanca horizontal alargada debajo de la palabra grande"
+    ],
+    "zonas": [
+      0,
+      1,
+      1
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

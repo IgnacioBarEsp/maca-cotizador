@@ -13,14 +13,15 @@ describe('rutas de las cinco pestañas', () => {
     expect(root).toMatch(new RegExp("tab === '" + tab + "'[\\s\\S]*?<" + screen + "\\b"));
   });
 
-  it('la barra de marca abre Cuenta en Ajustes', () => {
-    expect(root).toMatch(/const openAccount = \(\) => \{[\s\S]*?setSettingsOpen\('cuenta'\);[\s\S]*?setTab\('ajustes'\);/);
-    expect(root).toContain('onPress={openAccount}');
-    expect(root).toContain('initialOpen={settingsOpen}');
-    const brand = readFileSync(join(__dirname, '../ui/kit.tsx'), 'utf8').split('export function BrandBar')[1]?.split('export function BackBar')[0];
-    expect(brand).toContain('<Pressable accessibilityRole="button"');
-    expect(brand).toContain('Abrir «Tu cuenta y este teléfono»');
-    expect(brand).not.toMatch(/status\.needsAction\s*\?\s*\(\s*<Pressable/);
+  it('retira la barra de marca de las pestañas y conserva Cuenta y sus alertas en Ajustes acotadas al dataScope', () => {
+    expect(root).not.toContain('<BrandBar');
+    expect(root).toContain('<AjustesScreen key={settingsScope} api={api} status={status}');
+    expect(root).toContain("setKeepPricesScope(page === 'precios' ? settingsScope : null)");
+    expect(root).toContain('setKeepPricesScope(null);');
+    const ajustes = readFileSync(join(__dirname, '../ui/AjustesScreen.tsx'), 'utf8');
+    expect(ajustes).toContain("if (open === 'cuenta') return <DeviceScreen");
+    expect(ajustes).toContain('Abrir Tu cuenta y este teléfono');
+    expect(ajustes).toContain('status.needsAction');
   });
 
   it('una cotización vuelve a la ficha sin sacar a la florista de Clientes', () => {

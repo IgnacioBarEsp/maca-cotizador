@@ -224,10 +224,21 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-export function AmountPanel({ label, amount, children, stacked = false }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) {
+export function AmountPanel({ label, amount, children, stacked = false, plain = false }: {
+  label: string; amount: string; children?: ReactNode; stacked?: boolean; plain?: boolean;
+}) {
   return (
-    <View testID={stacked ? 'order-amount-stack' : undefined} style={[styles.amountPanel, stacked && styles.amountStacked]}>
-      {stacked ? <>
+    <View
+      testID={stacked ? 'order-amount-stack' : undefined}
+      style={[plain ? styles.amountPlain : styles.amountPanel, !plain && stacked && styles.amountStacked]}
+    >
+      {plain ? <>
+        <View style={styles.amountPlainRow}>
+          <Text style={type.small}>{label}</Text>
+          <Text style={type.bigPrice}>{amount}</Text>
+        </View>
+        {children}
+      </> : stacked ? <>
         <Text style={type.eyebrow}>{label}</Text>
         <Text style={[type.bigPrice, amount.length > 10 && styles.longPrice]}>{amount}</Text>
         {children}
@@ -782,11 +793,11 @@ export const styles = StyleSheet.create({
   choiceSelected: { backgroundColor: color.ink, borderColor: color.ink },
   choiceText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.ink, textAlign: 'center' },
   choiceTextSelected: { color: color.paper },
-  segmented: { flexDirection: 'row', backgroundColor: 'rgba(46,74,99,0.07)', borderRadius: radius.md, padding: 4 },
+  segmented: { flexDirection: 'row', backgroundColor: color.cream, borderWidth: 1, borderColor: color.lineStrong, borderRadius: radius.md, padding: 3 },
   segment: { flex: 1, minHeight: TARGET, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  segmentOn: { backgroundColor: color.paper, ...shadow },
+  segmentOn: { backgroundColor: color.ink },
   segmentText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.muted },
-  segmentTextOn: { color: color.ink },
+  segmentTextOn: { color: color.paper },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
@@ -812,6 +823,8 @@ export const styles = StyleSheet.create({
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },
   amountPanel: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space.sm, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
+  amountPlain: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingVertical: space.sm, gap: space.xs },
+  amountPlainRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   amountStacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'stretch', minWidth: 0, gap: space.xs },
   longPrice: { fontSize: 18, lineHeight: 24 },
   amountCaption: { flexGrow: 1, flexShrink: 1, gap: space.xs },
