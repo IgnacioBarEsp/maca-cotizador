@@ -8,6 +8,11 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
   - El nombre subrayado con lápiz y el importe base al frente permiten editar el ramo en el lugar sin hojas modales.
   - La receta muestra 3 líneas y «Ver N más» con búsqueda integrada de flores e insumos, conversión exacta entre unidad y paquete, y tamaños editables por multiplicador.
   - Guarda de cambios al regresar o cambiar de pestaña y detección de desbordes antes de guardar; probado en Edge, con Gemma 4 y revisión adversarial en [E-026](../evidence/E-026-bouquet-sheet-in-place.md).
+## 3 de diciembre de 2026: recuperar pagos mostrando el pedido real
+
+- **Pagos por revisar (#178).**
+  - Cuando un pago ya existía en otro pedido A (`id_in_use`, `payment_id_in_use` en anticipo o conciliación sobre B), muestra **Pago ya anotado** con el importe y fecha canónicos, el folio y descripción de A y **Ver el pedido**.
+  - El Worker devuelve el registro canónico en `related` ante `payment_id_in_use` y `SyncEngine.reconcilePaymentWrite` serializa la búsqueda y escritura dentro de la cola de mutaciones sin duplicar abonos ni descartar la revisión antes de sincronizar A. [E-028](../evidence/E-028-show-original-order-on-payment-recovery.md).
 ## 3 de diciembre de 2026: comprobante del pedido con Compartir fijo al pie
 
 - **Comprobante del pedido (#173):**

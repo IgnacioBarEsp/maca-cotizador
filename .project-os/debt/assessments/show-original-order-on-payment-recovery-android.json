@@ -1,0 +1,16 @@
+{
+  "resolves": [
+    {
+      "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md. Android: Ver el pedido abre D1-0101 y conserva el saldo de 170.00 y el abono de 350.00.",
+      "id": "debt-9a041e4922be"
+    }
+  ],
+  "kind": "remediation",
+  "result": "clean",
+  "exceptions": [],
+  "candidates": [],
+  "notes": "Solo datos ficticios en Android 15 con páginas de 16 KB.",
+  "date": "2026-12-03",
+  "flow": "show-original-order-on-payment-recovery-android",
+  "schemaVersion": 1
+}

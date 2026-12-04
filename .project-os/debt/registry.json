@@ -839,6 +839,41 @@
       }
     },
     {
+      "id": "debt-9a041e4922be",
+      "title": "Comprobar la recuperación de un abono en Android (#178)",
+      "description": "Comprobar la recuperación de un abono en Android (#178)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderPayments.tsx",
+      "consequence": "La recuperación y los saldos se verificaron con Edge, el motor y D1 local. Queda el recorrido de foco y navegación táctil nativa.",
+      "remediation": "En Android con datos ficticios, abrir una revisión de abono con el pedido canónico primero ausente y luego presente, verificar el importe y abrir el pedido correcto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "show-original-order-on-payment-recovery",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-03",
+      "resolution": {
+        "flow": "show-original-order-on-payment-recovery-android",
+        "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md. Android: Ver el pedido abre D1-0101 y conserva el saldo de 170.00 y el abono de 350.00."
+      }
+    },
+    {
       "id": "debt-f1ff665cb5e9",
       "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
       "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
