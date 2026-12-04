@@ -47,7 +47,8 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 33. [E-023 — Detalle del pedido](evidence/E-023-order-detail-in-place.md) registra el inventario de acciones y el recorrido de la alternativa A en Edge.
 34. [E-025 — Filtros de listas en el título](evidence/E-025-list-title-filters.md) registra la alternativa A del historial y la agenda, la búsqueda global y el rendimiento a 500 registros.
 35. [E-032 — Inicio de Cotizar A y retiro de la barra de marca](evidence/E-032-quote-entry-without-brand-banner.md) registra Inicio A sin `BrandBar`, el tamaño por disponibilidad (`64 px` / `48 px`), «Pendientes» con conteo, «Ver todas» y la continuidad de avisos en Ajustes.
-36. [E-028 — Recuperar un pago ya anotado](evidence/E-028-show-original-order-on-payment-recovery.md) registra «Pago ya anotado», la conciliación serializada, el envío de `related` en `payment_id_in_use` y las capturas de 360 × 800 y 320 × 560.
+36. [E-029 — Carga desde Excel](evidence/E-029-protect-excel-import-source.md) protege la fuente vigente frente a cancelaciones, fallos y lecturas tardías y presenta la pantalla «Corrige el archivo en Excel» (#179).
+37. [E-028 — Recuperar un pago ya anotado](evidence/E-028-show-original-order-on-payment-recovery.md) registra «Pago ya anotado», la conciliación serializada, el envío de `related` en `payment_id_in_use` y las capturas de 360 × 800 y 320 × 560.
 
 ## Guías para Ignacio
 

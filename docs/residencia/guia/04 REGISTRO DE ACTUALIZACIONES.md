@@ -7,6 +7,13 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 - **Pagos por revisar (#178).**
   - Cuando un pago ya existía en otro pedido A (`id_in_use`, `payment_id_in_use` en anticipo o conciliación sobre B), muestra **Pago ya anotado** con el importe y fecha canónicos, el folio y descripción de A y **Ver el pedido**.
   - El Worker devuelve el registro canónico en `related` ante `payment_id_in_use` y `SyncEngine.reconcilePaymentWrite` serializa la búsqueda y escritura dentro de la cola de mutaciones sin duplicar abonos ni descartar la revisión antes de sincronizar A. [E-028](../evidence/E-028-show-original-order-on-payment-recovery.md).
+## 3 de diciembre de 2026: fuente vigente y recuperación en Carga desde Excel
+
+- **Carga desde Excel (#179):**
+  - Al abrir el selector, cancelar en web o nativo conserva la fuente y revisión anteriores.
+  - Elegir un archivo de reemplazo (`csv` o paquete `json`) invalida de inmediato el estado anterior y bloquea «Revisar el plan» mientras lee; lecturas o selectores tardíos quedan descartados.
+  - `import-files.native.ts` conserva el nombre real del archivo cuando está disponible y usa «Lista de Excel» solo como respaldo.
+  - Si 0 filas son válidas, **Corrige el archivo en Excel** muestra la fuente vigente, conteo, errores agrupados de solo lectura y **Elegir archivo o pegar celdas** fijo al pie (`360×800` y `320×560`). [E-029](../evidence/E-029-protect-excel-import-source.md).
 ## 3 de diciembre de 2026: el título es el filtro en historial y agenda
 
 - **Filtros de listas (#167).**
