@@ -178,6 +178,19 @@ try {
   assert.equal(await page.getByRole('textbox', { name: 'Veces que cambia Grande' }).inputValue(), '2');
   assert.equal(await page.getByRole('textbox', { name: 'Cantidad de Eucalipto ficticio en manojo' }).inputValue(), '2.5');
 
+  // «Salir sin guardar» tras tocar otra pestaña lleva a esa pestaña y descarta solo el borrador.
+  await page.getByRole('button', { name: /^Nombre del ramo/ }).click();
+  const discardInput = page.getByRole('textbox', { name: 'Nombre del ramo' });
+  await discardInput.fill('Ramo descartado');
+  await discardInput.press('Enter');
+  await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
+  await text('Tienes cambios sin guardar en este ramo.').waitFor();
+  await button('Salir sin guardar').click();
+  await page.getByRole('tab', { name: 'Pedidos', exact: true, selected: true }).waitFor();
+  await page.getByRole('tab', { name: 'Catálogo', exact: true }).click();
+  await page.getByRole('button', { name: /Ramo editado/ }).click();
+  assert.equal(await page.getByText('Ramo descartado').count(), 0);
+
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
   assert((await button('Cotizar este ramo').boundingBox())?.height >= 48);

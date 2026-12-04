@@ -180,7 +180,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   model: ModelRecord | null;
   onDone: (notice: string) => void;
   onQuote: (model: ModelRecord) => void;
-  onGuardChange?: (guard: null | (() => boolean)) => void;
+  onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
 }) {
   const catalog = api.catalog;
   const liveModel = useMemo(
@@ -288,9 +288,11 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const guardRef = useRef({ dirty, panel, confirmDelete, leaving });
   guardRef.current = { dirty, panel, confirmDelete, leaving };
 
-  const requestTabLeave = useCallback(() => {
+  const leaveTo = useRef<(() => void) | null>(null);
+  const requestTabLeave = useCallback((onLeave?: () => void) => {
     if (writing.current) return false;
     if (!guardRef.current.dirty) return true;
+    leaveTo.current = onLeave ?? null;
     setConfirmDelete(false);
     setPanel(null);
     setLeaving(true);
@@ -306,6 +308,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const goBack = () => {
     if (writing.current) return;
     if (leaving) {
+      leaveTo.current = null;
       setLeaving(false);
       return;
     }
@@ -324,6 +327,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
       return;
     }
     if (dirty) {
+      leaveTo.current = null;
       setLeaving(true);
       focus('leave');
       return;
@@ -514,8 +518,13 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         <View ref={control('leave')} tabIndex={-1} style={styles.leave}>
           <Notice tone="warn">Tienes cambios sin guardar en este ramo.</Notice>
           <Row>
-            <Button compact variant="quiet" label="Seguir editando" onPress={() => setLeaving(false)} />
-            <Button compact variant="danger" label="Salir sin guardar" onPress={() => onDone('')} />
+            <Button compact variant="quiet" label="Seguir editando" onPress={() => { leaveTo.current = null; setLeaving(false); }} />
+            <Button compact variant="danger" label="Salir sin guardar" onPress={() => {
+              const target = leaveTo.current;
+              leaveTo.current = null;
+              onDone('');
+              target?.();
+            }} />
           </Row>
         </View>
       )}

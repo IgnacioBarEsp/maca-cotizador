@@ -42,7 +42,7 @@ Este ajuste cumple el retorno al disparador ya aprobado. Los elementos, las pala
 La revisión independiente de Codex (`gpt-6.2-sol`, sandbox `read-only`, excluyendo `docs/residencia/private/`) cubrió ambas mitades (`1` Blocker y `6` Majors de código corregidos; `0` Blockers en diseño):
 
 - **Código, funcionalidad, accesibilidad e integridad monetaria:**
-  1. *Blocker (Atrás dos veces y cambio de pestaña descartaban borrador):* en `RamoScreen.tsx`, una segunda pulsación de Atrás cierra la alerta sin llamar `onDone('')`; solo «Salir sin guardar» descarta el borrador. Se añadió `onGuardChange` hacia `CatalogScreen.tsx` y `Root.tsx` para bloquear cambios de pestaña (`BottomNav` y `openAccount`) mientras hay cambios sin guardar y mostrar la confirmación en el lugar.
+  1. *Blocker (Atrás dos veces y cambio de pestaña descartaban borrador):* en `RamoScreen.tsx`, una segunda pulsación de Atrás cierra la alerta sin llamar `onDone('')`; solo «Salir sin guardar» descarta el borrador. Se añadió `onGuardChange` hacia `CatalogScreen.tsx` y `Root.tsx` para bloquear cambios de pestaña (`BottomNav`; Ajustes solo se alcanza desde ahí) mientras hay cambios sin guardar y mostrar la confirmación en el lugar.
   2. *Major (guardar solo el nombre podía sobrescribir receta y tamaños sincronizados):* se exportó `normalizedModelBase` para normalizar `qty` y `multiplier` en `base` igual que al guardar (`'2.000'` → `'2'`), verificado con `MemoryRecordStore` + `SyncEngine` en `RamoScreen.test.ts`.
   3. *Major (cotizar ficha limpia con datos obsoletos):* `RamoScreen.tsx` sincroniza el formulario si está limpio cuando cambia `liveModel`, valida al pulsar «Cotizar este ramo» que siga existiendo, esté activo y calcule sin errores, y deshabilita cotizar mientras guarda.
   4. *Major (unidad no idempotente y cambio sin conversión):* se extrajo `convertMeasureQty` con `Rational`: repetir la opción ya elegida no altera la cantidad ni marca sucio; cambiar entre paquete y unidad convierte de forma exacta (`0.5` paquete de 5 → `2.5` manojos) o pide captura explícita si no es representable (`1 / 3` → `null`); reemplazar el material ajusta `paquete` a `unidad` cuando el nuevo material no se compra por paquete.
@@ -56,6 +56,16 @@ La revisión independiente de Codex (`gpt-6.2-sol`, sandbox `read-only`, excluye
   - *Major 2 (duda costo vs venta y multiplicador):* en código se añadió `accessibilityLabel="Precio de venta base, …"`, manteniendo exactamente la redacción visual («Normal base», `×`) aprobada por Ignacio en Ronda 1 (`RONDA1-FILTROS-Y-RAMO.md`).
   - *Minor 1 (`SearchBox` contraste en reposo en `kit.tsx`):* observación transversal de `kit.tsx` conservada sin editar el kit compartido para evitar colisiones entre ramas abiertas; el estado con foco conserva el contorno `#4A6D8C` (>= 3:1).
   - *Minor 2 (chequeo real de 320 px y tipografía 26 px):* `titleRow` ahora permite `flexWrap: 'wrap'` para apilar nombre e importe sin compresión, `titlePrice` adopta el token aprobado `type.display` (28/33 serif), y `test-bouquet-sheet.mjs` mide objetivo >= 48 px a 320 × 560.
+
+### Revisión de la integración con `main` (4 de diciembre)
+
+OpenCode (`big-pickle`, solo lectura) revisó la guarda de salida tras integrar `main` hasta #178: 0 Blockers, 1 Major, 3 Minors y 1 pregunta.
+
+- **Major M1, corregido:** «Salir sin guardar» tras tocar otra pestaña dejaba a la florista en la lista de Catálogo. Ahora la guarda recibe el destino y lo cumple al descartar. `test-bouquet-sheet.mjs` lo comprueba con Pedidos.
+- **Minor m1, corregido:** `Root` pasa `onGuardChange` estable (`useCallback`), y la guarda ya no se registra en cada render.
+- **Minor m3, corregido:** esta evidencia ya no nombra `openAccount`, que `main` retiró con la barra de marca.
+- **Minor m2, pendiente sin riesgo actual:** Atrás de Android llega primero a la ficha por orden de registro. Falta una prueba unitaria con `TabRootBack` y la ficha con cambios.
+- **Pregunta Q1, fuera de alcance:** la ficha del insumo y la carga desde Excel no tienen guarda de pestaña, igual que en `main`. Se verá con #120.
 
 ## Autoauditoría del paso 5
 
