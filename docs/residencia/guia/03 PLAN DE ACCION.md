@@ -44,7 +44,7 @@ La implementación empezó el 13 de noviembre de 2026 con la base y el catálogo
 5. calidad y retención;
 6. documentación y entrega.
 
-Las posibilidades condicionadas (catálogo público y enlace de seguimiento) no se intercalan en esta ruta. Solo se evalúan cuando la parte interna esté terminada con margen suficiente.
+El catálogo público y el acceso a WhatsApp quedaron implementados en la landing. El pase final, el permiso escrito y la publicación se siguen en #142. El enlace público de seguimiento sigue condicionado a terminar la parte interna. [Estado y fuentes](../01-promise-registry.md#alcance-público).
 
 ## Responsabilidad de Ignacio
 
