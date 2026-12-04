@@ -27,4 +27,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/src/ui/kit.tsx`, `product/app/src/ui/OrderReceiptScreen.tsx`, pruebas de App y recorrido reproducible `product/app/scripts/test-order-receipt.mjs`). Mantiene sin cambios `product/app/src/order/receipt.ts` y la proyección pública.
 
-La evidencia se registrará en [E-031](../../../docs/residencia/evidence/E-031-order-receipt-fixed-share.md). El retroceso consiste en revertir `OrderReceiptScreen.tsx` y `AmountPanel plain` conservando pedidos, pagos, fotos y proyección pública intactos.
+La evidencia se registrará en [E-031](../../../../docs/residencia/evidence/E-031-order-receipt-fixed-share.md). El retroceso consiste en revertir `OrderReceiptScreen.tsx` y `AmountPanel plain` conservando pedidos, pagos, fotos y proyección pública intactos.

@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-46d05bbdcb16",
+      "title": "Verificar el comprobante con archivo y texto en Android (#173)",
+      "description": "Verificar el comprobante con archivo y texto en Android (#173)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderReceiptScreen.tsx",
+      "consequence": "El respaldo nativo tiene pruebas con dobles y Edge verifica la proyección. Falta el selector real de Android y el escalado de fuente del panel.",
+      "remediation": "Abrir el comprobante ficticio en Android, aumentar la fuente, verificar la casilla y el total con el pie fijo y abrir el selector con los dos formatos.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "order-receipt-fixed-share",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

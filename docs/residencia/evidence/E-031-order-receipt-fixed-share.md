@@ -63,4 +63,6 @@ Se ejecutaron revisiones adversariales independientes (`gpt-6.2-sol`, sandbox `r
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 480 pruebas PASS · Node `--test`: 9 pruebas PASS · `export:web:local` PASS (`dist` + service worker con 8 archivos precargados, `2601 KB`) |
 | Edge (`scripts/test-order-receipt.mjs`) | PASS · `360×800`, `320×560` y fuente raíz web a `20 px` (`scrollWidth <= 360` y saldo visible sobre el pie; escalado dinámico nativo diferido a Android) con 0 `pageerror` y 0 `console.error` (casilla oculta sin permiso, desmarcada por defecto, Espacio/clic ignorando repetición, alternancias agrupadas en un mismo tick, verificación binaria PNG `IHDR`/`tEXt`/`zTXt`/`iTXt` descomprimido/`IDAT` con autocomprobación negativa más comparación RGBA píxel a píxel contra comprobante limpio sin datos privados ni foto no consentida, abono `$200.00` reflejado al reabrir, fallo `<img>` y URI faltante recuperables, fallback a `Compartir texto`) |
 | Gobierno (`openspec` / residencia / `project-os`) | `openspec validate --all --strict` PASS · `residency:state:check` PASS · `project-os:check` PASS |
-| Android físico / emulador | SKIP · diferido al lote conjunto de `maca_qa` |
+| Android físico / emulador | SKIP · quedan el selector de archivos compartidos y el escalado de fuente nativo (`debt-46d05bbdcb16`) |
+
+El recorrido Edge se repitió a 360 y 320 px. Verificó el pie fijo, la selección de foto, las carreras de carga y el respaldo de texto.
