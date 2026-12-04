@@ -8,6 +8,13 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
   - **Compartir** en contorno azul tinta vive inmediatamente debajo de la tarjeta del cliente conservando su lugar exacto incluso al pasar a «Compartir texto» por fallo PNG.
   - Los seis estados (`borrador`, `enviada`, `vencida`, `aceptada`, `rechazada`, `cancelada`) usan títulos limpios, único momento dorado para el total de la tarjeta, lista plana con líneas divisoras y una sola confirmación inline con retorno de foco.
   - `checkPreview`, el reloj de vigencia y el cierre concurrente protegen el envío y el foco en teclado. [E-030](../evidence/E-030-quote-preview-share-next-to-card.md).
+## 3 de diciembre de 2026: fuente vigente y recuperación en Carga desde Excel
+
+- **Carga desde Excel (#179):**
+  - Al abrir el selector, cancelar en web o nativo conserva la fuente y revisión anteriores.
+  - Elegir un archivo de reemplazo (`csv` o paquete `json`) invalida de inmediato el estado anterior y bloquea «Revisar el plan» mientras lee; lecturas o selectores tardíos quedan descartados.
+  - `import-files.native.ts` conserva el nombre real del archivo cuando está disponible y usa «Lista de Excel» solo como respaldo.
+  - Si 0 filas son válidas, **Corrige el archivo en Excel** muestra la fuente vigente, conteo, errores agrupados de solo lectura y **Elegir archivo o pegar celdas** fijo al pie (`360×800` y `320×560`). [E-029](../evidence/E-029-protect-excel-import-source.md).
 ## 3 de diciembre de 2026: el título es el filtro en historial y agenda
 
 - **Filtros de listas (#167).**

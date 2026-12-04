@@ -1,0 +1,16 @@
+{
+  "resolves": [
+    {
+      "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md. Android 15: conserva selección al cancelar, bloquea más de 2 MiB, permite recuperación a 320 y solo escribe una vez tras confirmar la fila válida.",
+      "id": "debt-91c5b4dbc572"
+    }
+  ],
+  "exceptions": [],
+  "kind": "remediation",
+  "result": "clean",
+  "date": "2026-12-04",
+  "candidates": [],
+  "notes": "Selector real con CSV ficticios. El código del producto queda igual.",
+  "flow": "protect-excel-import-source-android",
+  "schemaVersion": 1
+}
