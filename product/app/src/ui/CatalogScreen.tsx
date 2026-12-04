@@ -1,6 +1,6 @@
 // «Tu catálogo»: bouquets with their photo and price at 100 %, and flowers and supplies grouped as the florist thinks
 // of them (deck slide 4). Opening an item goes to its own screen; the brand bar only shows on the catalog itself.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { formatMoney } from '../catalog/format';
@@ -19,7 +19,7 @@ import { useImage } from './useImage';
 type Tab = 'ramos' | 'insumos';
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
 
-export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; header: ReactNode; onQuote: (model: ModelRecord) => void }) {
+export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (model: ModelRecord) => void }) {
   const [tab, setTab] = useState<Tab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');
@@ -46,7 +46,6 @@ export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; heade
 
   return (
     <View style={styles.flex}>
-      {header}
       <Screen>
         <CatalogMenu addLabel={tab === 'ramos' ? 'Agregar un ramo' : 'Agregar flor o insumo'}
           active={api.phase === 'lista'}

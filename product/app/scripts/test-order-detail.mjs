@@ -157,7 +157,7 @@ try {
   await button('Ver en agenda').click();
   await page.getByRole('tab', { name: 'Pedidos', exact: true, selected: true }).waitFor();
 
-  await button('Ver pedido D1-0003').click();
+  await page.getByRole('button', { name: /^Ver pedido D1-0003, / }).click();
   await button('Anotar anticipo').click();
   await box('Importe del pago').fill('20');
   assert(await button('Guardar anticipo').isEnabled());
@@ -168,7 +168,7 @@ try {
   assert(await button('Confirmar pedido').isEnabled());
   await button('Volver al pedido').click();
   await button('Regresar a Pedidos').click();
-  await button('Ver pedido D1-0004').click();
+  await page.getByRole('button', { name: /^Ver pedido D1-0004, / }).click();
   await text('Ramo para recoger').waitFor();
   await button('Marcar entregado').click();
   await box('Fecha de entrega').waitFor();

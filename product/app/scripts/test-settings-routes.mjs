@@ -46,9 +46,10 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await button(/^Precios y descuentos/).click();
     };
 
-    await suite.test('la marca abre Cuenta, Atrás recorre la pila y el aviso abre el pedido por ID', async () => {
+    await suite.test('Ajustes abre Cuenta, Atrás recorre la pila y el aviso abre el pedido por ID', async () => {
       await page.goto(url);
-      await button(/Abrir.*Tu cuenta y este teléfono/).click();
+      await tab('Ajustes').click();
+      await button(/^Tu cuenta y este teléfono/).click();
       await text('Tu cuenta y este teléfono').waitFor();
       await back();
       await text('Taller MACA').waitFor();
@@ -115,9 +116,22 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await button('Desbloquear').click();
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await tab('Catálogo').click();
-      await button(/Abrir.*Tu cuenta y este teléfono/).click();
+      await page.getByRole('tab', { name: 'Ramos' }).waitFor();
+      await tab('Ajustes').click();
+      assert.equal(await proposed.inputValue(), 'Eventos ficticios');
+      await back();
+      await back();
+      await button(/^Tu cuenta y este teléfono/).click();
       await text('Tu cuenta y este teléfono').waitFor();
       await back();
+      await button(/^Precios y descuentos/).click();
+      await select('Eventos ficticios');
+      assert.equal(await proposed.inputValue(), 'Eventos ficticios');
+      await button('Regresar a Ajustes').click();
+      await button(/^Tu cuenta y este teléfono/).click();
+      await text('Tu cuenta y este teléfono').waitFor();
+      await back();
+      await button(/^Precios y descuentos/).click();
       assert.equal(await proposed.inputValue(), 'Eventos ficticios');
       await button('Guardar precios').click();
       await page.getByText(/Los precios cambiaron mientras los editabas/).waitFor();
@@ -128,6 +142,22 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await button('Descartar cambios').click();
       const bow = page.getByLabel('Promoción de fecha especial');
       await bow.locator('svg').waitFor();
+    });
+
+    await suite.test('descarta el borrador oculto al cambiar de taller', async () => {
+      await prices();
+      await select('Al 69 %');
+      await box('Nombre de Al 69 %').fill('Promoción del primer taller ficticio');
+      await box('Nombre de Promoción del primer taller ficticio').waitFor();
+      await tab('Catálogo').click();
+      await page.getByRole('tab', { name: 'Ramos' }).waitFor();
+      await page.evaluate(() => globalThis.changeScopeFixture());
+      await tab('Ajustes').click();
+      await button(/^Precios y descuentos/).click();
+      assert.equal(await button('Seleccionar Promoción del primer taller ficticio').count(), 0);
+      assert.equal(await button('Guardar precios').count(), 0);
+      await select('Al 69 %');
+      assert.equal(await box('Nombre de Al 69 %').inputValue(), 'Al 69 %');
     });
 
     await suite.test('E1 muestra una sola regla, calcula en vivo y conserva la primera fila', async () => {

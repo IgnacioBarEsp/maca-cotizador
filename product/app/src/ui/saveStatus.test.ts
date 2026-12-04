@@ -25,5 +25,14 @@ describe('estado de guardado de la barra de marca (revisión M3)', () => {
 
   it('sin cuenta dice que se guarda solo aquí, también en una computadora', () => {
     expect(saveStatus({ ...base, linked: false }).label).toBe('Guardado solo aquí');
+    expect(saveStatus({ ...base, linked: false, state: null }).needsAction).toBe(false);
+  });
+
+  it('cuando la sesión fue revocada y ya se limpió linkedCode conserva el aviso accionable (#171)', () => {
+    expect(saveStatus({ ...base, linked: false, state: 'revoked' })).toEqual({
+      label: 'Entra otra vez con tu cuenta',
+      tone: 'warn',
+      needsAction: true,
+    });
   });
 });

@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 173,
+  "change": "order-receipt-fixed-share",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    { "id": "openspec-strict", "status": "passed", "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md", "justification": "openspec validate --all --strict PASS", "profileCondition": null },
+    { "id": "critical-document-presence", "status": "passed", "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md", "justification": "E-031, propuesta, diseño, especificación y bitácora actualizadas y enlazadas", "profileCondition": null },
+    { "id": "relative-link-check", "status": "passed", "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md", "justification": "npm run residency:state:check y project-os:check PASS", "profileCondition": null },
+    { "id": "findability-two-hop-check", "status": "passed", "evidence": "docs/residencia/README.md", "justification": "E-031 enlazado desde docs/residencia/README.md y docs/residencia/evidence/README.md", "profileCondition": null },
+    { "id": "neutrality-check", "status": "passed", "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md", "justification": "Evidencia en tono neutro y con datos ficticios", "profileCondition": null },
+    { "id": "component-or-interaction-tests", "status": "passed", "evidence": "product/app/src/ui/OrdersComponents.test.ts", "justification": "typecheck + pruebas compartidas + Vitest + Node PASS incluyendo Race A, B1, B2 y share.native.ts", "profileCondition": null },
+    { "id": "accessibility-check", "status": "passed", "evidence": "product/app/scripts/test-order-receipt.mjs", "justification": "Casilla accesible con Espacio (ignorando repeat), pie fijo >= 48 px, 0 pageerror/console.error", "profileCondition": null },
+    { "id": "visual-check-when-configured", "status": "passed", "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md", "justification": "3 capturas inspeccionadas (SHA-256 verificados); Gemma 4 PASA en frío y primer vistazo [0, 0, 0]", "profileCondition": null },
+    { "id": "responsive-check-when-configured", "status": "passed", "evidence": "product/app/scripts/test-order-receipt.mjs", "justification": "Edge PASS en 360x800, 320x560 y fuente raíz web 20 px sin desborde ni solapamiento", "profileCondition": null },
+    { "id": "dependency-signal-review", "status": "passed", "evidence": "openspec/changes/archive/2026-12-03-order-receipt-fixed-share/proposal.md", "justification": "Sin dependencias nuevas en package.json ni cambios en lockfile", "profileCondition": null },
+    { "id": "secret-scan", "status": "passed", "evidence": "product/app/scripts/test-order-receipt.mjs", "justification": "Centinelas inspeccionados en DOM, texto, IHDR/tEXt/zTXt/iTXt/IDAT descomprimido y comparación RGBA píxel a píxel contra ?photo&clean", "profileCondition": null }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-order-receipt-fixed-share/proposal.md",
+      "justification": "Issue #173 enlazado en origin/main 3a30373 (DoR 13/13 PASS).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-order-receipt-fixed-share/proposal.md",
+      "justification": "Superficies documentation y ui; cambios en kit.tsx, OrderReceiptScreen.tsx, share.native.ts y pruebas sin alterar dominio compartido ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+      "justification": "E-031 sigue Protocolo 08 con variante B aprobada el 2 de diciembre de 2026 y tabla Paso 5 honesta.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+      "justification": "13 elementos con foto y 1 tarjeta exportable registrados como aceptados por Ignacio en variante B; escalado dinámico nativo y Android diferidos al lote maca_qa.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+      "justification": "Capturas en 360x800 y 320x560 con SHA-256 y Gemma 4 comparadas contra el comportamiento esperado.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-order-receipt.mjs",
+      "justification": "Verificados role=checkbox, aria-checked, Espacio sin repetición y botón fijo >= 48 px accesible.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-order-receipt.mjs",
+      "justification": "Verificados foto faltante/corrupta recuperables a comprobante sin foto, fallo de captura inicial y de recaptura nativa habilitando «Compartir texto».",
+      "profileCondition": null
+    },
+    {
+      "id": "interrupted-run-and-rollback-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/src/ui/OrdersComponents.test.ts",
+      "justification": "Verificadas carreras Race A, Race B1 y Race B2 con montaje seguro, más bloqueo de doble toque al compartir.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+      "justification": "Codex CLI ronda 5 confirmó 0 Blockers y 0 Majors en Código y en UX.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir OrderReceiptScreen.tsx, AmountPanel plain y share.native.ts conservando pedidos, pagos, fotos y proyección pública.",
+    "status": "verified",
+    "evidence": "openspec/changes/archive/2026-12-03-order-receipt-fixed-share/design.md",
+    "justification": "Sin cambios de esquema, almacenamiento ni API remota."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
