@@ -53,7 +53,7 @@
       "id": "accessibility-check",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
-      "justification": "Dos recorridos completos en Edge pasan sin avisos. Verifican el bloqueo de la confirmación y el retorno de foco. La edición con teclado nativo queda en el lote de Android.",
+      "justification": "Edge pasa sin avisos y verifica bloqueo y retorno de foco. El teclado Android conservó una cantidad con siete decimales.",
       "profileCondition": null
     },
     {

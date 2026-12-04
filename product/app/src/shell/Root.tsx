@@ -181,10 +181,10 @@ function Shell({ api }: { api: SessionApi }) {
     setTab('ajustes');
   };
   const header = <BrandBar status={status} onPress={openAccount} />;
-  const begin = (model: ModelRecord, clientId: string | null = null) => {
+  const begin = (model: ModelRecord, clientId: string | null = null, variantId: string | null = null) => {
     if (!api.catalog) return;
     try {
-      const draft = openBouquetQuote(model, api.catalog.materials, api.catalog.factors, null, false, api.catalog.pricing.mode);
+      const draft = openBouquetQuote(model, api.catalog.materials, api.catalog.factors, variantId, false, api.catalog.pricing.mode);
       setQuote(clientId ? editDraft(draft, { clientId }) : draft);
       if (clientId) setPickingBouquet(null);
       api.setMessage('');
@@ -256,7 +256,7 @@ function Shell({ api }: { api: SessionApi }) {
           {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
-          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
+          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={(model, variantId) => begin(model, null, variantId)} />}
           {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
             aria-hidden={Platform.OS !== 'web' && !pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>

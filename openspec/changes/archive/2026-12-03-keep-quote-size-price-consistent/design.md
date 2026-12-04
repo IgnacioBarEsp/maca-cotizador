@@ -19,6 +19,7 @@ Al abrir un ramo con tamaño desde Catálogo (`openBouquetQuote`), `recipeLines`
 2. **Registro en memoria por línea (`WeakMap`).** Cada línea conserva su cantidad base exacta mientras sigue en edición. Modificar una línea reinicia su propia base y las otras conservan la suya. Al reabrir se usa la cantidad guardada. El formato persistido se conserva.
 3. **Validador explícito `parseQuoteQuantity`:** agregar `parseQuoteQuantity` (hasta 7 decimales) junto a `parseQuantity` (3 decimales para recetas) en `format.ts` y conectarlo en `QuoteFlow.tsx` para alinear la edición en pantalla con `dictionary.ts` y `resizeDraft`.
 4. **Foco del editor en web.** Los paneles con `display: none` ya quedan fuera del árbol accesible. La confirmación conserva el editor visible y usa `inert` para impedir que su contenido reciba foco. El recorrido verifica el retorno de foco y mide el subrayado cuando el dato de `onLayout` llega al editor, con la tolerancia existente de tres píxeles.
+5. **Entrada desde Catálogo.** La ficha del ramo pasa a la cotización el mismo identificador de variante que usa al mostrar el precio. «Normal» pasa la receta base. La elección de clienta o de ramo desde Cotizar conserva su comportamiento.
 
 ## Risks / Trade-offs
 

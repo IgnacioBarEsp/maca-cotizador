@@ -38,7 +38,7 @@ interface SizeDraft {
 let counter = 0;
 const draftKey = () => `l${Date.now().toString(36)}${(counter++).toString(36)}`;
 
-export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; model: ModelRecord | null; onDone: (notice: string) => void; onQuote: (model: ModelRecord) => void }) {
+export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; model: ModelRecord | null; onDone: (notice: string) => void; onQuote: (model: ModelRecord, variantId: string | null) => void }) {
   const catalog = api.catalog;
   const [name, setName] = useState(model?.name ?? '');
   const [description, setDescription] = useState(model?.description ?? '');
@@ -71,8 +71,9 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
   const sizesValid = parsedSizes.every((entry) => entry.multiplier !== null && entry.size.label.trim() !== '');
   const recipe: RecipeLine[] = parsedLines.map(({ line, qty }) => ({ materialId: line.materialId, measure: line.measure, qty: qty ?? '0', alternatives: line.alternatives, note: line.note }));
   const variantList: Variant[] = parsedSizes.map(({ size, multiplier }) => ({ id: size.id, label: size.label, multiplier: multiplier ?? '0' }));
+  const variantId = sizeShown === 'base' ? null : sizeShown;
   const preview = linesValid && sizesValid
-    ? modelCost({ id: model?.id ?? 'nuevo', name, recipe, variants: variantList, active }, materials, factors, sizeShown === 'base' ? null : sizeShown)
+    ? modelCost({ id: model?.id ?? 'nuevo', name, recipe, variants: variantList, active }, materials, factors, variantId)
     : null;
   const mainFactor = baseFactor(factors);
   const look = bouquetFor(model?.id ?? (name || 'nuevo'));
@@ -164,7 +165,7 @@ export function RamoScreen({ api, model, onDone, onQuote }: { api: SessionApi; m
         </View>
       )}
       <Screen footer={<View style={styles.footer}>{model?.active && !dirty
-        ? <Button label="Cotizar este ramo" onPress={() => onQuote(model)} />
+        ? <Button label="Cotizar este ramo" onPress={() => onQuote(model, variantId)} />
         : <Button label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving} />}</View>}>
         <View>
           <Photo uri={photoUri} fallback={look} height={190} />

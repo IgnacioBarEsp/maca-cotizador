@@ -19,7 +19,7 @@ import { useImage } from './useImage';
 type Tab = 'ramos' | 'insumos';
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
 
-export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; header: ReactNode; onQuote: (model: ModelRecord) => void }) {
+export function CatalogScreen({ api, header, onQuote }: { api: SessionApi; header: ReactNode; onQuote: (model: ModelRecord, variantId: string | null) => void }) {
   const [tab, setTab] = useState<Tab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');

@@ -21,7 +21,7 @@ Cambio asociado a [#180](https://github.com/IgnacioBarEsp/maca-cotizador/issues/
 | Shared | PASS · 11 archivos, 107 pruebas y `typecheck` PASS |
 | OpenSpec local estricto | PASS · 18 de 18 |
 | Regresión Edge en cotizador (`test-quote-editor.mjs`) | PASS · flujo completo de `QuoteFlow` en Edge a 360 × 800 y 320 × 560 sin errores de consola |
-| Lote Android físico / emulador | SKIP · queda la entrada de cantidades precisas con el teclado nativo (`debt-d135974019e4`) |
+| Android 15 en emulador de 16 KB | PASS · catálogo y cotización coinciden y el teclado acepta siete decimales. Se resolvió `debt-d135974019e4`. |
 
 ## Revisión adversarial independiente (Codex CLI)
 
@@ -43,3 +43,9 @@ La revisión independiente de Codex (`gpt-6.2-sol`, sandbox `read-only`, excluye
 Las 478 pruebas de Vitest, las nueve de Node y los tipos pasaron. La repetición de Edge pasó las diez comprobaciones de interacción, incluido el cambio de tamaño, y falló en la comprobación global de consola por tres avisos de foco dentro de un contenedor con `aria-hidden`. Los tres avisos se reprodujeron con el editor original de `3a30373`. En esa ejecución también apareció una diferencia intermitente en la medición del ancho del subrayado del precio.
 
 La rama corrige ambos hallazgos. En web los paneles ocultos usan `display: none` y el editor visible bajo la confirmación usa `inert`. La prueba del subrayado mide ambos anchos en la misma evaluación y espera la aplicación de `onLayout` sin ampliar la tolerancia de tres píxeles. Pasaron dos recorridos consecutivos completos en Edge, 11 de 11 en cada uno, con cero avisos y el retorno de foco previsto. OpenCode revisó el diagnóstico con un caso ficticio.
+
+## Cotizar el tamaño mostrado en Catálogo
+
+El emulador reprodujo el fallo desde la ficha. El tamaño ficticio «Fracción» mostraba $519.99 y «Cotizar este ramo» abría el tamaño Original a $390.00. La ficha pasa ahora al editor la variante que usa para mostrar el precio. El APK corregido abrió «Fracción» con 0.66665 paquetes a $519.99 y el teclado aceptó 0.6666501. PASS en Android 15, 16 KB y 360 × 800. SHA-256 del APK de prueba `958C5C5455B567EE4AEC491BCDF73A340AEE8CC7D49A91D2642BAAC59C1705C3`.
+
+La regresión en Edge fallaba antes con 48823 centavos en el editor frente a 97647 en Catálogo. Después pasó con el tamaño «Grande» y «Normal», con 12 verificaciones de 12 y cero avisos en el recorrido completo. Tipos y 478 pruebas de App más 9 de Node pasaron.

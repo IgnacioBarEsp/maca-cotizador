@@ -35,6 +35,12 @@ Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet 
 - **WHEN** a bouquet has a line with `0.5` packages and a size with multiplier `1.3333`
 - **THEN** opening that size directly and switching to that size from the base size inside the quoter both yield quantity `0.66665` and the exact same cost and reference prices to the cent.
 
+#### Scenario: Starting from the size displayed in the bouquet sheet
+- **WHEN** the florist selects a size to see its price on the bouquet sheet and taps «Cotizar este ramo»
+- **THEN** the quote opens with that size, its quantities and its displayed price
+- **AND WHEN** she selects «Normal» before quoting
+- **THEN** the quote uses the base recipe and price.
+
 #### Scenario: Small positive scaled quantities remain reachable in both paths
 - **WHEN** a bouquet has quantity `0.001` and a size with multiplier `0.2`
 - **THEN** choosing that size inside the quoter succeeds with quantity `0.0002`, matching opening that size from the catalog.
