@@ -699,6 +699,41 @@
       "resolution": null
     },
     {
+      "id": "debt-23573e6f85b4",
+      "title": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "description": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteShareScreen.tsx",
+      "consequence": "Edge valida la posición y el respaldo de texto. Falta abrir el selector Android con una tarjeta ficticia y comprobar los tipos que recibe.",
+      "remediation": "En el lote Android compartir una cotización de muestra con PNG y leyenda, cancelar el selector y repetir el respaldo de texto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-preview-share-next-to-card",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-03",
+      "resolution": {
+        "flow": "quote-preview-share-next-to-card-android",
+        "evidence": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md. Android: selector image/png con texto, Atrás vuelve a la vista, se puede reintentar y el respaldo abre solo texto."
+      }
+    },
+    {
       "id": "debt-46d05bbdcb16",
       "title": "Verificar el comprobante con archivo y texto en Android (#173)",
       "description": "Verificar el comprobante con archivo y texto en Android (#173)",
@@ -766,6 +801,41 @@
       "resolution": {
         "flow": "quote-history-agenda-android",
         "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md. Android con TalkBack verificó Ver todas, retorno de cotización y aviso de sesión desvinculada."
+      }
+    },
+    {
+      "id": "debt-91c5b4dbc572",
+      "title": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "description": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/import-files.native.ts",
+      "consequence": "Las carreras y la recuperación se reproducen en Edge. Queda el recorrido del selector de archivos real de Android con un CSV ficticio.",
+      "remediation": "En Android seleccionar y cancelar un reemplazo, probar otro archivo que exceda el límite y verificar que no resurja la lista anterior en la revisión. Confirmar el nombre que devuelve el selector.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "protect-excel-import-source",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "protect-excel-import-source-android",
+        "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md. Android 15: conserva selección al cancelar, bloquea más de 2 MiB, permite recuperación a 320 y solo escribe una vez tras confirmar la fila válida."
       }
     },
     {

@@ -12,7 +12,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Notice, Row, Screen, Tag, Tap, Title, useBack } from './kit';
+import { BackBar, Body, Button, Notice, Row, Screen, Tap, Title, useBack } from './kit';
 import { Icon } from './art';
 import { webWriteStyle } from './OrderKit';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
@@ -31,51 +31,82 @@ interface Props {
   onOrder: (id: string) => void;
 }
 
-const STATUS: Record<QuoteStatus, string> = {
-  borrador: 'Borrador',
-  enviada: 'Enviada',
-  aceptada: 'Aceptada',
-  rechazada: 'Rechazada',
-  cancelada: 'Cancelada',
+const STATUS_TITLES: Record<QuoteStatus | 'vencida', string> = {
+  borrador: 'Lista para enviar',
+  enviada: 'Cotización enviada',
+  vencida: 'Cotización vencida',
+  aceptada: 'Cotización aceptada',
+  rechazada: 'Cotización rechazada',
+  cancelada: 'Cotización cancelada',
 };
 
+const CLOSING_OPTIONS: readonly ClosingStatus[] = ['aceptada', 'rechazada', 'cancelada'];
 type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
 
 export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [more, setMore] = useState(false);
   const [copyName, setCopyName] = useState<string | null>(null);
   const [copyFocused, setCopyFocused] = useState(false);
   const copyAction = useRef<View>(null);
   const restoreCopyFocus = useRef(false);
+  const [closing, setClosing] = useState<ClosingStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const closeRefs = useRef(new Map<ClosingStatus, View>()).current;
+  const lastClosingTrigger = useRef<ClosingStatus | null>(null);
+  const restoreClosingFocus = useRef<ClosingStatus | null>(null);
+  const restoreFallbackFocus = useRef(false);
+  const backControlRef = useRef<View>(null);
+  const confirmButtonRef = useRef<View>(null);
+
   const closeCopy = () => {
     restoreCopyFocus.current = true;
     setCopyName(null);
     setCopyFocused(false);
   };
 
-  const [closing, setClosing] = useState<ClosingStatus | null>(null);
-  const [busy, setBusy] = useState(false);
   useLayoutEffect(() => {
     if (copyName === null && restoreCopyFocus.current && !busy) {
       restoreCopyFocus.current = false;
       copyAction.current?.focus();
     }
   }, [copyName, busy]);
+
+  useLayoutEffect(() => {
+    if (closing !== null) {
+      confirmButtonRef.current?.focus();
+      return;
+    }
+    const target = restoreClosingFocus.current;
+    if (target && !busy) {
+      restoreClosingFocus.current = null;
+      closeRefs.get(target)?.focus();
+    }
+  }, [closing, busy, closeRefs]);
+
+  useLayoutEffect(() => {
+    if (restoreFallbackFocus.current && copyName === null && closing === null && !busy) {
+      restoreFallbackFocus.current = false;
+      backControlRef.current?.focus();
+    }
+  }, [copyName, closing, busy]);
+
   const writing = useRef(false);
   const card = useRef<View>(null);
   const [cardLayout, setCardLayout] = useState('');
   const [image, setImage] = useState<{ content: SharedQuote; layout: string; photo: string | null; result: PreparedQuoteImage | ShareProblem } | null>(null);
   const current = api.quoteData?.quotes.find((item) => item.id === quote.id) ?? quote;
-  const { uri: photoUri, pending: photoPending } = useImageSource(api, cardPhotoKey(current, photoKey));
+  const activePhotoKey = cardPhotoKey(current, photoKey);
+  const { uri: photoUri, pending: photoPending } = useImageSource(api, activePhotoKey);
   // A photo still downloading from the other phone must not block the image for long (review 2, Minor 3).
-  const [photoGaveUp, setPhotoGaveUp] = useState(false);
+  const [photoGaveUpKey, setPhotoGaveUpKey] = useState<string | null>(null);
   useEffect(() => {
-    if (!photoPending) return undefined;
-    const timer = setTimeout(() => setPhotoGaveUp(true), 4000);
+    if (!photoPending || !activePhotoKey) return undefined;
+    const key = activePhotoKey;
+    const timer = setTimeout(() => setPhotoGaveUpKey(key), 4000);
     return () => clearTimeout(timer);
-  }, [photoPending]);
+  }, [activePhotoKey, photoPending]);
+  const photoGaveUp = activePhotoKey !== null && photoGaveUpKey === activePhotoKey;
   const [photoLoad, setPhotoLoad] = useState<{ uri: string; failed: boolean } | null>(null);
   const photoSettled = (photoGaveUp && !photoUri) || (!photoPending && (!photoUri || photoLoad?.uri === photoUri));
   const cardPhoto = photoLoad?.uri === photoUri && photoLoad?.failed ? null : photoUri;
@@ -87,7 +118,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     ? quoteOrder(current.id, api.orderData?.orders ?? [], api.conflicts, api.failed) : null;
   const linkedOrder = conversion?.order;
   const confirming = confirmQuoteStatus(closing, current.status);
-  const now = useQuoteClock(waiting);
+  const now = useQuoteClock(draft || waiting);
   const expired = isExpired(current, now);
   const validDays = api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS;
   const depositPercent = (draft ? api.quoteData?.depositPercent : current.shareDepositPercent) ?? DEFAULT_DEPOSIT;
@@ -101,7 +132,26 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const prepared = photoSettled && image && image.content === shared && image.layout === cardLayout && image.photo === cardPhoto
     ? image.result
     : null;
+  const imageProblem = Boolean(shareable && prepared && 'problem' in prepared);
   const [brand, ...tagline] = shared?.shopName.split(' ') ?? [];
+
+  useEffect(() => {
+    let closedConcurrently = false;
+    if (!draft && copyName !== null) {
+      restoreCopyFocus.current = false;
+      setCopyName(null);
+      setCopyFocused(false);
+      closedConcurrently = true;
+    }
+    if (!waiting && closing !== null) {
+      restoreClosingFocus.current = null;
+      setClosing(null);
+      closedConcurrently = true;
+    }
+    if (closedConcurrently) {
+      restoreFallbackFocus.current = true;
+    }
+  }, [draft, waiting, copyName, closing]);
 
   useEffect(() => {
     if (!shareable || !shared || !card.current || !cardLayout || !photoSettled) return;
@@ -119,7 +169,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   }, [shareable, shared, cardLayout, cardPhoto, photoSettled]);
 
   const back = () => {
-    if (!writing.current) onBack();
+    if (writing.current) return;
+    if (copyName !== null) {
+      closeCopy();
+      return;
+    }
+    onBack();
   };
   useBack(back, api.phase !== 'bloqueada' && api.phase !== 'frase');
 
@@ -147,7 +202,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           { title, finalPriceCents, validUntil },
           { description: candidate.shareDescription, depositPercent: candidate.shareDepositPercent ?? DEFAULT_DEPOSIT },
         ) : null;
-        if (JSON.stringify(next) !== JSON.stringify(shared)) {
+        if (JSON.stringify(next) !== JSON.stringify(shared)
+          || (candidate.sharePhotoKey ?? null) !== (cardPhotoKey(current, photoKey) ?? null)) {
           throw new Error('La tarjeta cambió. Revísala antes de compartir.');
         }
       } : undefined,
@@ -155,7 +211,6 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     if (updated) {
       onUpdated(updated);
       if (status === 'enviada' || status === 'aceptada') successHaptic();
-      setMore(false);
       setClosing(null);
     }
     return updated;
@@ -188,17 +243,202 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     const version = await api.change((deps) => anotherVersion(deps, current));
     if (version) onVersion(version);
   });
-  const statusLabel = expired ? 'Vencida' : STATUS[current.status];
+
+  const displayTitle = STATUS_TITLES[waiting && expired ? 'vencida' : current.status];
+  const primaryAction = shareable ? (
+    <Button
+      variant="secondary"
+      style={styles.outlinePrimary}
+      label={imageProblem ? 'Compartir texto' : 'Compartir'}
+      onPress={() => share()}
+      disabled={busy || !prepared}
+    />
+  ) : conversion ? (
+    linkedOrder ? (
+      <Button
+        variant="secondary"
+        style={styles.outlinePrimary}
+        label={`Ver pedido ${linkedOrder.folio}`}
+        onPress={() => onOrder(linkedOrder.id)}
+        disabled={busy}
+      />
+    ) : conversion.blocked ? (
+      <Notice tone="info">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
+    ) : api.ordersEnabled ? (
+      <Button
+        variant="secondary"
+        style={styles.outlinePrimary}
+        label="Convertir en pedido"
+        onPress={() => onConvert(current.id)}
+        disabled={busy}
+      />
+    ) : (
+      <Notice>{ORDERS_PAUSED}</Notice>
+    )
+  ) : waiting && expired ? (
+    <Button
+      variant="secondary"
+      style={styles.outlinePrimary}
+      label="Hacer otra versión"
+      onPress={copyForEditing}
+      disabled={busy}
+    />
+  ) : null;
+
+  const secondaryRows: Array<{ key: string; node: React.ReactNode }> = [];
+  if (draft) {
+    secondaryRows.push({
+      key: 'sent',
+      node: (
+        <Tap wide instant style={styles.actionRow} disabled={busy} accessibilityLabel="Ya la envié" onPress={() => share(true)}>
+          <Text style={styles.actionRowText}>Ya la envié</Text>
+        </Tap>
+      ),
+    });
+    if (copyName === null) {
+      secondaryRows.push({
+        key: 'save-model',
+        node: (
+          <Tap ref={copyAction} wide instant style={styles.actionRow} disabled={busy} accessibilityLabel="Guardar como ramo nuevo"
+            onPress={() => setCopyName(current.title)}>
+            <Text style={styles.actionRowText}>Guardar como ramo nuevo</Text>
+          </Tap>
+        ),
+      });
+    } else {
+      secondaryRows.push({
+        key: 'save-model-inline',
+        node: (
+          <View style={styles.inlinePanel}>
+            <View style={styles.copyNameRow}>
+              <TextInput
+                autoFocus
+                selectTextOnFocus
+                accessibilityLabel="Nombre del ramo nuevo"
+                value={copyName}
+                onChangeText={setCopyName}
+                style={[styles.copyInput, copyFocused && styles.copyInputFocused, Platform.OS === 'web' && webWriteStyle]}
+                editable={!busy}
+                onFocus={() => setCopyFocused(true)}
+                onBlur={() => setCopyFocused(false)}
+                onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Escape' && !writing.current) closeCopy(); }}
+                onAccessibilityEscape={() => { if (!writing.current) closeCopy(); }}
+              />
+              <Icon name="pencil" size={14} />
+            </View>
+            <Row style={styles.inlineButtons}>
+              <Tap instant style={styles.inlineBtn} disabled={busy || !copyName.trim()} accessibilityLabel="Guardar"
+                onKeyDown={(event) => { if (event.key === 'Escape' && !writing.current) closeCopy(); }}
+                onPress={() => perform(async () => {
+                  const result = await api.change((deps) => saveQuoteAsModel(deps, current, copyName.trim(), description ?? ''));
+                  if (result) {
+                    closeCopy();
+                    setFeedback({ tone: 'ok', message: 'El ramo nuevo ya está en tu catálogo.' });
+                  }
+                })}>
+                <Text style={styles.inlineBtnPrimary}>Guardar</Text>
+              </Tap>
+              <Tap instant style={styles.inlineBtn} disabled={busy} accessibilityLabel="Cancelar"
+                onKeyDown={(event) => { if (event.key === 'Escape' && !writing.current) closeCopy(); }}
+                onPress={closeCopy}>
+                <Text style={styles.inlineBtnMuted}>Cancelar</Text>
+              </Tap>
+            </Row>
+          </View>
+        ),
+      });
+    }
+  } else if (!expired) {
+    secondaryRows.push({
+      key: 'another-version',
+      node: (
+        <Tap wide instant style={styles.actionRow} disabled={busy} accessibilityLabel="Hacer otra versión" onPress={copyForEditing}>
+          <Text style={styles.actionRowText}>Hacer otra versión</Text>
+        </Tap>
+      ),
+    });
+  }
+
+  if (waiting && confirming === null) {
+    for (const status of CLOSING_OPTIONS) {
+      secondaryRows.push({
+        key: `close-${status}`,
+        node: (
+          <Tap
+            ref={(node) => { if (node) closeRefs.set(status, node); else closeRefs.delete(status); }}
+            wide
+            instant
+            style={styles.actionRow}
+            disabled={busy}
+            accessibilityLabel={closeQuoteActions[status].label}
+            onPress={() => {
+              lastClosingTrigger.current = status;
+              setClosing(status);
+            }}
+          >
+            <Text style={[styles.actionRowText, status === 'cancelada' && styles.actionRowDanger]}>
+              {closeQuoteActions[status].label}
+            </Text>
+          </Tap>
+        ),
+      });
+    }
+  } else if (waiting && confirming) {
+    secondaryRows.push({
+      key: `confirm-${confirming}`,
+      node: (
+        <View style={styles.inlinePanel}>
+          <Body>{closeQuoteActions[confirming].question}</Body>
+          <Row style={styles.inlineButtons}>
+            <Tap
+              ref={confirmButtonRef}
+              instant
+              style={styles.inlineBtn}
+              disabled={busy}
+              accessibilityLabel={closeQuoteActions[confirming].confirm}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !writing.current) {
+                  restoreClosingFocus.current = confirming;
+                  setClosing(null);
+                }
+              }}
+              onPress={() => perform(async () => { await changeStatus(confirming); })}
+            >
+              <Text style={[styles.inlineBtnStrong, confirming === 'cancelada' && styles.actionRowDanger]}>
+                {closeQuoteActions[confirming].confirm}
+              </Text>
+            </Tap>
+            <Tap
+              instant
+              style={styles.inlineBtn}
+              disabled={busy}
+              accessibilityLabel="No, volver"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && !writing.current) {
+                  restoreClosingFocus.current = confirming;
+                  setClosing(null);
+                }
+              }}
+              onPress={() => {
+                restoreClosingFocus.current = confirming;
+                setClosing(null);
+              }}
+            >
+              <Text style={styles.inlineBtnMuted}>No, volver</Text>
+            </Tap>
+          </Row>
+        </View>
+      ),
+    });
+  }
 
   return (
     <View style={styles.root}>
-      <BackBar label={backLabel} onPress={back} />
+      <BackBar controlRef={backControlRef} label={backLabel} onPress={back} />
       <Screen>
         <View style={styles.intro}>
-          <Title>{draft ? 'Lista para enviar' : 'Cotización'}</Title>
+          <Title>{displayTitle}</Title>
           {client ? <Body muted>{`Para ${client.name}`}</Body> : null}
-          {shared && <Body>Así la verá tu cliente.</Body>}
-          {!draft && <Row><Tag tone={current.status === 'aceptada' ? 'sage' : statusLabel === 'Vencida' ? 'gold' : 'neutral'}>{statusLabel}</Tag></Row>}
         </View>
         {shared ? (
           <View ref={card} collapsable={false} style={styles.card}
@@ -230,74 +470,20 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
             <Text style={styles.description}>{`Anticipo para reservar: ${shared.deposit}`}</Text>
           </View>
         ) : (
-          <Card><Title size="title">{title}</Title></Card>
+          <View style={styles.card}><Title size="title">{title}</Title></View>
         )}
-        {shared && <Notice tone="ok">No incluye tus costos ni tus precios de referencia.</Notice>}
+        {primaryAction}
+        {imageProblem && (
+          <Text accessibilityLiveRegion="polite" style={styles.prepError}>No pude preparar la imagen.</Text>
+        )}
         {feedback && <Notice animated tone={feedback.tone}>{feedback.message}</Notice>}
         {api.message !== '' && <Notice animated tone="error">{api.message}</Notice>}
-        {expired && <Notice tone="warn">Ya venció. Haz otra versión para enviarla con una nueva vigencia.</Notice>}
-        {(shareable || draft) && (
-          <View style={styles.actions}>
-            {shareable && (
-              <>
-                <Button label="Compartir" onPress={() => share()} disabled={busy || !prepared} />
-                {prepared && 'problem' in prepared && <Body muted>{prepared.problem}</Body>}
-                {draft && <Button label="Ya la envié" variant="quiet" onPress={() => share(true)} disabled={busy} />}
-              </>
-            )}
-            {draft && (copyName === null ? (
-              <Tap ref={copyAction} style={styles.copyAction} disabled={busy} onPress={() => setCopyName(current.title)}>
-                <Text style={styles.copyActionText}>Guardar como ramo nuevo</Text>
-              </Tap>
-            ) : (
-              <>
-                <View style={styles.copyNameRow}>
-                  <TextInput autoFocus selectTextOnFocus accessibilityLabel="Nombre del ramo nuevo" value={copyName} onChangeText={setCopyName}
-                    style={[styles.copyInput, copyFocused && styles.copyInputFocused, Platform.OS === 'web' && webWriteStyle]} editable={!busy}
-                    onFocus={() => setCopyFocused(true)} onBlur={() => setCopyFocused(false)}
-                    onKeyPress={({ nativeEvent }) => { if (nativeEvent.key === 'Escape' && !writing.current) closeCopy(); }}
-                    onAccessibilityEscape={() => { if (!writing.current) closeCopy(); }} />
-                  <Icon name="pencil" size={14} />
-                </View>
-                <Row>
-                  <Button variant="quiet" label="Guardar" disabled={busy || !copyName.trim()} onPress={() => perform(async () => {
-                    const result = await api.change((deps) => saveQuoteAsModel(deps, current, copyName.trim(), description ?? ''));
-                    if (result) {
-                      closeCopy();
-                      setFeedback({ tone: 'ok', message: 'El ramo nuevo ya está en tu catálogo.' });
-                    }
-                  })} />
-                  <Button variant="quiet" label="Cancelar" disabled={busy} onPress={closeCopy} />
-                </Row>
-              </>
+        {secondaryRows.length > 0 && (
+          <View style={styles.actionList}>
+            {secondaryRows.map(({ key, node }, index) => (
+              <View key={key} style={index > 0 ? styles.actionDivider : undefined}>{node}</View>
             ))}
           </View>
-        )}
-        {conversion?.recovered && <Notice tone="info">Esta cotización ya tiene un pedido. Usa el folio que quedó en la cuenta.</Notice>}
-        {conversion && (linkedOrder ? (
-          <Button label={`Ver pedido ${linkedOrder.folio}`} onPress={() => onOrder(linkedOrder.id)} />
-        ) : conversion.blocked ? (
-          <Notice tone="warn">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
-        ) : api.ordersEnabled ? <Button label="Convertir en pedido" onPress={() => onConvert(current.id)} disabled={busy} />
-          : <Notice>{ORDERS_PAUSED}</Notice>)}
-        {!draft && <Button label="Hacer otra versión" variant={expired ? 'primary' : 'quiet'} onPress={copyForEditing} disabled={busy} />}
-        {waiting && confirming === null && (
-          <View style={styles.actions}>
-            <Button label={closeQuoteActions.aceptada.label} icon="check" onPress={() => setClosing('aceptada')} disabled={busy} />
-            <Button label={closeQuoteActions.rechazada.label} variant="secondary" onPress={() => setClosing('rechazada')} disabled={busy} />
-            <Button label="Otras opciones" icon="mas" variant="quiet" onPress={() => setMore((open) => !open)} disabled={busy} />
-            {more && <Button label={closeQuoteActions.cancelada.label} variant="danger" onPress={() => setClosing('cancelada')} disabled={busy} />}
-          </View>
-        )}
-        {confirming && (
-          <Card>
-            <Body>{closeQuoteActions[confirming].question}</Body>
-            <Row>
-              <Button label={closeQuoteActions[confirming].confirm} variant={confirming === 'cancelada' ? 'danger' : 'primary'} disabled={busy}
-                onPress={() => perform(async () => { await changeStatus(confirming); })} />
-              <Button label="No, volver" variant="quiet" disabled={busy} onPress={() => setClosing(null)} />
-            </Row>
-          </Card>
         )}
       </Screen>
     </View>
@@ -306,7 +492,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
-  intro: { gap: space.sm },
+  intro: { gap: space.xs },
   card: { backgroundColor: color.paper, borderColor: color.line, borderWidth: 1, borderRadius: radius.xl, padding: space.lg, gap: space.md },
   wordmark: { ...type.heading, letterSpacing: 3, textAlign: 'center' },
   tagline: { ...type.small, fontFamily: fontAssets.serifItalic, color: color.blue, textAlign: 'center' },
@@ -316,10 +502,20 @@ const styles = StyleSheet.create({
   total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
   totalLabel: { ...type.label, color: color.goldText },
-  actions: { gap: space.sm },
-  copyAction: { minHeight: TARGET, justifyContent: 'center', alignItems: 'center' },
-  copyActionText: { ...type.button, color: color.blue },
+  prepError: { ...type.small, color: color.danger },
+  outlinePrimary: { minHeight: TARGET, borderRadius: radius.lg, borderWidth: 1.5, borderColor: color.ink, backgroundColor: 'transparent' },
+  actionList: { width: '100%' },
+  actionDivider: { borderTopWidth: 1, borderTopColor: color.line },
+  actionRow: { minHeight: TARGET, justifyContent: 'center', width: '100%' },
+  actionRowText: { ...type.button, color: color.blue },
+  actionRowDanger: { color: color.danger },
+  inlinePanel: { paddingTop: space.sm, paddingBottom: space.xs, gap: space.xs },
   copyNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   copyInput: { ...type.heading, flex: 1, minHeight: TARGET, padding: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   copyInputFocused: { borderBottomWidth: 2, borderBottomColor: color.blue },
+  inlineButtons: { columnGap: space.lg, rowGap: 0 },
+  inlineBtn: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
+  inlineBtnPrimary: { ...type.button, color: color.blue },
+  inlineBtnStrong: { ...type.button, color: color.ink },
+  inlineBtnMuted: { ...type.strong, color: color.muted },
 });
