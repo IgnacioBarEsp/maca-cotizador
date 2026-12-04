@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "special-dates-reminders",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar entrega y arranque desde Fechas especiales en Android (#135)",
+      "artifact": "product/app/src/platform/notifications.native.ts",
+      "source": "Validación pendiente en el lote físico de Android",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La navegación desde un aviso tras un cierre está comprobada con la plataforma simulada. Falta la entrega real con la app cerrada y un aviso de pedido concurrente.",
+      "remediation": "Con el APK de QA, programar un aviso de cada canal, recibir Fechas especiales con la app cerrada y comprobar que abre la promoción sin guardar. Apagar Fechas especiales y verificar que el aviso de Pedidos sigue presente.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Revisar E-033 y pruebas de la plataforma nativa simulada.",
+        "result": "Confirmada la evidencia simulada. Queda pendiente verificar en Android físico.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Pruebas de código y diseño verificadas localmente. Se conserva pendiente el recorrido en un dispositivo físico."
+}

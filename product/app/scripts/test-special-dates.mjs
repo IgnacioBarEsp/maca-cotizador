@@ -38,7 +38,14 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
         const errors = [];
         page.on('pageerror', (error) => errors.push(error.message));
         try {
-          await page.goto('http://127.0.0.1:' + server.address().port);
+          const url = 'http://127.0.0.1:' + server.address().port;
+          await page.route('**/*', (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
+          await page.goto(url + '/?sin-fechas');
+          await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+          await page.getByRole('button', { name: 'Restaurar fechas de México' }).click();
+          await page.getByRole('button', { name: 'Ver tus 7 fechas' }).waitFor();
+
+          await page.goto(url);
           await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
           const reminders = page.getByRole('switch', { name: 'Fechas especiales' });
           await reminders.waitFor();
@@ -82,7 +89,7 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await promoName.waitFor({ state: 'hidden' });
           assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), before);
 
-          await page.goto('http://127.0.0.1:' + server.address().port + '/?promo');
+          await page.goto(url + '/?promo');
           await page.getByRole('tab', { name: 'Clientes', exact: true }).click();
           await page.getByRole('button', { name: /Florista ficticia/ }).click();
           await page.getByRole('button', { name: /Cotización de prueba/ }).click();

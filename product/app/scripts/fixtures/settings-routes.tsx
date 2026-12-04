@@ -108,7 +108,8 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [phase, setPhase] = useState('lista');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
-  const [specialDates, setSpecialDates] = useState<SpecialDatesState>(DEFAULT_SPECIAL_DATES_STATE);
+  const [specialDates, setSpecialDates] = useState<SpecialDatesState>(() => new URL(location.href).searchParams.has('sin-fechas')
+    ? { ...DEFAULT_SPECIAL_DATES_STATE, dates: [] } : DEFAULT_SPECIAL_DATES_STATE);
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;

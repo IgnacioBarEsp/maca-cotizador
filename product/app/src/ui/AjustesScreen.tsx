@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
-import { formatSpecialDate, isValidMonthDay, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, type SpecialDate } from '../specialDates/dates';
+import { DEFAULT_SPECIAL_DATES, formatSpecialDate, isValidMonthDay, MAX_SPECIAL_DATES, sortUpcomingSpecialDates, type SpecialDate } from '../specialDates/dates';
 import { Icon } from './art';
 import { DeviceScreen } from './DeviceScreen';
 import { HelpScreen } from './HelpScreen';
@@ -77,6 +77,8 @@ export function AjustesScreen({
   const upcoming = sortUpcomingSpecialDates(api.specialDates.dates, new Date());
   const visibleDates = expandedDates ? upcoming : upcoming.slice(0, 3);
   const canAddDate = upcoming.length < MAX_SPECIAL_DATES;
+  const canRestoreDates = expandedDates || (upcoming.length <= 3
+    && DEFAULT_SPECIAL_DATES.some((base) => !upcoming.some((entry) => entry.id === base.id)));
 
   const startEdit = (entry: SpecialDate) => {
     setDateError('');
@@ -212,7 +214,7 @@ export function AjustesScreen({
               <Text style={styles.addDateLabel}>Agregar fecha</Text>
             </Tap>
           ) : null}
-          {expandedDates && (
+          {canRestoreDates && (
             <Button
               compact
               variant="quiet"

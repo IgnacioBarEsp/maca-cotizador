@@ -37,4 +37,4 @@ Issue de origen: [#135](https://github.com/IgnacioBarEsp/maca-cotizador/issues/1
 - **Superficies:** `documentation`, `ui`, `backend-api`, `data-migration-sync`.
 - **Riesgos y mitigaciones:** colisión temporal/DST mitigada usando fecha local de México (`UTC-6`) y pruebas con reloj fijo; compatibilidad con versión previa verificada con diccionario opcional y pruebas de ida y vuelta en App y Worker; ahorro/descuento nunca automático garantizado preparando solo un borrador en `SettingsScreen`.
 - **Dependencias:** `#121`, `#123` y `#126` cerrados (`DoR 13/13`). Cumpleaños de clientas diferidos a `134-B`.
-- **Evidencia y retroceso:** evidencia en [E-033](../../../docs/residencia/evidence/E-033-special-dates-reminders.md). Revertible apagando el interruptor / revirtiendo el PR sin migraciones D1.
+- **Evidencia y retroceso:** evidencia en [E-033](../../../../docs/residencia/evidence/E-033-special-dates-reminders.md). Revertible apagando el interruptor / revirtiendo el PR sin migraciones D1.

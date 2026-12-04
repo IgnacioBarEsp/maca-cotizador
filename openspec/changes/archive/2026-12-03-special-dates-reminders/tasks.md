@@ -18,6 +18,6 @@
 
 ## 4. Evidencia, revisión adversarial y cierre
 
-- [ ] 4.1 Ejecutar Gemma 4 (`cold-open.mjs --orden`) en capturas `E-033`, registrar veredictos y descargar el modelo.
-- [ ] 4.2 Completar [E-033](../../../docs/residencia/evidence/E-033-special-dates-reminders.md), guías (`residency-state-review.json`, guía 04, READMEs) y `readiness.json`.
-- [ ] 4.3 Superar revisión adversarial independiente en código y UX (`0 Blockers, 0 Majors`) y pasar las suites completas de `shared`, `server`, `app`, `export:web:local` y gobernanza raíz.
+- [x] 4.1 Ejecutar Gemma 4 (`cold-open.mjs --orden`) en capturas `E-033`, registrar veredictos y descargar el modelo.
+- [x] 4.2 Completar [E-033](../../../../docs/residencia/evidence/E-033-special-dates-reminders.md), guías (`residency-state-review.json`, guía 04, READMEs) y `readiness.json`.
+- [x] 4.3 Superar revisión adversarial independiente en código y UX (`0 Blockers, 0 Majors`) y pasar las suites completas de `shared`, `server`, `app`, `export:web:local` y gobernanza raíz.

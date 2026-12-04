@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-b82458fb57a8",
+      "title": "Verificar entrega y arranque desde Fechas especiales en Android (#135)",
+      "description": "Verificar entrega y arranque desde Fechas especiales en Android (#135)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/platform/notifications.native.ts",
+      "consequence": "La navegación desde un aviso tras un cierre está comprobada con la plataforma simulada. Falta la entrega real con la app cerrada y un aviso de pedido concurrente.",
+      "remediation": "Con el APK de QA, programar un aviso de cada canal, recibir Fechas especiales con la app cerrada y comprobar que abre la promoción sin guardar. Apagar Fechas especiales y verificar que el aviso de Pedidos sigue presente.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "special-dates-reminders",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

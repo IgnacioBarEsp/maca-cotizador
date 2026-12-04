@@ -39,7 +39,7 @@ describe('catálogo y programación de fechas especiales (#135)', () => {
   });
 
   it('persiste fechas locales en el teléfono con tolerancia a valores corruptos', async () => {
-    let raw: string | null = null;
+    let raw: string | null = '{incompleto';
     const store = createSpecialDatesStore({
       read: async () => raw,
       write: async (_k, json) => { raw = json; },
@@ -57,6 +57,27 @@ describe('catálogo y programación de fechas especiales (#135)', () => {
     await reloaded.load();
     expect(reloaded.getSnapshot().enabled).toBe(true);
     expect(reloaded.getSnapshot().dates.some((item) => item.id === 'custom-1' && item.custom)).toBe(true);
+  });
+
+  it('reintenta una lectura interrumpida y conserva el estado ante una escritura fallida', async () => {
+    const saved = { enabled: true, dates: [{ id: 'propia', name: 'Fiesta ficticia', month: 5, day: 15, custom: true }] };
+    let raw = JSON.stringify(saved);
+    let readFails = true;
+    let writeFails = false;
+    const store = createSpecialDatesStore({
+      read: async () => { if (readFails) throw new Error('Lectura interrumpida'); return raw; },
+      write: async (_key, value) => { if (writeFails) throw new Error('Escritura interrumpida'); raw = value; },
+    });
+    const turnOff = () => store.save((value) => ({ ...value, enabled: false }));
+    await expect(turnOff()).rejects.toThrow('No pude leer');
+    expect(JSON.parse(raw)).toEqual(saved);
+    readFails = false;
+    writeFails = true;
+    await expect(turnOff()).rejects.toThrow('Escritura interrumpida');
+    expect(store.getSnapshot()).toEqual(saved);
+    writeFails = false;
+    await turnOff();
+    expect(JSON.parse(raw)).toEqual({ ...saved, enabled: false });
   });
 
   it('programa avisos 7 días antes a las 09:00 CST y nunca borra avisos de pedidos al apagar o cambiar', async () => {

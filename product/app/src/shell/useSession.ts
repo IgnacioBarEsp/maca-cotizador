@@ -117,8 +117,13 @@ export function useSession() {
     if (!specialDateNotificationPlatform.supported) return;
     const version = ++specialDateReminderVersion.current;
     try {
-      await phoneSpecialDates.load();
+      const loaded = await phoneSpecialDates.load();
       if (specialDateReminderVersion.current !== version) return;
+      // Until the saved schedule is known, leave the phone's pending notices alone.
+      if (!loaded) {
+        setSpecialDateReminderStatus('error');
+        return;
+      }
       const state = phoneSpecialDates.getSnapshot();
       const request = state.enabled && requestSpecialDatePermission.current;
       if (request) requestSpecialDatePermission.current = false;

@@ -110,7 +110,8 @@ export function createSpecialDatesStore(storage: {
   write(key: string, json: string): Promise<void>;
 }) {
   let snapshot = DEFAULT_SPECIAL_DATES_STATE;
-  let loading: Promise<void> | undefined;
+  let loading: Promise<boolean> | undefined;
+  let loaded = false;
   let writes: Promise<unknown> = Promise.resolve();
   const listeners = new Set<() => void>();
 
@@ -119,22 +120,33 @@ export function createSpecialDatesStore(storage: {
     for (const notify of listeners) notify();
   }
 
-  function load(): Promise<void> {
+  function load(): Promise<boolean> {
+    if (loaded) return Promise.resolve(true);
     loading ??= (async () => {
       const raw = await storage.read(SPECIAL_DATES_KEY);
-      if (raw === null) return;
-      const parsed = JSON.parse(raw) as Partial<SpecialDatesState> | null;
-      publish({
-        enabled: typeof parsed?.enabled === 'boolean' ? parsed.enabled : false,
-        dates: sanitizeDates(parsed?.dates),
-      });
-    })().catch(() => undefined);
+      let parsed: Partial<SpecialDatesState> | null = null;
+      if (raw !== null) {
+        try {
+          parsed = JSON.parse(raw) as Partial<SpecialDatesState> | null;
+        } catch (error) {
+          if (!(error instanceof SyntaxError)) throw error;
+        }
+      }
+      loaded = true;
+      if (parsed !== null) {
+        publish({
+          enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : false,
+          dates: sanitizeDates(parsed.dates),
+        });
+      }
+      return true;
+    })().catch(() => false).finally(() => { loading = undefined; });
     return loading;
   }
 
   function save(update: (current: SpecialDatesState) => SpecialDatesState): Promise<void> {
     const write = writes.then(async () => {
-      await load();
+      if (!(await load())) throw new Error('No pude leer las fechas guardadas.');
       const next = update(snapshot);
       const clean: SpecialDatesState = {
         enabled: Boolean(next.enabled),
