@@ -8,6 +8,18 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
   - El nombre subrayado con lápiz y el importe base al frente permiten editar el ramo en el lugar sin hojas modales.
   - La receta muestra 3 líneas y «Ver N más» con búsqueda integrada de flores e insumos, conversión exacta entre unidad y paquete, y tamaños editables por multiplicador.
   - Guarda de cambios al regresar o cambiar de pestaña y detección de desbordes antes de guardar; probado en Edge, con Gemma 4 y revisión adversarial en [E-026](../evidence/E-026-bouquet-sheet-in-place.md).
+## 3 de diciembre de 2026: comprobante del pedido con Compartir fijo al pie
+
+- **Comprobante del pedido (#173):**
+  - El botón **Compartir** compacto queda fijo en el pie fuera del desplazamiento (`>= 48 px`), sin tapar `Total`, `Pagado` ni `Saldo` a `360×800`, `320×560` ni en escala ampliada.
+  - Se retiró el rótulo `Folio del pedido`, el regalo dorado queda como único acento dorado y `AmountPanel plain` muestra el total en papel y tinta.
+  - La casilla accesible «Incluir la foto de referencia» aparece solo con consentimiento `shareImage` y llave válida, desmarcada por defecto, y recupera a comprobante usable sin foto ante URI faltante, error `<img>` o toques rápidos, con respaldo habilitado a «Compartir texto». [E-031](../evidence/E-031-order-receipt-fixed-share.md).
+## 3 de diciembre de 2026: vista previa de cotización con Compartir junto a la tarjeta
+
+- **Vista previa de cotización (#172):**
+  - **Compartir** en contorno azul tinta vive inmediatamente debajo de la tarjeta del cliente conservando su lugar exacto incluso al pasar a «Compartir texto» por fallo PNG.
+  - Los seis estados (`borrador`, `enviada`, `vencida`, `aceptada`, `rechazada`, `cancelada`) usan títulos limpios, único momento dorado para el total de la tarjeta, lista plana con líneas divisoras y una sola confirmación inline con retorno de foco.
+  - `checkPreview`, el reloj de vigencia y el cierre concurrente protegen el envío y el foco en teclado. [E-030](../evidence/E-030-quote-preview-share-next-to-card.md).
 ## 3 de diciembre de 2026: fuente vigente y recuperación en Carga desde Excel
 
 - **Carga desde Excel (#179):**

@@ -699,6 +699,76 @@
       "resolution": null
     },
     {
+      "id": "debt-23573e6f85b4",
+      "title": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "description": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteShareScreen.tsx",
+      "consequence": "Edge valida la posición y el respaldo de texto. Falta abrir el selector Android con una tarjeta ficticia y comprobar los tipos que recibe.",
+      "remediation": "En el lote Android compartir una cotización de muestra con PNG y leyenda, cancelar el selector y repetir el respaldo de texto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-preview-share-next-to-card",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-03",
+      "resolution": {
+        "flow": "quote-preview-share-next-to-card-android",
+        "evidence": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md. Android: selector image/png con texto, Atrás vuelve a la vista, se puede reintentar y el respaldo abre solo texto."
+      }
+    },
+    {
+      "id": "debt-46d05bbdcb16",
+      "title": "Verificar el comprobante con archivo y texto en Android (#173)",
+      "description": "Verificar el comprobante con archivo y texto en Android (#173)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderReceiptScreen.tsx",
+      "consequence": "El respaldo nativo tiene pruebas con dobles y Edge verifica la proyección. Falta el selector real de Android y el escalado de fuente del panel.",
+      "remediation": "Abrir el comprobante ficticio en Android, aumentar la fuente, verificar la casilla y el total con el pie fijo y abrir el selector con los dos formatos.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "order-receipt-fixed-share",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-03",
+      "resolution": {
+        "flow": "order-receipt-fixed-share-android",
+        "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md. Android: PNG con y sin foto, respaldo de texto y pie fijo accesible con fuente al 200 por ciento."
+      }
+    },
+    {
       "id": "debt-8ed9091c6714",
       "title": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
       "description": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",

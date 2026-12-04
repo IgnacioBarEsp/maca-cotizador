@@ -48,7 +48,9 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 34. [E-025 — Filtros de listas en el título](evidence/E-025-list-title-filters.md) registra la alternativa A del historial y la agenda, la búsqueda global y el rendimiento a 500 registros.
 35. [E-032 — Inicio de Cotizar A y retiro de la barra de marca](evidence/E-032-quote-entry-without-brand-banner.md) registra Inicio A sin `BrandBar`, el tamaño por disponibilidad (`64 px` / `48 px`), «Pendientes» con conteo, «Ver todas» y la continuidad de avisos en Ajustes.
 36. [E-029 — Carga desde Excel](evidence/E-029-protect-excel-import-source.md) protege la fuente vigente frente a cancelaciones, fallos y lecturas tardías y presenta la pantalla «Corrige el archivo en Excel» (#179).
-37. [E-026 — Ficha del ramo en el lugar](evidence/E-026-bouquet-sheet-in-place.md) documenta el rediseño de la ficha del ramo, receta con búsqueda en línea, tamaños y pruebas de #168.
+37. [E-030 — Vista previa de cotización](evidence/E-030-quote-preview-share-next-to-card.md) ubica «Compartir» en contorno junto a la tarjeta con lista plana, foco seguro y los seis estados (#172).
+38. [E-031 — Comprobante del pedido](evidence/E-031-order-receipt-fixed-share.md) ancla «Compartir» en pie fijo sobre `AmountPanel plain`, oculta el rótulo del folio y protege la casilla opcional de foto (#173).
+39. [E-026 — Ficha del ramo en el lugar](evidence/E-026-bouquet-sheet-in-place.md) documenta el rediseño de la ficha del ramo, receta con búsqueda en línea, tamaños y pruebas de #168.
 
 ## Guías para Ignacio
 
@@ -66,7 +68,7 @@ Los homónimos de la carpeta anterior del escritorio son antecedentes del 24 de 
 ## Regla simple de alcance
 
 - Todo lo interno presentado en el deck final es una **promesa real**: catálogo, recetas, cotizador, cotizaciones, pedidos, seguimiento, registro de pagos, resumen de materiales y reportes de temporada. Desde el 29 de septiembre de 2026 también lo son el precio con referencias y precio final humano, la ficha mínima de cliente, la agenda con avisos, el folio con comprobante, los pedidos de canal externo, las reglas configurables, la imagen de referencia y la protección de datos ([promesas](01-promise-registry.md)).
-- Hay dos **posibilidades condicionadas**, que no son promesas: el catálogo público y el enlace público de seguimiento del pedido. Solo se intentarán si la parte interna queda bien terminada.
+- El catálogo público fue una posibilidad condicionada. La landing ya permite explorar los ramos y preparar una solicitud por WhatsApp. El pase final, el permiso escrito y la publicación se siguen en #142. El enlace público de seguimiento del pedido sigue condicionado. [Estado y fuentes](01-promise-registry.md#alcance-público).
 - No se manejan etiquetas intermedias como “demostrativo”, “por validar” o “comprometido” para maquillar el alcance. Si aparece una duda, se registra como decisión pendiente con su pregunta concreta.
 
 ## Privacidad y límites

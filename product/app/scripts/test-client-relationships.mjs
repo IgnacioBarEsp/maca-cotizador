@@ -220,7 +220,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(await bow(page).count(), 1);
       await button('Tulipanes de papel, 11 de abril, Pedido').waitFor();
       await order.click();
-      await text('D1-0001').waitFor();
+      await text('Lía Ficticia · D1-0001').waitFor();
       await clientsBack.click();
       await name.waitFor();
       await quote.click();

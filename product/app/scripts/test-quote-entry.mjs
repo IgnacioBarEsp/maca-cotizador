@@ -239,7 +239,7 @@ try {
 
   // 2. Pendientes abre su cotización conservando estado y «Ver todas» abre el historial completo sin filtrar.
   await page.getByRole('button', { name: /Ramo de rosas rojas/ }).click();
-  await text('Enviada').waitFor();
+  await text('Cotización enviada').waitFor();
   await button('Regresar a Cotizar').click();
   await verTodas.click();
   const allQuotes = button('Filtrar cotizaciones: Todas las cotizaciones');
