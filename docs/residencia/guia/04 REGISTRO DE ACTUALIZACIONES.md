@@ -16,6 +16,15 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
   - Cotizar abre directo en «¿Qué vamos a cotizar hoy?» con fotos reales de muestra (`64 × 64 px` para modalidades disponibles; `48 × 48 px` con «Muy pronto» no interactivo mientras esperan `#48` y `#49`), «Pendientes» con conteo total y acceso «Ver todas» al historial completo.
   - Verificado en Edge (`360 × 800`, `320 × 560` y 4 combinaciones) y pruebas de componente/contrato. [E-032](../evidence/E-032-quote-entry-without-brand-banner.md).
 
+## 3 de diciembre de 2026: detalle del pedido en el lugar
+
+- **Detalle del pedido (#165).**
+  - El ramo del catálogo va en el título con su foto y la clienta en la línea del folio, sin eyebrows ni segmentos.
+  - El estado muestra un dato y la siguiente acción en texto («Marcar entregado»).
+  - El saldo va sobre el fondo crema (P1) con los tres movimientos más recientes y «Ver los N movimientos».
+  - Pago, anticipo, continuar sin anticipo, entrega con domicilio visible, cancelación y corrección se despliegan en el lugar de a uno a la vez y protegen el botón Atrás mientras guardan.
+  - Pasó en Edge a 360 × 800 y 320 × 560 y en las pruebas de App y Shared; la comprobación física de Android queda para el siguiente lote. [E-023](../evidence/E-023-order-detail-in-place.md).
+
 ## 1 de diciembre de 2026: editor de cotización en el lugar
 
 - **Editor de cotización (#164).**

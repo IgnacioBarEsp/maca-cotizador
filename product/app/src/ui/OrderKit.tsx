@@ -110,8 +110,8 @@ export function PaperSegments<T extends string>({ options, value, names, onChang
 export const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
 
-export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
-  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string;
+export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
+  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string; plainLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
@@ -127,7 +127,7 @@ export function OrderWrite({ label, emphasis, suffix, onFocus, onBlur, multiline
     onBlur?.(event);
   };
   return <View style={styles.write}>
-    <Eyebrow>{label}</Eyebrow>
+    {plainLabel ? <Body muted>{label}</Body> : <Eyebrow>{label}</Eyebrow>}
     <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, focused && styles.writeFocused]}>
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}

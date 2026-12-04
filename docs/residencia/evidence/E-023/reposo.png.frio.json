@@ -1,0 +1,43 @@
+{
+  "captura": "reposo.png",
+  "sha256": "a000b74d5d911ae283b9085e3e842df3037c7e63528072de337547ae38f600b8",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T07:42:42.162Z",
+  "esperado": {
+    "proposito": "consultar un pedido concreto, cuánto falta cobrar y qué sigue",
+    "accion_principal": "marcar el ramo como entregado"
+  },
+  "contexto": null,
+  "pregunta": "Marcar entregado",
+  "entendio": {
+    "proposito": "Es la ficha de detalles de un pedido específico para revisar su estado actual, el saldo pendiente y el historial de pagos.",
+    "accion_principal": "Cambiar el estatus del pedido de 'En camino' a 'Entregado'.",
+    "dudas": [
+      "¿Qué significa el código DI-0002?",
+      "¿Por qué solo aparecen 3 pagos en la lista si abajo dice que hay 5 movimientos?",
+      "¿A dónde se mueve el pedido automáticamente cuando lo marco como entregado?"
+    ],
+    "al_tocar": "El pedido cambiará su estado a 'Entregado' y probablemente se registre la hora de finalización en el sistema."
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de consulta de estado y saldo, así como la acción principal de marcar como entregado.",
+  "primer_vistazo": {
+    "esperado": [
+      "saldo grande $480.00",
+      "estado En camino y fila Anotar pago",
+      "Marcar entregado a la derecha"
+    ],
+    "miro": [
+      "la imagen rectangular grande de tonos marrones y naranjas en la parte superior central",
+      "el bloque de texto grueso y oscuro de tamaño mediano en el centro a la izquierda",
+      "la línea de texto horizontal pequeña en la parte superior"
+    ],
+    "zonas": [
+      0,
+      1,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

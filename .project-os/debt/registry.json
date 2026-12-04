@@ -667,6 +667,38 @@
       }
     },
     {
+      "id": "debt-e5d6cff77a90",
+      "title": "Verificar en el S21 o el emulador el detalle del pedido en el lugar (#165)",
+      "description": "Verificar en el S21 o el emulador el detalle del pedido en el lugar (#165)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderDetail.tsx",
+      "consequence": "El detalle del pedido en el lugar, los pagos, la entrega, la cancelación, la corrección y Atrás con guardado en curso se verificaron en Edge a 360 × 800 y 320 × 560, no en un teléfono Android físico ni con TalkBack.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64-v8a y x86_64 y verificar en el S21 o en el emulador maca_qa el detalle completo, el teclado y Atrás del sistema durante una escritura.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "order-detail-in-place",
+          "date": "2026-12-03"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-03",
+      "updatedAt": "2026-12-03",
+      "resolution": null
+    },
+    {
       "id": "debt-f1ff665cb5e9",
       "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
       "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
