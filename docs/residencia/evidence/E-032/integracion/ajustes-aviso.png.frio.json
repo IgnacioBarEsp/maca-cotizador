@@ -1,0 +1,42 @@
+{
+  "captura": "ajustes-aviso.png",
+  "sha256": "01fb874c425dfba69a2af46e61c4ddffc4f764cc61c05185903761429a2aee14",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-04T00:31:13.872Z",
+  "esperado": {
+    "proposito": "Ver y cambiar la configuración del taller en Ajustes",
+    "accion_principal": "Ubicar el aviso de cuenta y abrir Tu cuenta y este teléfono"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Configurar los parámetros generales de mi negocio, como el margen de ganancia, las reglas de venta y las preferencias de la aplicación.",
+    "accion_principal": "Verificar o abrir la seguridad de mi cuenta en este dispositivo específico.",
+    "dudas": [
+      "¿A qué se refiere exactamente 'menos movimiento' en las preferencias?",
+      "¿Por qué hay un aviso de cuenta justo arriba del botón principal?",
+      "¿Si cambio el factor de precios aquí, se actualiza automáticamente en todas mis cotizaciones actuales?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de configuración y la acción principal sobre la cuenta.",
+  "primer_vistazo": {
+    "esperado": [
+      "El aviso de cuenta y el título Ajustes",
+      "Las filas de configuración del taller",
+      "La fila Tu cuenta y este teléfono"
+    ],
+    "miro": [
+      "el rectángulo azul grande en la parte superior",
+      "el botón blanco rectangular en el centro superior",
+      "la barra de iconos en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
