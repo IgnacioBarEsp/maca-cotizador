@@ -1,18 +1,21 @@
-import { useState, type ReactNode } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
-import { AGENDA_TABS, agendaDateTime, agendaLocation, agendaOrders, groupAgenda, shiftHours, type AgendaTab } from '../order/agenda';
-import { paymentSummary } from '../order/payments';
+import {
+  AGENDA_TABS, agendaDateTime, agendaDayLabel, agendaLocation, agendaOrders, agendaTabMatcher,
+  type AgendaTab,
+} from '../order/agenda';
+import { paymentSummary, type Payment } from '../order/payments';
 import { rejectedOrderCapture, type OrderRecord } from '../order/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
+import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
-import { AmountPanel, Body, Button, Card, Eyebrow, Heading, Notice, Row, Screen, SearchBox, Tag, Title } from './kit';
-import { GoldDrawing, OrderDisclosure, OrderEmpty, PaperSegments } from './OrderKit';
-import { color, fontAssets, radius, space, type } from './theme';
-import { useImage } from './useImage';
+import { AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, Tag, Tap } from './kit';
+import { OrderDisclosure, TitleFilter } from './OrderKit';
+import { color, fontAssets, space, TARGET, type } from './theme';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
   return <Tag tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
@@ -29,30 +32,12 @@ export function PendingOrder({ order, onRetry }: { order: OrderRecord; onRetry: 
   </View>;
 }
 
-export function OrderCard({ api, order, onOpen }: { api: SessionApi; order: OrderRecord; onOpen: () => void }) {
-  const client = api.quoteData?.clients.find((item) => item.id === order.clientId)?.name;
-  const photo = api.catalog?.models.find((item) => item.id === order.modelId)?.photoKey;
-  const uri = useImage(api, photo);
-  const { balance } = paymentSummary(order.totalCents, (api.orderData?.payments ?? []).filter((payment) => payment.orderId === order.id));
-  return (
-    <Card>
-      <View style={styles.photoFrame}>
-        {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Foto del ramo" /> : <GoldDrawing kind="gift" size={52} />}
-      </View>
-      <Row style={styles.cardHead}><Eyebrow>{order.folio}</Eyebrow><OrderStatus order={order} /></Row>
-      <Title size="title">{order.description}</Title>
-      {(client || order.deliveryTime) && <Body muted>{[client, order.deliveryTime].filter(Boolean).join(' · ')}</Body>}
-      <Body>{agendaLocation(order, api.orderData?.zones ?? [])}</Body>
-      <AmountPanel stacked label={balance === 0n ? 'Liquidado' : balance < 0n ? 'Pagado de más' : 'Saldo por cobrar'}
-        amount={formatMoney(balance < 0n ? -balance : balance)}><Body muted>Total · {formatMoney(order.totalCents)}</Body></AmountPanel>
-      {order.practice ? <Tag tone="neutral">Práctica</Tag> : order.pending && <Body muted>Por guardar en tu cuenta</Body>}
-      <Body muted>{order.createdBy === api.session?.author ? 'Lo anotaste' : 'Tu socia lo anotó'} · {agendaDateTime(order.createdAt)}</Body>
-      <Button compact variant="quiet" label="Ver pedido" accessibilityLabel={'Ver pedido ' + order.folio} onPress={onOpen} />
-    </Card>
-  );
-}
-
-const DAYS = { hoy: 'Hoy', manana: 'Mañana', cancelados: 'Cancelados' };
+const DAYS: Record<AgendaTab, string> = {
+  hoy: 'Hoy',
+  manana: 'Mañana',
+  proximos: 'Próximos días',
+  cancelados: 'Cancelados',
+};
 
 function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order: OrderRecord) => void }) {
   const [discarding, setDiscarding] = useState<string | null>(null);
@@ -61,7 +46,7 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
     return order ? [{ order, op: entry.op }] : [];
   });
   if (!captures.length) return null;
-  return <Card>
+  return <View style={styles.alertPanel}>
     <Heading>Pedidos por revisar</Heading>
     {captures.map(({ order, op }) => <OrderDisclosure key={op.opId} label={order.folio + ' · ' + order.description}>
       <Body>Se borró la cotización de este pedido. La captura quedó en este teléfono.</Body>
@@ -77,28 +62,41 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
           <Button compact variant="quiet" label="Conservar" onPress={() => setDiscarding(null)} /></Row>
       </> : <Button compact variant="quiet" label="Descartar captura" onPress={() => setDiscarding(op.opId)} />}
     </OrderDisclosure>)}
-  </Card>;
+  </View>;
 }
 
-export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
-  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
+export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
+  api: SessionApi; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
 }) {
   const [tab, setTab] = useState<AgendaTab>('hoy');
+  const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const now = useQuoteClock();
+  useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen);
   return (
     <View style={styles.root}>
-      {header}
-      <Screen>
-        <View style={styles.agendaHead}>
-          <View><Eyebrow>Pedidos</Eyebrow><Text accessibilityRole="header" style={styles.day}>{DAYS[tab]}</Text></View>
-          <GoldDrawing kind={tab === 'cancelados' ? 'cut' : 'calendar'} size={61} />
-        </View>
-        <PaperSegments options={AGENDA_TABS} value={tab} onChange={setTab} names={DAYS} />
-        <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por folio, cliente o ramo" />
+      <Screen
+        contentStyle={styles.content}
+        footer={<View style={styles.footer}>
+          <Button compact variant="quiet" label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
+        </View>}
+      >
+        <TitleFilter
+          label={DAYS[tab]}
+          accessibilityLabel={`Filtrar pedidos: ${DAYS[tab]}`}
+          groupLabel="Vista de pedidos"
+          open={menuOpen}
+          onToggle={() => setMenuOpen((open) => !open)}
+          options={AGENDA_TABS}
+          value={tab}
+          names={DAYS}
+          onSelect={(option) => { setTab(option); setMenuOpen(false); }}
+          titleStyle={styles.day}
+          iconSize={20}
+        />
+        <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
-        <Button label="Venta en tienda" disabled={!api.ordersEnabled} onPress={onSale} />
         <RejectedOrders api={api} onRecover={onRecover} />
         <PaymentReview api={api} orders={api.orderData?.orders ?? []} />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
@@ -114,34 +112,83 @@ export function AgendaResults({ api, tab, query, now, onOpen }: {
   const orders = api.orderData?.orders ?? [];
   const clients = new Map(api.quoteData?.clients.map(({ id, name }) => [id, name]));
   const shifts = api.orderData?.shifts ?? [];
+  const zones = api.orderData?.zones ?? [];
+  const paymentsByOrder = new Map<string, Payment[]>();
+  for (const payment of api.orderData?.payments ?? []) {
+    const list = paymentsByOrder.get(payment.orderId);
+    if (list) list.push(payment);
+    else paymentsByOrder.set(payment.orderId, [payment]);
+  }
+  const dayLabels = new Map<string, string>();
+  const labelForDay = (order: OrderRecord) => {
+    let cached = dayLabels.get(order.deliveryDate);
+    if (!cached) {
+      cached = agendaDayLabel(order, now);
+      dayLabels.set(order.deliveryDate, cached);
+    }
+    return cached;
+  };
   const agenda = agendaOrders(orders, tab, now, query, clients, shifts.map(({ id }) => id));
-  const groups = groupAgenda(agenda.orders);
-  return <>
-    {agenda.total > 0 && <Eyebrow>{agenda.total} {tab === 'cancelados' ? 'Cancelados' : agenda.total === 1 ? 'Pedido del día' : 'Pedidos del día'}</Eyebrow>}
-    {groups.length ? groups.map(([key, entries]) => {
-      const first = entries[0]!;
-      const shift = shifts.find(({ id }) => id === first.shiftId);
-      return <View style={styles.group} key={key}>
-        <View style={styles.shift}>
-          <Eyebrow>{tab === 'cancelados' ? first.deliveryDate.split('-').reverse().join('/') : shift?.label ?? 'Recolecciones'}</Eyebrow>
-          <Text accessibilityRole="header" style={styles.shiftHours}>{shift ? shiftHours(shift.start, shift.end) : 'Sin turno'}</Text>
-        </View>
-        {entries.map((order) => <OrderCard key={order.id} api={api} order={order} onOpen={() => onOpen(order.id)} />)}
-      </View>;
-    }) : <OrderEmpty kind={tab === 'cancelados' ? 'cut' : 'calendar'}
-      title={query.trim() ? 'No encontré pedidos' : tab === 'cancelados' ? 'Aún no hay cancelados' : (tab === 'hoy' ? 'Hoy' : 'Mañana') + ' no hay entregas'}
-      detail={!query.trim() && tab !== 'cancelados' ? 'Buen día para preparar flores.' : undefined} />}
-  </>;
+  const matchesTab = agendaTabMatcher(tab, now);
+  const searching = query.trim() !== '';
+
+  if (!agenda.orders.length) {
+    return (
+      <View style={styles.emptyWrap}>
+        <Body muted>
+          {searching ? 'No encontré pedidos con esa búsqueda.' : tab === 'cancelados' ? 'No hay pedidos cancelados.'
+            : tab === 'proximos' ? 'No hay entregas programadas para después de mañana.' : `${DAYS[tab]} no hay entregas.`}
+        </Body>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.rows}>
+      {agenda.orders.map((order, index) => {
+        const client = clients.get(order.clientId ?? '') ?? null;
+        const shift = shifts.find(({ id }) => id === order.shiftId);
+        const time = order.deliveryTime?.trim() || null;
+        const { balance } = paymentSummary(order.totalCents, paymentsByOrder.get(order.id) ?? []);
+        const showDay = tab === 'proximos' || tab === 'cancelados' || (searching && !matchesTab(order));
+        const detail = [
+          client,
+          !time && shift ? shift.label : null,
+          agendaLocation(order, zones),
+          showDay ? labelForDay(order) : null,
+          order.practice ? 'Práctica' : order.pending ? 'Por guardar' : null,
+        ].filter(Boolean).join(' · ');
+        const amount = order.state === 'cancelado' ? 'Cancelado'
+          : balance === 0n ? 'Liquidado' : balance < 0n ? 'Pagado de más ' + formatMoney(-balance) : formatMoney(balance);
+        return (
+          <Tap key={order.id} wide instant
+            accessibilityLabel={`Ver pedido ${order.folio}, ${order.description}${time ? `, ${time}` : ''}, ${detail}, ${amount}`}
+            style={[styles.agendaRow, index > 0 && styles.rowBorder]} onPress={() => onOpen(order.id)}>
+            <Text style={styles.agendaTime}>{time ?? 'Sin hora'}</Text>
+            <View style={styles.rowCopy}>
+              <Text style={styles.rowTitle}>{order.description}</Text>
+              <Text style={type.small}>{detail}</Text>
+            </View>
+            <Text style={styles.rowPrice}>{amount}</Text>
+          </Tap>
+        );
+      })}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
-  agendaHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  content: { gap: space.md },
   day: { fontFamily: fontAssets.serif, fontSize: 51, lineHeight: 59, color: color.ink },
-  cardHead: { justifyContent: 'space-between', gap: space.sm },
-  group: { gap: space.md },
-  shift: { paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.gold },
-  shiftHours: { ...type.display, fontFamily: fontAssets.serif, fontSize: 37, lineHeight: 44 },
-  photoFrame: { height: 104, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: color.softGold },
-  photo: { width: '100%', height: '100%' },
+  alertPanel: { gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
+  rows: { borderTopWidth: 1, borderColor: color.line },
+  agendaRow: { minHeight: TARGET + 8, flexDirection: 'row', alignItems: 'baseline', gap: space.sm, paddingVertical: space.sm },
+  rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
+  agendaTime: { width: 58, flexShrink: 0, fontFamily: fontAssets.sansSemibold, fontSize: 13.5, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
+  rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  emptyWrap: { paddingVertical: space.lg },
+  footer: { paddingHorizontal: space.xl, paddingVertical: space.xs, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });

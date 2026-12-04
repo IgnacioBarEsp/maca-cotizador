@@ -1,0 +1,175 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 171,
+  "change": "quote-entry-without-brand-banner",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "OpenSpec local y fijado, 18 de 18 artefactos válidos antes de archivar.",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Las seis guías y fuentes canónicas se verificaron con el control de residencia.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Las guías y la evidencia enlazan las fuentes y capturas de la rama de integración.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "E-032 se encuentra desde el índice de residencia, el índice de evidencia y la guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Se usaron precios y nombres ficticios y las fotos demo versionadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "489 pruebas Vitest y 9 Node, tipos y recorridos Edge de Inicio, filtros y Ajustes.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Filtro de título accesible, navegación con teclado, etiquetas de fecha y objetivos táctiles comprobados en Edge.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "E-032 registra las señales desde Inicio, Catálogo, Agenda integrada y Ajustes. Se conservaron las observaciones iniciales.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Recorrido y medidas en Edge a 360 por 800 y 320 por 560.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Los lockfiles raíz, App, Shared y Worker permanecen idénticos a la base de integración.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "La inspección de patrones no detectó credenciales en los archivos cambiados. Solo hay datos ficticios en las capturas.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-quote-entry-without-brand-banner/proposal.md",
+      "justification": "Issue #171 enlazado tras #164 en origin/main 3a30373 (DoR 13/13 PASS).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-quote-entry-without-brand-banner/proposal.md",
+      "justification": "Superficies documentation y ui; cambios acotados a Root, HomeScreen, OrdersScreen, CatalogScreen y AjustesScreen sin tocar dominio compartido ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "E-032 conserva la comparación con la alternativa A y la ubicación del aviso de cuenta.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "E-032 conserva el contraste de Catálogo y la confluencia de #167 y #171 sin volver a poner la barra superior.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Capturas de Edge a los dos anchos y comparación con la alternativa A y la Agenda de #167.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Edge verifica foco y títulos, filtro con flechas y búsqueda global. La observación de TalkBack real queda registrada como deuda.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Se verificaron catálogo vacío, los tres avisos de cuenta y el borrador al cambiar de taller con red saliente bloqueada.",
+      "profileCondition": null
+    },
+    {
+      "id": "interrupted-run-and-rollback-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "La reversión reconstruyó el árbol 795aedf en un índice Git temporal y conservó filtros de Historial y Agenda.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+      "justification": "Revisión de código y diseño registrada en E-032, relevo a OpenCode, Gemma y Antigravity para los escenarios combinados.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el cambio de Inicio y conservar el filtro de títulos de #167. No hay migraciones ni cambios a datos del taller.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+    "justification": "La reversión comprobada en un índice aislado devolvió exactamente el árbol de 795aedf sin cambiar la rama."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

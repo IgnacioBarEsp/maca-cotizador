@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 167,
+  "change": "list-title-filters",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "npx openspec validate --all --strict --no-interactive PASS (18/18).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/archive/2026-12-03-list-title-filters/residency-state-review.json",
+      "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con #167.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "npm run residency:state:check PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/README.md",
+      "justification": "E-025 enlazado desde docs/residencia/README.md, docs/residencia/evidence/README.md y guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Solo datos ficticios, folios demo y foto demo de rosas pastel.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "product/app/src/ui/OrdersComponents.test.ts",
+      "justification": "Shared 107/107 y App 482 Vitest + 9 Node PASS incluyendo 500 registros en historial/agenda, safeNeighborhood y TitleFilter.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "product/app/scripts/test-list-filters.mjs",
+      "justification": "Navegación por teclado (Enter, flechas, Escape, Espacio), retorno de foco al título, nombres accesibles ampliados y objetivos >= 48 px verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025/agenda-reposo.png.frio.json",
+      "justification": "6 capturas en Edge frente al prototipo A + Gemma 4 + designContract.test.ts PASS; FALLA de prueba en frío en historial aceptada con el título aprobado por Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Edge 360x800 y 320x560 con scrollWidth <= 320 en historial y agenda.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Sin nuevas dependencias ni cambios en package.json / package-lock.json.",
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Sin secretos ni datos privados en archivos versionados.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-list-title-filters/proposal.md",
+      "justification": "Issue #167 enlazado sin dependencias abiertas (DoR 13/13 PASS).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/archive/2026-12-03-list-title-filters/proposal.md",
+      "justification": "Superficies documentation e ui; sin cambios en shared, Worker ni D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Inventario de acciones antes/después documentado y verificado.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "FALLA de prueba en frío sobre 'Por responder' registrada fielmente y aceptada según la decisión aprobada de Ignacio del 1 de diciembre.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Seis capturas en Edge comparadas con el prototipo A aprobado (hoja-fi).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "product/app/scripts/test-list-filters.mjs",
+      "justification": "Foco en menú/retorno al título y etiquetas completas por pedido verificadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Estados vacíos de una frase, avisos de conectividad/rechazos y modo offline verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+      "justification": "Revisión adversarial independiente de Codex (código y diseño) resuelta sin Blockers ni Majors abiertos.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y publicar la versión anterior de la app; no hay cambios en shared ni datos por revertir.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-025-list-title-filters.md",
+    "justification": "El cambio se limita a filtros, listas y documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
