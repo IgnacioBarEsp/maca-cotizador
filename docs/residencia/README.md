@@ -49,7 +49,8 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 35. [E-032 — Inicio de Cotizar A y retiro de la barra de marca](evidence/E-032-quote-entry-without-brand-banner.md) registra Inicio A sin `BrandBar`, el tamaño por disponibilidad (`64 px` / `48 px`), «Pendientes» con conteo, «Ver todas» y la continuidad de avisos en Ajustes.
 36. [E-029 — Carga desde Excel](evidence/E-029-protect-excel-import-source.md) protege la fuente vigente frente a cancelaciones, fallos y lecturas tardías y presenta la pantalla «Corrige el archivo en Excel» (#179).
 37. [E-030 — Vista previa de cotización](evidence/E-030-quote-preview-share-next-to-card.md) ubica «Compartir» en contorno junto a la tarjeta con lista plana, foco seguro y los seis estados (#172).
-38. [E-028 — Recuperar un pago ya anotado](evidence/E-028-show-original-order-on-payment-recovery.md) registra «Pago ya anotado», la conciliación serializada, el envío de `related` en `payment_id_in_use` y las capturas de 360 × 800 y 320 × 560.
+38. [E-031 — Comprobante del pedido](evidence/E-031-order-receipt-fixed-share.md) ancla «Compartir» en pie fijo sobre `AmountPanel plain`, oculta el rótulo del folio y protege la casilla opcional de foto (#173).
+39. [E-028 — Recuperar un pago ya anotado](evidence/E-028-show-original-order-on-payment-recovery.md) registra «Pago ya anotado», la conciliación serializada, el envío de `related` en `payment_id_in_use` y las capturas de 360 × 800 y 320 × 560.
 
 ## Guías para Ignacio
 

@@ -7,6 +7,12 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 - **Pagos por revisar (#178).**
   - Cuando un pago ya existía en otro pedido A (`id_in_use`, `payment_id_in_use` en anticipo o conciliación sobre B), muestra **Pago ya anotado** con el importe y fecha canónicos, el folio y descripción de A y **Ver el pedido**.
   - El Worker devuelve el registro canónico en `related` ante `payment_id_in_use` y `SyncEngine.reconcilePaymentWrite` serializa la búsqueda y escritura dentro de la cola de mutaciones sin duplicar abonos ni descartar la revisión antes de sincronizar A. [E-028](../evidence/E-028-show-original-order-on-payment-recovery.md).
+## 3 de diciembre de 2026: comprobante del pedido con Compartir fijo al pie
+
+- **Comprobante del pedido (#173):**
+  - El botón **Compartir** compacto queda fijo en el pie fuera del desplazamiento (`>= 48 px`), sin tapar `Total`, `Pagado` ni `Saldo` a `360×800`, `320×560` ni en escala ampliada.
+  - Se retiró el rótulo `Folio del pedido`, el regalo dorado queda como único acento dorado y `AmountPanel plain` muestra el total en papel y tinta.
+  - La casilla accesible «Incluir la foto de referencia» aparece solo con consentimiento `shareImage` y llave válida, desmarcada por defecto, y recupera a comprobante usable sin foto ante URI faltante, error `<img>` o toques rápidos, con respaldo habilitado a «Compartir texto». [E-031](../evidence/E-031-order-receipt-fixed-share.md).
 ## 3 de diciembre de 2026: vista previa de cotización con Compartir junto a la tarjeta
 
 - **Vista previa de cotización (#172):**
