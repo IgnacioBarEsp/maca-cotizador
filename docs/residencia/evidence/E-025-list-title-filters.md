@@ -24,7 +24,7 @@ El [recorrido reproducible](../../../product/app/scripts/test-list-filters.mjs) 
 | OpenSpec local estricto | PASS · 18 de 18 |
 | Contrato visual (`designContract.test.ts`) | PASS · prohíbe `PaperSegments`, `Eyebrow`, `OrderDisclosure` («Otros estados»), `Chips`, `Tag`, `Card`, `AmountPanel` y color dorado en filas |
 | Edge a 360 × 800 y 320 × 560 | PASS · 0 errores de consola; 7 estados desde título, navegación por teclado con retorno de foco (`Enter`, `ArrowDown`, `Espacio`), «Todas las cotizaciones», búsqueda global en historial (aceptadas y vencidas) y agenda (`Próximos días` sin traslape, cancelados, folio `D1-0142`), privacidad sin calle ni número en `Col.`, y 320 px sin desborde |
-| Lote Android físico / emulador | SKIP · lote diferido para validación conjunta en `maca_qa` / S21 |
+| Lote Android físico / emulador | SKIP · quedan TalkBack y Atrás del sistema en el lote `maca_qa` / S21 (`debt-f1ff665cb5e9`) |
 
 Capturas de 360 × 800 con datos ficticios: historial [en reposo](E-025/historial-reposo.png), [menú de estados](E-025/historial-menu.png) y [búsqueda global](E-025/historial-busqueda.png); agenda [en reposo](E-025/agenda-reposo.png), [menú de días](E-025/agenda-menu.png) y [búsqueda global](E-025/agenda-busqueda.png).
 

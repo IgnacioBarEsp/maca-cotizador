@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-f1ff665cb5e9",
+      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderKit.tsx",
+      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
+      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "list-title-filters",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

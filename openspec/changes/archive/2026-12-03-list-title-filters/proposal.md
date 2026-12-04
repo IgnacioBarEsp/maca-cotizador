@@ -26,4 +26,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/src/quote/history.ts`, `product/app/src/order/agenda.ts`, `product/app/src/ui/QuoteLists.tsx`, `product/app/src/ui/OrdersScreen.tsx`, pruebas unitarias, contrato visual y recorrido en Edge). No altera `product/shared`, el modelo de datos, el Worker ni D1.
 
-La evidencia se registra en [E-025](../../../docs/residencia/evidence/E-025-list-title-filters.md). El retroceso consiste en revertir el PR sin migraciones ni cambios de sincronización.
+La evidencia se registra en [E-025](../../../../docs/residencia/evidence/E-025-list-title-filters.md). El retroceso consiste en revertir el PR sin migraciones ni cambios de sincronización.
