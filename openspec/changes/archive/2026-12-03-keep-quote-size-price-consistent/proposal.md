@@ -24,4 +24,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/src/quote/repository.ts`, `product/app/src/catalog/format.ts`, `product/app/src/ui/QuoteFlow.tsx` y sus pruebas). Se reutilizan `Rational`, `storedNumbers`, `openBouquetQuote` y las reglas vigentes del diccionario en `product/shared` sin cambios en `product/shared`, Worker ni D1.
 
-La evidencia se registrará en [E-027](../../../docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md). El retroceso consiste en revertir el cambio en `product/app` manteniendo intactos los registros almacenados y el Worker.
+La evidencia se registrará en [E-027](../../../../docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md). El retroceso consiste en revertir el cambio en `product/app` manteniendo intactos los registros almacenados y el Worker.

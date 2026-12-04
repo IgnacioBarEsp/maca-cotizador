@@ -16,8 +16,9 @@ Al abrir un ramo con tamaño desde Catálogo (`openBouquetQuote`), `recipeLines`
 ## Decisions
 
 1. **Precision exacta de 7 decimales con respaldo de 3 para divisiones periódicas:** `formatScaledQuantity` compara la representación exacta a 7 decimales (`Rational.fromDecimal(exact7).compare(target) === 0`) antes de usar 7 decimales; si una edición manual previa seguida de una división (p. ej. `1 / 3` tras pasar de `Triple` a `Normal`) produce un decimal periódico no representable exactamente en 7 cifras, conserva 3 decimales (`0.333`) para mantener compatibilidad con `saveQuoteAsModel` y la prueba histórica de tres decimales.
-2. **Registro en memoria por referencia del arreglo de líneas (`WeakMap`):** mantener un `WeakMap<readonly QuoteSnapshotLine[], readonly (Rational | null)[]>` en `repository.ts` evita contaminar registros persistidos con tipos no serializables (`BigInt`), preserva igualdad estructural en snapshots serializados y reinicia automáticamente la referencia base ante cualquier edición manual de `lines` o reapertura con `draftFromRecord`.
+2. **Registro en memoria por línea (`WeakMap`).** Cada línea conserva su cantidad base exacta mientras sigue en edición. Modificar una línea reinicia su propia base y las otras conservan la suya. Al reabrir se usa la cantidad guardada. El formato persistido se conserva.
 3. **Validador explícito `parseQuoteQuantity`:** agregar `parseQuoteQuantity` (hasta 7 decimales) junto a `parseQuantity` (3 decimales para recetas) en `format.ts` y conectarlo en `QuoteFlow.tsx` para alinear la edición en pantalla con `dictionary.ts` y `resizeDraft`.
+4. **Foco del editor en web.** Los paneles con `display: none` ya quedan fuera del árbol accesible. La confirmación conserva el editor visible y usa `inert` para impedir que su contenido reciba foco. El recorrido verifica el retorno de foco y mide el subrayado cuando el dato de `onLayout` llega al editor, con la tolerancia existente de tres píxeles.
 
 ## Risks / Trade-offs
 

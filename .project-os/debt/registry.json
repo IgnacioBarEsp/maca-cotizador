@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-d135974019e4",
+      "title": "Verificar entrada de cantidades precisas en Android (#180)",
+      "description": "Verificar entrada de cantidades precisas en Android (#180)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteFlow.tsx",
+      "consequence": "La paridad monetaria se verifica en el código compartido del cliente y en Edge. Falta repetir la edición de siete decimales con el teclado nativo.",
+      "remediation": "En el lote Android cambiar un ramo ficticio a una presentación fraccionaria, editar la cantidad con el teclado y verificar el mismo precio que en Catálogo.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "keep-quote-size-price-consistent",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

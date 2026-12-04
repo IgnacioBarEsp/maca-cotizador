@@ -17,7 +17,7 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "openspec/changes/keep-quote-size-price-consistent/residency-state-review.json",
+      "evidence": "openspec/changes/archive/2026-12-03-keep-quote-size-price-consistent/residency-state-review.json",
       "justification": "Las seis guías vigentes revisadas; guía 04 actualizada con #180.",
       "profileCondition": null
     },
@@ -51,9 +51,9 @@
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
-      "justification": "Queda pendiente una regresión completa sin avisos de foco. El recorrido Edge conserva tres avisos de aria-hidden que también aparecen en la base.",
+      "justification": "Dos recorridos completos en Edge pasan sin avisos. Verifican el bloqueo de la confirmación y el retorno de foco. La edición con teclado nativo queda en el lote de Android.",
       "profileCondition": null
     },
     {
@@ -90,7 +90,7 @@
       "id": "issue-link",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/keep-quote-size-price-consistent/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-03-keep-quote-size-price-consistent/proposal.md",
       "justification": "Issue #180 enlazado con #164 cerrado en origin/main 3a30373 (DoR 13/13 PASS).",
       "profileCondition": null
     },
@@ -98,7 +98,7 @@
       "id": "product-surface-review",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/keep-quote-size-price-consistent/proposal.md",
+      "ref": "openspec/changes/archive/2026-12-03-keep-quote-size-price-consistent/proposal.md",
       "justification": "Superficies documentation e ui; cálculo y edición en product/app sin cambios en product/shared, Worker ni D1.",
       "profileCondition": null
     },

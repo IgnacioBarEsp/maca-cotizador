@@ -392,7 +392,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           <Text style={styles.sendText}>{busy ? 'Guardando…' : 'Ver tarjeta'}</Text>
         </Tap>
       </View>}>
-        <View testID="quote-editor" aria-hidden={confirmDiscard} importantForAccessibility={confirmDiscard ? 'no-hide-descendants' : 'auto'}
+        <View testID="quote-editor" {...(Platform.OS === 'web' ? { inert: confirmDiscard } : { 'aria-hidden': confirmDiscard })}
+          importantForAccessibility={confirmDiscard ? 'no-hide-descendants' : 'auto'}
           onAccessibilityEscape={() => { if (panel !== null && !editorDisabled) closePanel(); }}>
           <Title>Ajustar la cotización</Title>
           {panel === 'title' ? (

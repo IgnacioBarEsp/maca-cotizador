@@ -106,9 +106,17 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await capture('edge-editor');
       const priceBlock = page.getByTestId('quote-editor-price');
       assert.equal(await priceBlock.locator('svg').count(), 1);
-      const underline = await priceBlock.getByTestId('quote-price-underline').boundingBox();
-      const amountText = await priceBlock.locator('[aria-hidden="true"]').filter({ hasText: '$488.23' }).boundingBox();
-      assert.ok(Math.abs(underline.width - amountText.width) <= 3);
+      const amount = await priceBlock.locator('[aria-hidden="true"]').filter({ hasText: '$488.23' }).elementHandle();
+      try {
+        // React Native Web reports layout on a later frame, before React can apply the measured width.
+        await page.waitForFunction((label) => {
+          const underline = label.parentElement?.querySelector('[data-testid="quote-price-underline"]');
+          const textWidth = label.getBoundingClientRect().width;
+          return underline && textWidth > 0 && Math.abs(underline.getBoundingClientRect().width - textWidth) <= 3;
+        }, amount);
+      } finally {
+        await amount.dispose();
+      }
       for (const control of [price, button('Nombre del ramo en la tarjeta, Ramo de rosas de muestra'), button('Agregar uno de Rosas rojas'),
         button('Tamaño, Original'), button('Para, Sin asignar'), button('Ver tarjeta'), add]) {
         await target(control);
@@ -317,6 +325,8 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await back.click();
       const keep = button('Seguir editando');
       await focused(keep);
+      const editor = page.getByTestId('quote-editor');
+      assert.notEqual(await editor.getAttribute('inert'), null);
       const discard = button('Descartar');
       const save = button('Guardar borrador');
       const actionBoxes = await Promise.all([discard, save, keep].map((action) => action.boundingBox()));
@@ -337,6 +347,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       assert.equal(await page.getByRole('radiogroup').count(), 0);
       await keep.click();
       await focused(back);
+      assert.equal(await editor.getAttribute('inert'), null);
       await button('Agregar uno de Rosas rojas').click();
       assert.equal(await quantity('Rosas rojas').inputValue(), '14');
     });
