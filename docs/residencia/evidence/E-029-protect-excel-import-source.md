@@ -57,4 +57,6 @@ Se ejecutaron tres rondas de revisión adversarial independiente (`gpt-6.2-sol`,
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 479 pruebas PASS + 9 Node PASS · `export:web:local` PASS |
 | OpenSpec / Estado / Project OS | `npx openspec validate --all --strict` PASS (18/18) · `npm run residency:state:check` PASS · `npm run project-os:check` PASS |
 | Edge (`scripts/test-excel-import-recovery.mjs`) | PASS · 360×800 y 320×560 con 0 errores de consola (cancelación simple y tras volver del Paso 2, `> 2 MB`, `size === null`, segundo selector tardío, regreso y pegado durante lectura lenta, JSON ilegible limpiando CSV previo, `Corrige el archivo en Excel` pulsable a `320×560`, lista mixta y paquete JSON) |
-| Android físico / emulador | SKIP · diferido al lote conjunto de `maca_qa` |
+| Android físico / emulador | SKIP · queda el recorrido del selector de archivos de Android (`debt-91c5b4dbc572`) |
+
+OpenCode propuso distinguir el estado visible de las escrituras. La repetición en Edge confirmó cero llamadas al escritor tras los fallos, cancelaciones y lecturas tardías. Hubo una sola llamada al confirmar la lista mixta y la vista previa JSON conservó ese conteo.

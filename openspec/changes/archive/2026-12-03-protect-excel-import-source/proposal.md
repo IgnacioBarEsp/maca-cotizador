@@ -25,4 +25,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/src/ui/ImportScreen.tsx`, pruebas en `product/app/src/ui/catalogImportFlow.test.ts` y recorrido Edge reproducible `product/app/scripts/test-excel-import-recovery.mjs`). Reutiliza `import-files.ts` / `import-files.native.ts`, `catalog-import.ts` y `catalog-package.ts` sin cambios de servidor ni dependencias nuevas.
 
-La evidencia se registrará en [E-029](../../../docs/residencia/evidence/E-029-protect-excel-import-source.md). El retroceso consiste en revertir el cambio de interfaz y estado en `product/app` conservando sin tocar los insumos existentes y el dominio de importación.
+La evidencia se registrará en [E-029](../../../../docs/residencia/evidence/E-029-protect-excel-import-source.md). El retroceso consiste en revertir el cambio de interfaz y estado en `product/app` conservando sin tocar los insumos existentes y el dominio de importación.

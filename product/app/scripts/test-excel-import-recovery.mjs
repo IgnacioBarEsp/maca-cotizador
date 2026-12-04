@@ -16,6 +16,9 @@ const folder = await mkdtemp(join(temp, 'maca-excel-recovery-'));
 async function customize(project) {
   const fixturePath = join(project, 'scripts/fixtures/settings-routes.tsx');
   let fixture = await readFile(fixturePath, 'utf8');
+  const changeSignature = '    change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {';
+  assert(fixture.includes(changeSignature));
+  fixture = fixture.replace(changeSignature, changeSignature + '\n      browser.__macaImportWrites = Number(browser.__macaImportWrites ?? 0) + 1;');
   fixture = fixture.replace(
     `        setPending(1);
         return result;
@@ -49,6 +52,7 @@ try {
   await page.addInitScript(() => {
     const nativeCreateElement = document.createElement.bind(document);
     window.__macaNextFile = null;
+    window.__macaImportWrites = 0;
     document.createElement = function (tagName, options) {
       const el = nativeCreateElement(tagName, options);
       if (String(tagName).toLowerCase() === 'input') {
@@ -318,6 +322,7 @@ try {
   assert.equal(await button('Revisar el plan').isDisabled(), true);
 
   // 6. Lista mixta (1 válida + 1 por corregir) conserva su flujo e importa la válida.
+  assert.equal(await page.evaluate(() => window.__macaImportWrites), 0, 'Las lecturas canceladas, rechazadas o tardías no deben llamar al escritor del catálogo.');
   await page.getByRole('textbox', { name: 'Tu lista' }).fill([
     'nombre,tipo,unidad,precio_paquete',
     'Follaje mixto ficticio,follaje,tallo,145',
@@ -329,6 +334,7 @@ try {
   await button('Continuar a la carga').click();
   await button('Cargar ahora').click();
   await text('Se cargó 1 flor o insumo. 1 fila quedó por corregir.').waitFor();
+  assert.equal(await page.evaluate(() => window.__macaImportWrites), 1, 'La lista mixta solo se escribe al confirmar.');
 
   // 7. Flujo del paquete JSON completo sigue funcionando en web.
   await button('Menú de Catálogo').click();
@@ -350,6 +356,7 @@ try {
   });
   await button('Elegir archivo del catálogo completo').click();
   await text('«catalogo-ficticio.json» trae 1 flores e insumos y 0 ramos (0 con foto).').waitFor();
+  assert.equal(await page.evaluate(() => window.__macaImportWrites), 1, 'La vista previa JSON permanece de solo lectura.');
 
   assert.deepEqual(errors, []);
   console.log('PASS Carga desde Excel en Edge (#179): cancelación conserva fuente, >2MB/ilegible limpian previa, lectura tardía descartada, «Corrige el archivo en Excel» aprobado en 360x800 y 320x560, lista mixta y paquete JSON intactos.');

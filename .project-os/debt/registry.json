@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-91c5b4dbc572",
+      "title": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "description": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/import-files.native.ts",
+      "consequence": "Las carreras y la recuperación se reproducen en Edge. Queda el recorrido del selector de archivos real de Android con un CSV ficticio.",
+      "remediation": "En Android seleccionar y cancelar un reemplazo, probar otro archivo que exceda el límite y verificar que no resurja la lista anterior en la revisión. Confirmar el nombre que devuelve el selector.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "protect-excel-import-source",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1
