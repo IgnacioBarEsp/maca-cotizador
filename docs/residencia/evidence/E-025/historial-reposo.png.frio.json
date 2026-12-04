@@ -1,0 +1,42 @@
+{
+  "captura": "historial-reposo.png",
+  "sha256": "b3a2bb72c1baab8887148744050f4c7afc72f442ef7b2ae9799fb50b2e32ceb0",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T08:35:10.064Z",
+  "esperado": {
+    "proposito": "Ver y filtrar el historial de cotizaciones por estado y buscar por clienta o ramo",
+    "accion_principal": "Tocar el título Por responder para cambiar de estado o tocar una cotización para abrirla"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para ver las solicitudes de cotización pendientes que me han hecho los clientes.",
+    "accion_principal": "Abrir el detalle de un ramo para calcular el precio y enviarle la respuesta a la cliente.",
+    "dudas": [
+      "¿Cómo puedo ver el costo base de cada ramo aquí?",
+      "¿Cómo se marca como 'respondido' una vez que ya le di el precio a la cliente?",
+      "¿Puedo editar el nombre o la fecha si están mal?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende que la pantalla es solo para solicitudes pendientes, omitiendo la función esencial de ver el historial completo y los filtros.",
+  "primer_vistazo": {
+    "esperado": [
+      "título Por responder y buscador Clienta o ramo",
+      "filas con nombre de ramo y precio en tinta",
+      "ningún botón de acción al pie"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior",
+      "el rectángulo blanco alargado en el centro",
+      "los números oscuros alineados a la derecha"
+    ],
+    "zonas": [
+      1,
+      0,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

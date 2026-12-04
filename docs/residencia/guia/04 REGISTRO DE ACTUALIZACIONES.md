@@ -7,6 +7,28 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 - **Pagos por revisar (#178).**
   - Cuando un pago ya existía en otro pedido A (`id_in_use`, `payment_id_in_use` en anticipo o conciliación sobre B), muestra **Pago ya anotado** con el importe y fecha canónicos, el folio y descripción de A y **Ver el pedido**.
   - El Worker devuelve el registro canónico en `related` ante `payment_id_in_use` y `SyncEngine.reconcilePaymentWrite` serializa la búsqueda y escritura dentro de la cola de mutaciones sin duplicar abonos ni descartar la revisión antes de sincronizar A. [E-028](../evidence/E-028-show-original-order-on-payment-recovery.md).
+## 3 de diciembre de 2026: el título es el filtro en historial y agenda
+
+- **Filtros de listas (#167).**
+  - El título del historial y el de la agenda («Hoy ⌄») despliegan las opciones en el lugar con check de tinta y navegación por teclado, sin `PaperSegments`, `Eyebrow` ni «Otros estados». Desde «Ver todas», el historial arranca en «Todas las cotizaciones» y permite cambiar a «Por responder».
+  - La agenda incorpora «Próximos días» estricto después de mañana; «Clienta o ramo» busca en todos los estados o días (etiquetando cada fila que difiere del filtro o en «Todas las cotizaciones» / «Próximos días» / «Cancelados») con precios y saldos en tinta.
+  - Pasó en Edge a 360 × 800 y 320 × 560, pruebas de App (incluyendo 500 cotizaciones y 500 pedidos en memoria bajo 50 ms) y Shared; el lote físico Android permanece diferido. [E-025](../evidence/E-025-list-title-filters.md).
+
+## 3 de diciembre de 2026: Inicio de Cotizar A sin barra de marca
+
+- **Inicio de Cotizar A (#171).**
+  - Se retiró la barra superior de marca en Cotizar, Pedidos y Catálogo conservando Cuenta, el estado de guardado y las alertas accionables en Ajustes → «Tu cuenta y este teléfono».
+  - Cotizar abre directo en «¿Qué vamos a cotizar hoy?» con fotos reales de muestra (`64 × 64 px` para modalidades disponibles; `48 × 48 px` con «Muy pronto» no interactivo mientras esperan `#48` y `#49`), «Pendientes» con conteo total y acceso «Ver todas» al historial completo.
+  - Verificado en Edge (`360 × 800`, `320 × 560` y 4 combinaciones) y pruebas de componente/contrato. [E-032](../evidence/E-032-quote-entry-without-brand-banner.md).
+
+## 3 de diciembre de 2026: detalle del pedido en el lugar
+
+- **Detalle del pedido (#165).**
+  - El ramo del catálogo va en el título con su foto y la clienta en la línea del folio, sin eyebrows ni segmentos.
+  - El estado muestra un dato y la siguiente acción en texto («Marcar entregado»).
+  - El saldo va sobre el fondo crema (P1) con los tres movimientos más recientes y «Ver los N movimientos».
+  - Pago, anticipo, continuar sin anticipo, entrega con domicilio visible, cancelación y corrección se despliegan en el lugar de a uno a la vez y protegen el botón Atrás mientras guardan.
+  - Pasó en Edge a 360 × 800 y 320 × 560 y en las pruebas de App y Shared; la comprobación física de Android queda para el siguiente lote. [E-023](../evidence/E-023-order-detail-in-place.md).
 
 ## 1 de diciembre de 2026: editor de cotización en el lugar
 

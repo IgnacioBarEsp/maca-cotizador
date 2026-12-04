@@ -7,24 +7,13 @@ import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, revers
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
-import { AmountPanel, Body, Button, Card, Heading, Notice, Row, Title, Toggle } from './kit';
-import { GoldDrawing, OrderDisclosure, OrderEmpty, OrderWrite, PaperRow, PaperSegments, PaymentRing } from './OrderKit';
-import { color, radius, space, type } from './theme';
+import { Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
+import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
+import { space, type } from './theme';
 
-export function BalancePanel({ total, payments }: { total: number; payments: Payment[] }) {
-  const { balance, paid } = paymentSummary(total, payments);
-  return <Card style={styles.balance}>
-    <PaymentRing paid={paid} total={total} />
-    <View style={styles.flex}>
-      <AmountPanel stacked label={balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo por cobrar'} amount={formatMoney(balance < 0n ? -balance : balance)}>
-        <Body muted>Pagado · {formatMoney(paid)}</Body>
-      </AmountPanel>
-    </View>
-  </Card>;
-}
-
-export function OrderPayments({ api, order, payments, onBack, onPaymentSaved }: {
-  api: SessionApi; order: OrderRecord; payments: Payment[]; onBack: () => void; onPaymentSaved?: () => void;
+export function OrderPayments({ api, order, payments, advance, onBack, onPaymentSaved, onSavingChange }: {
+  api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
+  onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
 }) {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
@@ -35,19 +24,20 @@ export function OrderPayments({ api, order, payments, onBack, onPaymentSaved }: 
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
   const { balance } = paymentSummary(order.totalCents, payments);
-  const advance = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
+  const suggested = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
   const cents = parseMoney(amount);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const reversed = new Set(payments.map((payment) => payment.reverses));
   const run = async (write: () => Promise<boolean | null>) => {
     if (writing.current) return;
     writing.current = true;
+    onSavingChange(true);
     setBusy(true);
     setSaved('');
     try {
       if (await write()) {
         successHaptic();
-        if (!reversing) onPaymentSaved?.();
+        if (advance && !reversing) onPaymentSaved();
         setSaved(reversing ? 'Pago anulado.' : 'Pago anotado.');
         setAmount('');
         setNote('');
@@ -55,46 +45,49 @@ export function OrderPayments({ api, order, payments, onBack, onPaymentSaved }: 
       }
     } finally {
       writing.current = false;
+      onSavingChange(false);
       setBusy(false);
     }
   };
   return <>
-    <Title>{onPaymentSaved ? 'Anotar anticipo' : 'Pagos del pedido'}</Title>
-    <BalancePanel total={order.totalCents} payments={payments} />
+    <Heading>{advance ? 'Anotar anticipo' : 'Anotar pago'}</Heading>
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
-    {!reversing && <Card>
-      <OrderWrite label="Importe del pago" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" value={amount} onChangeText={setAmount} />
+    {!reversing && <View>
+      <OrderWrite plainLabel label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
+        editable={!busy} value={amount} onChangeText={setAmount} />
       <Row>
-        <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || advance <= 0} onPress={() => setAmount(moneyInput(advance))} />
+        <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />
         <Button compact variant="quiet" label="Liquidar restante" disabled={busy || balance <= 0n} onPress={() => setAmount(moneyInput(Number(balance)))} />
       </Row>
       <Heading>Forma de pago</Heading>
-      <PaperSegments options={PAYMENT_METHODS.slice(0, 2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
-      <PaperSegments options={PAYMENT_METHODS.slice(2)} names={PAYMENT_NAMES} value={method} onChange={setMethod} />
+      <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
+        {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
+          disabled={busy} onPress={() => setMethod(item)} />)}
+      </View>
       <OrderDisclosure label="Fecha y nota del pago">
-        <OrderWrite label="Fecha en que se recibió" accessibilityHint="Año, mes y día" value={date} onChangeText={setDate} />
-        <OrderWrite label="Nota del pago" accessibilityHint="Opcional" multiline value={note} onChangeText={setNote} />
+        <OrderWrite plainLabel label="Fecha en que se recibió" accessibilityHint="Año, mes y día" editable={!busy} value={date} onChangeText={setDate} />
+        <OrderWrite plainLabel label="Nota del pago" accessibilityHint="Opcional" editable={!busy} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
-      <Button label={onPaymentSaved ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
+      <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
         onPress={() => { if (cents) void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note }))); }} />
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
-    </Card>}
+    </View>}
     {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}
-    <OrderDisclosure label="Historial de pagos">
-    {!payments.length && <OrderEmpty kind="message" title="Todavía no hay pagos anotados" />}
-    {payments.map((payment) => <Card key={payment.id}>
+    {payments.length > 0 && <OrderDisclosure label="Historial de pagos">
+    {payments.map((payment) => <View key={payment.id}>
       <Body>{payment.reverses ? 'Pago anulado' : PAYMENT_NAMES[payment.method]} · {formatMoney(payment.amountCents)}</Body>
       <Body muted>{payment.effectiveDate} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
       {payment.note && <Body muted>{payment.note}</Body>}
       {reversing === payment.id ? <View>
         <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
-        <Button compact label="Confirmar anulación" disabled={busy} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
+        <Button compact variant="quiet" label="Confirmar anulación" disabled={busy || !api.ordersEnabled} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
         <Button compact variant="quiet" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
       </View> : payment.amountCents > 0 && (reversed.has(payment.id)
         ? <Body muted>Ya se anuló este pago.</Body>
-        : <Button compact variant="quiet" label="Anular pago" disabled={busy} onPress={() => setReversing(payment.id)} />)}
-    </Card>)}
-    </OrderDisclosure>
+        : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
+    </View>)}
+    </OrderDisclosure>}
+    {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
   </>;
 }
 
@@ -305,8 +298,6 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, minWidth: 0 },
-  balance: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: color.softGold, borderRadius: radius.xl },
   reviewItem: { gap: space.xs },
   recovered: { gap: space.xs },
   amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },
