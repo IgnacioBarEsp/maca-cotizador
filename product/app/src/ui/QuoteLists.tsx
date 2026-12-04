@@ -1,44 +1,43 @@
 import { useState } from 'react';
-import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { localDate } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
 import type { ModelRecord } from '../catalog/repository';
-import { quoteOrder } from '../order/repository';
 import { displayQuoteState, filterQuotes, HISTORY_FILTERS, type HistoryFilter } from '../quote/history';
 import type { QuoteRecord } from '../quote/repository';
-import { cardPhotoKey } from '../quote/share';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
 import { RamoCard } from './CatalogScreen';
-import { bouquetFor } from './art';
-import { authorLabel, unreadableText } from './labels';
-import { AmountPanel, BackBar, Body, BouquetGrid, Button, Card, Empty, ListItem, Notice, Photo, Row, Screen, SearchBox, Tag, Title, useBack } from './kit';
-import { basePriceOf, recipeSummary } from './labels';
-import { color, space } from './theme';
-import { useImage } from './useImage';
-import { OrderDisclosure, OrderEmpty, PaperSegments } from './OrderKit';
+import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
+import { BackBar, Body, BouquetGrid, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack } from './kit';
+import { TitleFilter } from './OrderKit';
+import { color, fontAssets, space, TARGET, type } from './theme';
 
-const STATE_NAMES = {
-  todas: 'Todas',
-  borrador: 'Borradores',
-  enviada: 'Enviadas',
+const FILTER_TITLES: Record<HistoryFilter, string> = {
+  todas: 'Todas las cotizaciones',
+  enviada: 'Por responder',
   aceptada: 'Aceptadas',
   rechazada: 'Rechazadas',
-  cancelada: 'Canceladas',
   vencida: 'Vencidas',
+  cancelada: 'Canceladas',
+  borrador: 'Borradores',
 };
-const QUICK_FILTERS = ['todas', 'enviada', 'aceptada'] as const;
-const OTHER_FILTERS = HISTORY_FILTERS.filter((state) => !QUICK_FILTERS.some((quick) => quick === state));
+
 const STATUS_LABELS = {
   borrador: 'Borrador',
-  enviada: 'Enviada',
+  enviada: 'Por responder',
   aceptada: 'Aceptada',
   rechazada: 'Rechazada',
   cancelada: 'Cancelada',
   vencida: 'Vencida',
-};
+} as const;
+
+function shortDay(createdAt: string): string {
+  const iso = localDate(new Date(createdAt));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
 
 export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', backLabel = 'Cotizar' }: {
   api: SessionApi; onPick: (model: ModelRecord) => void; onBack: () => void; title?: string; backLabel?: string;
@@ -98,66 +97,78 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
   );
 }
 
-export function QuoteHistoryScreen({ api, onBack, onOpen, active, onConvert, onOrder }: {
+export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter = 'enviada' }: {
   api: SessionApi; onBack: () => void; onOpen: (quote: QuoteRecord) => void; active: boolean;
-  onConvert: (id: string) => void; onOrder: (id: string) => void;
+  initialFilter?: HistoryFilter;
 }) {
-  const [filter, setFilter] = useState<HistoryFilter>('todas');
+  const [filter, setFilter] = useState<HistoryFilter>(initialFilter);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const now = useQuoteClock(active);
-  useBack(onBack, active && api.phase === 'lista');
+  useBack(() => (menuOpen ? setMenuOpen(false) : onBack()), active && api.phase === 'lista');
   const clients = new Map(api.quoteData?.clients.map((client) => [client.id, client.name]));
   const bouquets = new Map(api.catalog?.models.map((model) => [model.id, model.name]));
   const quotes = filterQuotes(api.quoteData?.quotes ?? [], query, filter, now, clients, bouquets);
-  const searching = query.trim() !== '' || filter !== 'todas';
+  const searching = query.trim() !== '';
 
   return (
     <View style={styles.page}>
       <BackBar label="Cotizar" onPress={onBack} />
-      <Screen>
-        <Title>Tus cotizaciones</Title>
-        <SearchBox value={query} onChangeText={setQuery} placeholder="Busca por cliente o ramo" />
+      <Screen contentStyle={styles.content}>
+        <TitleFilter
+          label={FILTER_TITLES[filter]}
+          accessibilityLabel={`Filtrar cotizaciones: ${FILTER_TITLES[filter]}`}
+          groupLabel="Estado de cotizaciones"
+          open={menuOpen}
+          onToggle={() => setMenuOpen((open) => !open)}
+          options={HISTORY_FILTERS}
+          value={filter}
+          names={FILTER_TITLES}
+          onSelect={(option) => { setFilter(option); setMenuOpen(false); }}
+          titleStyle={type.display}
+        />
+        <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />
         {(api.quoteData?.unreadable ?? 0) > 0 && <Notice tone="warn">{unreadableText(api.quoteData?.unreadable ?? 0)}</Notice>}
-        <PaperSegments options={QUICK_FILTERS} value={QUICK_FILTERS.find((state) => state === filter) ?? ''}
-          names={STATE_NAMES} onChange={setFilter} />
-        <OrderDisclosure label={'Otros estados' + (OTHER_FILTERS.includes(filter) ? ' · ' + STATE_NAMES[filter] : '')}>
-          {OTHER_FILTERS.map((option) => <Button key={option} compact variant="quiet" label={STATE_NAMES[option]}
-            onPress={() => setFilter(option)} />)}
-        </OrderDisclosure>
-        {quotes.length ? quotes.map((quote) => <QuoteHistoryCard key={quote.id} api={api} quote={quote} now={now}
-          client={clients.get(quote.clientId ?? '')} onOpen={() => onOpen(quote)} onConvert={onConvert} onOrder={onOrder} />) : (
-          <OrderEmpty kind="message" title={searching ? 'No encontré cotizaciones' : 'Aquí verás tus cotizaciones'}
-            detail={searching ? 'Prueba otra búsqueda o estado.' : 'Empieza desde un ramo de tu catálogo.'} />
+        {quotes.length ? (
+          <View style={styles.rows}>
+            {quotes.map((quote, index) => {
+              const state = displayQuoteState(quote, now);
+              const client = clients.get(quote.clientId ?? '');
+              const showState = filter === 'todas' || (searching && state !== filter);
+              const partner = quote.createdBy && api.session?.author && quote.createdBy !== api.session.author ? 'La hizo tu socia' : null;
+              const detail = [client, shortDay(quote.createdAt), showState ? STATUS_LABELS[state] : null, partner].filter(Boolean).join(' · ');
+              const price = quote.finalPriceCents === null ? 'Sin precio' : formatMoney(quote.finalPriceCents);
+              return (
+                <Tap key={quote.id} wide instant accessibilityLabel={`${quote.title}, ${detail}, ${price}`}
+                  style={[styles.historyRow, index > 0 && styles.rowBorder]} onPress={() => onOpen(quote)}>
+                  <View style={styles.rowCopy}>
+                    <Text style={styles.rowTitle}>{quote.title}</Text>
+                    <Text style={type.small}>{detail}</Text>
+                  </View>
+                  <Text style={styles.rowPrice}>{price}</Text>
+                </Tap>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={styles.emptyWrap}>
+            <Body muted>{searching ? 'No hay cotizaciones con esa búsqueda.' : 'No hay cotizaciones en este estado.'}</Body>
+          </View>
         )}
       </Screen>
     </View>
   );
 }
 
-function QuoteHistoryCard({ api, quote, now, client, onOpen, onConvert, onOrder }: {
-  api: SessionApi; quote: QuoteRecord; now: Date; client?: string; onOpen: () => void;
-  onConvert: (id: string) => void; onOrder: (id: string) => void;
-}) {
-  const bouquet = api.catalog?.models.find((model) => model.id === quote.modelId);
-  const image = useImage(api, cardPhotoKey(quote, bouquet?.photoKey) ?? bouquet?.photoKey);
-  const state = displayQuoteState(quote, now);
-  const conversion = state === 'aceptada' ? quoteOrder(quote.id, api.orderData?.orders ?? [], api.conflicts, api.failed) : null;
-  const linkedOrder = conversion?.order;
-  return <Card>
-    <Photo uri={image} fallback={bouquetFor(quote.modelId ?? quote.title)} height={138} />
-    <Row><Title size="title">{quote.title}</Title></Row>
-    <Tag tone={state === 'aceptada' ? 'sage' : state === 'vencida' ? 'gold' : state === 'cancelada' ? 'danger' : 'neutral'}>{STATUS_LABELS[state]}</Tag>
-    <Body muted>{client ?? 'Sin cliente'} · {localDate(new Date(quote.createdAt)).split('-').reverse().join('/')}</Body>
-    <Body muted>{authorLabel(quote.createdBy, api.session?.author, LOCAL_AUTHOR)}</Body>
-    {quote.finalPriceCents === null ? <Body muted>Sin precio final</Body> : <AmountPanel label="Total" amount={formatMoney(quote.finalPriceCents)} />}
-    {linkedOrder ? <Button compact label={'Ver pedido ' + linkedOrder.folio} onPress={() => onOrder(linkedOrder.id)} />
-      : conversion && !conversion.blocked && (api.ordersEnabled
-        ? <Button compact label="Convertir en pedido" onPress={() => onConvert(quote.id)} /> : <Body muted>{ORDERS_PAUSED}</Body>)}
-    <Button compact variant="quiet" label="Ver cotización" onPress={onOpen} />
-  </Card>;
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.cream },
+  content: { gap: space.md },
   list: { gap: space.sm },
+  rows: { borderTopWidth: 1, borderColor: color.line },
+  historyRow: { minHeight: TARGET + 8, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space.md, paddingVertical: space.sm },
+  rowBorder: { borderTopWidth: 1, borderTopColor: color.line },
+  rowCopy: { flex: 1, minWidth: 0, gap: 2 },
+  rowTitle: { fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
+  rowPrice: { flexShrink: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink, fontVariant: ['tabular-nums'] },
+  emptyWrap: { paddingVertical: space.lg },
 });

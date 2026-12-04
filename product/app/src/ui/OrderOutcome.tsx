@@ -5,8 +5,8 @@ import { localDate } from '../../../shared/src/domain/quote';
 import type { OrderRecord } from '../order/repository';
 import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
-import { Body, Button, Card, Title } from './kit';
-import { GoldDrawing, OrderDisclosure, OrderWrite, PaperSegments } from './OrderKit';
+import { Body, Button, Heading, Notice } from './kit';
+import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { space } from './theme';
 
 const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
@@ -26,33 +26,35 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
   const receiverRequired = shipping || order.fields.pickupByOther === true;
   return (
     <>
-      <Title>{mode === 'delivery' ? 'Entrega del ramo' : 'Cancelar pedido'}</Title>
-      <GoldDrawing kind={mode === 'delivery' ? 'gift' : 'cut'} size={74} />
+      <Heading>{mode === 'delivery' ? 'Entrega del ramo' : 'Cancelar pedido'}</Heading>
       {mode === 'delivery' ? <>
-        <Card>
-          {receiverRequired && <OrderWrite label="Quién recibió el ramo" emphasis="name" value={name} onChangeText={setName} />}
-          {shipping && <OrderWrite label="Relación con la persona destinataria" value={relation} onChangeText={setRelation} />}
+        <View>
+          {receiverRequired && <OrderWrite plainLabel label="Quién recibió el ramo" emphasis="name" editable={!busy} value={name} onChangeText={setName} />}
+          {shipping && <OrderWrite plainLabel label="Relación con la persona destinataria" editable={!busy} value={relation} onChangeText={setRelation} />}
           <View style={styles.time}>
-            <View style={styles.date}><OrderWrite label="Fecha de entrega" value={date} onChangeText={setDate} /></View>
-            <View style={styles.hour}><OrderWrite label="Hora" emphasis="date" value={time} onChangeText={setTime} /></View>
+            <View style={styles.date}><OrderWrite plainLabel label="Fecha de entrega" editable={!busy} value={date} onChangeText={setDate} /></View>
+            <View style={styles.hour}><OrderWrite plainLabel label="Hora" emphasis="date" editable={!busy} value={time} onChangeText={setTime} /></View>
           </View>
-          <Body muted>No hace falta tomar foto ni pedir firma.</Body>
-        </Card>
-        <Button label="Confirmar entrega" disabled={busy || (receiverRequired && !name.trim()) || (shipping && !relation.trim())}
+        </View>
+        <Button variant="quiet" label="Confirmar entrega" disabled={busy || (receiverRequired && !name.trim()) || (shipping && !relation.trim())}
           onPress={() => run(() => api.change((deps) => deliverOrder(deps, order, { date, time, name, relation })))} />
       </> : <>
-        <Card>
+        <View>
           <Body>¿Qué acordaste con el cliente?</Body>
-          <PaperSegments options={CANCEL_OUTCOMES} names={OUTCOMES} value={outcome} onChange={setOutcome} />
+          <View accessibilityRole="radiogroup" accessibilityLabel="Acuerdo de cancelación">
+            {CANCEL_OUTCOMES.map((item) => <PaperRow key={item} plain label={OUTCOMES[item]} selected={outcome === item}
+              disabled={busy} onPress={() => setOutcome(item)} />)}
+          </View>
           {outcome === 'reembolso' && <Body muted>Haz la devolución por tu cuenta.</Body>}
           <OrderDisclosure label="Añadir nota del acuerdo">
-            <OrderWrite label="Nota del acuerdo" value={note} onChangeText={setNote} multiline />
+            <OrderWrite plainLabel label="Nota del acuerdo" editable={!busy} value={note} onChangeText={setNote} multiline />
           </OrderDisclosure>
-        </Card>
+        </View>
         <Button label="Confirmar cancelación" variant="danger" disabled={busy || !outcome}
           onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
       </>}
-      <Button label="Volver al pedido" variant="quiet" onPress={onBack} disabled={busy} />
+      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+      <Button label={mode === 'cancel' ? 'Conservar pedido' : 'Volver al pedido'} variant="quiet" onPress={onBack} disabled={busy} />
     </>
   );
 }

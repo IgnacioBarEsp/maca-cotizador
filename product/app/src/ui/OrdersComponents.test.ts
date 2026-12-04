@@ -7,9 +7,12 @@ import type { SessionApi } from '../shell/useSession';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
+import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
+import { OrderDetail } from './OrderDetail';
 import { OrderDepositFields } from './OrderWizard';
-import { AgendaResults } from './OrdersScreen';
+import { AgendaResults, OrdersScreen } from './OrdersScreen';
+import { QuoteHistoryScreen } from './QuoteLists';
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
@@ -19,24 +22,36 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
-vi.mock('./art', () => ({ Icon: () => null }));
+vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
+vi.mock('expo-crypto', () => ({}));
+vi.mock('./CatalogScreen', () => ({ RamoCard: () => null }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
   PaperSegments: () => null, PaperRow: () => null, PaymentRing: () => null,
+  TitleFilter: ({ label }: { label: string }) => createElement('h1', null, label),
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
-  OrderWrite: ({ label, placeholder, value }: { label: string; placeholder?: string; value: string }) =>
-    createElement('input', { 'aria-label': label, placeholder, defaultValue: value }),
+  OrderWrite: ({ label, placeholder, value, emphasis }: { label: string; placeholder?: string; value: string; emphasis?: string }) =>
+    createElement('input', { 'aria-label': label, placeholder, defaultValue: value, 'data-emphasis': emphasis }),
 }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
-    BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null, Screen: block, useBack: () => {},
-    Button: ({ label, disabled, accessibilityLabel }: { label: string; disabled?: boolean; accessibilityLabel?: string }) =>
-      createElement('button', { disabled, 'aria-label': accessibilityLabel }, label),
+    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block,
+    Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
+    Row: block, Tag: block,
+    BackBar: () => null, SearchBox: () => null, Toggle: () => null,
+    Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
+      createElement('div', { 'aria-label': accessibilityLabel }, children),
+    Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
+    useBack: () => {},
+    Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
+      createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
+    RecipeRow: block, styles: { recipeCard: {} },
+    Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
+      createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
   };
 });
 
@@ -52,34 +67,113 @@ const payment = (amountCents: number): Payment => ({
   createdBy: 'cuenta-ficticia', note: null, reverses: null,
 });
 const api = {
-  ordersEnabled: true, conflicts: [], quoteData: { depositPercent: 50, clients: [] },
+  ordersEnabled: true, failed: [], conflicts: [], quoteData: { depositPercent: 50, clients: [] },
   orderData: { orders: [order, { ...order, id: 'otro-ficticio', folio: 'D4-0199', description: 'Otro ramo ficticio', modality: 'recoleccion' }],
     zones: [], shifts: [{ id: 't1', label: 'Turno 1', start: '12:30', end: '14:30', weekdays: [0] }], payments: [payment(400)] },
 } as unknown as SessionApi;
 
 describe('Pedidos en el árbol renderizado', () => {
-  it.each(['D4-0142', 'd4-0142-b'])('filtra los pedidos por %s y muestra zona y saldo sin domicilio completo', (query) => {
+  it.each(['D4-0142', 'd4-0142-b'])('filtra los pedidos por %s y muestra zona y saldo en tinta sin domicilio completo', (query) => {
     const markup = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query, now, onOpen() {} }));
-    expect(markup).toContain('aria-label="Ver pedido D4-0142-B"');
+    expect(markup).toContain('aria-label="Ver pedido D4-0142-B, Ramo ficticio de envío');
     expect(markup).toContain('Envío · Col. Ficticia');
-    expect(markup).toContain('Turno 1');
-    expect(markup).toContain('Saldo por cobrar');
+    expect(markup).toContain('13:00');
     expect(markup).toContain('$6.00');
     expect(markup).not.toMatch(/CALLE_CENTINELA|D4-0199/);
   });
 
-  it('muestra la modalidad de recolección en su tarjeta', () => {
+  it('trunca calle o número si una colonia no tiene coma separadora y evita confundir turno con hora acordada', () => {
+    const uncommaOrder: OrderRecord = {
+      ...order, id: 'sin-coma', folio: 'D4-0300', deliveryTime: null,
+      fields: { address: 'Col. Ficticia Calle Oculta 99' },
+    };
+    const testApi = { ...api, orderData: { ...api.orderData!, orders: [uncommaOrder] } } as unknown as SessionApi;
+    const markup = renderToStaticMarkup(createElement(AgendaResults, { api: testApi, tab: 'hoy', query: '', now, onOpen() {} }));
+    expect(markup).toContain('Envío · Col. Ficticia');
+    expect(markup).toContain('Sin hora');
+    expect(markup).toContain('Turno 1');
+    expect(markup).not.toMatch(/Calle Oculta|12:30/);
+  });
+
+  it('muestra la modalidad de recolección en su fila', () => {
     const markup = renderToStaticMarkup(createElement(AgendaResults, { api, tab: 'hoy', query: 'D4-0199', now, onOpen() {} }));
     expect(markup).toContain('Recoge en tienda');
   });
 
-  it.each([[400, 'Saldo por cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
-    ('muestra %s centavos sin separar la etiqueta y controla Liquidar restante', (amount, label, disabled) => {
-      const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], onBack() {} }));
-      expect(markup).toContain(`<section data-stacked="true"><h2>${label}</h2>`);
-      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''}>Liquidar restante</button>`);
-      expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*value=""/);
+  it('muestra Próximos días y etiqueta el día real cuando una búsqueda global coincide fuera de Hoy o en cancelados', () => {
+    const futureOrder: OrderRecord = { ...order, id: 'futuro', folio: 'D4-0250', deliveryDate: '2026-12-03', description: 'Ramo de diciembre', modality: 'recoleccion' };
+    const cancelledOtherDay: OrderRecord = { ...order, id: 'canc-otro', folio: 'D4-0251', state: 'cancelado', deliveryDate: '2026-12-02', description: 'Ramo cancelado de otro día' };
+    const futureApi = { ...api, orderData: { ...api.orderData!, orders: [order, futureOrder, cancelledOtherDay] } } as unknown as SessionApi;
+    const upcoming = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'proximos', query: '', now, onOpen() {} }));
+    expect(upcoming).toContain('Ramo de diciembre');
+    expect(upcoming).not.toContain('Ramo ficticio de envío');
+
+    const globalHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'diciembre', now, onOpen() {} }));
+    expect(globalHit).toContain('Ramo de diciembre');
+    expect(globalHit).toContain('jue');
+
+    const cancelHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'D4-0251', now, onOpen() {} }));
+    expect(cancelHit).toContain('Ramo cancelado de otro día');
+    expect(cancelHit).toContain('Cancelado');
+    expect(cancelHit).toContain('mié');
+  });
+
+  it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
+    const agendaScreen = renderToStaticMarkup(createElement(OrdersScreen, { api, onSale() {}, onOpen() {}, onRecover() {} }));
+    expect(agendaScreen).toContain('Hoy');
+    expect(agendaScreen).toContain('Venta en tienda');
+
+    const quote = {
+      id: 'q-1', clientId: 'c-1', modelId: null, title: 'Ramo Esperando', status: 'enviada',
+      validUntil: '2099-12-31', finalPriceCents: 68000, createdAt: now.toISOString(), createdBy: 'cuenta-ficticia',
+    } as unknown as QuoteRecord;
+    const histApi = { ...api, quoteData: { ...api.quoteData!, quotes: [quote], clients: [{ id: 'c-1', name: 'Clienta Ficticia' }] } } as unknown as SessionApi;
+    const historyScreen = renderToStaticMarkup(createElement(QuoteHistoryScreen, {
+      api: histApi, active: true, onBack() {}, onOpen() {},
+    }));
+    expect(historyScreen).toContain('Por responder');
+    expect(historyScreen).toContain('Ramo Esperando');
+    expect(historyScreen).toContain('$680.00');
+    expect(historyScreen).not.toContain('Otros estados');
+  });
+
+  it.each([[400, 'Saldo', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
+    ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
+      const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail).toContain('>' + label + '<');
+      expect(detail).not.toContain('data-stacked');
+      const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], advance: false,
+        onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante</button>`);
+      expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     });
+
+  it('conserva título, importes y respaldo visual si el ramo del catálogo fue renombrado o retirado', () => {
+    const missingModelOrder: OrderRecord = { ...order, modelId: 'modelo-retirado', description: 'Ramo guardado antes de editar catálogo' };
+    const detailApi = { ...api, catalog: { models: [{ id: 'otro-modelo', name: 'Ramo actual distinto', photoKey: 'foto-nueva' }] } } as unknown as SessionApi;
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order: missingModelOrder, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).toContain('Ramo guardado antes de editar catálogo');
+    expect(detail).not.toContain('Ramo actual distinto');
+    expect(detail).toContain('$6.00');
+    expect(detail).toContain('$10.00');
+    expect(detail).toMatch(/data-uri=""[^>]*data-fallback="mix"/);
+  });
+
+  it('usa botón de peligro en Confirmar cancelación', () => {
+    const markup = renderToStaticMarkup(createElement(OrderOutcome, { api, order, mode: 'cancel', busy: false, run() {}, onBack() {} }));
+    expect(markup).toContain('data-variant="danger">Confirmar cancelación</button>');
+  });
+
+  it('muestra tres movimientos recientes y permite abrir el historial completo', () => {
+    const payments = Array.from({ length: 4 }, (_, index) => ({ ...payment((index + 1) * 100), id: String(index),
+      createdAt: new Date(now.getTime() + (index + 1) * 60000).toISOString() }));
+    const detailApi = { ...api, orderData: { ...api.orderData!, payments } };
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail.match(/Pago · /g)).toHaveLength(3);
+    expect(detail).toContain('Ver los 5 movimientos');
+    expect(detail).not.toContain('Pedido guardado');
+  });
 
   it('muestra una pista neutral y pone el anticipo sugerido fuera del importe recibido vacío', () => {
     const markup = renderToStaticMarkup(createElement(OrderDepositFields, {
@@ -87,7 +181,7 @@ describe('Pedidos en el árbol renderizado', () => {
     }));
     expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*value=""/);
     expect(markup).toContain('Escribe lo que recibiste.');
-    expect(markup).toContain('<button>Usar anticipo de $5.00</button>');
+    expect(markup).toContain('<button data-variant="quiet">Usar anticipo de $5.00</button>');
   });
 
   it('renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen', () => {
@@ -108,5 +202,80 @@ describe('Pedidos en el árbol renderizado', () => {
     }
     expect(receipt).toContain('D4-0142-B');
     expect(card).toContain('Ramo ficticio');
+  });
+
+  it('muestra título de estado, botón primario y filas secundarias correctas en los 6 estados de cotización (#172)', () => {
+    const future = '2099-12-31';
+    const past = '2026-01-01';
+    const baseQuote = {
+      id: 'cot-estado', clientId: 'cli-1', title: 'Ramo Primaveral',
+      finalPriceCents: 145000, costCents: 65432, shareDescription: 'Rosas y eucalipto',
+      shareDepositPercent: 50, shareImage: false, sharePhotoKey: null,
+      references: [{ label: 'Ref secreta', priceCents: 99999 }],
+    } as unknown as QuoteRecord;
+    const baseApi = {
+      ...api,
+      quoteData: { ...api.quoteData, validDays: 3, quotes: [], clients: [{ id: 'cli-1', name: 'Valeria Ficticia', phone: '5550001111', notes: 'NOTA_SECRETA' }] },
+      orderData: { ...api.orderData, orders: [] },
+    } as unknown as SessionApi;
+
+    const renderQuote = (patch: Record<string, unknown>, extraApi?: Partial<SessionApi>) => {
+      const q = { ...baseQuote, ...patch } as unknown as QuoteRecord;
+      const scopedApi = { ...baseApi, ...extraApi, quoteData: { ...baseApi.quoteData, quotes: [q] } } as unknown as SessionApi;
+      return renderToStaticMarkup(createElement(QuoteShareScreen, {
+        api: scopedApi, quote: q, backLabel: 'Cotizar',
+        onBack() {}, onUpdated() {}, onVersion() {}, onConvert() {}, onOrder() {},
+      }));
+    };
+
+    const draftHtml = renderQuote({ status: 'borrador', validUntil: future });
+    expect(draftHtml).toContain('Lista para enviar');
+    expect(draftHtml).toContain('Para Valeria Ficticia');
+    expect(draftHtml).toContain('Compartir</button>');
+    expect(draftHtml).toContain('Ya la envié');
+    expect(draftHtml).toContain('Guardar como ramo nuevo');
+    expect(draftHtml).not.toMatch(/654\.32|999\.99|NOTA_SECRETA|5550001111/);
+
+    const sentHtml = renderQuote({ status: 'enviada', validUntil: future });
+    expect(sentHtml).toContain('Cotización enviada');
+    expect(sentHtml).toContain('Compartir</button>');
+    expect(sentHtml).toContain('Hacer otra versión');
+    expect(sentHtml).toContain('Ya aceptó');
+    expect(sentHtml).toContain('No le interesó');
+    expect(sentHtml).toContain('Cancelar cotización');
+
+    const expiredHtml = renderQuote({ status: 'enviada', validUntil: past });
+    expect(expiredHtml).toContain('Cotización vencida');
+    expect(expiredHtml).toContain('Hacer otra versión</button>');
+    expect(expiredHtml).not.toContain('Compartir</button>');
+    expect(expiredHtml).toContain('Ya aceptó');
+
+    const acceptedConvertHtml = renderQuote({ status: 'aceptada', validUntil: future });
+    expect(acceptedConvertHtml).toContain('Cotización aceptada');
+    expect(acceptedConvertHtml).toContain('Convertir en pedido</button>');
+    expect(acceptedConvertHtml).toContain('Hacer otra versión');
+
+    const acceptedOrderHtml = renderQuote(
+      { id: 'cotizacion-ficticia', status: 'aceptada', validUntil: future },
+      { orderData: api.orderData },
+    );
+    expect(acceptedOrderHtml).toContain('Ver pedido D4-0142-B</button>');
+
+    const rejectedHtml = renderQuote({ status: 'rechazada', validUntil: future });
+    expect(rejectedHtml).toContain('Cotización rechazada');
+    expect(rejectedHtml).toContain('Hacer otra versión');
+    expect(rejectedHtml).not.toContain('Compartir</button>');
+
+    const canceledHtml = renderQuote({ status: 'cancelada', validUntil: future });
+    expect(canceledHtml).toContain('Cotización cancelada');
+    expect(canceledHtml).toContain('Hacer otra versión');
+    expect(canceledHtml).not.toContain('Compartir</button>');
+
+    const blockedHtml = renderQuote(
+      { id: 'cot-bloqueada', status: 'aceptada', validUntil: future },
+      { failed: [{ opId: 'op-1', op: { entity: 'order', entityId: 'ord-1', kind: 'create', fields: { quoteId: 'cot-bloqueada' } } }] as unknown as SessionApi['failed'] },
+    );
+    expect(blockedHtml).toContain('data-tone="info"');
+    expect(blockedHtml).not.toContain('data-tone="warn"');
   });
 });

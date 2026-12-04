@@ -2,6 +2,42 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026: vista previa de cotización con Compartir junto a la tarjeta
+
+- **Vista previa de cotización (#172):**
+  - **Compartir** en contorno azul tinta vive inmediatamente debajo de la tarjeta del cliente conservando su lugar exacto incluso al pasar a «Compartir texto» por fallo PNG.
+  - Los seis estados (`borrador`, `enviada`, `vencida`, `aceptada`, `rechazada`, `cancelada`) usan títulos limpios, único momento dorado para el total de la tarjeta, lista plana con líneas divisoras y una sola confirmación inline con retorno de foco.
+  - `checkPreview`, el reloj de vigencia y el cierre concurrente protegen el envío y el foco en teclado. [E-030](../evidence/E-030-quote-preview-share-next-to-card.md).
+## 3 de diciembre de 2026: fuente vigente y recuperación en Carga desde Excel
+
+- **Carga desde Excel (#179):**
+  - Al abrir el selector, cancelar en web o nativo conserva la fuente y revisión anteriores.
+  - Elegir un archivo de reemplazo (`csv` o paquete `json`) invalida de inmediato el estado anterior y bloquea «Revisar el plan» mientras lee; lecturas o selectores tardíos quedan descartados.
+  - `import-files.native.ts` conserva el nombre real del archivo cuando está disponible y usa «Lista de Excel» solo como respaldo.
+  - Si 0 filas son válidas, **Corrige el archivo en Excel** muestra la fuente vigente, conteo, errores agrupados de solo lectura y **Elegir archivo o pegar celdas** fijo al pie (`360×800` y `320×560`). [E-029](../evidence/E-029-protect-excel-import-source.md).
+## 3 de diciembre de 2026: el título es el filtro en historial y agenda
+
+- **Filtros de listas (#167).**
+  - El título del historial y el de la agenda («Hoy ⌄») despliegan las opciones en el lugar con check de tinta y navegación por teclado, sin `PaperSegments`, `Eyebrow` ni «Otros estados». Desde «Ver todas», el historial arranca en «Todas las cotizaciones» y permite cambiar a «Por responder».
+  - La agenda incorpora «Próximos días» estricto después de mañana; «Clienta o ramo» busca en todos los estados o días (etiquetando cada fila que difiere del filtro o en «Todas las cotizaciones» / «Próximos días» / «Cancelados») con precios y saldos en tinta.
+  - Pasó en Edge a 360 × 800 y 320 × 560, pruebas de App (incluyendo 500 cotizaciones y 500 pedidos en memoria bajo 50 ms) y Shared; el lote físico Android permanece diferido. [E-025](../evidence/E-025-list-title-filters.md).
+
+## 3 de diciembre de 2026: Inicio de Cotizar A sin barra de marca
+
+- **Inicio de Cotizar A (#171).**
+  - Se retiró la barra superior de marca en Cotizar, Pedidos y Catálogo conservando Cuenta, el estado de guardado y las alertas accionables en Ajustes → «Tu cuenta y este teléfono».
+  - Cotizar abre directo en «¿Qué vamos a cotizar hoy?» con fotos reales de muestra (`64 × 64 px` para modalidades disponibles; `48 × 48 px` con «Muy pronto» no interactivo mientras esperan `#48` y `#49`), «Pendientes» con conteo total y acceso «Ver todas» al historial completo.
+  - Verificado en Edge (`360 × 800`, `320 × 560` y 4 combinaciones) y pruebas de componente/contrato. [E-032](../evidence/E-032-quote-entry-without-brand-banner.md).
+
+## 3 de diciembre de 2026: detalle del pedido en el lugar
+
+- **Detalle del pedido (#165).**
+  - El ramo del catálogo va en el título con su foto y la clienta en la línea del folio, sin eyebrows ni segmentos.
+  - El estado muestra un dato y la siguiente acción en texto («Marcar entregado»).
+  - El saldo va sobre el fondo crema (P1) con los tres movimientos más recientes y «Ver los N movimientos».
+  - Pago, anticipo, continuar sin anticipo, entrega con domicilio visible, cancelación y corrección se despliegan en el lugar de a uno a la vez y protegen el botón Atrás mientras guardan.
+  - Pasó en Edge a 360 × 800 y 320 × 560 y en las pruebas de App y Shared; la comprobación física de Android queda para el siguiente lote. [E-023](../evidence/E-023-order-detail-in-place.md).
+
 ## 1 de diciembre de 2026: editor de cotización en el lugar
 
 - **Editor de cotización (#164).**

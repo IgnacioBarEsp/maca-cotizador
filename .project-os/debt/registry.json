@@ -145,21 +145,21 @@
       "resolution": null
     },
     {
-      "id": "debt-61f49cf703c0",
-      "title": "Fijar una versión exacta de Node 24 en el workflow advisory del constructor",
-      "description": "Fijar una versión exacta de Node 24 en el workflow advisory del constructor",
+      "id": "debt-43b753fcac7d",
+      "title": "Corregir en la semilla del constructor las superficies de Copilot para las reglas por ruta",
+      "description": "Corregir en la semilla del constructor las superficies de Copilot para las reglas por ruta",
       "category": "optional-improvement",
       "severity": "minor",
       "transversal": false,
       "critical": false,
       "planOwner": "product-roadmap",
-      "artifact": ".github/workflows/project-constructor.yml",
-      "consequence": "La matriz del workflow, que pertenece al constructor, usa 24.x flotante, contra la regla de versiones exactas. Editarlo aquí produce deriva. Cada ejecución del CI registra la versión exacta que usó.",
-      "remediation": "Proponer en el repositorio del constructor una versión exacta de Node 24 en la matriz generada, o declarar en su política por qué la flotante es aceptable.",
+      "artifact": ".project-os/harness-capabilities.json",
+      "consequence": "La celda pathRules de Copilot en la semilla 1.0.0 dice que solo la CLI lee .github/instructions y excluye el cloud agent y la revisión de código. La tabla oficial de soporte dice que también los leen el cloud agent y la revisión de código de GitHub.com, VS Code, Visual Studio, JetBrains y Xcode, según la superficie. Aquí se corrigió; otros consumidores del constructor heredarían la celda equivocada.",
+      "remediation": "Proponer en el repositorio del constructor que su semilla use las superficies de la tabla oficial de soporte de GitHub.",
       "evidence": [
         {
           "type": "manual-observation",
-          "ref": ".github/workflows/project-constructor.yml (matriz con node 22.22.0 y 24.x)",
+          "ref": "https://docs.github.com/en/copilot/reference/custom-instructions-support (consultada el 4 de octubre de 2026)",
           "date": "2026-10-04"
         }
       ],
@@ -209,21 +209,21 @@
       "resolution": null
     },
     {
-      "id": "debt-43b753fcac7d",
-      "title": "Corregir en la semilla del constructor las superficies de Copilot para las reglas por ruta",
-      "description": "Corregir en la semilla del constructor las superficies de Copilot para las reglas por ruta",
+      "id": "debt-61f49cf703c0",
+      "title": "Fijar una versión exacta de Node 24 en el workflow advisory del constructor",
+      "description": "Fijar una versión exacta de Node 24 en el workflow advisory del constructor",
       "category": "optional-improvement",
       "severity": "minor",
       "transversal": false,
       "critical": false,
       "planOwner": "product-roadmap",
-      "artifact": ".project-os/harness-capabilities.json",
-      "consequence": "La celda pathRules de Copilot en la semilla 1.0.0 dice que solo la CLI lee .github/instructions y excluye el cloud agent y la revisión de código. La tabla oficial de soporte dice que también los leen el cloud agent y la revisión de código de GitHub.com, VS Code, Visual Studio, JetBrains y Xcode, según la superficie. Aquí se corrigió; otros consumidores del constructor heredarían la celda equivocada.",
-      "remediation": "Proponer en el repositorio del constructor que su semilla use las superficies de la tabla oficial de soporte de GitHub.",
+      "artifact": ".github/workflows/project-constructor.yml",
+      "consequence": "La matriz del workflow, que pertenece al constructor, usa 24.x flotante, contra la regla de versiones exactas. Editarlo aquí produce deriva. Cada ejecución del CI registra la versión exacta que usó.",
+      "remediation": "Proponer en el repositorio del constructor una versión exacta de Node 24 en la matriz generada, o declarar en su política por qué la flotante es aceptable.",
       "evidence": [
         {
           "type": "manual-observation",
-          "ref": "https://docs.github.com/en/copilot/reference/custom-instructions-support (consultada el 4 de octubre de 2026)",
+          "ref": ".github/workflows/project-constructor.yml (matriz con node 22.22.0 y 24.x)",
           "date": "2026-10-04"
         }
       ],
@@ -239,6 +239,41 @@
       "createdAt": "2026-10-04",
       "updatedAt": "2026-10-04",
       "resolution": null
+    },
+    {
+      "id": "debt-1aca42491fcd",
+      "title": "Avisar a la florista cuando el servidor rechaza una foto",
+      "description": "Avisar a la florista cuando el servidor rechaza una foto",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/catalog/images.ts",
+      "consequence": "Si el servidor rechaza una foto (por ejemplo, un formato raro), la foto se queda solo en ese teléfono y el otro ve las flores ilustradas sin saber por qué.",
+      "remediation": "En el cotizador, mostrar un aviso en la barra o en el ramo cuando uploadQueued devuelve rejected mayor que cero, con la opción de tomar la foto otra vez.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Pendiente, sin bloquear)",
+          "date": "2026-11-26"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "establish-maca-experience",
+          "date": "2026-11-27"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-11-27",
+      "updatedAt": "2026-11-29",
+      "resolution": {
+        "flow": "pay-product-debt",
+        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/catalog/images.test.ts"
+      }
     },
     {
       "id": "debt-bd132967e1a2",
@@ -278,41 +313,6 @@
       "resolution": null
     },
     {
-      "id": "debt-1aca42491fcd",
-      "title": "Avisar a la florista cuando el servidor rechaza una foto",
-      "description": "Avisar a la florista cuando el servidor rechaza una foto",
-      "category": "technical-debt",
-      "severity": "minor",
-      "transversal": false,
-      "critical": false,
-      "planOwner": "product-roadmap",
-      "artifact": "product/app/src/catalog/images.ts",
-      "consequence": "Si el servidor rechaza una foto (por ejemplo, un formato raro), la foto se queda solo en ese teléfono y el otro ve las flores ilustradas sin saber por qué.",
-      "remediation": "En el cotizador, mostrar un aviso en la barra o en el ramo cuando uploadQueued devuelve rejected mayor que cero, con la opción de tomar la foto otra vez.",
-      "evidence": [
-        {
-          "type": "review",
-          "ref": "docs/residencia/evidence/E-014-maca-experience.md (Pendiente, sin bloquear)",
-          "date": "2026-11-26"
-        }
-      ],
-      "occurrences": [
-        {
-          "flow": "establish-maca-experience",
-          "date": "2026-11-27"
-        }
-      ],
-      "issue": null,
-      "status": "resolved",
-      "exception": null,
-      "createdAt": "2026-11-27",
-      "updatedAt": "2026-11-29",
-      "resolution": {
-        "flow": "pay-product-debt",
-        "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/catalog/images.test.ts"
-      }
-    },
-    {
       "id": "debt-2d5ea0e0bcb9",
       "title": "Avisar en los borradores abiertos cuando cambian «Mis precios»",
       "description": "Avisar en los borradores abiertos cuando cambian «Mis precios»",
@@ -345,6 +345,41 @@
       "resolution": {
         "flow": "pay-product-debt",
         "evidence": "docs/residencia/evidence/E-018-pay-product-debt.md · product/app/src/quote/repository.test.ts"
+      }
+    },
+    {
+      "id": "debt-5a3108f48d50",
+      "title": "Rechazar en el Worker un envío con fecha en el futuro",
+      "description": "Rechazar en el Worker un envío con fecha en el futuro",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/server/src/sync.ts",
+      "consequence": "quoteDates exige que sentAt sea un instante válido y que la vigencia dure de 1 al máximo de días, pero no lo compara con la hora del servidor. Un reloj del teléfono adelantado o un cliente forjado podrían registrar un envío en el futuro y retrasar cuándo se ve «Vencida».",
+      "remediation": "Rechazar sentAt, acceptedAt y closedAt más de unos minutos posteriores a la hora del Worker, con una tolerancia para relojes desfasados, y probarlo en quote.test.ts.",
+      "evidence": [
+        {
+          "type": "review",
+          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, filas 20 a 24)",
+          "date": "2026-11-28"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "build-quoter",
+          "date": "2026-11-28"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-11-28",
+      "updatedAt": "2026-11-28",
+      "resolution": {
+        "flow": "build-quoter-remediation",
+        "evidence": "product/server/src/sync.ts (quoteDates con FUTURE_DATE_MARGIN_MS de 6 h) y product/server/test/quote.test.ts («rechaza fechas de envío o de respuesta en el futuro, con margen para un reloj un poco adelantado»): sentAt a 48 h y acceptedAt a 30 h se rechazan sin cambiar la revisión; sentAt a 1 h se acepta. Worker 101 de 101 (28 nov 2026)."
       }
     },
     {
@@ -415,41 +450,6 @@
       "resolution": {
         "flow": "build-quoter-remediation",
         "evidence": "product/app/src/quote/repository.ts (readQuotes cuenta en unreadable las cotizaciones con foto de precios que no pasan el diccionario local, sin contar las del spike) y product/app/src/ui/QuoteLists.tsx (aviso en «Cotizaciones»); prueba «cuenta las cotizaciones que esta versión no puede abrir, sin contar los registros del spike» en product/app/src/quote/repository.test.ts (28 nov 2026)."
-      }
-    },
-    {
-      "id": "debt-5a3108f48d50",
-      "title": "Rechazar en el Worker un envío con fecha en el futuro",
-      "description": "Rechazar en el Worker un envío con fecha en el futuro",
-      "category": "technical-debt",
-      "severity": "minor",
-      "transversal": false,
-      "critical": false,
-      "planOwner": "product-roadmap",
-      "artifact": "product/server/src/sync.ts",
-      "consequence": "quoteDates exige que sentAt sea un instante válido y que la vigencia dure de 1 al máximo de días, pero no lo compara con la hora del servidor. Un reloj del teléfono adelantado o un cliente forjado podrían registrar un envío en el futuro y retrasar cuándo se ve «Vencida».",
-      "remediation": "Rechazar sentAt, acceptedAt y closedAt más de unos minutos posteriores a la hora del Worker, con una tolerancia para relojes desfasados, y probarlo en quote.test.ts.",
-      "evidence": [
-        {
-          "type": "review",
-          "ref": "docs/residencia/evidence/E-015-build-quoter.md (Revisión adversarial independiente 8.1, filas 20 a 24)",
-          "date": "2026-11-28"
-        }
-      ],
-      "occurrences": [
-        {
-          "flow": "build-quoter",
-          "date": "2026-11-28"
-        }
-      ],
-      "issue": null,
-      "status": "resolved",
-      "exception": null,
-      "createdAt": "2026-11-28",
-      "updatedAt": "2026-11-28",
-      "resolution": {
-        "flow": "build-quoter-remediation",
-        "evidence": "product/server/src/sync.ts (quoteDates con FUTURE_DATE_MARGIN_MS de 6 h) y product/server/test/quote.test.ts («rechaza fechas de envío o de respuesta en el futuro, con margen para un reloj un poco adelantado»): sentAt a 48 h y acceptedAt a 30 h se rechazan sin cambiar la revisión; sentAt a 1 h se acepta. Worker 101 de 101 (28 nov 2026)."
       }
     },
     {
@@ -557,27 +557,27 @@
       }
     },
     {
-      "id": "debt-9c78e8262732",
-      "title": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
-      "description": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
+      "id": "debt-3fde45d8a42b",
+      "title": "Verificar en el S21 o el emulador el editor de cotización en el lugar (#164)",
+      "description": "Verificar en el S21 o el emulador el editor de cotización en el lugar (#164)",
       "category": "technical-debt",
       "severity": "minor",
       "transversal": false,
       "critical": false,
       "planOwner": "product-roadmap",
-      "artifact": "product/app/src/ui/ClientsScreen.tsx",
-      "consequence": "La edición en el lugar del nombre, la nota, el teléfono y el canal, Cotizar y la ventana del canal se verificaron en Edge, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto que en Edge.",
-      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64, y verificar en el S21 o en el emulador maca_qa: la edición en el lugar, el teclado, Atrás con un guardado pendiente, la ventana del canal y Cotizar con la clienta preasignada.",
+      "artifact": "product/app/src/ui/QuoteFlow.tsx",
+      "consequence": "La receta en el lugar, el stepper, la búsqueda del «+», «Ver tarjeta» y Atrás con un guardado pendiente se verificaron en Edge a 360 px, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64 y verificar en el S21 o en el emulador maca_qa el editor completo, junto con la deuda de Clientes (D2 y D12).",
       "evidence": [
         {
           "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-021-client-relationships.md",
+          "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
           "date": "2026-12-01"
         }
       ],
       "occurrences": [
         {
-          "flow": "client-relationships",
+          "flow": "quote-editor-in-place",
           "date": "2026-12-02"
         }
       ],
@@ -588,7 +588,7 @@
       "updatedAt": "2026-12-02",
       "resolution": {
         "flow": "quote-editor-in-place-remediation",
-        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con D2 y D12 de Clientes. Nombre, nota, teléfono y canal guardados. Cotizar abre el editor con clienta preasignada."
+        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
     },
     {
@@ -632,27 +632,27 @@
       }
     },
     {
-      "id": "debt-3fde45d8a42b",
-      "title": "Verificar en el S21 o el emulador el editor de cotización en el lugar (#164)",
-      "description": "Verificar en el S21 o el emulador el editor de cotización en el lugar (#164)",
+      "id": "debt-9c78e8262732",
+      "title": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
+      "description": "Verificar en el S21 o el emulador la edición en el lugar de Clientes (D2 y D12)",
       "category": "technical-debt",
       "severity": "minor",
       "transversal": false,
       "critical": false,
       "planOwner": "product-roadmap",
-      "artifact": "product/app/src/ui/QuoteFlow.tsx",
-      "consequence": "La receta en el lugar, el stepper, la búsqueda del «+», «Ver tarjeta» y Atrás con un guardado pendiente se verificaron en Edge a 360 px, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto.",
-      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64 y verificar en el S21 o en el emulador maca_qa el editor completo, junto con la deuda de Clientes (D2 y D12).",
+      "artifact": "product/app/src/ui/ClientsScreen.tsx",
+      "consequence": "La edición en el lugar del nombre, la nota, el teléfono y el canal, Cotizar y la ventana del canal se verificaron en Edge, no en un teléfono físico. En Android, el foco, el teclado y Atrás del sistema pueden comportarse distinto que en Edge.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64 y x86_64, y verificar en el S21 o en el emulador maca_qa: la edición en el lugar, el teclado, Atrás con un guardado pendiente, la ventana del canal y Cotizar con la clienta preasignada.",
       "evidence": [
         {
           "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-022-quote-editor-in-place.md",
+          "ref": "docs/residencia/evidence/E-021-client-relationships.md",
           "date": "2026-12-01"
         }
       ],
       "occurrences": [
         {
-          "flow": "quote-editor-in-place",
+          "flow": "client-relationships",
           "date": "2026-12-02"
         }
       ],
@@ -663,7 +663,179 @@
       "updatedAt": "2026-12-02",
       "resolution": {
         "flow": "quote-editor-in-place-remediation",
-        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
+        "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con D2 y D12 de Clientes. Nombre, nota, teléfono y canal guardados. Cotizar abre el editor con clienta preasignada."
+      }
+    },
+    {
+      "id": "debt-e5d6cff77a90",
+      "title": "Verificar en el S21 o el emulador el detalle del pedido en el lugar (#165)",
+      "description": "Verificar en el S21 o el emulador el detalle del pedido en el lugar (#165)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderDetail.tsx",
+      "consequence": "El detalle del pedido en el lugar, los pagos, la entrega, la cancelación, la corrección y Atrás con guardado en curso se verificaron en Edge a 360 × 800 y 320 × 560, no en un teléfono Android físico ni con TalkBack.",
+      "remediation": "En el siguiente lote de pantallas, compilar el APK de QA con arm64-v8a y x86_64 y verificar en el S21 o en el emulador maca_qa el detalle completo, el teclado y Atrás del sistema durante una escritura.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-023-order-detail-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "order-detail-in-place",
+          "date": "2026-12-03"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-03",
+      "updatedAt": "2026-12-03",
+      "resolution": null
+    },
+    {
+      "id": "debt-23573e6f85b4",
+      "title": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "description": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteShareScreen.tsx",
+      "consequence": "Edge valida la posición y el respaldo de texto. Falta abrir el selector Android con una tarjeta ficticia y comprobar los tipos que recibe.",
+      "remediation": "En el lote Android compartir una cotización de muestra con PNG y leyenda, cancelar el selector y repetir el respaldo de texto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-preview-share-next-to-card",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-03",
+      "resolution": {
+        "flow": "quote-preview-share-next-to-card-android",
+        "evidence": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md. Android: selector image/png con texto, Atrás vuelve a la vista, se puede reintentar y el respaldo abre solo texto."
+      }
+    },
+    {
+      "id": "debt-8ed9091c6714",
+      "title": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
+      "description": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/HomeScreen.tsx",
+      "consequence": "La entrada de Historial, avisos de cuenta y los tamaños de las opciones se verificaron en Edge. Queda el recorrido Android con lector y una cuenta ficticia.",
+      "remediation": "Repetir Ver todas, regreso desde una cotización y el acceso al aviso de la cuenta en Android. Comprobar los objetivos con TalkBack en el mismo lote de #167.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-entry-without-brand-banner",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-032-quote-entry-without-brand-banner.md. Android con TalkBack verificó Ver todas, retorno de cotización y aviso de sesión desvinculada."
+      }
+    },
+    {
+      "id": "debt-91c5b4dbc572",
+      "title": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "description": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/import-files.native.ts",
+      "consequence": "Las carreras y la recuperación se reproducen en Edge. Queda el recorrido del selector de archivos real de Android con un CSV ficticio.",
+      "remediation": "En Android seleccionar y cancelar un reemplazo, probar otro archivo que exceda el límite y verificar que no resurja la lista anterior en la revisión. Confirmar el nombre que devuelve el selector.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "protect-excel-import-source",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "protect-excel-import-source-android",
+        "evidence": "docs/residencia/evidence/E-029-protect-excel-import-source.md. Android 15: conserva selección al cancelar, bloquea más de 2 MiB, permite recuperación a 320 y solo escribe una vez tras confirmar la fila válida."
+      }
+    },
+    {
+      "id": "debt-f1ff665cb5e9",
+      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderKit.tsx",
+      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
+      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "list-title-filters",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
       }
     }
   ],
