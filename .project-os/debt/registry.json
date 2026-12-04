@@ -692,11 +692,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-04",
       "updatedAt": "2026-12-04",
-      "resolution": null
+      "resolution": {
+        "flow": "bouquet-sheet-in-place-android",
+        "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md. Android conservó el borrador tras dos pulsaciones de Atrás y TalkBack volvió a Agregar flor o insumo por ambas rutas."
+      }
     }
   ],
   "schemaVersion": 1

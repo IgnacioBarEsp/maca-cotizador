@@ -22,12 +22,20 @@ El [recorrido reproducible](../../../product/app/scripts/test-bouquet-sheet.mjs)
 | --- | --- |
 | App | PASS · 46 archivos, 482 pruebas de Vitest (`RamoScreen.test.ts` 6/6, `designContract.test.ts` 89/89, `vocabulary.test.ts` 86/86) y 9 de Node, `typecheck` PASS y `export:web:local` PASS |
 | Shared | PASS · 11 archivos, 107 pruebas y `typecheck` PASS |
-| OpenSpec local estricto | PASS · 18 de 18 |
+| OpenSpec local estricto | PASS · 18 de 18 antes del archivo y 17 de 17 después |
 | Contrato visual (`designContract.test.ts`) | PASS · prohíbe `InsumoPicker`, `Chips`, `Eyebrow`, `PaperSegments`, `AmountPanel`, `Card` y color dorado en filas |
 | Edge a 360 × 800 y 320 × 560 | PASS · 0 errores de consola; receta colapsada a 3 filas (`$2,197.00`), búsqueda sin subrayado y retorno de foco, alta y baja en línea, conversión exacta `0.5 paquete` → `2.5 manojo` idempotente, bloqueo por desborde en `Deluxe`, limpieza de confirmación al ocultar, doble Atrás y cambio de pestaña protegidos, persistencia tras guardar/reabrir y 320 px sin desborde ni botones < 48 px |
-| Lote Android físico / emulador | SKIP · quedan Atrás del sistema y retorno de foco con TalkBack (`debt-70e1112570df`) |
+| Android 15 en emulador de 16 KB | PASS · el borrador sobrevive a dos pulsaciones de Atrás y a un cambio de pestaña. TalkBack vuelve al control de agregar al cerrar la búsqueda. Se resolvió `debt-70e1112570df`. |
 
 Capturas de 360 × 800 con datos ficticios: ficha [en reposo](E-026/ficha-reposo.png), [búsqueda en línea](E-026/ficha-buscar.png) y [tamaños editados](E-026/ficha-tamanos.png).
+
+### Atrás y foco en Android
+
+Al subir la receta ficticia de dos a tres tallos, el primer Atrás abrió la confirmación y el segundo devolvió al borrador. El cambio de pestaña también lo protegió. «Guardar ramo» conservó los tres tallos al reabrir la ficha. El APK inicial tenía SHA-256 `E961CA697606AD53B6518050BC17CB3D030EF1ABCF3EF9E998984A16C3B1E234`.
+
+Con TalkBack 15 activo, cerrar la búsqueda con Atrás llevaba [el foco a Catálogo](E-026/android-talkback-antes.png). Con «Cerrar búsqueda» podía ir a una cantidad de la receta. La corrección de Android espera el siguiente fotograma y envía el foco al botón que reemplaza al campo de búsqueda. El APK corregido devolvió el foco a «Agregar flor o insumo» por [Atrás](E-026/android-talkback-atras.png) y por [Cerrar búsqueda](E-026/android-talkback-cerrar.png), según el borde de foco de TalkBack en el emulador. SHA-256 `1FA54862BE8763DC43FDD87CF7966C30929C57938196D7506E02344A3637E219`. La evidencia registra el destino de foco. La locución no se grabó. [API de accesibilidad de React Native](https://reactnative.dev/docs/accessibilityinfo#sendaccessibilityevent).
+
+Este ajuste cumple el retorno al disparador ya aprobado. Los elementos, las palabras, la jerarquía y las medidas de la ficha conservan la auditoría del paso 5.
 
 ## Revisión adversarial (código y diseño)
 

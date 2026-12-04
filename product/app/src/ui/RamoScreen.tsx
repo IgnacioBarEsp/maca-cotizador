@@ -224,6 +224,13 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     if (!focusRequest) return;
     const node = controls.get(focusRequest.target);
     if (!node) return;
+    if (Platform.OS === 'android' && focusRequest.target === 'add') {
+      // Let Android move input focus away from the removed search field first.
+      const frame = requestAnimationFrame(() => {
+        if (controls.get('add') === node) AccessibilityInfo.sendAccessibilityEvent(node, 'focus');
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     node.focus();
     if (Platform.OS !== 'web') {
       const tag = findNodeHandle(node);
