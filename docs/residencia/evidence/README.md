@@ -32,5 +32,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-023 — Detalle del pedido](E-023-order-detail-in-place.md) — #165: alternativa A, saldo, movimientos y acciones dentro del pedido.
 - [E-025 — Filtros de listas en el título](E-025-list-title-filters.md) — #167: el título como filtro en historial (7 estados) y agenda (Hoy, Mañana, Próximos días, Cancelados) con búsqueda global.
 - [E-032 — Inicio de Cotizar A y retiro de la barra de marca](E-032-quote-entry-without-brand-banner.md) — #171: Inicio A con fotos, retiro de `BrandBar` en Cotizar/Pedidos/Catálogo, 4 combinaciones `64/48 px`, «Pendientes» y «Ver todas».
+- [E-029 — Carga desde Excel](E-029-protect-excel-import-source.md) — #179: conservación de fuente al cancelar, invalidación en reemplazo/lectura tardía, identidad nativa y recuperación «Corrige el archivo en Excel».
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
