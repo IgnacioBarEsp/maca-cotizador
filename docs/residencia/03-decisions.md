@@ -154,7 +154,7 @@ La numeración se conserva porque otros documentos la citan.
    - el envío se cobra en cada pedido y la tabla de zonas es opcional;
    - al cancelar se registra el resultado.
 6. **Plazos de retención — propuestos en D-029.** Falta que MACA los confirme en la sesión del prototipo (#35, D-039). Siguen siendo el gate de D-019 antes de cargar datos personales reales.
-7. **Criterios para las posibilidades condicionadas:** catálogo público y enlace de seguimiento.
+7. **Criterios para el enlace público de seguimiento:** sigue condicionado (D-016, #98). El catálogo y la solicitud por WhatsApp se implementaron en la landing. El permiso escrito y la publicación se siguen en #142. [Estado y fuentes](01-promise-registry.md#alcance-público).
 8. **Evidencia de entrega — resuelta** (D-028): se registran el nombre y el parentesco de quien recibe, y la fecha y hora; no se guardan fotos ni firmas.
 
 Ninguna de estas preguntas se convierte en código sin pasar por su issue, su decisión y su especificación. Los supuestos reversibles de D-027 se revisan con MACA en la prueba del prototipo (#35). Las confirmaciones de Pedidos siguen el canal remoto de D-049.
