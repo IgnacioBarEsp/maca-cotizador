@@ -203,7 +203,8 @@ try {
   await text('Ramo de girasoles con follaje fresco').first().waitFor();
   await text('D1-0101').first().waitFor();
   await button('Anotar pago').click();
-  await text('Pagado · $350.00').waitFor();
+  await text('Pagado $350.00 de $520.00').waitFor();
+  await text('$170.00').first().waitFor();
 
   assert.deepEqual(errors, []);
   console.log('PASS Recuperación de pagos en Edge: id_in_use muestra «Pago ya anotado» con importe/fecha canónicos y pedido real A, PaperRow cambia sin conservar confirmación, todos los objetivos >= 48 px, 320 px sin desborde ni salto de fecha.');
