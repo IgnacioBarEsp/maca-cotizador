@@ -1,11 +1,11 @@
 # Promesas del producto
 
-Esta lista transforma el deck final y las decisiones posteriores en una sola lectura del alcance. Cada elemento está en una de tres categorías:
+Esta lista transforma el deck final y las decisiones posteriores en una sola lectura del alcance.
 - **Promesa interna:** parte real de la residencia.
-- **Posibilidad condicionada:** solo se intenta si lo interno queda bien terminado.
+- **Alcance público:** conserva las posibilidades condicionadas del deck y registra su avance.
 - **Fuera de alcance.**
 
-Las ampliaciones del 29 de septiembre de 2026 vienen de [E-007](evidence/E-007-maca-process-reconciliation.md) y de las [decisiones D-012 a D-030](03-decisions.md). Son promesas de diseño y todavía no son funciones implementadas.
+Las ampliaciones del 29 de septiembre de 2026 vienen de [E-007](evidence/E-007-maca-process-reconciliation.md) y de las [decisiones D-012 a D-030](03-decisions.md). Las promesas internas describen el alcance acordado. El código y su evidencia registran el avance de cada función.
 
 ## Promesas internas reales
 
@@ -30,15 +30,17 @@ Las ampliaciones del 29 de septiembre de 2026 vienen de [E-007](evidence/E-007-m
 | Conectividad | Mantener el mismo trabajo sin conexión y sincronizar al reconectarse, incluso cuando ambas cuentas hayan hecho cambios. En web, trabajo sin conexión acotado y con aviso de pendientes (D-021). |
 | Información operativa | Incorporar un resumen de materiales y reportes de temporada útiles para MACA. |
 
-## Posibilidades condicionadas
+## Alcance público
 
-**Catálogo público:**
+**Catálogo público.** El deck registró esta posibilidad condicionada:
 
 > Si terminamos bien la parte interna, intentaré incluir también una página para que sus clientes vean el catálogo. Podemos hacer que la solicitud llegue por WhatsApp o que aparezca directamente dentro del sistema.
 
+Al 4 de diciembre de 2026, la [landing](../../landing/README.md) permite explorar y filtrar ramos. Desde la ficha se prepara un mensaje de WhatsApp con el nombre del ramo para que el cliente lo envíe. La comprobación local en Edge móvil cubrió las 22 fichas, el filtro y el texto del enlace de una ficha. GitHub registra la implementación del catálogo y de la solicitud por WhatsApp. El pase final, el permiso escrito y la publicación se siguen por separado. [#74](https://github.com/IgnacioBarEsp/maca-cotizador/issues/74) · [#75](https://github.com/IgnacioBarEsp/maca-cotizador/issues/75) · [#142](https://github.com/IgnacioBarEsp/maca-cotizador/issues/142).
+
 **Enlace público de seguimiento del pedido** (D-016): una página por pedido para que el cliente consulte su estado. Mientras tanto, la necesidad se cubre con el comprobante compartible. Si algún día se activa, requiere un token no adivinable, límite de peticiones y datos personales mínimos.
 
-Ninguna de las dos tiene horas oficiales reservadas ni puede desplazar o disminuir una promesa interna. Su decisión solo se reabre cuando la parte interna se encuentre correctamente terminada.
+La evaluación del [enlace de seguimiento #98](https://github.com/IgnacioBarEsp/maca-cotizador/issues/98) queda condicionada al cierre de la parte interna y carece de horas oficiales reservadas.
 
 ## Fuera de este alcance
 

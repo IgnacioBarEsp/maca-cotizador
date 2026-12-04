@@ -12,7 +12,8 @@ import type { Fields } from '../../../shared/src/protocol/types';
 import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
-import { loadQuotes, openBouquetQuote, saveClient, saveDraft, selectQuoteReference } from '../../src/quote/repository';
+import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
+import { selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
 import { DEFAULT_SPECIAL_DATES, DEFAULT_SPECIAL_DATES_STATE, type SpecialDatesState } from '../../src/specialDates/dates';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
@@ -86,8 +87,7 @@ async function seed() {
   if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
   const clientId = client.id;
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
-  const clientDraft = flags.has('promo') ? selectQuoteReference(draft, 'fiesta-promo') : draft;
-  await saveDraft(deps, { ...clientDraft, clientId, title: 'Cotización de prueba' });
+  await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
   const order = (id: string, folio: string, description: string): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
@@ -96,6 +96,10 @@ async function seed() {
     fields: {}, folioReview: false,
   });
   const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };
+  if (flags.has('promo')) {
+    const promoQuote = (await loadQuotes(store)).quotes.find((quote) => quote.title === 'Cotización de prueba');
+    if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
+  }
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
@@ -106,12 +110,14 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [fonts] = useFonts({ LibreCaslonText_400Regular, PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold });
   const [data, setData] = useState<Awaited<ReturnType<typeof seed>> | null>(null);
   const [phase, setPhase] = useState('lista');
+  const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
   const [specialDates, setSpecialDates] = useState<SpecialDatesState>(() => new URL(location.href).searchParams.has('sin-fechas')
     ? { ...DEFAULT_SPECIAL_DATES_STATE, dates: [] } : DEFAULT_SPECIAL_DATES_STATE);
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
+  browser.changeScopeFixture = () => setDataScope('taller-ficticio-B');
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
   browser.priceFromOtherPhone = async (base = false) => {
@@ -135,7 +141,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
-    ...data, phase, session, message, setMessage, pending, ordersEnabled: true,
+    ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, reminders: true, motion: 'reducido' },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     specialDates, specialDateReminderStatus: 'ready',

@@ -37,43 +37,40 @@ export function AjustesScreen({
   active?: boolean;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
+  const [pricesDirty, setPricesDirty] = useState(false);
   const [expandedDates, setExpandedDates] = useState(false);
   const [dateDraft, setDateDraft] = useState<DateDraft | null>(null);
   const [dateError, setDateError] = useState('');
   const [busySpecial, setBusySpecial] = useState(false);
-
   const selectPage = (page: SettingsPage | null) => {
     setOpen(page);
-    onOpenPage?.(page);
+    onOpenPage?.(page === 'precios' || pricesDirty ? 'precios' : page);
   };
+  const close = () => { api.setMessage(''); selectPage(null); };
+  useEffect(() => {
+    onOpenPage?.(open === 'precios' || pricesDirty ? 'precios' : open);
+  }, [open, pricesDirty, onOpenPage]);
   useEffect(() => {
     if (preparedPromo) selectPage('precios');
   }, [preparedPromo?.key]);
 
-  const close = () => {
-    api.setMessage('');
-    selectPage(null);
-  };
-
-  if (open === 'precios') {
-    return (
-      <SettingsScreen
-        api={api}
-        active={active}
-        onDone={close}
-        preparedPromo={preparedPromo}
-        onConsumePreparedPromo={onConsumePreparedPromo}
-      />
-    );
+  const keepMounted = open === 'precios' || pricesDirty;
+  if (!keepMounted) {
+    if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
+    if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
+    if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
+    if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
   }
-  if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
-  if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
-  if (open === 'cuenta') return <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
-  if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
 
   const pending = api.failed.length + api.conflicts.length;
   const rows = settingsRows(api.catalog, api.quoteData,
     preferenceSummary(api.preferences, api.remindersAvailable && api.reminderStatus === 'ready'), status.label);
+  const topNotice = pending > 0
+    ? `${pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Tu cuenta y este teléfono».`
+    : status.needsAction
+      ? 'Hay un aviso de cuenta en «Tu cuenta y este teléfono».'
+      : '';
+
   const upcoming = sortUpcomingSpecialDates(api.specialDates.dates, new Date());
   const visibleDates = expandedDates ? upcoming : upcoming.slice(0, 3);
   const canAddDate = upcoming.length < MAX_SPECIAL_DATES;
@@ -127,14 +124,24 @@ export function AjustesScreen({
     });
   };
 
-  return (
+
+  const menu = (
     <View style={styles.flex}>
       <Screen>
         <View style={styles.header}>
           <Title>Ajustes</Title>
           <Text style={type.small}>Taller MACA</Text>
         </View>
-        {pending > 0 && <Notice>{pending === 1 ? 'Hay un aviso por revisar' : `Hay ${pending} avisos por revisar`} en «Tu cuenta y este teléfono».</Notice>}
+        {topNotice !== '' && (
+          <View style={styles.noticeBlock}>
+            <Notice>{topNotice}</Notice>
+            <Button
+              variant="secondary"
+              label="Abrir Tu cuenta y este teléfono"
+              onPress={() => { api.setMessage(''); selectPage('cuenta'); }}
+            />
+          </View>
+        )}
         <BowRule />
         <View style={[styles.divider, styles.datesSection]}>
           <Toggle
@@ -244,10 +251,35 @@ export function AjustesScreen({
       </Screen>
     </View>
   );
+
+  if (keepMounted) {
+    const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} />
+      : open === 'preferencias' ? <PreferencesScreen api={api} onDone={close} />
+      : open === 'cuenta' ? <DeviceScreen api={api} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />
+      : open === 'ayuda' ? <HelpScreen api={api} onDone={close} />
+      : menu;
+    return (
+      <View style={styles.flex}>
+        <View
+          style={[styles.flex, open !== 'precios' && styles.hidden]}
+          aria-hidden={open !== 'precios'}
+          importantForAccessibility={open === 'precios' ? 'auto' : 'no-hide-descendants'}
+        >
+          <SettingsScreen api={api} active={active && open === 'precios'} onDone={close} onDirtyChange={setPricesDirty}
+            preparedPromo={preparedPromo} onConsumePreparedPromo={onConsumePreparedPromo} />
+        </View>
+        {open !== 'precios' && <View style={styles.flex}>{sub}</View>}
+      </View>
+    );
+  }
+
+  return menu;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
+  hidden: { display: 'none' },
+  noticeBlock: { gap: space.sm },
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },

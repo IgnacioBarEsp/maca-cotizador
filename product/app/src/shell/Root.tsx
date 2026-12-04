@@ -14,16 +14,14 @@ import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
 import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
-import type { SettingsPage } from '../ui/settingsRows';
 import { draftFromRecord, editDraft, openBouquetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { BackBar, BottomNav, BrandBar, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { BackBar, BottomNav, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
-import { DeviceScreen } from '../ui/DeviceScreen';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
@@ -161,6 +159,7 @@ function Shell({ api }: { api: SessionApi }) {
   const [pickingBouquet, setPickingBouquet] = useState<{ clientId: string | null } | null>(null);
   const [history, setHistory] = useState(false);
   const dataScope = api.session?.dataScope;
+  const settingsScope = api.session ? (dataScope ?? 'default') : 'none';
   const [openedQuote, setOpenedQuote] = useState<{ value: QuoteDraft | QuoteRecord; dataScope: typeof dataScope } | null>(null);
   const quote = openedQuote?.dataScope === dataScope ? openedQuote?.value ?? null : null;
   const setQuote = (value: QuoteDraft | QuoteRecord | null) => setOpenedQuote(value ? { value, dataScope } : null);
@@ -169,21 +168,13 @@ function Shell({ api }: { api: SessionApi }) {
   const [openOrderId, setOpenOrderId] = useState<string | null>(null);
   const [agendaKey, setAgendaKey] = useState(0);
   const [catalogKey, setCatalogKey] = useState(0);
-  const [settingsKey, setSettingsKey] = useState(0);
-  const [keepPrices, setKeepPrices] = useState(false);
-  const [accountCover, setAccountCover] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState<SettingsPage | null>(null);
+  const [keepPricesScope, setKeepPricesScope] = useState<string | null>(null);
+  const keepPrices = keepPricesScope !== null && keepPricesScope === settingsScope;
+  useEffect(() => {
+    setKeepPricesScope(null);
+  }, [settingsScope]);
   const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
-  const openAccount = () => {
-    if (keepPrices) setAccountCover(true);
-    else {
-      setSettingsOpen('cuenta');
-      setSettingsKey((key) => key + 1);
-    }
-    setTab('ajustes');
-  };
-  const header = <BrandBar status={status} onPress={openAccount} />;
   const begin = (model: ModelRecord, clientId: string | null = null) => {
     if (!api.catalog) return;
     try {
@@ -252,9 +243,6 @@ function Shell({ api }: { api: SessionApi }) {
     const name = resolveSpecialDateOpenTarget(payload, api.specialDates.dates);
     if (!name) return;
     setPreparedPromo({ key: randomUUID(), name });
-    setAccountCover(false);
-    setSettingsOpen('precios');
-    if (!keepPrices) setSettingsKey((key) => key + 1);
     setQuote(null);
     setConversion(null);
     setCounterPicker(false);
@@ -266,43 +254,31 @@ function Shell({ api }: { api: SessionApi }) {
   useEffect(() => {
     if (specialDateReady) return listenForSpecialDateReminder((payload) => openSpecialDate.current(payload));
   }, [specialDateReady]);
-  const pricesVisible = tab === 'ajustes' && !accountCover;
-  const closeAccountCover = () => { api.setMessage(''); setAccountCover(false); };
+  const pricesVisible = tab === 'ajustes';
   const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
   return (
     <View style={styles.root}>
       <TabRootBack tab={tab} active={api.phase === 'lista' && !hideTabs} onSelect={setTab} />
       <View style={[styles.body, hideTabs && styles.hidden]} aria-hidden={hideTabs} importantForAccessibility={hideTabs ? 'no-hide-descendants' : 'auto'}>
         <BackScope active={!hideTabs}>
-          {tab === 'cotizar' && <HomeScreen api={api} header={header} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
+          {tab === 'cotizar' && <HomeScreen api={api} onBouquets={() => { api.setMessage(''); setPickingBouquet({ clientId: null }); }}
             onOpenQuote={openQuote} onHistory={() => setHistory(true)} onCatalog={() => { setCatalogKey((key) => key + 1); setTab('catalogo'); }} />}
-          {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} header={header} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
+          {tab === 'pedidos' && <OrdersScreen key={agendaKey} api={api} onSale={() => { api.setMessage(''); setCounterPicker(true); }} onOpen={setOpenOrderId} onRecover={recoverOrder} />}
           {tab === 'clientes' && <ClientsScreen api={api} onOpenQuote={openQuote} onOpenOrder={setOpenOrderId}
             onNewQuote={(clientId) => { api.setMessage(''); setPickingBouquet({ clientId }); }} />}
-          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} header={header} onQuote={begin} />}
+          {tab === 'catalogo' && <CatalogScreen key={catalogKey} api={api} onQuote={begin} />}
           {(tab === 'ajustes' || keepPrices) && <View style={[styles.body, !pricesVisible && styles.hidden]}
             aria-hidden={!pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
-              <AjustesScreen
-                key={settingsKey}
-                api={api}
-                status={status}
-                initialOpen={settingsOpen}
-                preparedPromo={preparedPromo}
-                onConsumePreparedPromo={() => setPreparedPromo(null)}
-                onOpenQuote={openQuote}
-                active={!hideTabs && pricesVisible}
-                onOpenPage={(page) => setKeepPrices(page === 'precios')}
-              />
+              <AjustesScreen key={settingsScope} api={api} status={status} onOpenQuote={openQuote}
+                preparedPromo={preparedPromo} onConsumePreparedPromo={() => setPreparedPromo(null)}
+                active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPricesScope(page === 'precios' ? settingsScope : null)} />
             </BackScope>
           </View>}
-          {tab === 'ajustes' && accountCover && <DeviceScreen api={api} onDone={closeAccountCover}
-            onOpenQuote={openQuote} onOpenPrices={closeAccountCover} />}
         </BackScope>
       </View>
       {history && <View style={[styles.body, innerOpen && styles.hidden]} aria-hidden={innerOpen} importantForAccessibility={innerOpen ? 'no-hide-descendants' : 'auto'}>
-        <QuoteHistoryScreen api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote}
-          onConvert={(id) => startConversion({ kind: 'quote', id })} onOrder={setOpenOrderId} />
+        <QuoteHistoryScreen api={api} active={!innerOpen} onBack={() => setHistory(false)} onOpen={openQuote} initialFilter="todas" />
       </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
@@ -340,7 +316,7 @@ function Shell({ api }: { api: SessionApi }) {
           onPick={(model) => begin(model, pickingBouquet.clientId)}
           onBack={() => { api.setMessage(''); setPickingBouquet(null); }} />
       ) : history ? null : (
-        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setSettingsOpen(null); setAccountCover(false); setTab(next); }} />
+        <BottomNav items={TABS} active={tab} onChange={(next) => { api.setMessage(''); setTab(next); }} />
       )}
     </View>
   );

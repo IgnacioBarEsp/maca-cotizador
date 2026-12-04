@@ -1,0 +1,36 @@
+{
+  "flow": "protect-excel-import-source",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Validar el selector nativo y la recuperación desde Excel (#179)",
+      "artifact": "product/app/src/ui/import-files.native.ts",
+      "source": "E-029, lote Android diferido",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Las carreras y la recuperación se reproducen en Edge. Queda el recorrido del selector de archivos real de Android con un CSV ficticio.",
+      "remediation": "En Android seleccionar y cancelar un reemplazo, probar otro archivo que exceda el límite y verificar que no resurja la lista anterior en la revisión. Confirmar el nombre que devuelve el selector.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-029-protect-excel-import-source.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Contrastar Edge y las pruebas Apps de formato del nombre de archivo.",
+        "result": "Las pruebas locales pasan. El selector Android está pendiente.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "E-029 conserva el lote Android pendiente. Se usan archivos ficticios en todas las pruebas.",
+  "schemaVersion": 1
+}
