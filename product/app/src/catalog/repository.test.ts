@@ -310,4 +310,37 @@ describe('catálogo de la app', () => {
     await expect(saveFactors(d, undefined, { quoteValidDays: 61 })).rejects.toMatchObject({ reason: 'bad_fields:quoteValidDays:entero' });
     expect((await d.store.listPending())).toHaveLength(1);
   });
+
+  it('guarda, cambia y quita la foto opcional de un insumo sin romper registros previos', async () => {
+    const d = deps();
+    await d.store.applyPullPage([{
+      entity: 'material', id: 'mat-previo', revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false,
+      fields: {
+        createdBy: 'florista', createdAt: '2026-11-01T00:00:00Z',
+        name: 'Listón previo', kind: 'insumo', recipeUnit: 'metro',
+        packagePriceCents: 9000, unitsPerPackage: 30, applyFactor: true, active: true,
+      },
+    }], {});
+    const before = await loadCatalog(d.store);
+    const legacy = before.materials.find((item) => item.id === 'mat-previo');
+    expect(legacy?.photoKey).toBeNull();
+
+    const firstKey = '0123456789abcdef0123456789abcdef';
+    const nextKey = 'fedcba9876543210fedcba9876543210';
+    const created = await saveMaterial(d, null, {
+      name: 'Rosa pastel', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 24000, unitsPerPackage: 24,
+      seasonPriceCents: null, applyFactor: true, synonyms: ['rosa suave'], notes: '', photoKey: firstKey, active: true,
+    });
+    const afterCreate = await loadCatalog(d.store);
+    const saved = afterCreate.materials.find((item) => item.id === created.id)!;
+    expect(saved.photoKey).toBe(firstKey);
+
+    await saveMaterial(d, created.id, { ...materialInputOf(saved), photoKey: nextKey }, materialInputOf(saved));
+    const afterSwap = (await loadCatalog(d.store)).materials.find((item) => item.id === created.id)!;
+    expect(afterSwap.photoKey).toBe(nextKey);
+
+    await saveMaterial(d, created.id, { ...materialInputOf(afterSwap), photoKey: null }, materialInputOf(afterSwap));
+    const afterClear = (await loadCatalog(d.store)).materials.find((item) => item.id === created.id)!;
+    expect(afterClear.photoKey).toBeNull();
+  });
 });

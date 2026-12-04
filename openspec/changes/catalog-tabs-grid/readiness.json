@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 120,
+  "change": "catalog-tabs-grid",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · openspec validate catalog-tabs-grid --strict PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · E-034, índice docs/residencia/evidence/README.md, proposal, design, tasks y deltas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Enlaces relativos a E-034/*.png, script de Edge y change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · docs/residencia/evidence/README.md → E-034.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Separa PASS, SKIP y FALLA aceptado por Ignacio; solo datos ficticios y fotos demo versionadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · App 486 Vitest + 9 Node + tsc, Shared 107 + tsc, Worker 123 + tsc, Edge PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Pestañas con role=tab y aria-selected, teclado en Edge, objetivos ≥ 48 px y contraste ≥ 4.5:1 / 3:1.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Capturas de Edge a 360×800 comparadas con ronda 4 B y designContract.test.ts con mutaciones negativas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Edge a 360×800 y 320×560 sin desbordamiento horizontal.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Sin cambios en package.json ni package-lock.json.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/catalog-tabs-grid/proposal.md",
+      "justification": "Issue #120 con DoR 13/13 y bloque pre-propose vigente.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/catalog-tabs-grid/proposal.md",
+      "justification": "Superficies documentation, ui, backend-api y data-migration-sync; se reutiliza images.ts en Worker sin nuevos endpoints.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Capturas de Edge a 360×800 y 320×560 comparadas con el prototipo aprobado de ronda 4 B.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Teclado y roles ARIA verificados en Edge; TalkBack/VoiceOver físico en S21 pendiente de lote en dispositivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Pendiente de revisión adversarial (código y diseño) por Claude antes de archivar.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la interfaz de Catálogo y conservar el soporte del campo opcional material.photoKey en diccionario y Worker mientras haya dispositivos o registros que lo usen.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+    "justification": "Sin migración destructiva; registros previos sin photoKey siguen siendo legibles (verificado en repository.test.ts y dictionary.test.ts)."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

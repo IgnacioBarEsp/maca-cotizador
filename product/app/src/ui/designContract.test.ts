@@ -479,14 +479,46 @@ describe('contrato visual', () => {
     }
   });
 
-  it.each(['CatalogScreen.tsx', 'QuoteLists.tsx'])('%s pone los ramos en BouquetGrid, en columnas parejas', (file) => {
-    const text = source(file);
+  it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
+    const text = source('QuoteLists.tsx');
     expect(text).toContain('<BouquetGrid>');
     expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
   });
 
-  it('la tarjeta de ramo llena su columna en lugar de fijar un ancho', () => {
+  it('Catálogo B conserva pestañas accesibles, cuadrícula medida y cero chips, eyebrows, tarjetas blancas o dorados extra', () => {
+    const catalogViolations = (text: string): string[] => {
+      const violations = reorganizedViolations(text);
+      if (/<(?:Segmented|Card|CatalogMenu)\b/.test(text)) violations.push('pieza retirada de Catálogo');
+      if (/\bbackgroundColor:\s*(?:color\.paper|'#fff|#fffdf9|white)\b/i.test(text)) violations.push('tarjeta blanca');
+      if (/color\.(?:gold|goldText|goldInk|softGold|priceSelected|logoGold\w*)\b|variant="gold"|<(?:BowRule|GoldRibbon|GoldDrawing)\b/.test(text)) {
+        violations.push('dorado extra');
+      }
+      if (!text.includes('accessibilityRole="tablist"') || !text.includes('accessibilityRole="tab"')) {
+        violations.push('pestañas accesibles');
+      }
+      if (!text.includes('Math.floor((innerWidth - space.md * (columns - 1)) / columns)')) {
+        violations.push('columnas medidas');
+      }
+      return violations;
+    };
+
+    const catalog = source('CatalogScreen.tsx');
+    expect(catalogViolations(catalog)).toEqual([]);
     expect(styleOf('CatalogScreen.tsx', 'card')).not.toMatch(/\b(width|maxWidth|flexGrow)\s*:/);
+    for (const [rule, before, after] of [
+      ['píldora', '<Text style={styles.cardName}>', '<Tag tone="gold">Nuevo</Tag><Text style={styles.cardName}>'],
+      ['píldora', '<Text style={styles.cardName}>', '<Chips options={[]} value="" onChange={() => {}} /><Text style={styles.cardName}>'],
+      ['etiqueta sobre el título', '<Text style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
+      ['etiqueta sobre el título', '<Text style={styles.cardName}>', '<Text style={type.label}>Flores</Text><Text style={styles.cardName}>'],
+      ['pieza retirada de Catálogo', 'accessibilityRole="tablist"', 'accessibilityRole="tablist" /><Segmented'],
+      ['tarjeta blanca', 'card: { alignSelf: \'stretch\' },', 'card: { alignSelf: \'stretch\', backgroundColor: color.paper },'],
+      ['dorado extra', 'color: color.ink', 'color: color.goldText'],
+      ['texto cortado', '<Text style={styles.cardName}>', '<Text numberOfLines={2} style={styles.cardName}>'],
+    ] as const) {
+      withMutatedCopy('CatalogScreen.tsx', before, after, (read) => {
+        expect(catalogViolations(read('CatalogScreen.tsx'))).toContain(rule);
+      });
+    }
   });
 
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {

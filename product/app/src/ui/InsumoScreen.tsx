@@ -1,14 +1,19 @@
 // A flower or supply of the catalog: how it is bought (by piece or by package), its price and its season price, and
 // whether it is charged with profit or at its own price (CA-CAT-01, CA-CAT-02, CA-CAT-06).
+import * as Crypto from 'expo-crypto';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
 import { formatMoney, moneyInput, parseCount, parseMoney } from '../catalog/format';
+import { keepImage, newImageKey, toDataUri } from '../catalog/images';
 import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type BouquetPriceImpact, type MaterialInput, type MaterialRecord } from '../catalog/repository';
+import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Chips, Choice, Field, Notice, Row, Screen, Tag, Title, Toggle, useBack } from './kit';
+import { bouquetFor } from './art';
+import { BackBar, Body, Button, Card, Chips, Choice, Field, Notice, Photo, Row, Screen, Tag, Title, Toggle, useBack } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { color, space, type } from './theme';
+import { rememberImage, useImage } from './useImage';
 
 const bouquetCount = (count: number) => `${count} ${count === 1 ? 'ramo' : 'ramos'}`;
 
@@ -34,6 +39,8 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   const initialSynonyms = (material?.synonyms ?? []).join(', ');
   const [synonyms, setSynonyms] = useState(initialSynonyms);
   const [notes, setNotes] = useState(material?.notes ?? '');
+  const [photoKey, setPhotoKey] = useState<string | null>(material?.photoKey ?? null);
+  const [photoNote, setPhotoNote] = useState('');
   const [active, setActiveState] = useState(material?.active ?? true);
   const [problem, setProblem] = useState('');
   const [inUse, setInUse] = useState<string[] | null>(null);
@@ -41,7 +48,29 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [base] = useState(() => (material ? materialInputOf(material) : undefined));
   const [attempted, setAttempted] = useState(false);
+  const photoUri = useImage(api, photoKey);
+  const look = bouquetFor(material?.id ?? (name || 'nuevo'));
   useBack(() => onDone(''), api.phase === 'lista');
+
+  const choosePhoto = async (source: 'camera' | 'library') => {
+    setPhotoNote('');
+    const result = await takePhoto(source);
+    if ('cancelled' in result) return;
+    if ('problem' in result) {
+      setPhotoNote(result.problem);
+      return;
+    }
+    const session = api.session;
+    if (!session) return;
+    const key = newImageKey((count) => Crypto.getRandomBytes(count));
+    try {
+      await keepImage(session.store, key, result.image);
+      rememberImage(key, toDataUri(result.image));
+      setPhotoKey(key);
+    } catch (error) {
+      setPhotoNote(error instanceof Error ? error.message : 'No se pudo guardar la foto.');
+    }
+  };
 
   const priceCents = parseMoney(price);
   const unitsCount = byPackage === 'pieza' ? 1 : parseCount(units);
@@ -75,6 +104,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       // Untouched text keeps the stored list as is, so an edit of another field never rewrites the synonyms (review N3).
       synonyms: synonyms === initialSynonyms && material ? material.synonyms : synonyms.split(','),
       notes,
+      photoKey,
       active,
     };
     const result = await api.change((deps) => saveMaterial(deps, material?.id ?? null, input, base));
@@ -107,6 +137,18 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       <BackBar label="Catálogo" onPress={() => onDone('')} />
       <Screen footer={<View style={styles.footer}><Button label={saving ? 'Guardando…' : 'Guardar'} onPress={() => void save()} disabled={saving} /></View>}>
         <Title size="title">{material ? material.name : 'Nueva flor o insumo'}</Title>
+        <View>
+          <Photo uri={photoUri} fallback={look} height={190} />
+          <View style={styles.photoActions}>
+            <Button compact variant="secondary" icon="camera" label={photoUri ? 'Cambiar foto' : 'Tomar foto'} onPress={() => void choosePhoto('camera')} style={styles.photoButton} />
+            <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} style={styles.photoButton} />
+          </View>
+          {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
+          {photoKey && api.rejectedPhotoKeys.has(photoKey) && (
+            <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
+          )}
+          {photoKey && <Button compact variant="quiet" label="Quitar la foto" onPress={() => setPhotoKey(null)} />}
+        </View>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Por ejemplo, Rosa roja" error={shown(errors.name, name)} autoCapitalize="sentences" />
         <Chips label="¿Qué es?" options={MATERIAL_KINDS} value={kind} onChange={(value) => { setKind(value); if (value === 'adicional' && !material) setApplyFactor(false); if (value !== 'adicional' && !material) setApplyFactor(true); }} names={KIND_NAMES} />
         <Choice label="¿Cómo lo compras?" options={['pieza', 'paquete'] as const} value={byPackage} onChange={setByPackage} names={{ pieza: 'Por pieza', paquete: 'Por paquete' }} />
@@ -148,5 +190,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
+  photoActions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  photoButton: { flex: 1 },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });

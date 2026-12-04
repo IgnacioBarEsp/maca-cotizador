@@ -11,13 +11,12 @@ vi.mock('./OrderKit', () => ({}));
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 describe('cargar desde Excel', () => {
-  it('el menú de Catálogo ofrece agregar o cargar y Ajustes no repite la carga', () => {
-    const menu = source('CatalogMenu.tsx');
+  it('Catálogo ofrece alta directa y carga desde Excel al final, y Ajustes no repite la carga', () => {
     const catalog = source('CatalogScreen.tsx');
-    expect(menu).toContain('accessibilityLabel="Menú de Catálogo"');
-    expect(menu).toContain('accessibilityLabel="Cargar desde Excel"');
-    expect(menu).toContain('onAdd();');
-    expect(catalog).toMatch(/onImport=\{\(\) => .*setOpen\(\{ kind: 'importar' \}\)/);
+    expect(catalog).toContain("addLabel: 'Agregar un ramo'");
+    expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
+    expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
+    expect(catalog).toMatch(/setOpen\(\{ kind: 'importar' \}\)/);
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
 
