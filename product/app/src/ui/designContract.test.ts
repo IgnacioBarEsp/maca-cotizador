@@ -474,7 +474,10 @@ describe('contrato visual', () => {
     expect(hasHistoryContract(history)).toBe(true);
     expect(hasHistoryContract(history.replaceAll('<AmountPanel', '<Field'))).toBe(false);
     expect(hasHistoryContract(history + '<Chips options={HISTORY_FILTERS} />')).toBe(false);
-    expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
+    expect(source('HomeScreen.tsx')).toContain('Ver todas');
+    expect(source('HomeScreen.tsx')).toContain('accessibilityLabel="Ver todas las cotizaciones"');
+    expect(source('HomeScreen.tsx')).not.toMatch(/<(?:Eyebrow|Tag|Card)\b/);
+    expect(source('../shell/Root.tsx')).not.toContain('<BrandBar');
   });
 
   it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderPayments.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {

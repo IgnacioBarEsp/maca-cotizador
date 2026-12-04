@@ -25,7 +25,9 @@ const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing,
 const hasPriceChanges = (edit: Edit, compiled = compilePriceDraft(edit)) => JSON.stringify(compiled.prices) !== JSON.stringify(edit.initialPrices);
 const baseFirst = (left: WorkshopPrice, right: WorkshopPrice) => Number(right.isBase) - Number(left.isBase);
 
-export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi; onDone: () => void; active?: boolean }) {
+export function SettingsScreen({ api, onDone, active = true, onDirtyChange }: {
+  api: SessionApi; onDone: () => void; active?: boolean; onDirtyChange?: (dirty: boolean) => void;
+}) {
   const { catalog } = api;
   const [edit, setEdit] = useState<Edit | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
@@ -115,6 +117,13 @@ export function SettingsScreen({ api, onDone, active = true }: { api: SessionApi
     const timeout = setTimeout(() => setFlashId(null), 1000);
     return () => clearTimeout(timeout);
   }, [flashId]);
+
+  const dirtyNow = !!catalog && !!pricing && !!saved && !!stored && !!compiled && !!edit
+    && (hasPriceChanges(edit, compiled) || edit.newIds.length > 0 || !!edit.conflictId || !!edit.failedId);
+  useEffect(() => {
+    onDirtyChange?.(dirtyNow);
+  }, [dirtyNow, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   if (!catalog || !pricing || !saved || !stored || !compiled) return <Screen><Loading label="Cargando tus precios" /></Screen>;
   const beforeEdit = stored;

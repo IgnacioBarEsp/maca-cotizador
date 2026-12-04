@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { orderLabel } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -80,15 +80,14 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
   </Card>;
 }
 
-export function OrdersScreen({ api, header, onSale, onOpen, onRecover }: {
-  api: SessionApi; header: ReactNode; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
+export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
+  api: SessionApi; onSale: () => void; onOpen: (id: string) => void; onRecover: (order: OrderRecord) => void;
 }) {
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [query, setQuery] = useState('');
   const now = useQuoteClock();
   return (
     <View style={styles.root}>
-      {header}
       <Screen>
         <View style={styles.agendaHead}>
           <View><Eyebrow>Pedidos</Eyebrow><Text accessibilityRole="header" style={styles.day}>{DAYS[tab]}</Text></View>
