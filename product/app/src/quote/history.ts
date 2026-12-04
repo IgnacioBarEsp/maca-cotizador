@@ -1,8 +1,8 @@
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import { isExpired, QUOTE_STATUSES } from '../../../shared/src/domain/quote';
+import { isExpired } from '../../../shared/src/domain/quote';
 import type { QuoteRecord } from './repository';
 
-export const HISTORY_FILTERS = ['todas', ...QUOTE_STATUSES, 'vencida'] as const;
+export const HISTORY_FILTERS = ['todas', 'enviada', 'aceptada', 'rechazada', 'vencida', 'cancelada', 'borrador'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
 export function displayQuoteState(quote: QuoteRecord, now: Date) {
@@ -15,7 +15,7 @@ export function filterQuotes(
 ) {
   const search = normalizeName(query);
   return quotes.filter((quote) => {
-    if (filter !== 'todas' && displayQuoteState(quote, now) !== filter) return false;
+    if (search === '') return filter === 'todas' || displayQuoteState(quote, now) === filter;
     return [quote.title, clients.get(quote.clientId ?? ''), bouquets.get(quote.modelId ?? '')]
       .some((value) => normalizeName(value ?? '').includes(search));
   });
