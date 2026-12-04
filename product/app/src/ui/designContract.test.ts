@@ -15,10 +15,10 @@ const hasHistoryContract = (text: string) => ['<Card>', '<Photo', '<Title size="
 
 const orderScreens = {
   'OrderWizard.tsx': ['<GoldRibbon', '<OrderWrite', '<PaperSegments', '<AmountPanel'],
-  'OrderDetail.tsx': ['<EditorialFolio', '<RibbonStitch', '<RecipeRow', '<OrderDisclosure'],
+  'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<GoldDrawing', '<PaperSegments', '<OrderEmpty', '<AmountPanel', 'styles.shiftHours'],
-  'OrderPayments.tsx': ['<PaymentRing', '<AmountPanel', '<OrderDisclosure'],
-  'OrderOutcome.tsx': ['<GoldDrawing', '<OrderWrite', '<PaperSegments'],
+  'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
+  'OrderOutcome.tsx': ['<OrderWrite', '<PaperRow'],
   'OrderReceiptScreen.tsx': ['<EditorialFolio', '<GoldDrawing', '<AmountPanel'],
 };
 
@@ -66,6 +66,46 @@ function renderedKitSource(fileName: string, text: string, components: readonly 
     .map((item) => item.getText(file)).join('\n');
 }
 
+
+const hasOrderDetailInPlaceContract = (text: string) => !/<(?:AmountPanel|PaperSegments|Eyebrow|Tag|Chips)\b/.test(text);
+
+function balanceAncestorStyles(text: string): string {
+  const file = ts.createSourceFile('OrderDetail.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const styleDeclarations = new Map<string, string>();
+  let balance: ts.JsxElement | undefined;
+  function read(node: ts.Node) {
+    if (ts.isVariableDeclaration(node) && node.name.getText(file) === 'styles' && node.initializer && ts.isCallExpression(node.initializer)) {
+      const object = node.initializer.arguments[0];
+      if (object && ts.isObjectLiteralExpression(object)) {
+        for (const entry of object.properties) {
+          if (ts.isPropertyAssignment(entry)) styleDeclarations.set(entry.name.getText(file), entry.initializer.getText(file));
+        }
+      }
+    }
+    if (ts.isJsxElement(node) && node.openingElement.tagName.getText(file) === 'Text'
+      && node.openingElement.getText(file).includes('type.bigPrice')) {
+      balance = node;
+    }
+    ts.forEachChild(node, read);
+  }
+  read(file);
+  if (!balance) throw new Error('Falta el saldo con type.bigPrice en OrderDetail.');
+
+  const ancestors: string[] = [];
+  for (let node = balance.parent; node && !ts.isFunctionDeclaration(node); node = node.parent) {
+    if (!ts.isJsxElement(node)) continue;
+    for (const attr of node.openingElement.attributes.properties) {
+      if (!ts.isJsxAttribute(attr) || !['style', 'contentStyle'].includes(attr.name.getText(file))) continue;
+      const initializer = attr.initializer?.getText(file) ?? '';
+      let resolved = initializer.replace(/\bstyles\.(\w+)\b/g, (_, key: string) => styleDeclarations.get(key) ?? 'unresolvedStyle');
+      if (initializer === '{styles.root}' && ts.isReturnStatement(node.parent.parent)) {
+        resolved = resolved.replace(/\bbackgroundColor:\s*color\.cream\b/, '');
+      }
+      ancestors.push(resolved);
+    }
+  }
+  return ancestors.join('\n');
+}
 
 function priceAncestorStyles(text: string): string {
   const file = ts.createSourceFile('QuoteFlow.tsx', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -477,10 +517,27 @@ describe('contrato visual', () => {
     expect(source('HomeScreen.tsx')).toContain('label="Tus cotizaciones"');
   });
 
-  it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderPayments.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
+  it.each(['OrderWizard.tsx', 'OrdersScreen.tsx', 'OrderReceiptScreen.tsx'])('%s usa el panel compartido para los importes', (file) => {
     const screen = source(file);
     expect(screen).toContain('<AmountPanel');
     expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
+  });
+
+  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx'])('%s conserva las acciones en el lugar sin segmentos ni recuadro de saldo', (file) => {
+    const screen = source(file);
+    expect(hasOrderDetailInPlaceContract(screen)).toBe(true);
+    for (const forbidden of ['<AmountPanel', '<PaperSegments', '<Eyebrow', '<Tag', '<Chips']) {
+      expect(hasOrderDetailInPlaceContract(screen + `${forbidden} />`)).toBe(false);
+    }
+  });
+
+  it('el saldo del detalle va directo sobre el fondo sin recuadro ni borde exterior', () => {
+    const detail = source('OrderDetail.tsx');
+    expect(balanceAncestorStyles(detail)).not.toMatch(/\b(?:backgroundColor|borderWidth|borderColor|borderRadius)\b/);
+    withMutatedCopy('OrderDetail.tsx', '<View style={styles.group}>\n          <Body muted>{balanceLabel}</Body>',
+      '<View style={{ backgroundColor: color.softGold }}>\n          <Body muted>{balanceLabel}</Body>', (read) => {
+        expect(balanceAncestorStyles(read('OrderDetail.tsx'))).toMatch(/\bbackgroundColor\b/);
+      });
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {

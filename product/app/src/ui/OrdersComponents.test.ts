@@ -7,7 +7,9 @@ import type { SessionApi } from '../shell/useSession';
 import { OrderReceiptScreen } from './OrderReceiptScreen';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import type { QuoteRecord } from '../quote/repository';
+import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
+import { OrderDetail } from './OrderDetail';
 import { OrderDepositFields } from './OrderWizard';
 import { AgendaResults } from './OrdersScreen';
 
@@ -19,14 +21,14 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
-vi.mock('./art', () => ({ Icon: () => null }));
+vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
   PaperSegments: () => null, PaperRow: () => null, PaymentRing: () => null,
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
-  OrderWrite: ({ label, placeholder, value }: { label: string; placeholder?: string; value: string }) =>
-    createElement('input', { 'aria-label': label, placeholder, defaultValue: value }),
+  OrderWrite: ({ label, placeholder, value, emphasis }: { label: string; placeholder?: string; value: string; emphasis?: string }) =>
+    createElement('input', { 'aria-label': label, placeholder, defaultValue: value, 'data-emphasis': emphasis }),
 }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
@@ -35,8 +37,11 @@ vi.mock('./kit', () => {
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
     Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
     BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null, Screen: block, useBack: () => {},
-    Button: ({ label, disabled, accessibilityLabel }: { label: string; disabled?: boolean; accessibilityLabel?: string }) =>
-      createElement('button', { disabled, 'aria-label': accessibilityLabel }, label),
+    Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
+      createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
+    RecipeRow: block, styles: { recipeCard: {} },
+    Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
+      createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
   };
 });
 
@@ -73,13 +78,43 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toContain('Recoge en tienda');
   });
 
-  it.each([[400, 'Saldo por cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
-    ('muestra %s centavos sin separar la etiqueta y controla Liquidar restante', (amount, label, disabled) => {
-      const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], onBack() {} }));
-      expect(markup).toContain(`<section data-stacked="true"><h2>${label}</h2>`);
-      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''}>Liquidar restante</button>`);
-      expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*value=""/);
+  it.each([[400, 'Saldo', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
+    ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
+      const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
+      const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
+      expect(detail).toContain('>' + label + '<');
+      expect(detail).not.toContain('data-stacked');
+      const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], advance: false,
+        onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+      expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante</button>`);
+      expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     });
+
+  it('conserva título, importes y respaldo visual si el ramo del catálogo fue renombrado o retirado', () => {
+    const missingModelOrder: OrderRecord = { ...order, modelId: 'modelo-retirado', description: 'Ramo guardado antes de editar catálogo' };
+    const detailApi = { ...api, catalog: { models: [{ id: 'otro-modelo', name: 'Ramo actual distinto', photoKey: 'foto-nueva' }] } } as unknown as SessionApi;
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order: missingModelOrder, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).toContain('Ramo guardado antes de editar catálogo');
+    expect(detail).not.toContain('Ramo actual distinto');
+    expect(detail).toContain('$6.00');
+    expect(detail).toContain('$10.00');
+    expect(detail).toMatch(/data-uri=""[^>]*data-fallback="mix"/);
+  });
+
+  it('usa botón de peligro en Confirmar cancelación', () => {
+    const markup = renderToStaticMarkup(createElement(OrderOutcome, { api, order, mode: 'cancel', busy: false, run() {}, onBack() {} }));
+    expect(markup).toContain('data-variant="danger">Confirmar cancelación</button>');
+  });
+
+  it('muestra tres movimientos recientes y permite abrir el historial completo', () => {
+    const payments = Array.from({ length: 4 }, (_, index) => ({ ...payment((index + 1) * 100), id: String(index),
+      createdAt: new Date(now.getTime() + (index + 1) * 60000).toISOString() }));
+    const detailApi = { ...api, orderData: { ...api.orderData!, payments } };
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail.match(/Pago · /g)).toHaveLength(3);
+    expect(detail).toContain('Ver los 5 movimientos');
+    expect(detail).not.toContain('Pedido guardado');
+  });
 
   it('muestra una pista neutral y pone el anticipo sugerido fuera del importe recibido vacío', () => {
     const markup = renderToStaticMarkup(createElement(OrderDepositFields, {
@@ -87,7 +122,7 @@ describe('Pedidos en el árbol renderizado', () => {
     }));
     expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*value=""/);
     expect(markup).toContain('Escribe lo que recibiste.');
-    expect(markup).toContain('<button>Usar anticipo de $5.00</button>');
+    expect(markup).toContain('<button data-variant="quiet">Usar anticipo de $5.00</button>');
   });
 
   it('renderiza tarjeta y comprobante con una acción de compartir y omite datos privados de origen', () => {
