@@ -235,4 +235,31 @@ describe('orders on the Worker', () => {
     expect((await deliver({ deliveredAt: '2026-11-29T06:00:01Z' })).results[0]?.reason).toBe('bad_fields:deliveredAt:futuro');
     expect((await deliver({})).results[0]?.status).toBe('applied');
   });
+
+  it('devuelve el pago canónico en related cuando initialPayment colisiona con payment_id_in_use', async () => {
+    const [a, b] = await Promise.all([newClient(), newClient()]);
+    const orderA = await ownOrder(a);
+    const orderB = await ownOrder(b);
+    const sharedPaymentId = id();
+    const first = op(a, 'order', orderA.oid, 'create', { ...orderA.fields, state: 'confirmado' }, {
+      initialPayment: { id: sharedPaymentId, fields: paymentFields(a, orderA.oid, 8800, { effectiveDate: '2026-11-27' }) },
+    });
+    expect((await send(a, first)).results[0]?.status).toBe('applied');
+
+    const second = op(b, 'order', orderB.oid, 'create', { ...orderB.fields, state: 'confirmado' }, {
+      initialPayment: { id: sharedPaymentId, fields: paymentFields(b, orderB.oid, 1200, { effectiveDate: '2026-11-29' }) },
+    });
+    const result = (await send(b, second)).results[0];
+    expect(result).toMatchObject({
+      status: 'invalid',
+      reason: 'payment_id_in_use',
+      related: [{
+        id: sharedPaymentId,
+        entity: 'payment',
+        deleted: false,
+        fields: { orderId: orderA.oid, amountCents: 8800, effectiveDate: '2026-11-27' },
+      }],
+    });
+    expect(await serverRecord('order', orderB.oid)).toBeNull();
+  });
 });

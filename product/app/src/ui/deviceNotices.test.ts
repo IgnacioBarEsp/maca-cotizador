@@ -43,3 +43,26 @@ it.each([
   expect(failedChangeNotice({ localSeq: 3, op: settingOp, record: current, reason: 'bad_fields:' + field + ':entero' })).toContain(title + '.');
   expect(conflictNotice({ opId: settingOp.opId, op: settingOp, current })).toContain(title + '.');
 });
+
+it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {
+  const payOp: Operation = { ...op, entity: 'payment', entityId: 'pago-1', kind: 'append', fields: { orderId: 'pedido-1' } };
+  const collision = failedChangeNotice({ localSeq: 1, op: payOp, record: null, reason: 'id_in_use' });
+  const gone = failedChangeNotice({ localSeq: 2, op: payOp, record: null, reason: 'unknown_order' });
+  const initialCollision = failedChangeNotice({
+    localSeq: 3,
+    op: { ...op, entity: 'order', kind: 'create', initialPayment: { id: 'pago-2', fields: { amountCents: 400 } } },
+    record: null,
+    reason: 'payment_id_in_use',
+  });
+  const missingPayment = failedChangeNotice({
+    localSeq: 4,
+    op: { ...op, entity: 'order', kind: 'create', initialPayment: { id: 'pago-3', fields: { amountCents: 400 } } },
+    record: null,
+    reason: 'missing_order_payment',
+  });
+  expect(collision).toContain('Revísalo en Pedidos');
+  expect(initialCollision).toContain('Revísalo en Pedidos');
+  expect(gone).toContain('Revísalo en Pedidos');
+  expect(missingPayment).toContain('Revísalo en Pedidos');
+  expect(collision + gone + initialCollision + missingPayment).not.toContain('volver a guardar');
+});

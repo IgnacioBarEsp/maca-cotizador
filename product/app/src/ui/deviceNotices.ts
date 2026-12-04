@@ -33,6 +33,13 @@ export function quoteProblem(reason: string): string | undefined {
 }
 
 export function failedChangeNotice({ op, reason, record }: FailedOp): string {
+  if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
+    return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
+  }
+  if ((op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order'))
+    || (op.initialPayment && reason === 'missing_order_payment')) {
+    return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
+  }
   const name = subject(op.entity, op.fields, record?.fields);
   const [, field, detail] = reason.split(':');
   let recovery = 'Abre lo que estabas editando, revisa tus cambios y vuelve a guardar.';
