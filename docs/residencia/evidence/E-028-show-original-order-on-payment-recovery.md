@@ -53,8 +53,8 @@ Se ejecutaron tres rondas de revisión adversarial independiente (`gpt-6.2-sol`,
 | Server (`product/server`) | `typecheck` PASS · `vitest run`: 14 archivos, 124 pruebas PASS (`orders.test.ts` verifica retorno de pago canónico en `related` sobre D1) |
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 480 pruebas PASS + 9 pruebas Node PASS · `export:web:local` PASS |
 | Edge (`scripts/test-payment-recovery.mjs`) | PASS · 360×800 y 320×560 con 0 errores de consola (`id_in_use` con importe/fecha canónicos distintos del intento rechazado, apertura real de D1-0101 y saldo `$350.00`, selector `PaperRow` y objetivos `>= 48 px`) |
-| OpenSpec / Estado / Project OS | `npx openspec validate --all --strict` PASS (18/18) · `npm run residency:state:check` PASS · `npm run project-os:check` PASS |
-| Android físico / emulador | SKIP · queda abrir el pedido canónico desde la revisión de un abono en Android (`debt-9a041e4922be`) |
+| OpenSpec / Estado / Project OS | `npx --no-install openspec validate --all --strict` PASS (17/17) · `npm run residency:state:check` PASS antes del archivo · `npm run project-os:check` PASS |
+| Android 15 en emulador de 16 KB | PASS · «Ver el pedido» abrió D1-0101 con el saldo correcto. Se resolvió `debt-9a041e4922be`. |
 
 Con una respuesta del Worker que incluye `related`, el cliente conserva el abono del pedido original antes del siguiente `pull`. Con la respuesta anterior, conserva la revisión y recupera el abono al descargarlo. Tras reabrir el motor y reintentar, ambas rutas resolvieron el mismo importe canónico sin volver a enviar un pago. Se usaron datos ficticios. El cambio conserva el esquema D1 y las reglas vigentes de abonos.
 
@@ -63,3 +63,7 @@ Con una respuesta del Worker que incluye `related`, el cliente conserva el abono
 - El motor de `3a30373` se probó en una copia temporal con ambas respuestas del Worker. En los dos casos descargó el pago canónico en el siguiente `pull` y no volvió a transmitir el anticipo. El motor actual también pasa los dos casos. Se conserva el comportamiento al volver a la versión anterior.
 - Una base D1 ficticia se exportó y restauró en otro directorio con Wrangler local. Coincidieron las siete tablas verificadas, quedó un solo abono y los saldos fueron 6500 y 10000 centavos. SQLite en solo lectura devolvió `integrity_check=ok`. SHA-256 de las filas comparadas `dbe68613908c85d83602f30cd57d0364adbd92e7011c4c14166ad601d71cbbcf`.
 - Ignacio aprobó «Pago ya anotado» y «Ver el pedido» en #178. El ensayo aplica al alcance ficticio de QA bajo las decisiones D-019, D-039 y D-044. El Worker devuelve el registro canónico por la ruta autenticada de sincronización y la interfaz utiliza el importe y la fecha de ese registro. Se conservan los plazos de retención y el requisito de confirmación de MACA para los datos reales.
+
+## Abrir el pedido del abono en Android
+
+En el emulador Android 15, 16 KB y 360 × 800, el aviso mostró el importe canónico de $350.00 y su fecha del 27 de noviembre. «Ver el pedido» abrió el folio D1-0101, con saldo de $170.00 sobre $520.00 de total. El intento rechazado del caso ficticio correspondía a D1-0102 y era de $120.00. El [aviso](E-028/android-aviso.png) y la [ficha abierta](E-028/android-pedido.png) muestran el folio y el ramo que coincidieron. SHA-256 del APK aislado `A29B2A1019F9433278CA2B84AF0257E82851C2C70E878B9DD548B5E17E117CC3`.
