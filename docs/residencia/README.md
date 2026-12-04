@@ -48,6 +48,7 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 34. [E-025 — Filtros de listas en el título](evidence/E-025-list-title-filters.md) registra la alternativa A del historial y la agenda, la búsqueda global y el rendimiento a 500 registros.
 35. [E-032 — Inicio de Cotizar A y retiro de la barra de marca](evidence/E-032-quote-entry-without-brand-banner.md) registra Inicio A sin `BrandBar`, el tamaño por disponibilidad (`64 px` / `48 px`), «Pendientes» con conteo, «Ver todas» y la continuidad de avisos en Ajustes.
 36. [E-029 — Carga desde Excel](evidence/E-029-protect-excel-import-source.md) protege la fuente vigente frente a cancelaciones, fallos y lecturas tardías y presenta la pantalla «Corrige el archivo en Excel» (#179).
+37. [E-030 — Vista previa de cotización](evidence/E-030-quote-preview-share-next-to-card.md) ubica «Compartir» en contorno junto a la tarjeta con lista plana, foco seguro y los seis estados (#172).
 
 ## Guías para Ignacio
 
