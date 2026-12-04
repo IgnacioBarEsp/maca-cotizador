@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
@@ -67,17 +67,21 @@ function formatDeliveryDay(date: string): string {
   });
 }
 
+// From 150 % text the label goes above its value, so no word breaks inside the 84 px label column.
+const LARGE_TEXT = 1.5;
+
 function InPlaceRow({ label, value, placeholder, onPress, disabled, expanded = false, controlRef }: {
   label: string; value: string; placeholder?: string; onPress: () => void; disabled?: boolean; expanded?: boolean;
   controlRef?: (node: View | null) => void;
 }) {
   const empty = value.trim() === '';
+  const stacked = useWindowDimensions().fontScale >= LARGE_TEXT;
   return (
     <Tap ref={controlRef} wide instant expanded={expanded} disabled={disabled}
       accessibilityLabel={`${label}: ${empty ? placeholder ?? '' : value}`}
-      style={styles.inPlaceRow} onPress={onPress}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <View style={styles.rowValueWrap}>
+      style={[styles.inPlaceRow, stacked && styles.stackedRow]} onPress={onPress}>
+      <Text style={[styles.rowLabel, stacked && styles.stackedLabel]}>{label}</Text>
+      <View style={[styles.rowValueWrap, stacked && styles.stackedValue]}>
         <Text style={[styles.rowValue, empty && styles.rowPlaceholder]}>{empty ? placeholder : value}</Text>
       </View>
     </Tap>
@@ -108,6 +112,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   api: SessionApi; source: OrderSource; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
 }) {
   const [initialInput] = useState(() => defaultDelivery(new Date()));
+  const stackedText = useWindowDimensions().fontScale >= LARGE_TEXT;
   const [input, setInput] = useState<DeliveryInput>(initialInput);
   const [openSection, setOpenSection] = useState<Section | null>(null);
   const [hasCard, setHasCard] = useState(false);
@@ -406,9 +411,9 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
         ) : (
           <Tap ref={refOf('payment')} wide instant expanded={false} disabled={busy}
             accessibilityLabel={`Anticipo: ${paid && paid > 0 ? formatMoney(paid) : 'Sin anticipo'} de ${formatMoney(total)}`}
-            style={styles.amountRow} onPress={() => { setConfirmLeave(false); setOpenSection('payment'); }}>
-            <Text style={styles.rowLabel}>Anticipo</Text>
-            <View style={styles.amountSummary}>
+            style={[styles.amountRow, stackedText && styles.stackedRow]} onPress={() => { setConfirmLeave(false); setOpenSection('payment'); }}>
+            <Text style={[styles.rowLabel, stackedText && styles.stackedLabel]}>Anticipo</Text>
+            <View style={[styles.amountSummary, stackedText && styles.stackedValue]}>
               <Text style={styles.amountValue}>{paid && paid > 0 ? formatMoney(paid) : 'Sin anticipo'}</Text>
               <Body muted>de {formatMoney(total)}</Body>
             </View>
@@ -452,6 +457,9 @@ const styles = StyleSheet.create({
   rowValue: { fontFamily: fontAssets.sans, fontSize: 15, lineHeight: 22, color: color.ink },
   rowPlaceholder: { color: color.muted },
   amountRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'baseline', gap: space.md, paddingVertical: space.xs },
+  stackedRow: { flexDirection: 'column', alignItems: 'stretch', gap: space.xs },
+  stackedLabel: { width: 'auto' },
+  stackedValue: { flex: 0 },
   amountSummary: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.sm },
   amountValue: { fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },
   panel: { gap: space.sm, paddingVertical: space.xs, borderTopWidth: 1, borderColor: color.line },

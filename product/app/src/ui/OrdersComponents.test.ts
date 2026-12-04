@@ -17,6 +17,7 @@ import { QuoteHistoryScreen } from './QuoteLists';
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: object) => styles },
   Platform: { OS: 'web' },
+  useWindowDimensions: () => ({ width: 360, height: 800, scale: 1, fontScale: 1 }),
   Image: () => null,
   Pressable: ({
     children, disabled, accessibilityRole, accessibilityLabel, 'aria-checked': ariaChecked,
