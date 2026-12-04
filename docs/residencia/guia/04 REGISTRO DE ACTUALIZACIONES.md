@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026: comprobante del pedido con Compartir fijo al pie
+
+- **Comprobante del pedido (#173):**
+  - El botón **Compartir** compacto queda fijo en el pie fuera del desplazamiento (`>= 48 px`), sin tapar `Total`, `Pagado` ni `Saldo` a `360×800`, `320×560` ni en escala ampliada.
+  - Se retiró el rótulo `Folio del pedido`, el regalo dorado queda como único acento dorado y `AmountPanel plain` muestra el total en papel y tinta.
+  - La casilla accesible «Incluir la foto de referencia» aparece solo con consentimiento `shareImage` y llave válida, desmarcada por defecto, y recupera a comprobante usable sin foto ante URI faltante, error `<img>` o toques rápidos, con respaldo habilitado a «Compartir texto». [E-031](../evidence/E-031-order-receipt-fixed-share.md).
 ## 3 de diciembre de 2026: vista previa de cotización con Compartir junto a la tarjeta
 
 - **Vista previa de cotización (#172):**
