@@ -26,4 +26,4 @@ Ninguna.
 
 Superficies declaradas de documentación e interfaz (`product/app/src/ui/QuoteShareScreen.tsx`, pruebas en App y recorrido reproducible `product/app/scripts/test-quote-preview.mjs`). No altera contratos del dominio, protocolo de sincronización ni Worker.
 
-La evidencia se registrará en [E-030](../../../docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md). El retroceso consiste en revertir `QuoteShareScreen.tsx` conservando cotizaciones, tarjeta pública y pedidos intactos.
+La evidencia se registrará en [E-030](../../../../docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md). El retroceso consiste en revertir `QuoteShareScreen.tsx` conservando cotizaciones, tarjeta pública y pedidos intactos.

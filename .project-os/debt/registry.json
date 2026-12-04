@@ -665,6 +665,38 @@
         "flow": "quote-editor-in-place-remediation",
         "evidence": "docs/residencia/evidence/E-022-quote-editor-in-place.md · Lote Android: PASS en maca_qa con el APK de 07e89d7 y las dos ABI. Receta, stepper, búsqueda, Ver tarjeta y Atrás del sistema con guardado pendiente."
       }
+    },
+    {
+      "id": "debt-23573e6f85b4",
+      "title": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "description": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteShareScreen.tsx",
+      "consequence": "Edge valida la posición y el respaldo de texto. Falta abrir el selector Android con una tarjeta ficticia y comprobar los tipos que recibe.",
+      "remediation": "En el lote Android compartir una cotización de muestra con PNG y leyenda, cancelar el selector y repetir el respaldo de texto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "quote-preview-share-next-to-card",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

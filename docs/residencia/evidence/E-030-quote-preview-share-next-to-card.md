@@ -63,4 +63,6 @@ Se ejecutaron revisiones adversariales independientes (`gpt-6.2-sol`, sandbox `r
 | App (`product/app`) | `typecheck` PASS · `vitest run`: 46 archivos, 479 pruebas PASS · Node `--test`: 9 pruebas PASS · `export:web:local` PASS (`dist` + service worker con 8 archivos precargados) |
 | Edge (`scripts/test-quote-preview.mjs`) | PASS · `360×800` y `320×560` con 0 `pageerror` y 0 `console.error` (borrador con foto, `longdesc`, fallo PNG conservando posición vertical exacta `<= 1 px`, `Escape` en `TextInput` y botón `Cancelar`, cierre concurrente de panel de copia y de confirmación devolviendo foco al `BackBar`, confirmación única y retorno de foco en `enviada` y `vencida`, `aceptada` / `rechazada` / `cancelada`, `Ver pedido D1-0002`, `Ya la envié`) |
 | Gobierno (`openspec` / residencia / `project-os`) | `openspec validate --all --strict` PASS · `residency:state:check` PASS · `project-os:check` PASS |
-| Android físico / emulador | SKIP · diferido al lote conjunto de `maca_qa` |
+| Android físico / emulador | SKIP · queda comprobar el selector de archivos compartidos de Android (`debt-23573e6f85b4`) |
+
+El recorrido Edge se repitió a 360 y 320 px. Se conservaron la posición del botón en el respaldo de texto, el retorno de foco y el recorrido de los seis estados de cotización.

@@ -1,0 +1,36 @@
+{
+  "flow": "quote-preview-share-next-to-card",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar el selector nativo de compartir cotizaciones (#172)",
+      "artifact": "product/app/src/ui/QuoteShareScreen.tsx",
+      "source": "Recorrido Android diferido en E-030-quote-preview-share-next-to-card.md",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Edge valida la posición y el respaldo de texto. Falta abrir el selector Android con una tarjeta ficticia y comprobar los tipos que recibe.",
+      "remediation": "En el lote Android compartir una cotización de muestra con PNG y leyenda, cancelar el selector y repetir el respaldo de texto.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-030-quote-preview-share-next-to-card.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Contrastar la evidencia de Edge y las pruebas de interacción con el recorrido nativo pendiente.",
+        "result": "Edge verificado. Android pendiente.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La comprobación pendiente en Android se conserva separada de la evidencia de navegador.",
+  "schemaVersion": 1
+}
