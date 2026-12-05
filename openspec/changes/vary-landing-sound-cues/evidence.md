@@ -60,7 +60,7 @@
 - **PASS · Luz del escaneo.** El resplandor y la estela eran rectángulos que terminaban de golpe en las orillas, y en Noche se notaba más. Ahora son elipses que adelgazan y se apagan hacia los lados. Capturas a 1280 px en Día, Atardecer y Noche.
 - **PASS · Preguntas frecuentes.** El título de la sección de Cómo pedir dice «Preguntas frecuentes».
 - **PASS · Sin regresión.** `qa-luz-de-tarde.mjs` y `qa-como-pedir.mjs` terminan con `errors: []`.
-- **Prueba en frío (señal).** Portada a 360 px: PASA. El evaluador entendió que es para ver los ramos y pedir por WhatsApp. El primer vistazo marca FALLA porque el orden fue ramos → botón → burbuja, no título → ramos → botón. Según la regla del protocolo, solo cuenta como falla si la acción se ve antes de lo que importa. Aquí los ramos se ven antes que el botón, y además es la alternativa C que eligió Ignacio. Cómo pedir en Noche a 1280 px: PASA, y el primer vistazo también PASA. Evaluador local, no una florista.
+- **Prueba en frío (señal).** Portada a 360 px: PASA. El evaluador entendió que es para ver los ramos y pedir por WhatsApp. El primer vistazo marca FALLA porque el orden fue ramos → botón → burbuja, no título → ramos → botón. Según la regla del protocolo, solo cuenta como falla si la acción se ve antes de lo que importa. Aquí los ramos se ven antes que el botón. FALLA aceptada por Ignacio: es la alternativa C que él eligió (D2). Cómo pedir en Noche a 1280 px: PASA, y el primer vistazo también PASA. Evaluador local, no una florista.
 - **PASS · Música y Redes.** Prueba en Edge con un iframe dentro de la primera tarjeta de Redes. Al enfocarlo, la ganancia de la música baja de 0,22 a 0 y el anuncio dice «Música en pausa mientras ves la publicación.». Al tocar la página con la tarjeta visible, sigue en 0. Al bajar hasta que la tarjeta sale, vuelve a 0,22. Al enfocar de nuevo y cambiar a Inicio, también vuelve a 0,22. Los únicos errores de consola son «Permissions policy violation: unload» de los iframes de Facebook e Instagram: son de terceros y ya existían.
 - **PASS · Cambio rápido de luz.** En Cómo pedir, con Día → Atardecer → Noche en 1 s, el fundido sigue activo a los 2 s y se limpia al terminar. Antes, el primer temporizador lo cortaba (hallazgo 2 de Codex).
 - **Capturas** en el tablero privado `docs/residencia/private/diseno/auditoria-decisiones/img/r2/`, sin versionar.
@@ -75,7 +75,7 @@
 | Líneas de ayuda | Se quitaron dos y no se agregó ninguna. |
 | Patrones y tamaños | Las bandas nocturnas usan los tonos de Noche de Catálogo y Reseñas. El interruptor de Luz es el mismo del encabezado. El botón dorado sigue siendo el único gesto dorado de cada pantalla. |
 | Prueba en frío | Portada a 360 px: PASA. Cómo pedir en Noche a 1280 px: PASA. |
-| Primer vistazo | Cómo pedir en Noche: PASA. Portada a 360 px: la herramienta marca FALLA (ramos → botón → burbuja). Por la regla del protocolo no es falla, porque la acción no se ve antes de lo que importa, y es la alternativa C que eligió Ignacio. |
+| Primer vistazo | Cómo pedir en Noche: PASA. Portada a 360 px: la herramienta marca FALLA (ramos → botón → burbuja). Por la regla del protocolo no es falla, porque la acción no se ve antes de lo que importa. FALLA aceptada por Ignacio: es la alternativa C que él eligió (D2). |
 
 ### Revisión adversarial (ronda 2)
 
