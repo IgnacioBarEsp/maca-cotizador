@@ -56,6 +56,8 @@ export interface QuoteReference {
   multiplier: string;
   priceCents: number;
   pricingMode?: import('./workshop-pricing').PricingMode;
+  isPromo?: boolean;
+  selected?: boolean;
 }
 
 /** Snapshot lines of a bouquet, with the size and season options; the bouquet itself is never changed. */
@@ -90,7 +92,43 @@ export function lineFromMaterial(material: Material, measure: 'unidad' | 'paquet
 
 /** Factors as stored in a quote's references, so the numbers can be recomputed without the settings. */
 export function factorsOf(references: QuoteReference[]): Factor[] {
-  return references.map((reference, index) => ({ id: reference.factorId, label: reference.label, multiplier: reference.multiplier, isBase: index === 0 }));
+  return references.map((reference, index) => ({
+    id: reference.factorId,
+    label: reference.label,
+    multiplier: reference.multiplier,
+    isBase: index === 0,
+    ...(reference.isPromo ? { isPromo: true } : {}),
+  }));
+}
+
+export interface ActiveQuotePromo {
+  factorId: string;
+  label: string;
+  regularPriceCents: number;
+  promoPriceCents: number;
+}
+
+/** Resolves the active promotional reference when the client price strictly lowers the primary non-promo price. */
+export function activeQuotePromo(quote: {
+  references?: readonly QuoteReference[] | null;
+  finalPriceCents: number | null;
+}): ActiveQuotePromo | null {
+  const { references, finalPriceCents } = quote;
+  if (!references?.length) return null;
+  const regular = references[0];
+  if (!regular || regular.isPromo || finalPriceCents === null || regular.priceCents <= finalPriceCents) return null;
+
+  const candidates = references.some((reference) => reference.selected !== undefined)
+    ? references.filter((reference) => reference.selected === true)
+    : references.filter((reference) => reference.priceCents === finalPriceCents);
+  const [promo] = candidates;
+  if (candidates.length !== 1 || !promo?.isPromo || promo.priceCents !== finalPriceCents) return null;
+  return {
+    factorId: promo.factorId,
+    label: promo.label,
+    regularPriceCents: regular.priceCents,
+    promoPriceCents: promo.priceCents,
+  };
 }
 
 export interface QuoteNumbers {

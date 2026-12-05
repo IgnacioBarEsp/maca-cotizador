@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { storedNumbers } from '../../shared/src/domain/quote';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind } from '../../shared/src/protocol/types';
 import { clientFields, newClient, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
 
@@ -281,5 +282,46 @@ describe('cotizaciones y clientes en el Worker', () => {
     expect(await pushOne(client, 'client', id, 'create', valid)).toMatchObject({ status: 'applied' });
     expect(await pushOne(client, 'client', id, 'update', { anonymizedAt: null }))
       .toMatchObject({ status: 'invalid', reason: 'server_only_field:anonymizedAt', record: { revision: 1, fields: valid } });
+  });
+
+  it('conserva isPromo y selected entre dispositivos en borrador y congela references al enviar (#135)', async () => {
+    const first = await newClient();
+    const second = await newClient();
+    const clientId = crypto.randomUUID();
+    const base = quoteFields(first, 1000, { clientId });
+    const parsedLines = JSON.parse(String(base.lines));
+    const promoFactors = [
+      { id: 'base', label: 'Al 100 %', multiplier: '2.6000', isBase: true },
+      { id: 'fpromo', label: 'Promoción Día de Muertos', multiplier: '2.0000', isBase: false, isPromo: true },
+    ];
+    const preview = storedNumbers(parsedLines, promoFactors, null);
+    const promoPrice = preview.references[1]!.priceCents;
+    const finalNumbers = storedNumbers(parsedLines, promoFactors, promoPrice);
+    const promoRefs = finalNumbers.references.map((r) => r.factorId === 'fpromo' ? { ...r, selected: true } : r);
+    const promoQuote = {
+      ...base,
+      costCents: finalNumbers.costCents,
+      finalPriceCents: promoPrice,
+      effectiveFactor: finalNumbers.effectiveFactor,
+      references: JSON.stringify(promoRefs),
+    };
+    const id = crypto.randomUUID();
+    expect(await pushOne(first, 'quote', id, 'create', promoQuote)).toMatchObject({ status: 'applied' });
+
+    const pulled = await second.transport.pull(0, second.link.epoch);
+    expect(pulled).toMatchObject({
+      status: 200,
+      body: { records: expect.arrayContaining([expect.objectContaining({ id, fields: expect.objectContaining({ references: JSON.stringify(promoRefs) }) })]) },
+    });
+
+    expect(await pushOne(second, 'quote', id, 'update', { title: 'Ramo promoción editado' }, 1))
+      .toMatchObject({ status: 'applied', record: { revision: 2, fields: { title: 'Ramo promoción editado', references: JSON.stringify(promoRefs) } } });
+
+    expect(await pushOne(second, 'quote', id, 'update', { status: 'enviada', sentAt, validUntil }, 2))
+      .toMatchObject({ status: 'applied', record: { revision: 3 } });
+
+    const mutatedRefs = promoRefs.map((r) => r.factorId === 'fpromo' ? { ...r, isPromo: false } : r);
+    expect(await pushOne(first, 'quote', id, 'update', { references: JSON.stringify(mutatedRefs) }, 3))
+      .toMatchObject({ status: 'invalid', reason: 'frozen_quote:references' });
   });
 });
