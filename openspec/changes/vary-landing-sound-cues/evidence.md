@@ -87,6 +87,46 @@ Codex revisó el diff, la spec y las capturas, desde un contexto limpio y en sol
 | 2 | Major (código) | Dos cambios de luz seguidos: el temporizador del primero cortaba el fundido del segundo. | **Corregido.** Un solo temporizador (`cpAtmoFadeTimer`) que se cancela antes de crear otro. Verificado en Edge. |
 | 3 | Question (diseño) | Faltaba la tabla del paso 5, y 2.2 y 2.3 siguen abiertas. | **Atendido.** La tabla está arriba. Las capturas quedan fuera del repositorio, como las de las pruebas de QA (`landing/capturas/` también está ignorada). 2.2 (el oído de Ignacio) y 2.3 siguen abiertas a propósito, antes de archivar. |
 
+## Decisiones de Ignacio (ronda 3)
+
+5 de diciembre de 2026.
+
+- **PASS · Escucha (tarea 2.2).** Ignacio aprobó los sonidos, las seis transiciones de luz y la música: «pasa todo lo relacionado al sonido».
+- **Descripciones del catálogo: A.** En Edge, a 360 px se cortaban las 22 descripciones y a 1280 px se cortaban 21. Ahora la tarjeta muestra el nombre y el estilo («Ramo redondo», «Bouquet abierto», «Ramo con base»), y la descripción completa queda en el detalle y en el texto alternativo de la foto. Medido en el navegador: 0 de 22 cortadas.
+- **Revelado de Nosotras: corregir.** Gemini notó que el área alrededor del retrato se veía vacía al entrar. Ahora el texto de las cinco notas se ve desde el primer encuadre (opacidad 1 en las cinco a 1280 y a 360 px), y solo las flechas se dibujan con el scroll, con su lápiz.
+- **Velocidad de las transiciones:** se queda como está.
+- **Redes:** se queda como está, sin fachada.
+- **D6, precio:** se decide cuando se acuerde con MACA.
+- **Luces de Día y Atardecer en toda la página:** son observaciones nuevas de Ignacio. Van en su propio issue, con ronda de diseño.
+- **PASS · QA.** `node qa-luz-de-tarde.mjs` termina con `errors: []`. `qa-nosotras-taller.mjs` fallaba antes de este cambio, también con el CSS anterior, porque seguía la estructura de cuando «El taller» vivía en la portada y las paradas eran otras. Se actualizó a las ventanas actuales de Nosotras: Stephanie en 0.30–0.57, la parada en 0.50 y el taller dentro de Nosotras. Ahora pasa en 1440, 1280 y 390 px y con movimiento reducido, sin errores.
+- **Prueba en frío (señal, Gemma 4 12B local, no una florista).**
+  - Catálogo a 360 px: PASA. Entendió que es para elegir un ramo, y que al tocarlo se abre el detalle. El primer vistazo marca FALLA porque la burbuja verde de WhatsApp se ve primero, antes que las fotos. La burbuja ya estaba antes y no cambió aquí. FALLA aceptada por Ignacio: es la burbuja verde que aprobó en los ajustes de la auditoría (4.1).
+  - Nosotras a 360 px, entrada de Daniela: PASA, y el primer vistazo también PASA (retrato → datos).
+- **Observación previa.** En Nosotras a 360 px, la foto tapaba «Cofundadora de MACA», también con el CSS anterior. Se corrigió tras la revisión de Codex (ver abajo). La burbuja de WhatsApp todavía roza el final de «Su sueño». Es la burbuja que Ignacio aprobó en 4.1, y queda anotado para él.
+
+### Auditoría del paso 5 (ronda 3)
+
+| Medida | Evidencia |
+|---|---|
+| ¿Se arregla con el dato? | No en las tarjetas: reescribir 22 textos de MACA requería su validación. Ignacio eligió mostrar el estilo, que ya era un dato existente (A). En Nosotras sí: se quitó una regla de opacidad. |
+| Modelo de la visitante | Quien recorre el catálogo reconoce el ramo por la foto y abre el detalle para leer las flores. Quien entra a Nosotras espera ver de inmediato quién es cada florista (comentario de Gemini). |
+| Elementos | Tarjeta: foto, nombre, estilo y, si aplica, «También en versión jumbo»; antes eran foto, nombre y descripción. Nosotras no agrega elementos. |
+| Líneas de ayuda | Cero agregadas. |
+| Patrones y tamaños | El estilo usa la misma clase y el mismo tamaño que la descripción anterior (`.bouquet-desc`). En Nosotras no cambian las letras. En celular, el retrato se ajusta a su fila con su propia proporción, así que en pantallas bajas se ve más chico en lugar de tapar el nombre. |
+| Prueba en frío | Catálogo: PASA. Nosotras: PASA, antes y después de ajustar el retrato a 360 px. |
+| Primer vistazo | Nosotras: PASA. Catálogo: FALLA por la burbuja de WhatsApp. FALLA aceptada por Ignacio: es la burbuja que aprobó en 4.1. |
+
+### Revisión adversarial (ronda 3)
+
+Codex revisó el diff, la spec y las capturas a 360 px, desde un contexto limpio y en solo lectura: 0 Blockers, 2 Majors, 1 Minor y 1 Question.
+
+| # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|
+| 1 | Major (diseño) | A 360 px, el retrato tapa parte de «Cofundadora de MACA». | **Corregido.** Ya pasaba con el CSS anterior. La foto de Daniela, más su frase, medía 308 px y su fila solo 259, así que se desbordaba hacia el nombre y hacia las notas. En celular, el retrato ahora se ajusta a su fila y la foto se reduce con su misma proporción (1.000 y 1.029, medidas). Medido en Edge a 360×800, 360×740, 375×700, 390×844, 412×915 y 320×680: el retrato no se encima en ninguna. Daniela a 360×800 pasa de 264 a 216 px. Prueba en frío otra vez: PASA. |
+| 2 | Major (código) | El QA no comprueba que las cinco notas se vean desde el primer encuadre. | **Corregido.** `qa-nosotras-taller.mjs` ahora revisa cada posición del recorrido, empezando en 0. Comprueba que el retrato activo tenga sus 10 textos (título y texto de cinco notas), con opacidad efectiva mayor a 0.99 hasta el panel, visibles y con altura. También comprueba que el retrato no tape el subtítulo. Ahora corre a 1440, 1280, 390 y 360 px, y pasa en las cuatro y con movimiento reducido, con `errors: []`. Con el CSS anterior, la nueva aserción del subtítulo habría fallado en 0 a 360 px: se medían 18 px de encime. |
+| 3 | Minor (código) | El QA repite las fracciones de `FOUNDER_WINDOWS` en lugar de leerlas. | **Aceptado como está.** `landings.js` no expone esas constantes, y exponerlas solo para la prueba agregaría API. El comentario del QA nombra su origen. Si cambian las ventanas, el QA falla y lo avisa. |
+| 4 | Question (diseño) | ¿Repetir el estilo en las tarjetas cumple A? | **Sí.** A es «nombre y estilo», y el estilo es un dato propio de cada ramo. Que dos ramos compartan estilo es información real, no relleno. |
+
 ## Revisión adversarial
 
 5 de diciembre de 2026. Codex revisó el código y el diseño desde un contexto limpio y solo lectura: 0 Blockers, 2 Majors y 1 Minor. Triaje:

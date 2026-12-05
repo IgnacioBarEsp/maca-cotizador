@@ -1349,9 +1349,10 @@
     title.className = "bouquet-name";
     title.textContent = ramo.nombre;
 
+    // The card names the style only; the full description, cut off at two lines here, lives in the detail (#142, A).
     const desc = document.createElement("p");
     desc.className = "bouquet-desc";
-    desc.textContent = ramo.descripcion;
+    desc.textContent = ramo.estiloLabel;
 
     body.append(title, desc);
 

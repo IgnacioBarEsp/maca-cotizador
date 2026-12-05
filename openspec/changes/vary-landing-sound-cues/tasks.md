@@ -17,11 +17,13 @@
 - [x] 4.1 Aplicar los ajustes de valor de la auditoría general: letra mínima de 12 px, ancho de lectura de las políticas, título de Reseñas en la serif, flores del encabezado en Noche, áreas de 48 px, burbuja de WhatsApp verde y color de la barra del navegador por luz.
 - [x] 4.2 Aplicar las alternativas que elija Ignacio en el tablero de decisiones (Cómo pedir en Noche, primer vistazo en celular, Redes, líneas de ayuda y panel del engrane).
 - [x] 4.3 Bajar la música mientras se ve un Reel o una publicación incrustada de Redes (comentario externo de Gemini).
+- [x] 4.4 Mostrar en cada tarjeta del catálogo el nombre y el estilo; la descripción completa queda en el detalle (alternativa A que eligió Ignacio el 5 dic).
+- [x] 4.5 Mostrar el texto de las notas de Nosotras desde el primer encuadre de cada retrato; solo las flechas se dibujan con el scroll (comentario de Gemini aprobado por Ignacio).
 
 ## 2. Evidencia
 
 - [x] 2.1 Verificar las interacciones, el silencio, el enfriamiento y la carga de audio en Chrome.
 - [x] 2.4 Verificar música, dos niveles, movimiento reducido y comparación con la geometría original.
 - [x] 2.5 Verificar panel y animaciones con CSS general actual y anterior.
-- [ ] 2.2 Obtener validación de oído de Ignacio y revisión adversarial independiente.
+- [x] 2.2 Obtener validación de oído de Ignacio y revisión adversarial independiente.
 - [ ] 2.3 Registrar evidencias y verificar readiness antes de archivar.

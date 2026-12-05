@@ -2937,10 +2937,8 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
     padding-block: 14px 10px;
   }
 
-  .has-founder-motion .founder-note :is(dt, dd) {
-    opacity: var(--ink-in, 1);
-    transform: translate3d(0, calc((1 - var(--ink-in, 1)) * 8px), 0);
-  }
+  /* The notes' text is there from the first frame of each portrait, so the space around the photo never looks empty;
+     only the hand-drawn arrows ink in with the scroll (#142, comment from Gemini approved by Ignacio). */
 
   .has-founder-motion [data-founder-panel]:not([data-current-founder]) :is(.founder-name, .founder-note, .founder-portrait-quote, .workshop-title, .founder-finale-copy) {
     visibility: hidden;
@@ -2983,10 +2981,27 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   .founder-name { grid-area: 1 / 1 / 2 / 3; text-align: center; align-self: center; }
   .founder-name h2 { font-size: clamp(2.2rem, 10vw, 3.45rem); }
   .founder-name p { margin-top: 4px; }
+  /* The portrait fits the row left between the name and the notes: the photo shrinks with its own ratio
+     instead of spilling over «Cofundadora de MACA» on short phones (#142, Codex review round 3). */
   .founder-portrait {
     grid-area: 2 / 1 / 3 / 3;
-    width: min(74vw, 33dvh, var(--portrait-limit, 518px));
+    align-self: stretch;
+    justify-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    width: auto;
   }
+
+  .founder-photo-crop {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: min(74vw, 33dvh, var(--portrait-limit, 518px));
+  }
+
+  .founder-portrait-quote { flex: none; }
 
   .founder-note { padding-inline: 16px 0; }
   .founder-note dt { margin-bottom: 2px; font-size: 0.75rem; }
