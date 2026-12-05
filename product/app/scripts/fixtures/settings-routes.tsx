@@ -13,7 +13,9 @@ import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
+import { selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
+import { DEFAULT_SPECIAL_DATES, DEFAULT_SPECIAL_DATES_STATE, type SpecialDatesState } from '../../src/specialDates/dates';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
 
@@ -53,6 +55,14 @@ async function seed() {
       ...starter[2], id: 'f-extra-' + index, label: 'Precio ' + (index + 4),
     }))]);
   }
+  if (flags.has('promo')) {
+    const { prices } = readWorkshopPricing(fields);
+    fields.pricingMode = 'independent';
+    fields.factors = JSON.stringify([...prices, {
+      id: 'fiesta-promo', label: 'Promoción de Fiesta ficticia', multiplier: '1.6', percent: '60',
+      isBase: false, isPromo: true,
+    }]);
+  }
   await store.applyPullPage([{
     entity: 'setting', id: SETTING_ID, revision: 1, seq: 1, lastOpId: null, updatedBy: null, deleted: false, fields,
   }], {});
@@ -78,6 +88,10 @@ async function seed() {
   const clientId = client.id;
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
   await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
+  if (flags.has('promo')) {
+    const promoQuote = (await loadQuotes(store)).quotes.find((quote) => quote.title === 'Cotización de prueba');
+    if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
+  }
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
   const order = (id: string, folio: string, description: string): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
@@ -99,6 +113,8 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
+  const [specialDates, setSpecialDates] = useState<SpecialDatesState>(() => new URL(location.href).searchParams.has('sin-fechas')
+    ? { ...DEFAULT_SPECIAL_DATES_STATE, dates: [] } : DEFAULT_SPECIAL_DATES_STATE);
   useEffect(() => { void (initial ??= seed()).then(setData); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
   browser.changeScopeFixture = () => setDataScope('taller-ficticio-B');
@@ -127,6 +143,23 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const api = {
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, reminders: true, motion: 'reducido' },
+    specialDates, specialDateReminderStatus: 'ready',
+    toggleSpecialDates: async (enabled: boolean) => setSpecialDates((current) => ({ ...current, enabled })),
+    saveSpecialDate: async ({ id, ...input }: { id?: string; name: string; day: number; month: number }) => {
+      const key = id ?? newId();
+      setSpecialDates((current) => ({
+        ...current,
+        dates: id
+          ? current.dates.map((date) => date.id === id ? { ...date, ...input } : date)
+          : [...current.dates, { ...input, id: key, custom: true }],
+      }));
+    },
+    removeSpecialDate: async (id: string) => setSpecialDates((current) => ({
+      ...current, dates: current.dates.filter((date) => date.id !== id),
+    })),
+    restoreSpecialDates: async () => setSpecialDates((current) => ({
+      ...current, dates: [...DEFAULT_SPECIAL_DATES, ...current.dates.filter((date) => date.custom)],
+    })),
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

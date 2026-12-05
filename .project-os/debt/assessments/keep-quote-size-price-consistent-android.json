@@ -1,0 +1,16 @@
+{
+  "flow": "keep-quote-size-price-consistent-android",
+  "date": "2026-12-03",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-d135974019e4",
+      "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md. Android 15, 16 KB, 360 por 800: precio 519.99 y cantidad 0.66665 en Catálogo y editor. El teclado nativo recibe 0.6666501."
+    }
+  ],
+  "notes": "El APK aislado usó un ramo ficticio. La regresión de Edge también verifica la vuelta a Normal.",
+  "schemaVersion": 1
+}

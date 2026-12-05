@@ -19,6 +19,10 @@ const hasAgendaListFilterContract = (screen: string) =>
   ['<TitleFilter', '<SearchBox', 'DAYS', 'AGENDA_TABS', 'agendaOrders'].every((piece) => screen.includes(piece))
   && !/<(?:PaperSegments|Eyebrow|GoldDrawing|OrderEmpty|Chips|Tag|Card|AmountPanel)\b/.test(screen);
 
+const hasBouquetSheetInPlaceContract = (text: string) =>
+  ['<RecipeRow', '<Stepper', '<RecipeAddRow', '<SearchBox', 'styles.recipe', 'bouquetPriceForSize'].every((piece) => text.includes(piece))
+  && !/\b(?:InsumoPicker|PriceBox|color\.softGold)\b|<(?:Chips|Eyebrow|PaperSegments|AmountPanel|Card|Tag)\b/.test(text);
+
 const orderScreens = {
   'OrderWizard.tsx': ['<Photo', '<OrderWrite', '<PaperRow'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
@@ -443,13 +447,21 @@ describe('contrato visual', () => {
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow y la tarjeta compartida', (file) => {
+  it.each(['QuoteFlow.tsx', 'RamoScreen.tsx'])('%s arma la receta con RecipeRow sin tarjeta alrededor', (file) => {
     const text = source(file);
     expect(text).toContain('<RecipeRow');
-    expect(text).toContain(file === 'RamoScreen.tsx' ? 'style={kit.recipeCard}' : 'style={styles.recipe}');
+    expect(text).toContain('style={styles.recipe}');
     // Every stepper sits inside a recipe row, never stacked under the name with its own buttons below.
     expect(text.match(/<Stepper/g)?.length).toBe(text.match(/stepper=\{<Stepper/g)?.length);
     expect(text).not.toMatch(/<Row>\s*<Button compact variant="quiet" label="Cambiar por…"/);
+  });
+
+  it('la ficha del ramo edita receta y tamaños en el lugar sin InsumoPicker, chips ni eyebrows', () => {
+    const sheet = source('RamoScreen.tsx');
+    expect(hasBouquetSheetInPlaceContract(sheet)).toBe(true);
+    for (const forbidden of ['InsumoPicker', '<Chips', '<Eyebrow', '<PaperSegments', '<AmountPanel', '<Card', 'color.softGold']) {
+      expect(hasBouquetSheetInPlaceContract(sheet + `${forbidden} />`)).toBe(false);
+    }
   });
 
 

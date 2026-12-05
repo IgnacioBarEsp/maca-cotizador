@@ -6,6 +6,7 @@ import {
   Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { stepQuantity } from '../catalog/format';
 import { selectionTick } from '../platform/haptics';
 import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
@@ -568,20 +569,19 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
   value: string; onChange: (value: string) => void; step: number; unit: string; name: string;
   invalid?: boolean; disabled?: boolean; inputRef?: Ref<TextInput>;
 }) {
-  const numeric = Number(value);
   const bump = (direction: 1 | -1) => {
-    const current = Number.isFinite(numeric) ? numeric : 0;
-    const next = Math.max(0, Math.round((current + direction * step) * 1000) / 1000);
-    if (next > 0 && next !== current) {
-      onChange(String(next));
+    const next = stepQuantity(value, step, direction);
+    if (next !== null && next !== value) {
+      onChange(next);
       selectionTick();
     }
   };
+  const canDecrease = stepQuantity(value, step, -1) !== null;
   // Light circles inside full 48 px targets and the unit under the number, as in direction B (screen 3). The whole
   // control stays 144 px wide so the name of the flower keeps the rest of the row.
   return (
     <View style={styles.stepper}>
-      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled || !(numeric > step)}>
+      <Tap instant onPress={() => bump(-1)} accessibilityLabel={`Quitar ${step === 1 ? 'uno' : step} de ${name}`} style={styles.stepHit} disabled={disabled || !canDecrease}>
         <View style={styles.stepButton}><Icon name="minus" size={15} weight={2.2} /></View>
       </Tap>
       <View style={styles.stepMiddle}>

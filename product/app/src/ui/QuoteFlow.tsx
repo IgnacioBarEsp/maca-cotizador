@@ -5,11 +5,11 @@ import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
 import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
-import { formatMoney, moneyInput, parseMoney, parseQuantity } from '../catalog/format';
+import { formatMoney, moneyInput, parseMoney, parseQuoteQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -222,7 +222,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   };
 
   const requiresReason = draft.finalPriceCents !== null && reasonRequired(draft.lines, draft.references, draft.finalPriceCents);
-  const invalidIndex = draft.lines.findIndex((_, index) => quantities[index] !== undefined && parseQuantity(quantities[index]) === null);
+  const invalidIndex = draft.lines.findIndex((_, index) => quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null);
   const invalidQty = invalidIndex !== -1;
   const revealInvalidQuantity = () => {
     setShowChecks(true);
@@ -392,7 +392,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
           <Text style={styles.sendText}>{busy ? 'Guardando…' : 'Ver tarjeta'}</Text>
         </Tap>
       </View>}>
-        <View testID="quote-editor" aria-hidden={confirmDiscard} importantForAccessibility={confirmDiscard ? 'no-hide-descendants' : 'auto'}
+        <View testID="quote-editor" {...(Platform.OS === 'web' ? { inert: confirmDiscard } : { 'aria-hidden': confirmDiscard })}
+          importantForAccessibility={confirmDiscard ? 'no-hide-descendants' : 'auto'}
           onAccessibilityEscape={() => { if (panel !== null && !editorDisabled) closePanel(); }}>
           <Title>Ajustar la cotización</Title>
           {panel === 'title' ? (
@@ -459,7 +460,15 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <View style={styles.references}>
                 <Text style={type.small}>Te cuesta {formatMoney(draft.costCents)}</Text>
                 {draft.references.map((reference) => (
-                  <Text key={reference.factorId} style={type.small}>{referenceName(reference)} {formatMoney(reference.priceCents)}</Text>
+                  <Tap key={reference.factorId} wide instant disabled={editorDisabled} style={styles.option}
+                    accessibilityLabel={`Usar ${referenceName(reference)} ${formatMoney(reference.priceCents)}`}
+                    onPress={() => {
+                      setEnteredAmount(null);
+                      update((current) => selectQuoteReference(current, reference.factorId));
+                    }}>
+                    <Text style={type.small}>{referenceName(reference)} {formatMoney(reference.priceCents)}</Text>
+                    {reference.selected && draft.finalPriceCents === reference.priceCents && <Icon name="check" size={16} />}
+                  </Tap>
                 ))}
                 {((finalCheck?.effectiveFactorShown && !finalCheck.effectiveFactorShown.startsWith('-')) || priceDetail(draft)) && (
                   <Text style={type.small}>{(finalCheck?.effectiveFactorShown && !finalCheck.effectiveFactorShown.startsWith('-')
@@ -483,13 +492,18 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               {panel === 'size' && <QuoteOptions label="Tamaño" options={['', ...model.variants.map((item) => item.id)]} value={draft.variantId ?? ''}
                 names={Object.fromEntries([['', 'Original'], ...model.variants.map((item) => [item.id, item.label])])}
                 onChange={(variantId) => {
+                  if (invalidQty) {
+                    revealInvalidQuantity();
+                    setProblem('Revisa la cantidad escrita (hasta 7 decimales) antes de cambiar de tamaño.');
+                    return;
+                  }
                   try {
                     if (update((current) => resizeDraft(current, variantId || null, model.variants))) {
                       setQuantities({});
                       closePanel();
                     }
-                  } catch {
-                    setProblem('Revisa las cantidades antes de cambiar de tamaño.');
+                  } catch (error) {
+                    setProblem(error instanceof Error ? error.message : 'Revisa las cantidades antes de cambiar de tamaño.');
                   }
                 }} />}
             </>
@@ -503,11 +517,11 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
                   onPick={pickMaterial} onRemove={draft.lines.length > 1 ? () => { removeLine(index); closePanel(); } : undefined} />}
                 stepper={<Stepper disabled={editorDisabled} inputRef={control(`quantity-${index}`)} value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} name={line.name}
                   unit={unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number(quantities[index] ?? line.qty))}
-                  invalid={quantities[index] !== undefined && parseQuantity(quantities[index]) === null}
+                  invalid={quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null}
                   onChange={(text) => {
                     if (busyRef.current || clientWriting.current || confirmOpen.current) return;
                     continueAfterClient.current = false;
-                    const qty = parseQuantity(text);
+                    const qty = parseQuoteQuantity(text);
                     if (qty !== null && qty !== line.qty && !replaceAt(index, { ...line, qty })) return;
                     setQuantities((all) => ({ ...all, [index]: text }));
                   }} />} />
@@ -540,7 +554,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <RecipeAddRow inline controlRef={control('add')} label="Agregar flor o insumo" disabled={editorDisabled || !canAddLine} onPress={() => togglePanel('add')} />
             )}
           </View>
-          {showChecks && invalidQty && <Text style={styles.error}>Escribe una cantidad mayor que cero en cada línea.</Text>}
+          {showChecks && invalidQty && <Text style={styles.error}>Escribe una cantidad mayor que cero (hasta 7 decimales) en cada línea.</Text>}
           <EditorRow controlRef={control('client')} disabled={editorDisabled} label="Para" value={client?.name ?? 'Sin asignar'} expanded={panel === 'client'} onPress={() => togglePanel('client')} />
           {panel === 'client' && (
             <>

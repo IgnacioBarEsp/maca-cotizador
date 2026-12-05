@@ -39,6 +39,10 @@ async function customize(project) {
   fixture = fixture.replace(
     `  const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
   await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
+  if (flags.has('promo')) {
+    const promoQuote = (await loadQuotes(store)).quotes.find((quote) => quote.title === 'Cotización de prueba');
+    if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
+  }
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });`,
     `  let orderQuoteId = 'seed-quote';
   if (catalog.models[0]) {

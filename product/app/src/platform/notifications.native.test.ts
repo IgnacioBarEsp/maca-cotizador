@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { planReminders } from '../order/notifications';
-import { listenForOrderReminder, orderNotificationPlatform } from './notifications.native';
+import { planSpecialDateReminders } from '../specialDates/notifications';
+import { listenForOrderReminder, listenForSpecialDateReminder, orderNotificationPlatform, specialDateNotificationPlatform } from './notifications.native';
 
 const mocks = vi.hoisted(() => ({
   schedule: vi.fn(), channel: vi.fn(), getShown: vi.fn(), dismiss: vi.fn(),
@@ -73,5 +74,51 @@ describe('avisos que se entregan a Android', () => {
     mocks.permission.mockResolvedValue({ granted: true, status: 'granted', canAskAgain: true });
     await expect(orderNotificationPlatform.permission(true)).resolves.toBe(true);
     expect(mocks.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('aisla avisos de fechas especiales y no consume ni borra avisos de pedidos (#135)', async () => {
+    mocks.schedule.mockClear();
+    mocks.dismiss.mockClear();
+    mocks.clearLast.mockClear();
+    mocks.listen.mockReset();
+    mocks.getLast.mockReset();
+    mocks.permission.mockResolvedValue({ granted: true });
+
+    const response = (identifier: string, actionIdentifier = 'default', data: Record<string, unknown> = {}) => ({
+      actionIdentifier, notification: { request: { identifier, content: { data } } },
+    });
+    const remove = vi.fn();
+    const onSpecial = vi.fn();
+    const onOrder = vi.fn();
+    mocks.listen.mockReturnValue({ remove });
+    mocks.getLast.mockReturnValue(response('maca-fechas-dia-muertos-2026-11-02', 'default', { kind: 'special-date', dateId: 'dia-muertos', name: 'Día de Muertos' }));
+
+    const stopSpecial = listenForSpecialDateReminder(onSpecial);
+    const stopOrder = listenForOrderReminder(onOrder);
+    expect(onSpecial).toHaveBeenCalledExactlyOnceWith({ dateId: 'dia-muertos', name: 'Día de Muertos', date: undefined });
+    expect(onOrder).not.toHaveBeenCalled();
+
+    const notifyOrder = mocks.listen.mock.calls[1]![0];
+    notifyOrder(response('maca-fechas-navidad-2026-12-25', 'default', { name: 'Navidad' }));
+    expect(onOrder).not.toHaveBeenCalled();
+    expect(mocks.clearLast).toHaveBeenCalledTimes(1);
+    stopSpecial();
+    stopOrder();
+
+    const [reminder] = planSpecialDateReminders([{ id: 'dia-muertos', name: 'Día de Muertos', month: 11, day: 2 }], new Date('2026-10-20T14:00:00Z'));
+    await specialDateNotificationPlatform.permission(true);
+    await specialDateNotificationPlatform.schedule(reminder!);
+    expect(mocks.channel).toHaveBeenCalledWith('fechas-especiales', expect.objectContaining({ lockscreenVisibility: 0 }));
+    expect(mocks.schedule).toHaveBeenCalledWith(expect.objectContaining({
+      identifier: reminder!.id,
+      trigger: { type: 'date', date: reminder!.at, channelId: 'fechas-especiales' },
+    }));
+
+    mocks.getShown.mockResolvedValue([
+      { request: { identifier: 'maca-pedidos-1795971600000-1-1', content: { data: { orderIds: ['o1'] } } } },
+      { request: { identifier: 'maca-fechas-otra-2026-10-01', content: { data: { name: 'Otra', date: '2026-10-01' } } } },
+    ]);
+    await specialDateNotificationPlatform.clearDelivered([reminder!]);
+    expect(mocks.dismiss).toHaveBeenCalledExactlyOnceWith('maca-fechas-otra-2026-10-01');
   });
 });

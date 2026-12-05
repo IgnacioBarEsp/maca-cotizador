@@ -1,0 +1,16 @@
+{
+  "candidates": [],
+  "date": "2026-12-04",
+  "notes": "Android 15, TalkBack 15, emulador de 16 KB y datos ficticios. El marco de TalkBack identifica el control; no se grabó la locución.",
+  "result": "clean",
+  "kind": "remediation",
+  "resolves": [
+    {
+      "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md. Android conservó el borrador tras dos pulsaciones de Atrás y TalkBack volvió a Agregar flor o insumo por ambas rutas.",
+      "id": "debt-70e1112570df"
+    }
+  ],
+  "exceptions": [],
+  "flow": "bouquet-sheet-in-place-android",
+  "schemaVersion": 1
+}

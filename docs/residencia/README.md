@@ -50,7 +50,11 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
 36. [E-029 — Carga desde Excel](evidence/E-029-protect-excel-import-source.md) protege la fuente vigente frente a cancelaciones, fallos y lecturas tardías y presenta la pantalla «Corrige el archivo en Excel» (#179).
 37. [E-030 — Vista previa de cotización](evidence/E-030-quote-preview-share-next-to-card.md) ubica «Compartir» en contorno junto a la tarjeta con lista plana, foco seguro y los seis estados (#172).
 38. [E-031 — Comprobante del pedido](evidence/E-031-order-receipt-fixed-share.md) ancla «Compartir» en pie fijo sobre `AmountPanel plain`, oculta el rótulo del folio y protege la casilla opcional de foto (#173).
-39. [E-024 — Convertir en pedido](evidence/E-024-order-conversion-single-screen.md) registra la pantalla única de conversión y venta en tienda, el plegado en anticipo, el saneamiento y la revisión adversarial.
+39. [E-028 — Recuperar un pago ya anotado](evidence/E-028-show-original-order-on-payment-recovery.md) registra «Pago ya anotado», la conciliación serializada, el envío de `related` en `payment_id_in_use` y las capturas de 360 × 800 y 320 × 560.
+40. [E-026 — Ficha del ramo en el lugar](evidence/E-026-bouquet-sheet-in-place.md) documenta el rediseño de la ficha del ramo, receta con búsqueda en línea, tamaños y pruebas de #168.
+41. [E-027 — Consistencia de precios por tamaño](evidence/E-027-keep-quote-size-price-consistent.md) documenta la paridad racional hasta siete decimales al abrir o cambiar de tamaño en el cotizador (#180).
+42. [E-033 — Fechas especiales y precio de promoción](evidence/E-033-special-dates-reminders.md) registra las pruebas del aviso editable y la tarjeta de promoción.
+43. [E-024 — Convertir en pedido](evidence/E-024-order-conversion-single-screen.md) registra la pantalla única de conversión y venta en tienda, el plegado en anticipo, el saneamiento y la revisión adversarial.
 
 ## Guías para Ignacio
 

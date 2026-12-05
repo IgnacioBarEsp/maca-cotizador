@@ -154,7 +154,8 @@ async function applyOperation(
         "SELECT * FROM records WHERE (entity = 'order' AND id = ?) OR (entity = 'payment' AND id = ?)",
       ).bind(op.entityId, op.initialPayment.id).all<RecordRow>();
       current = results.find(({ entity }) => entity === 'order') ?? null;
-      if (results.some(({ entity }) => entity === 'payment')) return invalid(op, 'payment_id_in_use', current);
+      const existingPayment = results.find(({ entity }) => entity === 'payment') ?? null;
+      if (existingPayment) return { ...invalid(op, 'payment_id_in_use', current), related: [toRemote(existingPayment)] };
     } else {
       current = await readRow(env, op.entity, op.entityId);
     }

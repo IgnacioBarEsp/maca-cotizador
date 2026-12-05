@@ -79,12 +79,16 @@ try {
   await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
   await page.goto(url + '/?photo');
 
-  await button('Tus cotizaciones').waitFor();
-  await button('Tus cotizaciones').click();
-  await page.getByRole('tab', { name: 'Aceptadas', exact: true }).click();
-  const search = page.getByRole('searchbox', { name: 'Busca por cliente o ramo' });
+  await button('Ver todas las cotizaciones').waitFor();
+  await button('Ver todas las cotizaciones').click();
+  // #167: the list title is the filter; «Aceptadas» is a radio in its menu.
+  await page.getByRole('button', { name: /^Filtrar cotizaciones: / }).click();
+  await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' }).getByRole('radio', { name: 'Aceptadas', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Clienta o ramo' });
   await search.fill('Rosas rojas de muestra');
   await text('Rosas rojas de muestra').waitFor();
+  // The accepted quote opens its card (#164/#172); «Convertir en pedido» lives there.
+  await page.getByRole('button', { name: /Rosas rojas de muestra/ }).first().click();
   await button('Convertir en pedido').click();
 
   await text('Apartar Rosas rojas de muestra · Florista ficticia').waitFor();
@@ -157,11 +161,15 @@ try {
   await text('Confirmado').waitFor();
   await button('Regresar a Pedidos').click();
   await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
-  await button('Tus cotizaciones').click();
-  await page.getByRole('tab', { name: 'Aceptadas', exact: true }).click();
-  const search2 = page.getByRole('searchbox', { name: 'Busca por cliente o ramo' });
+  await button('Ver todas las cotizaciones').click();
+  // #167: the list title is the filter; «Aceptadas» is a radio in its menu.
+  await page.getByRole('button', { name: /^Filtrar cotizaciones: / }).click();
+  await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' }).getByRole('radio', { name: 'Aceptadas', exact: true }).click();
+  const search2 = page.getByRole('searchbox', { name: 'Clienta o ramo' });
   await search2.fill('Ramo ficticio para recoger');
   await text('Ramo ficticio para recoger').waitFor();
+  // The accepted quote opens its card (#164/#172); «Convertir en pedido» lives there.
+  await page.getByRole('button', { name: /Ramo ficticio para recoger/ }).first().click();
   await button('Convertir en pedido').click();
   await text('Apartar Ramo ficticio para recoger · Florista ficticia').waitFor();
   await page.getByRole('button', { name: /^Entrega:/ }).click();

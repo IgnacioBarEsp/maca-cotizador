@@ -5,11 +5,13 @@ Gobernar la cotización desde un ramo del catálogo: precio a la vista en dos to
 ## Requirements
 ### Requirement: Quote from a catalog bouquet
 
-The product SHALL let the florist start a quote from a catalog bouquet, from «Cotizar → Desde un ramo» or from «Cotizar este ramo» on the bouquet screen. The quote SHALL show the bouquet's price at 100 % and the other reference prices without capturing the recipe again. Inside the quote, the florist SHALL be able to change quantities with − and +, choose a size, replace a line with one of its alternatives or with another flower or supply, remove a line and add one. These changes SHALL never change the bouquet, unless she saves the result as a new bouquet. A quote SHALL be saved as a draft only after the florist changes it or prepares it to send.
+The product SHALL let the florist start a quote from a catalog bouquet, from «Cotizar → Desde un ramo» or from «Cotizar este ramo» on the bouquet screen. The quote SHALL show the bouquet's photo, recipe, its price at 100 % and the other reference prices without capturing the recipe again. Inside the quote, the florist SHALL be able to change quantities with − and +, choose a size, replace a line with one of its alternatives or with another flower or supply, remove a line and add one. Choosing a size inside the quote editor SHALL compute scaled representable material quantities up to seven decimal places (`decimalPattern(7)`) using exact rational arithmetic and SHALL preserve exact unrounded rational quantities across consecutive size changes unless material lines are manually edited, so that starting from the same recipe and catalog prices produces the same quantities and the exact same price to the cent whether the size price is read from the size list of the bouquet sheet or the size is chosen inside the quoter. Any representable positive scaled quantity within the quote precision range SHALL remain selectable across both paths, while quantities that would underflow to zero or exceed nine integer digits SHALL be rejected explicitly. Changing size SHALL preserve florist-edited material lines, added materials, free adjustment lines, and any manually entered final price and reason without mutating catalog bouquets or sent quotes.
+
+Edits to a quote SHALL leave the source bouquet intact. Saving as a new bouquet SHALL keep the original bouquet and its recipe. A quote SHALL be saved as a draft only after the florist changes it or prepares it to send.
 
 #### Scenario: Price in two taps
 - **WHEN** the florist taps «Desde un ramo» and then a bouquet
-- **THEN** the quote shows the bouquet's photo, its recipe with − and +, its price at 100 % and its gain. The season price row opens the reference prices and cost. The final price and gain are visible in the editor, and the season price row opens the reference prices and cost.
+- **THEN** the quote shows the bouquet's photo, its recipe with − and +, its price at 100 % and its gain. The season price row opens the reference prices and cost. The final price and gain are visible in the editor.
 
 #### Scenario: Adjusting the quote keeps the bouquet
 - **WHEN** the florist removes two stems of a flower in the quote
@@ -22,12 +24,30 @@ The product SHALL let the florist start a quote from a catalog bouquet, from «C
 - **AND** the original bouquet does not change.
 
 #### Scenario: A size
-- **WHEN** the florist picks a size whose multiplier is 2
-- **THEN** every quantity of the quote doubles.
+- **WHEN** the florist picks a size whose multiplier is 2 starting from the base size
+- **THEN** every material quantity of the quote doubles.
 
 #### Scenario: Only looking
 - **WHEN** the florist opens a bouquet's quote and leaves without changing anything
 - **THEN** no draft is saved.
+
+#### Scenario: Parity between opening a size from the catalog and resizing inside the quoter
+- **WHEN** a bouquet has a line with `0.5` packages and a size with multiplier `1.3333`
+- **THEN** opening that size directly and switching to that size from the base size inside the quoter both yield quantity `0.66665` and the exact same cost and reference prices to the cent.
+
+#### Scenario: Size prices on the bouquet sheet match the quoter
+- **WHEN** the bouquet sheet lists each size with its price and the florist taps «Cotizar este ramo»
+- **THEN** the quote opens with the base recipe and the base price shown next to the bouquet name
+- **AND WHEN** she chooses one of the listed sizes inside the quote
+- **THEN** the quote shows that size's quantities and the exact price to the cent that the sheet listed for it.
+
+#### Scenario: Small positive scaled quantities remain reachable in both paths
+- **WHEN** a bouquet has quantity `0.001` and a size with multiplier `0.2`
+- **THEN** choosing that size inside the quoter succeeds with quantity `0.0002`, matching opening that size from the catalog.
+
+#### Scenario: Consecutive size switches and manual adjustments keep fidelity
+- **WHEN** the florist switches through multiple sizes without intermediate line edits, adds a line or adjustment, or enters a manual final price before switching sizes again
+- **THEN** consecutive switches incur no intermediate rounding drift, manual additions, line edits, adjustments, and the manual final price remain intact, and quantities exceeding representable bounds are refused cleanly.
 
 ### Requirement: Reference prices and the final price
 
@@ -465,4 +485,16 @@ The catalog quote editor SHALL keep material search, client search and creation,
 
 - **WHEN** the florist gives the adjusted bouquet a new name from «Guardar como ramo nuevo» beside the draft preview sharing actions
 - **THEN** the catalog gets a new bouquet with the adjusted recipe and the original stays intact.
+
+### Requirement: Promotional price selection and customer card
+
+Each quote reference SHALL preserve optional `isPromo` and `selected` flags compatibly. Selecting a reference SHALL record the selected `factorId` while preserving unrelated draft edits. A manually entered amount SHALL clear the promotional selection even when it equals a promotional price.
+
+When a quote uses a promotional reference priced below its non-promotional base reference, the customer card preview SHALL strike through the previous regular price beside the new promotional price inside the total panel and show one discreet gold line naming the promotion (`Tarjeta B`). When no promo applies, the shared card and text SHALL remain unchanged.
+
+#### Scenario: Customer card displays promo strike-through and gold label
+- **WHEN** a florist selects a promotional workshop price lower than the regular price and opens the quote preview card
+- **THEN** the card displays the regular price struck through next to the promotional total and a discreet gold line naming the promotion
+- **AND** editing only the quote title before sending preserves the promotional mark and client savings display
+- **AND** quotes without an active promotion render without strike-through prices or extra labels.
 

@@ -2,7 +2,7 @@ import { normalizeName, trimDecimal, type Material, type Variant } from '../../.
 import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
-  DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
+  activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
   refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
@@ -222,9 +222,11 @@ export function openBouquetQuote(
   useSeasonPrices = false,
   mode?: QuoteReference['pricingMode'],
 ): QuoteDraft {
+  const lines = linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, useSeasonPrices);
+  assertRepresentableLines(lines);
   return newDraft({
     entry: 'modelo', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices,
-    lines: linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, useSeasonPrices),
+    lines,
   }, factors, mode);
 }
 
@@ -242,17 +244,52 @@ export function draftFromRecord(quote: QuoteRecord): QuoteDraft {
 
 type QuoteEdits = Pick<QuoteDraft, 'title' | 'variantId' | 'clientId' | 'lines' | 'useSeasonPrices' | 'finalPriceCents' | 'finalReason'>;
 
+function chosenReference(draft: QuoteDraft): QuoteReference | undefined {
+  const explicit = draft.references.find((reference) => reference.selected === true);
+  if (explicit) return explicit;
+  const legacy = activeQuotePromo(draft);
+  return legacy ? draft.references.find((reference) => reference.factorId === legacy.factorId) : undefined;
+}
+
+function recordReferenceChoice(references: QuoteReference[], selected: QuoteReference | undefined, price: number | null): QuoteReference[] {
+  const match = selected && references.find((reference) => reference.factorId === selected.factorId
+    && Boolean(reference.isPromo) === Boolean(selected.isPromo) && reference.priceCents === price);
+  if (match) return references.map((reference) => reference === match ? { ...reference, selected: true } : reference);
+  if (!references.some((reference) => reference.isPromo)) return references;
+  // Distinguish an explicit custom amount from an older draft that has no choice metadata.
+  return references.map((reference, index) => index === 0 ? { ...reference, selected: false } : reference);
+}
+
 export function editDraft(draft: QuoteDraft, changes: Partial<QuoteEdits>): QuoteDraft {
   const next = { ...draft, ...changes };
   const factors = factorsOf(draft.references);
   const mode = draft.references[0]?.pricingMode;
+  const manualEdit = 'finalPriceCents' in changes;
+  const previousSelected = manualEdit ? undefined : chosenReference(draft);
   const numbers = storedNumbers(next.lines, factors, next.finalPriceCents, mode);
   const reference = numbers.references[0]?.priceCents ?? null;
-  if ('finalPriceCents' in changes) next.manualPriceReferenceCents = reference;
+  if (manualEdit) next.manualPriceReferenceCents = reference;
   if (next.manualPriceReferenceCents === null && next.finalPriceCents !== reference) {
     return { ...next, finalPriceCents: reference, ...storedNumbers(next.lines, factors, reference, mode) };
   }
-  return { ...next, ...numbers };
+  const references = recordReferenceChoice(numbers.references, previousSelected, next.finalPriceCents);
+  return { ...next, ...numbers, references };
+}
+
+export function selectQuoteReference(draft: QuoteDraft, factorId: string): QuoteDraft {
+  const chosen = draft.references.find((item) => item.factorId === factorId);
+  if (!chosen) return draft;
+  const factors = factorsOf(draft.references);
+  const mode = draft.references[0]?.pricingMode;
+  const numbers = storedNumbers(draft.lines, factors, chosen.priceCents, mode);
+  const references = recordReferenceChoice(numbers.references, chosen, chosen.priceCents);
+  return {
+    ...draft,
+    ...numbers,
+    references,
+    finalPriceCents: chosen.priceCents,
+    manualPriceReferenceCents: numbers.references[0]?.priceCents ?? chosen.priceCents,
+  };
 }
 
 export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
@@ -264,18 +301,45 @@ export function changedPriceSuggestion(draft: QuoteDraft): number | null {
   return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference ? reference : null;
 }
 
+const QUOTE_LINE_QTY = /^\d{1,9}(?:\.\d{1,7})?$/;
+const unscaledByLine = new WeakMap<QuoteSnapshotLine, Rational>();
+
+function formatScaledQuantity(value: Rational): string {
+  const exact7 = trimDecimal(value.toFixed(7));
+  if (Rational.fromDecimal(exact7).compare(value) === 0) return exact7;
+  // Divisions after manual edits (e.g., 1 / 3) may be non-terminating; keep 3 decimals for catalog copy
+  // unless rounding to 3 places would collapse a valid positive quote quantity to zero (e.g., 0.001 / 3).
+  const approx3 = trimDecimal(value.toFixed(3));
+  return approx3 !== '0' ? approx3 : exact7;
+}
+
+function assertRepresentableLines(lines: readonly QuoteSnapshotLine[]): void {
+  for (const line of lines) {
+    if (line.type !== 'material') continue;
+    if (line.qty === '0') throw new Error('Con ese tamaño, una cantidad quedaría en cero.');
+    if (!QUOTE_LINE_QTY.test(line.qty)) throw new Error('Con ese tamaño, una cantidad pasa del límite permitido.');
+  }
+}
+
 /** Resizes the quantities shown in the editor, including lines added or changed since opening it. */
 export function resizeDraft(draft: QuoteDraft, variantId: string | null, variants: Variant[]): QuoteDraft {
   if (draft.variantId === variantId) return draft;
-  const before = variants.find((variant) => variant.id === draft.variantId)?.multiplier ?? '1';
-  const after = variants.find((variant) => variant.id === variantId)?.multiplier ?? '1';
-  const ratio = Rational.fromDecimal(after).div(Rational.fromDecimal(before));
-  const lines = draft.lines.map((line) => line.type === 'material'
-    ? { ...line, qty: trimDecimal(Rational.fromDecimal(line.qty).mul(ratio).toFixed(3)) }
-    : line);
-  if (lines.some((line) => line.type === 'material' && line.qty === '0')) {
-    throw new Error('Con ese tamaño, una cantidad quedaría en cero.');
-  }
+  const before = Rational.fromDecimal(variants.find((variant) => variant.id === draft.variantId)?.multiplier ?? '1');
+  const after = Rational.fromDecimal(variants.find((variant) => variant.id === variantId)?.multiplier ?? '1');
+  const bases = draft.lines.map((line) => {
+    if (line.type !== 'material') return null;
+    return unscaledByLine.get(line) ?? Rational.fromDecimal(line.qty).div(before);
+  });
+  const lines = draft.lines.map((line, index) => {
+    if (line.type !== 'material') return line;
+    const base = bases[index] as Rational;
+    return { ...line, qty: formatScaledQuantity(base.mul(after)) };
+  });
+  assertRepresentableLines(lines);
+  lines.forEach((line, index) => {
+    const base = bases[index];
+    if (base) unscaledByLine.set(line, base);
+  });
   return editDraft(draft, { lines, variantId });
 }
 
@@ -297,7 +361,8 @@ export function draftPricesChanged(draft: Pick<QuoteDraft, 'references'>, factor
     const before = previous[index];
     return !before || before.id !== factor.id || before.label !== factor.label
       || !Rational.fromDecimal(before.multiplier).sub(Rational.fromDecimal(factor.multiplier)).isZero()
-      || before.isBase !== factor.isBase;
+      || before.isBase !== factor.isBase
+      || Boolean(before.isPromo) !== Boolean(factor.isPromo);
   });
 }
 
@@ -306,8 +371,14 @@ export function repriceDraft(
   factors = factorsOf(draft.references), mode = draft.references[0]?.pricingMode,
 ): QuoteDraft {
   const lines = refreshLines(draft.lines, new Map(materials.map((material) => [material.id, material])), useSeasonPrices);
+  lines.forEach((line, index) => {
+    const oldLine = draft.lines[index];
+    const base = oldLine ? unscaledByLine.get(oldLine) : undefined;
+    if (base) unscaledByLine.set(line, base);
+  });
   const numbers = storedNumbers(lines, orderedQuoteFactors(factors), draft.finalPriceCents, mode);
-  return editDraft({ ...draft, references: numbers.references }, { lines, useSeasonPrices });
+  const references = recordReferenceChoice(numbers.references, chosenReference(draft), draft.finalPriceCents);
+  return editDraft({ ...draft, references }, { lines, useSeasonPrices });
 }
 
 /**
@@ -320,7 +391,10 @@ export function toggleSeasonPrices(draft: QuoteDraft, materials: Material[], use
     if (line.type !== 'material') return line;
     const material = byId.get(line.materialId);
     if (!material || !material.active || typeof material.seasonPriceCents !== 'number') return line;
-    return lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null);
+    const updated = lineFromMaterial(material, line.measure, line.qty, useSeasonPrices, line.note ?? null);
+    const base = unscaledByLine.get(line);
+    if (base) unscaledByLine.set(updated, base);
+    return updated;
   });
   return editDraft(draft, { lines, useSeasonPrices });
 }

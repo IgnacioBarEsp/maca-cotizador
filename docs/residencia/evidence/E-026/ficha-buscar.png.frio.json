@@ -1,0 +1,42 @@
+{
+  "captura": "ficha-buscar.png",
+  "sha256": "f2c823c1b150662b162ae9a277f678e952fbc3605ac759e5a40251df41e6aad1",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T09:05:55.677Z",
+  "esperado": {
+    "proposito": "Buscar una flor o insumo en línea dentro de la receta del ramo",
+    "accion_principal": "Elegir Girasol ficticio para agregarlo al ramo o cerrar la búsqueda"
+  },
+  "contexto": "Tocaste «Agregar flor o insumo» en la ficha de un ramo para añadir una flor a su receta",
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para ver los ingredientes de un ramo y elegir el tamaño para calcular el precio final.",
+    "accion_principal": "Generar la cotización del ramo con los materiales y el tamaño seleccionado.",
+    "dudas": [
+      "¿El precio de $2,197.00 es mi costo base o ya tiene aplicado el factor?",
+      "¿El 'x 1.5' multiplica la cantidad de todas las flores automáticamente o solo el precio final?",
+      "¿Por qué hay un botón de 'Quitar' en la opción Grande?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende la pantalla como una herramienta de cotización y cálculo de precios, cuando el propósito es buscar e incluir insumos en la receta.",
+  "primer_vistazo": {
+    "esperado": [
+      "El buscador y el resultado Girasol ficticio",
+      "Cerrar búsqueda",
+      "Cotizar este ramo"
+    ],
+    "miro": [
+      "el rectángulo blanco alargado en el centro",
+      "los iconos azules pequeños a la derecha",
+      "el texto negro grueso en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      2,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

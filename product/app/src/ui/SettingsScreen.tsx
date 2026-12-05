@@ -7,6 +7,7 @@ import { MAX_PRICES, priceNameKey, type WorkshopPrice, type WorkshopPricing } fr
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { saveFactors } from '../catalog/repository';
 import type { SessionApi } from '../shell/useSession';
+import { promoDraftLabel } from '../specialDates/dates';
 import { Icon } from './art';
 import { failedChangeNotice } from './deviceNotices';
 import { BackBar, Body, Button, ChevronRow, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
@@ -25,8 +26,13 @@ const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing,
 const hasPriceChanges = (edit: Edit, compiled = compilePriceDraft(edit)) => JSON.stringify(compiled.prices) !== JSON.stringify(edit.initialPrices);
 const baseFirst = (left: WorkshopPrice, right: WorkshopPrice) => Number(right.isBase) - Number(left.isBase);
 
-export function SettingsScreen({ api, onDone, active = true, onDirtyChange }: {
-  api: SessionApi; onDone: () => void; active?: boolean; onDirtyChange?: (dirty: boolean) => void;
+export function SettingsScreen({ api, onDone, active = true, preparedPromo = null, onConsumePreparedPromo, onDirtyChange }: {
+  api: SessionApi;
+  onDone: () => void;
+  active?: boolean;
+  preparedPromo?: { key: string; name: string } | null;
+  onConsumePreparedPromo?: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const { catalog } = api;
   const [edit, setEdit] = useState<Edit | null>(null);
@@ -44,6 +50,7 @@ export function SettingsScreen({ api, onDone, active = true, onDirtyChange }: {
   const content = useRef<View>(null);
   const revealRow = useRef<View>(null);
   const completedReveal = useRef<typeof reveal>(null);
+  const consumedPromoKey = useRef<string | null>(null);
   const reduced = useReducedMotion();
   const sessionVisible = active && api.phase === 'lista';
   const editable = !!catalog?.settingsEditable && !saving && sessionVisible;
@@ -118,6 +125,58 @@ export function SettingsScreen({ api, onDone, active = true, onDirtyChange }: {
     return () => clearTimeout(timeout);
   }, [flashId]);
 
+  useEffect(() => {
+    if (!preparedPromo || !saved || !stored || !sessionVisible || saving) return;
+    if (consumedPromoKey.current === preparedPromo.key) return;
+    consumedPromoKey.current = preparedPromo.key;
+    onConsumePreparedPromo?.();
+    const label = promoDraftLabel(preparedPromo.name);
+    if (!catalog?.settingsEditable) {
+      setNotice(`Entra con tu cuenta en «Tu cuenta y este teléfono» para preparar ${label}.`);
+      return;
+    }
+    const baseDraft = withoutEmptyPriceRows(edit ?? makeEdit(saved, stored), null)!;
+    const prices = [...baseDraft.pricing.prices];
+    const existing = prices.find((row) => priceNameKey(row.label) === priceNameKey(label));
+    if (existing) {
+      const updated = existing.isPromo
+        ? prices
+        : prices.map((row) => row.id === existing.id ? { ...row, isPromo: true } : row);
+      if (!existing.isPromo) {
+        setEdit({ ...baseDraft, pricing: { ...baseDraft.pricing, prices: updated } });
+      }
+      setExpanded(true);
+      setReveal({ id: existing.id, flash: true });
+      setSelectedId(existing.id);
+      setFocusRequest(0);
+      return;
+    }
+    if (prices.length >= MAX_PRICES) {
+      setNotice(`Ya tienes 10 precios. Quita o ajusta uno para preparar ${label}.`);
+      return;
+    }
+    if (prices.length === MAX_PRICES - 1) setRemoved(null);
+    const previous = prices[prices.length - 1];
+    const promoPrice: WorkshopPrice = {
+      id: randomUUID(),
+      label,
+      multiplier: previous?.multiplier ?? '2',
+      percent: previous?.percent ?? '100',
+      isBase: false,
+      isPromo: true,
+    };
+    const nextPrices = [...prices, promoPrice];
+    setEdit({
+      ...baseDraft,
+      pricing: { ...baseDraft.pricing, prices: nextPrices },
+      newIds: [...baseDraft.newIds, promoPrice.id],
+    });
+    setTouched((current) => [...current, promoPrice.id]);
+    setExpanded(true);
+    setReveal({ id: promoPrice.id, flash: true });
+    setSelectedId(promoPrice.id);
+    setFocusRequest(0);
+  }, [preparedPromo, saved, stored, sessionVisible, saving, catalog?.settingsEditable, edit, onConsumePreparedPromo]);
   const dirtyNow = !!catalog && !!pricing && !!saved && !!stored && !!compiled && !!edit
     && (hasPriceChanges(edit, compiled) || edit.newIds.length > 0 || !!edit.conflictId || !!edit.failedId);
   useEffect(() => {
@@ -286,8 +345,9 @@ export function SettingsScreen({ api, onDone, active = true, onDirtyChange }: {
         {removed && <Button compact variant="quiet" label="Deshacer" onPress={undo} />}
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
-          <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />
-          <Button variant="secondary" label="Descartar cambios" disabled={saving}
+          <Button variant={selected?.isPromo ? 'secondary' : 'primary'} style={selected?.isPromo && { borderColor: color.ink }}
+            label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />
+          <Button variant={selected?.isPromo ? 'quiet' : 'secondary'} label="Descartar cambios" disabled={saving}
             onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
         </View>}
         {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}

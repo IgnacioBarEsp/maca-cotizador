@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
+import { activeQuotePromo, isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
 import { LocalWriteScopeError, SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { LocalRecord } from '../../../shared/src/protocol/store';
-import { loadCatalog, materialInputOf, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
+import { loadCatalog, materialInputOf, modelCost, modelInputOf, readWorkshopPricing, saveFactors, saveMaterial, saveModel, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
   anotherVersion, changedPriceSuggestion, createClientFromPicker, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
+  newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, selectQuoteReference, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
 import { unreadableText } from '../ui/labels';
@@ -738,5 +738,177 @@ describe('cotizaciones y clientes de la app', () => {
     expect(newClientName(clients, '  LIA FICTICIA ')).toBeNull();
     expect(newClientName(clients, '(555) 000-0001')).toBeNull();
     expect(newClientName(clients, '   ')).toBeNull();
+  });
+
+  it('conserva la selección de promoción al editar título y no la reactiva si el taller la retiró (#135)', async () => {
+    const factors = [
+      { id: 'base', label: 'Al 100 %', multiplier: '3', isBase: true },
+      { id: 'habitual', label: 'Habitual', multiplier: '2', isBase: false },
+      { id: 'promo', label: 'Promoción Día de Muertos', multiplier: '2', isBase: false, isPromo: true },
+    ];
+    const line = lineFromMaterial({
+      id: 'm1', name: 'Flor ficticia', kind: 'flor', recipeUnit: 'tallo',
+      packagePriceCents: 10000, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true, active: true, synonyms: [],
+    }, 'unidad', '1', false);
+    const initial = editDraft({
+      entry: 'cero', modelId: null, variantId: null, clientId: null, title: 'Ramo promoción',
+      lines: [line], useSeasonPrices: false, costCents: 10000,
+      references: [
+        { factorId: 'base', label: 'Al 100 %', multiplier: '3', priceCents: 30000 },
+        { factorId: 'habitual', label: 'Habitual', multiplier: '2', priceCents: 20000 },
+        { factorId: 'promo', label: 'Promoción Día de Muertos', multiplier: '2', priceCents: 20000, isPromo: true },
+      ],
+      finalPriceCents: 30000, manualPriceReferenceCents: null, effectiveFactor: '3.0000',
+      finalReason: null, shareImage: false, id: null, status: 'borrador', base: null,
+    }, {});
+
+    const selected = selectQuoteReference(initial, 'promo');
+    expect(selected.finalPriceCents).toBe(20000);
+    expect(selected.references.find((r) => r.factorId === 'promo')?.selected).toBe(true);
+
+    // Editar título mantiene selección e isPromo.
+    const renamed = editDraft(selected, { title: 'Ramo renombrado' });
+    expect(renamed.references.find((r) => r.factorId === 'promo')?.selected).toBe(true);
+
+    // Editar precio manualmente limpia selected.
+    const manual = editDraft(renamed, { finalPriceCents: 18000 });
+    expect(manual.references.some((r) => r.selected)).toBe(false);
+
+    const uniquePromo = repriceDraft(initial, [], false, factors.filter(({ id }) => id !== 'habitual'));
+    const matchingManual = editDraft(uniquePromo, { finalPriceCents: 20000 });
+    expect(activeQuotePromo(matchingManual)).toBeNull();
+    expect(activeQuotePromo(editDraft(matchingManual, { title: 'Otro título' }))).toBeNull();
+    expect(activeQuotePromo(selectQuoteReference(matchingManual, 'promo'))?.factorId).toBe('promo');
+
+    const replacementPromo = { ...factors[2]!, id: 'otra-promo', label: 'Otra promoción' };
+    expect(activeQuotePromo(repriceDraft(renamed, [], false, [factors[0]!, replacementPromo]))).toBeNull();
+
+    // draftPricesChanged detecta cambio en isPromo y repriceDraft nunca reactiva promo retirada.
+    const withoutPromo = factors.slice(0, 2);
+    expect(draftPricesChanged(renamed, withoutPromo, 'independent')).toBe(true);
+    const repriced = repriceDraft(renamed, [], false, withoutPromo, 'independent');
+    expect(repriced.references.some((r) => r.isPromo)).toBe(false);
+    expect(repriced.references.some((r) => r.selected)).toBe(false);
+  });
+
+  it('mantiene el mismo precio y hasta siete decimales al abrir un tamaño o cambiar dentro del cotizador (#180)', async () => {
+    const deps = dependencies();
+    const ribbon = await saveMaterial(deps, null, {
+      name: 'Listón de muestra', kind: 'insumo', recipeUnit: 'pieza', packagePriceCents: 48000, unitsPerPackage: 1,
+      seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+    });
+    const extra = await saveMaterial(deps, null, {
+      name: 'Hoja verde', kind: 'follaje', recipeUnit: 'manojo', packagePriceCents: 10000, unitsPerPackage: 1,
+      seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+    });
+    const created = await saveModel(deps, null, {
+      name: 'Ramo de precisión', description: '', active: true,
+      recipe: [{ materialId: ribbon.id, measure: 'paquete', qty: '0.5', alternatives: [] }],
+      variants: [
+        { id: 'v-frac', label: 'Fracción', multiplier: '1.3333' },
+        { id: 'v-mid', label: 'Medio', multiplier: '1.5' },
+        { id: 'v-small', label: 'Chico', multiplier: '0.2' },
+        { id: 'v-third', label: 'Tercio', multiplier: '0.3333' },
+        { id: 'v-triple', label: 'Triple', multiplier: '3' },
+      ],
+    });
+    const { materials, models, factors } = await loadCatalog(deps.store);
+    const model = models.find(({ id }) => id === created.id)!;
+
+    // 1. Paridad 0.5 × 1.3333 = 0.66665 (0 centavos de diferencia respecto al catálogo y apertura directa).
+    const catalogFrac = modelCost(model, materials, factors, 'v-frac');
+    expect(catalogFrac.ok).toBe(true);
+    if (!catalogFrac.ok) return;
+    const direct = openBouquetQuote(model, materials, factors, 'v-frac');
+    const fromBase = resizeDraft(openBouquetQuote(model, materials, factors), 'v-frac', model.variants);
+    expect(direct.lines[0]).toMatchObject({ qty: '0.66665' });
+    expect(fromBase.lines[0]).toMatchObject({ qty: '0.66665' });
+    expect(fromBase.costCents).toBe(direct.costCents);
+    expect(fromBase.finalPriceCents).toBe(catalogFrac.totals.references[0]?.priceCents);
+    expect((await saveDraft(deps, fromBase)).finalPriceCents).toBe((await saveDraft(deps, direct)).finalPriceCents);
+
+    // 2. Cambios sucesivos sin deriva + reapertura exacta al volver al tamaño original.
+    const chain = resizeDraft(resizeDraft(fromBase, 'v-third', model.variants), 'v-triple', model.variants);
+    expect(chain.lines[0]).toMatchObject({ qty: '1.5' });
+    const savedFrac = await saveDraft(deps, fromBase);
+    const reopenedBack = resizeDraft(
+      draftFromRecord((await loadQuotes(deps.store)).quotes.find(({ id }) => id === savedFrac.id)!),
+      null,
+      model.variants,
+    );
+    expect(reopenedBack.lines[0]).toMatchObject({ qty: '0.5' });
+
+    // 3. Conserva insumos agregados, ajustes libres y precio manual al cambiar de tamaño.
+    const customized = editDraft(openBouquetQuote(model, materials, factors), {
+      lines: [
+        ...openBouquetQuote(model, materials, factors).lines,
+        lineFromMaterial(materials.find(({ id }) => id === extra.id)!, 'unidad', '2', false),
+        { type: 'ajuste', label: 'Mano de obra', amountCents: 15000, applyFactor: false },
+      ],
+      finalPriceCents: 99000,
+    });
+    const resizedCustom = resizeDraft(customized, 'v-mid', model.variants);
+    expect(resizedCustom.lines[0]).toMatchObject({ qty: '0.75' });
+    expect(resizedCustom.lines[1]).toMatchObject({ qty: '3' });
+    expect(resizedCustom.lines[2]).toEqual({ type: 'ajuste', label: 'Mano de obra', amountCents: 15000, applyFactor: false });
+    expect(resizedCustom.finalPriceCents).toBe(99000);
+
+    // 4. Cantidad pequeña representable (0.001 × 0.2 = 0.0002) alcanzable por ambas rutas y rechazo fuera de rango.
+    const tinyModel = await saveModel(deps, null, {
+      name: 'Ramo mínimo', description: '', active: true,
+      recipe: [{ materialId: ribbon.id, measure: 'paquete', qty: '0.001', alternatives: [] }],
+      variants: [{ id: 'v-small', label: 'Chico', multiplier: '0.2' }],
+    });
+    const loadedTiny = (await loadCatalog(deps.store)).models.find(({ id }) => id === tinyModel.id)!;
+    const tinyDirect = openBouquetQuote(loadedTiny, materials, factors, 'v-small');
+    const tinyResized = resizeDraft(openBouquetQuote(loadedTiny, materials, factors), 'v-small', loadedTiny.variants);
+    expect(tinyDirect.lines[0]).toMatchObject({ qty: '0.0002' });
+    expect(tinyResized.lines[0]).toMatchObject({ qty: '0.0002' });
+
+    const underflow = editDraft(openBouquetQuote(loadedTiny, materials, factors), {
+      lines: [{ ...tinyDirect.lines[0] as Extract<typeof tinyDirect.lines[number], { type: 'material' }>, qty: '0.0000001' }],
+    });
+    expect(() => resizeDraft(underflow, 'v-small', loadedTiny.variants)).toThrow('quedaría en cero');
+
+    const overflow = editDraft(openBouquetQuote(loadedTiny, materials, factors), {
+      lines: [{ ...tinyDirect.lines[0] as Extract<typeof tinyDirect.lines[number], { type: 'material' }>, qty: '999999999' }],
+    });
+    expect(() => resizeDraft(overflow, 'v-mid', [{ id: 'v-mid', label: 'Medio', multiplier: '2' }])).toThrow('límite permitido');
+
+    // 5. Editar o agregar otra línea conserva la base racional exacta de las líneas intactas.
+    const tripleDraft = resizeDraft(openBouquetQuote(model, materials, factors), 'v-triple', model.variants);
+    const editedAtTriple = editDraft(tripleDraft, {
+      lines: [
+        tripleDraft.lines[0]!,
+        lineFromMaterial(materials.find(({ id }) => id === extra.id)!, 'unidad', '1', false),
+      ],
+    });
+    const atNormal = resizeDraft(editedAtTriple, null, model.variants);
+    const backNormalThenTriple = resizeDraft(
+      editDraft(atNormal, {
+        lines: [
+          ...atNormal.lines,
+          lineFromMaterial(materials.find(({ id }) => id === extra.id)!, 'unidad', '2', false),
+        ],
+      }),
+      'v-triple',
+      model.variants,
+    );
+    expect(backNormalThenTriple.lines[0]).toMatchObject({ qty: '1.5' });
+    expect(backNormalThenTriple.lines[1]).toMatchObject({ qty: '1' });
+    expect(backNormalThenTriple.lines[2]).toMatchObject({ qty: '6' });
+
+    // 6. Cantidad pequeña con división no finita (0.001 / 3) usa 7 decimales válidos en vez de redondear a cero.
+    const thirdTiny = resizeDraft(tinyDirect, null, [{ id: 'v-small', label: 'Chico', multiplier: '3' }]);
+    expect(thirdTiny.lines[0]).toMatchObject({ qty: '0.0000667' });
+
+    // 7. Apertura directa con desborde de enteros también se rechaza antes de crear borrador inválido.
+    const hugeModel = await saveModel(deps, null, {
+      name: 'Ramo enorme', description: '', active: true,
+      recipe: [{ materialId: ribbon.id, measure: 'paquete', qty: '500000000', alternatives: [] }],
+      variants: [{ id: 'v2', label: 'Doble', multiplier: '2' }],
+    });
+    const loadedHuge = (await loadCatalog(deps.store)).models.find(({ id }) => id === hugeModel.id)!;
+    expect(() => openBouquetQuote(loadedHuge, materials, factors, 'v2')).toThrow('límite permitido');
   });
 });
