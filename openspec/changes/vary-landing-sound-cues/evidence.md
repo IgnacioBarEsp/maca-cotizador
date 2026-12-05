@@ -36,6 +36,19 @@
 - **Prueba en frío.** PASA en Noche a 1920 px, en el ramo abierto y en el engrane a 360 px, con el evaluador local.
 - **Pendiente.** La pregunta de Cómo pedir en Noche queda fuera de este cambio.
 
+## Ajustes de la auditoría
+
+5 de diciembre de 2026. Ignacio pidió aplicar las mejoras de la auditoría general de la landing. Este cambio aplica solo las que se resuelven con un valor (protocolo 08, paso 0). Las que cambian la forma de una pantalla quedan en un tablero privado de decisiones para que él elija.
+
+- **PASS · Letra mínima.** A 320 px no queda ningún texto visible por debajo de 12 px en las 5 páginas, medido en Chrome. Antes había textos de 10,2 a 11,8 px: la barra inferior, el índice de pasos, «Paso 1 de 4», las notas de «Seis tiempos» y las etiquetas de Nosotras. La barra inferior sigue cabiendo a 320 px, con `scrollWidth` igual a `clientWidth`.
+- **PASS · Ancho de lectura.** Con las políticas abiertas a 1280 px, el máximo baja de unos 97 a 76 caracteres por línea (`max-width: 37rem`).
+- **PASS · Tipografía.** «Clientes felices» usa la serif de la casa con el tamaño del título de Redes (`chroma-display`).
+- **PASS · Áreas táctiles.** Las flechas del mazo miden 48 × 48 y «Abrir ↗» de Redes mide 48 px de alto.
+- **PASS · Color.** La burbuja de WhatsApp es verde en las 5 páginas. En Noche, las flores del encabezado bajan a 0,14 de opacidad. La barra del navegador sigue la luz: `#7998B5` en Día y Atardecer, `#13212E` en Noche.
+- **PASS · Sin desborde ni errores** de 320 a 1280 px.
+- **PASS · Sin regresión.** `qa-luz-de-tarde.mjs` y `qa-como-pedir.mjs` terminan sin errores.
+- **WARN · `qa-nosotras-taller.mjs`.** Falla en `founders`: a 0,69 del recorrido, el panel activo es `taller-maca-titulo` en vez de `founder-stephanie`. No lo causa este cambio: falla igual con los ajustes apartados y con Luz de tarde desconectada. Queda para revisar la expectativa del recorrido.
+
 ## Revisión adversarial
 
 5 de diciembre de 2026. Codex revisó el código y el diseño desde un contexto limpio y solo lectura: 0 Blockers, 2 Majors y 1 Minor. Triaje:

@@ -1003,12 +1003,20 @@
       }, totalMs + 40);
     }
 
+    // Auditoría (#142): la barra del navegador sigue el color del encabezado en cada luz.
+    const THEME_COLORS = { dia: "#7998B5", atardecer: "#7998B5", noche: "#13212E" };
+    function syncThemeColor() {
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", THEME_COLORS[currentAtmosphere] || THEME_COLORS.dia);
+    }
+
     function applyAtmosphereAttr(next, durationMs) {
       window.clearTimeout(durationResetTimer);
       currentAtmosphere = ATMOSPHERES.includes(next) ? next : "dia";
       const effectiveMs = prefersReducedMotion() ? 160 : durationMs;
       document.body.style.setProperty("--atmo-ms", effectiveMs + "ms");
       document.body.dataset.atmosphere = currentAtmosphere;
+      syncThemeColor();
       syncRadios();
       syncMotionAttr();
       updateScrollTargets();

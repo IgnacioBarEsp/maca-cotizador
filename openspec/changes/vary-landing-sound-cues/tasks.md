@@ -12,6 +12,11 @@
 - [x] 3.3 Verificar con `node qa-luz-de-tarde.mjs` sobre 8090: transiciones, sonidos, silencio, cambios rápidos, movimiento reducido, hora local y geometría del encabezado.
 - [x] 3.4 Obtener la revisión adversarial de código y diseño de la integración.
 
+## 4. Ajustes de la auditoría
+
+- [x] 4.1 Aplicar los ajustes de valor de la auditoría general: letra mínima de 12 px, ancho de lectura de las políticas, título de Reseñas en la serif, flores del encabezado en Noche, áreas de 48 px, burbuja de WhatsApp verde y color de la barra del navegador por luz.
+- [ ] 4.2 Aplicar las alternativas que elija Ignacio en el tablero de decisiones (Cómo pedir en Noche, primer vistazo en celular, Redes, líneas de ayuda y panel del engrane).
+
 ## 2. Evidencia
 
 - [x] 2.1 Verificar las interacciones, el silencio, el enfriamiento y la carga de audio en Chrome.

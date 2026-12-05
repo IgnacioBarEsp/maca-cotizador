@@ -1370,7 +1370,7 @@
       <section class="reviews-masthead" aria-labelledby="res-titulo">
         <div class="container">
           <span class="chroma-kicker">Clientes reales · Zamora y Jacona</span>
-          <h1 id="res-titulo" class="monograph-title">
+          <h1 id="res-titulo" class="monograph-title chroma-display">
             <span class="reveal-mask"><span class="reveal-mask-inner">Clientes felices</span></span>
           </h1>
           <p class="monograph-lead">Mensajes auténticos de quienes ya enviaron un d'tallito. Toca cualquier captura para abrirla completa.</p>

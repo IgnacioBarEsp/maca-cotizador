@@ -315,6 +315,9 @@ main,
   z-index: 1;
 }
 
+/* Auditoría de la landing (#142): en Noche las flores del encabezado quedan en plata tenue. */
+body[data-atmosphere="noche"] .header-botanical { opacity: 0.14; }
+
 /* Hero con composición uniforme y parallax de 2 capas */
 .hero {
   padding-top: 22px;
