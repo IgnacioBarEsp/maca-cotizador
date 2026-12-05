@@ -26,4 +26,4 @@
 - [x] 2.4 Verificar música, dos niveles, movimiento reducido y comparación con la geometría original.
 - [x] 2.5 Verificar panel y animaciones con CSS general actual y anterior.
 - [x] 2.2 Obtener validación de oído de Ignacio y revisión adversarial independiente.
-- [ ] 2.3 Registrar evidencias y verificar readiness antes de archivar.
+- [x] 2.3 Registrar evidencias y verificar readiness antes de archivar.

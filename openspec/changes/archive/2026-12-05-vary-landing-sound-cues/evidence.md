@@ -47,7 +47,7 @@
 - **PASS · Color.** La burbuja de WhatsApp es verde en las 5 páginas. En Noche, las flores del encabezado bajan a 0,14 de opacidad. La barra del navegador sigue la luz: `#7998B5` en Día y Atardecer, `#13212E` en Noche.
 - **PASS · Sin desborde ni errores** de 320 a 1280 px.
 - **PASS · Sin regresión.** `qa-luz-de-tarde.mjs` y `qa-como-pedir.mjs` terminan sin errores.
-- **WARN · `qa-nosotras-taller.mjs`.** Falla en `founders`: a 0,69 del recorrido, el panel activo es `taller-maca-titulo` en vez de `founder-stephanie`. No lo causa este cambio: falla igual con los ajustes apartados y con Luz de tarde desconectada. Queda para revisar la expectativa del recorrido.
+- **WARN · `qa-nosotras-taller.mjs`.** Falla en `founders`: a 0,69 del recorrido, el panel activo es `taller-maca-titulo` en vez de `founder-stephanie`. No lo causa este cambio: falla igual con los ajustes apartados y con Luz de tarde desconectada. Queda para revisar la expectativa del recorrido. **Resuelto en la ronda 3:** el QA se actualizó a las ventanas actuales de Nosotras y ahora pasa.
 
 ## Decisiones de Ignacio (ronda 2)
 
@@ -148,3 +148,15 @@ La revisión de control se limitó al encabezado y los pétalos. Las señales de
 | Patrones y tamaños | Serif, superficie de papel, cifras editables subrayadas y gesto dorado ya presentes en la landing. Se conservan hitboxes de 48 px. |
 | Prueba en frío | A 360 px, PASA: el evaluador local identificó el ajuste de Música y Efectos. A 1920 px, FALLA respecto al criterio del panel: nombró primero la vitrina, aunque describió correctamente que la barra de Música sube y baja su volumen. Fue un modelo local con la captura, no una florista. FALLA aceptada por Ignacio: es el panel a la derecha que él eligió (decisión 4). |
 | Primer vistazo | PASA según el evaluador local a 360 y 1920 px. El panel lateral no desplazó la jerarquía visual de la vitrina de escritorio. |
+
+## Cierre
+
+5 de diciembre de 2026.
+
+- **PASS · Rollback ensayado.** En un worktree temporal sobre `595f79e`, se aplicó el diff inverso contra `main` (`6d67ef0`). `git diff --quiet 6d67ef0` terminó en 0, así que el árbol revertido es idéntico a `main`. El worktree se borró después. El cambio no toca datos, Worker ni la app: revertir el PR deja la landing como estaba.
+- **PASS · Enlaces relativos.** Un comprobador de solo lectura revisó los 10 archivos Markdown tocados: 52 enlaces relativos y 0 rotos.
+- **PASS · Encontrable en dos saltos.** `README.md` enlaza `landing/README.md`, con el proceso 3D predeterminado, en un salto. `README.md` → `docs/residencia/README.md` → la guía 04, que registra este hito y enlaza esta evidencia.
+- **PASS · Neutralidad.** Ningún archivo versionado del cambio está bajo `private/`. Las capturas, las pruebas en frío y las revisiones quedan en carpetas ignoradas. La landing solo usa el material público de MACA que ya estaba en ella.
+- **PASS · Accesibilidad y teclado.** Escape devuelve el foco al engrane. Las áreas táctiles miden 48 px. Noche no tiene fallas de contraste. `qa-nosotras-taller.mjs` recorre las pestañas con teclado, el ajuste asistido y el movimiento reducido. `qa-luz-de-tarde.mjs` cubre el movimiento reducido de las luces.
+- **PASS · Carga, error y silencio.** Con el sonido apagado no se descarga ningún audio. Con Efectos apagado, las transiciones de luz no suenan. El error de audio no deja capas colgadas, y los cambios rápidos tampoco. Todo está arriba, en «Navegador» e «Integración».
+- **PASS · Deriva registrada.** Las decisiones de Ignacio de las rondas 2 y 3 están arriba. Lo que quedó fuera de este cambio está en otros lugares: las luces de Día y Atardecer van en #195, y D6 espera a MACA.

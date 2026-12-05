@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "vary-landing-sound-cues",
+  "date": "2026-12-05",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cierre de #142. Tres revisiones adversariales de Codex en código y diseño sin Blockers ni Majors abiertos. El retrato que tapaba el nombre en celular, previo al cambio, se corrigió aquí. Las luces de Día y Atardecer en toda la página quedan en #195 y D6 en la guía 02 para MACA. La burbuja de WhatsApp que roza «Su sueño» a 360 px es la que aprobó Ignacio en 4.1 y queda anotada para él."
+}
