@@ -56,3 +56,13 @@ Al apagar Fechas especiales, el aviso de Pedidos ya entregado siguió en la band
 - Para volver a la versión anterior se apaga Fechas especiales. La prueba del controlador comprueba que se retiren solo los avisos de fechas. El formato de D1 se conserva. Un ensayo con ambos diccionarios verificó que el de `3a30373` acepta referencias con las marcas nuevas y el actual acepta referencias históricas. La prueba del Worker comprueba que ambas marcas se conservan.
 - El alcance aprobado en #135 guarda calendario y avisos por teléfono. Los valores de notificación son la fecha y el nombre del evento. Los cumpleaños quedan para 134-B. Las pruebas y capturas usan datos ficticios.
 - La exportación web usa las dependencias y el lockfile vigentes. Metro mostró un aviso de precedencia sobre colores de consola durante la compilación, con salida exitosa.
+
+## Integración con `main` después de #168 y #180 (4 de diciembre)
+
+La ficha del ramo de #168 protege los cambios sin guardar al cambiar de pestaña. Abrir el aviso de una fecha saltaba directo a Ajustes y descartaba ese borrador sin preguntar. Ahora el aviso pasa por la misma guarda que las pestañas:
+
+- con un ramo modificado aparece «Tienes cambios sin guardar en este ramo.»;
+- «Seguir editando» conserva el borrador;
+- «Salir sin guardar» abre la promoción preparada.
+
+`test-special-dates.mjs` cubre el caso a 360 × 800 y 320 × 560. Como control negativo, la prueba falla si se quita la guarda.

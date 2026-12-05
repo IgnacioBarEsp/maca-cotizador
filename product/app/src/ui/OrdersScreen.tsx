@@ -71,7 +71,12 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
   const [tab, setTab] = useState<AgendaTab>('hoy');
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [lastOpenedOrder, setLastOpenedOrder] = useState<{ id: string; seq: number } | null>(null);
   const now = useQuoteClock();
+  const openOrder = (id: string) => {
+    setLastOpenedOrder((current) => ({ id, seq: (current?.seq ?? 0) + 1 }));
+    onOpen(id);
+  };
   useBack(() => setMenuOpen(false), api.phase === 'lista' && menuOpen);
   return (
     <View style={styles.root}>
@@ -98,9 +103,10 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
         {(api.orderData?.unreadable ?? 0) > 0 && <Notice tone="warn">Hay pedidos o pagos que esta versión no puede mostrar.</Notice>}
         <RejectedOrders api={api} onRecover={onRecover} />
-        <PaymentReview api={api} orders={api.orderData?.orders ?? []} />
+        <PaymentReview api={api} orders={api.orderData?.orders ?? []} payments={api.orderData?.payments ?? []}
+          lastOpenedOrder={lastOpenedOrder} onOpen={openOrder} />
         {api.session?.linkedCode && <Body muted>{api.lastPullAt ? 'Última actualización desde tu cuenta · ' + agendaDateTime(api.lastPullAt) : 'Todavía no llegaron pedidos de tu cuenta.'}</Body>}
-        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={onOpen} />
+        <AgendaResults api={api} tab={tab} query={query} now={now} onOpen={openOrder} />
       </Screen>
     </View>
   );

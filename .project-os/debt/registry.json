@@ -769,6 +769,41 @@
       }
     },
     {
+      "id": "debt-70e1112570df",
+      "title": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "description": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "consequence": "La ficha, la guarda del borrador y el retorno de foco están verificados en Edge. Falta repetir la guarda y el cambio de foco en Android.",
+      "remediation": "En QA Android editar un ramo ficticio, pulsar dos veces Atrás del sistema y comprobar que el borrador continúa. Verificar que el foco vuelve al disparador al cerrar la búsqueda con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "bouquet-sheet-in-place",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "bouquet-sheet-in-place-android",
+        "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md. Android conservó el borrador tras dos pulsaciones de Atrás y TalkBack volvió a Agregar flor o insumo por ambas rutas."
+      }
+    },
+    {
       "id": "debt-8ed9091c6714",
       "title": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
       "description": "Verificar Inicio de Cotizar y avisos de cuenta en Android (#171)",
@@ -839,27 +874,27 @@
       }
     },
     {
-      "id": "debt-f1ff665cb5e9",
-      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
-      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "id": "debt-9a041e4922be",
+      "title": "Comprobar la recuperación de un abono en Android (#178)",
+      "description": "Comprobar la recuperación de un abono en Android (#178)",
       "category": "technical-debt",
       "severity": "minor",
       "transversal": false,
       "critical": false,
       "planOwner": "product-roadmap",
-      "artifact": "product/app/src/ui/OrderKit.tsx",
-      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
-      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "artifact": "product/app/src/ui/OrderPayments.tsx",
+      "consequence": "La recuperación y los saldos se verificaron con Edge, el motor y D1 local. Queda el recorrido de foco y navegación táctil nativa.",
+      "remediation": "En Android con datos ficticios, abrir una revisión de abono con el pedido canónico primero ausente y luego presente, verificar el importe y abrir el pedido correcto.",
       "evidence": [
         {
           "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "ref": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md",
           "date": "2026-12-03"
         }
       ],
       "occurrences": [
         {
-          "flow": "list-title-filters",
+          "flow": "show-original-order-on-payment-recovery",
           "date": "2026-12-04"
         }
       ],
@@ -867,10 +902,10 @@
       "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-04",
-      "updatedAt": "2026-12-04",
+      "updatedAt": "2026-12-03",
       "resolution": {
-        "flow": "quote-history-agenda-android",
-        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
+        "flow": "show-original-order-on-payment-recovery-android",
+        "evidence": "docs/residencia/evidence/E-028-show-original-order-on-payment-recovery.md. Android: Ver el pedido abre D1-0101 y conserva el saldo de 170.00 y el abono de 350.00."
       }
     },
     {
@@ -906,6 +941,76 @@
       "resolution": {
         "flow": "special-dates-reminders-android",
         "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md. Android 15 entregó con la pantalla apagada, abrió la promoción desde frío con cero escrituras y conservó notificaciones de Pedidos al apagar Fechas."
+      }
+    },
+    {
+      "id": "debt-d135974019e4",
+      "title": "Verificar entrada de cantidades precisas en Android (#180)",
+      "description": "Verificar entrada de cantidades precisas en Android (#180)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/QuoteFlow.tsx",
+      "consequence": "La paridad monetaria se verifica en el código compartido del cliente y en Edge. Falta repetir la edición de siete decimales con el teclado nativo.",
+      "remediation": "En el lote Android cambiar un ramo ficticio a una presentación fraccionaria, editar la cantidad con el teclado y verificar el mismo precio que en Catálogo.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "keep-quote-size-price-consistent",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "keep-quote-size-price-consistent-android",
+        "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md. Android 15, 16 KB, 360 por 800: precio 519.99 y cantidad 0.66665 en Catálogo y editor. El teclado nativo recibe 0.6666501."
+      }
+    },
+    {
+      "id": "debt-f1ff665cb5e9",
+      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderKit.tsx",
+      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
+      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "list-title-filters",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
       }
     }
   ],

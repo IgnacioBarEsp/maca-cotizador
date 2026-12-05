@@ -101,6 +101,23 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await page.getByRole('button', { name: 'Compartir', exact: true })
             .and(page.locator(':not([aria-disabled=true])')).waitFor();
           if (captureDir) await page.screenshot({ path: join(captureDir, `tarjeta-promocion-${width}.png`) });
+
+          // El aviso de una fecha no descarta en silencio un ramo con cambios sin guardar (#168).
+          await page.goto(url);
+          await page.getByRole('tab', { name: 'Catálogo', exact: true }).click();
+          await page.getByRole('button', { name: /^Ramo ficticio/ }).click();
+          await page.getByRole('button', { name: /^Nombre del ramo/ }).click();
+          const bouquetName = page.getByRole('textbox', { name: 'Nombre del ramo' });
+          await bouquetName.fill('Ramo sin guardar');
+          await bouquetName.press('Enter');
+          await page.evaluate(() => globalThis.openDateFixture({ dateId: 'fecha-quitada', name: 'Fiesta ficticia' }));
+          await page.getByText('Tienes cambios sin guardar en este ramo.', { exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Seguir editando', exact: true }).click();
+          await page.getByText('Ramo sin guardar', { exact: true }).first().waitFor();
+          assert.equal(await page.getByRole('button', { name: 'Guardar precios', exact: true }).count(), 0);
+          await page.evaluate(() => globalThis.openDateFixture({ dateId: 'fecha-quitada', name: 'Fiesta ficticia' }));
+          await page.getByRole('button', { name: 'Salir sin guardar', exact: true }).click();
+          await page.getByRole('textbox', { name: 'Nombre de Promoción de Fiesta ficticia' }).waitFor();
           assert.deepEqual(errors, []);
         } catch (error) {
           if (captureDir) await page.screenshot({ path: join(captureDir, `fallo-fechas-${width}.png`) });

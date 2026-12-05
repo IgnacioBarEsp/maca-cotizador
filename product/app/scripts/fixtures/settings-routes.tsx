@@ -89,6 +89,10 @@ async function seed() {
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
   await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
+  if (flags.has('promo')) {
+    const promoQuote = (await loadQuotes(store)).quotes.find((quote) => quote.title === 'Cotización de prueba');
+    if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
+  }
   const order = (id: string, folio: string, description: string): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
     totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: '2026-11-30', shiftId: null,
@@ -96,10 +100,6 @@ async function seed() {
     fields: {}, folioReview: false,
   });
   const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };
-  if (flags.has('promo')) {
-    const promoQuote = (await loadQuotes(store)).quotes.find((quote) => quote.title === 'Cotización de prueba');
-    if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
-  }
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
@@ -143,7 +143,6 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const api = {
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, reminders: true, motion: 'reducido' },
-    failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     specialDates, specialDateReminderStatus: 'ready',
     toggleSpecialDates: async (enabled: boolean) => setSpecialDates((current) => ({ ...current, enabled })),
     saveSpecialDate: async ({ id, ...input }: { id?: string; name: string; day: number; month: number }) => {
@@ -161,6 +160,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     restoreSpecialDates: async () => setSpecialDates((current) => ({
       ...current, dates: [...DEFAULT_SPECIAL_DATES, ...current.dates.filter((date) => date.custom)],
     })),
+    failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
       try {

@@ -5,6 +5,22 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 ## 3 de diciembre de 2026 · Fechas especiales
 
 - Fechas editables en Ajustes, aviso local que prepara una promoción y precio anterior tachado en la tarjeta del cliente. Las pruebas locales están registradas y el cambio sigue en revisión. [E-033](../evidence/E-033-special-dates-reminders.md)
+## 3 de diciembre de 2026: precios consistentes por tamaño en el cotizador
+
+- **Consistencia de tamaños en cotización (#180).**
+  - Abrir un tamaño desde Catálogo y cambiar al mismo tamaño en el cotizador ahora calculan exactamente las mismas cantidades representables (hasta 7 decimales) e importes al centavo.
+  - Los cambios sucesivos, líneas agregadas o editadas y los botones `−`/`+` del `Stepper` conservan la precisión racional sin redondeos intermedios. [E-027](../evidence/E-027-keep-quote-size-price-consistent.md).
+## 3 de diciembre de 2026: ficha del ramo en el lugar
+
+- **Ficha del ramo (#168).**
+  - El nombre subrayado con lápiz y el importe base al frente permiten editar el ramo en el lugar sin hojas modales.
+  - La receta muestra 3 líneas y «Ver N más» con búsqueda integrada de flores e insumos, conversión exacta entre unidad y paquete, y tamaños editables por multiplicador.
+  - Guarda de cambios al regresar o cambiar de pestaña y detección de desbordes antes de guardar; probado en Edge, con Gemma 4 y revisión adversarial en [E-026](../evidence/E-026-bouquet-sheet-in-place.md).
+## 3 de diciembre de 2026: recuperar pagos mostrando el pedido real
+
+- **Pagos por revisar (#178).**
+  - Cuando un pago ya existía en otro pedido A (`id_in_use`, `payment_id_in_use` en anticipo o conciliación sobre B), muestra **Pago ya anotado** con el importe y fecha canónicos, el folio y descripción de A y **Ver el pedido**.
+  - El Worker devuelve el registro canónico en `related` ante `payment_id_in_use` y `SyncEngine.reconcilePaymentWrite` serializa la búsqueda y escritura dentro de la cola de mutaciones sin duplicar abonos ni descartar la revisión antes de sincronizar A. [E-028](../evidence/E-028-show-original-order-on-payment-recovery.md).
 ## 3 de diciembre de 2026: comprobante del pedido con Compartir fijo al pie
 
 - **Comprobante del pedido (#173):**

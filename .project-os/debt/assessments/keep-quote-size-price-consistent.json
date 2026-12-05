@@ -1,0 +1,36 @@
+{
+  "flow": "keep-quote-size-price-consistent",
+  "date": "2026-12-03",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar entrada de cantidades precisas en Android (#180)",
+      "artifact": "product/app/src/ui/QuoteFlow.tsx",
+      "source": "Recorrido Android diferido en E-027-keep-quote-size-price-consistent.md",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La paridad monetaria se verifica en el código compartido del cliente y en Edge. Falta repetir la edición de siete decimales con el teclado nativo.",
+      "remediation": "En el lote Android cambiar un ramo ficticio a una presentación fraccionaria, editar la cantidad con el teclado y verificar el mismo precio que en Catálogo.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "verification": {
+        "method": "Contrastar la evidencia de Edge y las pruebas de interacción con el recorrido nativo pendiente.",
+        "result": "Edge verificado. Android pendiente.",
+        "date": "2026-12-03"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "La comprobación pendiente en Android se conserva separada de la evidencia de navegador.",
+  "schemaVersion": 1
+}
