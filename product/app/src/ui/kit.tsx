@@ -511,20 +511,26 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
 // React Native Web paints the thumb of a switched-on Switch teal unless activeThumbColor is given (web-only prop).
 const webThumb = Platform.OS === 'web' ? ({ activeThumbColor: color.paper } as object) : {};
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel }: {
+// Native text follows the system scale. On the web, rem honors the browser's text-size preference.
+export function scalableSize(size: number): number {
+  return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
+}
+
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+  compact?: boolean;
 }) {
   return (
     <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       <View style={styles.flexText}>
-        <Text style={type.strong}>{label}</Text>
+        <Text style={[type.strong, compact && styles.toggleCompact]}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
+        <Switch value={value} trackColor={{ true: compact ? color.ink : color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
       </View>
     </Pressable>
   );
@@ -724,18 +730,18 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
 
 const searchInputWebFocus = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 
-export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus, focusFrame }: {
+export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus, focusFrame, compact }: {
   value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel?: string; plain?: boolean;
-  autoFocus?: boolean; focusFrame?: boolean;
+  autoFocus?: boolean; focusFrame?: boolean; compact?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const frame = focusFrame && Platform.OS === 'web';
   return (
-    <View style={[plain ? styles.plainSearch : styles.search, frame && focused && styles.searchFocused]}>
+    <View style={[plain ? styles.plainSearch : styles.search, compact && styles.searchCompact, frame && focused && styles.searchFocused]}>
       <Icon name="search" size={18} tint={color.muted} />
       <TextInput autoFocus={autoFocus} accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder}
         placeholderTextColor={color.muted} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search"
-        style={[styles.searchInput, plain && styles.plainSearchInput, frame && searchInputWebFocus]}
+        style={[styles.searchInput, compact && styles.searchCompactInput, plain && styles.plainSearchInput, frame && searchInputWebFocus]}
         onFocus={frame ? () => setFocused(true) : undefined} onBlur={frame ? () => setFocused(false) : undefined} />
     </View>
   );
@@ -799,6 +805,8 @@ export const styles = StyleSheet.create({
   segmentText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.muted },
   segmentTextOn: { color: color.paper },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
+  // Approved Catálogo B footer size: 14/20, the same step as «Cargar desde Excel» just above (D-08).
+  toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
   tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
@@ -845,8 +853,11 @@ export const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
+  // The Catálogo B resting frame clears 3:1 against both cream and paper.
+  searchCompact: { borderColor: color.clientEditable },
   searchFocused: { borderColor: color.blue, borderWidth: 2 },
   searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  searchCompactInput: { minWidth: 0, fontSize: scalableSize(15), lineHeight: scalableSize(20), paddingVertical: 0 },
   plainSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   plainSearchInput: { fontSize: 13.5 },
 });

@@ -435,7 +435,7 @@ describe('contrato visual', () => {
   });
 
   it('la pista apagada contrasta al menos 3 a 1 con la crema y el pulgar de papel', () => {
-    expect(source('kit.tsx')).toMatch(/trackColor=\{\{ true: color.blue, false: color.switchOff \}\} thumbColor=\{color.paper\}/);
+    expect(source('kit.tsx')).toMatch(/trackColor=\{\{ true: compact \? color.ink : color.blue, false: color.switchOff \}\} thumbColor=\{color.paper\}/);
     expect(contrast(color.switchOff, color.cream)).toBeGreaterThanOrEqual(3);
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });
@@ -525,6 +525,13 @@ describe('contrato visual', () => {
         expect(catalogViolations(read('CatalogScreen.tsx'))).toContain(rule);
       });
     }
+  });
+
+  it('el borde del buscador de Catálogo contrasta al menos 3:1 con crema y papel', () => {
+    expect(source('CatalogScreen.tsx')).toMatch(/<SearchBox\s+compact\s+focusFrame/);
+    expect(styleOf('kit.tsx', 'searchCompact')).toContain('borderColor: color.clientEditable');
+    expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
+    expect(contrast(color.clientEditable, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {

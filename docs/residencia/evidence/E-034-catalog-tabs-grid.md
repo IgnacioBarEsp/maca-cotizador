@@ -1,94 +1,90 @@
 # E-034 — Catálogo B con pestañas y cuadrícula de fotos (#120)
 
-Fecha: 4 de diciembre de 2026  
-Issue: [#120](https://github.com/IgnacioBarEsp/maca-cotizador/issues/120)  
-Change OpenSpec: [`openspec/changes/catalog-tabs-grid/`](../../../openspec/changes/catalog-tabs-grid/proposal.md)  
-Diseño aprobado: alternativa B de la ronda 4 («B Me gusto mas», Ignacio, 2 de diciembre de 2026).  
-Datos y fotos: **solo datos ficticios** y fotos demo versionadas (`landing/assets/fotos/demo-*.webp`); **ninguna** foto ni dato de `docs/residencia/private/`.
+- Fecha: 4 de diciembre de 2026.
+- Issue: [#120](https://github.com/IgnacioBarEsp/maca-cotizador/issues/120).
+- Change OpenSpec: [catalog-tabs-grid](../../../openspec/changes/catalog-tabs-grid/proposal.md).
+- Diseño aprobado: alternativa B de la ronda 4 («B Me gusto mas», Ignacio, 2 de diciembre de 2026).
+- Datos: fixture ficticio y fotos demo versionadas de `landing/assets/fotos/`.
 
-## 1. Resumen de lo implementado
+## Modelo mental y alcance
 
-- **Catálogo B (`product/app/src/ui/CatalogScreen.tsx`):**
-  - Cabecera fija fuera de la cuadrícula con título fijo «Catálogo», botón «+» directo (48 × 48 px) que abre «Agregar un ramo» o «Agregar flor o insumo» según el lado activo, pestañas accesibles «Ramos» e «Insumos» (`accessibilityRole="tablist"` / `accessibilityRole="tab"`, `aria-selected`, navegación por flechas, `Home` y `End` en web) y buscador compartido («Ramo, flor o insumo»).
-  - Paginador horizontal (`ScrollView` horizontal con `pagingEnabled`, `directionalLockEnabled`, `nestedScrollEnabled` y `scroll-snap` en web) con dos `FlatList` permanentes de columnas medidas (2 en teléfono, 3 desde 600 px, 4 desde 900 px) y proporción de foto 4 : 4.4 (`height = Math.round(cardWidth * 1.1)`).
-  - Conservación de la posición vertical propia de cada lado al cambiar por toque, teclado o gesto horizontal, y al regresar de una ficha (`RamoScreen`, `InsumoScreen`, `ImportScreen`).
-  - Al final de la cuadrícula en ambos lados: «Cargar desde Excel ›» y «Mostrar lo que no está disponible».
-  - Al pie sobre la barra de navegación: dos puntos indicadores decorativos (`aria-hidden`).
-  - Sin chips, píldoras, eyebrows, tarjetas blancas, segmentos ni líneas de ayuda; el único momento dorado de la pantalla es la marca en `BrandBar`.
-- **Foto opcional por insumo (`product/shared/src/domain/dictionary.ts`, `product/app/src/catalog/repository.ts`, `product/app/src/ui/InsumoScreen.tsx`):**
-  - `material.photoKey` opcional en el diccionario compartido y en `MaterialRecord` / `MaterialInput`; registros previos sin `photoKey` siguen siendo legibles como `null`.
-  - `InsumoScreen` reutiliza `takePhoto`, `keepImage`, `newImageKey`, `rememberImage` y `useImage` (límite de 400 KB y canal privado `product/server/src/images.ts` sin nuevos endpoints). Los insumos sin foto muestran el respaldo visual ilustrado (`bouquetFor`).
+La florista entra a Catálogo para encontrar un ramo listo o consultar qué compra y cuánto cuesta su presentación. Busca por nombre, reconoce el producto por la foto y usa «+» para crear una ficha del tipo que está viendo. Cambiar el nombre de un control dejaría pendientes la cuadrícula fotográfica común, el alta directa y el cambio de vista por gesto. Fuentes: propuesta de Ignacio y ronda 4 de [#120](https://github.com/IgnacioBarEsp/maca-cotizador/issues/120).
 
-## 2. Inventario de acciones (antes y después)
-
-| Acción | Antes | Después | Estado |
-|---|---|---|---|
-| Cambiar entre Ramos e Insumos | `Segmented` («Ramos» / «Flores e insumos») | Pestañas «Ramos» e «Insumos» arriba + gesto horizontal + teclado | Conservada y ampliada |
-| Buscar ramo, flor o insumo (con sinónimos) | `SearchBox` | `SearchBox` compartido («Ramo, flor o insumo»), reinicia scroll | Conservada |
-| Agregar un ramo | Menú «⋯» → «Agregar un ramo» | Botón «+» directo en cabecera cuando Ramos está activo | Conservada (directa) |
-| Agregar flor o insumo | Menú «⋯» → «Agregar flor o insumo» | Botón «+» directo en cabecera cuando Insumos está activo | Conservada (directa) |
-| Abrir ficha de ramo | Tocar `RamoCard` | Tocar tarjeta fotográfica de ramo | Conservada |
-| Abrir ficha de insumo | Tocar `ListItem` | Tocar tarjeta fotográfica de insumo | Conservada |
-| Foto en insumo | No existía | Tomar, elegir o quitar foto en `InsumoScreen` | Agregada |
-| Ver no disponibles / no se ofrecen | `Toggle` al pie | `Toggle` al final de la cuadrícula en ambos lados | Conservada |
-| Cargar desde Excel | Menú «⋯» → «Cargar desde Excel» | Fila «Cargar desde Excel ›» al final de la cuadrícula | Conservada |
-
-## 3. Validaciones automáticas
-
-| Comprobación | Resultado | Detalle |
+| Acción | Antes | Catálogo B |
 |---|---|---|
-| `openspec validate catalog-tabs-grid --strict` | PASS | `Change 'catalog-tabs-grid' is valid` |
-| App typecheck (`product/app`, `npm run typecheck`) | PASS | `tsc --noEmit` sin errores |
-| App Vitest (`product/app`, `npm test`) | PASS | 47 archivos, 486 pruebas (incluye `designContract.test.ts` con 90 pruebas y mutaciones negativas para Catálogo B, `vocabulary.test.ts` con 86 pruebas y `CatalogScreen.test.ts` con 3 pruebas) |
-| App Node (`product/app`, `npm test`) | PASS | 9 pruebas de scripts (`check-web-export-env.test.mjs`, `audit-orders-dom.test.mjs`) |
-| Shared (`product/shared`, `npm run typecheck` + `npm test`) | PASS | `tsc --noEmit` + 11 archivos, 107 pruebas (incluye validación de `material.photoKey` en `dictionary.test.ts`) |
-| Worker (`product/server`, `npm run typecheck` + `npm test`) | PASS | `tsc --noEmit` + 14 archivos, 123 pruebas |
-| Recorrido Edge (`product/app/scripts/test-catalog-tabs.mjs`) | PASS | 360 × 800 y 320 × 560, 0 `pageerror` |
+| Cambiar de vista | Control segmentado | Pestañas arriba, flechas en web y gesto horizontal, con posición propia |
+| Buscar ramo, flor o insumo | Buscador | Buscador compartido por nombre o sinónimo, reinicia la posición |
+| Agregar ramo o insumo | Menú «⋯» | «+» abre la ficha del lado activo |
+| Abrir ficha | Tarjeta de ramo o fila de insumo | Tarjeta de foto, nombre e importe con detalle |
+| Consultar foto del insumo | Lista de texto | Foto existente o respaldo ilustrado en la cuadrícula |
+| Mostrar productos no disponibles | Interruptor al pie | Interruptor al pie de cada cuadrícula |
+| Cargar desde Excel | Menú «⋯» | Fila al pie de cada cuadrícula |
 
-## 4. Recorrido en Edge y capturas
+## Validaciones
 
-El [recorrido reproducible](../../../product/app/scripts/test-catalog-tabs.mjs) con el fixture offline [`catalog-tabs.tsx`](../../../product/app/scripts/fixtures/catalog-tabs.tsx) (datos ficticios y solo fotos `landing/assets/fotos/demo-*.webp`, con la red saliente bloqueada) comprobó:
+| Comprobación | Resultado | Evidencia |
+|---|---|---|
+| `npm run -s openspec:validate` | PASS | 18 elementos válidos en modo estricto |
+| `npm run -s debt:check` | PASS | Plan activo en 4/5 |
+| `npx --no-install project-os sync --target . --check` | PASS | `IN_SYNC`, estado estable |
+| App Vitest y Node | PASS | 48 archivos, 512 pruebas de Vitest y 9 de Node |
+| App `npx tsc --noEmit -p .` | PASS | Sin errores |
+| Shared Vitest | PASS | 11 archivos, 110 pruebas |
+| Recorridos de navegador | SKIP | Los 11 comandos se detuvieron al lanzar Expo (`spawn EPERM`). La exportación del fixture de Catálogo funcionó mediante salida en archivos. Edge se detuvo por un error de acceso en el canal Mojo antes de abrir el fixture. |
 
-- **360 × 800:** cabecera fija, pestañas «Ramos» e «Insumos» con `role="tab"`, `aria-selected`, ancho ≥ 140 px y alto ≥ 48 px, botón «+» ≥ 48 px, cuadrícula de dos columnas parejas, desplazamiento vertical independiente al cambiar por toque y por teclado (`ArrowLeft` / `ArrowRight`), alta directa con «+» en ambos lados, búsqueda por sinónimo (`follaje` → «Eucalipto»), interruptor «Mostrar lo que no está disponible» («Papel mate»), apertura de ficha y «Cargar desde Excel».
-- **320 × 560:** sin desbordamiento horizontal (`scrollWidth <= 320`), cambio de pestaña y dos columnas equilibradas.
+El modo habitual de Vitest falla al iniciar sus procesos por el mismo `spawn EPERM`. Se verificaron App y Shared con `--pool=threads`. Para Node y la comprobación de paridad se capturó la salida de los subprocesos mediante archivos temporales, con las mismas aserciones y el mismo constructor local.
 
-| Vista | Captura |
+## Capturas y recorrido
+
+El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. Las cinco capturas versionadas en `E-034/` corresponden a la revisión anterior. La regeneración está pendiente de ejecutar el navegador de pruebas.
+
+## Autoauditoría del paso 5
+
+| Comprobación | Resultado observado |
 |---|---|
-| Ramos (360 × 800) | ![Catálogo B — Ramos 360×800](E-034/catalogo-ramos-360.png) |
-| Insumos (360 × 800) | ![Catálogo B — Insumos 360×800](E-034/catalogo-insumos-360.png) |
-| Insumos al pie con Excel y disponibilidad (360 × 800) | ![Catálogo B — Pie de Insumos 360×800](E-034/catalogo-insumos-pie-360.png) |
-| Ramos (320 × 560) | ![Catálogo B — Ramos 320×560](E-034/catalogo-ramos-320.png) |
-| Insumos (320 × 560) | ![Catálogo B — Insumos 320×560](E-034/catalogo-insumos-320.png) |
+| Elementos visibles (máximo 12) | Pendiente de contar sobre las capturas corregidas. |
+| Líneas de ayuda y propósito | El título «Catálogo» nombra el lugar. La pantalla conserva cero líneas de ayuda. |
+| Momentos dorados | Cero acentos dorados en Catálogo B. Las fotos sobre crema dan identidad. |
+| Tarjetas blancas, píldoras, chips y eyebrows | Cero en la cuadrícula y su cabecera, cubierto por `designContract.test.ts`. |
+| Datos repetidos | Cada tarjeta muestra foto, nombre y una línea informativa. Las pestañas y los puntos indican la vista activa según la variante aprobada. |
+| Prueba del recién llegado | pendiente (Claude) |
+| ¿Se arregla con el dato? | El modelo mental de la ronda 4 identifica la foto, la presentación y el alta por tipo como parte de la tarea. |
+| Prueba en frío | pendiente (Claude) |
+| Primer vistazo | pendiente (Claude) |
+| Tamaños de texto | Título 28/33, nombre 17/21, precio 16/20, pestañas y ambas utilidades del pie 14/20, nota 12/17 y buscador 15. Texto al 200 % pendiente de verificación de navegador. |
+| Contraste | Borde en reposo `#7D8A96` ≥ 3:1 contra crema y papel, cubierto por `designContract.test.ts`. Texto sobre crema con tinta 8.20:1, gris 5.04:1 y azul 4.84:1. |
+| Objetivos de 48 px | Pestañas, «+», buscador, Excel e interruptor tienen un mínimo de 48 px en código. Medición de navegador pendiente. |
 
-Diferencia registrada frente al prototipo de ronda 4: `BrandBar` permanece arriba en la app real porque su retirada se coordina con #171 (según #120).
+## Correcciones de revisión
 
-## 5. Autoauditoría (paso 5 del protocolo de diseño)
+| Hallazgo | Estado |
+|---|---|
+| D-01 | Retirado el bloque de foto de la ficha. Se conserva el diseño de `main` y la llave de una foto existente al editar. El control de foto queda para la ronda de Ignacio. |
+| D-02 | Catálogo abre con la cabecera de #171. El spec refleja el diseño sin barra de marca. |
+| D-03 | Contorno en reposo con contraste ≥ 3:1 y marco de foco en web. |
+| D-04 | Subrayado debajo del texto, título flexible, «+» de 48 px y cuadrícula de una columna cuando lo requiere la escala de texto. Recorrido ampliado, ejecución pendiente. |
+| D-05 | pendiente (Claude). Incluye primer vistazo en las capturas corregidas. |
+| D-06 | Pendiente de la ronda de diseño. El respaldo actual de insumos sin foto y las fotos demo del fixture se conservan. |
+| D-07 | Retirado «a su precio» de la tarjeta. El aviso se anuncia dentro del scroll y los vacíos sin búsqueda usan el patrón existente de la casa. |
+| D-08 | Pie en 14/20, interruptor activo en tinta y buscador en 15. Una línea separa la cuadrícula del bloque de utilidades. |
+| D-09 | Decidido. Cero acentos dorados, fotos sobre crema e importes con centavos. |
+| R-01 | Añadido el manejo del fin de arrastre sin inercia. Pendiente el dispositivo Android. |
+| R-02 | Recorrido ampliado con arrastre táctil real y regreso de ficha a la pestaña y posición previas. Ejecución pendiente. |
+| R-03 | El precio cero se muestra y anuncia como `$0.00`. |
+| R-04 | Retirada la vista previa del borrador al resolver D-01. |
+| R-05 | Pendiente. Medir y, según resultados, optimizar la búsqueda y el render con 200 ramos y 500 insumos. |
+| R-06 | Pendiente. Medir la preparación inicial de fotos y la actividad de la pestaña oculta. |
+| R-07 | El recorrido amplía la cobertura de foco, cambio de pestaña, regreso y posición. Ejecución en navegador y cobertura física pendientes. |
+| R-08 | Pendiente. Precisar mutaciones visuales de tarjetas y proporción fotográfica. |
+| R-09 | Estado vacío de la casa y acceso a Excel al pie. El estado sin catálogo cargado queda pendiente. |
+| R-10 | Restauración de posición al cambiar de columnas implementada. Recorrido ampliado, ejecución pendiente. |
+| R-11 | «Desde un ramo» usa la tarjeta anterior. Catálogo renderiza su propia tarjeta. |
+| R-12 | El contrato de importación comprueba el pie de ambos paneles. |
+| R-13 | Los paneles conservan un ancho explícito. Pendiente la comprobación en Galaxy S21. |
+| R-14 | Pendiente de decisión sobre `CatalogMenu.tsx` y `describeInsumo`. Ambos se conservan. |
+| R-15 | Panel web inactivo con `inert`. El recorrido comprueba Tab en ambos sentidos. Ejecución pendiente. |
 
-| Medida | Límite | Resultado observado |
-|---|---|---|
-| Elementos visibles (360 × 800) | ≤ 12 | 9 grupos (marca, título «Catálogo», «+», pestañas «Ramos»/«Insumos», buscador, cuadrícula de datos propios, utilidades al pie al desplazar y dos puntos; la barra inferior no cuenta). **PASA** |
-| Líneas de ayuda | 0, o una justificada | 0. **PASA** |
-| Momentos dorados | 1 | 1 (la marca MACA en `BrandBar`; 0 dorados en `CatalogScreen.tsx`). **PASA** |
-| Tarjetas o fondos blancos sin interacción | 0 | 0 (fotos directo sobre crema `#F5F1EA`). **PASA** |
-| Píldoras, chips, badges o eyebrows | 0 | 0 (verificado por `designContract.test.ts` con mutaciones negativas). **PASA** |
-| Datos repetidos | 0 | 0. **PASA** |
-| Prueba del recién llegado (nombrar en 5 s qué hace cada cosa) | Pasa | Registrada en ronda 4; sin controles nuevos inventados. **PASA** |
-| ¿Se arregla con el dato? (paso 0) | Respondido por escrito | Respondido en ronda 4: cambiar un rótulo no unifica insumos en cuadrícula fotográfica ni habilita cambio por gesto horizontal ni fotos por insumo. **PASA** |
-| Prueba en frío: una florista del taller ve solo la captura y dice para qué sirve y qué hace la acción principal | Registrada con su respuesta; si falla, aceptada por Ignacio | **FALLA (aceptado por Ignacio):** en ronda 4 el modelo local mencionó «+» y el inventario y solo en la pregunta dirigida nombró el cambio de pestaña; Ignacio eligió B explícitamente el 2 de diciembre de 2026 («B Me gusto mas»). |
-| Línea de propósito | 0, o 1 si el título no alcanza | 0 («Catálogo» basta). **PASA** |
-| Primer vistazo (captura desenfocada): la acción no se ve antes que lo importante | Registrado con su respuesta; si falla, aceptado por Ignacio | **PASA:** en ronda 4 las fotos y el título se vieron antes que los controles. |
-| Tamaños de texto | Los de la pantalla aprobada más parecida; ninguno inventado | Copiados del prototipo aprobado de ronda 4 B (`28/33` título, `17/21` nombre serif, `16/20` precio serif, `14/20` pestañas/Excel, `12/17` nota). **PASA** |
-| Contraste del texto 4.5:1 y de los indicadores de control 3:1 | Pasa | Tinta `#2E4A63` 8.20:1, gris `#5E6873` 5.04:1, azul `#4A6D8C` 4.84:1 sobre crema `#F5F1EA`; pista apagada `#6F7C89` ≥ 3:1 (cubierto en `designContract.test.ts`). **PASA** |
-| Objetivos de 48 px | Pasa | Pestañas, «+», buscador, «Cargar desde Excel» e interruptor miden ≥ 48 px (verificado en Edge). **PASA** |
+## Verificación física y cierre
 
-## 6. Pendientes / fuera de este entorno
-
-- **SKIP — Dispositivo físico (Galaxy S21 / Android) y lectores de pantalla (TalkBack / VoiceOver):** no hay teléfono ni emulador Android conectado en este entorno; el gesto horizontal táctil en Android y la lectura con TalkBack/VoiceOver quedan pendientes para el lote de verificación física.
-- **SKIP — Sincronización de foto de insumo entre dos dispositivos de prueba contra Worker remoto:** se validó localmente `material.photoKey` en diccionario, repositorio y pruebas del Worker (`images.test.ts`), pero no se ejecutó una prueba en vivo con dos cuentas en QA remoto.
-- **Pendiente de cierre:** revisión adversarial (código y diseño), archivo del change y PR quedan a cargo de Claude según las instrucciones de la tarea.
-
-## 7. Preguntas para Ignacio
-
-1. **Retirada de `BrandBar` en Catálogo:** por #120 mantuvimos `BrandBar` arriba coordinado con #171 (con 20 px de aire superior para que no toque el título «Catálogo»). ¿Se queda así hasta #171 o prefieres retirarla ya en esta pantalla?
-2. **Formato de precios en las tarjetas (`$520.00` vs `$520`):** `formatMoney` de la app muestra siempre dos decimales (`$520.00`), mientras que en el prototipo de ronda 4 aparecían enteros (`$520`). ¿Conservamos el `formatMoney` actual con centavos o preferirías omitir `.00` en Catálogo?
-3. **`CatalogMenu.tsx` sin uso:** se conservó el archivo sin eliminarlo automáticamente por regla de no borrar código muerto. ¿Confirmas retirarlo al archivar #120?
+- **SKIP** — Galaxy S21, arrastre sin inercia, TalkBack, VoiceOver y sincronización de una foto de insumo existente entre dos dispositivos vinculados.
+- El cierre de la revisión y del change queda pendiente de las comprobaciones registradas arriba.

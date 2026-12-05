@@ -47,13 +47,42 @@ async function readScrollTop(page, panelTestId) {
   }, panelTestId);
 }
 
+async function waitForScroll(page, panelId, offset, width) {
+  await page.waitForFunction(({ id, top, panelWidth }) => {
+    const panel = document.querySelector(`[data-testid="${id}"]`);
+    if (!panel || (panelWidth && panel.offsetWidth !== panelWidth)) return false;
+    const list = [...panel.querySelectorAll('div')].find((el) => el.scrollHeight > el.clientHeight + 20);
+    return Math.abs((list?.scrollTop ?? -1) - top) <= 4;
+  }, { id: panelId, top: offset, panelWidth: width }, { timeout: 10000 });
+}
+
+async function swipe(page, panel, direction) {
+  const box = await panel.boundingBox();
+  assert(box && box.height > 0, 'El panel debe tener área para el gesto');
+  const cdp = await page.context().newCDPSession(page);
+  const y = Math.round(box.y + Math.min(box.height / 2, 100));
+  const start = box.x + box.width * (direction === 'left' ? 0.88 : 0.12);
+  const distance = box.width * (direction === 'left' ? -0.76 : 0.76);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(start), y }] });
+  try {
+    for (let step = 1; step <= 12; step++) {
+      const x = Math.round(start + distance * step / 12);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  } finally {
+    await cdp.detach();
+  }
+}
+
 let server;
 let browser;
 try {
   server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'catalog-tabs', wrapper: 'CatalogFixture', customize }));
   const url = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: edge, headless: true });
-  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, hasTouch: true, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
@@ -72,6 +101,11 @@ try {
   await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
   const ramosTab = tab('Ramos');
   const insumosTab = tab('Insumos');
+  const ramosPanel = page.getByTestId('catalog-panel-ramos');
+  const insumosPanel = page.getByTestId('catalog-panel-insumos');
+  const search = page.getByLabel('Buscar ramo, flor o insumo', { exact: true });
+  const dotWidth = (index) => page.getByTestId('catalog-dots').locator(':scope > div').nth(index).evaluate((dot) => dot.offsetWidth);
+  assert.equal(await page.getByText('Guardado solo aquí', { exact: false }).filter({ visible: true }).count(), 0);
   assert.equal(await ramosTab.getAttribute('aria-selected'), 'true');
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'false');
   const ramosBox = await ramosTab.boundingBox();
@@ -120,10 +154,34 @@ try {
   const insumosAfterBack = await readScrollTop(page, 'catalog-panel-insumos');
   assert(Math.abs(insumosAfterBack - insumosMetrics.scrollTop) <= 4, `Insumos perdió scroll: antes=${insumosMetrics.scrollTop}, después=${insumosAfterBack}`);
 
-  // Direct "+" on Insumos opens Nueva flor o insumo with photo controls
+  // Real touch input drives the browser scroll, snap, selected tab, dots and direct add.
+  await swipe(page, insumosPanel, 'right');
+  await page.waitForFunction(() => document.querySelector('[role="tab"][aria-label="Ramos"]')?.getAttribute('aria-selected') === 'true');
+  await button('Agregar un ramo').waitFor();
+  assert(await dotWidth(0) > await dotWidth(1));
+  await swipe(page, ramosPanel, 'left');
+  await page.waitForFunction(() => document.querySelector('[role="tab"][aria-label="Insumos"]')?.getAttribute('aria-selected') === 'true');
+  await button('Agregar flor o insumo').waitFor();
+  assert(await dotWidth(1) > await dotWidth(0));
+
+  for (const [active, inactive, panelId] of [
+    [ramosTab, insumosPanel, 'catalog-panel-ramos'],
+    [insumosTab, ramosPanel, 'catalog-panel-insumos'],
+  ]) {
+    await active.click();
+    assert.equal(await inactive.getAttribute('inert'), '');
+    await scrollList(page, panelId, 0);
+    await search.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator(':focus').evaluate((node) => node.closest('[data-testid]')?.dataset.testid), panelId);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await search.evaluate((node) => node === document.activeElement), true);
+  }
+
+  // Direct "+" opens the supply form without the deferred photo controls.
   await button('Agregar flor o insumo').click();
   await text('Nueva flor o insumo').waitFor();
-  await button('Elegir de tus fotos').waitFor();
+  assert.equal(await button('Elegir de tus fotos').count(), 0);
   await button('Regresar a Catálogo').click();
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
 
@@ -137,7 +195,6 @@ try {
   assert.equal(await ramosTab.getAttribute('aria-selected'), 'true');
 
   // Search by synonym ("follaje" finds Eucalipto)
-  const search = page.getByLabel('Buscar ramo, flor o insumo', { exact: true });
   await search.fill('follaje');
   await insumosTab.click();
   await text('Eucalipto').waitFor();
@@ -157,24 +214,79 @@ try {
   await text('Cargar desde Excel').waitFor();
   await button('Regresar a Catálogo').click();
 
-  // Open an existing supply card and return
-  await scrollList(page, 'catalog-panel-insumos', 0);
-  await page.getByRole('button', { name: /^Rosa pastel,/ }).first().click();
-  await text('Rosa pastel').waitFor();
+  // Return from a supply file at a nonzero offset, on the same tab. Zero is a real price.
+  const pellon = button('Pellón, $0.00');
+  await scrollList(page, 'catalog-panel-insumos', 400);
+  await pellon.scrollIntoViewIfNeeded();
+  const beforeFile = await readScrollTop(page, 'catalog-panel-insumos');
+  assert(beforeFile >= 200, `La ficha debe abrirse desde una posición desplazada: ${beforeFile}`);
+  await pellon.click();
+  await text('Pellón').waitFor();
   await button('Regresar a Catálogo').click();
+  assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
+  await waitForScroll(page, 'catalog-panel-insumos', beforeFile);
+
+  // Both sides keep their scroll offset after changing from two to three columns and back.
+  await ramosTab.click();
+  const ramosBeforeResize = (await scrollList(page, 'catalog-panel-ramos', 102)).scrollTop;
+  await insumosTab.click();
+  const insumosBeforeResize = (await scrollList(page, 'catalog-panel-insumos', 123)).scrollTop;
+  for (const width of [620, 360]) {
+    await page.setViewportSize({ width, height: 800 });
+    await waitForScroll(page, 'catalog-panel-insumos', insumosBeforeResize, width);
+    assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
+    await ramosTab.click();
+    await waitForScroll(page, 'catalog-panel-ramos', ramosBeforeResize, width);
+    await insumosTab.click();
+  }
 
   // Responsive check at 320 x 560
+  await scrollList(page, 'catalog-panel-insumos', 0);
   await page.setViewportSize({ width: 320, height: 560 });
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
   await capture('catalogo-insumos-320');
   await ramosTab.click();
+  await scrollList(page, 'catalog-panel-ramos', 0);
   await page.waitForTimeout(200);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
   await capture('catalogo-ramos-320');
 
+  // Resize text only, as with a 200% browser font preference, at both mobile viewport sizes.
+  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  for (const viewport of [{ width: 320, height: 560 }, { width: 360, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    for (const [label, id, addName, card] of [
+      ['Ramos', 'ramos', 'Agregar un ramo', 'Rosas pastel'],
+      ['Insumos', 'insumos', 'Agregar flor o insumo', 'Rosa pastel'],
+    ]) {
+      await tab(label).click();
+      const title = page.getByRole('heading', { name: 'Catálogo', exact: true });
+      const titleBox = await title.boundingBox();
+      const addBox = await button(addName).boundingBox();
+      const labelBox = await tab(label).getByText(label, { exact: true }).boundingBox();
+      const barBox = await page.getByTestId(`catalog-tab-bar-${id}`).boundingBox();
+      const panel = page.getByTestId(`catalog-panel-${id}`);
+      await page.waitForFunction(({ id, name, width }) => {
+        const panel = document.querySelector(`[data-testid="catalog-panel-${id}"]`);
+        const card = [...panel.querySelectorAll('[role="button"]')].find((node) => node.getAttribute('aria-label')?.startsWith(name));
+        return card?.getBoundingClientRect().width >= width - 42;
+      }, { id, name: card, width: viewport.width });
+      assert.equal(await title.evaluate((node) => getComputedStyle(node).fontSize), '56px');
+      assert.equal(await tab(label).getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).fontSize), '28px');
+      assert.equal(await search.evaluate((node) => getComputedStyle(node).fontSize), '30px');
+      assert(titleBox.x + titleBox.width <= addBox.x && addBox.x + addBox.width <= viewport.width && addBox.width >= 48);
+      assert(labelBox.y + labelBox.height <= barBox.y, `El subrayado pisa ${label}`);
+      assert((await panel.boundingBox()).height >= viewport.height * 0.45, `La cuadrícula de ${label} perdió su área útil`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await scrollList(page, `catalog-panel-${id}`, 9999);
+      await button('Cargar desde Excel').click();
+      await button('Regresar a Catálogo').click();
+    }
+  }
+
   assert.deepEqual(errors, []);
-  console.log('PASS Catálogo B en Edge: 360×800 y 320×560, toque, teclado, scroll independiente, «+» de ambos lados, sinónimos, disponibilidad, fichas y Excel.');
+  console.log('PASS Catálogo B en Edge: gesto táctil, foco, vuelta de ficha, cambio de columnas, altas, búsqueda, Excel y texto al 200 % en 360×800 y 320×560.');
 } finally {
   try {
     await browser?.close();

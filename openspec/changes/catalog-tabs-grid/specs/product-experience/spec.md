@@ -26,10 +26,10 @@ The reorganized screens SHALL follow `07-contrato-visual.md` and the anti-slop r
 - titles SHALL NOT end in a period;
 - they SHALL use no negative letter spacing;
 - they SHALL use no `rgba` shade of a brand color;
-- dividers SHALL appear only in lists of four or more equal rows;
+- dividers SHALL appear only in lists of four or more equal rows, with one boundary line allowed before the Catálogo utilities;
 - no text SHALL be cut with «…».
 
-The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientes, the name, phone, note and channel SHALL show the thin editing underline and a small ink pencil, and the bow in «Clienta de casa» SHALL be the file's only gold moment. In Catálogo, the brand bar SHALL remain the only gold moment and photo cards SHALL sit directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
+The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientes, the name, phone, note and channel SHALL show the thin editing underline and a small ink pencil, and the bow in «Clienta de casa» SHALL be the file's only gold moment. In Catálogo, there SHALL be zero gold accents and the photos SHALL carry the visual identity directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
 
 #### Scenario: A reorganized screen drifts back to generic patterns
 - **WHEN** a change adds `textTransform: 'uppercase'`, an eyebrow style, an `rgba(` literal or a negative `letterSpacing` to a reorganized screen
@@ -71,6 +71,14 @@ The «Catálogo» screen SHALL keep its title «Catálogo», its direct «+» bu
 #### Scenario: Independent vertical scroll position
 - **WHEN** the florist scrolls down in «Ramos», switches to «Insumos», scrolls to a different position and returns to «Ramos»
 - **THEN** each view keeps its own vertical scroll position.
+
+#### Scenario: Using Catálogo with enlarged text
+- **WHEN** the florist sets text to 200% on a phone-sized viewport
+- **THEN** the tab marker stays below its label, «+» stays within the header and the grid remains visible and scrollable.
+
+#### Scenario: Tabbing through Catálogo on the web
+- **WHEN** the florist tabs through the catalog
+- **THEN** the inactive view's controls are skipped.
 
 #### Scenario: Direct add for the active side
 - **WHEN** the florist taps «+» while «Ramos» is active

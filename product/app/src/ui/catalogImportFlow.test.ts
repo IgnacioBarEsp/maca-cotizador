@@ -39,6 +39,7 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain("addLabel: 'Agregar un ramo'");
     expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
     expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
+    expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(2);
     expect(catalog).toMatch(/setOpen\(\{ kind: 'importar' \}\)/);
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
@@ -59,7 +60,8 @@ describe('cargar desde Excel', () => {
     const catalog = source('CatalogScreen.tsx');
     expect(catalog).toContain('<ImportScreen api={api} onDone={finish} />');
     expect(catalog).toMatch(/const finish = \(text: string\) => \{\s*setNotice\(text\);\s*setOpen\(null\);/);
-    expect(catalog).toContain('<Notice tone="ok">{notice}</Notice>');
+    expect(catalog).toContain('accessibilityLiveRegion="polite">{notice}</Text>');
+    expect(catalog.match(/ListHeaderComponent=\{renderNotice\}/g)).toHaveLength(2);
     expect(sheetImportNotice(1, 0)).toBe('Se cargó 1 flor o insumo.');
     expect(sheetImportNotice(2, 1)).toBe('Se cargaron 2 flores e insumos. 1 fila quedó por corregir.');
   });

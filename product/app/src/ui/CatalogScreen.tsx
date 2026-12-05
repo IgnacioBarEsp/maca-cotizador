@@ -1,9 +1,9 @@
 // «Catálogo» (alternativa B, ronda 4, #120): pestañas accesibles «Ramos» e «Insumos» arriba, buscador compartido,
 // cuadrícula fotográfica de columnas parejas en ambos lados con desplazamiento vertical independiente, «+» directo
 // para el lado activo, «Cargar desde Excel» y disponibilidad al final, y dos puntos indicadores al pie.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  FlatList, Platform, ScrollView, StyleSheet, Text, View,
+  FlatList, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions,
   type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle,
 } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
@@ -13,11 +13,14 @@ import type { SessionApi } from '../shell/useSession';
 import { Icon, bouquetFor } from './art';
 import { ImportScreen } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { Notice, Photo, SearchBox, Tap, Toggle, useGridWidth, useReducedMotion } from './kit';
+import { Empty, Photo, SearchBox, Tap, Toggle, scalableSize, useReducedMotion } from './kit';
 import { basePriceOf, recipeSummary, unitWord } from './labels';
 import { RamoScreen } from './RamoScreen';
 import { TARGET, color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
+
+// The «Desde un ramo» picker of Cotizar keeps its own card, unchanged by Catálogo B (review R-11).
+export { RamoCard } from './RamoCard';
 
 export type CatalogTab = 'ramos' | 'insumos';
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
@@ -27,9 +30,11 @@ const TABS: readonly { id: CatalogTab; label: string; addLabel: string }[] = [
   { id: 'insumos', label: 'Insumos', addLabel: 'Agregar flor o insumo' },
 ];
 
-export function catalogColumns(width: number): number {
-  if (width >= 900) return 4;
-  if (width >= 600) return 3;
+export function catalogColumns(width: number, fontScale = 1): number {
+  const effectiveWidth = width / Math.max(fontScale, 1);
+  if (effectiveWidth >= 900) return 4;
+  if (effectiveWidth >= 600) return 3;
+  if (fontScale > 1 && effectiveWidth < 340) return 1;
   return 2;
 }
 
@@ -50,10 +55,14 @@ export function nextCatalogTab(current: CatalogTab, key: string): CatalogTab | n
 }
 
 export function insumoDetail(material: MaterialRecord): string {
-  const unit = material.unitsPerPackage === 1
+  return material.unitsPerPackage === 1
     ? `por ${material.recipeUnit}`
     : `paquete de ${material.unitsPerPackage} ${unitWord(material.recipeUnit, material.unitsPerPackage)}`;
-  return `${unit}${material.applyFactor ? '' : ' · a su precio'}`;
+}
+
+/** A stored package price of 0 is valid (a gift, a leftover): only a missing or broken number lacks a price (R-03). */
+export function hasPackagePrice(material: Pick<MaterialRecord, 'packagePriceCents'>): boolean {
+  return Number.isFinite(material.packagePriceCents) && material.packagePriceCents >= 0;
 }
 
 const pagerWebStyle = Platform.OS === 'web'
@@ -73,12 +82,15 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState('');
   const [pagerWidth, setPagerWidth] = useState(0);
+  const [webFontScale, setWebFontScale] = useState(1);
+  const { fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
 
   const pagerRef = useRef<ScrollView>(null);
   const ramosListRef = useRef<FlatList<ModelRecord>>(null);
   const insumosListRef = useRef<FlatList<MaterialRecord>>(null);
   const tabRefs = useRef<Record<CatalogTab, View | null>>({ ramos: null, insumos: null });
+  const panelRefs = useRef<Record<CatalogTab, View | null>>({ ramos: null, insumos: null });
   const scrollOffsets = useRef<Record<CatalogTab, number>>({ ramos: 0, insumos: 0 });
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const programmaticTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -89,7 +101,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
   const materials = useMemo(() => catalog?.materials ?? [], [catalog]);
 
   const activeIndex = tab === 'ramos' ? 0 : 1;
-  const columns = catalogColumns(pagerWidth);
+  const columns = catalogColumns(pagerWidth, Platform.OS === 'web' ? webFontScale : fontScale);
   const innerWidth = Math.max(0, pagerWidth - space.xl * 2);
   const cardWidth = catalogCardWidth(innerWidth, columns);
 
@@ -98,20 +110,34 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pagerWidth <= 0 || open !== null) return;
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
     pagerRef.current?.scrollTo({ x: activeIndex * pagerWidth, animated: false });
   }, [pagerWidth, open]);
 
+  // Returning from an item, or crossing 600/900 px (which remounts both grids with new columns), keeps each side's
+  // own vertical position (R-10).
   useEffect(() => {
     if (open !== null) return;
     const frame = requestAnimationFrame(() => {
-      if (pagerWidth > 0) pagerRef.current?.scrollTo({ x: activeIndex * pagerWidth, animated: false });
       ramosListRef.current?.scrollToOffset({ offset: scrollOffsets.current.ramos, animated: false });
       insumosListRef.current?.scrollToOffset({ offset: scrollOffsets.current.insumos, animated: false });
     });
     return () => cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, columns]);
+
+  // On the web the hidden side stays painted for the swipe, so it is made inert: its cards, the Excel row and the
+  // switch leave the Tab order and cannot be activated while the other side is selected (R-15).
+  useLayoutEffect(() => {
+    if (Platform.OS !== 'web') return;
+    for (const side of ['ramos', 'insumos'] as const) {
+      const node = panelRefs.current[side] as unknown as HTMLElement | null;
+      if (!node || typeof node.setAttribute !== 'function') continue;
+      if (side === tab) node.removeAttribute('inert');
+      else node.setAttribute('inert', '');
+    }
+  }, [tab, catalog !== null]);
 
   if (!catalog) return null;
 
@@ -144,8 +170,10 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
     selectTab(next, true);
   };
 
+  // Any platform: while the finger or the momentum moves the pager, the side follows it once it settles, so an
+  // interrupted momentum never leaves the visible side inert (R-01).
   const handlePagerScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (Platform.OS !== 'web' || pagerWidth <= 0 || programmaticTarget.current !== null) return;
+    if (pagerWidth <= 0 || programmaticTarget.current !== null) return;
     const x = event.nativeEvent.contentOffset.x;
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     scrollTimer.current = setTimeout(() => {
@@ -153,8 +181,16 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
     }, 100);
   };
 
+  const handlePagerDragStart = () => {
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
+    programmaticTarget.current = null;
+  };
+
+  // A native drag without inertia may have no momentum event. The following scroll events also reconcile a snap.
   const handlePagerEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (pagerWidth <= 0) return;
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
     programmaticTarget.current = null;
     setTab(catalogPageForOffset(event.nativeEvent.contentOffset.x, pagerWidth));
   };
@@ -186,12 +222,17 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
         <Text style={styles.excelText}>Cargar desde Excel</Text>
         <Icon name="chevron" size={16} tint={color.blue} />
       </Tap>
-      <View style={styles.toolDivider} />
       <View style={styles.toggleWrap}>
-        <Toggle label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} />
+        <Toggle compact label="Mostrar lo que no está disponible" value={showHidden} onChange={setShowHidden} />
       </View>
     </View>
   );
+
+  // The message an item screen leaves on return scrolls with the grid, as plain text, so it never shortens the pager
+  // with a fixed box (D-07).
+  const renderNotice = () => (notice !== '' ? (
+    <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>
+  ) : null);
 
   const subScreen = open?.kind === 'ramo'
     ? <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} />
@@ -209,6 +250,10 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
         aria-hidden={subScreen !== null}
         importantForAccessibility={subScreen !== null ? 'no-hide-descendants' : 'auto'}
       >
+        {Platform.OS === 'web' && (
+          <View aria-hidden style={styles.fontScaleProbe}
+            onLayout={(event) => setWebFontScale(event.nativeEvent.layout.width / 16 || 1)} />
+        )}
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <Text style={styles.title} accessibilityRole="header">Catálogo</Text>
@@ -241,23 +286,20 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
                     style={styles.viewTab}
                   >
                     <Text style={[styles.viewTabText, selected && styles.viewTabTextActive]}>{entry.label}</Text>
-                    {selected && <View style={styles.viewTabBar} aria-hidden />}
+                    <View testID={`catalog-tab-bar-${entry.id}`} style={[styles.viewTabBar, !selected && styles.viewTabBarOff]} aria-hidden />
                   </Tap>
                 </View>
               );
             })}
           </View>
           <SearchBox
+            compact
+            focusFrame
             value={query}
             onChangeText={handleQueryChange}
             placeholder="Ramo, flor o insumo"
             accessibilityLabel="Buscar ramo, flor o insumo"
           />
-          {notice !== '' && (
-            <View style={styles.noticeWrap}>
-              <Notice tone="ok">{notice}</Notice>
-            </View>
-          )}
         </View>
 
         <View
@@ -276,11 +318,14 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}
             onScroll={handlePagerScroll}
+            onScrollBeginDrag={handlePagerDragStart}
+            onScrollEndDrag={handlePagerEnd}
             onMomentumScrollEnd={handlePagerEnd}
             style={[styles.pager, pagerWebStyle]}
             contentContainerStyle={styles.pagerContent}
           >
             <View
+              ref={(node) => { panelRefs.current.ramos = node; }}
               testID="catalog-panel-ramos"
               style={[styles.panel, pagerWidth > 0 ? { width: pagerWidth } : styles.panelFallback, panelWebStyle]}
               pointerEvents={tab === 'ramos' ? 'auto' : 'none'}
@@ -306,7 +351,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
                   onScroll={(event) => { scrollOffsets.current.ramos = event.nativeEvent.contentOffset.y; }}
                   renderItem={({ item }) => (
                     <View style={{ width: cardWidth }}>
-                      <RamoCard
+                      <CatalogRamoCard
                         api={api}
                         model={item}
                         width={cardWidth}
@@ -317,16 +362,18 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
                     </View>
                   )}
                   ListEmptyComponent={
-                    <Text style={styles.empty}>
-                      {trimmedQuery !== '' ? 'Sin coincidencias en Ramos.' : 'Aún no hay ramos.'}
-                    </Text>
+                    trimmedQuery !== ''
+                      ? <Text style={styles.empty}>Sin coincidencias en Ramos.</Text>
+                      : <Empty title="Aún no hay ramos" art="rose" />
                   }
+                  ListHeaderComponent={renderNotice}
                   ListFooterComponent={renderTools}
                 />
               )}
             </View>
 
             <View
+              ref={(node) => { panelRefs.current.insumos = node; }}
               testID="catalog-panel-insumos"
               style={[styles.panel, pagerWidth > 0 ? { width: pagerWidth } : styles.panelFallback, panelWebStyle]}
               pointerEvents={tab === 'insumos' ? 'auto' : 'none'}
@@ -361,10 +408,11 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
                     </View>
                   )}
                   ListEmptyComponent={
-                    <Text style={styles.empty}>
-                      {trimmedQuery !== '' ? 'Sin coincidencias en Insumos.' : 'Aún no hay insumos.'}
-                    </Text>
+                    trimmedQuery !== ''
+                      ? <Text style={styles.empty}>Sin coincidencias en Insumos.</Text>
+                      : <Empty title="Tu catálogo está vacío" art="cream" />
                   }
+                  ListHeaderComponent={renderNotice}
                   ListFooterComponent={renderTools}
                 />
               )}
@@ -372,7 +420,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
           </ScrollView>
         </View>
 
-        <View style={styles.dots} aria-hidden importantForAccessibility="no-hide-descendants">
+        <View testID="catalog-dots" style={styles.dots} aria-hidden importantForAccessibility="no-hide-descendants">
           <View style={[styles.dot, tab === 'ramos' && styles.dotActive]} />
           <View style={[styles.dot, tab === 'insumos' && styles.dotActive]} />
         </View>
@@ -381,13 +429,11 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
   );
 }
 
-export function RamoCard({ api, model, price, detail, onPress, width }: {
-  api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void; width?: number;
+function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
+  api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void; width: number;
 }) {
   const uri = useImage(api, model.photoKey);
-  const gridWidth = useGridWidth();
-  const cardWidth = width ?? gridWidth;
-  const photoHeight = cardWidth > 0 ? Math.round(cardWidth * 1.1) : 150;
+  const photoHeight = Math.round(width * 1.1);
   const spoken = `${model.name}${price !== null ? `, ${formatMoney(price)}` : ', Revisa la receta'}${!model.active ? ', No se ofrece' : ''}`;
   return (
     <Tap onPress={onPress} accessibilityLabel={spoken} style={styles.card}>
@@ -408,14 +454,12 @@ export function RamoCard({ api, model, price, detail, onPress, width }: {
   );
 }
 
-export function InsumoCard({ api, material, onPress, width }: {
-  api: SessionApi; material: MaterialRecord; onPress: () => void; width?: number;
+function InsumoCard({ api, material, onPress, width }: {
+  api: SessionApi; material: MaterialRecord; onPress: () => void; width: number;
 }) {
   const uri = useImage(api, material.photoKey);
-  const gridWidth = useGridWidth();
-  const cardWidth = width ?? gridWidth;
-  const photoHeight = cardWidth > 0 ? Math.round(cardWidth * 1.1) : 150;
-  const hasPrice = material.packagePriceCents > 0;
+  const photoHeight = Math.round(width * 1.1);
+  const hasPrice = hasPackagePrice(material);
   const detail = insumoDetail(material);
   const spoken = `${material.name}${hasPrice ? `, ${formatMoney(material.packagePriceCents)}` : ', Falta precio'}${!material.active ? ', No disponible' : ''}`;
   return (
@@ -440,37 +484,41 @@ export function InsumoCard({ api, material, onPress, width }: {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   hidden: { display: 'none' },
-  header: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: 14 },
+  fontScaleProbe: { position: 'absolute', width: scalableSize(16), height: 0, overflow: 'hidden' },
+  header: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: 2 },
-  title: { ...type.display, minHeight: TARGET, textAlignVertical: 'center' },
-  add: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
+  // At 200 % text the title wraps inside its own space and never pushes «+» out (D-04).
+  title: { ...type.display, fontSize: scalableSize(type.display.fontSize), lineHeight: scalableSize(type.display.lineHeight), flex: 1, flexShrink: 1, minWidth: 0, minHeight: TARGET, textAlignVertical: 'center' },
+  add: { width: TARGET, height: TARGET, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   views: { flexDirection: 'row', marginBottom: space.sm },
   viewTabSlot: { flex: 1 },
-  viewTab: { minHeight: TARGET, alignItems: 'center', justifyContent: 'center', position: 'relative' },
-  viewTabText: { fontFamily: fontAssets.sans, fontSize: 14, lineHeight: 20, color: color.muted },
+  // The bar sits in the flow under the label (same 5 px gap and 7 px bottom as the approved tab), so a larger text
+  // grows the tab instead of drawing the bar over the word (D-04).
+  viewTab: { minHeight: TARGET, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 7 },
+  viewTabText: { fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.muted, textAlign: 'center' },
   viewTabTextActive: { fontFamily: fontAssets.sansBold, color: color.ink },
-  viewTabBar: { position: 'absolute', bottom: 7, width: 28, height: 2, borderRadius: 1, backgroundColor: color.ink },
-  noticeWrap: { marginTop: space.sm },
+  viewTabBar: { marginTop: 5, width: 28, height: 2, borderRadius: 1, backgroundColor: color.ink },
+  viewTabBarOff: { opacity: 0 },
+  notice: { marginBottom: space.sm, fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.sageText },
   pagerWrap: { flex: 1 },
   pager: { flex: 1 },
   pagerContent: { flexGrow: 1 },
-  panel: { flex: 1 },
+  panel: { flexGrow: 0, flexShrink: 0 },
   panelFallback: { width: '100%' },
   panelList: { flex: 1 },
   panelContent: { paddingHorizontal: space.xl, paddingBottom: space.md, gap: space.lg },
   gridRow: { gap: space.md, alignItems: 'flex-start' },
   card: { alignSelf: 'stretch' },
   cardPhoto: { borderRadius: radius.lg },
-  cardName: { marginTop: 5, fontFamily: fontAssets.serif, fontSize: 17, lineHeight: 21, color: color.ink },
-  cardNote: { marginTop: 2, fontFamily: fontAssets.sans, fontSize: 12, lineHeight: 17, color: color.muted },
-  cardPrice: { fontFamily: fontAssets.serif, fontSize: 16, lineHeight: 20, color: color.ink },
+  cardName: { marginTop: 5, fontFamily: fontAssets.serif, fontSize: scalableSize(17), lineHeight: scalableSize(21), color: color.ink },
+  cardNote: { marginTop: 2, fontFamily: fontAssets.sans, fontSize: scalableSize(12), lineHeight: scalableSize(17), color: color.muted },
+  cardPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(16), lineHeight: scalableSize(20), color: color.ink },
   cardWarning: { fontFamily: fontAssets.sansSemibold, color: color.danger },
-  empty: { marginVertical: space.xl, fontFamily: fontAssets.sans, fontSize: 14, lineHeight: 20, color: color.muted },
+  empty: { marginVertical: space.xl, fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.muted },
   tools: { marginTop: space.lg, borderTopWidth: 1, borderTopColor: color.line },
   toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TARGET, gap: space.sm },
-  toolDivider: { borderTopWidth: 1, borderTopColor: color.line },
-  excelText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, lineHeight: 20, color: color.blue },
-  toggleWrap: { paddingVertical: 2 },
+  excelText: { fontFamily: fontAssets.sansSemibold, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.blue },
+  toggleWrap: { paddingTop: space.xs, paddingBottom: 2 },
   dots: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, minHeight: 21 },
   dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: color.muted },
   dotActive: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.ink },
