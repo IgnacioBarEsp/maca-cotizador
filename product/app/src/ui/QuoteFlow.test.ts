@@ -8,7 +8,7 @@ import { QuoteFlow } from './QuoteFlow';
 vi.mock('react-native', () => {
   const block = ({ children }: { children: ReactNode }) => createElement('div', null, children);
   return {
-    StyleSheet: { create: (styles: object) => styles }, Text: block, View: block, AppState: {},
+    StyleSheet: { create: (styles: object) => styles }, Text: block, View: block, AppState: {}, Platform: { OS: 'web' },
     TextInput: ({ value, accessibilityLabel }: { value: string; accessibilityLabel: string }) =>
       createElement('input', { value, readOnly: true, 'aria-label': accessibilityLabel }),
   };

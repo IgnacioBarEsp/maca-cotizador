@@ -2,8 +2,10 @@
 // text (10-data-model §2), so parsing never goes through floating point.
 
 export { parseMoney } from '../../../shared/src/domain/money';
+import { Rational } from '../../../shared/src/domain/rational';
 
 const QUANTITY = /^\d{1,9}(?:\.\d{1,3})?$/;
+const QUOTE_QUANTITY = /^\d{1,9}(?:\.\d{1,7})?$/;
 const MULTIPLIER = /^\d{1,9}(?:\.\d{1,4})?$/;
 
 /** 125050 → "$1,250.50". */
@@ -24,6 +26,22 @@ export function moneyInput(cents: number | null | undefined): string {
 /** A positive quantity with up to 3 decimals ("0.5", "3"); null otherwise. */
 export function parseQuantity(text: string): string | null {
   return normalizeDecimal(text, QUANTITY);
+}
+
+/** A positive quote line quantity with up to 7 decimals ("0.66665", "0.0002"); null otherwise. */
+export function parseQuoteQuantity(text: string): string | null {
+  return normalizeDecimal(text, QUOTE_QUANTITY);
+}
+
+/** Exact rational increment/decrement for stepper controls without losing up to 7 decimal places. */
+export function stepQuantity(value: string, step: number, direction: 1 | -1): string | null {
+  if (!Number.isFinite(step) || step <= 0) return null;
+  const clean = parseQuoteQuantity(value);
+  const current = clean !== null ? Rational.fromDecimal(clean) : Rational.of(0);
+  const delta = Rational.fromDecimal(String(step));
+  const next = direction === 1 ? current.add(delta) : current.sub(delta);
+  if (next.compare(Rational.of(0)) <= 0) return null;
+  return normalizeDecimal(next.toFixed(7), QUOTE_QUANTITY);
 }
 
 /** A positive multiplier with up to 4 decimals ("2.6", "1.75"); null otherwise. */
