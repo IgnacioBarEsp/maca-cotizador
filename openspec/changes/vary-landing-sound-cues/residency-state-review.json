@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "vary-landing-sound-cues",
+  "issue": 142,
+  "reviewedOn": "2026-12-04",
+  "evidenceRef": "openspec/changes/vary-landing-sound-cues/evidence.md",
+  "reviews": [
+    {"guide": "docs/residencia/guia/00 EMPIEZA AQUI.md", "status": "reviewed-no-change", "rationale": "El ajuste de la mezcla local no afecta el arranque del producto ni el trabajo del piloto.", "canonicalSources": ["docs/residencia/README.md"]},
+    {"guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md", "status": "reviewed-no-change", "rationale": "El audio de la landing se ajusta dentro del pase local de #142. Entregables y plazos se mantienen.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md", "status": "reviewed-no-change", "rationale": "La revisión de oído corresponde a Ignacio y no añade preguntas al guion con MACA.", "canonicalSources": ["docs/residencia/ux/05-plan-de-experiencia-maca.md"]},
+    {"guide": "docs/residencia/guia/03 PLAN DE ACCION.md", "status": "reviewed-no-change", "rationale": "La mezcla de la landing no cambia la cola del piloto ni la entrega.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md", "status": "reviewed-no-change", "rationale": "El cambio sigue abierto para revisión de oído. El alcance en curso está documentado en #142.", "canonicalSources": ["docs/residencia/04-history.md"]},
+    {"guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md", "status": "reviewed-no-change", "rationale": "La mezcla de la landing no altera el alcance de cotizaciones, pedidos ni titulación.", "canonicalSources": ["docs/residencia/01-promise-registry.md"]}
+  ]
+}

@@ -407,10 +407,11 @@ async function soundCheck() {
   await visit('#como-pedir');
   const oldPreference = await evaluate("localStorage.getItem('maca_landing_sound_v1')");
   try {
-    await evaluate("localStorage.removeItem('maca_landing_sound_v1'); true");
+    await evaluate("localStorage.setItem('maca_landing_sound_v1', 'false'); true");
     await visit('#como-pedir');
     for (let i = 0; i < 5; i++) { await wheel(100); await delay(35); }
     assert.deepEqual(await evaluate('qaAudio.starts'), []);
+    assert.equal(await evaluate("performance.getEntriesByType('resource').filter(({ name }) => name.includes('/assets/sonidos/')).length"), 0);
     await scrollAt(0);
     await trustedClick('#sound-toggle');
     await until("document.querySelector('#sound-toggle').getAttribute('aria-pressed') === 'true'");
@@ -442,17 +443,20 @@ async function soundCheck() {
       for (let i = 0; i < 4; i++) { await wheel(39); await delay(32); }
       await until(`qaAudio.starts.filter(key => key === '${cue}').length > ${before}`);
     }
-    await cueNear('s2', .25, 'paso');
-    const stepCount = await evaluate("qaAudio.starts.filter(key => key === 'paso').length");
-    for (let i = 0; i < 4; i++) { await wheel(-39); await delay(32); }
-    await delay(220);
-    assert.equal(await evaluate("qaAudio.starts.filter(key => key === 'paso').length"), stepCount);
-    await cueNear('s2', .30, 'dorado');
-    await cueNear('s2', .972, 'liston');
-    await cueNear('s3', .059, 'pin');
-    await cueNear('s3', .402, 'paso');
-    await cueNear('s4', .76, 'papel');
-    assert(await evaluate('Math.max(...qaAudio.gains) <= .15'));
+    await cueNear('s1', .58, 'caja');
+    await cueNear('s1', .78, 'liston');
+    assert(await evaluate("qaAudio.gains.includes(0.5)"), 'La brisa baja al sonar la caja o el listón');
+    await cueNear('s2', .25, 'viaje-tarjeta');
+    await cueNear('s2', .972, 'viaje-cierre');
+    await cueNear('s3', .059, 'entrega-mapa');
+    await cueNear('s3', .402, 'entrega-turnos');
+    await cueNear('s3', .56, 'entrega-pago');
+    await cueNear('s4', .76, 'politicas-folio');
+    await delay(160);
+    await click('.policy-faq-summary');
+    await until("MacaApp.getSoundEventLog().some(({ moment, tag }) => moment === 'politicas-folio' && tag === 'acordeon-politicas')");
+    const guideEvents = await evaluate("MacaApp.getSoundEventLog().filter(({ tag }) => tag.startsWith('como-pedir-') || tag === 'acordeon-politicas')");
+    console.table(guideEvents.map(({ time, moment, file, tag }) => ({ time, moment, file, tag })));
     await delay(820);
     await until('!MacaLandingsDebug.getFluidState().snapActive');
     await scrollAt(0);
@@ -461,7 +465,7 @@ async function soundCheck() {
     const mutedCount = await evaluate('qaAudio.starts.length');
     for (let i = 0; i < 4; i++) { await wheel(60); await delay(30); }
     assert.equal(await evaluate('qaAudio.starts.length'), mutedCount);
-    console.log('Sonido de la guía · silencio inicial, brisa con apagado, roces, dorado, moño, pin y políticas');
+    console.log('Sonido de la guía · silencio y carga voluntaria, caja, listón, brisa, viaje, entrega y políticas');
 
     const tagCues = `(() => {
       const play = MacaApp.playScrollCue;
@@ -480,7 +484,7 @@ async function soundCheck() {
     await evaluate(tagCues);
     await delay(420);
     for (let i = 0; i < 6; i++) { await wheel(65); await delay(34); }
-    await until("qaAudio.starts.includes('pluma')");
+    await until("qaAudio.starts.includes('lapiz')");
 
     await motion('reduce');
     await visit('#como-pedir');
@@ -489,13 +493,59 @@ async function soundCheck() {
     await delay(420);
     for (let i = 0; i < 5; i++) { await wheel(70); await delay(35); }
     assert(!await evaluate("qaAudio.starts.includes('brisa')"));
-    const y = await evaluate("scrollY + document.querySelector('.cp-step-slide:nth-child(2)').getBoundingClientRect().top - innerHeight * .46");
-    await scrollAt(y - 80);
-    await delay(450);
-    for (let i = 0; i < 4; i++) { await wheel(35); await delay(33); }
-    await until("qaAudio.starts.includes('paso')");
+    async function staticCue(selector, cue) {
+      const y = await evaluate(`scrollY + document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().top - innerHeight * .46`);
+      await scrollAt(y - 80);
+      await delay(450);
+      for (let i = 0; i < 4; i++) { await wheel(35); await delay(33); }
+      await until(`qaAudio.starts.includes(${JSON.stringify(cue)})`);
+    }
+    await staticCue('.cp-step-slide:nth-child(2)', 'viaje-tarjeta');
+    await staticCue('.cp-s3-m1', 'entrega-mapa');
+    await staticCue('.cp-s3-m3', 'entrega-pago');
+    await staticCue('.cp-policies-faq-wrap', 'politicas-folio');
     assert(!await evaluate("qaAudio.starts.includes('brisa')"));
-    console.log('Pluma y movimiento reducido · pluma al dibujar y solo efectos puntuales en la versión reducida');
+    await visit('#nosotras');
+    await enableNarration();
+    await staticCue('#founder-mothers-day', 'firma');
+    console.log('Nosotras y movimiento reducido · lápiz al dibujar y señales puntuales en el recorrido estático');
+
+    // En el navegador real se comprueba que todas las tomas decodifican y que el último archivo se excluye.
+    const pools = await evaluate(`(async () => {
+      const result = {};
+      for (const moment of ['roce-amplio', 'transicion', 'firma']) {
+        MacaApp.clearSoundEventLog();
+        for (let i = 0; i < 44; i++) {
+          MacaApp.playSound(moment, { cooldownMs: 0 });
+          await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        result[moment] = MacaApp.getSoundEventLog().filter(event => event.moment === moment).map(event => event.file);
+      }
+      return result;
+    })()`);
+    for (const [moment, count] of [['roce-amplio', 5], ['transicion', 5], ['firma', 4]]) {
+      const files = pools[moment];
+      assert.equal(new Set(files).size, count, moment);
+      assert(files.every((file, index) => index === 0 || file !== files[index - 1]), moment);
+    }
+    await visit();
+    await enableNarration();
+    await click('#bouquet-grid .bouquet-card');
+    await until("MacaApp.getSoundEventLog().some(({tag}) => tag === 'detalle-ramo')");
+    await click('#dialog-close');
+    await until("!document.querySelector('#ramo-dialog').open");
+    await click('.view-nav [data-switch-view="resenas"]');
+    const polaroid = '#polaroid-deck [data-open-proof]';
+    await until(`document.querySelector(${JSON.stringify(polaroid)})?.getBoundingClientRect().width > 0`);
+    await evaluate(`document.querySelector(${JSON.stringify(polaroid)}).scrollIntoView({block:'center',behavior:'instant'}); true`);
+    await delay(160);
+    await trustedClick(polaroid);
+    await until("document.querySelector('#proof-dialog').open");
+    await until("MacaApp.getSoundEventLog().some(({tag}) => tag === 'captura-resena')");
+    const pair = await evaluate("MacaApp.getSoundEventLog().filter(({ tag }) => ['detalle-ramo', 'captura-resena'].includes(tag))");
+    assert.deepEqual(pair.map(({ moment }) => moment), ['roce-amplio', 'roce-amplio']);
+    assert.notEqual(pair[0].file, pair[1].file);
+    console.log('Variantes · 5 para Ramos y Reseñas, 5 para cortina, 4 para firma. Sin tomas consecutivas repetidas.');
   } catch (error) {
     console.log('Estado de audio al fallar', await evaluate(`({scrollY, url:location.hash, enabled:MacaApp.scrollSoundsEnabled(), pressed:document.querySelector('#sound-toggle').getAttribute('aria-pressed'), ...qaAudio})`));
     throw error;

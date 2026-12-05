@@ -80,7 +80,7 @@ def sobre(seed, f1, f2, total=0.44):
     return fade_out(normalize(out, -15), 34)
 
 
-def transicion(seed, freqs, total=0.48):
+def transicion(seed, freqs, total=0.48, spacing=0.068):
     """Lush botanical silk-breeze swell with a 3-note rising harp arpeggio between landings."""
     random.seed(seed)
     shape = Filter(700, 3800)
@@ -90,7 +90,7 @@ def transicion(seed, freqs, total=0.48):
         breeze = shape(random.uniform(-1, 1)) * (math.sin(math.pi * t / total) ** 1.7)
         arp = 0.0
         for i, f in enumerate(freqs):
-            arp += _bell_tone(t - i * 0.068, f, decay=7.0, attack=0.014, harmonic2=0.20, harmonic3=0.05) * (0.78 + 0.1 * i)
+            arp += _bell_tone(t - i * spacing, f, decay=7.0, attack=0.014, harmonic2=0.20, harmonic3=0.05) * (0.78 + 0.1 * i)
         out.append(breeze * 0.25 + arp * 0.52)
     return fade_out(normalize(out, -15), 42)
 
@@ -231,11 +231,19 @@ SOUNDS = {
 }
 
 SCROLL_SOUNDS = {"brisa": brisa, "pluma": pluma}
+CURTAIN_VARIANTS = {
+    "transicion-4": lambda: transicion(404, (698.46, 880.00, 1046.50), spacing=0.054),
+    "transicion-5": lambda: transicion(405, (783.99, 1046.50, 1174.66), spacing=0.085),
+}
 
 if __name__ == '__main__':
     folder = sys.argv[1]
     os.makedirs(folder, exist_ok=True)
-    sounds = SCROLL_SOUNDS if "--scroll" in sys.argv[2:] else SOUNDS
+    sounds = SOUNDS
+    if "--scroll" in sys.argv[2:]:
+        sounds = SCROLL_SOUNDS
+    elif "--cortina" in sys.argv[2:]:
+        sounds = CURTAIN_VARIANTS
     for name, make in sounds.items():
         path = os.path.join(folder, f'{name}.wav')
         write(path, make())

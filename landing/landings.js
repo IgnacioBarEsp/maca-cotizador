@@ -2112,12 +2112,13 @@
   const CP_SCROLL_BEATS = [
     [sceneG("s1", 0.58), "caja"],
     [sceneG("s1", 0.78), "liston"],
-    ...[0.25, 0.50, 0.75].map((p) => [sceneG("s2", p), "roce"]),
-    ...[0, 1, 2, 3].map((i) => [sceneG("s2", (i + 0.20) / 4), "roce"]),
-    [sceneG("s2", 0.972), "liston"],
-    [sceneG("s3", 0.059), "pin"],
-    [sceneG("s3", 0.402), "roce"],
-    [sceneG("s4", 0.76), "roce"]
+    ...[0.25, 0.50, 0.75].map((p) => [sceneG("s2", p), "viaje-tarjeta"]),
+    ...[0, 1, 2, 3].map((i) => [sceneG("s2", (i + 0.20) / 4), "viaje-tarjeta"]),
+    [sceneG("s2", 0.972), "viaje-cierre"],
+    [sceneG("s3", 0.059), "entrega-mapa"],
+    [sceneG("s3", 0.402), "entrega-turnos"],
+    [sceneG("s3", 0.56), "entrega-pago"],
+    [sceneG("s4", 0.76), "politicas-folio"]
   ].sort((a, b) => a[0] - b[0]);
 
   const FOUNDER_SCROLL_BEATS = [
@@ -2917,11 +2918,12 @@
         ]
         : [
           [".cp-s1-stage", "caja"],
-          [".cp-step-slide", "roce"],
-          [".cp-step-slide[data-step-idx='4']", "liston"],
-          [".cp-s3-m1", "pin"],
-          [".cp-odometer-item:nth-child(2)", "roce"],
-          [".cp-policies-faq-wrap", "roce"]
+          [".cp-step-slide:not([data-step-idx='4'])", "viaje-tarjeta"],
+          [".cp-step-slide[data-step-idx='4']", "viaje-cierre"],
+          [".cp-s3-m1", "entrega-mapa"],
+          [".cp-s3-m2", "entrega-turnos"],
+          [".cp-s3-m3", "entrega-pago"],
+          [".cp-policies-faq-wrap", "politicas-folio"]
         ];
       reducedScrollBeats = selectors.flatMap(([selector, sound]) => {
         const container = document.getElementById(`view-${activeView}`);
@@ -3272,7 +3274,7 @@
     }
 
     if (targetView === activeView && resolvedFocus) {
-      appApi().playSound("roce");
+      appApi().playSound(resolvedFocus === "#politicas-oficiales" ? "politicas-folio" : "roce");
       const targetEl = document.querySelector(resolvedFocus);
       if (targetEl) {
         targetEl.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
@@ -3867,7 +3869,7 @@
 
     stepButtons.forEach((button, idx) => {
       button.addEventListener("click", (event) => {
-        appApi().playSound("roce");
+        appApi().playSound("viaje-tarjeta", { tag: "salto-viaje" });
         scrollToGlobalG(sceneG("s2", CP_STEP_HOLDS[idx]), event.detail === 0);
       });
     });
@@ -3933,9 +3935,13 @@
   }
 
   function bindSubViewInteractions(rootEl) {
+    const isOrderGuide = rootEl.id === "view-como-pedir";
     rootEl.querySelectorAll("[data-whatsapp-cta]").forEach((link) => {
+      let cue = "liston";
+      if (isOrderGuide && link.closest(".cp-step-slide")) cue = "viaje-tarjeta";
+      if (isOrderGuide && link.closest(".cp-s3-actions")) cue = "entrega-mapa";
       link.addEventListener("click", (event) => {
-        appApi().playSound("liston");
+        appApi().playSound(cue, { tag: "whatsapp-cta" });
         appApi().launchWhatsAppPetal(event.currentTarget);
       });
     });
@@ -3943,9 +3949,10 @@
     rootEl.querySelectorAll(".toc-link[href^='#']").forEach((link) => {
       link.addEventListener("click", (event) => {
         const href = link.getAttribute("href");
-        if (rootEl.id === "view-como-pedir" && href === "#politicas-oficiales" && !appApi().prefersReducedMotion()) {
+        const toPolicies = isOrderGuide && href === "#politicas-oficiales";
+        if (toPolicies && !appApi().prefersReducedMotion()) {
           event.preventDefault();
-          appApi().playSound("roce");
+          appApi().playSound("politicas-folio");
           scrollToGlobalG(CP_SEGMENTS.s4.holdG, event.detail === 0);
           if (event.detail === 0) rootEl.querySelector("#politicas-titulo").focus({ preventScroll: true });
           return;
@@ -3953,19 +3960,19 @@
         const dest = rootEl.querySelector(href) || document.querySelector(href);
         if (dest) {
           event.preventDefault();
-          appApi().playSound("roce");
+          appApi().playSound(toPolicies ? "politicas-folio" : "roce");
           dest.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
         }
       });
     });
 
-    if (rootEl.id === "view-como-pedir") bindComoPedirKeyboard(rootEl);
+    if (isOrderGuide) bindComoPedirKeyboard(rootEl);
 
     const tabBtns = Array.from(rootEl.querySelectorAll("[data-settlement]"));
     tabBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         const mode = btn.getAttribute("data-settlement");
-        appApi().playSound("roce");
+        appApi().playSound(isOrderGuide ? "entrega-pago" : "roce");
         tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
         const domPanel = rootEl.querySelector("#settlement-panel-domicilio");
         const tiendaPanel = rootEl.querySelector("#settlement-panel-tienda");
@@ -3983,7 +3990,9 @@
     const detailsAnimMap = new WeakMap();
 
     rootEl.querySelectorAll(".policy-faq, .full-policy-drawer").forEach((details) => {
-      details.addEventListener("toggle", () => appApi().playSound("roce"));
+      details.addEventListener("toggle", () => {
+        appApi().playSound("politicas-folio", { tag: "acordeon-politicas" });
+      });
       if (supportsDetailsHeight) return;
 
       const summary = details.querySelector(":scope > summary");

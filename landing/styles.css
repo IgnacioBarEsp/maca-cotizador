@@ -303,48 +303,6 @@ main,
   aspect-ratio: 1200 / 520;
 }
 
-.sound-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  min-width: 48px;
-  padding: 0 16px;
-  border: 1px solid rgba(46, 74, 99, 0.22);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-paper);
-  color: var(--color-ink);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(46, 74, 99, 0.14);
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 90ms ease-out;
-}
-
-.sound-toggle:active {
-  transform: scale(0.985);
-}
-
-.sound-toggle[aria-pressed="true"] {
-  background-color: var(--color-ink);
-  color: var(--color-paper);
-  border-color: var(--color-ink);
-}
-
-.sound-toggle .sound-icon-on {
-  display: none;
-}
-
-.sound-toggle[aria-pressed="true"] .sound-icon-on {
-  display: block;
-}
-
-.sound-toggle[aria-pressed="true"] .sound-icon-off {
-  display: none;
-}
-
 .header-botanical {
   position: absolute;
   right: max(-28px, env(safe-area-inset-right));

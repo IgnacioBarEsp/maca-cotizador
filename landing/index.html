@@ -17,8 +17,10 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
   <link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
   <noscript><link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
-  <link rel="stylesheet" href="styles.css?v=20261129g">
+  <link rel="stylesheet" href="styles.css?v=20261204c">
   <link rel="stylesheet" href="landings.css?v=20261129v">
+  <link rel="stylesheet" href="audio-controls.css?v=20261204c">
+  <link rel="stylesheet" href="luz-de-tarde.css?v=20261205a">
   <script>
     (() => {
       try {
@@ -141,13 +143,14 @@
         <button type="button" class="view-nav-pill" data-switch-view="nosotras">Nosotras</button>
       </nav>
 
-      <div class="sound-control-wrap">
+      <div class="sound-control-wrap" role="group" aria-label="Audio de MACA">
+        <div class="sound-controls">
         <button
           type="button"
           id="sound-toggle"
           class="sound-toggle"
-          aria-pressed="false"
-          aria-label="Sonido: activar sonidos suaves de florería"
+          aria-pressed="true"
+          aria-label="Sonido"
         >
           <svg class="sound-icon sound-icon-off" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11 5L6 9H2v6h4l5 4V5z"/>
@@ -159,9 +162,46 @@
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
           </svg>
-          <span class="sound-label">Sonido</span>
         </button>
+        <button type="button" id="music-toggle" class="sound-toggle music-toggle" aria-pressed="false" aria-label="Música">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.9 17.4V3.7c1.8 2.6 5.7 2.6 7.2 5.4.4.8.5 1.6.3 2.4"/>
+            <ellipse cx="7.6" cy="17.8" rx="3.4" ry="2.4" transform="rotate(-16 7.6 17.8)" fill="currentColor"/>
+            <g class="music-off">
+              <path d="M4 20 20 4" stroke="var(--music-face, #FFFDF9)" stroke-width="4.6"/>
+              <path d="M4 20 20 4"/>
+            </g>
+          </svg>
+          <span id="music-invite-ring" class="music-invite-ring" aria-hidden="true" hidden></span>
+        </button>
+        <button type="button" id="audio-settings-toggle" class="sound-toggle" aria-label="Configurar volumen" aria-expanded="false" aria-controls="audio-settings">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m10 3-.6 2.2-1.8 1-2.2-.6-2 3.4 1.6 1.7v2.1l-1.6 1.7 2 3.4 2.2-.6 1.8 1 .6 2.2h4l.6-2.2 1.8-1 2.2.6 2-3.4-1.6-1.7v-2.1l1.6-1.7-2-3.4-2.2.6-1.8-1L14 3z"/>
+            <circle cx="12" cy="11.7" r="2.7"/>
+          </svg>
+        </button>
+        </div>
+        <section id="audio-settings" class="audio-settings" aria-labelledby="audio-settings-title" hidden style="position:fixed">
+          <h2 id="audio-settings-title">Volumen</h2>
+          <div class="audio-channel">
+            <label for="music-volume">Música</label>
+            <input type="range" id="music-volume" min="0" max="100" value="22" class="audio-range">
+            <div class="audio-readout">
+              <input type="number" id="music-volume-value" min="0" max="100" value="22" aria-label="Porcentaje de volumen de música">
+              <span aria-hidden="true">%</span>
+            </div>
+          </div>
+          <div class="audio-channel">
+            <label for="effects-volume">Efectos</label>
+            <input type="range" id="effects-volume" min="0" max="100" value="100" class="audio-range">
+            <div class="audio-readout">
+              <input type="number" id="effects-volume-value" min="0" max="100" value="100" aria-label="Porcentaje de volumen de efectos">
+              <span aria-hidden="true">%</span>
+            </div>
+          </div>
+        </section>
         <p id="sound-status" class="sr-only" aria-live="polite"></p>
+        <audio id="music-track" preload="none" loop></audio>
       </div>
     </div>
   </header>
@@ -562,7 +602,8 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=20261129z" defer></script>
-  <script src="landings.js?v=20261129x" defer></script>
+  <script src="app.js?v=20261205a" defer></script>
+  <script src="landings.js?v=20261204a" defer></script>
+  <script src="luz-de-tarde.js?v=20261205a" defer></script>
 </body>
 </html>

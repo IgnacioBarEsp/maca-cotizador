@@ -1,0 +1,21 @@
+## 1. Producción
+
+- [x] 1.1 Obtener y medir las tomas nuevas. Registrar las fuentes, la receta y el tamaño.
+- [x] 1.2 Integrar los tres conjuntos y las señales posteriores a la caja en los recorridos con ambos modos de movimiento.
+- [x] 1.3 Integrar el bucle y los tres iconos dentro del encabezado original.
+- [x] 1.4 Corregir el panel lateral, distinguir los estados de la nota y disparar la invitación y los pétalos en el momento previsto.
+
+## 3. Luz de tarde
+
+- [x] 3.1 Copiar la ronda 4 aprobada a `landing/luz-de-tarde.css` y `landing/luz-de-tarde.js` con nombres definitivos.
+- [x] 3.2 Conectar el puente de audio y el impulso de pétalos en `app.js`, y enlazar ambos archivos en `index.html`.
+- [x] 3.3 Verificar con `node qa-luz-de-tarde.mjs` sobre 8090: transiciones, sonidos, silencio, cambios rápidos, movimiento reducido, hora local y geometría del encabezado.
+- [x] 3.4 Obtener la revisión adversarial de código y diseño de la integración.
+
+## 2. Evidencia
+
+- [x] 2.1 Verificar las interacciones, el silencio, el enfriamiento y la carga de audio en Chrome.
+- [x] 2.4 Verificar música, dos niveles, movimiento reducido y comparación con la geometría original.
+- [x] 2.5 Verificar panel y animaciones con CSS general actual y anterior.
+- [ ] 2.2 Obtener validación de oído de Ignacio y revisión adversarial independiente.
+- [ ] 2.3 Registrar evidencias y verificar readiness antes de archivar.
