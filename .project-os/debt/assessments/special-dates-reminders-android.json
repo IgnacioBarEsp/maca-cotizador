@@ -1,0 +1,16 @@
+{
+  "date": "2026-12-04",
+  "result": "clean",
+  "kind": "remediation",
+  "candidates": [],
+  "exceptions": [],
+  "notes": "Emulador aislado 16 KB. Los avisos nativos se programaron con tiempos abreviados y datos ficticios.",
+  "resolves": [
+    {
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md. Android 15 entregó con la pantalla apagada, abrió la promoción desde frío con cero escrituras y conservó notificaciones de Pedidos al apagar Fechas.",
+      "id": "debt-b82458fb57a8"
+    }
+  ],
+  "flow": "special-dates-reminders-android",
+  "schemaVersion": 1
+}

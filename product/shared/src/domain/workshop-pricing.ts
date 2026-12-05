@@ -112,10 +112,10 @@ export function resolveFactors({ mode, prices }: WorkshopPricing): Factor[] | nu
   const base = prices.find((price) => price.isBase);
   if (!base) return null;
   const factors: Factor[] = [];
-  for (const { id, label, isBase, multiplier, percent } of prices) {
+  for (const { id, label, isBase, isPromo, multiplier, percent } of prices) {
     const effective = isBase || mode === 'independent' ? multiplier : factorFromPercent(base.multiplier, percent);
     if (!isMultiplier(effective)) return null;
-    factors.push({ id, label, multiplier: effective, isBase });
+    factors.push({ id, label, multiplier: effective, isBase, ...(isPromo ? { isPromo: true } : {}) });
   }
   return factors;
 }

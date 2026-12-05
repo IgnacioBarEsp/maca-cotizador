@@ -1,0 +1,281 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 135,
+  "change": "special-dates-reminders",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · OpenSpec en modo estricto, 18 de 18.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Propuesta, deltas, diseño, tareas, línea base, TLDR, guía 04, evidencia y metadatos presentes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Ligas locales de E-033 hacia las capturas y la revisión inicial verificadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El README raíz enlaza el índice de residencia y este enlaza E-033.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Las observaciones de la versión inicial, resultados de la versión corregida y prueba física pendiente están documentadas con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · App 487 de Vitest y 9 de Node, más Edge con ambas anchuras.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El interruptor etiquetado funciona con teclado y mide 48 px o más en las dos anchuras.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Tres vistas comparadas con Ajustes A, Aviso A y Tarjeta B. Señales de Gemma y auditoría local registradas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Edge 360×800 y 320×560 con promoción preparada y tarjeta visible.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El diff respecto de 3a30373 no cambia manifiestos ni archivos de bloqueo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Se revisaron las adiciones del diff mediante patrones de secreto. La evidencia y las pruebas usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Worker 124 pruebas y tipos. Incluye la persistencia de marcas y congelado de una enviada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El Worker rechaza editar references de una enviada y Shared rechaza marcas con tipo inválido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Se validaron referencias históricas y nuevas con los diccionarios de 3a30373 y de la rama.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · Prueba local de escritura y lectura entre dos dispositivos ficticios contra el Worker con D1.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El diccionario actual acepta una cotización anterior sin las marcas opcionales. D1 conserva su esquema.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El diccionario de 3a30373 acepta referencias con las nuevas marcas. El apagado aislado de avisos se ejercitó en el controlador.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · La marca y la selección sobreviven a una lectura entre dispositivos y a un cambio de título. La enviada queda congelada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md · El controlador permite reprogramar una vez por identificador. Se simularon lecturas y escrituras interrumpidas del calendario y su recuperación.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Issue #135 y DoR 13/13.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Documentación, interfaz, compatibilidad del Worker y persistencia de referencias revisadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Las seis guías se revisaron y la guía 04 enlaza E-033.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "E-033 conserva la evidencia inicial y registra los ajustes del diseño aprobado y del protocolo.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Tres capturas ficticias de Ajustes A, Aviso A y Tarjeta B con pruebas en frío y primer vistazo.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Edge probó teclado, nombre accesible del interruptor y lectura del precio anterior. El recorrido en un Android físico queda en la deuda registrada.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Edge sin solicitudes externas restaura el catálogo vacío y rechaza una fecha inválida. App verifica lectura y escritura interrumpidas.",
+      "profileCondition": null
+    },
+    {
+      "id": "interrupted-run-and-rollback-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Reintento del almacén, desactivación aislada de avisos y compatibilidad del diccionario anterior comprobados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "OpenCode revisó código y diseño con casos ficticios, complementado por señales visuales del modelo local y reproducción directa de los riesgos.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "La selección opcional por referencia preserva compatibilidad con títulos editados y con cotizaciones enviadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Worker con D1 y dos dispositivos ficticios. Se probó sincronización y no edición después de enviar.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "Los campos opcionales se validaron con ambos diccionarios. El Worker mantiene el esquema de D1.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "El alcance aprobado por Ignacio en #135 deja las fechas del taller en cada teléfono y usa una marca de promoción opcional en la cotización. La evidencia se limita a datos ficticios.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "La prueba en memoria vuelve a cargar el calendario persistido y conserva el estado anterior al simular una escritura interrumpida.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+      "justification": "El dispositivo conserva el calendario y los avisos del taller. Los clientes no aparecen en el aviso. Los cumpleaños quedan fuera del alcance de #135.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Apagar el interruptor de Fechas especiales y revertir el cambio; los avisos son locales del teléfono y las marcas isPromo/selected en QuoteReference son opcionales sin alterar D1.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+    "justification": "Se ejercitó apagar el calendario, conservar avisos de Pedidos y leer las referencias nuevas con el diccionario anterior."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -30,6 +30,9 @@ vi.mock('./kit', () => {
     Heading: block,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block,
+    ChevronRow: ({ label }: { label: string }) => createElement('button', null, label),
+    Field: ({ label }: { label: string }) => createElement('input', { 'aria-label': label }),
+    Toggle: ({ label }: { label: string }) => createElement('button', { role: 'switch', 'aria-label': label }, label),
     Screen: block,
     Title: ({ children }: { children?: ReactNode }) => createElement('h1', null, children),
     Tap: ({ accessibilityLabel, children }: { accessibilityLabel?: string; children?: ReactNode }) =>
@@ -69,6 +72,8 @@ function sampleQuote(id: string, status: QuoteRecord['status'], createdAt: strin
 }
 
 const baseApi = {
+  specialDates: { enabled: false, dates: [] },
+  specialDateReminderStatus: 'off',
   phase: 'lista',
   lockNote: '',
   failed: [],
