@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "write-thesis-final-sections",
+  "date": "2026-12-05",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: resumen, conclusiones por objetivo y actividades realizadas y programadas del capítulo IV. La revisión adversarial independiente halló 0 Blockers y 3 Majors, corregidos (issuecomment-7436894099). Las mediciones con MACA quedan marcadas como pendientes y no se afirma impacto. Las conclusiones aún no entran en la exportación DOCX/PDF porque el exportador solo ensambla los capítulos I a V; se incorporarán cuando exista el capítulo VI. La excepción debt-bf0200baa373 sigue vigente y no es parte de este change."
+}
