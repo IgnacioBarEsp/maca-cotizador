@@ -695,7 +695,7 @@
       "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-03",
-      "updatedAt": "2026-12-05",
+      "updatedAt": "2026-12-04",
       "resolution": {
         "flow": "order-conversion-single-screen",
         "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md (Lote Android de #165 y #166, 4 dic 2026): detalle D1-0001, Anotar pago con teclado numérico y Atrás, agenda y conversión en Android 15 de 16 KB con datos ficticios."
