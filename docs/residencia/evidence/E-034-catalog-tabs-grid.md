@@ -42,18 +42,18 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 
 | Comprobación | Resultado observado |
 |---|---|
-| Elementos visibles (máximo 12) | Pendiente de contar sobre las capturas corregidas. |
+| Elementos visibles (máximo 12) | **PASS**: 8 en Ramos y en Insumos a 360 × 800 (capturas del 5 dic 2026). Son el título, «+», las dos pestañas, el buscador, la cuadrícula (cuatro tarjetas completas; cuenta como un elemento que se repite), los puntos y la barra inferior. Al pie de Insumos se suman «Cargar desde Excel» y el interruptor, y quedan en 10. |
 | Líneas de ayuda y propósito | El título «Catálogo» nombra el lugar. La pantalla conserva cero líneas de ayuda. |
 | Momentos dorados | Cero acentos dorados en Catálogo B. Las fotos sobre crema dan identidad. |
 | Tarjetas blancas, píldoras, chips y eyebrows | Cero en la cuadrícula y su cabecera, cubierto por `designContract.test.ts`. |
 | Datos repetidos | Cada tarjeta muestra foto, nombre y una línea informativa. Las pestañas y los puntos indican la vista activa según la variante aprobada. |
-| Prueba del recién llegado | pendiente (Claude) |
+| Prueba del recién llegado | Ramos a 360 px: **PASA**, nombró los ramos, los materiales y el «+». Insumos a 360 px: nombró el inventario y los precios por unidad, pero no el «+». Gemma 4 12B local con la captura, no una florista (5 dic 2026). |
 | ¿Se arregla con el dato? | El modelo mental de la ronda 4 identifica la foto, la presentación y el alta por tipo como parte de la tarea. |
-| Prueba en frío | pendiente (Claude) |
-| Primer vistazo | pendiente (Claude) |
+| Prueba en frío | Señal. Ramos a 360 px: **PASA** («Es el listado de todos los ramos y materiales…»; acción: el «+» agrega un producto). Insumos a 360 px: **FALLA**, porque el «+» aparece como duda y no como la acción. Es el mismo «+» que pasó en Ramos, en la variante de Catálogo B que eligió Ignacio. FALLA aceptada por Ignacio según el protocolo 08. Registros `.frio.json` junto a las capturas privadas. |
+| Primer vistazo | Señal. **PASA** en Ramos y en Insumos a 360 px: primero las fotos, luego el buscador, y el «+» no se ve antes de lo que importa. |
 | Tamaños de texto | Título 28/33, nombre 17/21, precio 16/20, pestañas y ambas utilidades del pie 14/20, nota 12/17 y buscador 15. Texto al 200 %: **PASS** en 360 × 800 y **FAIL** en 320 × 560. En 320 × 560, «Catálogo» se parte en dos líneas y la cuadrícula queda en 200 px, el 36 % de la altura frente al 45 % pedido. Es la misma falla de palabras partidas de #190, y su arreglo visible lo decide Ignacio en ese issue. |
 | Contraste | Borde en reposo `#7D8A96` ≥ 3:1 contra crema y papel, cubierto por `designContract.test.ts`. Texto sobre crema con tinta 8.20:1, gris 5.04:1 y azul 4.84:1. |
-| Objetivos de 48 px | Pestañas, «+», buscador, Excel e interruptor tienen un mínimo de 48 px en código. Medición de navegador pendiente. |
+| Objetivos de 48 px | **PASS** en Edge (5 dic 2026). El recorrido mide 48 px o más de alto en las pestañas, «+», el buscador, el interruptor de disponibilidad y «Cargar desde Excel». |
 
 ## Correcciones de revisión
 
@@ -63,7 +63,7 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 | D-02 | Catálogo abre con la cabecera de #171. El spec refleja el diseño sin barra de marca. |
 | D-03 | Contorno en reposo con contraste ≥ 3:1 y marco de foco en web. |
 | D-04 | Subrayado debajo del texto, título flexible, «+» de 48 px y cuadrícula de una columna cuando lo requiere la escala de texto. Recorrido ampliado, ejecución pendiente. |
-| D-05 | pendiente (Claude). Incluye primer vistazo en las capturas corregidas. |
+| D-05 | Hecho (5 dic 2026). Prueba en frío y primer vistazo sobre las capturas del recorrido: ver la autoauditoría. |
 | D-06 | Pendiente de la ronda de diseño. El respaldo actual de insumos sin foto y las fotos demo del fixture se conservan. |
 | D-07 | Retirado «a su precio» de la tarjeta. El aviso se anuncia dentro del scroll y los vacíos sin búsqueda usan el patrón existente de la casa. |
 | D-08 | Pie en 14/20, interruptor activo en tinta y buscador en 15. Una línea separa la cuadrícula del bloque de utilidades. |
@@ -72,7 +72,7 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 | R-02 | Recorrido ampliado con arrastre táctil real y regreso de ficha a la pestaña y posición previas. **PASS** en Edge (5 dic 2026). |
 | R-03 | El precio cero se muestra y anuncia como `$0.00`. |
 | R-04 | Retirada la vista previa del borrador al resolver D-01. |
-| R-05 | Pendiente. Medir y, según resultados, optimizar la búsqueda y el render con 200 ramos y 500 insumos. |
+| R-05 | Búsqueda medida con 200 ramos y 500 insumos en Vitest (5 dic 2026), en 300 teclazos: mediana de 0.31 ms, p95 de 0.56 ms y máximo de 1.05 ms por tecla. Queda muy debajo de un cuadro de 16 ms, así que no se optimiza. Queda pendiente el render de la cuadrícula con ese volumen en el Galaxy S21. |
 | R-06 | Pendiente. Medir la preparación inicial de fotos y la actividad de la pestaña oculta. |
 | R-07 | El recorrido amplía la cobertura de foco, cambio de pestaña, regreso y posición. **PASS** en Edge (5 dic 2026). La cobertura física sigue pendiente. |
 | R-08 | Pendiente. Precisar mutaciones visuales de tarjetas y proporción fotográfica. |

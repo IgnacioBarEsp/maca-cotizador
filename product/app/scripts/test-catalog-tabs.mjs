@@ -114,6 +114,7 @@ try {
   assert(insumosBox && insumosBox.height >= 48 && insumosBox.width >= 140);
   assert(insumosBox.x >= ramosBox.x + ramosBox.width - 2);
   assert((await button('Agregar un ramo').boundingBox())?.height >= 48);
+  assert((await search.boundingBox())?.height >= 48, 'El buscador mide menos de 48 px');
 
   await text('Rosas pastel').waitFor();
   await text('Girasoles de campo').waitFor();
@@ -209,13 +210,16 @@ try {
   await scrollList(page, 'catalog-panel-insumos', 9999);
   assert.equal(await text('Papel mate').count(), 0);
   const toggle = page.getByRole('switch', { name: 'Mostrar lo que no está disponible', exact: true }).filter({ visible: true }).first();
+  assert((await toggle.boundingBox())?.height >= 48, 'El interruptor de disponibilidad mide menos de 48 px');
   await toggle.click();
   await text('Papel mate').waitFor();
   await toggle.click();
 
   // Excel import at the end of the grid
   await scrollList(page, 'catalog-panel-insumos', 9999);
-  await page.getByRole('button', { name: 'Cargar desde Excel', exact: true }).filter({ visible: true }).first().click();
+  const excel = page.getByRole('button', { name: 'Cargar desde Excel', exact: true }).filter({ visible: true }).first();
+  assert((await excel.boundingBox())?.height >= 48, '«Cargar desde Excel» mide menos de 48 px');
+  await excel.click();
   await text('Cargar desde Excel').waitFor();
   await button('Regresar a Catálogo').click();
 
