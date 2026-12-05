@@ -1,0 +1,42 @@
+{
+  "captura": "conversion-anticipo.png",
+  "sha256": "4ea475e4ae9b1beb9e1373561979ecbb007852fe10fc3d658e4ffb18d5db7118",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T08:34:04.838Z",
+  "esperado": {
+    "proposito": "Anotar el anticipo y la forma de pago para apartar el pedido",
+    "accion_principal": "Confirmar y guardar el pedido con su anticipo"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para registrar el pago y confirmar el pedido final después de haber hecho la cotización.",
+    "accion_principal": "Creer que se guarda el pedido oficialmente en mi lista y se genera el comprobante para el cliente.",
+    "dudas": [
+      "¿Por qué dice 'Usar anticipo de $277.50' si arriba dice que el importe recibido es de 150?",
+      "Si selecciono 'Pagó todo', ¿se descuenta automáticamente del total o tengo que elegir un método de pago primero?",
+      "¿Al darle a 'Confirmar pedido' se le envía ya una notificación automática al cliente?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de registrar el pago y la acción principal de guardar el pedido.",
+  "primer_vistazo": {
+    "esperado": [
+      "título con ramo y clienta y fila resumen de entrega",
+      "importe grande 150 MXN y opciones de forma de pago",
+      "botón Confirmar pedido al pie"
+    ],
+    "miro": [
+      "el número grande y oscuro en el centro",
+      "el bloque de texto denso en la parte superior",
+      "la barra horizontal azul en la base"
+    ],
+    "zonas": [
+      2,
+      1,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

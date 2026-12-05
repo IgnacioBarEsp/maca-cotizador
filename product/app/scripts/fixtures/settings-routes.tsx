@@ -88,11 +88,11 @@ async function seed() {
   const clientId = client.id;
   const draft = openBouquetQuote(catalog.models[0]!, catalog.materials, catalog.factors, null, false, catalog.pricing.mode);
   await saveDraft(deps, { ...draft, clientId, title: 'Cotización de prueba' });
-  const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
   if (flags.has('promo')) {
     const promoQuote = (await loadQuotes(store)).quotes.find((quote) => quote.title === 'Cotización de prueba');
     if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
   }
+  const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
   const order = (id: string, folio: string, description: string): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
     totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: '2026-11-30', shiftId: null,
