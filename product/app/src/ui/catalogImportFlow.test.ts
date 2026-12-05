@@ -61,7 +61,7 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain('<ImportScreen api={api} onDone={finish} />');
     expect(catalog).toMatch(/const finish = \(text: string\) => \{\s*setNotice\(text\);\s*setOpen\(null\);/);
     expect(catalog).toContain('accessibilityLiveRegion="polite">{notice}</Text>');
-    expect(catalog.match(/ListHeaderComponent=\{renderNotice\}/g)).toHaveLength(2);
+    expect(catalog.match(/ListHeaderComponent=\{noticeFor\('(ramos|insumos)'\)\}/g)).toHaveLength(2);
     expect(sheetImportNotice(1, 0)).toBe('Se cargó 1 flor o insumo.');
     expect(sheetImportNotice(2, 1)).toBe('Se cargaron 2 flores e insumos. 1 fila quedó por corregir.');
   });

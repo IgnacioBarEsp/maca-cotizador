@@ -75,13 +75,16 @@ const listWebStyle = Platform.OS === 'web'
   ? ({ overscrollBehaviorY: 'contain', scrollbarWidth: 'none' } as unknown as ViewStyle)
   : undefined;
 
-export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (model: ModelRecord) => void }) {
+export function CatalogScreen({ api, onQuote, onGuardChange }: {
+  api: SessionApi; onQuote: (model: ModelRecord) => void; onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
+}) {
   const [tab, setTab] = useState<CatalogTab>('ramos');
   const [open, setOpen] = useState<View_>(null);
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState('');
   const [pagerWidth, setPagerWidth] = useState(0);
+  const [pagerHeight, setPagerHeight] = useState(0);
   const [webFontScale, setWebFontScale] = useState(1);
   const { fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
@@ -230,12 +233,13 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
 
   // The message an item screen leaves on return scrolls with the grid, as plain text, so it never shortens the pager
   // with a fixed box (D-07).
-  const renderNotice = () => (notice !== '' ? (
+  // Only the active side carries it, so the painted, inert side never repeats the message.
+  const noticeFor = (side: CatalogTab) => (notice !== '' && side === tab ? (
     <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>
   ) : null);
 
   const subScreen = open?.kind === 'ramo'
-    ? <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} />
+    ? <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
     : open?.kind === 'insumo'
       ? <InsumoScreen api={api} material={open.material} onDone={finish} />
       : open?.kind === 'importar'
@@ -306,7 +310,10 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
           style={styles.pagerWrap}
           onLayout={(event) => {
             const width = Math.round(event.nativeEvent.layout.width);
+            const height = Math.round(event.nativeEvent.layout.height);
             if (width > 0 && width !== pagerWidth) setPagerWidth(width);
+            // Each side keeps the pager's height, so its grid scrolls on its own instead of growing with its cards.
+            if (height > 0 && height !== pagerHeight) setPagerHeight(height);
           }}
         >
           <ScrollView
@@ -327,7 +334,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
             <View
               ref={(node) => { panelRefs.current.ramos = node; }}
               testID="catalog-panel-ramos"
-              style={[styles.panel, pagerWidth > 0 ? { width: pagerWidth } : styles.panelFallback, panelWebStyle]}
+              style={[styles.panel, pagerWidth > 0 ? { width: pagerWidth } : styles.panelFallback, pagerHeight > 0 && { height: pagerHeight }, panelWebStyle]}
               pointerEvents={tab === 'ramos' ? 'auto' : 'none'}
               aria-hidden={Platform.OS === 'web' ? tab !== 'ramos' : undefined}
               importantForAccessibility={tab === 'ramos' ? 'auto' : 'no-hide-descendants'}
@@ -366,7 +373,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
                       ? <Text style={styles.empty}>Sin coincidencias en Ramos.</Text>
                       : <Empty title="Aún no hay ramos" art="rose" />
                   }
-                  ListHeaderComponent={renderNotice}
+                  ListHeaderComponent={noticeFor('ramos')}
                   ListFooterComponent={renderTools}
                 />
               )}
@@ -375,7 +382,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
             <View
               ref={(node) => { panelRefs.current.insumos = node; }}
               testID="catalog-panel-insumos"
-              style={[styles.panel, pagerWidth > 0 ? { width: pagerWidth } : styles.panelFallback, panelWebStyle]}
+              style={[styles.panel, pagerWidth > 0 ? { width: pagerWidth } : styles.panelFallback, pagerHeight > 0 && { height: pagerHeight }, panelWebStyle]}
               pointerEvents={tab === 'insumos' ? 'auto' : 'none'}
               aria-hidden={Platform.OS === 'web' ? tab !== 'insumos' : undefined}
               importantForAccessibility={tab === 'insumos' ? 'auto' : 'no-hide-descendants'}
@@ -412,7 +419,7 @@ export function CatalogScreen({ api, onQuote }: { api: SessionApi; onQuote: (mod
                       ? <Text style={styles.empty}>Sin coincidencias en Insumos.</Text>
                       : <Empty title="Tu catálogo está vacío" art="cream" />
                   }
-                  ListHeaderComponent={renderNotice}
+                  ListHeaderComponent={noticeFor('insumos')}
                   ListFooterComponent={renderTools}
                 />
               )}

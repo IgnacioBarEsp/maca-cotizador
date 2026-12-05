@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, moneyInput, parseCount, parseMoney, parseMultiplier, parseQuantity } from './format';
+import { formatMoney, moneyInput, parseCount, parseMoney, parseMultiplier, parseQuantity, parseQuoteQuantity, stepQuantity } from './format';
 
 describe('formato de dinero y cantidades', () => {
   it('convierte pesos escritos a centavos sin punto flotante', () => {
@@ -34,6 +34,15 @@ describe('formato de dinero y cantidades', () => {
     expect(parseQuantity('1,5')).toBe('1.5');
     expect(parseQuantity('0')).toBeNull();
     expect(parseQuantity('1.2345')).toBeNull();
+    expect(parseQuoteQuantity('0.6666500')).toBe('0.66665');
+    expect(parseQuoteQuantity('0.0002')).toBe('0.0002');
+    expect(parseQuoteQuantity('0')).toBeNull();
+    expect(parseQuoteQuantity('1.12345678')).toBeNull();
+    expect(stepQuantity('0.66665', 0.5, 1)).toBe('1.16665');
+    expect(stepQuantity('1.16665', 0.5, -1)).toBe('0.66665');
+    expect(stepQuantity('0.0002', 0.5, 1)).toBe('0.5002');
+    expect(stepQuantity('0.0002', 0.5, -1)).toBeNull();
+    expect(stepQuantity('999999999', 1, 1)).toBeNull();
     expect(parseMultiplier('1.75')).toBe('1.75');
     expect(parseMultiplier('2.60')).toBe('2.6');
     expect(parseMultiplier('0.0')).toBeNull();

@@ -2,6 +2,17 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 3 de diciembre de 2026: precios consistentes por tamaño en el cotizador
+
+- **Consistencia de tamaños en cotización (#180).**
+  - Abrir un tamaño desde Catálogo y cambiar al mismo tamaño en el cotizador ahora calculan exactamente las mismas cantidades representables (hasta 7 decimales) e importes al centavo.
+  - Los cambios sucesivos, líneas agregadas o editadas y los botones `−`/`+` del `Stepper` conservan la precisión racional sin redondeos intermedios. [E-027](../evidence/E-027-keep-quote-size-price-consistent.md).
+## 3 de diciembre de 2026: ficha del ramo en el lugar
+
+- **Ficha del ramo (#168).**
+  - El nombre subrayado con lápiz y el importe base al frente permiten editar el ramo en el lugar sin hojas modales.
+  - La receta muestra 3 líneas y «Ver N más» con búsqueda integrada de flores e insumos, conversión exacta entre unidad y paquete, y tamaños editables por multiplicador.
+  - Guarda de cambios al regresar o cambiar de pestaña y detección de desbordes antes de guardar; probado en Edge, con Gemma 4 y revisión adversarial en [E-026](../evidence/E-026-bouquet-sheet-in-place.md).
 ## 3 de diciembre de 2026: recuperar pagos mostrando el pedido real
 
 - **Pagos por revisar (#178).**
