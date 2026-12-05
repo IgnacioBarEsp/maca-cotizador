@@ -29,7 +29,7 @@ El [recorrido reproducible](../../../product/app/scripts/test-order-conversion.m
 | Project OS y residencia | PASS · `project-os:check` y `residency:state:check` |
 | Contrato visual (`designContract.test.ts`) | PASS · prohíbe `GoldRibbon`, `PaperSegments`, `AmountPanel`, `Eyebrow`, `Tag`, `Chips`, `Card` y `color.softGold` en `OrderWizard` (con controles negativos) |
 | Edge a 360 × 800 y 320 × 560 | PASS · 0 errores de consola; pantalla única sin «Continuar» ni línea de ayuda, validación de fecha calendario real (`2026-02-31` bloqueada), retorno de foco con teclado (`Enter` y `Espacio`), envío con dirección y tarjeta, plegado en anticipo con fila resumen, Atrás protegido durante guardado lento con importe conservado tras fallo, recolección sin dirección/teléfono/mensaje residuales, venta en tienda con total visible sin anticipo y confirmación P6 al salir con cambios, y 320 px sin desborde horizontal |
-| Lote Android físico / emulador | SKIP · lote diferido para validación conjunta en `maca_qa` / S21 |
+| Lote Android en emulador (#165 + #166) | PASS · Android 15, 16 KB, datos ficticios; ver «Lote Android» abajo |
 
 Capturas de 360 × 800 con datos ficticios: [en reposo](E-024/conversion-reposo.png), [con envío](E-024/conversion-envio.png), [en anticipo](E-024/conversion-anticipo.png), [saneamiento en recolección](E-024/conversion-recoleccion.png) y [venta en tienda sin anticipo](E-024/conversion-mostrador.png).
 
@@ -63,3 +63,25 @@ La revisión independiente de Codex (`gpt-6.2-sol`, sandbox `read-only`, excluye
 | Tamaños de texto | Tokens aprobados: título 28/33 (`display`), encabezados de panel 18/24 (`heading`), importe 37/46 (`amountInput`), resumen de anticipo 22/28 serif, cuerpo 15/22 (`body`), etiquetas 13/19 (`small`), acción 15.5 (`button`). Ninguno inventado. |
 | Contraste 4.5:1 y 3:1 | Sobre crema `#F5F1EA`: tinta `#2E4A63` 8.20:1, azul `#4A6D8C` 4.84:1, gris `#5E6873` 5.04:1, dorado `#755B00` 5.73:1, peligro `#9B2C2C` 6.68:1 y subrayado `#7D8A96` (`clientEditable`) ≥ 3:1. |
 | Objetivos de 48 px | PASS · medidos en Edge en `Confirmar pedido`, `Guardar venta`, filas en el lugar y radios `PaperRow plain`. |
+
+## Lote Android de #165 y #166 (4 de diciembre)
+
+Se probó en el emulador Android 15 de 16 KB con el APK de QA x86_64 y datos ficticios, sin cuenta real. Resultados:
+
+- **Conversión:**
+  - pantalla única con cada dato en el lugar;
+  - el primer Atrás cierra el teclado, el segundo pregunta antes de salir y el tercero conserva el borrador ([captura](E-024/android-atras-salir.png)).
+- **Detalle del pedido (#165):**
+  - D1-0001 muestra el ramo, la clienta, el saldo y los movimientos ([captura](E-024/android-detalle-165.png));
+  - «Anotar pago» abre el teclado numérico, y Atrás lo cierra antes de salir;
+  - la agenda muestra el pedido nuevo.
+- **Texto grande:**
+  - a 320 px con texto al 200 % las etiquetas partían palabras a la mitad;
+  - con la corrección (`fontScale` ≥ 1.5), cada fila pone la etiqueta arriba y el valor debajo ([captura](E-024/android-conversion-texto-200.png));
+  - PASS con el APK `d72776708fa4b00e…`.
+
+Capturas adicionales: [conversión en reposo](E-024/android-conversion.png).
+
+Este lote cierra la deuda `debt-e5d6cff77a90` de #165.
+
+Fuera de este cambio, con texto al 200 % aparecieron cortes previos en el inicio de Cotizar («Por presupuesto»), en la tarjeta de la vista previa («TOTAL» y la vigencia) y en las etiquetas de la barra inferior. Quedan en el issue #190.
