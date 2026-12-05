@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 5 de diciembre de 2026: resumen y conclusiones de la tesis
+
+- **Secciones finales de la tesis (#143).**
+  - El resumen (228 palabras) y sus palabras clave sustituyen el marcador de los preliminares.
+  - Las conclusiones reproducen los nueve objetivos específicos del capítulo I y citan la evidencia de cada uno; tiempo, autonomía, olvidos e impacto quedan como `[PENDIENTE: medición con MACA]`.
+  - El capítulo IV separa las actividades realizadas hasta el 4 de diciembre de las programadas (sesión con MACA, piloto, medición, capacitación, despliegue y manuales). [Conclusiones](../tesis/conclusiones.md).
 ## 3 de diciembre de 2026: conversión a pedido y venta en tienda en una sola pantalla
 
 - **Conversión a pedido y venta en tienda (#166).**
