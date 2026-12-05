@@ -1,4 +1,7 @@
-"""Models the wrapping paper of a bouquet in Blender: back and base, so every bouquet stands like Favorito.
+"""Experiment of 28 Nov 2026 (version 3), discarded: not part of the default 3D process. The modeled paper
+looked fake next to the photographic front.
+
+Models the wrapping paper of a bouquet in Blender: back and base, so every bouquet stands like Favorito.
 
     python armar_envoltura.py <projected.glb> <photo.png with alpha> <output.glb> [--cono 0.0] [--pliegues 10]
 

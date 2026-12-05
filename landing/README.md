@@ -176,6 +176,41 @@ Antes de subir esta página a internet, falta completar con la florería:
 
 - Los 22 ramos están en `assets/3d-web-v2/` y `modelos3d.json` apunta a ellos. Todos siguen el mismo estándar que los ramos bien fotografiados: de pie, cabeza de flores arriba, cono de papel con su moño en la base, 1 unidad de alto y la misma postura inicial.
 - **Cómo se hicieron** (`3d-fuente/`): TRELLIS desde la foto (o, para los 9 fotografiados desde arriba o acostados, desde una vista de pie generada con FLUX.2 klein a partir de la foto real, `regenerar_de_pie.py` y `trellis_de_pie.py`); la foto proyectada al frente para que el texto y los colores sean los reales (`proyectar_foto.py`); 70 % de la malla, color a 2048 px y Draco (`optimizar_glb_v2.py`, en lote con `lote_v2.py`).
-- **Descartado:** una envoltura modelada por detrás (`armar_envoltura.py`) se veía postiza junto al frente fotográfico; no se usa.
+- **Descartado:** una envoltura modelada por detrás (`armar_envoltura.py`, versión 3) se veía postiza junto al frente fotográfico; no se usa.
 - **Limitación conocida:** en «Gerberas redondo» y «Gerbera corazón», TRELLIS repite las flores en la parte de atrás. Otras semillas dieron el mismo resultado; se conserva la versión actual.
+
+### Proceso predeterminado para un ramo nuevo
+
+Es el mismo proceso de la versión 2 y corre todo en la PC. Hace falta ComfyUI en `127.0.0.1:8188` con las recetas de `generacion-de-contenido` y Blender 5.2. La GPU hace un trabajo a la vez: antes de empezar, descarga el modelo de LM Studio. Los scripts están en `3d-fuente/`.
+
+1. **Foto sin fondo:** guarda la foto de MACA sin fondo como `assets/ramos/<id>.webp`. Para quitar el fondo usa la receta `recorte-transparente`. Agrega el ramo a `ramos.json`.
+2. **Encuadre de la foto:** `python preparar_foto.py <id>`. Deja la foto como la esperan TRELLIS y la tarjeta: `maca-<id>.png` en la entrada de ComfyUI y `assets/ramos-norm/<id>.webp`. No reemplaza archivos existentes sin `--forzar`.
+3. **Malla:**
+   - Si la foto muestra el ramo de pie, corre `python lote_3d.py`. Solo procesa los ramos que todavía no tienen modelo.
+   - Si la foto está tomada desde arriba o con el ramo acostado:
+     1. Corre `python regenerar_de_pie.py <id>` y elige a ojo la semilla más fiel a la foto real.
+     2. Corre `python trellis_de_pie.py <id>:<semilla>` y agrega `<id>` a `STANDING` en `lote_v2.py`.
+     3. Corre `python preparar_foto.py <id> --desde de-pie/pie-<id>-s<semilla>-alfa_00001_.png --solo-tarjeta --forzar`, para que la tarjeta muestre la vista de pie.
+4. **Modelo publicado:** `python lote_v2.py`. Proyecta la foto al frente, optimiza el modelo y deja la previa en `previas-v2/<id>_0.png`, `_1` y `_2`. El script registra el ramo en `modelos3d.json` con un encuadre inicial, la mediana de los 22 ya calibrados. Nunca reescribe una entrada existente.
+5. **Revisión:** abre la página en `127.0.0.1:8090` y ajusta a ojo `encuadre` (radio de `orbit` y altura de `target`) hasta que el escaneo nazca sobre la foto de la tarjeta.
+
+### Lo que no funcionó: el experimento del 5 de diciembre
+
+Se buscó un modelo con mejor espalda para Frida y ninguna vía superó a la versión 2. El frente es lo que se ve al entrar y en el vaivén de ±40°, y solo la versión 2 lo conserva como la foto. Las capturas de la comparación no se versionan porque muestran el material de MACA.
+
+| Vía | Resultado |
+|---|---|
+| Vistas laterales y trasera generadas con FLUX.2 klein | Casi no giró el ramo: devolvió el mismo frente |
+| Vistas generadas en Gemini web | Espalda e izquierda creíbles; la «derecha» repetía la izquierda |
+| TRELLIS multivista en la PC (`multivista_trellis.py`) | Volumen completo, pero el papel sale en astillas y el frente pierde la foto |
+| Gemini web, incluso en Canvas o como prototipo HTML | No entrega mallas 3D |
+| ChatGPT web | Un `.glb` de rebanadas apiladas en forma de copa; no se reconocen flores |
+| Codex | Cuatro fotos planas cruzadas; al girar se nota que son planos |
+| Hunyuan3D-2.1 gratis en Hugging Face | Solo la forma, porque la textura excede la GPU gratuita; con la foto proyectada queda un embudo |
+
+Para quien lo intente de nuevo:
+
+- **Elevación:** las vistas para multivista deben tener la misma altura de cámara. La foto real está tomada desde arriba y las vistas generadas a la altura del ramo; TRELLIS rompe el papel al conciliarlas.
+- **Orientación del rig:** en `Pixal3DMultiViewConditioning`, la cámara «left» está en +X, así que en esa vista el frente del ramo debe mirar a la izquierda de la imagen. Con las vistas invertidas el modelo sale ancho y aplastado.
+- **Privacidad:** el proceso predeterminado es local. En este experimento solo la foto del ramo salió a servicios externos, con permiso de Ignacio.
 
