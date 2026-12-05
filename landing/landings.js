@@ -1264,7 +1264,7 @@
       <!-- Salida continua en marfil: Preguntas frecuentes + Política completa sin corte -->
       <section id="politicas-preguntas" class="cp-policies-faq-wrap" aria-labelledby="cp-faq-title">
         <div class="container">
-          <h2 id="cp-faq-title" class="act-heading" tabindex="-1">Preguntas de políticas</h2>
+          <h2 id="cp-faq-title" class="act-heading" tabindex="-1">Preguntas frecuentes</h2>
           <div class="policy-groups-grid">${faqGroupsHtml}</div>
 
           <details id="politica-completa" class="full-policy-drawer">
@@ -1373,7 +1373,7 @@
           <h1 id="res-titulo" class="monograph-title chroma-display">
             <span class="reveal-mask"><span class="reveal-mask-inner">Clientes felices</span></span>
           </h1>
-          <p class="monograph-lead">Mensajes auténticos de quienes ya enviaron un d'tallito. Toca cualquier captura para abrirla completa.</p>
+          <p class="monograph-lead">Mensajes auténticos de quienes ya enviaron un d'tallito.</p>
 
           <div class="spotlight-split">
             <div class="spotlight-polaroid-trigger">
@@ -1402,7 +1402,7 @@
           <div class="deck-header">
             <div>
               <h2 id="resenas-mazo-titulo" class="deck-heading">Mazo de polaroids</h2>
-              <p class="deck-sub">Desliza con el dedo o usa las flechas · 6 seleccionadas</p>
+              <p class="deck-sub">6 seleccionadas</p>
             </div>
             <div class="deck-nav" role="group" aria-label="Mover mazo de reseñas">
               <button type="button" id="deck-prev" class="viewer-ctrl-btn" aria-label="Reseña anterior">←</button>
@@ -2157,26 +2157,75 @@
     [1.000, [255, 253, 249]]
   ];
 
-  const CP_BACKGROUND_SWATCHES = CP_BG_STOPS.map(([, rgb]) => `rgb(${rgb.join(", ")})`);
+  // Luz de tarde (#142, decisión D1): en Noche y Atardecer el recorrido cambia sus tonos claros por los de
+  // esa luz, los mismos que luz-de-tarde.css da a --cp-cream y --cp-paper. El azul tinta no cambia.
+  const CP_ATMO_SWAPS = {
+    noche: {
+      "46,74,99": [32, 51, 69],
+      "121,152,181": [28, 44, 60],
+      "234,242,247": [24, 38, 52],
+      "245,241,234": [22, 35, 48],
+      "245,236,213": [30, 38, 44],
+      "237,242,233": [24, 40, 40],
+      "255,253,249": [27, 42, 57]
+    },
+    atardecer: {
+      "234,242,247": [228, 226, 220],
+      "245,241,234": [233, 222, 201],
+      "245,236,213": [235, 220, 188],
+      "237,242,233": [222, 226, 207],
+      "255,253,249": [241, 230, 211]
+    }
+  };
+  let cpStopsAtmosphere = "";
+  let cpStops = CP_BG_STOPS;
+  let cpSwatches = [];
+
+  function cpStopsForAtmosphere(cache) {
+    const atmosphere = document.body.dataset.atmosphere || "dia";
+    if (atmosphere !== cpStopsAtmosphere) {
+      cpStopsAtmosphere = atmosphere;
+      const swaps = CP_ATMO_SWAPS[atmosphere] || {};
+      cpStops = CP_BG_STOPS.map(([position, rgb]) => [position, swaps[rgb.join(",")] || rgb]);
+      cpSwatches = cpStops.map(([, rgb]) => `rgb(${rgb.join(", ")})`);
+      cache.backgroundSegment = -1;
+    }
+    return cpStops;
+  }
 
   function paintCpBackground(progress, cache) {
-    const end = CP_BG_STOPS.findIndex(([position], idx) => idx > 0 && progress <= position);
-    const [startG, startRgb] = CP_BG_STOPS[end - 1];
-    const [endG, endRgb] = CP_BG_STOPS[end];
+    const stops = cpStopsForAtmosphere(cache);
+    const end = stops.findIndex(([position], idx) => idx > 0 && progress <= position);
+    const [startG, startRgb] = stops[end - 1];
+    const [endG, endRgb] = stops[end];
     const mix = rangeEase(progress, startG, endG);
     const [base, overlay] = cache.background;
     if (cache.backgroundSegment !== end) {
       cache.backgroundSegment = end;
-      base.style.backgroundColor = CP_BACKGROUND_SWATCHES[end - 1];
-      overlay.style.backgroundColor = CP_BACKGROUND_SWATCHES[end];
+      base.style.backgroundColor = cpSwatches[end - 1];
+      overlay.style.backgroundColor = cpSwatches[end];
     }
-    const before = CP_BACKGROUND_SWATCHES[end - 1];
-    const after = CP_BACKGROUND_SWATCHES[end];
+    const before = cpSwatches[end - 1];
+    const after = cpSwatches[end];
     overlay.style.opacity = before === after ? "0" : String(mix);
     const [r, g, b] = startRgb.map((channel, idx) => Math.round(channel + (endRgb[idx] - channel) * mix));
     cache.lastBgRgb = `rgb(${r}, ${g}, ${b})`;
     return 0.299 * r + 0.587 * g + 0.114 * b > 142 ? "light" : "dark";
   }
+
+  // Al cambiar de luz con Cómo pedir abierto, el fondo se repinta en el acto con el mismo fundido de la luz.
+  // Un solo temporizador: si la luz cambia otra vez antes de terminar, el anterior no corta el fundido nuevo.
+  let cpAtmoFadeTimer = 0;
+  new MutationObserver(() => {
+    if (!cpCache || cpCache.reduced || document.body.dataset.activeView !== "como-pedir") return;
+    const layers = Array.from(cpCache.background);
+    const ms = parseFloat(getComputedStyle(document.body).getPropertyValue("--atmo-ms")) || 1800;
+    layers.forEach((layer) => { layer.style.transition = `background-color ${ms}ms cubic-bezier(0.42, 0, 0.25, 1)`; });
+    cpCache.initialized = false;
+    updateComoPedirScenes(cpCache.container);
+    window.clearTimeout(cpAtmoFadeTimer);
+    cpAtmoFadeTimer = window.setTimeout(() => layers.forEach((layer) => { layer.style.transition = ""; }), ms + 80);
+  }).observe(document.body, { attributes: true, attributeFilter: ["data-atmosphere"] });
 
   function getCpGeometry() {
     const cache = cpCache;

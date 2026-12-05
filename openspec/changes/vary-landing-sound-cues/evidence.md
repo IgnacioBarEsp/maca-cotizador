@@ -49,6 +49,44 @@
 - **PASS · Sin regresión.** `qa-luz-de-tarde.mjs` y `qa-como-pedir.mjs` terminan sin errores.
 - **WARN · `qa-nosotras-taller.mjs`.** Falla en `founders`: a 0,69 del recorrido, el panel activo es `taller-maca-titulo` en vez de `founder-stephanie`. No lo causa este cambio: falla igual con los ajustes apartados y con Luz de tarde desconectada. Queda para revisar la expectativa del recorrido.
 
+## Decisiones de Ignacio (ronda 2)
+
+5 de diciembre de 2026. Ignacio eligió en el tablero privado de decisiones: D1 B (Cómo pedir oscuro en Noche, y en penumbra en Atardecer), D2 C (en celular, la foto antes de los botones, sin «Cómo pedir»), D3 A (Redes sigue igual), D4 C (sin líneas de ayuda en catálogo y vitrina, con textos más cortos en Reseñas), D5 C (en celular, el engrane deja solo el interruptor de Luz). D6, el precio en el ramo abierto, queda pendiente para MACA. También pidió corregir la luz del escaneo en las orillas y renombrar «Preguntas de políticas» a «Preguntas frecuentes».
+
+- **PASS · D1, Cómo pedir sigue la luz.** Las bandas claras y el pie usan variables por luz en `luz-de-tarde.css`. El fondo del recorrido usa una tabla por luz en `landings.js` y se vuelve a pintar con fundido cuando cambia la luz. Con movimiento normal y reducido, a 360 y 1280 px, el medidor de contraste da 0 textos por debajo de 4,5:1 en Noche y Atardecer. Aparece una marca a 360 px con movimiento reducido: «Llegamos a tu puerta» y «Tarjeta.» quedan bajo la barra inferior, y la misma marca sale en Día. Es un artefacto de la medición, no un cambio de este ajuste. El botón dorado conserva su tinta azul (`#243A4E`).
+- **PASS · D2, primer vistazo en celular.** A 360 y 768 px, la foto (y 262 y 283) queda antes de los botones (y 528 y 601), y el botón de la guía no se muestra. A 1280 px no cambia. Desborde 0.
+- **PASS · D4, líneas de ayuda.** Se quitaron las líneas del catálogo y de la vitrina. La regla CSS que queda sin uso no se borra. Reseñas dice «Mensajes auténticos de quienes ya enviaron un d'tallito.» y el mazo dice «6 seleccionadas».
+- **PASS · D5, engrane en celular.** A 360 px, las tres opciones de luz no se muestran (`display: none`). El interruptor mide 72 × 48 y su nombre accesible es «Luz actual: Día. Cambiar a Atardecer», y cambia al tocarlo. 0 errores de consola.
+- **PASS · Luz del escaneo.** El resplandor y la estela eran rectángulos que terminaban de golpe en las orillas, y en Noche se notaba más. Ahora son elipses que adelgazan y se apagan hacia los lados. Capturas a 1280 px en Día, Atardecer y Noche.
+- **PASS · Preguntas frecuentes.** El título de la sección de Cómo pedir dice «Preguntas frecuentes».
+- **PASS · Sin regresión.** `qa-luz-de-tarde.mjs` y `qa-como-pedir.mjs` terminan con `errors: []`.
+- **Prueba en frío (señal).** Portada a 360 px: PASA. El evaluador entendió que es para ver los ramos y pedir por WhatsApp. El primer vistazo marca FALLA porque el orden fue ramos → botón → burbuja, no título → ramos → botón. Según la regla del protocolo, solo cuenta como falla si la acción se ve antes de lo que importa. Aquí los ramos se ven antes que el botón, y además es la alternativa C que eligió Ignacio. Cómo pedir en Noche a 1280 px: PASA, y el primer vistazo también PASA. Evaluador local, no una florista.
+- **PASS · Música y Redes.** Prueba en Edge con un iframe dentro de la primera tarjeta de Redes. Al enfocarlo, la ganancia de la música baja de 0,22 a 0 y el anuncio dice «Música en pausa mientras ves la publicación.». Al tocar la página con la tarjeta visible, sigue en 0. Al bajar hasta que la tarjeta sale, vuelve a 0,22. Al enfocar de nuevo y cambiar a Inicio, también vuelve a 0,22. Los únicos errores de consola son «Permissions policy violation: unload» de los iframes de Facebook e Instagram: son de terceros y ya existían.
+- **PASS · Cambio rápido de luz.** En Cómo pedir, con Día → Atardecer → Noche en 1 s, el fundido sigue activo a los 2 s y se limpia al terminar. Antes, el primer temporizador lo cortaba (hallazgo 2 de Codex).
+- **Capturas** en el tablero privado `docs/residencia/private/diseno/auditoria-decisiones/img/r2/`, sin versionar.
+
+### Auditoría del paso 5 (ronda 2)
+
+| Medida | Evidencia |
+|---|---|
+| ¿Se arregla con el dato? | Sí en el escaneo, en «Preguntas frecuentes», en el texto de Reseñas y en el mazo: son valores y nombres. D1, D2 y D5 cambian la forma de una pantalla, así que pasaron por el tablero y Ignacio eligió antes del código. |
+| Modelo de la florista | Quien entra por el celular busca primero los ramos y luego cómo pedir (auditoría de la landing). Por eso la foto va antes de los botones. De noche, una página clara en medio de la luz oscura se siente como un error (comentario de Ignacio). |
+| Elementos | Portada a 360 px: título, frase, foto y dos botones, más el encabezado y la barra inferior. Engrane a 360 px: 7 elementos (título, Música, Efectos, dos niveles, Luz y su interruptor). Ninguno pasa de 12. |
+| Líneas de ayuda | Se quitaron dos y no se agregó ninguna. |
+| Patrones y tamaños | Las bandas nocturnas usan los tonos de Noche de Catálogo y Reseñas. El interruptor de Luz es el mismo del encabezado. El botón dorado sigue siendo el único gesto dorado de cada pantalla. |
+| Prueba en frío | Portada a 360 px: PASA. Cómo pedir en Noche a 1280 px: PASA. |
+| Primer vistazo | Cómo pedir en Noche: PASA. Portada a 360 px: la herramienta marca FALLA (ramos → botón → burbuja). Por la regla del protocolo no es falla, porque la acción no se ve antes de lo que importa, y es la alternativa C que eligió Ignacio. |
+
+### Revisión adversarial (ronda 2)
+
+Codex revisó el diff, la spec y las capturas, desde un contexto limpio y en solo lectura: 0 Blockers, 2 Majors y 1 Question.
+
+| # | Severidad | Hallazgo | Resolución |
+|---|---|---|---|
+| 1 | Major → Minor (código y diseño) | En celular, `display: contents` muestra la foto antes de los botones, pero el lector de pantalla y el teclado siguen el DOM: botones y luego fotos. | **Reclasificado.** El orden del DOM es el orden de importancia: el lector llega primero a la acción, y el sentido no depende del orden (WCAG 1.3.2). El desfase solo afecta a quien usa teclado con la pantalla a menos de 960 px, con el foco visible. Mover los botones en el DOM cambiaría la composición de escritorio que Ignacio aprobó. El comentario del CSS ya dice que el DOM no cambia, así que la afirmación de que dice lo contrario se refuta. |
+| 2 | Major (código) | Dos cambios de luz seguidos: el temporizador del primero cortaba el fundido del segundo. | **Corregido.** Un solo temporizador (`cpAtmoFadeTimer`) que se cancela antes de crear otro. Verificado en Edge. |
+| 3 | Question (diseño) | Faltaba la tabla del paso 5, y 2.2 y 2.3 siguen abiertas. | **Atendido.** La tabla está arriba. Las capturas quedan fuera del repositorio, como las de las pruebas de QA (`landing/capturas/` también está ignorada). 2.2 (el oído de Ignacio) y 2.3 siguen abiertas a propósito, antes de archivar. |
+
 ## Revisión adversarial
 
 5 de diciembre de 2026. Codex revisó el código y el diseño desde un contexto limpio y solo lectura: 0 Blockers, 2 Majors y 1 Minor. Triaje:

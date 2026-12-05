@@ -354,6 +354,8 @@
     let manualAtmosphere = null;
     let requestId = 0;
     let pauseTimer = 0;
+    let embedDucked = null; // iframe de Redes que bajó la música
+    let embedWatch = null;
     let fxLayer = null;
     let fxAnimations = [];
     let fxCleanupTimer = 0;
@@ -1099,7 +1101,7 @@
 
     const musicRange = bindVolume("music-volume", 22, (value) => {
       musicVolume = value;
-      if (requested && !track.paused) setMusicGain(value, 0.08);
+      if (requested && !track.paused && !embedDucked) setMusicGain(value, 0.08);
     });
     bindVolume("effects-volume", 100, (value) => {
       bridge.setEffectsVolume(value);
@@ -1344,6 +1346,7 @@
       stopInvite();
       const id = ++requestId;
       window.clearTimeout(pauseTimer);
+      releaseEmbedDuck(false);
       requested = !requested;
       syncMusicToggle();
 
@@ -1391,6 +1394,53 @@
         if (id === requestId && requested) failMusic();
       }
     });
+
+    /* Redes (#142): al entrar a un Reel o a una publicación incrustada, la música baja a cero para no
+       encimarse con el audio del video. El iframe es de otro origen y no avisa cuando reproduce; al tocarlo,
+       la ventana pierde el foco y el iframe queda como elemento activo, y esa es la señal. La música vuelve
+       cuando la tarjeta sale de la pantalla o la persona cambia de página, no al volver a tocar la página,
+       porque el video puede seguir sonando. */
+    function embedFrameInFocus() {
+      const el = document.activeElement;
+      return el && el.tagName === "IFRAME" && el.closest(".ig-embed-card") ? el : null;
+    }
+
+    function releaseEmbedDuck(restore) {
+      if (!embedDucked) return;
+      embedDucked = null;
+      if (embedWatch) { embedWatch.disconnect(); embedWatch = null; }
+      if (restore && requested && !track.paused) setMusicGain(musicVolume, RESUME_FADE_SECONDS);
+    }
+
+    function duckForEmbed(frame) {
+      if (!requested || track.paused || embedDucked === frame) return;
+      const wasDucked = Boolean(embedDucked);
+      if (embedWatch) embedWatch.disconnect();
+      embedDucked = frame;
+      if (!wasDucked) {
+        setMusicGain(0, 0.4);
+        announce("Música en pausa mientras ves la publicación.");
+      }
+      if (!("IntersectionObserver" in window)) return;
+      embedWatch = new IntersectionObserver((entries) => {
+        if (entries.every((entry) => entry.isIntersecting)) return;
+        const other = embedFrameInFocus();
+        if (other && other !== embedDucked) duckForEmbed(other);
+        else releaseEmbedDuck(true);
+      });
+      embedWatch.observe(frame.closest(".ig-embed-card"));
+    }
+
+    window.addEventListener("blur", () => {
+      window.setTimeout(() => {
+        const frame = embedFrameInFocus();
+        if (frame) duckForEmbed(frame);
+      }, 0);
+    });
+
+    new MutationObserver(() => {
+      if (embedDucked && document.body.dataset.activeView !== "redes") releaseEmbedDuck(true);
+    }).observe(document.body, { attributes: true, attributeFilter: ["data-active-view"] });
 
     window.MacaAtmosphere = {
       resolveTargetForTime(rawTime) {

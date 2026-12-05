@@ -46,7 +46,15 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, ligadas a la músi
 
 #### Scenario: Noche
 - **WHEN** la luz es Noche
-- **THEN** la página muestra luz de luna blanca que entra desde la esquina superior derecha, sin dorado solar, y el texto de Catálogo, Reseñas y Nosotras conserva contraste legible sobre azul.
+- **THEN** la página muestra luz de luna blanca que entra desde la esquina superior derecha, sin dorado solar, y el texto de Catálogo, Cómo pedir, Reseñas y Nosotras conserva contraste legible sobre azul.
+
+#### Scenario: Cómo pedir sigue la luz
+- **WHEN** la persona está en Cómo pedir con la luz en Noche o en Atardecer, con o sin movimiento reducido
+- **THEN** las bandas claras de pasos, políticas, preguntas frecuentes y pie pasan a azul noche con texto marfil en Noche, y a un papel más cálido y oscuro en Atardecer, con contraste de al menos 4,5:1 en el texto.
+
+#### Scenario: Luz en el engrane del celular
+- **WHEN** la pantalla mide menos de 520 px y la persona abre el engrane
+- **THEN** la fila Luz muestra un solo interruptor de 48 px de alto que pasa a la luz siguiente y anuncia la luz actual y la siguiente.
 
 #### Scenario: Movimiento reducido en Luz de tarde
 - **WHEN** la persona usa movimiento reducido
@@ -64,6 +72,18 @@ La landing SHALL integrar «The Quiet Bloom» dentro del encabezado vigente con 
 - **WHEN** se activa Música por primera vez
 - **THEN** la pista se funde en aproximadamente dos segundos, entra en bucle y sigue entre sublandings. Los pétalos caen una vez si está habilitado el movimiento.
 
+#### Scenario: Publicación de Redes
+- **WHEN** la música suena y la persona entra a un Reel o a una publicación incrustada de Redes
+- **THEN** la música baja a cero y lo anuncia, y vuelve con su volumen cuando la tarjeta sale de la pantalla o la persona cambia de página. Volver a tocar la página con la tarjeta visible no la regresa.
+
 #### Scenario: Ajuste independiente
 - **WHEN** se abre el engrane y se ajusta un canal
 - **THEN** el panel aparece a la derecha o debajo del engrane sin cambiar el tamaño ni la posición del encabezado. Cambia el nivel solicitado sin iniciar un canal apagado ni afectar el otro.
+
+### Requirement: Primer vistazo en celular
+
+La portada SHALL mostrar en celular el título, la frase y la foto de los ramos antes de los botones, y SHALL dejar dos botones: pedir por WhatsApp y ver ramos.
+
+#### Scenario: Portada a menos de 960 px
+- **WHEN** la persona abre la portada en una pantalla de menos de 960 px
+- **THEN** ve el título, la frase y la foto de los ramos antes de los botones, sin el botón de la guía de pedido, y sin desborde horizontal.

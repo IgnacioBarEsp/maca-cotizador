@@ -15,7 +15,8 @@
 ## 4. Ajustes de la auditoría
 
 - [x] 4.1 Aplicar los ajustes de valor de la auditoría general: letra mínima de 12 px, ancho de lectura de las políticas, título de Reseñas en la serif, flores del encabezado en Noche, áreas de 48 px, burbuja de WhatsApp verde y color de la barra del navegador por luz.
-- [ ] 4.2 Aplicar las alternativas que elija Ignacio en el tablero de decisiones (Cómo pedir en Noche, primer vistazo en celular, Redes, líneas de ayuda y panel del engrane).
+- [x] 4.2 Aplicar las alternativas que elija Ignacio en el tablero de decisiones (Cómo pedir en Noche, primer vistazo en celular, Redes, líneas de ayuda y panel del engrane).
+- [x] 4.3 Bajar la música mientras se ve un Reel o una publicación incrustada de Redes (comentario externo de Gemini).
 
 ## 2. Evidencia
 

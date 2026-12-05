@@ -821,6 +821,56 @@ body[data-atmosphere="noche"][data-active-view="nosotras"] .brand-wordmark { opa
 body[data-atmosphere="noche"] .founder-tone-paper { background: #203345; }
 body[data-atmosphere="noche"] .founder-tone-sage { background: #1F2F29; }
 
+/* Cómo pedir sigue la luz (#142, decisión D1 de Ignacio): sus bandas claras usan --cp-paper y --cp-cream,
+   que no dependen de --chroma-bg. Noche las pasa a azul noche con texto marfil; Atardecer las pone en penumbra. */
+body[data-atmosphere="noche"] #view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next),
+body[data-atmosphere="noche"][data-active-view="como-pedir"] .site-footer {
+  --cp-paper: #1B2A39;
+  --cp-cream: #162330;
+  --cp-ink: #F8F3E8;
+  --cp-navy: #F8F3E8;
+  --cp-gold-text: #F3D27A;
+  --chroma-ink: #F8F3E8;
+  --chroma-muted: #D5E0EA;
+  --chroma-accent: #F3D27A;
+  --chroma-rule: rgba(255, 253, 249, 0.2);
+  --color-paper: #1B2A39;
+  --color-ink: #F8F3E8;
+  --color-text: #D7E1EA;
+  --color-blue: #9AB6D0;
+  --color-line: rgba(255, 255, 255, 0.22);
+  --color-line-strong: rgba(255, 255, 255, 0.42);
+  --color-gold-text: #F3D27A;
+  color: var(--cp-ink);
+}
+
+body[data-atmosphere="noche"][data-active-view="como-pedir"] .site-footer { background-color: #111C27; }
+
+/* «Vista 3D ilustrativa» era verde oscuro sobre el panel nocturno del ramo abierto. */
+body[data-atmosphere="noche"] .dialog-3d-caption { color: #D5E0EA; }
+
+/* El botón dorado conserva su tinta azul aunque la banda pase a texto marfil. */
+body[data-atmosphere="noche"] #view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next) .btn-primary { color: #243A4E; }
+
+body[data-atmosphere="atardecer"] #view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next),
+body[data-atmosphere="atardecer"][data-active-view="como-pedir"] .site-footer {
+  --cp-paper: #F1E6D3;
+  --cp-cream: #E9DEC9;
+  --cp-gold-text: #5C4300;
+  --color-paper: #EFE4D1;
+}
+
+#view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next) {
+  transition:
+    background-color var(--atmo-ms, 1800ms) cubic-bezier(0.42, 0, 0.25, 1),
+    color var(--atmo-ms, 1800ms) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-atmosphere="noche"][data-active-view="como-pedir"] { background: #162330; }
+  body[data-atmosphere="atardecer"][data-active-view="como-pedir"] { background: #EAE0CE; }
+}
+
 body[data-atmosphere="noche"][data-chroma="navy"] { --chroma-bg: #192B3B; }
 body[data-atmosphere="noche"][data-chroma="sage"] { --chroma-bg: #202E20; }
 body[data-atmosphere="noche"][data-chroma="midnight"] { --chroma-bg: #152331; }
@@ -1194,6 +1244,8 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
 /* Responsivo: ocultar del encabezado en móvil estrecho (<520px), en flujo (520–1359px), en ala derecha (>=1360px) */
 @media (max-width: 519px) {
   .atmo-sky-toggle { display: none; }
+  /* Decisión D5 de Ignacio: en el celular, la píldora del engrane basta; anuncia la luz actual en su nombre. */
+  #audio-settings .atmosphere-options { display: none; }
 }
 
 @media (min-width: 520px) {
