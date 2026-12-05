@@ -24,6 +24,7 @@ export interface Factor {
   label: string;
   multiplier: string;
   isBase: boolean;
+  isPromo?: boolean;
 }
 
 export interface Totals {
@@ -31,7 +32,7 @@ export interface Totals {
   factorCost: Rational;
   plainCost: Rational;
   costCents: number;
-  references: { factorId: string; label: string; multiplier: string; priceCents: number }[];
+  references: { factorId: string; label: string; multiplier: string; priceCents: number; isPromo?: boolean }[];
 }
 
 export function lineCost(line: QuoteLine): Rational {
@@ -79,6 +80,7 @@ export function totals(lines: QuoteLine[], factors: Factor[]): Totals {
     label: factor.label,
     multiplier: factor.multiplier,
     priceCents: priceFromCosts({ factorCost, plainCost }, factor.multiplier),
+    ...(factor.isPromo ? { isPromo: true } : {}),
   }));
   return { factorCost, plainCost, costCents, references };
 }

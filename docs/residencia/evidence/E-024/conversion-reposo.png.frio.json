@@ -1,0 +1,42 @@
+{
+  "captura": "conversion-reposo.png",
+  "sha256": "0a57841e87c70de7c4272afd1a4bad752f160637163a097d25ba175d49cc6d6e",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-03T08:32:39.477Z",
+  "esperado": {
+    "proposito": "Apartar la cotización como pedido anotando fecha, modalidad de entrega y anticipo",
+    "accion_principal": "Confirmar y guardar el pedido apartado"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la pantalla de resumen para revisar los detalles finales de un pedido antes de confirmarlo.",
+    "accion_principal": "Se guarda el pedido formalmente en mi lista de pedidos y se registra la venta.",
+    "dudas": [
+      "¿Por qué dice 'Sin anticipo' si normalmente necesito que me paguen una parte por adelantado?",
+      "¿Qué pasa exactamente si le doy clic a 'Continuar sin anticipo'?",
+      "¿Este pedido ya se marca como pagado o solo como apartado?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente que la pantalla sirve para confirmar y guardar el pedido tras revisar los detalles.",
+  "primer_vistazo": {
+    "esperado": [
+      "título Apartar Rosas rojas de muestra y foto del ramo",
+      "filas de fecha, entrega y anticipo subrayadas",
+      "botón Confirmar pedido al pie"
+    ],
+    "miro": [
+      "el bloque de texto grande y oscuro en la parte superior izquierda",
+      "la forma ovalada de color rojizo en la esquina superior derecha",
+      "las líneas horizontales delgadas y grises en el centro"
+    ],
+    "zonas": [
+      1,
+      1,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

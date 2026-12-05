@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
+import { activeQuotePromo, isExpired, lineFromMaterial } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { resolveFactors } from '../../../shared/src/domain/workshop-pricing';
 import { LEGACY_PRICING_V3 } from '../../scripts/fixtures/legacy-pricing-v3';
@@ -12,7 +12,7 @@ import { UnlinkedTransport } from '../sync/http-transport';
 import { runSessionAction } from '../shell/session-action';
 import {
   anotherVersion, changedPriceSuggestion, createClientFromPicker, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, loadQuotes, openBouquetQuote,
-  newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
+  newClientName, readQuotes, repriceDraft, resizeDraft, saveClient, saveClientField, saveDraft, saveQuoteAsModel, searchClients, selectQuoteReference, toggleSeasonPrices, transitionQuote, useSuggestedPrice,
   type ClientInput,
 } from './repository';
 import { unreadableText } from '../ui/labels';
@@ -738,6 +738,57 @@ describe('cotizaciones y clientes de la app', () => {
     expect(newClientName(clients, '  LIA FICTICIA ')).toBeNull();
     expect(newClientName(clients, '(555) 000-0001')).toBeNull();
     expect(newClientName(clients, '   ')).toBeNull();
+  });
+
+  it('conserva la selección de promoción al editar título y no la reactiva si el taller la retiró (#135)', async () => {
+    const factors = [
+      { id: 'base', label: 'Al 100 %', multiplier: '3', isBase: true },
+      { id: 'habitual', label: 'Habitual', multiplier: '2', isBase: false },
+      { id: 'promo', label: 'Promoción Día de Muertos', multiplier: '2', isBase: false, isPromo: true },
+    ];
+    const line = lineFromMaterial({
+      id: 'm1', name: 'Flor ficticia', kind: 'flor', recipeUnit: 'tallo',
+      packagePriceCents: 10000, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true, active: true, synonyms: [],
+    }, 'unidad', '1', false);
+    const initial = editDraft({
+      entry: 'cero', modelId: null, variantId: null, clientId: null, title: 'Ramo promoción',
+      lines: [line], useSeasonPrices: false, costCents: 10000,
+      references: [
+        { factorId: 'base', label: 'Al 100 %', multiplier: '3', priceCents: 30000 },
+        { factorId: 'habitual', label: 'Habitual', multiplier: '2', priceCents: 20000 },
+        { factorId: 'promo', label: 'Promoción Día de Muertos', multiplier: '2', priceCents: 20000, isPromo: true },
+      ],
+      finalPriceCents: 30000, manualPriceReferenceCents: null, effectiveFactor: '3.0000',
+      finalReason: null, shareImage: false, id: null, status: 'borrador', base: null,
+    }, {});
+
+    const selected = selectQuoteReference(initial, 'promo');
+    expect(selected.finalPriceCents).toBe(20000);
+    expect(selected.references.find((r) => r.factorId === 'promo')?.selected).toBe(true);
+
+    // Editar título mantiene selección e isPromo.
+    const renamed = editDraft(selected, { title: 'Ramo renombrado' });
+    expect(renamed.references.find((r) => r.factorId === 'promo')?.selected).toBe(true);
+
+    // Editar precio manualmente limpia selected.
+    const manual = editDraft(renamed, { finalPriceCents: 18000 });
+    expect(manual.references.some((r) => r.selected)).toBe(false);
+
+    const uniquePromo = repriceDraft(initial, [], false, factors.filter(({ id }) => id !== 'habitual'));
+    const matchingManual = editDraft(uniquePromo, { finalPriceCents: 20000 });
+    expect(activeQuotePromo(matchingManual)).toBeNull();
+    expect(activeQuotePromo(editDraft(matchingManual, { title: 'Otro título' }))).toBeNull();
+    expect(activeQuotePromo(selectQuoteReference(matchingManual, 'promo'))?.factorId).toBe('promo');
+
+    const replacementPromo = { ...factors[2]!, id: 'otra-promo', label: 'Otra promoción' };
+    expect(activeQuotePromo(repriceDraft(renamed, [], false, [factors[0]!, replacementPromo]))).toBeNull();
+
+    // draftPricesChanged detecta cambio en isPromo y repriceDraft nunca reactiva promo retirada.
+    const withoutPromo = factors.slice(0, 2);
+    expect(draftPricesChanged(renamed, withoutPromo, 'independent')).toBe(true);
+    const repriced = repriceDraft(renamed, [], false, withoutPromo, 'independent');
+    expect(repriced.references.some((r) => r.isPromo)).toBe(false);
+    expect(repriced.references.some((r) => r.selected)).toBe(false);
   });
 
   it('mantiene el mismo precio y hasta siete decimales al abrir un tamaño o cambiar dentro del cotizador (#180)', async () => {

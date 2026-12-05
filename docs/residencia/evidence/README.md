@@ -40,4 +40,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-027 — Consistencia de precios por tamaño](E-027-keep-quote-size-price-consistent.md) — #180: paridad de cantidades y precios al cambiar tamaño dentro del cotizador.
 - [E-034 — Catálogo B con pestañas y cuadrícula de fotos](E-034-catalog-tabs-grid.md) — #120: pestañas Ramos/Insumos, cuadrícula fotográfica unificada, desplazamiento independiente, «+» directo, Excel al pie y recorrido en Edge.
 
+- [E-033 — Fechas especiales y precio de promoción](E-033-special-dates-reminders.md) — #135: verificación local del aviso, la promoción preparada y la tarjeta del cliente.
+- [E-024 — Convertir en pedido en una sola pantalla](E-024-order-conversion-single-screen.md) — #166: alternativa A y P1–P6, plegado en anticipo, saneamiento y venta en tienda en Edge.
+
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

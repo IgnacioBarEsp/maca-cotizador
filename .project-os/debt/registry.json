@@ -692,11 +692,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-03",
-      "updatedAt": "2026-12-03",
-      "resolution": null
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "order-conversion-single-screen",
+        "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md (Lote Android de #165 y #166, 4 dic 2026): detalle D1-0001, Anotar pago con teclado numérico y Atrás, agenda y conversión en Android 15 de 16 KB con datos ficticios."
+      }
     },
     {
       "id": "debt-23573e6f85b4",
@@ -766,6 +769,41 @@
       "resolution": {
         "flow": "order-receipt-fixed-share-android",
         "evidence": "docs/residencia/evidence/E-031-order-receipt-fixed-share.md. Android: PNG con y sin foto, respaldo de texto y pie fijo accesible con fuente al 200 por ciento."
+      }
+    },
+    {
+      "id": "debt-70e1112570df",
+      "title": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "description": "Comprobar Atrás nativo en la ficha del ramo (#168)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "consequence": "La ficha, la guarda del borrador y el retorno de foco están verificados en Edge. Falta repetir la guarda y el cambio de foco en Android.",
+      "remediation": "En QA Android editar un ramo ficticio, pulsar dos veces Atrás del sistema y comprobar que el borrador continúa. Verificar que el foco vuelve al disparador al cerrar la búsqueda con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "bouquet-sheet-in-place",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "bouquet-sheet-in-place-android",
+        "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md. Android conservó el borrador tras dos pulsaciones de Atrás y TalkBack volvió a Agregar flor o insumo por ambas rutas."
       }
     },
     {
@@ -874,27 +912,27 @@
       }
     },
     {
-      "id": "debt-f1ff665cb5e9",
-      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
-      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "id": "debt-b82458fb57a8",
+      "title": "Verificar entrega y arranque desde Fechas especiales en Android (#135)",
+      "description": "Verificar entrega y arranque desde Fechas especiales en Android (#135)",
       "category": "technical-debt",
       "severity": "minor",
       "transversal": false,
       "critical": false,
       "planOwner": "product-roadmap",
-      "artifact": "product/app/src/ui/OrderKit.tsx",
-      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
-      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "artifact": "product/app/src/platform/notifications.native.ts",
+      "consequence": "La navegación desde un aviso tras un cierre está comprobada con la plataforma simulada. Falta la entrega real con la app cerrada y un aviso de pedido concurrente.",
+      "remediation": "Con el APK de QA, programar un aviso de cada canal, recibir Fechas especiales con la app cerrada y comprobar que abre la promoción sin guardar. Apagar Fechas especiales y verificar que el aviso de Pedidos sigue presente.",
       "evidence": [
         {
           "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "ref": "docs/residencia/evidence/E-033-special-dates-reminders.md",
           "date": "2026-12-03"
         }
       ],
       "occurrences": [
         {
-          "flow": "list-title-filters",
+          "flow": "special-dates-reminders",
           "date": "2026-12-04"
         }
       ],
@@ -904,43 +942,8 @@
       "createdAt": "2026-12-04",
       "updatedAt": "2026-12-04",
       "resolution": {
-        "flow": "quote-history-agenda-android",
-        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
-      }
-    },
-    {
-      "id": "debt-70e1112570df",
-      "title": "Comprobar Atrás nativo en la ficha del ramo (#168)",
-      "description": "Comprobar Atrás nativo en la ficha del ramo (#168)",
-      "category": "technical-debt",
-      "severity": "minor",
-      "transversal": false,
-      "critical": false,
-      "planOwner": "product-roadmap",
-      "artifact": "product/app/src/ui/RamoScreen.tsx",
-      "consequence": "La ficha, la guarda del borrador y el retorno de foco están verificados en Edge. Falta repetir la guarda y el cambio de foco en Android.",
-      "remediation": "En QA Android editar un ramo ficticio, pulsar dos veces Atrás del sistema y comprobar que el borrador continúa. Verificar que el foco vuelve al disparador al cerrar la búsqueda con TalkBack.",
-      "evidence": [
-        {
-          "type": "manual-observation",
-          "ref": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md",
-          "date": "2026-12-03"
-        }
-      ],
-      "occurrences": [
-        {
-          "flow": "bouquet-sheet-in-place",
-          "date": "2026-12-04"
-        }
-      ],
-      "issue": null,
-      "status": "resolved",
-      "exception": null,
-      "createdAt": "2026-12-04",
-      "updatedAt": "2026-12-04",
-      "resolution": {
-        "flow": "bouquet-sheet-in-place-android",
-        "evidence": "docs/residencia/evidence/E-026-bouquet-sheet-in-place.md. Android conservó el borrador tras dos pulsaciones de Atrás y TalkBack volvió a Agregar flor o insumo por ambas rutas."
+        "flow": "special-dates-reminders-android",
+        "evidence": "docs/residencia/evidence/E-033-special-dates-reminders.md. Android 15 entregó con la pantalla apagada, abrió la promoción desde frío con cero escrituras y conservó notificaciones de Pedidos al apagar Fechas."
       }
     },
     {
@@ -976,6 +979,41 @@
       "resolution": {
         "flow": "keep-quote-size-price-consistent-android",
         "evidence": "docs/residencia/evidence/E-027-keep-quote-size-price-consistent.md. Android 15, 16 KB, 360 por 800: precio 519.99 y cantidad 0.66665 en Catálogo y editor. El teclado nativo recibe 0.6666501."
+      }
+    },
+    {
+      "id": "debt-f1ff665cb5e9",
+      "title": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "description": "Verificar filtros y foco de Historial y Agenda en Android (#167)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderKit.tsx",
+      "consequence": "El filtro de título, el retorno de foco y la lista de agenda se verificaron en Edge. Falta verificar TalkBack y Atrás del sistema en Android.",
+      "remediation": "En el lote de QA Android abrir los dos filtros con TalkBack, elegir una opción y confirmar que Atrás cierra el filtro y el foco vuelve al título.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-025-list-title-filters.md",
+          "date": "2026-12-03"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "list-title-filters",
+          "date": "2026-12-04"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-04",
+      "updatedAt": "2026-12-04",
+      "resolution": {
+        "flow": "quote-history-agenda-android",
+        "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
       }
     }
   ],

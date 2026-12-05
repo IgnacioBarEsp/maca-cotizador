@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "flow": "order-conversion-single-screen",
+  "date": "2026-12-04",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-e5d6cff77a90",
+      "evidence": "docs/residencia/evidence/E-024-order-conversion-single-screen.md (Lote Android de #165 y #166, 4 dic 2026): detalle D1-0001, Anotar pago con teclado numérico y Atrás, agenda y conversión en Android 15 de 16 KB con datos ficticios."
+    }
+  ],
+  "notes": "Cierre de #166. Revisión adversarial en dos mitades sin Blockers ni Majors; lote Android con #165 en emulador; la corrección de texto al 200 % se verificó en 320 px. Los cortes previos con texto al 200 % en otras pantallas quedan en #190."
+}

@@ -53,7 +53,8 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
           {selected && editable ? (
             <TextInput ref={nameInput} value={name} placeholder="Nombre" placeholderTextColor={color.pricePlaceholder}
               accessibilityLabel={name ? 'Nombre de ' + name : 'Nombre del precio'} maxLength={SHORT_TEXT_MAX}
-              onChangeText={onName} style={styles.nameInput}
+              multiline={promo} submitBehavior="blurAndSubmit"
+              onChangeText={onName} style={[styles.nameInput, promo && styles.promoInput]}
               {...(Platform.OS === 'android' ? { underlineColorAndroid: 'transparent' } : {})} />
           ) : <Text style={[type.heading, !name && styles.faint]}>{name || 'Nombre'}</Text>}
           {promo && <View accessible accessibilityLabel="Promoción de fecha especial"><Icon name="bow" size={16} /></View>}
@@ -86,6 +87,7 @@ const styles = StyleSheet.create({
   nameLine: { flexDirection: 'row', gap: space.xs, alignItems: 'center' },
   nameInput: { ...type.heading, minHeight: TARGET, minWidth: TARGET, flex: 1, zIndex: 1, padding: 0,
     textDecorationLine: 'underline', textDecorationColor: color.priceEditableSelected },
+  promoInput: { textAlignVertical: 'top' },
   cost: { flexDirection: 'row', alignItems: 'baseline', gap: space.xs, flexShrink: 0 },
   faint: { color: color.pricePlaceholder },
   loss: { color: color.danger },

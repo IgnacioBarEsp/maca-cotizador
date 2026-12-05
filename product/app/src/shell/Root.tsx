@@ -12,7 +12,8 @@ import { PricingRangeError } from '../../../shared/src/domain/pricing';
 import type { ModelRecord } from '../catalog/repository';
 import { reminderDestination } from '../order/notifications';
 import type { OrderRecord, OrderSource } from '../order/repository';
-import { listenForOrderReminder } from '../platform/notifications';
+import { listenForOrderReminder, listenForSpecialDateReminder } from '../platform/notifications';
+import { resolveSpecialDateOpenTarget } from '../specialDates/notifications';
 import { draftFromRecord, editDraft, openBouquetQuote, recoverQuoteDraft, type QuoteDraft, type QuoteRecord } from '../quote/repository';
 import { passphraseProblem } from '../storage/web-crypto';
 import { CatalogScreen } from '../ui/CatalogScreen';
@@ -174,6 +175,7 @@ function Shell({ api }: { api: SessionApi }) {
   useEffect(() => {
     setKeepPricesScope(null);
   }, [settingsScope]);
+  const [preparedPromo, setPreparedPromo] = useState<{ key: string; name: string } | null>(null);
   const status = saveStatus({ linked: Boolean(api.session?.linkedCode), state: api.report?.state ?? null, pending: api.pending, notices: api.failed.length + api.conflicts.length });
   const changeTab = (next: Tab) => {
     api.setMessage('');
@@ -243,6 +245,28 @@ function Shell({ api }: { api: SessionApi }) {
   useEffect(() => {
     if (reminderReady) return listenForOrderReminder((ids) => openReminder.current(ids));
   }, [reminderReady]);
+  const specialDateReady = api.phase === 'lista' && api.catalog !== null;
+  const openSpecialDate = useRef<(payload: { dateId?: string; name?: string }) => void>(() => {});
+  openSpecialDate.current = (payload) => {
+    const name = resolveSpecialDateOpenTarget(payload, api.specialDates.dates);
+    if (!name) return;
+    const open = () => {
+      setPreparedPromo({ key: randomUUID(), name });
+      setQuote(null);
+      setConversion(null);
+      setCounterPicker(false);
+      setPickingBouquet(null);
+      setOpenOrderId(null);
+      setHistory(false);
+      setTab('ajustes');
+    };
+    // A bouquet with unsaved changes asks first, like changing tabs (#168).
+    if (tab === 'catalogo' && catalogGuard.current && !catalogGuard.current(open)) return;
+    open();
+  };
+  useEffect(() => {
+    if (specialDateReady) return listenForSpecialDateReminder((payload) => openSpecialDate.current(payload));
+  }, [specialDateReady]);
   const pricesVisible = tab === 'ajustes';
   const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'Cotizar';
   return (
@@ -261,6 +285,7 @@ function Shell({ api }: { api: SessionApi }) {
             aria-hidden={Platform.OS !== 'web' && !pricesVisible} importantForAccessibility={pricesVisible ? 'auto' : 'no-hide-descendants'}>
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
               <AjustesScreen key={settingsScope} api={api} status={status} onOpenQuote={openQuote}
+                preparedPromo={preparedPromo} onConsumePreparedPromo={() => setPreparedPromo(null)}
                 active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPricesScope(page === 'precios' ? settingsScope : null)} />
             </BackScope>
           </View>}

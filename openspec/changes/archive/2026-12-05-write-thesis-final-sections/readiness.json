@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 143,
+  "change": "write-thesis-final-sections",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate (validate --all --strict --no-interactive): 18 passed y 0 failed; write-thesis-final-sections válido en modo estricto (5 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/tesis/conclusiones.md, capitulo-4-metodologia.md, README.md y scripts/thesis/preliminares.md existen; npm run residency:state:check: PASS residency-state-review (write-thesis-final-sections) y PASS private-sources (15 carpetas privadas ignoradas y sin archivos rastreados) (5 dic 2026). Exportador: node --test scripts/thesis/exportar.test.mjs: 6 PASS y 0 FAIL; node scripts/thesis/exportar.mjs generó dist/tesis.docx y dist/tesis.pdf (ignorados por Git) (5 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 11 archivos Markdown tocados o nuevos (git status): 58 enlaces relativos, 0 rotos (5 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que enlaza conclusiones.md y el capítulo IV. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "La revisión adversarial (https://github.com/IgnacioBarEsp/maca-cotizador/issues/143#issuecomment-7436894099) contrastó cada conclusión con su objetivo y su evidencia: tiempo, autonomía, olvidos e impacto quedan como [PENDIENTE: medición con MACA]; sin nombres, precios, factores ni rutas privadas de MACA.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/143",
+      "justification": "Issue con historia original y enriquecida; gate de propose ejecutado antes de crear el change.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/143#issuecomment-7436894099",
+      "justification": "Revisor independiente en solo lectura: 0 Blockers, 3 Majors, 2 Minors y 2 Questions; todos corregidos o respondidos. 0 Blockers y 0 Majors abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-final-sections/proposal.md",
+      "justification": "Change de documentación: solo la superficie documentation; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-final-sections/residency-state-review.json",
+      "justification": "Seis guías revisadas el 5 de diciembre de 2026; se actualizó el registro de actualizaciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/122#issuecomment-7300156041",
+      "justification": "Deriva vigente del flujo de aprobación: Ignacio revisará la tesis completa al final en lugar de aprobar cada sección (30 de noviembre de 2026). Este change no abre deriva nueva; las conclusiones quedan fuera de la exportación hasta que exista el capítulo VI, registrado en el assessment de deuda.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura el marcador del resumen, retira conclusiones.md y la sección 4.8; no hay código, datos ni servicios.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/143#issuecomment-7436894099",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
