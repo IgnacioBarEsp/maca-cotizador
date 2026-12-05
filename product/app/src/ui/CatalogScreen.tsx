@@ -98,6 +98,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const programmaticTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const programmaticTarget = useRef<CatalogTab | null>(null);
+  const restoring = useRef<Record<CatalogTab, boolean>>({ ramos: false, insumos: false });
+  const restoreTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const catalog = api.catalog;
   const models = useMemo(() => catalog?.models ?? [], [catalog]);
@@ -111,6 +113,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   useEffect(() => () => {
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
+    if (restoreTimer.current) clearTimeout(restoreTimer.current);
   }, []);
 
   useLayoutEffect(() => {
@@ -119,16 +122,36 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     pagerRef.current?.scrollTo({ x: activeIndex * pagerWidth, animated: false });
   }, [pagerWidth, open]);
 
-  // Returning from an item, or crossing 600/900 px (which remounts both grids with new columns), keeps each side's
-  // own vertical position (R-10).
+  function restoreScroll(side: CatalogTab) {
+    const list = side === 'ramos' ? ramosListRef.current : insumosListRef.current;
+    list?.scrollToOffset({ offset: scrollOffsets.current[side], animated: false });
+  }
+
+  // Returning from an item, or crossing 600/900 px (which remounts both grids with new columns), restores each side's
+  // own vertical position. A grid that has not measured its cards by the next frame clamps the offset, so for a second
+  // each side retries whenever its content grows (R-10).
   useEffect(() => {
     if (open !== null) return;
+    restoring.current = { ramos: scrollOffsets.current.ramos > 0, insumos: scrollOffsets.current.insumos > 0 };
     const frame = requestAnimationFrame(() => {
-      ramosListRef.current?.scrollToOffset({ offset: scrollOffsets.current.ramos, animated: false });
-      insumosListRef.current?.scrollToOffset({ offset: scrollOffsets.current.insumos, animated: false });
+      restoreScroll('ramos');
+      restoreScroll('insumos');
     });
+    if (restoreTimer.current) clearTimeout(restoreTimer.current);
+    restoreTimer.current = setTimeout(() => { restoring.current = { ramos: false, insumos: false }; }, 1000);
     return () => cancelAnimationFrame(frame);
   }, [open, columns]);
+
+  // A hidden grid, or one still measuring its cards, clamps the offset: that scroll is not the person moving the list,
+  // so it never overwrites the saved position. Any other movement is the person's and ends the retries.
+  function handleListScroll(side: CatalogTab, event: NativeSyntheticEvent<NativeScrollEvent>) {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const maxY = contentSize.height - layoutMeasurement.height;
+    if (layoutMeasurement.height <= 0 || maxY <= 0) return;
+    if (contentOffset.y >= maxY - 2 && scrollOffsets.current[side] > maxY + 2) return;
+    if (Math.abs(contentOffset.y - scrollOffsets.current[side]) > 2) restoring.current[side] = false;
+    scrollOffsets.current[side] = contentOffset.y;
+  }
 
   // On the web the hidden side stays painted for the swipe, so it is made inert: its cards, the Excel row and the
   // switch leave the Tab order and cannot be activated while the other side is selected (R-15).
@@ -201,6 +224,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const handleQueryChange = (value: string) => {
     setQuery(value);
     scrollOffsets.current = { ramos: 0, insumos: 0 };
+    restoring.current = { ramos: false, insumos: false };
     ramosListRef.current?.scrollToOffset({ offset: 0, animated: false });
     insumosListRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
@@ -355,7 +379,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                   removeClippedSubviews={Platform.OS !== 'web'}
                   keyboardShouldPersistTaps="handled"
                   scrollEventThrottle={32}
-                  onScroll={(event) => { scrollOffsets.current.ramos = event.nativeEvent.contentOffset.y; }}
+                  onScroll={(event) => handleListScroll('ramos', event)}
+                  onContentSizeChange={() => { if (restoring.current.ramos) restoreScroll('ramos'); }}
                   renderItem={({ item }) => (
                     <View style={{ width: cardWidth }}>
                       <CatalogRamoCard
@@ -403,7 +428,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                   removeClippedSubviews={Platform.OS !== 'web'}
                   keyboardShouldPersistTaps="handled"
                   scrollEventThrottle={32}
-                  onScroll={(event) => { scrollOffsets.current.insumos = event.nativeEvent.contentOffset.y; }}
+                  onScroll={(event) => handleListScroll('insumos', event)}
+                  onContentSizeChange={() => { if (restoring.current.insumos) restoreScroll('insumos'); }}
                   renderItem={({ item }) => (
                     <View style={{ width: cardWidth }}>
                       <InsumoCard

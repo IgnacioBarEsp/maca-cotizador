@@ -36,7 +36,7 @@ El modo habitual de Vitest falla al iniciar sus procesos por el mismo `spawn EPE
 
 ## Capturas y recorrido
 
-El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. Las cinco capturas versionadas en `E-034/` corresponden a la revisión anterior. La regeneración está pendiente de ejecutar el navegador de pruebas.
+El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. Las cinco capturas versionadas en `E-034/` corresponden a la revisión anterior. La regeneración está pendiente de ejecutar el navegador de pruebas. El 5 de diciembre de 2026 el recorrido pasó en Edge hasta el texto al 200 % en 320 × 560. Ahí falla solo el área útil de la cuadrícula, y sigue en #190. Con esa aserción tratada como señal, el resto del recorrido pasa. `vitest run`: 48 archivos, 518 pruebas PASS.
 
 ## Autoauditoría del paso 5
 
@@ -51,7 +51,7 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 | ¿Se arregla con el dato? | El modelo mental de la ronda 4 identifica la foto, la presentación y el alta por tipo como parte de la tarea. |
 | Prueba en frío | pendiente (Claude) |
 | Primer vistazo | pendiente (Claude) |
-| Tamaños de texto | Título 28/33, nombre 17/21, precio 16/20, pestañas y ambas utilidades del pie 14/20, nota 12/17 y buscador 15. Texto al 200 % pendiente de verificación de navegador. |
+| Tamaños de texto | Título 28/33, nombre 17/21, precio 16/20, pestañas y ambas utilidades del pie 14/20, nota 12/17 y buscador 15. Texto al 200 %: **PASS** en 360 × 800 y **FAIL** en 320 × 560. En 320 × 560, «Catálogo» se parte en dos líneas y la cuadrícula queda en 200 px, el 36 % de la altura frente al 45 % pedido. Es la misma falla de palabras partidas de #190, y su arreglo visible lo decide Ignacio en ese issue. |
 | Contraste | Borde en reposo `#7D8A96` ≥ 3:1 contra crema y papel, cubierto por `designContract.test.ts`. Texto sobre crema con tinta 8.20:1, gris 5.04:1 y azul 4.84:1. |
 | Objetivos de 48 px | Pestañas, «+», buscador, Excel e interruptor tienen un mínimo de 48 px en código. Medición de navegador pendiente. |
 
@@ -69,20 +69,20 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 | D-08 | Pie en 14/20, interruptor activo en tinta y buscador en 15. Una línea separa la cuadrícula del bloque de utilidades. |
 | D-09 | Decidido. Cero acentos dorados, fotos sobre crema e importes con centavos. |
 | R-01 | Añadido el manejo del fin de arrastre sin inercia. Pendiente el dispositivo Android. |
-| R-02 | Recorrido ampliado con arrastre táctil real y regreso de ficha a la pestaña y posición previas. Ejecución pendiente. |
+| R-02 | Recorrido ampliado con arrastre táctil real y regreso de ficha a la pestaña y posición previas. **PASS** en Edge (5 dic 2026). |
 | R-03 | El precio cero se muestra y anuncia como `$0.00`. |
 | R-04 | Retirada la vista previa del borrador al resolver D-01. |
 | R-05 | Pendiente. Medir y, según resultados, optimizar la búsqueda y el render con 200 ramos y 500 insumos. |
 | R-06 | Pendiente. Medir la preparación inicial de fotos y la actividad de la pestaña oculta. |
-| R-07 | El recorrido amplía la cobertura de foco, cambio de pestaña, regreso y posición. Ejecución en navegador y cobertura física pendientes. |
+| R-07 | El recorrido amplía la cobertura de foco, cambio de pestaña, regreso y posición. **PASS** en Edge (5 dic 2026). La cobertura física sigue pendiente. |
 | R-08 | Pendiente. Precisar mutaciones visuales de tarjetas y proporción fotográfica. |
 | R-09 | Estado vacío de la casa y acceso a Excel al pie. El estado sin catálogo cargado queda pendiente. |
-| R-10 | Restauración de posición al cambiar de columnas implementada. Recorrido ampliado, ejecución pendiente. |
+| R-10 | **PASS** en Edge (5 dic 2026), en tres corridas seguidas. Las comprobaciones son la vuelta de una ficha y el paso de 360 a 620 px y de vuelta en ambos lados. Una cuadrícula oculta o que aún mide sus tarjetas recorta la posición; ese desplazamiento ya no sobrescribe la posición guardada. Durante un segundo, cada lado reintenta cuando crece su contenido. |
 | R-11 | «Desde un ramo» usa la tarjeta anterior. Catálogo renderiza su propia tarjeta. |
 | R-12 | El contrato de importación comprueba el pie de ambos paneles. |
 | R-13 | Los paneles conservan un ancho explícito. Pendiente la comprobación en Galaxy S21. |
 | R-14 | Pendiente de decisión sobre `CatalogMenu.tsx` y `describeInsumo`. Ambos se conservan. |
-| R-15 | Panel web inactivo con `inert`. El recorrido comprueba Tab en ambos sentidos. Ejecución pendiente. |
+| R-15 | Panel web inactivo con `inert`. El recorrido comprueba Tab en ambos sentidos. **PASS** en Edge (5 dic 2026). |
 
 ## Verificación física y cierre
 
