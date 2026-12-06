@@ -38,9 +38,12 @@ El dueño es la landing estática de MACA. No hay datos, Worker ni app involucra
 
 2. **El viaje es un módulo aparte: `luz-cielo.js` y `luz-cielo.css`.**
    - Dibuja el astro, el cielo, las sombras, el arco de la portada y las superficies, pero no guarda estado.
-   - El contrato con la casa es una sola llamada: `viajar({ desde, hacia, fase }, aplicarTinta)`. El módulo llama a `aplicarTinta()` cuando el cielo cruza su punto medio.
-   - Sin el módulo, con movimiento reducido o con la pestaña oculta, la casa aplica la luz de una vez. El rollback por partes queda así simple.
-   - En `applyAtmosphereAttr`, el atributo se retrasa hasta ese punto en lugar de ponerse y revertirse. Se separan la duración de la tinta (300 ms) y la del ambiente (1600 ms).
+   - El contrato con la casa es una sola llamada: `viajar({ hacia, fase }, aplicar)`. El módulo llama a `aplicar(luz, ms)` cada vez que el cielo cruza un límite:
+     - entre claro y oscuro, la tinta cambia en 300 ms;
+     - entre Día y Atardecer, el ambiente cambia en 1600 ms.
+   - En Cómo pedir y Redes, que tienen su propio cielo, la luz se aplica al empezar el viaje. El astro viaja igual.
+   - Sin el módulo, con movimiento reducido o con la pestaña oculta, la casa aplica la luz de una vez, como en #142. El rollback por partes queda así simple.
+   - En `applyAtmosphereAttr`, el atributo se retrasa hasta cada límite en lugar de ponerse y revertirse. Los radios y la píldora muestran la elección desde el clic.
    - Alternativa descartada: meterlo todo en `luz-de-tarde.js`. Pasaría de 2400 líneas, con una revisión más difícil y sin un corte limpio para revertir.
 
 3. **La línea de tiempo del viaje se mide en T, con periodo 1.**
@@ -74,9 +77,9 @@ El dueño es la landing estática de MACA. No hay datos, Worker ni app involucra
    - Tiene `hidden` fuera de Noche, así que no recibe foco.
    - Activarlo pide a la casa la fase. El guiño de la frase 3 sale una vez por visita, guardado en `sessionStorage` con `try/catch`.
 
-9. **La primera pintura usa un script en línea, al inicio de `index.html`.** Lee `?ambiente=` y la elección guardada, y pone `data-atmosphere`, `data-fase` y `theme-color` antes de pintar. No carga nada externo.
+9. **La primera pintura usa un script en línea, como primer hijo de `<body>` en `index.html`.** Lee `?ambiente=` y la elección guardada, y pone `body[data-atmosphere]`, `html[data-fase]` y `theme-color` antes de pintar. Va en `body` porque la casa pinta con `body[data-atmosphere]`. No carga nada externo.
 
-10. **Modo ligero.** Se activa con `navigator.connection.saveData` o con pocos núcleos o poca memoria. Usa un cielo de un color, menos cuadros (20 por tramo), motivos quietos y nada de pétalos.
+10. **Modo ligero.** Se activa con `navigator.connection.saveData`, con 4 núcleos o menos o con 4 GB de memoria o menos; el S21 no entra. Usa un cielo de un color, menos cuadros (20 por tramo), motivos quietos y nada de pétalos.
 
 11. **Toques.** Un manejador pasivo en el documento ignora botones, enlaces, imágenes, tarjetas, texto y superficies. Suelta a lo más 6 motivos de la luz actual, con al menos 0,28 s entre ráfagas, y borra cada nodo al terminar.
 

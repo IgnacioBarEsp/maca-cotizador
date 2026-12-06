@@ -155,6 +155,8 @@ try {
   }
 
   async function openFresh(url) {
+    // #195: la luz elegida a mano se guarda; una visita nueva empieza sin ella.
+    try { await evaluate("try { localStorage.removeItem('maca_landing_atmosphere_v1'); localStorage.removeItem('maca_landing_phase_v1'); } catch (_e) {} true"); } catch (_e) {}
     await send("Page.navigate", { url });
     await waitFor("document.readyState === 'complete' && !!window.MacaApp && !!window.MacaAtmosphere && !MacaApp.getIntroState().active");
   }
@@ -165,8 +167,9 @@ try {
       const panel = document.getElementById("audio-settings");
       const glints = fx ? Array.from(fx.querySelectorAll(".fx-glint path")).map((p) => p.getAttribute("fill")) : [];
       return {
-        fxCount: document.querySelectorAll(".atmo-transition-fx").length,
-        transition: fx ? fx.dataset.transition : null,
+        // #195: con el cielo (luz-cielo.js) no hay coreografía; el viaje del cielo es la capa de transición.
+        fxCount: document.querySelectorAll(".atmo-transition-fx").length + (window.MacaCielo && MacaCielo.__debug.anims ? 1 : 0),
+        transition: fx ? fx.dataset.transition : (window.MacaCielo && MacaCielo.__debug.anims ? MacaAtmosphere.getState().lastTrip : null),
         sunsetWaves: fx ? fx.querySelectorAll(".fx-sunset-wave").length : 0,
         pollen: fx ? fx.querySelectorAll(".fx-pollen").length : 0,
         leaves: fx ? fx.querySelectorAll(".fx-leaf").length : 0,
@@ -573,7 +576,9 @@ try {
 
   // ---------- 5. Regresiones: pausa a mitad, error de audio, fronteras horarias y reduced motion ----------
   await setViewport(1280, 800, false);
-  await openFresh(BASE + "?visita=recarga&hora=15:00");
+  // #195: la hora de Atardecer depende del sol del día en que corre la QA: media hora antes de la puesta.
+  const horaTarde = await evaluate("(() => { const s = MacaAtmosphere.__macaResolveSolar(new Date()).sunset - 30; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(Math.floor(s % 60)).padStart(2, '0'); })()");
+  await openFresh(BASE + "?visita=recarga&hora=" + horaTarde);
   await click("#music-toggle");
   await waitFor("!document.querySelector('#music-track').paused");
   await pause(750);
@@ -594,16 +599,16 @@ try {
   report.checks.audioErrorNoTransition = "PASS";
 
   // Fronteras horarias + reduced motion 21:00
-  const boundarySamples = ["19:29", "19:30", "23:59", "00:00", "05:59", "06:00", "15:00"];
-  const boundaries = await evaluate(`Object.fromEntries(${JSON.stringify(boundarySamples)}.map((t) => [t, MacaAtmosphere.resolveTargetForTime(t).target]))`);
+  // #195: la primera música sigue el sol de Zamora (NOAA). El 5 de diciembre sale a las 07:10 y se pone a las 18:10.
+  const boundarySamples = ["03:00", "07:30", "12:00", "17:00", "18:45", "23:59"];
+  const boundaries = await evaluate(`Object.fromEntries(${JSON.stringify(boundarySamples)}.map((t) => { const [h, m] = t.split(":").map(Number); const r = MacaAtmosphere.__macaResolveSolar(new Date(2026, 11, 5, h, m)); return [t, r.target + (r.phase ? "/" + r.phase : "")]; }))`);
   assert.deepEqual(boundaries, {
-    "19:29": "atardecer",
-    "19:30": "noche",
-    "23:59": "noche",
-    "00:00": "noche",
-    "05:59": "noche",
-    "06:00": "atardecer",
-    "15:00": "atardecer"
+    "03:00": "noche/madrugada",
+    "07:30": "dia",
+    "12:00": "dia",
+    "17:00": "atardecer",
+    "18:45": "noche",
+    "23:59": "noche"
   });
 
   await openFresh(BASE + "?visita=recarga&hora=21:00");

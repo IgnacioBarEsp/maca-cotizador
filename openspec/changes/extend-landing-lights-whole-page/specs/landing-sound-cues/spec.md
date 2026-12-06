@@ -72,7 +72,7 @@ Los pétalos SHALL ser exclusivos de Día.
 
 ### Requirement: Viaje de la luz
 
-Al cambiar de luz, un solo astro SHALL recorrer su arco: Día a la izquierda, Atardecer al centro, y en Noche se vuelve luna a la derecha. El cielo SHALL pasar por las horas intermedias con colores de la paleta de la casa. La tinta del texto SHALL cambiar cuando el cielo cruza su punto medio. Las sombras, el arco de la portada y las superficies SHALL seguir al cielo.
+Al cambiar de luz, un solo astro SHALL recorrer su arco: Día a la izquierda, Atardecer al centro, y en Noche se vuelve luna a la derecha. El cielo SHALL pasar por las horas intermedias con colores de la paleta de la casa. La tinta del texto SHALL cambiar cuando el cielo cruza cada límite entre claro y oscuro. Las sombras, el arco de la portada y las superficies SHALL seguir al cielo.
 
 #### Scenario: Contraste durante el viaje
 - **WHEN** la luz cambia entre cualesquiera dos luces a 390 × 844

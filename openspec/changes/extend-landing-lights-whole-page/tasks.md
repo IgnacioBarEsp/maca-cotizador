@@ -1,13 +1,13 @@
 ## 1. Estado y hora
 
-- [ ] 1.1 En `luz-de-tarde.js`, poner la fase Madrugada dentro de Noche, guardar la elección manual (luz y fase) y calcular la hora solar de Zamora (NOAA). Probar con fechas fijas el 5 de diciembre: 12:00 da Día, 17:00 Atardecer, 18:45 Noche y 03:00 Madrugada.
-- [ ] 1.2 Retrasar el atributo en `applyAtmosphereAttr`: aplicar la tinta por `aplicarTinta()` y separar la duración de la tinta de la del ambiente. Hacer que `theme-color` siga a la luz y a la fase.
+- [x] 1.1 En `luz-de-tarde.js`, poner la fase Madrugada dentro de Noche, guardar la elección manual (luz y fase) y calcular la hora solar de Zamora (NOAA). Probar con fechas fijas el 5 de diciembre: 12:00 da Día, 17:00 Atardecer, 18:45 Noche y 03:00 Madrugada.
+- [x] 1.2 Retrasar el atributo en `applyAtmosphereAttr`: aplicar la luz por `aplicar(luz, ms)` en cada límite del cielo (300 ms la tinta, 1600 ms Día ↔ Atardecer); sin el módulo, como en #142. Hacer que `theme-color` siga a la luz y a la fase.
 - [ ] 1.3 Agregar el script de primera pintura en `index.html`. Evidencia: la captura del primer cuadro con `?ambiente=noche` y con la elección guardada sale en Noche.
 
 ## 2. Viaje del cielo
 
-- [ ] 2.1 Crear `luz-cielo.js` y `luz-cielo.css`: línea de tiempo T, astro en arco con Resplandor, cielo de espectro, cielo B en reposo, reparto por color y regreso de Noche a Atardecer.
-- [ ] 2.2 Hacer que las sombras de la casa, el arco de la portada, los marcos de los ramos y las franjas del catálogo sigan a T.
+- [x] 2.1 Crear `luz-cielo.js` y `luz-cielo.css`: línea de tiempo T, astro en arco con Resplandor, cielo de espectro, cielo B en reposo, reparto por color y regreso de Noche a Atardecer.
+- [x] 2.2 Hacer que las sombras de la casa, el arco de la portada, los marcos de los ramos y las franjas del catálogo sigan a T.
 - [ ] 2.3 Cubrir las interrupciones, la pestaña oculta y el movimiento reducido (cambio de una vez). Agregar el modo ligero.
 
 ## 3. Motivos y paletas

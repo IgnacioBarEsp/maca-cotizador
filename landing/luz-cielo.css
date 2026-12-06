@@ -1,0 +1,77 @@
+/* #195 · El cielo de la landing. Un astro en arco con Resplandor, un cielo que viaja por el espectro y sombras,
+   arco y superficies que lo siguen. Portado del prototipo que eligió Ignacio (rondas 4 a 7, 5 y 6 dic 2026).
+   La luz y la fase las decide luz-de-tarde.js; luz-cielo.js solo viaja y las aplica en cada límite. */
+
+/* El astro reemplaza al sol del catálogo y a las coreografías entre luces de la casa. */
+:is(.atmo-sun-pool, .atmo-top-sheen, .atmo-sun-rays, .atmo-transition-fx) { display: none !important; }
+
+/* ---------- El astro (ronda 5, arco B; luz B, Resplandor) ---------- */
+.cielo-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.cielo-sky i { position: absolute; display: block; }
+.cielo-astro { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.cielo-ch { left: 0; top: 0; width: 0; height: 0; opacity: 0; }
+.cielo-glow { left: -64vmin; top: -64vmin; width: 128vmin; height: 128vmin; border-radius: 50%; animation: cielo-glow 6.5s ease-in-out infinite; }
+@keyframes cielo-glow { 0%, 100% { scale: 1; } 50% { scale: 1.07; } }
+.cielo-glow-dia { scale: .92; background: radial-gradient(closest-side, rgba(255, 246, 214, .82) 0%, rgba(255, 236, 184, .44) 26%, rgba(255, 230, 170, .14) 58%, rgba(255, 230, 170, 0) 100%); }
+.cielo-glow-tarde { background: radial-gradient(closest-side, rgba(255, 226, 170, .95) 0%, rgba(250, 186, 116, .62) 20%, rgba(240, 150, 100, .24) 52%, rgba(240, 152, 102, 0) 100%); }
+/* Amanecer: al volver de la noche, el sol sube por la izquierda con una luz durazno que se vuelve la de Día. */
+.cielo-glow-alba { scale: 1.08; background: radial-gradient(closest-side, rgba(255, 214, 170, .95) 0%, rgba(252, 178, 138, .7) 22%, rgba(246, 156, 132, .32) 50%, rgba(244, 160, 140, 0) 100%); }
+.cielo-core { left: -9vmin; top: -9vmin; width: 18vmin; height: 18vmin; border-radius: 50%; opacity: .55; }
+.cielo-core-dia { background: radial-gradient(closest-side, rgba(255, 253, 246, .95) 0%, rgba(255, 246, 222, .7) 62%, rgba(255, 240, 200, 0) 100%); }
+.cielo-core-tarde { background: radial-gradient(closest-side, rgba(255, 236, 200, .95) 0%, rgba(252, 206, 150, .7) 62%, rgba(248, 190, 130, 0) 100%); }
+/* La luna es el mismo resplandor, en frío: un halo grande y un centro suave, sin haces. */
+.cielo-mglow { left: -50vmin; top: -50vmin; width: 100vmin; height: 100vmin; border-radius: 50%; animation: cielo-glow 9s ease-in-out infinite;
+  background: radial-gradient(closest-side, rgba(246, 249, 255, .56) 0%, rgba(230, 238, 252, .34) 10%, rgba(210, 224, 246, .14) 30%, rgba(190, 208, 238, .05) 58%, rgba(190, 208, 238, 0) 100%); }
+.cielo-mcore { left: -5vmin; top: -5vmin; width: 10vmin; height: 10vmin; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .95) 0%, rgba(246, 248, 255, .82) 55%, rgba(236, 242, 255, 0) 100%); }
+/* Madrugada: la luna brilla más y la rodea el halo de las noches frías (el anillo de 22°), con el borde de adentro cálido. */
+.cielo-halo { left: -24vmin; top: -24vmin; width: 48vmin; height: 48vmin; border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, transparent 0 74%, rgba(255, 222, 200, .13) 80%, rgba(232, 240, 255, .2) 86%, rgba(220, 232, 255, .07) 92%, transparent 100%); }
+html[data-fase="madrugada"] .cielo-halo { opacity: 1; animation: cielo-halo 10s ease-in-out infinite; }
+html[data-fase="madrugada"] .cielo-mglow { background: radial-gradient(closest-side, rgba(250, 252, 255, .72) 0%, rgba(236, 243, 255, .46) 10%, rgba(216, 229, 250, .2) 30%, rgba(196, 212, 240, .08) 58%, rgba(196, 212, 240, 0) 100%); }
+html[data-fase="madrugada"] .cielo-mcore { scale: 1.12; }
+@keyframes cielo-halo { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
+
+/* ---------- El cielo (ronda 6, B en reposo) ---------- */
+/* Tres colores registrados para que el navegador los mezcle cuadro por cuadro (los cuadros ya vienen en Oklab). */
+@property --cielo-c1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --cielo-c2 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --cielo-c3 { syntax: "<color>"; inherits: false; initial-value: transparent; }
+.cielo-cielo { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(180deg, var(--cielo-c1) 0%, var(--cielo-c2) 55%, var(--cielo-c3) 100%); }
+/* Modo ligero: un solo color (pintarlo cuesta poco) y nada en movimiento continuo. Los motivos quietos van con el grupo 3. */
+html[data-ligero] .cielo-cielo { background: var(--cielo-c2); }
+html[data-ligero] :is(.cielo-glow, .cielo-mglow, .cielo-halo) { animation: none !important; }
+html[data-ligero] .night-star { animation-play-state: paused !important; }
+
+/* ---------- Sombras, arco y superficies (ronda 7) ---------- */
+/* Las sombras de Atardecer y de Noche son las de la casa, pero crecen y se van con el cielo (el JS mueve su opacidad). */
+:is(.atmo-dusk-vignette, .atmo-edge-shade) { display: none !important; }
+.cielo-sombra { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.cielo-vt { background: radial-gradient(ellipse 62% 54% at 50% 41%, transparent 42%, rgba(28, 34, 42, .24) 74%, rgba(22, 29, 38, .48) 100%); }
+.cielo-vn { background: radial-gradient(ellipse 68% 60% at 62% 32%, transparent 40%, rgba(8, 15, 24, .34) 76%, rgba(6, 11, 18, .62) 100%); }
+body[data-chroma="blush"] .cielo-vn { background: radial-gradient(ellipse 68% 60% at 50% 32%, transparent 40%, rgba(8, 15, 24, .34) 76%, rgba(6, 11, 18, .62) 100%); }
+.cielo-et { background: linear-gradient(90deg, rgba(24, 31, 39, .18) 0%, transparent 12%, transparent 88%, rgba(24, 31, 39, .18) 100%), linear-gradient(0deg, rgba(24, 31, 39, .22) 0%, transparent 14%); }
+.cielo-en { background: linear-gradient(90deg, rgba(6, 11, 18, .34) 0%, transparent 13%, transparent 89%, rgba(6, 11, 18, .22) 100%), linear-gradient(0deg, rgba(6, 11, 18, .38) 0%, transparent 16%); }
+
+/* Los marcos de los ramos, el arco de la portada y las franjas del catálogo cambian despacio: no llevan texto encima. */
+:root { --cielo-surf: 1400ms; }
+body[data-atmosphere] .bouquet-frame {
+  transition: background-color var(--cielo-surf) cubic-bezier(.42, 0, .25, 1), border-color var(--cielo-surf) ease; }
+/* El arco de la portada lo mueve el JS al paso del cielo; sin transición propia para que nada se le adelante. */
+body[data-atmosphere] .hero-backdrop { transition: none; }
+@property --cielo-band-c { syntax: "<color>"; inherits: true; initial-value: rgba(237, 242, 233, .55); }
+@property --cielo-band-z { syntax: "<color>"; inherits: true; initial-value: rgba(234, 242, 247, .7); }
+body[data-atmosphere="atardecer"]:is(:not([data-chroma]), [data-chroma=""]) { --cielo-band-c: rgba(183, 198, 172, .58); --cielo-band-z: rgba(183, 200, 202, .56); }
+body[data-atmosphere="noche"]:is(:not([data-chroma]), [data-chroma=""]) { --cielo-band-c: rgba(24, 39, 53, .54); --cielo-band-z: rgba(20, 34, 48, .54); }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] { --cielo-band-c: rgba(45, 40, 72, .54); --cielo-band-z: rgba(45, 40, 72, .54); }
+body[data-atmosphere] .story-section[data-story="catalogo"]::before {
+  background: linear-gradient(180deg, transparent 0%, var(--cielo-band-c) 18%, var(--cielo-band-c) 82%, transparent 100%) !important;
+  transition: --cielo-band-c var(--cielo-surf) cubic-bezier(.42, 0, .25, 1); }
+body[data-atmosphere] .story-section[data-story="zonas"]::before {
+  background: linear-gradient(180deg, transparent 0%, var(--cielo-band-z) 25%, var(--cielo-band-z) 100%) !important;
+  transition: --cielo-band-z var(--cielo-surf) cubic-bezier(.42, 0, .25, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cielo-glow, .cielo-mglow, html[data-fase="madrugada"] .cielo-halo { animation: none; }
+  body[data-atmosphere] .bouquet-frame, .story-section::before { transition: none !important; }
+}

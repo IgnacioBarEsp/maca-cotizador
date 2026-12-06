@@ -8,6 +8,8 @@
   const RESUME_FADE_SECONDS = 0.35;
   const WELCOME_DURATION_MS = 1500;
   const ATMOSPHERES = ["dia", "atardecer", "noche"];
+  const ATMOSPHERE_STORAGE_KEY = "maca_landing_atmosphere_v1";
+  const PHASE_STORAGE_KEY = "maca_landing_phase_v1";
   const NIGHT_START_MINUTES = 19 * 60 + 30;
   const NIGHT_END_MINUTES = 6 * 60;
 
@@ -35,9 +37,42 @@
       }
     }
 
+    const sample = new Date(nowDate);
+    sample.setHours(hours, minutes, 0, 0);
+    const solar = sunTimes(sample);
     const totalMinutes = hours * 60 + minutes;
-    const target = (totalMinutes >= NIGHT_START_MINUTES || totalMinutes < NIGHT_END_MINUTES) ? "noche" : "atardecer";
-    return { target, hours, minutes, source };
+    const sunrise = solar.sunrise.getHours() * 60 + solar.sunrise.getMinutes();
+    const sunset = solar.sunset.getHours() * 60 + solar.sunset.getMinutes();
+    let target = "dia";
+    let phase = "";
+    if (totalMinutes < sunrise) { target = "noche"; phase = "madrugada"; }
+    else if (totalMinutes >= sunset + 30 || totalMinutes < sunrise) target = "noche";
+    else if (totalMinutes >= sunset - 90) target = "atardecer";
+    return { target, phase, hours, minutes, source, sunrise, sunset };
+  }
+
+  // NOAA, Zamora (19.98 N, 102.28 W), UTC-6. Pure except for Date's timezone display.
+  function sunTimes(date) {
+    const n = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
+    const g = (2 * Math.PI / 365) * (n - 1);
+    const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g);
+    const lat = 19.98 * Math.PI / 180;
+    const ha = Math.acos(Math.cos(90.833 * Math.PI / 180) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl)) * 180 / Math.PI;
+    const noon = 720 + 4 * 102.28 - eqt - 360;
+    const atLocal = (mins) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, mins, 0, 0);
+    return { sunrise: atLocal(noon - 4 * ha), sunset: atLocal(noon + 4 * ha) };
+  }
+
+  function readAtmospherePreference() {
+    try { return window.localStorage.getItem(ATMOSPHERE_STORAGE_KEY); } catch (_err) { return null; }
+  }
+
+  function saveAtmospherePreference(atmosphere, phase) {
+    try {
+      window.localStorage.setItem(ATMOSPHERE_STORAGE_KEY, atmosphere);
+      window.localStorage.setItem(PHASE_STORAGE_KEY, phase || "");
+    } catch (_err) {}
   }
 
   function readWelcomeSeen() {
@@ -351,6 +386,10 @@
     let requested = false;
     let hasActivatedMusicThisVisit = false;
     let currentAtmosphere = "dia";
+    // #195: la luz que se ve. Con el cielo (luz-cielo.js) cambia en cada límite del viaje, no al tocar.
+    let shownAtmosphere = "dia";
+    let currentPhase = "";
+    let lastTrip = null;
     let manualAtmosphere = null;
     let requestId = 0;
     let pauseTimer = 0;
@@ -466,9 +505,9 @@
 
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const progress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      targetBranchY = currentAtmosphere === "atardecer" ? (progress - 0.5) * 52 : 0;
-      targetSway = currentAtmosphere === "atardecer" ? Math.sin(progress * Math.PI * 2.5) * 2.4 : 0;
-      targetStarsY = currentAtmosphere === "noche" ? (progress - 0.5) * 40 : 0;
+      targetBranchY = shownAtmosphere === "atardecer" ? (progress - 0.5) * 52 : 0;
+      targetSway = shownAtmosphere === "atardecer" ? Math.sin(progress * Math.PI * 2.5) * 2.4 : 0;
+      targetStarsY = shownAtmosphere === "noche" ? (progress - 0.5) * 40 : 0;
       if (!scrollRaf) {
         scrollRaf = window.requestAnimationFrame(stepScrollMotion);
       }
@@ -508,7 +547,7 @@
     }
 
     function syncMotionAttr() {
-      const shouldBoost = Boolean(requested && !track.paused && currentAtmosphere !== "dia" && !prefersReducedMotion());
+      const shouldBoost = Boolean(requested && !track.paused && shownAtmosphere !== "dia" && !prefersReducedMotion());
       document.body.dataset.afternoonMotion = shouldBoost ? "on" : "off";
     }
 
@@ -1009,49 +1048,80 @@
     const THEME_COLORS = { dia: "#7998B5", atardecer: "#7998B5", noche: "#13212E" };
     function syncThemeColor() {
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", THEME_COLORS[currentAtmosphere] || THEME_COLORS.dia);
+      if (meta) meta.setAttribute("content", THEME_COLORS[shownAtmosphere] || THEME_COLORS.dia);
     }
 
-    function applyAtmosphereAttr(next, durationMs) {
+    function applyAtmosphereAttr(next, durationMs, phase = "") {
       window.clearTimeout(durationResetTimer);
+      const previous = currentAtmosphere;
+      const previousPhase = currentPhase;
       currentAtmosphere = ATMOSPHERES.includes(next) ? next : "dia";
+      currentPhase = phase === "madrugada" && currentAtmosphere === "noche" ? "madrugada" : "";
       const effectiveMs = prefersReducedMotion() ? 160 : durationMs;
-      document.body.style.setProperty("--atmo-ms", effectiveMs + "ms");
-      document.body.dataset.atmosphere = currentAtmosphere;
-      syncThemeColor();
+      // La elección se ve de inmediato en los radios y la píldora; la luz de la página la pone aplicar().
       syncRadios();
-      syncMotionAttr();
-      updateScrollTargets();
-      if (effectiveMs > 600) {
-        durationResetTimer = window.setTimeout(() => {
-          document.body.style.setProperty("--atmo-ms", "420ms");
-        }, effectiveMs + 80);
+      const aplicar = (luz = currentAtmosphere, ms = effectiveMs) => {
+        window.clearTimeout(durationResetTimer);
+        shownAtmosphere = ATMOSPHERES.includes(luz) ? luz : "dia";
+        document.body.style.setProperty("--atmo-ms", ms + "ms");
+        document.body.dataset.atmosphere = shownAtmosphere;
+        syncThemeColor();
+        syncMotionAttr();
+        updateScrollTargets();
+        if (ms > 600) {
+          durationResetTimer = window.setTimeout(() => {
+            document.body.style.setProperty("--atmo-ms", "420ms");
+          }, ms + 80);
+        }
+      };
+      const cielo = window.MacaCielo;
+      const changed = previous !== currentAtmosphere || previousPhase !== currentPhase;
+      if (changed) lastTrip = `${previous}${previousPhase ? "-" + previousPhase : ""}-to-${currentAtmosphere}${currentPhase ? "-" + currentPhase : ""}`;
+      if (changed && effectiveMs > 600 && cielo && typeof cielo.viajar === "function" && !prefersReducedMotion()) {
+        // #195: el cielo viaja y aplica la luz en cada límite; también pone y quita html[data-fase].
+        cielo.viajar({ hacia: currentAtmosphere, fase: currentPhase }, aplicar);
+        return;
       }
+      aplicar(currentAtmosphere, effectiveMs);
+      if (currentPhase) document.documentElement.dataset.fase = currentPhase;
+      else delete document.documentElement.dataset.fase;
+      if (cielo && typeof cielo.iniciar === "function") cielo.iniciar({ luz: currentAtmosphere, fase: currentPhase });
     }
 
-    function setAtmosphere(next, durationMs = MANUAL_ATMO_MS) {
+    function setAtmosphere(next, durationMs = MANUAL_ATMO_MS, phase = "") {
       if (!prefersReducedMotion() && durationMs >= 1000) {
         window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => applyAtmosphereAttr(next, durationMs));
+          window.requestAnimationFrame(() => applyAtmosphereAttr(next, durationMs, phase));
         });
       } else {
-        applyAtmosphereAttr(next, durationMs);
+        applyAtmosphereAttr(next, durationMs, phase);
       }
     }
 
-    const initialEnv = ATMOSPHERES.includes(envOverride) ? envOverride : "dia";
-    applyAtmosphereAttr(initialEnv, 0);
-    if (ATMOSPHERES.includes(envOverride)) manualAtmosphere = initialEnv;
+    const storedEnv = readAtmospherePreference();
+    const initialEnv = ATMOSPHERES.includes(envOverride) ? envOverride : (ATMOSPHERES.includes(storedEnv) ? storedEnv : "dia");
+    const storedPhase = (() => { try { return window.localStorage.getItem(PHASE_STORAGE_KEY) || ""; } catch (_err) { return ""; } })();
+    applyAtmosphereAttr(initialEnv, 0, initialEnv === "noche" ? storedPhase : "");
+    if (ATMOSPHERES.includes(envOverride) || ATMOSPHERES.includes(storedEnv)) manualAtmosphere = initialEnv;
 
     function selectAtmosphereManually(chosen) {
       if (!ATMOSPHERES.includes(chosen) || chosen === currentAtmosphere) return;
       const prev = currentAtmosphere;
       manualAtmosphere = chosen;
+      saveAtmospherePreference(chosen, "");
       setAtmosphere(chosen, MANUAL_ATMO_MS);
-      runAtmosphereTransition(prev, chosen, MANUAL_FX_MS);
+      if (!window.MacaCielo) runAtmosphereTransition(prev, chosen, MANUAL_FX_MS);
       playAtmosphereTransitionSound(prev, chosen);
       const label = chosen === "dia" ? "Luz de día original." : chosen === "atardecer" ? "Luz de tarde activada." : "Luz de noche activada.";
       announce(label);
+    }
+
+    function setFase(next) {
+      const phase = next === "madrugada" && currentAtmosphere === "noche" ? "madrugada" : "";
+      if (phase === currentPhase) return;
+      manualAtmosphere = currentAtmosphere;
+      saveAtmospherePreference(currentAtmosphere, phase);
+      applyAtmosphereAttr(currentAtmosphere, MANUAL_ATMO_MS, phase);
     }
 
     radioButtons.forEach((btn, index) => {
@@ -1381,12 +1451,15 @@
         announce("Música activada.");
 
         if (isFirst && manualAtmosphere === null) {
-          const targetAtmo = resolveTargetForTime(hourOverride).target;
-          if (currentAtmosphere !== targetAtmo) {
+          const resolved = resolveTargetForTime(hourOverride);
+          const targetAtmo = resolved.target;
+          if (currentAtmosphere !== targetAtmo || currentPhase !== resolved.phase) {
             const prev = currentAtmosphere;
-            setAtmosphere(targetAtmo, FIRST_FADE_SECONDS * 1000);
-            runAtmosphereTransition(prev, targetAtmo, FIRST_FADE_SECONDS * 1000);
-            playAtmosphereTransitionSound(prev, targetAtmo);
+            setAtmosphere(targetAtmo, FIRST_FADE_SECONDS * 1000, resolved.phase);
+            if (prev !== targetAtmo) {
+              if (!window.MacaCielo) runAtmosphereTransition(prev, targetAtmo, FIRST_FADE_SECONDS * 1000);
+              playAtmosphereTransitionSound(prev, targetAtmo);
+            }
           }
         }
         syncMotionAttr();
@@ -1443,13 +1516,20 @@
     }).observe(document.body, { attributes: true, attributeFilter: ["data-active-view"] });
 
     window.MacaAtmosphere = {
+      __macaResolveSolar(date) {
+        return resolveTargetForTime(null, date);
+      },
       resolveTargetForTime(rawTime) {
         return resolveTargetForTime(rawTime);
       },
+      setFase,
       getState() {
         const resolved = resolveTargetForTime(hourOverride);
         return {
           atmosphere: currentAtmosphere,
+          phase: currentPhase,
+          shown: shownAtmosphere,
+          lastTrip,
           manualAtmosphere,
           skyToggleState: headerSkyToggle ? headerSkyToggle.dataset.state : null,
           scrollState,

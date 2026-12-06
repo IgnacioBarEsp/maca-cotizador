@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="landings.css?v=20261205g">
   <link rel="stylesheet" href="audio-controls.css?v=20261204c">
   <link rel="stylesheet" href="luz-de-tarde.css?v=20261205e">
+  <link rel="stylesheet" href="luz-cielo.css?v=20261206a">
   <script>
     (() => {
       try {
@@ -50,6 +51,17 @@
   </script>
 </head>
 <body data-section="hero" data-mood="" data-active-view="home">
+  <script>
+    (() => { try {
+      const q = new URLSearchParams(location.search), allowed = ["dia", "atardecer", "noche"];
+      const ambiente = allowed.includes(q.get("ambiente")) ? q.get("ambiente") : (allowed.includes(q.get("modo")) ? q.get("modo") : localStorage.getItem("maca_landing_atmosphere_v1"));
+      const fase = ambiente === "noche" ? (localStorage.getItem("maca_landing_phase_v1") || "") : "";
+      if (ambiente) document.body.dataset.atmosphere = ambiente;
+      if (fase === "madrugada" && ambiente === "noche") document.documentElement.dataset.fase = fase;
+      const colors = { dia: "#7998B5", atardecer: "#7998B5", noche: "#13212E" };
+      const meta = document.querySelector('meta[name="theme-color"]'); if (meta && colors[ambiente]) meta.content = colors[ambiente];
+    } catch (_e) {} })();
+  </script>
   <div id="intro-veil" class="intro-veil" aria-hidden="true"></div>
   <div id="cp-ambient" class="cp-ambient" aria-hidden="true"><div></div><div></div></div>
   <div id="scroll-progress" class="scroll-progress-bar" aria-hidden="true"></div>
@@ -602,6 +614,7 @@
 
   <script src="app.js?v=20261205f" defer></script>
   <script src="landings.js?v=20261205e" defer></script>
-  <script src="luz-de-tarde.js?v=20261205c" defer></script>
+  <script src="luz-cielo.js?v=20261206a" defer></script>
+  <script src="luz-de-tarde.js?v=20261206a" defer></script>
 </body>
 </html>
