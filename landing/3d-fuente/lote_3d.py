@@ -1,9 +1,10 @@
-"""Generates the 3D model of every bouquet in ramos.json, one after another, and keeps modelos3d.json up to date.
+"""Step 2 of the default 3D process: the raw TRELLIS model of every new bouquet in ramos.json, one after another.
 
-For each bouquet: TRELLIS (ComfyUI recipe modelo-3d-trellis) from the normalized photo, then optimizar_glb.py
-(41k triangles, WebP textures, same height) and a preview render. Bouquets that already have a web model are skipped,
-a model ComfyUI already produced is reused, and a new job waits for a free queue, so the batch can be stopped and
-started again without repeating GPU work.
+For each bouquet without a model: TRELLIS (ComfyUI recipe modelo-3d-trellis) from maca-<id>.png (made by
+preparar_foto.py), then a quick version 1 (optimizar_glb.py, 41k triangles) and a preview render as a first check.
+lote_v2.py turns the raw model into the published one and registers it in modelos3d.json; this script never writes
+that file. Bouquets that already have a model are skipped, a model ComfyUI already produced is reused, and a new job
+waits for a free queue, so the batch can be stopped and started again without repeating GPU work.
 """
 import json
 import os
@@ -27,13 +28,6 @@ def log(message):
     print(line, flush=True)
     with open(os.path.join(HERE, 'lote.log'), 'a', encoding='utf-8') as handle:
         handle.write(line + '\n')
-
-
-def save_index(index):
-    tmp = INDEX + '.tmp'
-    with open(tmp, 'w', encoding='utf-8') as handle:
-        json.dump(index, handle, ensure_ascii=False, indent=1)
-    os.replace(tmp, INDEX)
 
 
 def comfy_busy():
@@ -93,9 +87,9 @@ def main():
     for ramo in ramos:
         rid = ramo['id']
         web = os.path.join(WEB, f'{rid}.glb')
-        if os.path.exists(web):
-            index[rid] = f'assets/3d-web/{rid}.glb'
-            save_index(index)
+        # A bouquet that already has a model keeps it: rewriting its entry here would send a published version 2
+        # model (and its calibrated frame) back to this version 1 intermediate.
+        if rid in index or os.path.exists(web):
             continue
         wait_free()
         raw = trellis(rid)
@@ -108,10 +102,8 @@ def main():
             continue
         subprocess.run([sys.executable, os.path.join(HERE, 'vista_previa.py'), web, os.path.join(HERE, 'previas', f'{rid}.png')],
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
-        index[rid] = f'assets/3d-web/{rid}.glb'
-        save_index(index)
-        log(f'{rid}: listo ({os.path.getsize(web) / 1024 / 1024:.1f} MB)')
-    log(f'Lote terminado: {len(index)} de {len(ramos)} ramos con modelo 3D')
+        log(f'{rid}: listo ({os.path.getsize(web) / 1024 / 1024:.1f} MB); sigue lote_v2.py')
+    log('Lote terminado: lote_v2.py publica los modelos nuevos en modelos3d.json')
 
 
 if __name__ == '__main__':

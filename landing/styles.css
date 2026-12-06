@@ -303,48 +303,6 @@ main,
   aspect-ratio: 1200 / 520;
 }
 
-.sound-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  min-width: 48px;
-  padding: 0 16px;
-  border: 1px solid rgba(46, 74, 99, 0.22);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-paper);
-  color: var(--color-ink);
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 2px 6px rgba(46, 74, 99, 0.14);
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 90ms ease-out;
-}
-
-.sound-toggle:active {
-  transform: scale(0.985);
-}
-
-.sound-toggle[aria-pressed="true"] {
-  background-color: var(--color-ink);
-  color: var(--color-paper);
-  border-color: var(--color-ink);
-}
-
-.sound-toggle .sound-icon-on {
-  display: none;
-}
-
-.sound-toggle[aria-pressed="true"] .sound-icon-on {
-  display: block;
-}
-
-.sound-toggle[aria-pressed="true"] .sound-icon-off {
-  display: none;
-}
-
 .header-botanical {
   position: absolute;
   right: max(-28px, env(safe-area-inset-right));
@@ -356,6 +314,9 @@ main,
   user-select: none;
   z-index: 1;
 }
+
+/* Auditoría de la landing (#142): en Noche las flores del encabezado quedan en plata tenue. */
+body[data-atmosphere="noche"] .header-botanical { opacity: 0.14; }
 
 /* Hero con composición uniforme y parallax de 2 capas */
 .hero {
@@ -1095,29 +1056,49 @@ body.is-dialog-open .wa-fab {
     #F3D27A 84%,
     rgba(243, 210, 122, 0) 100%
   );
-  box-shadow:
-    0 0 8px 2px rgba(243, 210, 122, 0.78),
-    0 0 22px 6px rgba(201, 162, 39, 0.44);
+}
+
+/* El resplandor sigue la forma de la línea y se desvanece hacia las orillas (#142): una sombra uniforme
+   terminaba de golpe en los extremos y la estela era un rectángulo de lados duros. */
+.scan-beam::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 26px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(243, 210, 122, 0) 0%, rgba(255, 236, 170, 0.5) 46%, rgba(255, 244, 206, 0.7) 50%, rgba(255, 236, 170, 0.5) 54%, rgba(243, 210, 122, 0) 100%);
+  filter: blur(3px);
+  /* Elipse: el halo adelgaza y se apaga hacia las orillas en vez de cortarse en una caja. */
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
 }
 
 .scan-beam::after {
   content: "";
   position: absolute;
-  left: 6%;
-  right: 6%;
+  left: 2%;
+  right: 2%;
   height: 36px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 160ms ease;
 }
 
+/* La estela es media elipse apoyada en la línea: alta al centro y sin esquinas en las orillas. */
 .scan-beam.is-down::after {
+  -webkit-mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 52%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 100%, #000 52%, transparent 100%);
   bottom: 2px;
   opacity: 1;
   background: linear-gradient(to top, rgba(243, 210, 122, 0.24), rgba(201, 162, 39, 0));
 }
 
 .scan-beam.is-up::after {
+  -webkit-mask-image: radial-gradient(ellipse 50% 100% at 50% 0%, #000 52%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 100% at 50% 0%, #000 52%, transparent 100%);
   top: 2px;
   opacity: 1;
   background: linear-gradient(to bottom, rgba(243, 210, 122, 0.28), rgba(201, 162, 39, 0));
@@ -2542,4 +2523,17 @@ html[data-intro-skip="true"] .brand-wordmark {
 html[data-intro-skip="true"] .petal {
   opacity: var(--petal-end-op, 0.3) !important;
   transform: translate3d(0, 0, 0) rotate(var(--petal-rot, 0deg)) !important;
+}
+
+/* Primer vistazo en celular y tableta (#142, decisión D2 de Ignacio): la foto de los ramos va antes de
+   los botones y «Guía, políticas y reseñas» se queda en la barra inferior, que solo existe bajo 960 px.
+   El orden del DOM no cambia: en el teclado, los botones siguen antes que las fotos. */
+@media (max-width: 959px) {
+  .hero-layout { row-gap: 0; }
+  .hero-content { display: contents; }
+  .hero-content > h1,
+  .hero-lead { order: 1; max-width: 560px; }
+  .hero-stage { order: 2; margin-top: 14px; }
+  .hero-actions { order: 3; }
+  .hero-actions [data-switch-view="como-pedir"] { display: none; }
 }

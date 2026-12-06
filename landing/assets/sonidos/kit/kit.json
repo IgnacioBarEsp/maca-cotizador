@@ -6,7 +6,10 @@
  ],
  "roce-amplio": [
   "roce-sx4.m4a",
-  "roce-sx5.m4a"
+  "roce-sx5.m4a",
+  "roce-sx6.m4a",
+  "roce-sx7.m4a",
+  "roce-sx8.m4a"
  ],
  "caja": [
   "petalos-sx5.m4a"
@@ -34,7 +37,36 @@
  ],
  "firma": [
   "firma-kalimba.m4a",
-  "firma-kalimba.m4a",
-  "firma-cajita.m4a"
+  "firma-kalimba-2.m4a",
+  "firma-cajita.m4a",
+  "firma-cajita-2.m4a"
+ ],
+ "transicion": [
+  "../transicion-1.wav",
+  "../transicion-2.wav",
+  "../transicion-3.wav",
+  "../transicion-4.m4a",
+  "../transicion-5.m4a"
+ ],
+ "viaje-tarjeta": [
+  "viaje-tarjeta.m4a",
+  "viaje-papel-1.m4a",
+  "viaje-papel-2.m4a"
+ ],
+ "viaje-cierre": [
+  "viaje-cierre.m4a"
+ ],
+ "entrega-mapa": [
+  "entrega-mapa.m4a"
+ ],
+ "entrega-turnos": [
+  "entrega-turnos.m4a"
+ ],
+ "entrega-pago": [
+  "entrega-pago.m4a"
+ ],
+ "politicas-folio": [
+  "politicas-folio.m4a",
+  "politicas-folio-2.m4a"
  ]
 }

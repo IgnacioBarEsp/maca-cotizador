@@ -2,6 +2,13 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 5 de diciembre de 2026: sonido y luces de la landing
+
+- **Sonido y luz de tarde en la landing (#142).**
+  - Efectos variados para los ramos, la cortina y las firmas, «The Quiet Bloom» como música, y un panel con Música y Efectos. Ignacio los aprobó de oído.
+  - Tres luces, Día, Atardecer y Noche, con seis transiciones con sonido. Con el sonido apagado no se descarga audio.
+  - Las tarjetas del catálogo muestran el nombre y el estilo. Las notas de Nosotras se leen desde el primer encuadre, y en celular el retrato ya no tapa el nombre.
+  - El proceso 3D v2 queda como el predeterminado para ramos nuevos ([landing/README.md](../../../landing/README.md)). Las luces de Día y Atardecer en toda la página siguen en #195. [Evidencia](../../../openspec/changes/archive/2026-12-05-vary-landing-sound-cues/evidence.md).
 ## 5 de diciembre de 2026: resumen y conclusiones de la tesis
 
 - **Secciones finales de la tesis (#143).**

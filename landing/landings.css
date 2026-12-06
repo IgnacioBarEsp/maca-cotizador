@@ -393,7 +393,7 @@ body.is-dialog-open .mobile-view-dock {
   border-radius: var(--radius-pill);
   background-color: transparent;
   color: var(--color-ink);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   white-space: nowrap;
@@ -408,7 +408,7 @@ body.is-dialog-open .mobile-view-dock {
 
 @media (min-width: 390px) {
   .dock-btn {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     padding: 0 9px;
   }
 }
@@ -693,10 +693,7 @@ body[data-active-view="como-pedir"] :is(.header-bg, .petals-layer) {
   display: none;
 }
 
-body:is([data-active-view="como-pedir"], [data-active-view="nosotras"]) .wa-fab {
-  color: #243A4E;
-  background: #F3D27A;
-}
+/* Auditoría de la landing (#142): la burbuja de WhatsApp conserva su verde en todas las páginas. */
 
 #view-como-pedir {
   --cp-paper: #FFFDF9;
@@ -954,7 +951,7 @@ body:is([data-active-view="como-pedir"], [data-active-view="nosotras"]) .wa-fab 
 .cp-eyebrow-h2,
 .cp-step-counter {
   margin: 0;
-  font-size: clamp(0.7rem, 1.15vw, 0.82rem);
+  font-size: clamp(0.78rem, 1.15vw, 0.86rem);
   line-height: 1.35;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -1082,7 +1079,7 @@ body:is([data-active-view="como-pedir"], [data-active-view="nosotras"]) .wa-fab 
   border: 0;
   border-top: 1px solid var(--chroma-rule);
   color: var(--cp-ink);
-  font-size: clamp(0.68rem, 1.1vw, 0.92rem);
+  font-size: clamp(0.78rem, 1.1vw, 0.92rem);
   text-align: left;
   cursor: pointer;
 }
@@ -1264,7 +1261,7 @@ body:is([data-active-view="como-pedir"], [data-active-view="nosotras"]) .wa-fab 
 }
 
 .cp-kpi-label { font-size: clamp(0.75rem, 1.2vw, 0.94rem); font-weight: 700; line-height: 1.25; }
-.cp-kpi-note { font-size: clamp(0.66rem, 1vw, 0.84rem); line-height: 1.35; }
+.cp-kpi-note { font-size: clamp(0.78rem, 1vw, 0.88rem); line-height: 1.35; }
 
 .cp-policies-faq-wrap {
   position: relative;
@@ -1317,6 +1314,7 @@ body:is([data-active-view="como-pedir"], [data-active-view="nosotras"]) .wa-fab 
 
 #view-como-pedir :is(.policy-faq-summary, .full-policy-summary) { align-items: flex-start; }
 #view-como-pedir .full-policy-summary { padding-block: 14px; }
+#view-como-pedir :is(.full-policy-drawer, .policy-faq-answer) :is(p, li) { max-width: 37rem; } /* ≈ 70 caracteres por línea */
 #view-como-pedir .ledger-chevron { margin-top: 1px; }
 
 @media (max-width: 959px) {
@@ -2097,6 +2095,8 @@ details[open] > summary .ledger-chevron {
   gap: 8px;
 }
 
+.deck-nav .viewer-ctrl-btn { min-width: 48px; }
+
 .elastic-viewport {
   overflow-x: clip;
 }
@@ -2775,7 +2775,7 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
 .founder-note dt,
 .founder-origin {
   margin-block: 6px 0;
-  font-size: clamp(0.66rem, 1vw, 0.81rem);
+  font-size: clamp(0.78rem, 1vw, 0.86rem);
   line-height: 1.28;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -2937,10 +2937,8 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
     padding-block: 14px 10px;
   }
 
-  .has-founder-motion .founder-note :is(dt, dd) {
-    opacity: var(--ink-in, 1);
-    transform: translate3d(0, calc((1 - var(--ink-in, 1)) * 8px), 0);
-  }
+  /* The notes' text is there from the first frame of each portrait, so the space around the photo never looks empty;
+     only the hand-drawn arrows ink in with the scroll (#142, comment from Gemini approved by Ignacio). */
 
   .has-founder-motion [data-founder-panel]:not([data-current-founder]) :is(.founder-name, .founder-note, .founder-portrait-quote, .workshop-title, .founder-finale-copy) {
     visibility: hidden;
@@ -2983,13 +2981,30 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   .founder-name { grid-area: 1 / 1 / 2 / 3; text-align: center; align-self: center; }
   .founder-name h2 { font-size: clamp(2.2rem, 10vw, 3.45rem); }
   .founder-name p { margin-top: 4px; }
+  /* The portrait fits the row left between the name and the notes: the photo shrinks with its own ratio
+     instead of spilling over «Cofundadora de MACA» on short phones (#142, Codex review round 3). */
   .founder-portrait {
     grid-area: 2 / 1 / 3 / 3;
-    width: min(74vw, 33dvh, var(--portrait-limit, 518px));
+    align-self: stretch;
+    justify-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    width: auto;
   }
 
+  .founder-photo-crop {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: min(74vw, 33dvh, var(--portrait-limit, 518px));
+  }
+
+  .founder-portrait-quote { flex: none; }
+
   .founder-note { padding-inline: 16px 0; }
-  .founder-note dt { margin-bottom: 2px; font-size: 0.64rem; }
+  .founder-note dt { margin-bottom: 2px; font-size: 0.75rem; }
   .founder-note dd { max-width: 21ch; font-size: clamp(0.94rem, 3.75vw, 1.25rem); }
   .founder-note:nth-child(1) { grid-area: 3 / 1; }
   .founder-note:nth-child(2) { grid-area: 3 / 2; }
@@ -3114,7 +3129,7 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 0 8px;
   font-size: 0.875rem;
   font-weight: 700;

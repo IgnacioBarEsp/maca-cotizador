@@ -1,4 +1,6 @@
-"""Version 3 of the bouquet models: the real front, modeled paper behind and down to the base, one standard for all.
+"""Experiment of 28 Nov 2026, discarded: not part of the default 3D process; lote_v2.py is the default.
+
+Version 3 of the bouquet models: the real front, modeled paper behind and down to the base, one standard for all.
 
     python lote_v3.py [ids...]
 

@@ -16,6 +16,7 @@ Ignacio acordó confirmar a distancia los supuestos reversibles de Pedidos con u
 | Recibir la recomendación escrita sobre el aviso de privacidad (D-019) | Capacitación (#70) | Se les entrega; no requiere respuesta |
 | Quién renueva cada año la instalación de iPhone, si hay cuenta Apple | Capacitación (#70) | Una decisión; Ignacio deja el procedimiento |
 | Registro de la app de Android: cuenta gratuita de distribución limitada, si sus términos aplican a MACA, o verificación completa (USD 25 una vez) | Antes de 2027 | Una decisión de dinero; Ignacio deja el procedimiento |
+| Decidir si la landing muestra el precio en el ramo abierto (D6 de #142) | El mensaje de WhatsApp o la videollamada | Un sí o un no. Mientras no decidan, la landing queda como está |
 | [Revisar lo precargado al cotizar](#revisar-lo-precargado). Revisar también supuestos de precio, alcance, acciones sin conexión y las reglas previstas de pedido, envío y cancelación | Prueba del prototipo (#35) | Hacen los encargos de prueba y comentan qué cambiarían. Los acuerdos se anotan en la minuta |
 | Confirmar los supuestos reversibles de Pedidos | Formulario y videollamada | Correcciones de estado, permisos de avisos por teléfono, referencia para el canal externo y horarios. Anotar las respuestas en la minuta de #35 y #37. |
 | Medir cinco cotizaciones por método (#23, #35) | La misma sesión de la prueba del prototipo | Resuelven los mismos cinco encargos desde un ramo, primero con la hoja y luego con la app. Ignacio anota tiempos y errores con el mismo inicio y final para ambos métodos |

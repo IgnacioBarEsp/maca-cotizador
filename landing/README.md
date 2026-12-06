@@ -8,12 +8,12 @@ La landing vive en `MACA/landing` y su código está en Git desde #148. **El mat
 
 ## Qué incluye esta carpeta
 
-- `index.html`, `styles.css`, `landings.css`, `app.js` y `landings.js`: catálogo filtrable (FLIP), vitrina 3D y el avance «Así se hace un d'tallito» (`#home-nosotras`) + cierre editorial en `#zonas` en la vista principal; transición por cortina botánica hacia `#como-pedir` (un solo escenario fijo para la caja floral, los cuatro pasos de «El viaje del ramo», «Dónde y cuándo» y las seis cifras de Políticas, que dan paso a las preguntas en flujo normal), `#resenas` (resaltada + marquee + mazo deslizable Polaroid + cajón de las 15 capturas recortadas por privacidad), `#redes` (carga perezosa automática de embeds oficiales de Instagram solo al abrir Redes + tarjetas editoriales de respaldo) y `#nosotras` (retratos anotados de Daniela y Stephanie, álbum del taller y cierre del Día de las Madres). Un solo control de sonido en el encabezado (`#sound-toggle`, con efectos de scroll tras activar el sonido), enlaces reales de Instagram/Facebook/Google Maps y WhatsApp oficial (`351 203 5945` / `523512035945`).
+- `index.html`, `styles.css`, `landings.css`, `app.js` y `landings.js`: catálogo filtrable (FLIP), vitrina 3D y el avance «Así se hace un d'tallito» (`#home-nosotras`) + cierre editorial en `#zonas` en la vista principal; transición por cortina botánica hacia `#como-pedir` (un solo escenario fijo para la caja floral, los cuatro pasos de «El viaje del ramo», «Dónde y cuándo» y las seis cifras de Políticas, que dan paso a las preguntas en flujo normal), `#resenas` (resaltada + marquee + mazo deslizable Polaroid + cajón de las 15 capturas recortadas por privacidad), `#redes` (carga perezosa automática de embeds oficiales de Instagram solo al abrir Redes + tarjetas editoriales de respaldo) y `#nosotras` (retratos anotados de Daniela y Stephanie, álbum del taller y cierre del Día de las Madres). El encabezado tiene controles de efectos, música y volumen, además de los enlaces reales de Instagram/Facebook/Google Maps y WhatsApp oficial (`351 203 5945` / `523512035945`).
 - `publicaciones.json`: lista curada de las 9 publicaciones recientes del día a día de `@maca_dtallitos` (ramos terminados, detrás de cámaras y reels; sin políticas fijadas ni cuentas externas). Al abrir **Redes** (`#redes`), se inyecta de forma perezosa `embed.js` de Instagram para cargar automáticamente las miniaturas/vistas previas sin afectar al Home, manteniendo debajo su resumen editorial y el enlace directo a Instagram (`rel="noopener noreferrer"`).
 - `ramos.json`: datos públicos de los 22 ramos reales (`fotoNormalizada`, `tecnica`, `tieneJumbo`).
 - `modelos3d.json`: mapa `id → { glb, encuadre }` con la ruta de cada modelo (`assets/3d-web-v2/*.glb`) y su encuadre frontal calibrado (`orbit`, `target`, `fov: "8deg"`) para que la transición 2D→3D nazca alineada con la fotografía de la tarjeta (los 9 ramos `STANDING` usan en `assets/ramos-norm/` la vista de pie normalizada a `720×720` que proyectó cada `.glb`).
 - `assets/resenas/r*.webp`: 15 capturas reales de reseñas de clientes en Instagram y WhatsApp (mostradas como tarjetas Polaroid con modo «Álbum de capturas» y visor completo `#proof-dialog` en `#resenas`).
-- `assets/sonidos/kit/*.m4a` (`assets/sonidos/kit/kit.json` y `assets/sonidos/kit/LICENCIAS.md`): grabaciones reales de Sonniss GDC 2026 en AAC mono de 48 kHz (226 KB en total) para cada momento de la landing (`roce-sx1..3.m4a`, `roce-sx4..5.m4a`, `petalos-sx5.m4a` para la caja, `liston-sx2.m4a`, `lapiz-sx2.m4a`, `brisa-sx1.m4a`, `pin-sx1.m4a`, `firma-kalimba.m4a` y `firma-cajita.m4a`; además de `tijeras-sx1..3.m4a` y `agua-sx1.m4a` reservados para la app #116). Para seleccionar un ramo (`petalo`) se conservan `assets/sonidos/petalo-1..6.wav` hasta la ronda 3, y los `.wav` anteriores permanecen en `assets/sonidos/` sin borrarse.
+- [Kit de sonido](assets/sonidos/kit/LICENCIAS.md): grabaciones editadas de Sonniss GDC 2026 en AAC mono de 48 kHz y motivos de síntesis propios para la cortina. El documento incluye las fuentes y la receta de las nuevas tomas.
 - `assets/3d-web/<id>.glb`: modelos 3D normalizados (1 unidad de alto, centrados y apoyados en el piso) cargados solo bajo demanda.
 - `capturas/`: capturas de verificación tomadas en navegador:
   - Móvil `360x800`: `movil-360x800-inicio.png`, `movil-360x800-catalogo.png`, `movil-360x800-vitrina-3d.png`, `movil-360x800-detalle-3d.png` y los ángulos de estudio 3D (`movil-360x800-vitrina-frente.png`, `movil-360x800-vitrina-arriba.png`, `movil-360x800-vitrina-180.png`)
@@ -40,17 +40,18 @@ La landing vive en `MACA/landing` y su código está en Git desde #148. **El mat
   - **Giro de exhibición y controles accesibles:** rotación automática lenta de `18deg/s` (~20 s por vuelta completa, pausada al interactuar y desactivada con `prefers-reduced-motion`), barra de botones de `48 px` (**Frente**, **Desde arriba**, **Girar / Pausar**) con animación suave entre posturas, indicación inicial **«Arrastra para girar»** que desaparece al usarse, foto real de respaldo mientras carga, transición cruzada al cambiar de ramo y etiqueta **«Vista 3D ilustrativa»**.
   - **Rendimiento:** estrictamente un `<model-viewer>` activo a la vez (si se abre el detalle en 3D se desmonta el de la vitrina y se restaura al cerrar), carga perezosa al entrar en pantalla, precarga en baja prioridad de solo el siguiente `.glb` y pausa automática del giro al salir de la vista.
 - **Motor de sonido Web Audio («el taller suena», `assets/sonidos/kit/`):**
-  - **Carga y variantes:** Web Audio decodifica los archivos únicamente la primera vez que la persona activa `#sound-toggle` (nunca antes ni en el primer render). Cada momento elige variante al azar sin repetir la anterior, aplica `±3 %` de tono (`playbackRate`) y tiene enfriamiento propio para evitar ráfagas.
+  - **Carga y variantes:** Web Audio decodifica los efectos cuando una interacción habilita el audio y necesita reproducir una señal. Cada momento elige variante al azar sin repetir la anterior, aplica `±3 %` de tono (`playbackRate`) y tiene enfriamiento propio para evitar ráfagas.
   - **Correspondencias por momento:**
     - `roce` (`roce-sx1..3.m4a`): filtros, miniaturas y controles de la vitrina 3D, chips y pestañas;
-    - `roce-amplio` (`roce-sx4..5.m4a`): abrir el detalle de un ramo y el inicio de la cortina al cambiar de sublanding;
+    - `roce-amplio` (`roce-sx4..8.m4a`): cinco tomas de papel compartidas al abrir el detalle de un ramo o una polaroid;
+    - `transicion` (`transicion-1..5`): cinco variaciones de la tonadita de la cortina;
     - `caja` (`petalos-sx5.m4a`): escena azul de «Cómo pedir», cuando la caja se cierra sobre el ramo;
-    - `liston` (`liston-sx2.m4a`): moño de la escena azul y moño del paso 4 sincronizado con el nudo (además de CTAs de WhatsApp);
+    - `liston` (`liston-sx2.m4a`): moño de la escena azul y acciones generales de WhatsApp. El moño final del viaje usa su propia tela;
     - `lapiz` (`lapiz-sx2.m4a`): en «Nosotras», tomas granulares cortas cada `120–180 ms` con tono y ganancia variables mientras avanza el trazo de cada anotación de Daniela y Stephanie (se detiene al terminar el trazo o al parar el scroll);
     - `brisa` (`brisa-sx1.m4a`): ambiente en bucle con fundidos cruzados en la escena azul (`0.15–0.25` de ganancia siguiendo la velocidad suavizada del scroll), con atenuación automática (*ducking* de `-6 dB` por `600 ms`) cuando coinciden la caja o el listón, y apagado fuera de la escena;
-    - `pin` (`pin-sx1.m4a`): «Dónde y cuándo», cuando cae el pin;
-    - `firma` (`firma-kalimba.m4a` 2 de cada 3 y `firma-cajita.m4a`): cierre «Valió cada desvelo» de «Nosotras»;
-    - `petalo` (`assets/sonidos/petalo-1..6.wav`): se conserva al seleccionar un ramo; `tijeras` y `agua` quedan en el kit reservados para la app (`#116`).
+    - En «El viaje del ramo» alternan tarjeta y papel. «Dónde y cuándo» usa madera suave para mapa y turnos, y una moneda amortiguada para el pago. Políticas alterna dos tomas de folio para el recorrido y los acordeones;
+    - `firma`: dos tomas de kalimba y dos de cajita para «Valió cada desvelo», el cierre de «Nosotras»;
+    - `petalo` (`petalos-suave1..3.m4a`): se usa en enlaces de Redes. `tijeras` y `agua` se conservan en el kit para la app (`#116`).
   - **Movimiento reducido:** sin brisa continua ni lápiz granular; solo efectos puntuales y una sola toma de lápiz por anotación.
 - **Accesibilidad, 60 fps, principios de movimiento y peso:** el visor de capturas de **Reseñas** entra en la dirección del gesto con `transform` y `opacity`; el mazo de Polaroids, los accesos de **Redes** y las miniaturas 3D cuentan con resistencia elástica en los bordes (*rubber-banding*) y resortes que heredan la velocidad del gesto (también al soltar un modelo 3D girado a mano); todos los desplegables de **Políticas** abren con transición suave de altura (`interpolate-size: allow-keywords` / `::details-content` con respaldo); la navegación principal conserva la cortina botánica y los filtros conservan transiciones breves; y `prefers-reduced-motion` elimina movimiento continuo, resortes, rebote y deslizamientos. Peso inicial sin contar `.glb`: **1.42 MB** base (**1.62 MB** sumando los sonidos orgánicos bajo demanda), por debajo del límite de 3 MB.
 - **Complemento de animación y principios de UX (Anticipación, Puesta en escena, Fitts, Hick, Miller, Doherty, Jakob):**
@@ -66,6 +67,16 @@ La landing vive en `MACA/landing` y su código está en Git desde #148. **El mat
 - Las preguntas empiezan a entrar antes de que se suelte el escenario. Sus columnas se escalonan 70 ms en escritorio.
 
 Las capturas de [Cómo pedir](capturas/como-pedir-codex/) incluyen el estado previo y el recorrido en `1440×900`, `1280×800` y `390×844`. El script `qa-como-pedir.mjs` usa Node.js y una sesión de Chrome con depuración local en el puerto `9229`. Con el servidor de abajo en marcha, ejecuta `node qa-como-pedir.mjs --capturas --pruebas` para reproducir las capturas y verificar el teclado, el movimiento reducido y las demás vistas.
+
+## Luz de tarde
+
+[`luz-de-tarde.css`](luz-de-tarde.css) y [`luz-de-tarde.js`](luz-de-tarde.js) añaden tres luces ligadas a la música (#142, ronda 4 aprobada por Ignacio):
+
+- **Luces:** Día, Atardecer (ramas laterales y pétalos más vivos al hacer scroll) y Noche (luna blanca desde la esquina superior derecha, estrellas y paleta azul en Catálogo, Reseñas y Nosotras).
+- **Control:** píldora de tres estados a la derecha del encabezado, en línea en tabletas y dentro del engrane en celular. Cada cambio tiene su sonido de transición, que calla con Efectos apagado.
+- **Hora local:** la primera música lleva a Atardecer, o a Noche de 19:30 a 05:59. Lo que se elige a mano manda. Para revisar: `?ambiente=noche`, `?hora=21:00` y `?visita=nueva`.
+- **Puente:** `app.js` expone su grafo de audio en `window.__macaAudioBridge` y `luz-de-tarde.js` controla la música. `initMusicControl()` sigue definida sin llamarse, como respaldo.
+- **QA:** con el servidor en 8090, `node qa-luz-de-tarde.mjs` abre Chrome sin ventana en el puerto 9244 y deja capturas e informe en `capturas/luz-de-tarde/`.
 
 ## Auditoría de calidad (QA final)
 
@@ -88,7 +99,7 @@ Se auditó la landing con **Lighthouse 13.6.0** (móvil `360x800` con red/CPU li
 
 - **Rendimiento móvil y escritorio:** versión `assets/maca-wordmark-440.webp` (`28.4 KB` frente a `245 KB`), `preload` + `fetchpriority="high"` exclusivo en el ramo central del hero (`frida.webp`), animación de entrada sin `scale` en el elemento LCP, fuentes de Google sin bloqueo de render, dimensiones reales `720x720` en fotos normalizadas, carga diferida con `IntersectionObserver` (`rootMargin: "450px 0px"`) para tarjetas y miniaturas fuera de pantalla (`1.56 MB` → `574.8 KB` iniciales en móvil) y reserva de altura en `.bouquet-grid:empty` (`CLS 0.198` → `0.000` en escritorio).
 - **Consola limpia y SEO:** `favicon` SVG en línea para eliminar el error `404 /favicon.ico` (`0` errores y `0` respuestas no-200) y etiquetas Open Graph (`og:title`, `og:description`, `og:type`).
-- **Accesibilidad, teclado y WhatsApp:** `aria-label` coherente con el texto visible en `#sound-toggle` y controles 3D (WCAG 2.5.3 sin advertencias), regiones `aria-live="polite"` para sonido, filtros y vitrina 3D, foco automático a `#dialog-close` al abrir y retorno al ramo origen al cerrar con `Escape`, mínimo de `48 px` en todos los botones y enlaces visibles (incluido `.skip-link`) y mensajes prellenados (`?text=Hola...`) en todos los botones de WhatsApp (dinámicos con el nombre del ramo en el detalle y la vitrina 3D, apuntando al número oficial `523512035945`).
+- **Accesibilidad, teclado y WhatsApp:** nombres accesibles en los iconos de audio y `aria-live="polite"` para sonido, filtros y vitrina 3D. El foco entra en `#dialog-close` al abrir y regresa al ramo origen al cerrar con `Escape`. Los botones y enlaces visibles tienen un mínimo de `48 px` (incluido `.skip-link`); los botones de WhatsApp usan mensajes prellenados (`?text=Hola...`) y el número oficial `523512035945`.
 
 ## Cómo verla
 
@@ -143,9 +154,13 @@ Las capturas originales de esta integración están en `capturas/nosotras-taller
 
 ## Rueda y audio del recorrido
 
+El encabezado conserva su composición y agrupa tres iconos. El altavoz controla los efectos, la nota recibe un destello después de la entrada y solo lleva la diagonal mientras la música está apagada. El engrane abre un panel de volumen flotante a la derecha, o debajo del engrane cuando el ancho es limitado. El panel y sus controles tienen su propia hoja de estilos (`audio-controls.css`). Los efectos se ofrecen habilitados por defecto y esperan la primera interacción. El volumen de cada canal y la preferencia de efectos se guardan en el navegador.
+
+«The Quiet Bloom» es la pista generada por Gemini que entregó y eligió Ignacio para esta revisión local. Se carga al activar Música, se funde al entrar y continúa en bucle al cambiar de sublanding. La primera reproducción muestra una caída de pétalos de unos dos segundos en pantallas que permiten movimiento. Con movimiento reducido, la invitación se muestra como un contorno fijo y se omite la caída. El archivo AAC conserva la pista en estéreo y dura 173,77 s. El render de FFmpeg recortó los silencios externos, cruzó los extremos durante 1,46 s y bajó la ganancia hasta −23 LUFS. El original se conserva fuera del repositorio.
+
 «Cómo pedir» usa scroll nativo con una única interpolación visual. El ajuste asistido espera 180 ms de reposo y se interrumpe al volver a usar la rueda o el tacto. El fondo cruza dos capas fijas de color y las posiciones se actualizan cuando cambia el tamaño del contenido.
 
-El interruptor `#sound-toggle` decodifica bajo demanda el kit de Web Audio (`assets/sonidos/kit/`). En la escena azul, la brisa en bucle con fundido cruzado sigue la velocidad del scroll (`0.15` a `0.25`), hace *ducking* de `-6 dB` durante `600 ms` debajo de la caja y el listón, y se apaga fuera de la escena. En «Nosotras», el lápiz suena de forma granular cada `120–180 ms` mientras se dibuja cada anotación y cierra con la `firma` en «Valió cada desvelo». Con movimiento reducido solo quedan los efectos puntuales (una toma de lápiz por anotación, sin brisa continua).
+El motor de efectos decodifica bajo demanda el kit de Web Audio (`assets/sonidos/kit/`). En la escena azul, la brisa en bucle con fundido cruzado sigue la velocidad del scroll (`0.15` a `0.25`), hace *ducking* de `-6 dB` durante `600 ms` debajo de la caja y el listón, y se apaga fuera de la escena. En «Nosotras», el lápiz suena de forma granular cada `120–180 ms` mientras se dibuja cada anotación y cierra con la `firma` en «Valió cada desvelo». Con movimiento reducido solo quedan los efectos puntuales (una toma de lápiz por anotación, sin brisa continua).
 
 Las capturas y las trayectorias de rueda se guardan en `capturas/rendimiento-nosotras-sonido-codex/`. Con el servidor local y Chrome abierto para depuración en el puerto `9230`, ejecuta `node qa-rendimiento-maca.mjs --cortina --medir despues --referencias --visual --snap --accesibilidad --sonido --3d`.
 
@@ -161,6 +176,41 @@ Antes de subir esta página a internet, falta completar con la florería:
 
 - Los 22 ramos están en `assets/3d-web-v2/` y `modelos3d.json` apunta a ellos. Todos siguen el mismo estándar que los ramos bien fotografiados: de pie, cabeza de flores arriba, cono de papel con su moño en la base, 1 unidad de alto y la misma postura inicial.
 - **Cómo se hicieron** (`3d-fuente/`): TRELLIS desde la foto (o, para los 9 fotografiados desde arriba o acostados, desde una vista de pie generada con FLUX.2 klein a partir de la foto real, `regenerar_de_pie.py` y `trellis_de_pie.py`); la foto proyectada al frente para que el texto y los colores sean los reales (`proyectar_foto.py`); 70 % de la malla, color a 2048 px y Draco (`optimizar_glb_v2.py`, en lote con `lote_v2.py`).
-- **Descartado:** una envoltura modelada por detrás (`armar_envoltura.py`) se veía postiza junto al frente fotográfico; no se usa.
+- **Descartado:** una envoltura modelada por detrás (`armar_envoltura.py`, versión 3) se veía postiza junto al frente fotográfico; no se usa.
 - **Limitación conocida:** en «Gerberas redondo» y «Gerbera corazón», TRELLIS repite las flores en la parte de atrás. Otras semillas dieron el mismo resultado; se conserva la versión actual.
+
+### Proceso predeterminado para un ramo nuevo
+
+Es el mismo proceso de la versión 2 y corre todo en la PC. Hace falta ComfyUI en `127.0.0.1:8188` con las recetas de `generacion-de-contenido` y Blender 5.2. La GPU hace un trabajo a la vez: antes de empezar, descarga el modelo de LM Studio. Los scripts están en `3d-fuente/`.
+
+1. **Foto sin fondo:** guarda la foto de MACA sin fondo como `assets/ramos/<id>.webp`. Para quitar el fondo usa la receta `recorte-transparente`. Agrega el ramo a `ramos.json`.
+2. **Encuadre de la foto:** `python preparar_foto.py <id>`. Deja la foto como la esperan TRELLIS y la tarjeta: `maca-<id>.png` en la entrada de ComfyUI y `assets/ramos-norm/<id>.webp`. No reemplaza archivos existentes sin `--forzar`.
+3. **Malla:**
+   - Si la foto muestra el ramo de pie, corre `python lote_3d.py`. Solo procesa los ramos que todavía no tienen modelo.
+   - Si la foto está tomada desde arriba o con el ramo acostado:
+     1. Corre `python regenerar_de_pie.py <id>` y elige a ojo la semilla más fiel a la foto real.
+     2. Corre `python trellis_de_pie.py <id>:<semilla>` y agrega `<id>` a `STANDING` en `lote_v2.py`.
+     3. Corre `python preparar_foto.py <id> --desde de-pie/pie-<id>-s<semilla>-alfa_00001_.png --solo-tarjeta --forzar`, para que la tarjeta muestre la vista de pie.
+4. **Modelo publicado:** `python lote_v2.py`. Proyecta la foto al frente, optimiza el modelo y deja la previa en `previas-v2/<id>_0.png`, `_1` y `_2`. El script registra el ramo en `modelos3d.json` con un encuadre inicial, la mediana de los 22 ya calibrados. Nunca reescribe una entrada existente.
+5. **Revisión:** abre la página en `127.0.0.1:8090` y ajusta a ojo `encuadre` (radio de `orbit` y altura de `target`) hasta que el escaneo nazca sobre la foto de la tarjeta.
+
+### Lo que no funcionó: el experimento del 5 de diciembre
+
+Se buscó un modelo con mejor espalda para Frida y ninguna vía superó a la versión 2. El frente es lo que se ve al entrar y en el vaivén de ±40°, y solo la versión 2 lo conserva como la foto. Las capturas de la comparación no se versionan porque muestran el material de MACA.
+
+| Vía | Resultado |
+|---|---|
+| Vistas laterales y trasera generadas con FLUX.2 klein | Casi no giró el ramo: devolvió el mismo frente |
+| Vistas generadas en Gemini web | Espalda e izquierda creíbles; la «derecha» repetía la izquierda |
+| TRELLIS multivista en la PC (`multivista_trellis.py`) | Volumen completo, pero el papel sale en astillas y el frente pierde la foto |
+| Gemini web, incluso en Canvas o como prototipo HTML | No entrega mallas 3D |
+| ChatGPT web | Un `.glb` de rebanadas apiladas en forma de copa; no se reconocen flores |
+| Codex | Cuatro fotos planas cruzadas; al girar se nota que son planos |
+| Hunyuan3D-2.1 gratis en Hugging Face | Solo la forma, porque la textura excede la GPU gratuita; con la foto proyectada queda un embudo |
+
+Para quien lo intente de nuevo:
+
+- **Elevación:** las vistas para multivista deben tener la misma altura de cámara. La foto real está tomada desde arriba y las vistas generadas a la altura del ramo; TRELLIS rompe el papel al conciliarlas.
+- **Orientación del rig:** en `Pixal3DMultiViewConditioning`, la cámara «left» está en +X, así que en esa vista el frente del ramo debe mirar a la izquierda de la imagen. Con las vistas invertidas el modelo sale ancho y aplastado.
+- **Privacidad:** el proceso predeterminado es local. En este experimento solo la foto del ramo salió a servicios externos, con permiso de Ignacio.
 

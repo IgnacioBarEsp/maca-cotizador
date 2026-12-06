@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 142,
+  "change": "vary-landing-sound-cues",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md",
+      "profileCondition": null,
+      "justification": "npx openspec validate vary-landing-sound-cues --strict: válido (5 dic 2026)."
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/residency-state-review.json",
+      "profileCondition": null,
+      "justification": "Seis guías revisadas; guía 02 con D6 y guía 04 con el hito de #142. npm run residency:state:check: PASS (5 dic 2026)."
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md#cierre",
+      "profileCondition": null,
+      "justification": "Comprobador de solo lectura sobre los 10 Markdown tocados: 52 enlaces relativos, 0 rotos."
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md",
+      "profileCondition": null,
+      "justification": "README.md enlaza landing/README.md (1 salto); README.md -> docs/residencia/README.md -> guía 04, que enlaza la evidencia (2 saltos)."
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md#cierre",
+      "profileCondition": null,
+      "justification": "Ningún archivo versionado bajo private/; capturas, pruebas en frío y revisiones en carpetas ignoradas."
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "landing/qa-nosotras-taller.mjs",
+      "profileCondition": null,
+      "justification": "qa-nosotras-taller.mjs PASS a 1440, 1280, 390 y 360 px con teclado y movimiento reducido; qa-luz-de-tarde.mjs PASS; ambos con errors: []."
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md#cierre",
+      "profileCondition": null,
+      "justification": "Escape devuelve el foco, áreas de 48 px, contraste de Noche sin fallas, teclado y movimiento reducido en ambos QA."
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md#revisión-adversarial-ronda-3",
+      "profileCondition": null,
+      "justification": "Edge a 320x680, 360x740, 360x800, 375x700, 390x844 y 412x915 sin encime del retrato; encabezado sin choques de 960 a 1920 px."
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md#auditoría-del-paso-5-ronda-3",
+      "profileCondition": null,
+      "justification": "Capturas revisadas y Gemma 4 en frío: catálogo y Nosotras PASA; FALLA del primer vistazo del catálogo aceptada por Ignacio (burbuja aprobada en 4.1)."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/142",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/vary-landing-sound-cues/proposal.md#impact",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/vary-landing-sound-cues/evidence.md#revisión-adversarial-ronda-3",
+      "profileCondition": null,
+      "justification": "Tres revisiones independientes de Codex en código y diseño; todos los Majors corregidos o refutados con evidencia."
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/vary-landing-sound-cues/evidence.md",
+      "profileCondition": null,
+      "justification": "Portada, navegación y catálogo medidos antes y después contra la captura de Ignacio; panel y animaciones con el CSS actual y el anterior (2.4, 2.5)."
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "landing/qa-nosotras-taller.mjs",
+      "profileCondition": null,
+      "justification": "Pestañas con teclado, foco del engrane con Escape, ajuste asistido y movimiento reducido verificados en Chrome."
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/vary-landing-sound-cues/evidence.md#cierre",
+      "profileCondition": null,
+      "justification": "Cero descargas de audio con el sonido apagado, error de audio sin capas colgadas, silencio con Efectos apagado y cambios rápidos."
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "landing/README.md",
+      "profileCondition": null,
+      "justification": "Proceso 3D predeterminado y lecciones del experimento documentados; guías 02 y 04 al día."
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/vary-landing-sound-cues/evidence.md#decisiones-de-ignacio-ronda-3",
+      "profileCondition": null,
+      "justification": "Decisiones de Ignacio de las rondas 2 y 3 registradas; Día y Atardecer en toda la página en #195; D6 en la guía 02 para MACA."
+    }
+  ],
+  "rollback": {
+    "status": "verified",
+    "strategy": "Revertir el PR: restaura la landing anterior; no hay datos, Worker ni app que revertir.",
+    "evidence": "openspec/changes/vary-landing-sound-cues/evidence.md#cierre",
+    "justification": "Ensayado en un worktree temporal: el diff inverso deja el árbol idéntico a main (6d67ef0)."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "blockers": 0,
+    "majors": 0,
+    "ref": "openspec/changes/vary-landing-sound-cues/evidence.md#revisión-adversarial-ronda-3"
+  },
+  "exceptions": []
+}
