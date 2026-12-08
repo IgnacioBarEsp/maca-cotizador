@@ -43,9 +43,14 @@
 - `product/shared/src/domain/dictionary.ts` añade `photoKey: opt(text(200))` a `RULES.material`, igual que `RULES.model`.
 - `product/app/src/catalog/repository.ts` agrega `photoKey: string | null` a `MaterialRecord` y `photoKey?: string | null` a `MaterialInput`. Registros sin `photoKey` se leen como `null` sin migración.
 - La cuadrícula usa `useImage` para leer fotos existentes. Sin foto, `Photo` recibe `fallback={{ material: kind }}` y dibuja `MaterialArt` (`art.tsx`): una flor, follaje, un moño o una etiqueta según el tipo, en lugar del ramo SVG completo (D-06, 8 dic 2026). El dibujo suelto también baja el costo de montar Insumos en el Galaxy S21.
-- `InsumoScreen.tsx` usa el mismo control de foto que `RamoScreen.tsx` (alternativa A de D-01, elegida por Ignacio el 8 dic 2026): `Photo` de 172 px, «Tomar foto» discreto y opciones «Tomar foto», «Elegir de tus fotos», «Quitar la foto» y «Cerrar opciones de foto». La foto elegida se guarda con `keepImage` y `rememberImage` al guardar la ficha, y «Guardar» espera a que termine de prepararse.
+- `InsumoScreen.tsx` y `RamoScreen.tsx` comparten `PhotoPicker` (`kit.tsx`). La foto de 172 px es el botón y una cámara chica en la esquina lo avisa. Al tocarla, un `Modal` transparente vela la pantalla y la ventana de la casa («Canal de contacto» de la ficha de la clienta) crece desde la cámara en 200 ms. Queda anclada justo debajo, medida con `measureInWindow`, o arriba si no cabe. Tiene «Tomar foto», «Elegir de tus fotos» y «Quitar la foto». Es la alternativa A de la ronda 2 de la foto, elegida por Ignacio el 8 dic 2026. Antes, la alternativa A de D-01 había copiado el enlace «Cambiar foto» del ramo. La foto elegida se guarda con `keepImage` y `rememberImage` al guardar la ficha, y «Guardar» espera a que termine de prepararse.
 - `CatalogScreen.tsx` monta el lado oculto 400 ms después de abrir Catálogo, o antes si la florista cambia de pestaña o arrastra (R-06).
 - `product/server/src/images.ts` ya sirve y almacena cualquier llave válida de 32 hexadecimales por cuenta vinculada; no requiere cambios de endpoints.
+
+### D6. Ficha del insumo en el lugar
+
+- `InsumoScreen.tsx` sigue la ficha de la ronda 3 que aprobó Ignacio (`prototipo-ficha-insumo-ronda3.html`, cuadros fin-A1 a fin-A10). Nombre y precio subrayados con lápiz se vuelven campos en el lugar; cada campo mide su texto con una copia oculta, como el precio del editor de cotizaciones. Compra, Cuántos trae, Unidad en la receta, Tipo y Precio de temporada son filas que se abren en el lugar; «Más detalles» guarda los otros nombres, la nota, la disponibilidad y el borrado; «Guardar insumo» es una acción de texto.
+- Al salir con cambios pregunta «¿Salir sin guardar los cambios?». El paginador de Catálogo ignora sus eventos mientras una ficha lo cubre, porque en web el paginador oculto reporta desplazamiento 0.
 
 ## Inventario de acciones (antes y después)
 
@@ -58,5 +63,8 @@
 | Abrir ficha de ramo | Tocar `RamoCard` | Tocar tarjeta de foto de ramo |
 | Abrir ficha de insumo | Tocar `ListItem` | Tocar tarjeta de foto de insumo |
 | Consultar foto de un insumo | Lista de texto | Foto existente o respaldo ilustrado en la tarjeta |
+| Poner, cambiar o quitar la foto de un insumo | Sin foto en el formulario | Tocar la foto: la ventana de la casa nace de la cámara con «Tomar foto», «Elegir de tus fotos» y «Quitar la foto» |
+| Cambiar la foto de un ramo | Enlace «Cambiar foto» bajo la foto | La misma foto que se toca y la misma ventana |
+| Editar un insumo | Formulario con campos en cajas | Ficha en el lugar: valores subrayados con lápiz, filas que se abren y «Guardar insumo» |
 | Ver no disponibles / no se ofrecen | `Toggle` al pie | `Toggle` al final de la cuadrícula en ambos lados |
 | Cargar desde Excel | Menú «⋯» → «Cargar desde Excel» | Fila «Cargar desde Excel ›» al final de la cuadrícula en ambos lados |

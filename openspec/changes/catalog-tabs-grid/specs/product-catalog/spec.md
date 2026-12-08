@@ -26,7 +26,7 @@ A bouquet SHALL have an optional photo. The device SHALL compress it to at most 
 - **THEN** the bouquet shows its illustration again.
 
 #### Scenario: The florist sets a supply photo
-- **WHEN** the florist opens a flower or supply file, taps «Tomar foto», takes or chooses a photo from «Elegir de tus fotos» and saves the file
+- **WHEN** the florist opens a flower or supply file, taps its photo, takes one with «Tomar foto» or chooses one with «Elegir de tus fotos» and saves the file
 - **THEN** the file uses the same photo control as the bouquet file, at the same 172 px height
 - **AND** the photo follows the bouquet photo limits, encrypted local store and upload queue
 - **AND** its card in Catálogo shows the new photo.

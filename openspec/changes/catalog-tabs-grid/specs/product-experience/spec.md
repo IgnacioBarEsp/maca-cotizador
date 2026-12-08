@@ -85,3 +85,33 @@ The «Catálogo» screen SHALL keep its title «Catálogo», its direct «+» bu
 - **THEN** the new bouquet screen opens directly without an intermediate menu
 - **AND WHEN** she taps «+» while «Insumos» is active
 - **THEN** the new supply screen opens directly without an intermediate menu.
+
+#### Scenario: Returning from a supply file keeps the side
+- **WHEN** the florist opens a supply file from «Insumos», opens one of its options and goes back
+- **THEN** «Insumos» stays selected, even if the hidden pager reports another offset while the file covers it.
+
+### Requirement: Supply file edited in place with a tappable photo
+
+The flower or supply file SHALL follow the approved round 3 design: the name and price SHALL show as values with the thin editing underline and a small ink pencil and turn into fields in place, sized to their text; «Compra», «Cuántos trae» (only when bought by package), «Unidad en la receta», «Tipo» and «Precio de temporada» SHALL be rows of at least 48 px whose options open in place; «Se cobra con ganancia» SHALL stay a switch; other names, note, availability and deletion SHALL sit under «Más detalles»; and saving SHALL be the text action «Guardar insumo». Leaving with unsaved changes SHALL ask «¿Salir sin guardar los cambios?». In the supply and bouquet files the photo SHALL be the button, with a small camera in its corner; tapping it SHALL veil the screen and open the house window anchored under the camera and growing from it, with «Tomar foto», «Elegir de tus fotos» and, when there is a photo, «Quitar la foto». The window SHALL close on a choice, a tap outside, going back or Escape, and SHALL give the focus back to the photo. With reduced motion it SHALL only fade in. The file SHALL NOT use white boxed buttons, chips, cards or tags, and an automated contract test SHALL fail when it does.
+
+#### Scenario: Adding a flower
+- **WHEN** the florist taps «+» on «Insumos»
+- **THEN** the file opens with the name «Nueva flor o insumo» and the price to write in place, «Por pieza», «Tallos», «Flor», profit on and «Guardar insumo».
+
+#### Scenario: Buying by package
+- **WHEN** the florist chooses «Por paquete» in «Compra»
+- **THEN** «Cuántos trae» appears with 10 and the price reads «el paquete».
+
+#### Scenario: Leaving with changes
+- **WHEN** the florist goes back with unsaved changes
+- **THEN** the file asks «¿Salir sin guardar los cambios?» with «Descartar cambios» and «Seguir editando».
+
+#### Scenario: Changing the photo
+- **WHEN** the florist taps the photo of a supply or bouquet that has one
+- **THEN** the window grows from the camera, just under it, with «Tomar foto», «Elegir de tus fotos» and «Quitar la foto»
+- **AND WHEN** she taps outside the window
+- **THEN** the window closes and the focus returns to the photo.
+
+#### Scenario: The supply file drifts back to a form
+- **WHEN** the supply file or the photo window uses a boxed button, chip, card or tag, or the window stops growing from the camera
+- **THEN** the design contract test fails.
