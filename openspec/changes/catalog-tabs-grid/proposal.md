@@ -47,7 +47,7 @@ None.
 
 - **Interferencia de gestos:** el paginador horizontal puede competir con el desplazamiento vertical; se mitiga con bloqueo direccional, `scroll-snap` en web y verificación táctil y por teclado.
 - **Pérdida de accesos:** mover «Cargar desde Excel» del menú «⋯» al pie de la cuadrícula se verifica con inventario antes/después y prueba en Edge hasta el final de listas largas.
-- **Compatibilidad de datos:** `material.photoKey` es opcional para mantener legibles registros previos y coexistir durante el despliegue entre Worker y app.
+- **Compatibilidad de datos:** `material.photoKey` es opcional para mantener legibles registros previos. Un Worker anterior rechaza el campo como desconocido. Por eso el Worker se despliega con el diccionario nuevo antes de publicar la app. Si no, guardar o quitar la foto de un insumo vuelve la ficha al estado del servidor con un aviso. Los dos teléfonos se actualizan juntos, porque una app anterior no puede editar un insumo que ya tiene foto.
 - **Crecimiento de KV:** reutiliza el límite de 400 KB y el canal existente; la limpieza automática sigue en `debt-bd132967e1a2`.
 
 ## Rollback
