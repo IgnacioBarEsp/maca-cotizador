@@ -1,14 +1,19 @@
 // A flower or supply of the catalog: how it is bought (by piece or by package), its price and its season price, and
-// whether it is charged with profit or at its own price (CA-CAT-01, CA-CAT-02, CA-CAT-06).
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// whether it is charged with profit or at its own price (CA-CAT-01, CA-CAT-02, CA-CAT-06). Its photo uses the same
+// in-place control as the bouquet sheet (#168), the alternative A that Ignacio chose for #120 (D-01).
+import * as Crypto from 'expo-crypto';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
 import { formatMoney, moneyInput, parseCount, parseMoney } from '../catalog/format';
+import { base64Bytes, IMAGE_MAX_BYTES, keepImage, newImageKey, toDataUri, type StoredImage } from '../catalog/images';
 import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type BouquetPriceImpact, type MaterialInput, type MaterialRecord } from '../catalog/repository';
+import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Chips, Choice, Field, Notice, Row, Screen, Tag, Title, Toggle, useBack } from './kit';
+import { BackBar, Body, Button, Card, Chips, Choice, Field, Notice, Photo, Row, Screen, Tag, Tap, Title, Toggle, useBack } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
-import { color, space, type } from './theme';
+import { color, space, TARGET, type } from './theme';
+import { rememberImage, useImage } from './useImage';
 
 const bouquetCount = (count: number) => `${count} ${count === 1 ? 'ramo' : 'ramos'}`;
 
@@ -41,7 +46,71 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [base] = useState(() => (material ? materialInputOf(material) : undefined));
   const [attempted, setAttempted] = useState(false);
+  const [photoKey, setPhotoKey] = useState<string | null>(material?.photoKey ?? null);
+  const [photoPanel, setPhotoPanel] = useState(false);
+  const [photoNote, setPhotoNote] = useState('');
+  const [pickingPhoto, setPickingPhoto] = useState(false);
+  const [pendingPhoto, setPendingPhoto] = useState<{ key: string; image: StoredImage; uri: string } | null>(null);
+  const photoSeq = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
   useBack(() => onDone(''), api.phase === 'lista');
+
+  const controls = useRef(new Map<string, View | TextInput>()).current;
+  const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null);
+  const focus = useCallback((target: string) => setFocusRequest({ target }), []);
+  const control = (target: string) => (node: View | TextInput | null) => {
+    if (node) controls.set(target, node);
+    else controls.delete(target);
+  };
+  useLayoutEffect(() => {
+    if (!focusRequest) return;
+    const node = controls.get(focusRequest.target);
+    if (!node) return;
+    node.focus();
+    if (Platform.OS !== 'web') {
+      const tag = findNodeHandle(node);
+      if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
+    }
+  }, [controls, focusRequest]);
+
+  const storedPhotoUri = useImage(api, photoKey);
+  const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
+  const photoRejected = Boolean(photoKey && !(pendingPhoto && pendingPhoto.key === photoKey) && api.rejectedPhotoKeys?.has(photoKey));
+
+  const choosePhoto = async (source: 'camera' | 'library') => {
+    if (saving) return;
+    const session = api.session;
+    const seq = ++photoSeq.current;
+    setPickingPhoto(true);
+    setPhotoNote('');
+    try {
+      const result = await takePhoto(source);
+      if (!mounted.current || seq !== photoSeq.current) return;
+      if ('cancelled' in result) return;
+      if ('problem' in result) {
+        setPhotoNote(result.problem);
+        return;
+      }
+      if (!session) return;
+      if (base64Bytes(result.image.base64) > IMAGE_MAX_BYTES) {
+        setPhotoNote('La foto sigue pesando más de 400 KB. Prueba con otra.');
+        return;
+      }
+      const key = newImageKey((count) => Crypto.getRandomBytes(count));
+      const uri = toDataUri(result.image);
+      setPendingPhoto({ key, image: result.image, uri });
+      setPhotoKey(key);
+      setPhotoPanel(false);
+      focus('photoButton');
+    } catch (error) {
+      if (mounted.current && seq === photoSeq.current) {
+        setPhotoNote(error instanceof Error ? error.message : 'No se pudo cargar la foto.');
+      }
+    } finally {
+      if (mounted.current && seq === photoSeq.current) setPickingPhoto(false);
+    }
+  };
 
   const priceCents = parseMoney(price);
   const unitsCount = byPackage === 'pieza' ? 1 : parseCount(units);
@@ -58,6 +127,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   const each = priceCents !== null && unitsCount !== null && unitsCount > 1 ? unitPriceCents({ packagePriceCents: priceCents, unitsPerPackage: unitsCount }) : null;
 
   const save = async () => {
+    if (saving || pickingPhoto) return;
     if (!valid || priceCents === null || unitsCount === null) {
       setAttempted(true);
       setProblem('Revisa lo que está marcado en rojo.');
@@ -75,11 +145,23 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       // Untouched text keeps the stored list as is, so an edit of another field never rewrites the synonyms (review N3).
       synonyms: synonyms === initialSynonyms && material ? material.synonyms : synonyms.split(','),
       notes,
-      photoKey: base?.photoKey,
+      photoKey,
       active,
     };
-    const result = await api.change((deps) => saveMaterial(deps, material?.id ?? null, input, base));
-    setSaving(false);
+    let result: Awaited<ReturnType<typeof saveMaterial>> | null;
+    try {
+      if (pendingPhoto && pendingPhoto.key === photoKey && api.session) {
+        await keepImage(api.session.store, pendingPhoto.key, pendingPhoto.image);
+        rememberImage(pendingPhoto.key, pendingPhoto.uri);
+        setPendingPhoto(null);
+      }
+      result = await api.change((deps) => saveMaterial(deps, material?.id ?? null, input, base));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'No se pudo guardar.');
+      return;
+    } finally {
+      setSaving(false);
+    }
     if (!result) return;
     const notices = priceNotes(result.impact);
     const confirmation = notices.length > 0 ? 'Listo.' : `Se guardó “${name.trim()}”.`;
@@ -106,7 +188,42 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   return (
     <View style={styles.flex}>
       <BackBar label="Catálogo" onPress={() => onDone('')} />
-      <Screen footer={<View style={styles.footer}><Button label={saving ? 'Guardando…' : 'Guardar'} onPress={() => void save()} disabled={saving} /></View>}>
+      <Screen footer={<View style={styles.footer}><Button label={saving ? 'Guardando…' : 'Guardar'} onPress={() => void save()} disabled={saving || pickingPhoto} /></View>}>
+        <View style={styles.gapXs}>
+          <Photo uri={photoUri} fallback={{ material: kind }} height={172} />
+          {photoRejected && (
+            <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
+          )}
+          {photoRejected || photoPanel ? (
+            <View style={styles.photoOptions}>
+              <Row>
+                <Button compact variant="secondary" label={photoRejected ? 'Cambiar foto' : 'Tomar foto'} onPress={() => void choosePhoto('camera')} disabled={saving} />
+                <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} disabled={saving} />
+                {photoKey && !photoRejected && (
+                  <Button compact variant="quiet" label="Quitar la foto" onPress={() => {
+                    photoSeq.current += 1;
+                    setPickingPhoto(false);
+                    setPendingPhoto(null);
+                    setPhotoKey(null);
+                    setPhotoPanel(false);
+                    focus('photoButton');
+                  }} />
+                )}
+              </Row>
+              {photoPanel && !photoRejected && (
+                <Button compact variant="quiet" label="Cerrar opciones de foto" onPress={() => { setPhotoPanel(false); focus('photoButton'); }} />
+              )}
+            </View>
+          ) : (
+            <View style={styles.photoAction}>
+              <Tap ref={control('photoButton')} instant disabled={saving} onPress={() => setPhotoPanel(true)}
+                accessibilityLabel={photoUri ? 'Cambiar foto' : 'Tomar foto'} style={styles.quietTap}>
+                <Text style={styles.quietTapText}>{photoUri ? 'Cambiar foto' : 'Tomar foto'}</Text>
+              </Tap>
+            </View>
+          )}
+          {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
+        </View>
         <Title size="title">{material ? material.name : 'Nueva flor o insumo'}</Title>
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Por ejemplo, Rosa roja" error={shown(errors.name, name)} autoCapitalize="sentences" />
         <Chips label="¿Qué es?" options={MATERIAL_KINDS} value={kind} onChange={(value) => { setKind(value); if (value === 'adicional' && !material) setApplyFactor(false); if (value !== 'adicional' && !material) setApplyFactor(true); }} names={KIND_NAMES} />
@@ -150,4 +267,9 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  gapXs: { gap: space.xs },
+  photoOptions: { gap: space.xs },
+  photoAction: { alignItems: 'flex-end' },
+  quietTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
+  quietTapText: { ...type.button, fontSize: 15, color: color.blue },
 });

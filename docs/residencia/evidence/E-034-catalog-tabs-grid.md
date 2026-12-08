@@ -88,5 +88,20 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 
 ## Verificación física y cierre
 
-- **SKIP** — Galaxy S21, arrastre sin inercia, TalkBack, VoiceOver y sincronización de una foto de insumo existente entre dos dispositivos vinculados.
+### Galaxy S21, 8 de diciembre de 2026
+
+Se usó el APK de QA `com.residencia.maca.settingsqa` 0.5.0, versionCode 7, commit `983cbd4`, arm64. Tiene la firma de QA, está alineado a 16 KB y apunta al destino QA, con protocolo 3, igual que el servidor. Ignacio desbloqueó la app. La cuenta QA trae el catálogo real, así que las capturas quedan en `private/catalogo-120/` y aquí no se registran importes.
+
+| Comprobación | Resultado |
+|---|---|
+| R-01 · gesto horizontal lento, sin inercia (900 ms) | **PASS**. Cambia a Insumos y vuelve a Ramos; la pestaña queda `selected` y el «+» anuncia el lado activo. |
+| R-13 · ancho de los paneles | **PASS**. Cada panel ocupa todo el ancho, con dos columnas de 462 px a 1080 px. |
+| R-02 y R-07 · posición al volver de una ficha | **PASS**. Se bajó en Ramos, se abrió una ficha y, al volver, las mismas cuatro tarjetas siguen arriba. |
+| Posición al cambiar de pestaña | **PASS**. Ramos conserva su posición tras ir a Insumos y volver. |
+| Búsqueda y pie | **PASS**. «girasol» filtra Ramos; el pie muestra «Cargar desde Excel» y «Mostrar lo que no está disponible». |
+| R-05 · cuadrícula con el catálogo real | Ramos: 679 cuadros, 2.2 % lentos, p95 de 9 ms y p99 de 14 ms. Insumos: 653 cuadros, 5.4 % lentos, p95 de 26 ms y p99 de 40 ms. |
+| R-06 · abrir Catálogo | Antes: un cuadro de 77–81 ms, frente a 13–18 ms en Clientes, Pedidos y Cotizar. Con el montaje diferido (`761627b`), los primeros cuadros bajan a 14, 15 y 8 ms. El lado oculto cuesta luego un cuadro de 115 ms, porque cada insumo sin foto dibuja el ramo SVG completo. Se vuelve a medir con el respaldo de material de D-06. |
+| `logcat -b crash` | Vacío. |
+
+- **SKIP** — TalkBack y VoiceOver, porque adb no sirve para TalkBack (véase la nota de pruebas del S21). Tampoco se probó la sincronización de una foto de insumo entre dos dispositivos vinculados.
 - El cierre de la revisión y del change queda pendiente de las comprobaciones registradas arriba.

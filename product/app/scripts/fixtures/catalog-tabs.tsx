@@ -48,13 +48,14 @@ async function seed() {
 
   for (const [key, path] of DEMO_PHOTOS) await loadPhoto(key, path);
 
+  // Supplies have no photo here: the demo photos are finished bouquets, so supplies show their loose drawing (D-06).
   const supplies = [
-    { name: 'Rosa pastel', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 24000, unitsPerPackage: 24, synonyms: ['rosa suave'], photoKey: DEMO_PHOTOS[0][0], active: true },
-    { name: 'Eucalipto', kind: 'follaje', recipeUnit: 'manojo', packagePriceCents: 17000, unitsPerPackage: 10, synonyms: ['follaje'], photoKey: DEMO_PHOTOS[4][0], active: true },
-    { name: 'Girasol', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 15000, unitsPerPackage: 10, synonyms: [], photoKey: DEMO_PHOTOS[1][0], active: true },
-    { name: 'Tulipán', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 22000, unitsPerPackage: 10, synonyms: [], photoKey: DEMO_PHOTOS[2][0], active: true },
-    { name: 'Hortensia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 28000, unitsPerPackage: 4, synonyms: [], photoKey: DEMO_PHOTOS[3][0], active: true },
-    { name: 'Rosa roja', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 26000, unitsPerPackage: 24, synonyms: [], photoKey: DEMO_PHOTOS[5][0], active: true },
+    { name: 'Rosa pastel', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 24000, unitsPerPackage: 24, synonyms: ['rosa suave'], photoKey: null, active: true },
+    { name: 'Eucalipto', kind: 'follaje', recipeUnit: 'manojo', packagePriceCents: 17000, unitsPerPackage: 10, synonyms: ['follaje'], photoKey: null, active: true },
+    { name: 'Girasol', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 15000, unitsPerPackage: 10, synonyms: [], photoKey: null, active: true },
+    { name: 'Tulipán', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 22000, unitsPerPackage: 10, synonyms: [], photoKey: null, active: true },
+    { name: 'Hortensia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 28000, unitsPerPackage: 4, synonyms: [], photoKey: null, active: true },
+    { name: 'Rosa roja', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 26000, unitsPerPackage: 24, synonyms: [], photoKey: null, active: true },
     { name: 'Pellón', kind: 'insumo', recipeUnit: 'pieza', packagePriceCents: 0, unitsPerPackage: 1, synonyms: [], photoKey: null, active: true },
     { name: 'Listón satinado', kind: 'insumo', recipeUnit: 'metro', packagePriceCents: 9000, unitsPerPackage: 30, synonyms: [], photoKey: null, active: true },
     { name: 'Papel mate', kind: 'insumo', recipeUnit: 'pliego', packagePriceCents: 11000, unitsPerPackage: 15, synonyms: [], photoKey: null, active: false },
@@ -69,14 +70,14 @@ async function seed() {
   }
 
   const bouquets = [
-    { name: 'Rosas pastel', photoKey: DEMO_PHOTOS[0][0], active: true, recipe: [{ materialId: ids['Rosa pastel']!, measure: 'unidad' as const, qty: '12', alternatives: [] }] },
-    { name: 'Girasoles de campo', photoKey: DEMO_PHOTOS[1][0], active: true, recipe: [{ materialId: ids['Girasol']!, measure: 'unidad' as const, qty: '10', alternatives: [] }] },
-    { name: 'Tulipanes de primavera', photoKey: DEMO_PHOTOS[2][0], active: true, recipe: [{ materialId: ids['Tulipán']!, measure: 'unidad' as const, qty: '10', alternatives: [] }] },
-    { name: 'Hortensia blanca', photoKey: DEMO_PHOTOS[3][0], active: true, recipe: [{ materialId: ids['Hortensia']!, measure: 'unidad' as const, qty: '4', alternatives: [] }] },
-    { name: 'Silvestres de la casa', photoKey: DEMO_PHOTOS[4][0], active: true, recipe: [{ materialId: ids['Eucalipto']!, measure: 'unidad' as const, qty: '3', alternatives: [] }] },
-    { name: 'Rosas para celebrar', photoKey: DEMO_PHOTOS[5][0], active: true, recipe: [{ materialId: ids['Rosa roja']!, measure: 'unidad' as const, qty: '18', alternatives: [] }] },
-    { name: 'Tarde de girasoles', photoKey: DEMO_PHOTOS[1][0], active: true, recipe: [{ materialId: ids['Girasol']!, measure: 'unidad' as const, qty: '12', alternatives: [] }] },
-    { name: 'Rosas y follaje', photoKey: DEMO_PHOTOS[0][0], active: true, recipe: [{ materialId: ids['Rosa pastel']!, measure: 'unidad' as const, qty: '20', alternatives: [] }] },
+    { name: 'Rosas pastel', photoKey: null, active: true, recipe: [{ materialId: ids['Rosa pastel']!, measure: 'unidad' as const, qty: '12', alternatives: [] }] },
+    { name: 'Girasoles de campo', photoKey: null, active: true, recipe: [{ materialId: ids['Girasol']!, measure: 'unidad' as const, qty: '10', alternatives: [] }] },
+    { name: 'Tulipanes de primavera', photoKey: null, active: true, recipe: [{ materialId: ids['Tulipán']!, measure: 'unidad' as const, qty: '10', alternatives: [] }] },
+    { name: 'Hortensia blanca', photoKey: null, active: true, recipe: [{ materialId: ids['Hortensia']!, measure: 'unidad' as const, qty: '4', alternatives: [] }] },
+    { name: 'Silvestres de la casa', photoKey: null, active: true, recipe: [{ materialId: ids['Eucalipto']!, measure: 'unidad' as const, qty: '3', alternatives: [] }] },
+    { name: 'Rosas para celebrar', photoKey: null, active: true, recipe: [{ materialId: ids['Rosa roja']!, measure: 'unidad' as const, qty: '18', alternatives: [] }] },
+    { name: 'Tarde de girasoles', photoKey: null, active: true, recipe: [{ materialId: ids['Girasol']!, measure: 'unidad' as const, qty: '12', alternatives: [] }] },
+    { name: 'Rosas y follaje', photoKey: null, active: true, recipe: [{ materialId: ids['Rosa pastel']!, measure: 'unidad' as const, qty: '20', alternatives: [] }] },
   ];
   for (const bouquet of bouquets) {
     await saveModel(deps, null, { ...bouquet, description: '', variants: [] });

@@ -130,6 +130,38 @@ export function BrandFlowers() {
   );
 }
 
+/**
+ * A loose flower or supply where it has no photo yet, by its kind: one stem, a few leaves, a bow or a tag. Never a
+ * wrapped bouquet, so a ribbon or a paper does not look like a finished arrangement (#120, D-06, alternative A).
+ */
+export function MaterialArt({ kind, compact = false }: { kind: string; compact?: boolean }) {
+  if (kind === 'insumo' || kind === 'adicional') {
+    return <Icon name={kind === 'insumo' ? 'bow' : 'tag'} size={compact ? 34 : 46} weight={1.5} />;
+  }
+  const width = compact ? 64 : 110;
+  const height = compact ? 64 : 98;
+  if (kind === 'follaje') {
+    return (
+      <Svg width={width} height={height} viewBox="0 0 110 96" fill="none" aria-hidden>
+        <Path d="M36 82 C46 62, 58 42, 72 18" stroke="#5E6E54" strokeWidth={2} strokeLinecap="round" />
+        <Ellipse cx={44} cy={62} rx={6} ry={14} rotation={-38} origin="44, 62" fill={color.sage} />
+        <Ellipse cx={62} cy={56} rx={6} ry={14} rotation={36} origin="62, 56" fill="#5E6E54" />
+        <Ellipse cx={53} cy={40} rx={6} ry={13} rotation={-34} origin="53, 40" fill="#5E6E54" />
+        <Ellipse cx={70} cy={36} rx={5.5} ry={12.5} rotation={38} origin="70, 36" fill={color.sage} />
+        <Ellipse cx={72} cy={19} rx={5} ry={11} rotation={14} origin="72, 19" fill={color.sage} />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={width} height={height} viewBox="0 0 110 98" fill="none" aria-hidden>
+      <Path d="M48 86 C51 68, 54 54, 56 38" stroke="#5E6E54" strokeWidth={2.2} strokeLinecap="round" />
+      <Ellipse cx={44} cy={64} rx={5.5} ry={13} rotation={-36} origin="44, 64" fill={color.sage} />
+      <Ellipse cx={63} cy={58} rx={5.5} ry={13} rotation={34} origin="63, 58" fill="#5E6E54" />
+      <Flower x={56} y={33.5} r={18} palette={PALETTES.blush[0]} rnd={seeded(7)} />
+    </Svg>
+  );
+}
+
 /** A stable bouquet style for a bouquet id, so each one keeps its look until it has a photo. */
 export function bouquetFor(id: string): { kind: BouquetKind; seed: number } {
   let hash = 0;

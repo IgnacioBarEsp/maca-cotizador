@@ -179,9 +179,20 @@ try {
     assert.equal(await search.evaluate((node) => node === document.activeElement), true);
   }
 
-  // Direct "+" opens the supply form without the deferred photo controls.
+  // Direct "+" opens the supply form. Its photo control is the bouquet sheet's (#168, alternative A of D-01): a quiet
+  // «Tomar foto» that opens the options in place, all of them at least 48 px, and closes them again.
   await button('Agregar flor o insumo').click();
   await text('Nueva flor o insumo').waitFor();
+  assert.equal(await button('Elegir de tus fotos').count(), 0);
+  await button('Tomar foto').click();
+  for (const name of ['Tomar foto', 'Elegir de tus fotos', 'Cerrar opciones de foto']) {
+    const box = await button(name).boundingBox();
+    assert(box && box.height >= 48, `«${name}» mide menos de 48 px`);
+  }
+  assert.equal(await button('Quitar la foto').count(), 0);
+  if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-foto-opciones-360.png') });
+  await button('Cerrar opciones de foto').click();
+  await button('Tomar foto').waitFor();
   assert.equal(await button('Elegir de tus fotos').count(), 0);
   await button('Regresar a Catálogo').click();
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');

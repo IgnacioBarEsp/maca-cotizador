@@ -549,6 +549,31 @@ describe('contrato visual', () => {
     expect(contrast(color.clientEditable, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
+  it('la ficha del insumo usa el control de foto del ramo y un insumo sin foto se dibuja suelto (#120, D-01 y D-06)', () => {
+    const photoViolations = (text: string): string[] => {
+      const violations: string[] = [];
+      if (!text.includes('<Photo uri={photoUri} fallback={{ material: kind }} height={172} />')) violations.push('foto de 172 px');
+      for (const label of ['Tomar foto', 'Cambiar foto', 'Elegir de tus fotos', 'Quitar la foto', 'Cerrar opciones de foto']) {
+        if (!text.includes(`'${label}'`) && !text.includes(`"${label}"`)) violations.push(`opción ${label}`);
+      }
+      if (/bouquetFor\(/.test(text)) violations.push('ramo envuelto');
+      return violations;
+    };
+    expect(photoViolations(source('InsumoScreen.tsx'))).toEqual([]);
+    const card = source('CatalogScreen.tsx').split('function InsumoCard')[1] ?? '';
+    expect(card).toContain('fallback={{ material: material.kind }}');
+    expect(card).not.toContain('bouquetFor(');
+    for (const [rule, before, after] of [
+      ['foto de 172 px', 'height={172} />', 'height={120} />'],
+      ['opción Elegir de tus fotos', 'label="Elegir de tus fotos"', 'label="Galería"'],
+      ['ramo envuelto', 'fallback={{ material: kind }}', 'fallback={bouquetFor(name)}'],
+    ] as const) {
+      withMutatedCopy('InsumoScreen.tsx', before, after, (read) => {
+        expect(photoViolations(read('InsumoScreen.tsx'))).toContain(rule);
+      });
+    }
+  });
+
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {
     expect(styleOf('kit.tsx', 'stepHit')).toMatch(/width: TARGET, height: TARGET/);
     expect(styleOf('kit.tsx', 'stepButton')).toMatch(/width: 36, height: 36/);

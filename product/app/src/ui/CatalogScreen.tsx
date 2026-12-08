@@ -510,7 +510,7 @@ function InsumoCard({ api, material, onPress, width }: {
   const spoken = `${material.name}${hasPrice ? `, ${formatMoney(material.packagePriceCents)}` : ', Falta precio'}${!material.active ? ', No disponible' : ''}`;
   return (
     <Tap onPress={onPress} accessibilityLabel={spoken} style={styles.card}>
-      <Photo uri={uri} fallback={bouquetFor(material.id)} height={photoHeight} style={styles.cardPhoto} />
+      <Photo uri={uri} fallback={{ material: material.kind }} height={photoHeight} style={styles.cardPhoto} />
       <Text style={styles.cardName}>{material.name}</Text>
       <Text style={styles.cardNote}>
         {hasPrice ? (

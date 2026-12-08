@@ -9,7 +9,7 @@ import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, use
 import { stepQuantity } from '../catalog/format';
 import { selectionTick } from '../platform/haptics';
 import { phonePreferences } from '../platform/preferences';
-import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
@@ -688,11 +688,19 @@ export function BouquetGrid({ children }: { children: ReactNode }) {
   );
 }
 
-/** A bouquet picture: the stored photo or, until there is one, its illustrated bouquet. */
-export function Photo({ uri, fallback, height, style }: { uri?: string | null; fallback: { kind: BouquetKind; seed: number }; height: number; style?: StyleProp<ViewStyle> }) {
+/**
+ * A catalog picture: the stored photo or, until there is one, a bouquet's illustrated bouquet or a flower or supply
+ * drawn loose by its kind (#120, D-06).
+ */
+export function Photo({ uri, fallback, height, style }: {
+  uri?: string | null; fallback: { kind: BouquetKind; seed: number } | { material: string }; height: number; style?: StyleProp<ViewStyle>;
+}) {
+  const art = 'material' in fallback
+    ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
+    : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />;
   return (
     <View style={[styles.photo, { height }, style]}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />}
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : art}
     </View>
   );
 }
@@ -844,6 +852,7 @@ export const styles = StyleSheet.create({
   recipeAddText: { fontFamily: fontAssets.sansSemibold, fontSize: 15, color: color.blue },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
+  photoArt: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
