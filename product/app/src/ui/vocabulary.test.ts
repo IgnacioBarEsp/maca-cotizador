@@ -36,7 +36,8 @@ const SOURCES = [
 
 /** Glossary «no se usa» → «se usa» (plan de experiencia, plan 3). */
 const BANNED: { word: RegExp; instead: string }[] = [
-  { word: /\bMás\b/, instead: 'Ajustes u otro nombre que describa la acción' },
+  // The old «Más» tab. «Más detalles» of the supply sheet is the row approved in round 3 of that sheet (#120).
+  { word: /\bMás\b(?! detalles)/, instead: 'Ajustes u otro nombre que describa la acción' },
   { word: /mis precios/i, instead: 'Precios y descuentos' },
   { word: /este teléfono y tu cuenta/i, instead: 'Tu cuenta y este teléfono' },
   { word: /\bmateriales?\b/i, instead: 'flores e insumos' },

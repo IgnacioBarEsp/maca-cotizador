@@ -34,13 +34,13 @@ vi.mock('./OrderKit', () => ({ GoldRibbon: () => createElement('div', { 'data-ri
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 describe('cargar desde Excel', () => {
-  it('el menú de Catálogo ofrece agregar o cargar y Ajustes no repite la carga', () => {
-    const menu = source('CatalogMenu.tsx');
+  it('Catálogo ofrece alta directa y carga desde Excel al final, y Ajustes no repite la carga', () => {
     const catalog = source('CatalogScreen.tsx');
-    expect(menu).toContain('accessibilityLabel="Menú de Catálogo"');
-    expect(menu).toContain('accessibilityLabel="Cargar desde Excel"');
-    expect(menu).toContain('onAdd();');
-    expect(catalog).toMatch(/onImport=\{\(\) => .*setOpen\(\{ kind: 'importar' \}\)/);
+    expect(catalog).toContain("addLabel: 'Agregar un ramo'");
+    expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
+    expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
+    expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(2);
+    expect(catalog).toMatch(/openSheet\(\{ kind: 'importar' \}\)/);
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
 
@@ -60,7 +60,8 @@ describe('cargar desde Excel', () => {
     const catalog = source('CatalogScreen.tsx');
     expect(catalog).toContain('<ImportScreen api={api} onDone={finish} />');
     expect(catalog).toMatch(/const finish = \(text: string\) => \{\s*setNotice\(text\);\s*setOpen\(null\);/);
-    expect(catalog).toContain('<Notice tone="ok">{notice}</Notice>');
+    expect(catalog).toContain('accessibilityLiveRegion="polite">{notice}</Text>');
+    expect(catalog.match(/ListHeaderComponent=\{noticeFor\('(ramos|insumos)'\)\}/g)).toHaveLength(2);
     expect(sheetImportNotice(1, 0)).toBe('Se cargó 1 flor o insumo.');
     expect(sheetImportNotice(2, 1)).toBe('Se cargaron 2 flores e insumos. 1 fila quedó por corregir.');
   });

@@ -38,6 +38,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-028 — Mostrar el pedido real al recuperar un pago ya anotado](E-028-show-original-order-on-payment-recovery.md) — #178: identificación del pago canónico (`id_in_use`, `payment_id_in_use` y conciliación serializada), «Pago ya anotado» con «Ver el pedido» y verificación en Edge a 360 × 800 y 320 × 560.
 - [E-026 — Ficha del ramo en el lugar](E-026-bouquet-sheet-in-place.md) — #168: receta y búsqueda en línea, conversión de unidad, tamaños en vivo y guardas de salida.
 - [E-027 — Consistencia de precios por tamaño](E-027-keep-quote-size-price-consistent.md) — #180: paridad de cantidades y precios al cambiar tamaño dentro del cotizador.
+- [E-034 — Catálogo B con pestañas y cuadrícula de fotos](E-034-catalog-tabs-grid.md) — #120: pestañas Ramos/Insumos, cuadrícula fotográfica unificada, desplazamiento independiente, «+» directo, Excel al pie y recorrido en Edge.
 
 - [E-033 — Fechas especiales y precio de promoción](E-033-special-dates-reminders.md) — #135: verificación local del aviso, la promoción preparada y la tarjeta del cliente.
 - [E-024 — Convertir en pedido en una sola pantalla](E-024-order-conversion-single-screen.md) — #166: alternativa A y P1–P6, plegado en anticipo, saneamiento y venta en tienda en Edge.

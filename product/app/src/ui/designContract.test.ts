@@ -442,7 +442,7 @@ describe('contrato visual', () => {
   });
 
   it('la pista apagada contrasta al menos 3 a 1 con la crema y el pulgar de papel', () => {
-    expect(source('kit.tsx')).toMatch(/trackColor=\{\{ true: color.blue, false: color.switchOff \}\} thumbColor=\{color.paper\}/);
+    expect(source('kit.tsx')).toMatch(/trackColor=\{\{ true: compact \? color.ink : color.blue, false: color.switchOff \}\} thumbColor=\{color.paper\}/);
     expect(contrast(color.switchOff, color.cream)).toBeGreaterThanOrEqual(3);
     expect(contrast(color.switchOff, color.paper)).toBeGreaterThanOrEqual(3);
   });
@@ -500,14 +500,108 @@ describe('contrato visual', () => {
     }
   });
 
-  it.each(['CatalogScreen.tsx', 'QuoteLists.tsx'])('%s pone los ramos en BouquetGrid, en columnas parejas', (file) => {
-    const text = source(file);
+  it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
+    const text = source('QuoteLists.tsx');
     expect(text).toContain('<BouquetGrid>');
     expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
   });
 
-  it('la tarjeta de ramo llena su columna en lugar de fijar un ancho', () => {
+  it('Catálogo B conserva pestañas accesibles, cuadrícula medida y cero chips, eyebrows, tarjetas blancas o dorados extra', () => {
+    const catalogViolations = (text: string): string[] => {
+      const violations = reorganizedViolations(text);
+      if (/<(?:Segmented|Card|CatalogMenu)\b/.test(text)) violations.push('pieza retirada de Catálogo');
+      if (/\bbackgroundColor:\s*(?:color\.paper|'#fff|#fffdf9|white)\b/i.test(text)) violations.push('tarjeta blanca');
+      if (/color\.(?:gold|goldText|goldInk|softGold|priceSelected|logoGold\w*)\b|variant="gold"|<(?:BowRule|GoldRibbon|GoldDrawing)\b/.test(text)) {
+        violations.push('dorado extra');
+      }
+      if (!text.includes('accessibilityRole="tablist"') || !text.includes('accessibilityRole="tab"')) {
+        violations.push('pestañas accesibles');
+      }
+      if (!text.includes('Math.floor((innerWidth - space.md * (columns - 1)) / columns)')) {
+        violations.push('columnas medidas');
+      }
+      return violations;
+    };
+
+    const catalog = source('CatalogScreen.tsx');
+    expect(catalogViolations(catalog)).toEqual([]);
     expect(styleOf('CatalogScreen.tsx', 'card')).not.toMatch(/\b(width|maxWidth|flexGrow)\s*:/);
+    for (const [rule, before, after] of [
+      ['píldora', '<Text style={styles.cardName}>', '<Tag tone="gold">Nuevo</Tag><Text style={styles.cardName}>'],
+      ['píldora', '<Text style={styles.cardName}>', '<Chips options={[]} value="" onChange={() => {}} /><Text style={styles.cardName}>'],
+      ['etiqueta sobre el título', '<Text style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
+      ['etiqueta sobre el título', '<Text style={styles.cardName}>', '<Text style={type.label}>Flores</Text><Text style={styles.cardName}>'],
+      ['pieza retirada de Catálogo', 'accessibilityRole="tablist"', 'accessibilityRole="tablist" /><Segmented'],
+      ['tarjeta blanca', 'card: { alignSelf: \'stretch\' },', 'card: { alignSelf: \'stretch\', backgroundColor: color.paper },'],
+      ['dorado extra', 'color: color.ink', 'color: color.goldText'],
+      ['texto cortado', '<Text style={styles.cardName}>', '<Text numberOfLines={2} style={styles.cardName}>'],
+    ] as const) {
+      withMutatedCopy('CatalogScreen.tsx', before, after, (read) => {
+        expect(catalogViolations(read('CatalogScreen.tsx'))).toContain(rule);
+      });
+    }
+  });
+
+  it('el borde del buscador de Catálogo contrasta al menos 3:1 con crema y papel', () => {
+    expect(source('CatalogScreen.tsx')).toMatch(/<SearchBox\s+compact\s+focusFrame/);
+    expect(styleOf('kit.tsx', 'searchCompact')).toContain('borderColor: color.clientEditable');
+    expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
+    expect(contrast(color.clientEditable, color.paper)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('la ficha del insumo va en el lugar, su foto se toca y abre la ventana que nace de la cámara, sin cajas blancas, y un insumo sin foto se dibuja suelto (#120)', () => {
+    const sheetViolations = (text: string): string[] => {
+      const violations: string[] = [];
+      const picker = text.split('<PhotoPicker')[1]?.split('/>')[0] ?? '';
+      if (!picker.includes('height={172}')) violations.push('foto de 172 px');
+      if (!text.includes('<PhotoPicker')) violations.push('foto que se toca');
+      for (const label of ['Guardar insumo', 'Compra', 'Unidad en la receta', 'Tipo', 'Precio de temporada', 'Más detalles']) {
+        if (!text.includes(`'${label}'`) && !text.includes(`"${label}"`)) violations.push(`fila ${label}`);
+      }
+      if (/bouquetFor\(/.test(text)) violations.push('ramo envuelto');
+      if (/<(Button|Chips|Choice|Field|Card|Tag)\b/.test(text)) violations.push('caja blanca o formulario');
+      return violations;
+    };
+    const optionViolations = (text: string): string[] => {
+      const block = text.split('export const PhotoPicker')[1]?.split('\nexport ')[0] ?? '';
+      const violations: string[] = [];
+      for (const label of ['Tomar foto', 'Elegir de tus fotos', 'Quitar la foto']) {
+        if (!block.includes(`"${label}"`)) violations.push(`opción ${label}`);
+      }
+      for (const icon of ['camera', 'image', 'minus']) {
+        if (!block.includes(`<Icon name="${icon}"`)) violations.push(`ícono ${icon}`);
+      }
+      if (!block.includes('style={styles.photoCamera}')) violations.push('cámara en la esquina');
+      if (!block.includes('<Modal') || !block.includes('measureInWindow')) violations.push('ventana de la casa anclada');
+      // Both placements, under and above the camera, grow from its center.
+      if ((block.match(/transformOrigin: `\$\{originX\}px/g) ?? []).length < 2) violations.push('nace de la cámara');
+      if (/<Button\b/.test(block)) violations.push('caja blanca');
+      return violations;
+    };
+    expect(sheetViolations(source('InsumoScreen.tsx'))).toEqual([]);
+    expect(optionViolations(source('kit.tsx'))).toEqual([]);
+    expect(styleOf('kit.tsx', 'photoMenu')).toContain('backgroundColor: color.paper');
+    expect(styleOf('kit.tsx', 'photoCamera')).toContain('borderColor: color.clientEditable');
+    expect(source('RamoScreen.tsx')).toContain('<PhotoPicker');
+    const card = source('CatalogScreen.tsx').split('function InsumoCard')[1] ?? '';
+    expect(card).toContain('fallback={{ material: material.kind }}');
+    expect(card).not.toContain('bouquetFor(');
+    for (const [rule, before, after] of [
+      ['foto de 172 px', 'height={172}', 'height={120}'],
+      ['foto que se toca', '<PhotoPicker', '<PhotoButtons'],
+      ['ramo envuelto', 'fallback={{ material: kind }}', 'fallback={bouquetFor(name)}'],
+      ['caja blanca o formulario', '<TextAction label={saving', '<Button label={saving'],
+    ] as const) {
+      withMutatedCopy('InsumoScreen.tsx', before, after, (read) => {
+        expect(sheetViolations(read('InsumoScreen.tsx'))).toContain(rule);
+      });
+    }
+    withMutatedCopy('kit.tsx', '<Icon name="image" size={22} />', '<Button compact variant="secondary" label="Galería" onPress={onPick} />', (read) => {
+      expect(optionViolations(read('kit.tsx'))).toEqual(expect.arrayContaining(['ícono image', 'caja blanca']));
+    });
+    withMutatedCopy('kit.tsx', 'transformOrigin: `${originX}px ${-PHOTO_MENU_GAP', 'transformOrigen: `${originX}px ${-PHOTO_MENU_GAP', (read) => {
+      expect(optionViolations(read('kit.tsx'))).toContain('nace de la cámara');
+    });
   });
 
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {

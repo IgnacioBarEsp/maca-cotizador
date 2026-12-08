@@ -2,14 +2,14 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  Text, TextInput, View, useWindowDimensions, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { stepQuantity } from '../catalog/format';
 import { selectionTick } from '../platform/haptics';
 import { phonePreferences } from '../platform/preferences';
-import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
@@ -512,20 +512,26 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
 // React Native Web paints the thumb of a switched-on Switch teal unless activeThumbColor is given (web-only prop).
 const webThumb = Platform.OS === 'web' ? ({ activeThumbColor: color.paper } as object) : {};
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel }: {
+// Native text follows the system scale. On the web, rem honors the browser's text-size preference.
+export function scalableSize(size: number): number {
+  return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
+}
+
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+  compact?: boolean;
 }) {
   return (
     <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       <View style={styles.flexText}>
-        <Text style={type.strong}>{label}</Text>
+        <Text style={[type.strong, compact && styles.toggleCompact]}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
+        <Switch value={value} trackColor={{ true: compact ? color.ink : color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
       </View>
     </Pressable>
   );
@@ -682,11 +688,19 @@ export function BouquetGrid({ children }: { children: ReactNode }) {
   );
 }
 
-/** A bouquet picture: the stored photo or, until there is one, its illustrated bouquet. */
-export function Photo({ uri, fallback, height, style }: { uri?: string | null; fallback: { kind: BouquetKind; seed: number }; height: number; style?: StyleProp<ViewStyle> }) {
+/**
+ * A catalog picture: the stored photo or, until there is one, a bouquet's illustrated bouquet or a flower or supply
+ * drawn loose by its kind (#120, D-06).
+ */
+export function Photo({ uri, fallback, height, style }: {
+  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>;
+}) {
+  const art = 'material' in fallback
+    ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
+    : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />;
   return (
     <View style={[styles.photo, { height }, style]}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />}
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : art}
     </View>
   );
 }
@@ -696,6 +710,130 @@ export interface NavItem<T extends string> {
   label: string;
   icon: IconName;
 }
+
+type PhotoFallback = { kind: BouquetKind; seed: number } | { material: string };
+type PhotoAnchor = { x: number; y: number; width: number; height: number; measured: boolean };
+const PHOTO_MEASURE_WAIT = 300;
+
+const PHOTO_MENU_WIDTH = 264;
+const PHOTO_MENU_GAP = 6;
+const photoMenuEasing = Easing.bezier(...motion.pressCurve);
+
+/**
+ * The photo of a bouquet or supply sheet. The photo is the button and a small camera in its corner says so. Tapping it
+ * veils the screen and the house window («Canal de contacto» on the client sheet) grows from the camera, anchored just
+ * under it, with «Tomar foto», «Elegir de tus fotos» and «Quitar la foto». Choosing one closes it first; tapping
+ * outside or going back closes it too (#120, alternative A of photo round 2, chosen by Ignacio on 8 Dec 2026).
+ */
+export const PhotoPicker = forwardRef<View, {
+  uri?: string | null; fallback: PhotoFallback; height: number; open: boolean; hasPhoto: boolean; rejected: boolean;
+  disabled?: boolean; onOpen: () => void; onClose: () => void; onTake: () => void; onPick: () => void; onRemove: () => void;
+}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove }, ref) {
+  const reduced = useReducedMotion();
+  const screen = useWindowDimensions();
+  const camera = useRef<View>(null);
+  const firstRow = useRef<View>(null);
+  const [anchor, setAnchor] = useState<PhotoAnchor | null>(null);
+  const grow = useSharedValue(0);
+
+  useEffect(() => {
+    if (!open) {
+      setAnchor(null);
+      grow.value = 0;
+      return;
+    }
+    let settled = false;
+    const settle = (next: PhotoAnchor) => {
+      if (settled) return;
+      settled = true;
+      setAnchor(next);
+    };
+    // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
+    const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
+    camera.current?.measureInWindow((x, y, width, badgeHeight) => {
+      if (width > 0 && badgeHeight > 0) settle({ x, y, width, height: badgeHeight, measured: true });
+    });
+    return () => {
+      settled = true;
+      clearTimeout(fallback);
+    };
+    // Turning the phone moves the camera, so the window measures it again.
+  }, [open, grow, screen.width, screen.height]);
+  useEffect(() => {
+    if (anchor === null) return;
+    grow.value = withTiming(1, {
+      duration: reduced ? motion.noticeReducedEnter : motion.noticeEnter,
+      easing: photoMenuEasing,
+      reduceMotion: ReduceMotion.Never,
+    });
+    if (Platform.OS === 'web') requestAnimationFrame(() => (firstRow.current as unknown as { focus?: () => void } | null)?.focus?.());
+  }, [anchor, reduced, grow]);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
+  const menuStyle = useAnimatedStyle(() => (reduced
+    ? { opacity: grow.value }
+    : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
+
+  const removable = hasPhoto && !rejected;
+  const rows = removable ? 3 : 2;
+  const menuWidth = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
+  const menuHeight = rows * TARGET + 2 * space.xs;
+  let place: ViewStyle | null = null;
+  if (anchor !== null) {
+    const right = Math.max(space.lg, screen.width - (anchor.x + anchor.width));
+    const below = anchor.y + anchor.height + PHOTO_MENU_GAP;
+    // The window opens under the camera; if the camera sits too low for it, it opens above and grows upwards.
+    const above = below + menuHeight > screen.height - space.lg;
+    const originX = menuWidth - (screen.width - right - anchor.x - anchor.width / 2);
+    place = above
+      ? { right, top: Math.max(space.lg, anchor.y - PHOTO_MENU_GAP - menuHeight), transformOrigin: `${originX}px ${menuHeight + PHOTO_MENU_GAP + anchor.height / 2}px` }
+      : { right, top: Math.max(space.lg, below), transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - anchor.height / 2}px` };
+  }
+
+  return (
+    <>
+      <Tap ref={ref} instant disabled={disabled} expanded={open} accessibilityLabel={hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'}
+        onPress={onOpen} style={[styles.photoTap, { height }]}>
+        <Photo uri={uri} fallback={fallback} height={height} />
+        <View ref={camera} collapsable={false} pointerEvents="none" style={styles.photoCamera}>
+          <Icon name="camera" size={22} />
+        </View>
+      </Tap>
+      <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+        <View style={styles.photoLayer}>
+          <Pressable onPress={onClose} accessible={false} focusable={false} accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+            <Animated.View style={[styles.photoVeil, veilStyle]} />
+          </Pressable>
+          {anchor !== null && place !== null && (
+            <>
+              {anchor.measured && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                style={[styles.photoCamera, styles.photoCameraRaised, { left: anchor.x, top: anchor.y }]}>
+                <Icon name="camera" size={22} />
+              </View>}
+              <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label="Foto"
+                style={[styles.photoMenu, { width: menuWidth }, place, menuStyle]}>
+                <Tap ref={firstRow} wide disabled={disabled} accessibilityLabel="Tomar foto" onPress={() => { onClose(); onTake(); }} style={styles.photoMenuRow}>
+                  <Icon name="camera" size={22} />
+                  <Text style={styles.photoMenuText}>Tomar foto</Text>
+                </Tap>
+                <Tap wide disabled={disabled} accessibilityLabel="Elegir de tus fotos" onPress={() => { onClose(); onPick(); }} style={[styles.photoMenuRow, styles.photoMenuDivider]}>
+                  <Icon name="image" size={22} />
+                  <Text style={styles.photoMenuText}>Elegir de tus fotos</Text>
+                </Tap>
+                {removable && (
+                  <Tap wide disabled={disabled} accessibilityLabel="Quitar la foto" onPress={onRemove} style={[styles.photoMenuRow, styles.photoMenuDivider]}>
+                    <Icon name="minus" size={22} tint={color.danger} />
+                    <Text style={[styles.photoMenuText, styles.photoMenuDanger]}>Quitar la foto</Text>
+                  </Tap>
+                )}
+              </Animated.View>
+            </>
+          )}
+        </View>
+      </Modal>
+    </>
+  );
+});
 
 export function BottomNav<T extends string>({ items, active, onChange }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void }) {
   return (
@@ -724,24 +862,37 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
 
 const searchInputWebFocus = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 
-export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus, focusFrame }: {
+export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus, focusFrame, compact }: {
   value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel?: string; plain?: boolean;
-  autoFocus?: boolean; focusFrame?: boolean;
+  autoFocus?: boolean; focusFrame?: boolean; compact?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const frame = focusFrame && Platform.OS === 'web';
   return (
-    <View style={[plain ? styles.plainSearch : styles.search, frame && focused && styles.searchFocused]}>
+    <View style={[plain ? styles.plainSearch : styles.search, compact && styles.searchCompact, frame && focused && styles.searchFocused]}>
       <Icon name="search" size={18} tint={color.muted} />
       <TextInput autoFocus={autoFocus} accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder}
         placeholderTextColor={color.muted} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search"
-        style={[styles.searchInput, plain && styles.plainSearchInput, frame && searchInputWebFocus]}
+        style={[styles.searchInput, compact && styles.searchCompactInput, plain && styles.plainSearchInput, frame && searchInputWebFocus]}
         onFocus={frame ? () => setFocused(true) : undefined} onBlur={frame ? () => setFocused(false) : undefined} />
     </View>
   );
 }
 
 export const styles = StyleSheet.create({
+  photoTap: { borderRadius: radius.lg },
+  photoCamera: {
+    position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(245, 241, 234, 0.92)', borderWidth: 1, borderColor: color.clientEditable,
+  },
+  photoCameraRaised: { right: undefined, bottom: undefined },
+  photoLayer: { flex: 1 },
+  photoVeil: { flex: 1, backgroundColor: 'black' },
+  photoMenu: { position: 'absolute', backgroundColor: color.paper, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.xs, ...shadow },
+  photoMenuRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  photoMenuDivider: { borderTopWidth: 1, borderTopColor: color.line },
+  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
+  photoMenuDanger: { color: color.danger },
   flex: { flex: 1 },
   flexText: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
@@ -799,6 +950,8 @@ export const styles = StyleSheet.create({
   segmentText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.muted },
   segmentTextOn: { color: color.paper },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
+  // Approved Catálogo B footer size: 14/20, the same step as «Cargar desde Excel» just above (D-08).
+  toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
   tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
@@ -836,6 +989,7 @@ export const styles = StyleSheet.create({
   recipeAddText: { fontFamily: fontAssets.sansSemibold, fontSize: 15, color: color.blue },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
+  photoArt: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
@@ -845,8 +999,11 @@ export const styles = StyleSheet.create({
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
+  // The Catálogo B resting frame clears 3:1 against both cream and paper.
+  searchCompact: { borderColor: color.clientEditable },
   searchFocused: { borderColor: color.blue, borderWidth: 2 },
   searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  searchCompactInput: { minWidth: 0, fontSize: scalableSize(15), lineHeight: scalableSize(20), paddingVertical: 0 },
   plainSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   plainSearchInput: { fontSize: 13.5 },
 });

@@ -1,0 +1,273 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 120,
+  "change": "catalog-tabs-grid",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · OpenSpec en modo estricto, 19 de 19 tras registrar la ficha en el lugar y la foto que se toca.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Propuesta, TLDR, línea base, diseño, tareas, deltas de product-catalog y product-experience, readiness y E-034 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Enlaces relativos a E-034/*.png, script de Edge y change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · docs/residencia/evidence/README.md → E-034.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Separa PASS, SKIP y FALLA aceptado por Ignacio; solo datos ficticios y fotos demo versionadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · App 50 archivos y 531 pruebas de Vitest más tsc; Worker 128 y tsc; Shared 111 y tsc; recorrido de Edge PASS con 2 WARN de #190.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Pestañas con role=tab, teclado y foco en Edge; filas y opciones de foto de 48 px o más; la ventana de la foto se cierra con Escape, al tocar fuera o con el regreso y devuelve el foco a la foto; contraste del borde editable ≥ 3:1.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Capturas de Edge a 360×800 contra la ronda 4 B, la ficha de la ronda 3 y la ronda 2 de la foto (A elegida por Ignacio); contrato de diseño con mutaciones negativas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Edge a 360×800 y 320×560 sin desbordamiento horizontal; la ventana de la foto acota su ancho a la pantalla y se abre arriba si no cabe debajo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · El diff desde main no cambia package.json ni archivos de bloqueo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/; capturas con datos ficticios y fotos demo versionadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · product/server/test/material-photo.test.ts: un insumo con photoKey se crea, se sincroniza al segundo teléfono y conserva la llave al editar otro campo; images.ts sirve la foto sin endpoints nuevos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · El Worker rechaza photoKey vacía, de más de 200 caracteres o no textual con bad_fields:photoKey:texto y deja el insumo intacto; la app muestra el aviso de foto rechazada o demasiado pesada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Ensayo con el diccionario de main (22a09d3) y el de la rama: ambos aceptan insumos sin llave; solo la rama acepta photoKey.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · Dos teléfonos ficticios contra el Worker en workerd: subida y descarga de la foto, sincronización del insumo y edición posterior, con respuestas applied e invalid esperadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · El diccionario de la rama acepta insumos anteriores sin photoKey; la app los lee como null sin migración y D1 no cambia de esquema.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · El diccionario de main rechaza photoKey, así que el retroceso revierte solo la interfaz y conserva el campo opcional en app y Worker; quitar la foto deja el registro sin llave.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · La llave sobrevive a la sincronización entre teléfonos y a la edición de otro campo (Worker) y al editar la ficha (repository.test.ts); la foto descargada es idéntica byte a byte.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md · La cola de fotos compartida con el ramo reintenta subidas y conserva una foto tomada mientras otras suben; photoSeq descarta una foto vieja si se elige otra o se quita antes de que termine.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/catalog-tabs-grid/proposal.md",
+      "justification": "Issue #120 con DoR 13/13 y bloque pre-propose vigente.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/catalog-tabs-grid/proposal.md",
+      "justification": "Superficies documentation, ui, backend-api y data-migration-sync; se reutiliza images.ts en Worker sin nuevos endpoints.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Capturas de Edge comparadas con Catálogo ronda 4 B, la ficha de la ronda 3 (fin-A8 y fin-A9) y la alternativa A de la ronda 2 de la foto que eligió Ignacio el 8 dic 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Verificado solo en Edge: teclado, foco de pestañas, Tab en ambos sentidos, Escape y toque fuera para cerrar la ventana de foto, regreso del foco y nombres accesibles. TalkBack y VoiceOver quedan en SKIP en E-034 y en la deuda; no se cuentan como verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Revisión final de código y diseño con OpenCode big-pickle el 8 dic 2026: cero Blockers. Tres Major corregidos o acotados (F-01 a F-03). De los Minor, cuatro se corrigieron y F-07 pasó a la deuda (ver E-034).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "E-034, TLDR, línea base, diseño y spec revisados tras la ficha en el lugar y la foto que se toca; cada decisión enlaza su ronda y su commit.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "E-034 registra que D-01 primero llevó solo el control de foto, la regla de hegemonía de Ignacio, el paso de las acciones con ícono a la ventana que nace de la cámara y el arreglo del paginador oculto.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Foto sin conexión en cola, aviso de foto rechazada o pesada, insumo sin foto con su dibujo, estado vacío de la casa sin cambios (R-09) y error de guardado en texto de la ficha.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Solo se agrega photoKey opcional a material; images.ts y los endpoints no cambian; los clientes que no envían la llave siguen válidos.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Worker en workerd con dos teléfonos ficticios: foto e insumo de ida y vuelta. Despliegue de QA pendiente de la aprobación de Ignacio, primero el Worker y después la app.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Worker antes que la app; los dos teléfonos se actualizan juntos porque una app anterior no puede editar insumos con foto; el retroceso conserva el campo.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/catalog-tabs-grid/proposal.md",
+      "justification": "Ignacio aprobó Catálogo B con foto por insumo (ronda 4 B, 2 dic 2026), la ficha de la ronda 3 y la foto que se toca (8 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "La foto queda en el almacén local cifrado hasta subirse y se vuelve a leer igual; el registro sin llave sigue legible tras quitar la foto.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+      "justification": "Las fotos de insumos muestran flores y materiales, sin personas ni datos de clientes; se guardan cifradas en el teléfono y por cuenta en el Worker; evidencia con datos ficticios.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir la interfaz de Catálogo y conservar el soporte del campo opcional material.photoKey en diccionario y Worker mientras haya dispositivos o registros que lo usen.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+    "justification": "Sin migración destructiva; registros previos sin photoKey siguen siendo legibles (verificado en repository.test.ts y dictionary.test.ts)."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

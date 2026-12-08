@@ -77,7 +77,7 @@ try {
   await page.getByRole('button', { name: /Ramo ficticio/ }).click();
   await text('Ver 2 más').waitFor();
   await text('$2,197.00').first().waitFor();
-  assert.equal(await page.getByText('Girasol ficticio', { exact: true }).count(), 0);
+  assert.equal(await page.getByText('Girasol ficticio', { exact: true }).filter({ visible: true }).count(), 0);
   assert.equal(await page.getByText('Receta', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tamaños', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Se cuenta en', { exact: true }).count(), 0);

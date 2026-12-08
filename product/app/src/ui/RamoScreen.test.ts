@@ -28,7 +28,10 @@ vi.mock('./kit', () => {
   const empty = () => null;
   return {
     BackBar: empty, Body: block, Button: ({ label }: { label: string }) => createElement('button', null, label),
-    Notice: block, Photo: empty, RecipeAddRow: ({ label }: { label: string }) => createElement('button', null, label),
+    Notice: block,
+    PhotoPicker: ({ hasPhoto, rejected }: { hasPhoto: boolean; rejected: boolean }) =>
+      createElement('button', { 'data-rejected': String(rejected) }, hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'),
+    RecipeAddRow: ({ label }: { label: string }) => createElement('button', null, label),
     RecipeRow: ({ name, detail, stepper }: { name: string; detail?: string; stepper?: ReactNode }) =>
       createElement('div', null, createElement('span', null, name), detail && createElement('span', null, detail), stepper),
     Row: block, Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
@@ -46,7 +49,7 @@ const warning = 'Esta foto quedó solo aquí. Tómala de nuevo o elige otra para
 
 const roseMaterial = (id: string, name: string, price = 30000): MaterialRecord => ({
   id, name, kind: 'flor', recipeUnit: 'tallo', packagePriceCents: price, unitsPerPackage: 3,
-  seasonPriceCents: null, applyFactor: true, active: true, synonyms: [], notes: null,
+  seasonPriceCents: null, applyFactor: true, active: true, synonyms: [], notes: null, photoKey: null,
   createdBy: 'cuenta-ficticia', createdAt: '2026-11-28T00:00:00Z',
 });
 const factors = [{ id: 'f100', label: 'Al 100 %', multiplier: '2.6', isBase: true }];
@@ -68,7 +71,7 @@ function renderRamo(photoKey: string, rejectedPhotoKeys: ReadonlySet<string>, pa
 }
 
 describe('ficha del ramo en el lugar y aviso de foto', () => {
-  it('un rechazo definitivo muestra el aviso y las dos acciones para cambiar la foto', async () => {
+  it('un rechazo definitivo muestra el aviso y la foto sigue tocable para cambiarla', async () => {
     const store = new MemoryRecordStore();
     await keepImage(store, first, photo);
     await uploadQueued(store, { async putImage() { return 'rejected'; }, async getImage() { return null; } });
@@ -76,8 +79,7 @@ describe('ficha del ramo en el lugar y aviso de foto', () => {
 
     const screen = renderRamo(first, rejected);
     expect(screen).toContain(warning);
-    expect(screen).toContain('<button>Cambiar foto</button>');
-    expect(screen).toContain('<button>Elegir de tus fotos</button>');
+    expect(screen).toContain('<button data-rejected="true">Cambiar la foto</button>');
     expect(await readImage(store, first)).toEqual(photo);
     expect(renderRamo(other, rejected)).not.toContain(warning);
   });

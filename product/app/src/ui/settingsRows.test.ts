@@ -9,7 +9,7 @@ const stamp = { createdBy: 'florista-ficticia', createdAt: '2026-11-29T00:00:00Z
 const flower: MaterialRecord = {
   ...stamp, id: 'flor-ficticia', name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo',
   packagePriceCents: 20000, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true,
-  synonyms: [], notes: '',
+  synonyms: [], notes: '', photoKey: null,
 };
 const model: ModelRecord = {
   ...stamp, id: 'ramo-ficticio', name: 'Ramo ficticio', description: null, photoKey: null, variants: [],

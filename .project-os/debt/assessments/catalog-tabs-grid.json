@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "flow": "catalog-tabs-grid",
+  "date": "2026-12-08",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Verificar en el S21 la ficha del insumo en el lugar y la ventana de la foto (#120)",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "source": "Validación pendiente en el siguiente lote de APK",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La ficha en el lugar y la ventana que nace de la cámara pasan en Edge. Falta comprobar en Android de borde a borde que la ventana queda anclada bajo la cámara, también al girar el teléfono, y recorrer la ficha y la ventana (role=dialog) con TalkBack. TalkBack y VoiceOver están en SKIP y no cuentan como verificados.",
+      "remediation": "Con el APK de QA, abrir un insumo y un ramo con foto y sin foto, tocar la foto, comprobar el anclaje y el cierre con el regreso, y recorrer la ficha y la ventana con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "verification": {
+        "method": "Recorrido de Edge y contrato de diseño.",
+        "result": "Edge verificado. Android pendiente.",
+        "date": "2026-12-08"
+      }
+    },
+    {
+      "title": "Rediseñar las cajas blancas que quedan fuera de Catálogo B (#120, D-10)",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "source": "Regla de hegemonía de diseño de Ignacio, 8 dic 2026",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": true,
+      "planOwner": "product-roadmap",
+      "consequence": "«Otras opciones» y la barra de salida del ramo, el aviso de foto rechazada y los botones secundarios de otras pantallas siguen como cajas blancas con borde, fuera del estilo de la casa.",
+      "remediation": "Inventariar los Button secondary y danger y los Notice warn, prototipar su versión de la casa según el protocolo 08 y aplicarla cuando Ignacio elija.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "verification": {
+        "method": "Lectura de RamoScreen.tsx y kit.tsx.",
+        "result": "Confirmado: siguen en main y en la rama.",
+        "date": "2026-12-08"
+      }
+    },
+    {
+      "title": "Mutaciones de la proporción de foto por ancho en el contrato de Catálogo (#120, R-08)",
+      "artifact": "product/app/src/ui/designContract.test.ts",
+      "source": "Revisión de Catálogo B, R-08",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "El contrato cubre tarjetas, borde, foto de 172 px y respaldo, pero no falla si cambia la proporción 4 : 4.4 de la cuadrícula.",
+      "remediation": "Agregar una mutación que cambie la proporción de la tarjeta y compruebe que el contrato falla.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "verification": {
+        "method": "Lectura del contrato.",
+        "result": "Confirmado.",
+        "date": "2026-12-08"
+      }
+    },
+    {
+      "title": "Retirar CatalogMenu.tsx y describeInsumo sin uso (#120, R-14)",
+      "artifact": "product/app/src/ui/CatalogMenu.tsx",
+      "source": "Revisión de Catálogo B, R-14",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "CatalogMenu.tsx solo lo citan las pruebas de contrato y describeInsumo no tiene llamadas en producción.",
+      "remediation": "Después de la entrega, decidir su retirada junto con sus pruebas de contrato.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "verification": {
+        "method": "Búsqueda de usos.",
+        "result": "Confirmado.",
+        "date": "2026-12-08"
+      }
+    },
+    {
+      "title": "Prueba de comportamiento de la ventana de la foto (#120, F-07)",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "source": "Revisión adversarial final de Catálogo B, F-07",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "El contrato de diseño compara el fuente, y la prueba del ramo sustituye PhotoPicker por un botón. Si se quitara el reinicio de la animación al cerrar o el toque del velo, Vitest seguiría en verde; hoy solo lo detecta el recorrido de Edge.",
+      "remediation": "Agregar una prueba de interacción de PhotoPicker que abra, cierre con el velo y con Escape, vuelva a abrir y compruebe el foco y la ventana centrada cuando no llega la medida.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "verification": {
+        "method": "Lectura de designContract.test.ts y RamoScreen.test.ts.",
+        "result": "Confirmado.",
+        "date": "2026-12-08"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Revisión adversarial final hecha: cero Blockers, tres Major corregidos o acotados. Quedan el recorrido en el S21 con TalkBack, el rediseño de las cajas blancas fuera de este change, la prueba de interacción de la ventana de la foto y dos mejoras menores."
+}

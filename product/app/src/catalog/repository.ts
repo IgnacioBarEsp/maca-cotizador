@@ -14,6 +14,8 @@ import type { FieldValue, Fields } from '../../../shared/src/protocol/types';
 
 export interface MaterialRecord extends Material {
   notes: string | null;
+  /** Key of the supply photo (images.ts), or null while it has none. */
+  photoKey: string | null;
   createdBy: string;
   createdAt: string;
 }
@@ -109,6 +111,7 @@ function toMaterial(record: Pick<LocalRecord, 'id' | 'fields'>): MaterialRecord 
     applyFactor: f.applyFactor !== false,
     active: f.active !== false,
     notes: optionalStr(f.notes),
+    photoKey: optionalStr(f.photoKey),
     createdBy: str(f.createdBy),
     createdAt: str(f.createdAt),
   };
@@ -180,6 +183,7 @@ export interface MaterialInput {
   applyFactor: boolean;
   synonyms: string[];
   notes: string;
+  photoKey?: string | null;
   active: boolean;
 }
 
@@ -195,6 +199,7 @@ export function materialInputOf(material: MaterialRecord): MaterialInput {
     applyFactor: material.applyFactor,
     synonyms: material.synonyms,
     notes: material.notes ?? '',
+    photoKey: material.photoKey,
     active: material.active,
   };
 }
@@ -211,6 +216,7 @@ export function materialFields(input: MaterialInput): Fields {
     applyFactor: input.applyFactor,
     synonyms: JSON.stringify(synonyms),
     notes: input.notes.trim() || null,
+    photoKey: input.photoKey ?? null,
     active: input.active,
   };
 }
