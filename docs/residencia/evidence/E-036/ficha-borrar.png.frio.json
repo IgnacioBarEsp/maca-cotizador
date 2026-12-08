@@ -1,0 +1,42 @@
+{
+  "captura": "ficha-borrar.png",
+  "sha256": "2cec62d9bcde90efc15d9fdd5ec1fec6b5f93fc4bdefdf3baa468348085a78bf",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T18:29:15.078Z",
+  "esperado": {
+    "proposito": "Opciones del ramo: una ventana pregunta si borras el ramo del catálogo o solo dejas de ofrecerlo",
+    "accion_principal": "Sí, borrar «Ramo ficticio»: el ramo se borra del catálogo"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para editar o eliminar un ramo del catálogo, específicamente para corregir un error de precio en una opción.",
+    "accion_principal": "Confirmar la eliminación del 'Ramo ficticio' que está dando problemas.",
+    "dudas": [
+      "¿A qué se refiere con 'ajusta cuántas veces cambia'?",
+      "¿Por qué hay un límite de importe para el tamaño Deluxe?",
+      "¿Por qué aparece un 'Ramo ficticio' en mi catálogo si yo no lo puse?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de eliminar el ramo del catálogo y la acción principal de confirmación.",
+  "primer_vistazo": {
+    "esperado": [
+      "la ventana con Sí, borrar y Dejar de ofrecerlo",
+      "Borrar este ramo",
+      "Guardar ramo"
+    ],
+    "miro": [
+      "el rectángulo rosa grande y alargado en la parte superior",
+      "el cuadro blanco rectangular en el centro de la pantalla",
+      "el pequeño recuadro rojo en la zona inferior izquierda"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

@@ -30,6 +30,9 @@ vi.mock('./kit', () => {
   return {
     Button: ({ label }: { label: string }) => createElement('button', { 'aria-label': label }, label),
     Heading: block,
+    ActionRows: block,
+    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
+      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block,
     ChevronRow: ({ label }: { label: string }) => createElement('button', null, label),

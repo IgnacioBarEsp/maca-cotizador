@@ -9,7 +9,7 @@ import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, ty
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { BackBar, Body, Button, Heading, Notice, Photo, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
 import { OrderWrite, PaperRow } from './OrderKit';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
@@ -249,12 +249,10 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
         {confirmLeave && (
           <View style={styles.leaveBar}>
             <Body>¿Salir sin guardar este pedido?</Body>
-            <Row>
-              <Button compact variant="danger" label="Descartar" disabled={busy} onPress={() => { api.setMessage(''); onBack(); }} />
-              <Tap ref={refOf('confirmLeave')} instant style={styles.keepTap} disabled={busy} onPress={() => setConfirmLeave(false)}>
-                <Text style={styles.keepText}>Seguir aquí</Text>
-              </Tap>
-            </Row>
+            <ActionRows>
+              <ActionRow label="Descartar" tone="danger" disabled={busy} onPress={() => { api.setMessage(''); onBack(); }} />
+              <ActionRow ref={refOf('confirmLeave')} label="Seguir aquí" tone="blue" disabled={busy} onPress={() => setConfirmLeave(false)} />
+            </ActionRows>
           </View>
         )}
         <View style={styles.header}>
@@ -445,9 +443,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.xs },
-  leaveBar: { gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
-  keepTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.md },
-  keepText: { ...type.button, color: color.blue },
+  leaveBar: { gap: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderColor: color.line },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.xs },
   headerText: { flex: 1, minWidth: 0 },
   headPhoto: { width: 64, borderRadius: radius.md, flexShrink: 0 },

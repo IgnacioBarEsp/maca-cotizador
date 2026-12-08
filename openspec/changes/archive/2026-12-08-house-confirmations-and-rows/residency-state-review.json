@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "house-confirmations-and-rows",
+  "issue": 201,
+  "reviewedOn": "2026-12-08",
+  "evidenceRef": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+  "reviews": [
+    {"guide": "docs/residencia/guia/00 EMPIEZA AQUI.md", "status": "reviewed-no-change", "rationale": "El rediseño de botones y avisos ajusta pantallas existentes; el arranque del producto y del piloto no cambia.", "canonicalSources": ["docs/residencia/README.md"]},
+    {"guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md", "status": "reviewed-no-change", "rationale": "La regla de hegemonía está dentro de la ronda de pantallas planeada; entregables y plazos se mantienen.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md", "status": "reviewed-no-change", "rationale": "Las dos preguntas abiertas (ventana en la ficha del insumo y otra ronda para info, error y Card) son de Ignacio; no añaden preguntas al guion con MACA.", "canonicalSources": ["docs/residencia/ux/05-plan-de-experiencia-maca.md"]},
+    {"guide": "docs/residencia/guia/03 PLAN DE ACCION.md", "status": "reviewed-no-change", "rationale": "El cambio no altera la cola del piloto ni la entrega; la prueba en el S21 va en el siguiente lote de APK.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md", "status": "reviewed-no-change", "rationale": "El avance queda en #201 y en E-036; la versión de la app se registra al publicar el siguiente lote.", "canonicalSources": ["docs/residencia/04-history.md"]},
+    {"guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md", "status": "reviewed-no-change", "rationale": "El rediseño visual ya estaba en el alcance; no cambia cotizaciones, pedidos ni titulación.", "canonicalSources": ["docs/residencia/04-history.md"]}
+  ]
+}

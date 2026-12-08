@@ -258,7 +258,8 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
 const NOTICE_TONES = {
   info: { backgroundColor: color.softBlue, text: color.ink },
   ok: { backgroundColor: color.softSage, text: color.sageText },
-  warn: { backgroundColor: color.softGold, text: color.goldText },
+  // A warning is a written note: dark gold text with no background or border (#201, chosen by Ignacio on 8 Dec 2026).
+  warn: { backgroundColor: undefined, text: color.goldText },
   error: { backgroundColor: color.softDanger, text: color.danger },
 } as const;
 
@@ -291,9 +292,11 @@ function NoticeMotion({ children }: { children: ReactNode }) {
 
 export function Notice({ tone = 'info', children, animated = false }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode; animated?: boolean }) {
   const palette = NOTICE_TONES[tone];
+  const boxed = palette.backgroundColor !== undefined;
   const content = (
-    <View style={[styles.notice, { backgroundColor: palette.backgroundColor }]} accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
-      <Text style={[type.body, { color: palette.text, fontSize: 14 }]}>{children}</Text>
+    <View style={boxed ? [styles.notice, { backgroundColor: palette.backgroundColor }] : undefined} accessibilityLiveRegion="polite"
+      accessibilityRole={tone === 'error' ? 'alert' : undefined}>
+      <Text style={boxed ? [type.body, { color: palette.text, fontSize: 14 }] : [styles.noticeLine, { color: palette.text }]}>{children}</Text>
     </View>
   );
   return animated ? <NoticeMotion>{content}</NoticeMotion> : content;
@@ -323,7 +326,7 @@ export function Empty({ title, children, art = 'blush' }: { title: string; child
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet';
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';
 
 interface ButtonProps {
   label: string;
@@ -341,8 +344,9 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   primary: { bg: color.ink, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
-  danger: { bg: color.paper, fg: color.danger, border: color.dangerLine },
   quiet: { bg: 'transparent', fg: color.blue },
+  // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
+  outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
 
 export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
@@ -355,8 +359,8 @@ export function Button({ label, onPress, variant = 'primary', disabled, accessib
       style={[
         styles.button,
         compact && styles.compact,
-        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? 1 : 0 },
-        variant !== 'quiet' && variant !== 'secondary' && variant !== 'danger' && shadow,
+        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? (variant === 'outline' ? 1.5 : 1) : 0 },
+        variant !== 'quiet' && variant !== 'secondary' && variant !== 'outline' && shadow,
         style,
       ]}
     >
@@ -836,6 +840,145 @@ export const PhotoPicker = forwardRef<View, {
   );
 });
 
+/** An action written in plain text, the house's way to act without boxes (#120, shared by both catalog files since #201). */
+export function TextAction({ label, tone = 'blue', disabled, onPress, controlRef, accessibilityLabel }: {
+  label: string; tone?: 'blue' | 'ink' | 'danger'; disabled?: boolean; onPress: () => void; controlRef?: Ref<View>; accessibilityLabel?: string;
+}) {
+  return (
+    <Tap ref={controlRef} instant disabled={disabled} accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.textAction}>
+      <Text style={[styles.textActionText, tone === 'ink' && styles.textActionInk, tone === 'danger' && styles.textActionDanger]}>{label}</Text>
+    </Tap>
+  );
+}
+
+/**
+ * A secondary action as a row of the house: at least 48 px, a thin line above, ink text, red for what deletes or cancels
+ * and blue for the way back, never a white box (#201, alternative B, chosen by Ignacio on 8 Dec 2026).
+ */
+export const ActionRow = forwardRef<View, {
+  label: string; tone?: 'ink' | 'danger' | 'blue'; icon?: IconName; disabled?: boolean; onPress: () => void; accessibilityLabel?: string;
+}>(function ActionRow({ label, tone = 'ink', icon, disabled, onPress, accessibilityLabel }, ref) {
+  return (
+    <Tap ref={ref} wide disabled={disabled} accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.actionRow}>
+      {icon && <Icon name={icon} size={20} />}
+      <Text style={[styles.actionRowText, tone === 'danger' && styles.actionRowDanger, tone === 'blue' && styles.actionRowBlue]}>{label}</Text>
+    </Tap>
+  );
+});
+
+/** Rows that answer together; the group closes with a thin line below. */
+export function ActionRows({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  if (Children.toArray(children).length === 0) return null;
+  return <View style={[styles.actionRows, style]}>{children}</View>;
+}
+
+export interface ConfirmChoice { label: string; danger?: boolean; onPress: () => void }
+
+/**
+ * The house window that answers a question of the moment where it was asked (#201, alternative C, chosen by Ignacio on
+ * 8 Dec 2026). It is the photo window's sibling: it veils the screen and grows from the control that opened it, under or
+ * above it, with a copy of that control over the veil. Its rows are the answers and it has no title nor «No»: tapping
+ * outside, going back or Escape closes it, and the screen gives the focus back to the control.
+ */
+export function ConfirmWindow({ open, anchor, raised, side = 'below', label, choices, disabled, onClose }: {
+  open: boolean; anchor: () => View | null | undefined; raised: ReactNode; side?: 'below' | 'above'; label: string;
+  choices: ConfirmChoice[]; disabled?: boolean; onClose: () => void;
+}) {
+  const reduced = useReducedMotion();
+  const screen = useWindowDimensions();
+  const box = useRef<View>(null);
+  // The screen may pass a new function on each render; the window measures only when it opens or the phone turns.
+  const anchorOf = useRef(anchor);
+  anchorOf.current = anchor;
+  const [place, setPlace] = useState<PhotoAnchor | null>(null);
+  const grow = useSharedValue(0);
+
+  useEffect(() => {
+    if (!open) {
+      setPlace(null);
+      grow.value = 0;
+      return;
+    }
+    let settled = false;
+    const settle = (next: PhotoAnchor) => {
+      if (settled) return;
+      settled = true;
+      setPlace(next);
+    };
+    // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
+    const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
+    anchorOf.current()?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) settle({ x, y, width, height, measured: true });
+    });
+    return () => {
+      settled = true;
+      clearTimeout(fallback);
+    };
+    // Turning the phone moves the control, so the window measures it again.
+  }, [open, grow, screen.width, screen.height]);
+  useEffect(() => {
+    if (place === null) return;
+    grow.value = withTiming(1, {
+      duration: reduced ? motion.noticeReducedEnter : motion.noticeEnter,
+      easing: photoMenuEasing,
+      reduceMotion: ReduceMotion.Never,
+    });
+    // The keyboard enters the window, not its red row.
+    if (Platform.OS === 'web') requestAnimationFrame(() => (box.current as unknown as { focus?: () => void } | null)?.focus?.());
+  }, [place, reduced, grow]);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
+  const windowStyle = useAnimatedStyle(() => (reduced
+    ? { opacity: grow.value }
+    : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
+
+  const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
+  const height = choices.length * TARGET + 2 * space.xs;
+  let at: ViewStyle | null = null;
+  if (place !== null) {
+    const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
+    const below = place.y + place.height + PHOTO_MENU_GAP;
+    const above = place.y - PHOTO_MENU_GAP - height;
+    const fitsBelow = below + height <= screen.height - space.lg;
+    const fitsAbove = above >= space.lg;
+    // It opens on its side; if it does not fit there, it opens on the other one.
+    const upwards = side === 'above' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
+    const originX = place.x + place.width / 2 - left;
+    at = upwards
+      ? { left, top: Math.max(space.lg, above), transformOrigin: `${originX}px ${height + PHOTO_MENU_GAP + place.height / 2}px` }
+      : { left, top: Math.max(space.lg, below), transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - place.height / 2}px` };
+  }
+
+  return (
+    <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View style={styles.photoLayer}>
+        <Pressable onPress={onClose} accessible={false} focusable={false} accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+          <Animated.View style={[styles.photoVeil, veilStyle]} />
+        </Pressable>
+        {place !== null && at !== null && (
+          <>
+            {place.measured && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={[styles.confirmRaised, { left: place.x, top: place.y, width: place.width, height: place.height }]}>
+              {raised}
+            </View>}
+            <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label={label}
+              style={[styles.photoMenu, { width }, at, windowStyle]}>
+              <View ref={box} tabIndex={-1}>
+                {choices.map((choice, index) => (
+                  <Tap key={choice.label} wide disabled={disabled} accessibilityLabel={choice.label}
+                    onPress={() => { onClose(); choice.onPress(); }} style={[styles.photoMenuRow, index > 0 && styles.photoMenuDivider]}>
+                    <Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>
+                  </Tap>
+                ))}
+              </View>
+            </Animated.View>
+          </>
+        )}
+      </View>
+    </Modal>
+  );
+}
+
 export function BottomNav<T extends string>({ items, active, onChange }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void }) {
   return (
     <View style={styles.nav} accessibilityRole="tablist">
@@ -894,6 +1037,16 @@ export const styles = StyleSheet.create({
   photoMenuDivider: { borderTopWidth: 1, borderTopColor: color.line },
   photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
   photoMenuDanger: { color: color.danger },
+  confirmRaised: { position: 'absolute', justifyContent: 'center', backgroundColor: color.cream, borderRadius: radius.md },
+  textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
+  textActionText: { ...type.button, fontSize: 15, color: color.blue },
+  textActionInk: { color: color.ink },
+  textActionDanger: { color: color.danger },
+  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.line },
+  actionRowText: { ...type.strong, flexShrink: 1, lineHeight: 22 },
+  actionRowDanger: { color: color.danger },
+  actionRowBlue: { color: color.blue },
+  actionRows: { borderBottomWidth: 1, borderBottomColor: color.line },
   flex: { flex: 1 },
   flexText: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
@@ -914,6 +1067,7 @@ export const styles = StyleSheet.create({
   card: { backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.md, ...shadow },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   notice: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
+  noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },
   loadingMark: { width: 200, height: 87 },
   splash: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, padding: space.xxl, backgroundColor: color.logo },

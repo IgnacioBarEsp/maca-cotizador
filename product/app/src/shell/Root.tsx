@@ -20,7 +20,7 @@ import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { BackBar, BottomNav, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { ActionRow, ActionRows, BackBar, BottomNav, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
@@ -141,8 +141,10 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
       {forgetting && (
         <Card>
           <Text style={type.body}>Se borrará lo guardado en este navegador, incluidos los cambios que aún no se enviaron. Lo demás vuelve cuando entres con tu cuenta.</Text>
-          <Button variant="danger" label="Borrar lo de este navegador" onPress={() => { setForgetting(false); void api.forgetPassphrase(); }} />
-          <Button variant="quiet" label="Cancelar" onPress={() => setForgetting(false)} />
+          <ActionRows>
+            <ActionRow label="Borrar lo de este navegador" tone="danger" onPress={() => { setForgetting(false); void api.forgetPassphrase(); }} />
+            <ActionRow label="Cancelar" tone="blue" onPress={() => setForgetting(false)} />
+          </ActionRows>
         </Card>
       )}
     </Welcome>

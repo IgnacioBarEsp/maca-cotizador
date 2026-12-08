@@ -13,7 +13,7 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
-import { AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, Tag, Tap } from './kit';
+import { ActionRow, ActionRows, AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, Tag, Tap } from './kit';
 import { OrderDisclosure, TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
 
@@ -58,8 +58,10 @@ function RejectedOrders({ api, onRecover }: { api: SessionApi; onRecover: (order
       <Button compact label="Recuperar en una cotización" disabled={!api.catalog} onPress={() => onRecover(order)} />
       {discarding === op.opId ? <>
         <Body>¿Descartar la captura de este pedido?</Body>
-        <Row><Button compact variant="danger" label="Sí, descartar" onPress={() => void api.discardFailed(op.opId)} />
-          <Button compact variant="quiet" label="Conservar" onPress={() => setDiscarding(null)} /></Row>
+        <ActionRows>
+          <ActionRow label="Sí, descartar" tone="danger" onPress={() => void api.discardFailed(op.opId)} />
+          <ActionRow label="Conservar" tone="blue" onPress={() => setDiscarding(null)} />
+        </ActionRows>
       </> : <Button compact variant="quiet" label="Descartar captura" onPress={() => setDiscarding(op.opId)} />}
     </OrderDisclosure>)}
   </View>;

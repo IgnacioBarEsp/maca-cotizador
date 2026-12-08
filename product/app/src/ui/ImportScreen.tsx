@@ -9,7 +9,7 @@ import { importCatalogPackage } from '../catalog/package';
 import { importMaterials } from '../catalog/repository';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
 import { GoldRibbon } from './OrderKit';
 import { color, fontAssets, space } from './theme';
 
@@ -301,8 +301,10 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
             <Heading>{IMPORT_STEPS[step - 1]}</Heading>
             {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
             {step === 1 && <>
-              <Button label="Elegir archivo CSV" icon="file" variant="secondary" onPress={() => void chooseSheet()} />
-              {web && <Button label="Elegir archivo del catálogo completo" icon="file" variant="quiet" onPress={() => pickFile(true)} />}
+              <ActionRows>
+                <ActionRow label="Elegir archivo CSV" icon="file" onPress={() => void chooseSheet()} />
+                {web && <ActionRow label="Elegir archivo del catálogo completo" icon="file" tone="blue" onPress={() => pickFile(true)} />}
+              </ActionRows>
               {reading && <Body muted>Leyendo el archivo…</Body>}
               {fileError !== '' && <Notice tone="error">{fileError}</Notice>}
               {source.kind === 'file' && <Body>Archivo elegido: {source.name}</Body>}
@@ -340,7 +342,7 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
                 ? `Se agregarán ${review.plan.materials.length} flores e insumos y ${review.plan.bouquets.length} ramos.`
                 : `Se agregarán ${review.result.drafts.length} flores e insumos.`}</Body>
               {failed && <Notice tone="error">Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez.</Notice>}
-              {failed && <Button variant="secondary" label="Volver a Catálogo" onPress={() => { api.setMessage(''); onDone(''); }} />}
+              {failed && <ActionRows><ActionRow label="Volver a Catálogo" onPress={() => { api.setMessage(''); onDone(''); }} /></ActionRows>}
               {!failed && <Button label={importing ? 'Cargando' : 'Cargar ahora'} onPress={() => void confirm()} disabled={importing} />}
             </>}
           </>

@@ -1,14 +1,14 @@
 // Account access, saving state and changes that need review.
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { changesPricing } from '../../../shared/src/protocol/types';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, failedChangeNotice } from './deviceNotices';
-import { BackBar, Body, Button, Card, Field, Heading, Notice, Row, Screen, Title, useBack } from './kit';
-import { color } from './theme';
+import { ActionRow, ActionRows, BackBar, Body, Button, Card, Field, Heading, Notice, Screen, Title, useBack } from './kit';
+import { color, space } from './theme';
 
 const STATE_NAMES: Record<string, string> = {
   synced: 'todo está guardado y al día',
@@ -41,7 +41,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
       <Screen>
         <Title>Tu cuenta y este teléfono</Title>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        <Card>
+        <View style={styles.account}>
           <Heading>Tu cuenta</Heading>
           {linked ? (
             <Body>Entraste con tu cuenta. Lo que guardes aquí también lo ve tu socia.</Body>
@@ -52,29 +52,34 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
-              <Button label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
             </>
           ) : (
-            <Button variant="secondary" icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
+            <ActionRows>
+              <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
+            </ActionRows>
           )}
           <Body muted>
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
             {api.report ? ` Estado: ${STATE_NAMES[api.report.state] ?? api.report.state}.` : ''}
           </Body>
-        </Card>
+        </View>
 
         {api.failed.length > 0 && (
           <Card>
             <Heading>Cambios que no se pudieron guardar</Heading>
             <Body muted>Se quedó lo que ya estaba guardado. Revisa cada aviso antes de quitarlo.</Body>
             {api.failed.map((entry) => (
-              <Row key={entry.op.opId}>
+              <View key={entry.op.opId} style={styles.entry}>
                 <Body>{failedChangeNotice(entry)}</Body>
-                {changesPricing(entry.op.entity, entry.op.fields) && <Button compact variant="secondary" label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
                 {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
-                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
-                  : <Button compact variant="secondary" label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />}
-              </Row>
+                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body> : null}
+                <ActionRows>
+                  {changesPricing(entry.op.entity, entry.op.fields) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
+                  {!rejectedOrderCapture(entry) && !paymentsToReview.has(entry.op.opId)
+                    && <ActionRow label="Quitar aviso" onPress={() => void api.discardFailed(entry.op.opId)} />}
+                </ActionRows>
+              </View>
             ))}
           </Card>
         )}
@@ -85,13 +90,15 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
             {api.conflicts.map((entry) => {
               const quote = entry.op.entity === 'quote' ? quoteFor(entry.current.id) : undefined;
               return (
-                <Row key={entry.opId}>
+                <View key={entry.opId} style={styles.entry}>
                   <Body>{conflictNotice(entry)}</Body>
-                  {quote && <Button compact variant="secondary" label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
-                  {changesPricing(entry.op.entity, entry.op.fields) && <Button compact variant="secondary" label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
-                  {paymentsToReview.has(entry.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
-                    : <Button compact variant="secondary" label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />}
-                </Row>
+                  {paymentsToReview.has(entry.opId) && <Body muted>Revisa este pago en Pedidos.</Body>}
+                  <ActionRows>
+                    {quote && <ActionRow label="Abrir cotización" onPress={() => onOpenQuote(quote)} />}
+                    {changesPricing(entry.op.entity, entry.op.fields) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
+                    {!paymentsToReview.has(entry.opId) && <ActionRow label="Entendido" onPress={() => void api.dismissConflict(entry.opId)} />}
+                  </ActionRows>
+                </View>
               );
             })}
           </Card>
@@ -105,3 +112,8 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  account: { gap: space.md },
+  entry: { gap: space.sm },
+});

@@ -51,6 +51,24 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await tab('Ajustes').click();
       await button(/^Tu cuenta y este teléfono/).click();
       await text('Tu cuenta y este teléfono').waitFor();
+      // #201, ronda 2, alternativa A: Tu cuenta va sobre el crema y «Entrar con mi cuenta» es un contorno de tinta sin relleno.
+      const signIn = await button('Entrar con mi cuenta').evaluate((node) => {
+        // Tap draws its look on the Animated.View inside the Pressable.
+        const style = getComputedStyle(node.firstElementChild ?? node);
+        let paper = false;
+        for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+          if (getComputedStyle(parent).backgroundColor === 'rgb(255, 253, 249)') paper = true;
+        }
+        return { fill: style.backgroundColor, border: style.borderTopColor, width: style.borderTopWidth, height: node.getBoundingClientRect().height, paper };
+      });
+      // At device scale 1 the browser draws the 1.5 px border as 1 px.
+      assert.deepEqual(signIn, { ...signIn, fill: 'rgba(0, 0, 0, 0)', border: 'rgb(46, 74, 99)', paper: false });
+      assert.ok(parseFloat(signIn.width) >= 1, `el contorno mide ${signIn.width}`);
+      assert.ok(signIn.height >= 48, `«Entrar con mi cuenta» mide ${signIn.height} px`);
+      if (captures) {
+        await mkdir(resolve(captures), { recursive: true });
+        await page.screenshot({ path: join(resolve(captures), 'edge-201-cuenta.png'), animations: 'disabled' });
+      }
       await back();
       await text('Taller MACA').waitFor();
       await back();

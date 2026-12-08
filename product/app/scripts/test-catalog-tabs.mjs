@@ -233,7 +233,7 @@ try {
   await button('Agregar un ramo').click();
   await page.getByRole('textbox', { name: 'Nombre del ramo', exact: true }).waitFor();
   // #168: on a new bouquet the first Back closes the open name field, the next one leaves (asking first if dirty).
-  const exitWithoutSaving = button('Salir sin guardar');
+  const exitWithoutSaving = button('Descartar cambios');
   for (let attempt = 0; attempt < 3 && !(await ramosTab.isVisible()); attempt += 1) {
     if (await exitWithoutSaving.isVisible()) await exitWithoutSaving.click();
     else await button('Regresar a Catálogo').click();
