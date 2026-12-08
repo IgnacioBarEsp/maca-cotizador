@@ -8,4 +8,4 @@
 - [x] 6. Actualizar los recorridos de Edge que nombran «Salir sin guardar», recorrer la ficha del ramo, Tu cuenta, la cancelación y Precios en 360 × 800 y 320 × 560, y guardar las capturas en `E-036/`.
 - [x] 7. Correr la prueba en frío y el primer vistazo sobre las capturas a 360 × 800.
 - [x] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
-- [ ] 9. Redactar E-036 con la autoauditoría del paso 5, cerrar la excepción `debt-a16598c0c5c8` y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor.
+- [ ] 9. Redactar E-036 con la autoauditoría del paso 5, capturar el assessment de deuda y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor. La excepción `debt-a16598c0c5c8` sigue vigente por el defecto del constructor anotado en E-036.
