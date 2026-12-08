@@ -1,7 +1,7 @@
 // Visual contract of the MACA screens (docs/residencia/ux/07-contrato-visual.md). The card the client receives is the
 // reference: paper, the serif for names and amounts, the cream-gold panel for the price. These checks fail when a
 // screen rebuilds a recipe, a price or a bouquet list from generic pieces instead of the shared ones.
-import { copyFileSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import * as ts from 'typescript';
@@ -177,6 +177,64 @@ function withMutatedCopy(file: string, before: string, after: string, check: (re
     unlinkSync(target);
     rmdirSync(folder);
   }
+}
+
+// #201, alternatives C and B chosen by Ignacio on 8 Dec 2026: outside «Catálogo» no white boxed button and no boxed
+// warning. The bouquet file confirms in the house window; the other screens answer with rows; a warning is a line.
+const SCREENS = [
+  ...readdirSync(__dirname).filter((name) => name.endsWith('.tsx') && name !== 'kit.tsx'),
+  ...readdirSync(join(__dirname, '../shell')).filter((name) => name.endsWith('.tsx')).map((name) => `../shell/${name}`),
+];
+
+function boxedButtons(file: string, text: string): string[] {
+  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const visit = (node: ts.Node) => {
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(tree) === 'Button') {
+      const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
+      const variant = attrs.find((attr) => attr.name.getText(tree) === 'variant')?.initializer;
+      const style = attrs.find((attr) => attr.name.getText(tree) === 'style')?.initializer?.getText(tree) ?? '';
+      const value = !variant ? 'primary' : ts.isStringLiteral(variant) ? variant.text : 'variable';
+      // The quote preview's outline (transparent, ink border) is P3's single outline, not a white box.
+      if (value === 'variable' || value === 'danger' || (value === 'secondary' && style !== '{styles.outlinePrimary}')) found.push(value);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return found;
+}
+
+function houseActionViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  for (const file of SCREENS) {
+    if (boxedButtons(file, read(file)).length > 0) violations.push(`caja blanca en ${file}`);
+  }
+  if (!/outlinePrimary:\s*\{[^}]*backgroundColor: 'transparent'/.test(read('QuoteShareScreen.tsx'))) violations.push('contorno de la vista previa');
+  const kit = read('kit.tsx');
+  const variants = kit.split('type ButtonVariant =')[1]?.split(';')[0] ?? '';
+  if (/'danger'/.test(variants) || /^\s*danger:\s*\{\s*bg:/m.test(kit)) violations.push('variante danger');
+  const line = /^\s*noticeLine:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if (!/warn:\s*\{\s*backgroundColor: undefined, text: color\.goldText\s*\}/.test(kit) || !line || /background|border|padding/i.test(line)) {
+    violations.push('aviso con fondo');
+  }
+  const row = /^\s*actionRow:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if (!/minHeight: TARGET/.test(row) || !/borderTopWidth: 1, borderTopColor: color\.line/.test(row) || /backgroundColor|borderRadius|borderWidth/.test(row)) {
+    violations.push('fila de la casa');
+  }
+  if (!/^\s*actionRows:\s*\{\s*borderBottomWidth: 1, borderBottomColor: color\.line\s*\}/m.test(kit)) violations.push('fila de la casa');
+  const window = kit.split('export function ConfirmWindow')[1]?.split('\nexport ')[0] ?? '';
+  if (!window.includes('<Modal') || !window.includes('measureInWindow') || !window.includes('onRequestClose={onClose}')
+    || !window.includes('<Pressable onPress={onClose}') || (window.match(/transformOrigin: `\$\{originX\}px/g) ?? []).length < 2) {
+    violations.push('ventana anclada');
+  }
+  if (/<(?:Button|Card|Notice)\b/.test(window)) violations.push('caja en la ventana');
+  const ramo = read('RamoScreen.tsx');
+  if ((ramo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !ramo.includes("label: 'Descartar cambios', danger: true")
+    || !ramo.includes('label: `Sí, borrar «${model.name}»`, danger: true')) violations.push('confirmaciones de la ficha en la ventana');
+  if (!ramo.includes('<TextAction label="Borrar este ramo" tone="danger"') || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
+    violations.push('texto rojo en la ficha');
+  }
+  return violations;
 }
 
 // #190, alternative A: at 200 % text no word of the bottom tabs, the ways to quote, the preview total or the Catálogo
@@ -658,6 +716,32 @@ describe('contrato visual', () => {
       ['CatalogScreen.tsx', 'lineHeight: cappedSize(type.display.lineHeight, LARGE_TEXT)', 'lineHeight: scalableSize(type.display.lineHeight)', 'título de Catálogo en una línea'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(largeTextViolations(read)).toContain(rule));
+    }
+  });
+
+  it('fuera de Catálogo no vuelven las cajas blancas: ventana de la casa en la ficha del ramo, filas y aviso en línea (#201)', () => {
+    expect(houseActionViolations(source)).toEqual([]);
+    expect(SCREENS).toContain('../shell/Root.tsx');
+    for (const [file, before, after, rule] of [
+      ['DeviceScreen.tsx', '<ActionRow icon="cloud" label="Guardar todo ahora"', '<Button variant="secondary" icon="cloud" label="Guardar todo ahora"', 'caja blanca en DeviceScreen.tsx'],
+      ['OrderOutcome.tsx', '<ActionRow label="Confirmar cancelación" tone="danger"', '<Button label="Confirmar cancelación" variant="danger"', 'caja blanca en OrderOutcome.tsx'],
+      ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
+      ['QuoteShareScreen.tsx', "borderColor: color.ink, backgroundColor: 'transparent' }", 'borderColor: color.ink, backgroundColor: color.paper }', 'contorno de la vista previa'],
+      ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet';", 'variante danger'],
+      ['kit.tsx', 'warn: { backgroundColor: undefined, text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
+      ['kit.tsx', 'noticeLine: { ...type.small,', 'noticeLine: { borderRadius: radius.md, paddingHorizontal: 14, ...type.small,', 'aviso con fondo'],
+      ['kit.tsx', 'actionRow: { minHeight: TARGET,', 'actionRow: { backgroundColor: color.paper, borderRadius: radius.md, minHeight: TARGET,', 'fila de la casa'],
+      ['kit.tsx', 'actionRows: { borderBottomWidth: 1, borderBottomColor: color.line }', 'actionRows: { gap: space.sm }', 'fila de la casa'],
+      ['kit.tsx', 'anchorOf.current()?.measureInWindow(', 'anchorOf.current()?.measure(', 'ventana anclada'],
+      ['kit.tsx', 'transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>\n      <View style={styles.photoLayer}>\n        <Pressable onPress={onClose}',
+        'transparent animationType="none" statusBarTranslucent navigationBarTranslucent>\n      <View style={styles.photoLayer}>\n        <Pressable onPress={onClose}', 'ventana anclada'],
+      ['kit.tsx', '<Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>',
+        '<Button compact variant="quiet" label={choice.label} onPress={choice.onPress} />', 'caja en la ventana'],
+      ['RamoScreen.tsx', "label: 'Descartar cambios', danger: true", "label: 'Salir sin guardar', danger: true", 'confirmaciones de la ficha en la ventana'],
+      ['RamoScreen.tsx', '<TextAction label="Borrar este ramo" tone="danger"', '<TextAction label="Borrar este ramo" tone="ink"', 'texto rojo en la ficha'],
+      ['RamoScreen.tsx', '<TextAction label="Quitar" tone="danger"', '<Button compact variant="danger" label="Quitar"', 'caja blanca en RamoScreen.tsx'],
+    ] as const) {
+      withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
     }
   });
 

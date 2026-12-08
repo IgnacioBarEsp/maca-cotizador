@@ -10,7 +10,7 @@ import type { SessionApi } from '../shell/useSession';
 import { promoDraftLabel } from '../specialDates/dates';
 import { Icon } from './art';
 import { failedChangeNotice } from './deviceNotices';
-import { BackBar, Body, Button, ChevronRow, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, ChevronRow, Loading, Notice, Screen, Tap, Title, useBack, useReducedMotion } from './kit';
 import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
@@ -306,17 +306,19 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
         {notice !== '' && <Notice>{notice}</Notice>}
         {api.pending > 0 && <Body muted>Tienes cambios por enviar.</Body>}
-        {!changed && editable && api.conflicts.map((conflict) => {
-          const proposal = proposedPricing(conflict, saved);
-          return proposal && <Button key={conflict.opId} variant="secondary" label="Revisar un cambio de precios pendiente"
-            onPress={() => { setEdit({ ...makeEdit(proposal, stored), conflictId: conflict.opId }); setNotice('Revisa estos precios antes de guardarlos.'); }} />;
-        })}
-        {!edit?.failedId && !changed && editable && api.failed.filter(({ op }) => changesPricing(op.entity, op.fields)).map((entry) =>
-          <Button key={entry.op.opId} variant="secondary" label="Revisar un precio que no se guardó"
-            onPress={() => {
-              setEdit({ ...makeEdit(failedPricingDraft(entry, saved), stored), failedId: entry.op.opId });
-              setNotice(failedChangeNotice(entry));
-            }} />)}
+        <ActionRows>
+          {!changed && editable && api.conflicts.map((conflict) => {
+            const proposal = proposedPricing(conflict, saved);
+            return proposal && <ActionRow key={conflict.opId} label="Revisar un cambio de precios pendiente"
+              onPress={() => { setEdit({ ...makeEdit(proposal, stored), conflictId: conflict.opId }); setNotice('Revisa estos precios antes de guardarlos.'); }} />;
+          })}
+          {!edit?.failedId && !changed && editable && api.failed.filter(({ op }) => changesPricing(op.entity, op.fields)).map((entry) =>
+            <ActionRow key={entry.op.opId} label="Revisar un precio que no se guardó"
+              onPress={() => {
+                setEdit({ ...makeEdit(failedPricingDraft(entry, saved), stored), failedId: entry.op.opId });
+                setNotice(failedChangeNotice(entry));
+              }} />)}
+        </ActionRows>
         <View style={styles.table}>
           {shown.rows.map((price) => (
             <View key={price.id} collapsable={false} ref={reveal?.id === price.id ? revealRow : undefined}
@@ -345,10 +347,12 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
         {removed && <Button compact variant="quiet" label="Deshacer" onPress={undo} />}
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
-          <Button variant={selected?.isPromo ? 'secondary' : 'primary'} style={selected?.isPromo && { borderColor: color.ink }}
-            label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />
-          <Button variant={selected?.isPromo ? 'quiet' : 'secondary'} label="Descartar cambios" disabled={saving}
-            onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
+          {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />}
+          <ActionRows>
+            {selected?.isPromo && <ActionRow label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />}
+            <ActionRow tone={selected?.isPromo ? 'blue' : 'ink'} label="Descartar cambios" disabled={saving}
+              onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
+          </ActionRows>
         </View>}
         {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}
         <ChevronRow label="Calcular porcentaje" onPress={() => {

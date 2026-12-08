@@ -7,7 +7,7 @@ import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, revers
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
-import { Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
+import { ActionRow, ActionRows, Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { space, type } from './theme';
 
@@ -207,31 +207,27 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                   ? `Quedó en ${realOrder.folio} · ${realOrder.description}.`
                   : 'Ya quedó anotado en otro pedido de tu cuenta. Actualiza tus pedidos para verlo.'}
               </Body>
-              <Row>
+              <ActionRows>
                 {realOrder && onOpen && (
-                  <Button compact variant="secondary" label="Ver el pedido" disabled={busy}
+                  <ActionRow label="Ver el pedido" disabled={busy}
                     onPress={() => void openOriginalOrder(entry.opId, entry.trace, recoveredInfo.orderId)} />
                 )}
                 {!realOrder && api.session?.linkedCode && (
-                  <Button compact variant="secondary" label="Actualizar" disabled={busy}
-                    onPress={() => void api.sync()} />
+                  <ActionRow label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
                 )}
-                <Button compact variant="quiet" label="Entendido" disabled={busy}
-                  onPress={() => void dismissNotice(entry.opId, entry.trace)} />
-              </Row>
+                <ActionRow label="Entendido" tone="blue" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+              </ActionRows>
             </View>
           ) : entry.collisionPending ? (
             <View style={styles.recovered}>
               <Text style={type.strong}>Pago ya anotado</Text>
               <Body muted>Este pago ya quedó anotado en tu cuenta. Actualiza tus pedidos para ver el importe y en cuál quedó.</Body>
-              <Row>
+              <ActionRows>
                 {api.session?.linkedCode && (
-                  <Button compact variant="secondary" label="Actualizar" disabled={busy}
-                    onPress={() => void api.sync()} />
+                  <ActionRow label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
                 )}
-                <Button compact variant="quiet" label="Entendido" disabled={busy}
-                  onPress={() => void dismissNotice(entry.opId, entry.trace)} />
-              </Row>
+                <ActionRow label="Entendido" tone="blue" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+              </ActionRows>
             </View>
           ) : (
             <View style={styles.recovered}>
@@ -250,7 +246,9 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                     ))}
                   </View>
                   {chosen && <Toggle label="Ya revisé que este pago sigue sin anotarse" value={confirmed} onChange={setConfirmed} disabled={busy} />}
-                  <Button compact variant="secondary" label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy} onPress={() => {
+                </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
+                <ActionRows>
+                  {Number(entry.fields.amountCents) > 0 && <ActionRow label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy} onPress={() => {
                     if (!chosen || writing.current) return;
                     const callScope = dataScope;
                     writing.current = true;
@@ -283,10 +281,10 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                         writing.current = false;
                         setBusy(false);
                       });
-                  }} />
-                </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
-                <Button compact variant="quiet" label="Ya lo revisé por separado" disabled={busy}
-                  onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+                  }} />}
+                  <ActionRow label="Ya lo revisé por separado" tone="blue" disabled={busy}
+                    onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+                </ActionRows>
               </>}
             </View>
           )}

@@ -5,7 +5,7 @@ import { localDate } from '../../../shared/src/domain/quote';
 import type { OrderRecord } from '../order/repository';
 import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
-import { Body, Button, Heading, Notice } from './kit';
+import { ActionRow, ActionRows, Body, Button, Heading, Notice } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { space } from './theme';
 
@@ -50,11 +50,15 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
             <OrderWrite plainLabel label="Nota del acuerdo" editable={!busy} value={note} onChangeText={setNote} multiline />
           </OrderDisclosure>
         </View>
-        <Button label="Confirmar cancelación" variant="danger" disabled={busy || !outcome}
-          onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
       </>}
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      <Button label={mode === 'cancel' ? 'Conservar pedido' : 'Volver al pedido'} variant="quiet" onPress={onBack} disabled={busy} />
+      {mode === 'cancel' ? (
+        <ActionRows>
+          <ActionRow label="Confirmar cancelación" tone="danger" disabled={busy || !outcome}
+            onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
+          <ActionRow label="Conservar pedido" tone="blue" onPress={onBack} disabled={busy} />
+        </ActionRows>
+      ) : <Button label="Volver al pedido" variant="quiet" onPress={onBack} disabled={busy} />}
     </>
   );
 }

@@ -20,6 +20,9 @@ vi.mock('./kit', () => {
   return {
     BackBar: ({ label }: { label: string }) => createElement('button', null, label),
     Body: block,
+    ActionRows: block,
+    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
+      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
     Button: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled }, label),
     Field: ({ label, value }: { label: string; value: string }) => createElement('textarea', { 'aria-label': label, defaultValue: value }),
     Heading: block,

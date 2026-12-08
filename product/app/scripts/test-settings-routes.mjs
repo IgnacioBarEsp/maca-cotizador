@@ -51,6 +51,10 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       await tab('Ajustes').click();
       await button(/^Tu cuenta y este teléfono/).click();
       await text('Tu cuenta y este teléfono').waitFor();
+      if (captures) {
+        await mkdir(resolve(captures), { recursive: true });
+        await page.screenshot({ path: join(resolve(captures), 'edge-201-cuenta.png'), animations: 'disabled' });
+      }
       await back();
       await text('Taller MACA').waitFor();
       await back();

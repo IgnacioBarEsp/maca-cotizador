@@ -6,7 +6,7 @@ import { DEFAULT_SPECIAL_DATES, formatSpecialDate, isValidMonthDay, MAX_SPECIAL_
 import { Icon } from './art';
 import { DeviceScreen } from './DeviceScreen';
 import { HelpScreen } from './HelpScreen';
-import { Button, ChevronRow, Field, Notice, Row, Screen, Tap, Title, Toggle } from './kit';
+import { ActionRow, ActionRows, Button, ChevronRow, Field, Notice, Row, Screen, Tap, Title, Toggle } from './kit';
 import { BowRule } from './OrderKit';
 import { PreferencesScreen } from './PreferencesScreen';
 import { QuoteRulesScreen } from './QuoteRulesScreen';
@@ -135,11 +135,9 @@ export function AjustesScreen({
         {topNotice !== '' && (
           <View style={styles.noticeBlock}>
             <Notice>{topNotice}</Notice>
-            <Button
-              variant="secondary"
-              label="Abrir Tu cuenta y este teléfono"
-              onPress={() => { api.setMessage(''); selectPage('cuenta'); }}
-            />
+            <ActionRows>
+              <ActionRow label="Abrir Tu cuenta y este teléfono" onPress={() => { api.setMessage(''); selectPage('cuenta'); }} />
+            </ActionRows>
           </View>
         )}
         <BowRule />

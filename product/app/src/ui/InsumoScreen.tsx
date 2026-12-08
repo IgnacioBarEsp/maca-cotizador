@@ -13,7 +13,7 @@ import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
-import { BackBar, Notice, PhotoPicker, Screen, Tap, Toggle, useBack } from './kit';
+import { BackBar, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { rememberImage, useImage } from './useImage';
@@ -114,17 +114,6 @@ function SizedInput({ textStyle, invalid, inputRef, bare = false, value, placeho
       <TextInput ref={inputRef} value={value} placeholder={placeholder} placeholderTextColor={color.muted} {...props}
         style={[textStyle, styles.sizedInput, { width: Math.ceil(width) + 6 }, bare ? styles.bareInput : invalid && styles.invalidLine]} />
     </View>
-  );
-}
-
-/** An action written in plain text, the house's way to act without boxes. */
-function TextAction({ label, tone = 'blue', disabled, onPress, controlRef }: {
-  label: string; tone?: 'blue' | 'ink' | 'danger'; disabled?: boolean; onPress: () => void; controlRef?: (node: View | null) => void;
-}) {
-  return (
-    <Tap ref={controlRef} instant disabled={disabled} accessibilityLabel={label} onPress={onPress} style={styles.textAction}>
-      <Text style={[styles.textActionText, tone === 'ink' && styles.inkText, tone === 'danger' && styles.dangerText]}>{label}</Text>
-    </Tap>
   );
 }
 
@@ -595,10 +584,6 @@ const styles = StyleSheet.create({
   leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line },
   leaveText: { ...type.strong },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl },
-  textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
-  textActionText: { ...type.button, fontSize: 15, color: color.blue },
-  inkText: { color: color.ink },
-  dangerText: { color: color.danger },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
   sized: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },

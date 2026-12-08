@@ -38,7 +38,11 @@ vi.mock('./kit', () => {
     SearchBox: empty, Stepper: ({ value }: { value: string }) => createElement('span', null, value),
     Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
       createElement('div', { 'aria-label': accessibilityLabel }, children),
-    Toggle: empty, useBack: () => {}, styles: { recipeLineBorder: {} },
+    Toggle: empty, useBack: () => {}, styles: { recipeLineBorder: {}, backTap: {}, textAction: {}, textActionText: {}, textActionDanger: {} },
+    TextAction: ({ label }: { label: string }) => createElement('button', null, label),
+    ConfirmWindow: ({ open, label, choices }: { open: boolean; label: string; choices: { label: string }[] }) => open
+      ? createElement('div', { role: 'dialog', 'aria-label': label }, choices.map((choice) => createElement('button', { key: choice.label }, choice.label)))
+      : null,
   };
 });
 
