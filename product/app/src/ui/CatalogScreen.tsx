@@ -200,6 +200,14 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     }
   };
 
+  // Opening a sheet settles the side it belongs to, so a swipe still settling never changes the side under it (D-11).
+  const openSheet = (next: Exclude<View_, null>) => {
+    if (scrollTimer.current) clearTimeout(scrollTimer.current);
+    if (next.kind !== 'importar') setTab(next.kind === 'ramo' ? 'ramos' : 'insumos');
+    setNotice('');
+    setOpen(next);
+  };
+
   const handleTabKeyDown = (current: CatalogTab, event: KeyboardEvent) => {
     const next = nextCatalogTab(current, event.key);
     if (!next) return;
@@ -259,7 +267,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
         instant
         style={styles.toolRow}
         accessibilityLabel="Cargar desde Excel"
-        onPress={() => { setNotice(''); setOpen({ kind: 'importar' }); }}
+        onPress={() => openSheet({ kind: 'importar' })}
       >
         <Text style={styles.excelText}>Cargar desde Excel</Text>
         <Icon name="chevron" size={16} tint={color.blue} />
@@ -304,10 +312,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
               instant
               style={styles.add}
               accessibilityLabel={activeMeta.addLabel}
-              onPress={() => {
-                setNotice('');
-                setOpen(tab === 'ramos' ? { kind: 'ramo', model: null } : { kind: 'insumo', material: null });
-              }}
+              onPress={() => openSheet(tab === 'ramos' ? { kind: 'ramo', model: null } : { kind: 'insumo', material: null })}
             >
               <Icon name="plus" size={22} tint={color.ink} />
             </Tap>
@@ -404,7 +409,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                         width={cardWidth}
                         price={basePriceOf(item, materials, catalog.factors)}
                         detail={recipeSummary(item, materials)}
-                        onPress={() => { setNotice(''); setOpen({ kind: 'ramo', model: item }); }}
+                        onPress={() => openSheet({ kind: 'ramo', model: item })}
                       />
                     </View>
                   )}
@@ -451,7 +456,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                         api={api}
                         material={item}
                         width={cardWidth}
-                        onPress={() => { setNotice(''); setOpen({ kind: 'insumo', material: item }); }}
+                        onPress={() => openSheet({ kind: 'insumo', material: item })}
                       />
                     </View>
                   )}

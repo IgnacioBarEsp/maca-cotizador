@@ -40,7 +40,7 @@ describe('cargar desde Excel', () => {
     expect(catalog).toContain("addLabel: 'Agregar flor o insumo'");
     expect(catalog).toContain('accessibilityLabel="Cargar desde Excel"');
     expect(catalog.match(/ListFooterComponent=\{renderTools\}/g)).toHaveLength(2);
-    expect(catalog).toMatch(/setOpen\(\{ kind: 'importar' \}\)/);
+    expect(catalog).toMatch(/openSheet\(\{ kind: 'importar' \}\)/);
     expect(source('AjustesScreen.tsx') + source('settingsRows.ts')).not.toMatch(/Excel|ImportScreen/);
   });
 

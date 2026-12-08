@@ -712,7 +712,8 @@ export interface NavItem<T extends string> {
 }
 
 type PhotoFallback = { kind: BouquetKind; seed: number } | { material: string };
-type PhotoAnchor = { x: number; y: number; width: number; height: number };
+type PhotoAnchor = { x: number; y: number; width: number; height: number; measured: boolean };
+const PHOTO_MEASURE_WAIT = 300;
 
 const PHOTO_MENU_WIDTH = 264;
 const PHOTO_MENU_GAP = 6;
@@ -741,8 +742,23 @@ export const PhotoPicker = forwardRef<View, {
       grow.value = 0;
       return;
     }
-    camera.current?.measureInWindow((x, y, width, badgeHeight) => setAnchor({ x, y, width, height: badgeHeight }));
-  }, [open, grow]);
+    let settled = false;
+    const settle = (next: PhotoAnchor) => {
+      if (settled) return;
+      settled = true;
+      setAnchor(next);
+    };
+    // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
+    const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
+    camera.current?.measureInWindow((x, y, width, badgeHeight) => {
+      if (width > 0 && badgeHeight > 0) settle({ x, y, width, height: badgeHeight, measured: true });
+    });
+    return () => {
+      settled = true;
+      clearTimeout(fallback);
+    };
+    // Turning the phone moves the camera, so the window measures it again.
+  }, [open, grow, screen.width, screen.height]);
   useEffect(() => {
     if (anchor === null) return;
     grow.value = withTiming(1, {
@@ -790,11 +806,11 @@ export const PhotoPicker = forwardRef<View, {
           </Pressable>
           {anchor !== null && place !== null && (
             <>
-              <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              {anchor.measured && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
                 style={[styles.photoCamera, styles.photoCameraRaised, { left: anchor.x, top: anchor.y }]}>
                 <Icon name="camera" size={22} />
-              </View>
-              <Animated.View accessibilityViewIsModal accessibilityLabel="Foto"
+              </View>}
+              <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label="Foto"
                 style={[styles.photoMenu, { width: menuWidth }, place, menuStyle]}>
                 <Tap ref={firstRow} wide disabled={disabled} accessibilityLabel="Tomar foto" onPress={() => { onClose(); onTake(); }} style={styles.photoMenuRow}>
                   <Icon name="camera" size={22} />

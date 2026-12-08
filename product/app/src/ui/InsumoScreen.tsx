@@ -283,8 +283,10 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   };
 
   const remove = async () => {
-    if (!material) return;
+    if (!material || saving) return;
+    setSaving(true);
     const result = await api.change((deps) => removeMaterial(deps, material.id));
+    setSaving(false);
     if (!result) return;
     if (result.status === 'in_use') setInUse(result.models);
     else onDone(`Se borró “${material.name}”.`);
