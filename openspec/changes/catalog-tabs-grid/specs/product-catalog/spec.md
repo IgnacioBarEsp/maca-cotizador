@@ -25,6 +25,16 @@ A bouquet SHALL have an optional photo. The device SHALL compress it to at most 
 - **WHEN** the florist removes the photo of a bouquet and saves it
 - **THEN** the bouquet shows its illustration again.
 
+#### Scenario: The florist sets a supply photo
+- **WHEN** the florist opens a flower or supply file, taps «Tomar foto», takes or chooses a photo from «Elegir de tus fotos» and saves the file
+- **THEN** the file uses the same photo control as the bouquet file, at the same 172 px height
+- **AND** the photo follows the bouquet photo limits, encrypted local store and upload queue
+- **AND** its card in Catálogo shows the new photo.
+
+#### Scenario: The florist removes a supply photo
+- **WHEN** the florist removes the photo of a flower or supply with «Quitar la foto» and saves the file
+- **THEN** the file and its card show the drawing of its loose material again.
+
 #### Scenario: Using a stored supply photo
 - **WHEN** a flower or supply already has a photo key
 - **THEN** its card in Catálogo shows the stored photo
@@ -35,9 +45,14 @@ A bouquet SHALL have an optional photo. The device SHALL compress it to at most 
 - **THEN** the photo is saved as JPEG over the photo frame color
 - **AND** its type is taken from its real bytes.
 
-#### Scenario: A bouquet or supply without photo
-- **WHEN** a bouquet or supply has no photo or comes from a prior record without `photoKey`
+#### Scenario: A bouquet without photo
+- **WHEN** a bouquet has no photo or comes from a prior record without `photoKey`
 - **THEN** the catalog shows an illustration in the style of the deck, always the same one for that item.
+
+#### Scenario: A flower or supply without photo
+- **WHEN** a flower or supply has no photo or comes from a prior record without `photoKey`
+- **THEN** its card and its file show its material drawn loose in the style of the deck: a flower, foliage, a bow or a label, according to its kind
+- **AND** they never show a whole bouquet for a single material.
 
 ## ADDED Requirements
 

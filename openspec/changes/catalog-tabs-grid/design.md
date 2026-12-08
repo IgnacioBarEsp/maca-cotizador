@@ -42,7 +42,9 @@
 
 - `product/shared/src/domain/dictionary.ts` añade `photoKey: opt(text(200))` a `RULES.material`, igual que `RULES.model`.
 - `product/app/src/catalog/repository.ts` agrega `photoKey: string | null` a `MaterialRecord` y `photoKey?: string | null` a `MaterialInput`. Registros sin `photoKey` se leen como `null` sin migración.
-- La cuadrícula usa `useImage` para leer fotos existentes y `bouquetFor` como respaldo. `InsumoScreen.tsx` conserva el diseño de `main` y mantiene la llave al editar un insumo. El control de foto queda pendiente de diseño.
+- La cuadrícula usa `useImage` para leer fotos existentes. Sin foto, `Photo` recibe `fallback={{ material: kind }}` y dibuja `MaterialArt` (`art.tsx`): una flor, follaje, un moño o una etiqueta según el tipo, en lugar del ramo SVG completo (D-06, 8 dic 2026). El dibujo suelto también baja el costo de montar Insumos en el Galaxy S21.
+- `InsumoScreen.tsx` usa el mismo control de foto que `RamoScreen.tsx` (alternativa A de D-01, elegida por Ignacio el 8 dic 2026): `Photo` de 172 px, «Tomar foto» discreto y opciones «Tomar foto», «Elegir de tus fotos», «Quitar la foto» y «Cerrar opciones de foto». La foto elegida se guarda con `keepImage` y `rememberImage` al guardar la ficha, y «Guardar» espera a que termine de prepararse.
+- `CatalogScreen.tsx` monta el lado oculto 400 ms después de abrir Catálogo, o antes si la florista cambia de pestaña o arrastra (R-06).
 - `product/server/src/images.ts` ya sirve y almacena cualquier llave válida de 32 hexadecimales por cuenta vinculada; no requiere cambios de endpoints.
 
 ## Inventario de acciones (antes y después)

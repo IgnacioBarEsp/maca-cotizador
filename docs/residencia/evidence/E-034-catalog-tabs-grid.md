@@ -16,7 +16,8 @@ La florista entra a Catálogo para encontrar un ramo listo o consultar qué comp
 | Buscar ramo, flor o insumo | Buscador | Buscador compartido por nombre o sinónimo, reinicia la posición |
 | Agregar ramo o insumo | Menú «⋯» | «+» abre la ficha del lado activo |
 | Abrir ficha | Tarjeta de ramo o fila de insumo | Tarjeta de foto, nombre e importe con detalle |
-| Consultar foto del insumo | Lista de texto | Foto existente o respaldo ilustrado en la cuadrícula |
+| Consultar foto del insumo | Lista de texto | Foto o material dibujado suelto en la cuadrícula |
+| Poner foto al insumo | Sin control | Control de foto del ramo en su ficha: tomar, elegir de tus fotos o quitar |
 | Mostrar productos no disponibles | Interruptor al pie | Interruptor al pie de cada cuadrícula |
 | Cargar desde Excel | Menú «⋯» | Fila al pie de cada cuadrícula |
 
@@ -32,13 +33,14 @@ La florista entra a Catálogo para encontrar un ramo listo o consultar qué comp
 | Shared Vitest | PASS | 11 archivos, 110 pruebas |
 | Recorridos de navegador | SKIP | Los 11 comandos se detuvieron al lanzar Expo (`spawn EPERM`). La exportación del fixture de Catálogo funcionó mediante salida en archivos. Edge se detuvo por un error de acceso en el canal Mojo antes de abrir el fixture. |
 | Integración de `main` (8 dic 2026) | PASS | Tras integrar #196, #142 y la v0.5.0: App Vitest con 50 archivos y 530 pruebas, y `tsc` sin errores |
-| Recorrido de Catálogo B en Edge (8 dic 2026) | PASS, 2 WARN | Pasa completo fuera del sandbox. Los 2 WARN son la cuadrícula al 36 % en 320 × 560 con texto al 200 %, en Ramos y en Insumos. Ese tamaño queda como señal de #190 y 360 × 800 sigue como compuerta. |
+| D-01 y D-06 (8 dic 2026, `014fb31` y `bf67825`) | PASS | App Vitest con 50 archivos y 531 pruebas, y `tsc` sin errores. El contrato de diseño comprueba el control de 172 px, sus cinco etiquetas y el respaldo de material, con tres mutaciones. |
+| Recorrido de Catálogo B en Edge (8 dic 2026) | PASS, 2 WARN | Pasa completo fuera del sandbox, también tras D-01 y D-06. En la ficha de insumo abre las opciones de foto, comprueba que miden 48 px o más y que «Quitar la foto» no aparece sin foto, y las cierra. Los 2 WARN son la cuadrícula al 36 % en 320 × 560 con texto al 200 %, en Ramos y en Insumos. Ese tamaño queda como señal de #190 y 360 × 800 sigue como compuerta. |
 
 El modo habitual de Vitest falla al iniciar sus procesos por el mismo `spawn EPERM`. Se verificaron App y Shared con `--pool=threads`. Para Node y la comprobación de paridad se capturó la salida de los subprocesos mediante archivos temporales, con las mismas aserciones y el mismo constructor local.
 
 ## Capturas y recorrido
 
-El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. El 8 de diciembre de 2026 se regeneraron las cinco capturas de `E-034/` con las fotos demo versionadas. Las dos de Ramos salieron idénticas byte a byte y las tres de Insumos cambiaron. En 320 × 560 al 200 %, el recorrido registra el área útil de la cuadrícula como WARN de #190 en lugar de detenerse. El 5 de diciembre de 2026 el recorrido pasó en Edge hasta el texto al 200 % en 320 × 560. Ahí falla solo el área útil de la cuadrícula, y sigue en #190. Con esa aserción tratada como señal, el resto del recorrido pasa. `vitest run`: 48 archivos, 518 pruebas PASS.
+El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. El 8 de diciembre de 2026 se regeneraron las cinco capturas de `E-034/` con las fotos demo versionadas. Las dos de Ramos salieron idénticas byte a byte y las tres de Insumos cambiaron. Tras D-06, el fixture deja los insumos sin foto para mostrar el respaldo de material, y se sumó `insumo-foto-opciones-360.png`. En 320 × 560 al 200 %, el recorrido registra el área útil de la cuadrícula como WARN de #190 en lugar de detenerse. El 5 de diciembre de 2026 el recorrido pasó en Edge hasta el texto al 200 % en 320 × 560. Ahí falla solo el área útil de la cuadrícula, y sigue en #190. Con esa aserción tratada como señal, el resto del recorrido pasa. `vitest run`: 48 archivos, 518 pruebas PASS.
 
 ## Autoauditoría del paso 5
 
@@ -49,40 +51,40 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 | Momentos dorados | Cero acentos dorados en Catálogo B. Las fotos sobre crema dan identidad. |
 | Tarjetas blancas, píldoras, chips y eyebrows | Cero en la cuadrícula y su cabecera, cubierto por `designContract.test.ts`. |
 | Datos repetidos | Cada tarjeta muestra foto, nombre y una línea informativa. Las pestañas y los puntos indican la vista activa según la variante aprobada. |
-| Prueba del recién llegado | Ramos a 360 px: **PASA**, nombró los ramos, los materiales y el «+». Insumos a 360 px: nombró el inventario y los precios por unidad, pero no el «+». Gemma 4 12B local con la captura, no una florista (5 dic 2026). |
+| Prueba del recién llegado | Ramos a 360 px: **PASA**, nombró los ramos, los materiales y el «+». Insumos a 360 px: nombró el inventario y los precios por unidad, pero no el «+» (5 dic 2026). Tras D-06 (8 dic 2026), Insumos nombra el «+» como la forma de agregar productos. Gemma 4 12B local con la captura, no una florista. |
 | ¿Se arregla con el dato? | El modelo mental de la ronda 4 identifica la foto, la presentación y el alta por tipo como parte de la tarea. |
-| Prueba en frío | Señal. Ramos a 360 px: **PASA** («Es el listado de todos los ramos y materiales…»; acción: el «+» agrega un producto). Insumos a 360 px: **FALLA**, porque el «+» aparece como duda y no como la acción. Es el mismo «+» que pasó en Ramos, en la variante de Catálogo B que eligió Ignacio. FALLA aceptada por Ignacio según el protocolo 08. Registros `.frio.json` junto a las capturas privadas. |
-| Primer vistazo | Señal. **PASA** en Ramos y en Insumos a 360 px: primero las fotos, luego el buscador, y el «+» no se ve antes de lo que importa. |
+| Prueba en frío | Señal. Ramos a 360 px: **PASA** («Es el listado de todos los ramos y materiales…»; acción: el «+» agrega un producto). Insumos a 360 px: **FALLA**, porque el «+» aparece como duda y no como la acción. Es el mismo «+» que pasó en Ramos, en la variante de Catálogo B que eligió Ignacio. FALLA aceptada por Ignacio según el protocolo 08. Tras D-06 (8 dic 2026): Insumos a 360 px **PASA** y las opciones de foto de la ficha **PASA** («registrar un nuevo producto con su foto»). Registros `.frio.json` en las carpetas privadas de #120. |
+| Primer vistazo | Señal. **PASA** en Ramos y en Insumos a 360 px: primero las fotos, luego el buscador, y el «+» no se ve antes de lo que importa. Tras D-06, **PASA** en Insumos (primero los materiales) y en las opciones de foto (primero la foto). |
 | Tamaños de texto | Título 28/33, nombre 17/21, precio 16/20, pestañas y ambas utilidades del pie 14/20, nota 12/17 y buscador 15. Texto al 200 %: **PASS** en 360 × 800 y **FAIL** en 320 × 560. En 320 × 560, «Catálogo» se parte en dos líneas y la cuadrícula queda en 200 px, el 36 % de la altura frente al 45 % pedido. Es la misma falla de palabras partidas de #190, y su arreglo visible lo decide Ignacio en ese issue. |
 | Contraste | Borde en reposo `#7D8A96` ≥ 3:1 contra crema y papel, cubierto por `designContract.test.ts`. Texto sobre crema con tinta 8.20:1, gris 5.04:1 y azul 4.84:1. |
-| Objetivos de 48 px | **PASS** en Edge (5 dic 2026). El recorrido mide 48 px o más de alto en las pestañas, «+», el buscador, el interruptor de disponibilidad y «Cargar desde Excel». |
+| Objetivos de 48 px | **PASS** en Edge (5 dic 2026). El recorrido mide 48 px o más de alto en las pestañas, «+», el buscador, el interruptor de disponibilidad y «Cargar desde Excel». Desde el 8 dic 2026 también en las opciones de foto del insumo, y en el S21 miden 144 px (48 dp). |
 
 ## Correcciones de revisión
 
 | Hallazgo | Estado |
 |---|---|
-| D-01 | Retirado el bloque de foto de la ficha. Se conserva el diseño de `main` y la llave de una foto existente al editar. El control de foto queda para la ronda de Ignacio. |
+| D-01 | Hecho (8 dic 2026, `014fb31`). Ignacio eligió la alternativa A: la ficha del insumo usa el mismo control de foto que la del ramo, con foto de 172 px, «Tomar foto» discreto y opciones para tomar, elegir de tus fotos o quitar. La foto se guarda junto con la ficha. |
 | D-02 | Catálogo abre con la cabecera de #171. El spec refleja el diseño sin barra de marca. |
 | D-03 | Contorno en reposo con contraste ≥ 3:1 y marco de foco en web. |
 | D-04 | Subrayado debajo del texto, título flexible, «+» de 48 px y cuadrícula de una columna cuando lo requiere la escala de texto. Recorrido ampliado, ejecución pendiente. |
 | D-05 | Hecho (5 dic 2026). Prueba en frío y primer vistazo sobre las capturas del recorrido: ver la autoauditoría. |
-| D-06 | Pendiente de la ronda de diseño. El respaldo actual de insumos sin foto y las fotos demo del fixture se conservan. |
+| D-06 | Hecho (8 dic 2026, `014fb31` y `bf67825`). Un insumo sin foto se dibuja como su material suelto: flor, follaje, moño o etiqueta, en lugar del ramo completo. Así se ve mejor y cuesta menos dibujarlo (véase R-06). Los ramos del fixture conservan sus fotos demo. |
 | D-07 | Retirado «a su precio» de la tarjeta. El aviso se anuncia dentro del scroll y los vacíos sin búsqueda usan el patrón existente de la casa. |
 | D-08 | Pie en 14/20, interruptor activo en tinta y buscador en 15. Una línea separa la cuadrícula del bloque de utilidades. |
 | D-09 | Decidido. Cero acentos dorados, fotos sobre crema e importes con centavos. |
-| R-01 | Añadido el manejo del fin de arrastre sin inercia. Pendiente el dispositivo Android. |
+| R-01 | Añadido el manejo del fin de arrastre sin inercia. **PASS** en el Galaxy S21 (8 dic 2026). |
 | R-02 | Recorrido ampliado con arrastre táctil real y regreso de ficha a la pestaña y posición previas. **PASS** en Edge (5 dic 2026). |
 | R-03 | El precio cero se muestra y anuncia como `$0.00`. |
 | R-04 | Retirada la vista previa del borrador al resolver D-01. |
-| R-05 | Búsqueda medida con 200 ramos y 500 insumos en Vitest (5 dic 2026), en 300 teclazos: mediana de 0.31 ms, p95 de 0.56 ms y máximo de 1.05 ms por tecla. Queda muy debajo de un cuadro de 16 ms, así que no se optimiza. Queda pendiente el render de la cuadrícula con ese volumen en el Galaxy S21. |
-| R-06 | Pendiente. Medir la preparación inicial de fotos y la actividad de la pestaña oculta. |
-| R-07 | El recorrido amplía la cobertura de foco, cambio de pestaña, regreso y posición. **PASS** en Edge (5 dic 2026). La cobertura física sigue pendiente. |
-| R-08 | Pendiente. Precisar mutaciones visuales de tarjetas y proporción fotográfica. |
-| R-09 | Estado vacío de la casa y acceso a Excel al pie. El estado sin catálogo cargado queda pendiente. |
+| R-05 | Búsqueda medida con 200 ramos y 500 insumos en Vitest (5 dic 2026), en 300 teclazos: mediana de 0.31 ms, p95 de 0.56 ms y máximo de 1.05 ms por tecla. Queda muy debajo de un cuadro de 16 ms, así que no se optimiza. La cuadrícula con el catálogo real se midió en el Galaxy S21: **PASS** (8 dic 2026). |
+| R-06 | Hecho (8 dic 2026, `761627b` y `014fb31`). El lado oculto se monta 400 ms después, o antes si la florista cambia de pestaña o arrastra. En el S21, abrir Catálogo pasó de un cuadro de 77–81 ms a cuadros de 5–17 ms, más un cuadro de unos 40 ms al montar el lado oculto. |
+| R-07 | El recorrido amplía la cobertura de foco, cambio de pestaña, regreso y posición. **PASS** en Edge (5 dic 2026) y en el Galaxy S21 (8 dic 2026), salvo el lector de pantalla (SKIP). |
+| R-08 | Diferido. El contrato ya cubre tarjetas, borde, foto de 172 px y respaldo con mutaciones. Las mutaciones de proporción fotográfica por ancho quedan como mejora de pruebas fuera de este change. |
+| R-09 | Estado vacío de la casa y acceso a Excel al pie. Diferido: el estado sin catálogo cargado sigue con el patrón de carga existente de `main`, sin cambio visible en este change. |
 | R-10 | **PASS** en Edge (5 dic 2026), en tres corridas seguidas. Las comprobaciones son la vuelta de una ficha y el paso de 360 a 620 px y de vuelta en ambos lados. Una cuadrícula oculta o que aún mide sus tarjetas recorta la posición; ese desplazamiento ya no sobrescribe la posición guardada. Durante un segundo, cada lado reintenta cuando crece su contenido. |
 | R-11 | «Desde un ramo» usa la tarjeta anterior. Catálogo renderiza su propia tarjeta. |
 | R-12 | El contrato de importación comprueba el pie de ambos paneles. |
-| R-13 | Los paneles conservan un ancho explícito. Pendiente la comprobación en Galaxy S21. |
+| R-13 | Los paneles conservan un ancho explícito. **PASS** en el Galaxy S21 (8 dic 2026). |
 | R-14 | Decidido (8 dic 2026): se conservan. `CatalogMenu.tsx` solo lo citan las pruebas de contrato, y `describeInsumo` no tiene llamadas en producción. La regla del repositorio prohíbe borrar código muerto sin decisión propia, así que su retirada queda como candidata para después de la entrega, fuera de este change. |
 | R-15 | Panel web inactivo con `inert`. El recorrido comprueba Tab en ambos sentidos. **PASS** en Edge (5 dic 2026). |
 
@@ -90,7 +92,7 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 
 ### Galaxy S21, 8 de diciembre de 2026
 
-Se usó el APK de QA `com.residencia.maca.settingsqa` 0.5.0, versionCode 7, commit `983cbd4`, arm64. Tiene la firma de QA, está alineado a 16 KB y apunta al destino QA, con protocolo 3, igual que el servidor. Ignacio desbloqueó la app. La cuenta QA trae el catálogo real, así que las capturas quedan en `private/catalogo-120/` y aquí no se registran importes.
+Se usó el APK de QA `com.residencia.maca.settingsqa` 0.5.0, arm64: versionCode 7 (`983cbd4`), luego 8 (`761627b`) y 9 (`014fb31`). Tiene la firma de QA, está alineado a 16 KB y apunta al destino QA, con protocolo 3, igual que el servidor. Ignacio desbloqueó la app. La cuenta QA trae el catálogo real, así que las capturas quedan en `private/catalogo-120/` y aquí no se registran importes.
 
 | Comprobación | Resultado |
 |---|---|
@@ -99,9 +101,10 @@ Se usó el APK de QA `com.residencia.maca.settingsqa` 0.5.0, versionCode 7, comm
 | R-02 y R-07 · posición al volver de una ficha | **PASS**. Se bajó en Ramos, se abrió una ficha y, al volver, las mismas cuatro tarjetas siguen arriba. |
 | Posición al cambiar de pestaña | **PASS**. Ramos conserva su posición tras ir a Insumos y volver. |
 | Búsqueda y pie | **PASS**. «girasol» filtra Ramos; el pie muestra «Cargar desde Excel» y «Mostrar lo que no está disponible». |
-| R-05 · cuadrícula con el catálogo real | Ramos: 679 cuadros, 2.2 % lentos, p95 de 9 ms y p99 de 14 ms. Insumos: 653 cuadros, 5.4 % lentos, p95 de 26 ms y p99 de 40 ms. |
-| R-06 · abrir Catálogo | Antes: un cuadro de 77–81 ms, frente a 13–18 ms en Clientes, Pedidos y Cotizar. Con el montaje diferido (`761627b`), los primeros cuadros bajan a 14, 15 y 8 ms. El lado oculto cuesta luego un cuadro de 115 ms, porque cada insumo sin foto dibuja el ramo SVG completo. Se vuelve a medir con el respaldo de material de D-06. |
-| `logcat -b crash` | Vacío. |
+| R-05 · cuadrícula con el catálogo real | Ramos: 679 cuadros, 2.2 % lentos, p95 de 9 ms y p99 de 14 ms. Insumos antes de D-06: 653 cuadros, 5.4 % lentos, p95 de 26 ms y p99 de 40 ms. Insumos con el respaldo de material (versionCode 9): 699 cuadros, 0.9 % lentos, p95 de 8 ms y p99 de 10 ms. **PASS**. |
+| R-06 · abrir Catálogo | Antes: un cuadro de 77–81 ms, frente a 13–18 ms en Clientes, Pedidos y Cotizar. Con el montaje diferido (`761627b`), los primeros cuadros bajan a 14, 15 y 8 ms. El lado oculto cuesta luego un cuadro de 115 ms, porque cada insumo sin foto dibuja el ramo SVG completo. Con el respaldo de material de D-06 (versionCode 9, `014fb31`): cuadros de 14, 17, 10 y 5 ms, y el lado oculto se monta hacia los 470 ms en un cuadro de 37–42 ms. **PASS**. |
+| D-01 · opciones de foto del insumo | **PASS** (versionCode 9). «Tomar foto» abre «Tomar foto», «Elegir de tus fotos» y «Cerrar opciones de foto», de 144 px de alto (48 dp). «Quitar la foto» no aparece sin foto, y al cerrar vuelve el toque discreto. No se tomó ni eligió foto, y se salió sin guardar. |
+| `logcat -b crash` | Vacío en las tres compilaciones. |
 
 - **SKIP** — TalkBack y VoiceOver, porque adb no sirve para TalkBack (véase la nota de pruebas del S21). Tampoco se probó la sincronización de una foto de insumo entre dos dispositivos vinculados.
-- El cierre de la revisión y del change queda pendiente de las comprobaciones registradas arriba.
+- El cierre queda pendiente de la revisión adversarial de ambas mitades, código y diseño, sobre D-01, D-06 y el montaje diferido.
