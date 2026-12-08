@@ -1074,8 +1074,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
-      "exception": null,
+      "status": "accepted-exception",
+      "exception": {
+        "reason": "No es un residuo de Catálogo B: es el rediseño de otras pantallas según la regla de hegemonía, con rondas del protocolo 08 y elección de Ignacio. Se atiende en el issue #201.",
+        "owner": "Ignacio Barboza Espinoza",
+        "approvedBy": "Ignacio Barboza Espinoza, en el chat del 8 dic 2026 («Sí, reclasifica»)",
+        "expiresOn": "2027-03-08",
+        "recovery": "Resolver el issue #201 y cerrar esta excepción con la evidencia de su cambio."
+      },
       "createdAt": "2026-12-08",
       "updatedAt": "2026-12-08",
       "resolution": null
@@ -1138,8 +1144,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
-      "exception": null,
+      "status": "accepted-exception",
+      "exception": {
+        "reason": "Ignacio decidió el 8 dic 2026 conservar CatalogMenu.tsx y describeInsumo (R-14). Borrar código sin uso requiere su aprobación expresa.",
+        "owner": "Ignacio Barboza Espinoza",
+        "approvedBy": "Ignacio Barboza Espinoza, en el chat del 8 dic 2026 («Sí, reclasifica»)",
+        "expiresOn": "2027-03-08",
+        "recovery": "Después de la entrega, decidir su retiro junto con sus pruebas de contrato."
+      },
       "createdAt": "2026-12-08",
       "updatedAt": "2026-12-08",
       "resolution": null
@@ -1166,6 +1178,41 @@
       "occurrences": [
         {
           "flow": "catalog-tabs-grid",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": {
+        "flow": "catalog-tabs-grid-saneamiento",
+        "evidence": "Reclasificado como mejora opcional por Ignacio el 8 dic 2026, igual que R-08: el recorrido de Edge cubre el comportamiento. Sigue como mejora opcional en el flujo catalog-tabs-grid-saneamiento."
+      }
+    },
+    {
+      "id": "debt-ccf7d20c59fe",
+      "title": "Prueba unitaria de interacción de la ventana de la foto, como mejora opcional (#120, F-07)",
+      "description": "Prueba unitaria de interacción de la ventana de la foto, como mejora opcional (#120, F-07)",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "consequence": "Si se quitara el reinicio de la animación al cerrar o el toque del velo, Vitest seguiría en verde. El recorrido de Edge sí lo detecta: comprueba el anclaje, el cierre al tocar fuera, Escape y el regreso del foco.",
+      "remediation": "Cuando la app tenga un entorno de pruebas con DOM, que es una dependencia nueva y necesita su propio cambio, agregar una prueba de interacción de PhotoPicker.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid-saneamiento",
           "date": "2026-12-08"
         }
       ],
