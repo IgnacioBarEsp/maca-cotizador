@@ -134,6 +134,12 @@ Para Pedidos, la tarea [0.2](../../openspec/changes/archive/2026-11-30-build-ord
 8. iOS nativo o web y tablet personal o compartida.
 9. Aprobación, responsable y fecha del alcance post-piloto de plataforma, agenda ampliada, resumen de insumos, reglas editables y avisos ampliados.
 
+## Medición de la hipótesis (7 de diciembre de 2026)
+
+| ID | Decisión | Estado | Razón y consecuencia |
+|---|---|---|---|
+| D-050 | **La hipótesis mide el tiempo activo de cotizar.** <ul><li>Se parte con la hoja o la app abierta. El cronómetro empieza al terminar de leer el encargo y, en los primeros cuatro casos, se detiene al obtener el precio final; en el quinto, cuando el mensaje para el cliente está listo para compartir.</li><li>Cada florista mide cinco casos con cada método, en dos tandas con formulario; la mediana de cada método se calcula sobre los pares completos (hasta diez).</li><li>El tiempo de respuesta, desde que llega el mensaje hasta que se envía el precio, se reporta aparte como indicador complementario autoinformado, antes y después del piloto.</li></ul> | Vigente desde el 7 de diciembre de 2026; la decidió Ignacio. **Alinea la sección 1.4 del capítulo I** con el capítulo IV y el Plan 10 | La primera línea base de una florista dio 1:00 y 1:27 de tiempo activo, y ella estimó la respuesta en la práctica entre 30 y 90 minutos, porque posponen la cotización. Son magnitudes distintas; el tiempo activo se mide igual con la hoja y con la app. Ver [#23](https://github.com/IgnacioBarEsp/maca-cotizador/issues/23) y [#196](https://github.com/IgnacioBarEsp/maca-cotizador/issues/196). |
+
 ## Decisiones pendientes
 
 La numeración se conserva porque otros documentos la citan.

@@ -284,6 +284,8 @@ El diseño de medición es provisional al corte. La sesión con MACA confirmará
 
 Estas mediciones ponen a prueba la hipótesis del capítulo I (sección 1.4). La variable dependiente es la mediana del tiempo de elaboración de una cotización. La regla descriptiva compara la mediana con el sistema con la mitad de la mediana con la hoja de cálculo, sin prueba estadística inferencial. Si la mediana del sistema es igual o menor que esa mitad, se cumple la hipótesis de investigación; si es mayor que la mitad pero menor que la mediana de la hoja, corresponde a la hipótesis alternativa; si es igual o mayor que la mediana de la hoja, corresponde a la hipótesis nula. La medición de la sesión, con el catálogo de demostración, se reporta como intermedia; la que decide es la medición posterior en la capacitación, con el catálogo real (CA-CAP-01). Para la sesión, el residente decidió adoptar los extremos del plan 10 como definición operativa de la medición del capítulo I. El cronómetro empieza al terminar de leer el encargo y se detiene al anotar el precio final. Se aplica el mismo inicio y final con la hoja de cálculo y con la app. En el quinto encargo, dejar el mensaje listo se registra como parte de la tarea.
 
+**Actualización posterior al corte (4 y 7 de diciembre de 2026).** Esta sección y la Tabla 4.8 conservan el estado al 28 de noviembre. Después, el protocolo de `#23` sustituyó la sesión presencial de medición: cada florista cronometra sus casos y los registra en un formulario, en dos tandas, con los extremos descritos arriba (D-050). La sección 1.4 del capítulo I describe ese protocolo y la sección 4.8.2 registra su avance.
+
 La Tabla 4.8 sintetiza el estado real de los tres niveles.
 
 **Tabla 4.8.** Matriz de niveles de validación: estado ejecutado frente a actividades programadas (al 28 de noviembre de 2026).
@@ -306,7 +308,7 @@ La bitácora registra después el editor de cotización, clientes, precios y des
 
 ### 4.8.2 Actividades programadas
 
-La sesión con MACA para confirmar catálogo, casos y entorno de medición permanece programada. También permanecen programados el piloto, la medición con el sistema, la capacitación, el despliegue en las cuentas de la empresa, la carga del catálogo real, los manuales y la entrega institucional. No se cuenta aún con mediciones de tiempo, autonomía, olvidos o impacto; esas afirmaciones quedan como `[PENDIENTE: medición con MACA]` (D-043, D-048, D-049; `CA-SES`, `CA-CAP` y `CA-ENT`).
+La medición de tiempos ya no requiere una sesión presencial: desde el 4 de diciembre de 2026 cada florista cronometra sus casos y los registra en un formulario (`#23`, D-050). Al 7 de diciembre se habían recibido dos tiempos de la línea base con la hoja de cálculo; faltan los demás casos y la tanda con el sistema. También permanecen programados el piloto, la capacitación, el despliegue en las cuentas de la empresa, la carga del catálogo real, los manuales y la entrega institucional. No se cuenta aún con la comparación de tiempos ni con mediciones de autonomía, olvidos o impacto; esas afirmaciones quedan como `[PENDIENTE: medición con MACA]` (D-043, D-048, D-049, D-050; `CA-SES`, `CA-CAP` y `CA-ENT`).
 
 ## 4.9 Conclusiones
 
