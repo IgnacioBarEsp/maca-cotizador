@@ -30,7 +30,7 @@
     "roce-amplio": {
       gain: 0.24,
       cooldownMs: 110,
-      files: ["roce-sx4.m4a", "roce-sx5.m4a"]
+      files: ["roce-sx4.m4a", "roce-sx5.m4a", "roce-sx6.m4a", "roce-sx7.m4a", "roce-sx8.m4a"]
     },
     caja: {
       gain: 0.25,
@@ -55,15 +55,40 @@
       maxGain: 0.25,
       files: ["brisa-sx1.m4a"]
     },
-    pin: {
+    "viaje-tarjeta": {
+      gain: 0.20,
+      cooldownMs: 75,
+      files: ["viaje-tarjeta.m4a", "viaje-papel-1.m4a", "viaje-papel-2.m4a"]
+    },
+    "viaje-cierre": {
+      gain: 0.23,
+      cooldownMs: 180,
+      files: ["viaje-cierre.m4a"]
+    },
+    "entrega-mapa": {
       gain: 0.22,
       cooldownMs: 220,
-      files: ["pin-sx1.m4a"]
+      files: ["entrega-mapa.m4a"]
+    },
+    "entrega-turnos": {
+      gain: 0.20,
+      cooldownMs: 75,
+      files: ["entrega-turnos.m4a"]
+    },
+    "entrega-pago": {
+      gain: 0.20,
+      cooldownMs: 180,
+      files: ["entrega-pago.m4a"]
+    },
+    "politicas-folio": {
+      gain: 0.20,
+      cooldownMs: 75,
+      files: ["politicas-folio.m4a", "politicas-folio-2.m4a"]
     },
     firma: {
       gain: 0.24,
       cooldownMs: 600,
-      files: ["firma-kalimba.m4a", "firma-kalimba.m4a", "firma-cajita.m4a"]
+      files: ["firma-kalimba.m4a", "firma-kalimba-2.m4a", "firma-cajita.m4a", "firma-cajita-2.m4a"]
     },
     // Soft fabric petals chosen by Ignacio in round 3 (#131); no melodic chime anymore.
     petalo: {
@@ -82,7 +107,7 @@
       gain: 0.18,
       cooldownMs: 400,
       base: "assets/sonidos/",
-      files: ["transicion-1.wav", "transicion-2.wav", "transicion-3.wav"]
+      files: ["transicion-1.wav", "transicion-2.wav", "transicion-3.wav", "transicion-4.m4a", "transicion-5.m4a"]
     }
   };
 
@@ -342,6 +367,8 @@
   let currentRamo = null;
   let lastTriggerEl = null;
   let soundEnabled = false;
+  let soundGestureSeen = false;
+  let effectsVolume = 1;
   let soundsPreloaded = false;
   let modelViewerPromise = null;
 
@@ -363,9 +390,9 @@
   /* ---------------- Motor de sonido Web Audio («el taller suena», assets/sonidos/kit/) ---------------- */
   function readSavedSoundPreference() {
     try {
-      return window.localStorage.getItem(SOUND_STORAGE_KEY) === "true";
+      return window.localStorage.getItem(SOUND_STORAGE_KEY) !== "false";
     } catch (_err) {
-      return false;
+      return true;
     }
   }
 
@@ -435,20 +462,22 @@
     return p;
   }
 
-  function ensureWebAudioDecoded(fromToggle = false) {
-    if (!soundEnabled || document.hidden) return false;
-    if (!audioCtx) {
-      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextCtor || (!fromToggle && !navigator.userActivation?.hasBeenActive)) return false;
-      audioCtx = new AudioContextCtor();
-      masterBus = audioCtx.createGain();
-      masterBus.gain.value = 1;
-      masterBus.connect(audioCtx.destination);
+  function createAudioGraph() {
+    if (audioCtx) return true;
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) return false;
+    audioCtx = new AudioContextCtor();
+    masterBus = audioCtx.createGain();
+    masterBus.gain.value = soundEnabled ? effectsVolume : 0;
+    masterBus.connect(audioCtx.destination);
+    breezeDuckBus = audioCtx.createGain();
+    breezeDuckBus.connect(masterBus);
+    return true;
+  }
 
-      breezeDuckBus = audioCtx.createGain();
-      breezeDuckBus.gain.value = 1;
-      breezeDuckBus.connect(masterBus);
-    }
+  function ensureWebAudioDecoded(fromToggle = false) {
+    if (!soundEnabled || document.hidden || (!fromToggle && !soundGestureSeen && !navigator.userActivation?.hasBeenActive)) return false;
+    if (!createAudioGraph()) return false;
 
     if (!soundsPreloaded) {
       soundsPreloaded = true;
@@ -459,7 +488,7 @@
       });
     }
 
-    if (audioCtx.state === "suspended" && (fromToggle || navigator.userActivation?.isActive)) {
+    if (audioCtx.state === "suspended" && (fromToggle || soundGestureSeen || navigator.userActivation?.isActive)) {
       audioCtx.resume().catch(() => {});
     }
     return audioCtx.state === "running";
@@ -739,16 +768,24 @@
     syncSoundUI(true);
     ensureWebAudioDecoded(trusted);
     if (masterBus && audioCtx) {
-      masterBus.gain.setTargetAtTime(1, audioCtx.currentTime, 0.025);
+      masterBus.gain.setTargetAtTime(effectsVolume, audioCtx.currentTime, 0.025);
     }
     playSound("roce", { fromToggle: trusted, tag: "activar-sonido" });
   }
 
   function initSoundControl() {
-    // Nunca hay audio automático ni decodificación en el primer render:
-    // solo se decodifica y suena cuando la persona activa #sound-toggle.
+    // El modo inicial se refleja en el control. El audio espera una interacción real.
     soundEnabled = readSavedSoundPreference();
     syncSoundUI(false);
+
+    function markSoundGesture(event) {
+      if (!event.isTrusted) return;
+      soundGestureSeen = true;
+      document.removeEventListener("click", markSoundGesture, true);
+      document.removeEventListener("keydown", markSoundGesture, true);
+    }
+    document.addEventListener("click", markSoundGesture, true);
+    document.addEventListener("keydown", markSoundGesture, true);
 
     if (soundToggleBtn) {
       soundToggleBtn.addEventListener("click", (event) => {
@@ -760,7 +797,7 @@
           syncSoundUI(true);
           stopScrollBreeze();
           if (masterBus && audioCtx) {
-            masterBus.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.025);
+            masterBus.gain.setTargetAtTime(0, audioCtx.currentTime, 0.025);
           }
         }
       });
@@ -775,6 +812,253 @@
         playSound("liston", { tag: "whatsapp-cta" });
         launchWhatsAppPetal(event.currentTarget);
       });
+    });
+    // Luz de tarde (#142): luz-de-tarde.js toma el control de la música con este puente;
+    // initMusicControl() queda definida como respaldo, sin llamarse.
+    window.__macaAudioBridge = {
+      createAudioGraph,
+      getAudioCtx: () => audioCtx,
+      getMasterBus: () => masterBus,
+      getSoundEnabled: () => soundEnabled,
+      setEffectsVolume: (v) => { effectsVolume = v; },
+      soundStatusEl,
+      bindVolume,
+      prefersReducedMotion
+    };
+  }
+
+  function readVolume(key, fallback) {
+    try {
+      const stored = window.localStorage.getItem(key);
+      const value = stored === null ? fallback : Number(stored);
+      if (Number.isFinite(value) && value >= 0 && value <= 100) return value;
+    } catch (_err) {
+      // El control sigue disponible cuando el navegador restringe el almacenamiento.
+    }
+    return fallback;
+  }
+
+  function bindVolume(rangeId, fallback, apply) {
+    const range = document.getElementById(rangeId);
+    const number = document.getElementById(rangeId + "-value");
+    const key = "maca_landing_" + rangeId;
+    range.value = readVolume(key, fallback);
+    function sync(save) {
+      number.value = range.value;
+      range.style.setProperty("--volume-fill", range.value + "%");
+      if (save) {
+        try { window.localStorage.setItem(key, range.value); } catch (_err) { /* Preferencia de esta visita. */ }
+      }
+      apply(Number(range.value) / 100);
+    }
+    range.addEventListener("input", () => sync(true));
+    number.addEventListener("change", () => {
+      if (number.value !== "") range.value = number.value;
+      sync(true);
+    });
+    sync(false);
+    return range;
+  }
+
+  function prepareMusicInvite(ring) {
+    let timer = 0;
+    let glow = null;
+    const root = document.documentElement;
+    const observer = new MutationObserver(() => {
+      if (!root.hasAttribute("data-intro")) queueInvite();
+    });
+
+    function stop() {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      glow?.cancel();
+      ring.hidden = true;
+    }
+
+    function queueInvite() {
+      observer.disconnect();
+      timer = window.setTimeout(() => {
+        ring.hidden = false;
+        if (!prefersReducedMotion() && typeof ring.animate === "function") {
+          glow = ring.animate([
+            { opacity: 0, transform: "scale(.96)" },
+            { opacity: 1, transform: "scale(1.12)", offset: .42 },
+            { opacity: .18, transform: "scale(1.04)" }
+          ], { duration: 1050, iterations: 2, easing: "ease-in-out" });
+        }
+        timer = window.setTimeout(stop, 2150);
+      }, 130);
+    }
+
+    if (root.hasAttribute("data-intro")) observer.observe(root, { attributeFilter: ["data-intro"] });
+    else queueInvite();
+    return stop;
+  }
+
+  function celebrateFirstMusic() {
+    if (prefersReducedMotion() || typeof Element.prototype.animate !== "function") return;
+    const original = document.querySelector(".petals-layer .petal");
+    if (!original) return;
+    const layer = document.createElement("div");
+    layer.className = "music-petal-burst";
+    layer.setAttribute("aria-hidden", "true");
+    Object.assign(layer.style, { position: "fixed", inset: "0", zIndex: "109", overflow: "hidden", pointerEvents: "none" });
+    document.body.appendChild(layer);
+    const colors = ["#D88D9C", "#E7A8B2", "#C77E93", "#F3D27A", "#F2D3D3"];
+    const count = window.innerWidth >= 680 ? 23 : 15;
+    const fall = layer.clientHeight + 60;
+    for (let i = 0; i < count; i += 1) {
+      const petal = original.cloneNode(true);
+      petal.setAttribute("class", "music-petal");
+      petal.querySelector("path").setAttribute("fill", colors[i % colors.length]);
+      const drift = (i * 47) % 130 - 65;
+      Object.assign(petal.style, {
+        position: "absolute", top: "-44px", left: ((7 + i * 37) % 98) + "%",
+        width: (17 + (i * 7) % 15) + "px", height: "auto", opacity: "0",
+      });
+      layer.appendChild(petal);
+      petal.animate([
+        { opacity: 0, transform: "translate3d(0,0,0) rotate(-28deg)" },
+        { opacity: .9, offset: .16 },
+        { opacity: .76, offset: .78 },
+        { opacity: 0, transform: `translate3d(${drift}px,${fall}px,0) rotate(${drift > 0 ? 165 : -145}deg)` }
+      ], { duration: 1680, delay: (i * 53) % 325, easing: "cubic-bezier(.26,.44,.55,1)", fill: "both" });
+    }
+    window.setTimeout(() => layer.remove(), 2050);
+  }
+
+  function initMusicControl() {
+    const toggle = document.getElementById("music-toggle");
+    const settings = document.getElementById("audio-settings-toggle");
+    const panel = document.getElementById("audio-settings");
+    const track = document.getElementById("music-track");
+    const ring = document.getElementById("music-invite-ring");
+    if (!toggle || !settings || !panel || !track || !ring) return;
+    const offMark = toggle.querySelector(".music-off");
+    const stopInvite = prepareMusicInvite(ring);
+    document.body.appendChild(panel);
+
+    let musicBus = null;
+    let musicVolume = .22;
+    let requested = false;
+    let announcedFirstPlay = false;
+    let requestId = 0;
+    let pauseTimer = 0;
+
+    function announce(message) {
+      if (soundStatusEl) soundStatusEl.textContent = message;
+    }
+
+    function setMusicGain(value, seconds) {
+      if (!musicBus) return;
+      const now = audioCtx.currentTime;
+      const gain = musicBus.gain;
+      if (typeof gain.cancelAndHoldAtTime === "function") {
+        gain.cancelAndHoldAtTime(now);
+      } else {
+        const level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level, now);
+      }
+      gain.linearRampToValueAtTime(value, now + seconds);
+    }
+
+    const musicRange = bindVolume("music-volume", 22, value => {
+      musicVolume = value;
+      if (requested && !track.paused) setMusicGain(value, .08);
+    });
+    bindVolume("effects-volume", 100, value => {
+      effectsVolume = value;
+      if (soundEnabled && masterBus) masterBus.gain.setTargetAtTime(value, audioCtx.currentTime, .025);
+    });
+
+    function positionSettings() {
+      if (panel.hidden) return;
+      const gear = settings.getBoundingClientRect();
+      const viewport = document.documentElement;
+      const margin = 12;
+      panel.style.maxWidth = viewport.clientWidth - 2 * margin + "px";
+      panel.style.maxHeight = viewport.clientHeight - 2 * margin + "px";
+      const onRight = gear.right + margin + panel.offsetWidth + margin <= viewport.clientWidth;
+      const left = onRight ? gear.right + margin : gear.right - panel.offsetWidth;
+      const top = onRight ? gear.top : gear.bottom + 8;
+      panel.style.left = Math.max(margin, Math.min(left, viewport.clientWidth - panel.offsetWidth - margin)) + "px";
+      panel.style.top = Math.max(margin, Math.min(top, viewport.clientHeight - panel.offsetHeight - margin)) + "px";
+    }
+
+    function openSettings(open) {
+      panel.hidden = !open;
+      settings.setAttribute("aria-expanded", String(open));
+      if (open) {
+        positionSettings();
+        musicRange.focus({ preventScroll: true });
+      }
+    }
+    settings.addEventListener("click", () => openSettings(panel.hidden));
+    window.addEventListener("resize", positionSettings);
+    window.addEventListener("scroll", positionSettings, { passive: true });
+    document.addEventListener("click", event => {
+      if (!panel.hidden && !panel.contains(event.target) && !settings.contains(event.target)) openSettings(false);
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !panel.hidden) {
+        openSettings(false);
+        settings.focus({ preventScroll: true });
+      }
+    });
+
+    function syncMusicToggle() {
+      toggle.setAttribute("aria-pressed", String(requested));
+      if (offMark) offMark.style.display = requested ? "none" : "";
+    }
+
+    function failMusic() {
+      requested = false;
+      syncMusicToggle();
+      track.pause();
+      if (track.hasAttribute("src")) {
+        track.removeAttribute("src");
+        track.load();
+      }
+      announce("La música no pudo iniciarse. Puedes volver a intentarlo.");
+    }
+    track.addEventListener("error", () => {
+      if (requested) failMusic();
+    });
+    toggle.addEventListener("click", async event => {
+      if (!event.isTrusted && !navigator.userActivation?.hasBeenActive) return;
+      stopInvite();
+      const id = ++requestId;
+      clearTimeout(pauseTimer);
+      requested = !requested;
+      syncMusicToggle();
+      if (!requested) {
+        setMusicGain(0, .14);
+        pauseTimer = window.setTimeout(() => track.pause(), 150);
+        announce("Música apagada.");
+        return;
+      }
+      try {
+        if (!createAudioGraph()) throw new Error("Audio no disponible");
+        if (!musicBus) {
+          const source = audioCtx.createMediaElementSource(track);
+          musicBus = audioCtx.createGain();
+          musicBus.gain.value = 0;
+          source.connect(musicBus);
+          musicBus.connect(audioCtx.destination);
+        }
+        if (!track.hasAttribute("src")) track.src = "assets/sonidos/the-quiet-bloom.m4a";
+        await Promise.all([audioCtx.resume(), track.play()]);
+        if (id !== requestId || !requested) return;
+        setMusicGain(musicVolume, announcedFirstPlay ? .35 : 1.8);
+        announce("Música activada.");
+        if (!announcedFirstPlay) {
+          announcedFirstPlay = true;
+          celebrateFirstMusic();
+        }
+      } catch (_err) {
+        if (id === requestId && requested) failMusic();
+      }
     });
   }
 
@@ -1065,9 +1349,10 @@
     title.className = "bouquet-name";
     title.textContent = ramo.nombre;
 
+    // The card names the style only; the full description, cut off at two lines here, lives in the detail (#142, A).
     const desc = document.createElement("p");
     desc.className = "bouquet-desc";
-    desc.textContent = ramo.descripcion;
+    desc.textContent = ramo.estiloLabel;
 
     body.append(title, desc);
 
@@ -2711,13 +2996,14 @@
       }
 
       // Pétalos con continuación (follow-through) y ligera trayectoria curva
+      const boost = document.body.dataset.afternoonMotion === "on" ? 1.55 : 1;
       petals.forEach((petal, idx) => {
         const speed = parseFloat(petal.dataset.speed || "0.05");
-        const lagOffset = Math.max(-22, Math.min(22, settleGap * (0.04 + speed * 0.85)));
-        const offsetY = lagY * speed + lagOffset;
+        const lagOffset = Math.max(-22, Math.min(22, settleGap * (0.04 + speed * 0.85))) * boost;
+        const offsetY = lagY * speed * boost + lagOffset;
         const arcPhase = lagY * 0.012 + idx * 1.1;
-        const driftX = smoothedVelocity * (idx % 2 === 0 ? 0.55 : -0.55) + Math.sin(arcPhase) * 3.5;
-        const rot = baseRotations[idx % baseRotations.length] + lagY * speed * 0.08 + smoothedVelocity * 0.35 + lagOffset * 0.3;
+        const driftX = smoothedVelocity * (idx % 2 === 0 ? 0.55 : -0.55) * boost + Math.sin(arcPhase) * (boost > 1 ? 6.5 : 3.5);
+        const rot = baseRotations[idx % baseRotations.length] + lagY * speed * 0.08 * boost + smoothedVelocity * 0.35 * boost + lagOffset * 0.3;
         petal.style.transform = `translate3d(${driftX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
       });
 

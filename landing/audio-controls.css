@@ -1,0 +1,179 @@
+/* Los controles conservan su estilo aunque se cargue una revisión anterior de styles.css. */
+.sound-control-wrap {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  grid-template-columns: minmax(0, 1fr);
+  width: 144px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.sound-controls { display: flex; }
+
+@media (min-width: 960px) {
+  .sound-control-wrap { width: 118px; }
+}
+
+@media (max-width: 352px) {
+  .site-header .brand-link { min-height: 68.5px; }
+  .site-header .brand-wordmark { width: min(158px, calc(100vw - 188px)); }
+}
+
+.sound-controls .sound-toggle {
+  --music-face: var(--color-paper);
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease-out;
+}
+
+.sound-controls .sound-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  border: 1px solid rgba(46, 74, 99, 0.22);
+  border-radius: inherit;
+  background: var(--music-face);
+  box-shadow: 0 2px 6px rgba(46, 74, 99, 0.14);
+}
+
+.sound-controls .sound-toggle[aria-pressed="true"],
+.sound-controls .sound-toggle[aria-expanded="true"] {
+  --music-face: var(--color-ink);
+  color: var(--color-paper);
+  background: transparent;
+}
+
+.sound-controls .sound-toggle:active { transform: scale(.985); }
+.sound-controls .sound-toggle svg { width: 19px; height: 19px; }
+.sound-toggle .sound-icon-on { display: none; }
+.sound-toggle[aria-pressed="true"] .sound-icon-on { display: block; }
+.sound-toggle[aria-pressed="true"] .sound-icon-off,
+.music-toggle[aria-pressed="true"] .music-off { display: none; }
+
+.music-invite-ring {
+  position: absolute;
+  inset: 3px;
+  border: 1.5px solid #F3D27A;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgba(201, 162, 39, .42), 0 0 13px rgba(243, 210, 122, .8);
+  pointer-events: none;
+}
+
+.audio-settings {
+  z-index: 110;
+  width: min(300px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 20px 21px 11px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-xl);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.audio-settings h2 {
+  margin: 0;
+  font: 400 1.35rem/1.2 var(--font-serif);
+}
+
+.audio-channel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label amount" "range range";
+  align-items: center;
+}
+
+.audio-channel + .audio-channel {
+  border-top: 1px solid var(--color-line);
+}
+
+.audio-channel label {
+  grid-area: label;
+  font-weight: 600;
+}
+
+.audio-readout {
+  grid-area: amount;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.audio-readout input {
+  width: 44px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  appearance: textfield;
+}
+
+.audio-readout input::-webkit-inner-spin-button { appearance: none; }
+
+.audio-range {
+  grid-area: range;
+  --track: linear-gradient(to right, var(--color-gold-text) var(--volume-fill, 0%), var(--color-photo) var(--volume-fill, 0%));
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: -9px 0 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.audio-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.audio-range::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.audio-range::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 1px solid var(--color-gold-text);
+  border-radius: 50%;
+  appearance: none;
+  background: var(--color-gold);
+}
+
+.audio-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-gold-text);
+  border-radius: 50%;
+  background: var(--color-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sound-controls .sound-toggle:active { transform: none; }
+}

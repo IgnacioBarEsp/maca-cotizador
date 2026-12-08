@@ -121,6 +121,24 @@ const founderState = `(() => {
   };
 })()`;
 
+// Every note's text is on screen from the first frame of each portrait; only the arrows ink in (#142, 4.5).
+// The panel's own fade between portraits is the transition Ignacio kept, so the ink stops at the panel.
+// On phones the portrait fits its row and never covers «Cofundadora de MACA» (Codex review, round 3).
+const portraitText = `(() => {
+  const card = [...document.querySelectorAll('.founder-card[data-founder-panel]')].find(el => !el.inert);
+  if (!card) return null;
+  const ink = el => { let value = 1; for (let node = el; node !== card; node = node.parentElement) value *= Number(getComputedStyle(node).opacity); return value; };
+  const texts = [...card.querySelectorAll('.founder-note :is(dt, dd)')];
+  const subtitle = card.querySelector('.founder-name p').getBoundingClientRect();
+  const crop = card.querySelector('.founder-photo-crop').getBoundingClientRect();
+  return {
+    texts: texts.length,
+    ink: Math.min(...texts.map(ink)),
+    hidden: texts.filter(el => getComputedStyle(el).visibility !== 'visible' || !el.getBoundingClientRect().height).length,
+    subtitleClear: subtitle.bottom <= crop.top + 1 || subtitle.right <= crop.left || subtitle.left >= crop.right
+  };
+})()`;
+
 async function founders(folder, height) {
   await visit('#nosotras', 'nosotras');
   await until(`document.querySelector('.has-founder-motion') && document.querySelector('.founder-card--daniela img').complete`);
@@ -135,6 +153,12 @@ async function founders(folder, height) {
     assert.equal(state.layers, 1);
     assert(state.hiddenGood && !state.overflow);
     assert(Math.abs(state.sticky) < 2);
+    const text = await evaluate(portraitText);
+    if (text) {
+      assert.equal(text.texts, 10, `${state.active}: cinco notas con título y texto`);
+      assert(text.ink > 0.99 && !text.hidden, `${state.active} en ${y}: las notas se leen desde el primer encuadre`);
+      assert(text.subtitleClear, `${state.active} en ${y}: el retrato no tapa «Cofundadora de MACA»`);
+    }
     if (state.active === 'founder-daniela' && state.notes[2] > 0.98) {
       assert(await evaluate(`(() => {
         const note = document.querySelector('.founder-card--daniela .founder-note:nth-child(3)');
@@ -153,30 +177,34 @@ async function founders(folder, height) {
     await screenshot(folder, `nosotras-${String(y).padStart(4, '0')}-${state.active.replace('founder-', '')}`);
   }
   await auditPhotos('#view-nosotras');
-  await scroll(span * 0.69);
+  // Stephanie's window is 0.30–0.57 of the track (FOUNDER_WINDOWS in landings.js); El taller follows it.
+  await scroll(span * 0.52);
   const full = await evaluate(founderState);
-  await scroll(span * 0.47);
+  await scroll(span * 0.34);
   const reversed = await evaluate(founderState);
   assert.equal(full.active, 'founder-stephanie');
   assert(full.notes[3] > reversed.notes[3] + 0.4, 'El trazo se revierte al subir');
 }
 
 async function sections(folder) {
-  await visit('', 'home');
-  await center('#taller-maca');
-  await auditPhotos('#taller-maca');
-  await screenshot(folder, 'catalogo-taller');
-
+  // El taller lives inside Nosotras, in the 0.57–0.79 window of the track (FOUNDER_WINDOWS in landings.js).
+  await visit('#nosotras', 'nosotras');
+  await until(`document.querySelector('.has-founder-motion')`);
+  const { span } = await evaluate(founderState);
   const parallax = `[...document.querySelectorAll('.workshop-photo')].map(el =>
     new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)`;
-  const startY = await evaluate('scrollY');
+  await scroll(span * 0.62);
+  await auditPhotos('#taller-maca');
+  await screenshot(folder, 'nosotras-taller');
   const initial = await evaluate(parallax);
-  await scroll(startY + 145);
+  await scroll(span * 0.74);
   const advanced = await evaluate(parallax);
   assert(advanced[0] < initial[0] && advanced[1] > initial[1], 'Las fotos se desplazan en sentidos opuestos');
-  await scroll(startY);
+  await scroll(span * 0.62);
   const returned = await evaluate(parallax);
   assert(returned.every((value, i) => Math.abs(value - initial[i]) < 0.3), 'El parallax se revierte al subir');
+
+  await visit('', 'home');
 
   await center('#home-nosotras');
   await auditPhotos('#home-nosotras');
@@ -222,12 +250,13 @@ async function keyboardAndReduced() {
   await visit('#nosotras', 'nosotras');
   const span = (await evaluate(founderState)).span;
   const wheel = deltaY => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 570, y: 430, deltaX: 0, deltaY });
-  await scroll(span * .244);
+  // Stephanie's hold is 0.50 (FOUNDER_HOLDS in landings.js): a short wheel snaps to it from below and from above.
+  await scroll(span * .42);
   await wheel(18);
-  await until(`Math.abs(scrollY / ${span} - .29) < .005`);
-  await scroll(span * .35);
+  await until(`Math.abs(scrollY / ${span} - .50) < .005`);
+  await scroll(span * .555);
   await wheel(-16);
-  await until(`Math.abs(scrollY / ${span} - .29) < .005`);
+  await until(`Math.abs(scrollY / ${span} - .50) < .005`);
 
   const motion = value => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
   await viewport(390, 844);
@@ -245,15 +274,14 @@ async function keyboardAndReduced() {
   await screenshot('movimiento-reducido', '390x844-stephanie');
   await center('.founder-finale');
   await screenshot('movimiento-reducido', '390x844-cierre');
-  await visit('', 'home');
-  await center('#taller-maca');
+  await center('#taller-maca');  // El taller is part of Nosotras; with reduced motion its photos do not drift.
   assert(await evaluate(`[...document.querySelectorAll('.workshop-photo')].every(el => getComputedStyle(el).transform === 'none')`));
   await motion('no-preference');
 }
 
 try {
   await Promise.all(['Page', 'Runtime', 'Log'].map(domain => send(`${domain}.enable`)));
-  const widths = [[1440, 900], [1280, 800], [390, 844]];
+  const widths = [[1440, 900], [1280, 800], [390, 844], [360, 800]];
   const only = Number(process.env.MACA_QA_WIDTH);
   for (const [width, height] of widths.filter(([width]) => !only || width === only)) {
     await viewport(width, height);
