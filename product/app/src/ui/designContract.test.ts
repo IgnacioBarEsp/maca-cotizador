@@ -179,6 +179,40 @@ function withMutatedCopy(file: string, before: string, after: string, check: (re
   }
 }
 
+// #190, alternative A: at 200 % text no word of the bottom tabs, the ways to quote, the preview total or the Catálogo
+// title breaks. Tabs grow at most to 1.2× on one line; ways and total stack from LARGE_TEXT; price and title cap at it.
+function largeTextViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  const scale = read('textScale.ts');
+  if (!/export const LARGE_TEXT = 1\.5;/.test(scale) || !/export const NAV_TEXT_MAX_SCALE = 1\.2;/.test(scale)) violations.push('valores de la A');
+  const styleIn = (text: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(text)?.[1] ?? '';
+  const kit = read('kit.tsx');
+  const nav = kit.split('export function BottomNav')[1]?.split('export function')[0] ?? '';
+  if (!nav.includes('<Text maxFontSizeMultiplier={NAV_TEXT_MAX_SCALE} style={[styles.navText')
+    || !styleIn(kit, 'navText').includes('fontSize: cappedSize(11, NAV_TEXT_MAX_SCALE)')) violations.push('pestañas en una línea');
+  const home = read('HomeScreen.tsx');
+  if (!home.includes('const stacked = useTextScale() >= LARGE_TEXT;')
+    || !home.includes('style={[styles.heroWay, stacked && styles.stackedWay]}')
+    || !home.includes('style={[styles.soonWay, stacked && styles.stackedWay]}')
+    || !styleIn(home, 'stackedWay').includes("flexDirection: 'column'")) violations.push('modos apilados');
+  const share = read('QuoteShareScreen.tsx');
+  if (!share.includes('const stackedTotal = useTextScale() >= LARGE_TEXT;')
+    || !share.includes('style={[styles.total, stackedTotal && styles.totalStacked]}')
+    || !styleIn(share, 'totalStacked').includes("flexDirection: 'column'")) violations.push('total apilado');
+  if (!share.includes('<Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.finalPrice}>')
+    || !styleIn(share, 'finalPrice').includes('fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT)')) violations.push('precio en una línea');
+  const catalog = read('CatalogScreen.tsx');
+  if (!catalog.includes('<Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.title}')
+    || !styleIn(catalog, 'title').includes('fontSize: cappedSize(type.display.fontSize, LARGE_TEXT)')) violations.push('título de Catálogo en una línea');
+  const ways = home.split('{ways.map(')[1]?.split('{pending.length > 0')[0] ?? '';
+  const total = share.split('<View style={[styles.total')[1]?.split('{shared.promo && <Text style={styles.promoLabel}>')[0] ?? '';
+  if (!ways || !total) violations.push('piezas de #190');
+  for (const [file, text] of [['HomeScreen.tsx', ways], ['QuoteShareScreen.tsx', total], ['kit.tsx', nav]] as const) {
+    if (/\b(?:numberOfLines|ellipsizeMode|adjustsFontSizeToFit)\s*=/.test(text)) violations.push(`texto cortado en ${file}`);
+  }
+  return violations;
+}
+
 function contrast(a: string, b: string): number {
   const luminance = (hex: string) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
     const channel = Number.parseInt(hex.slice(1 + 2 * index, 3 + 2 * index), 16) / 255;
@@ -529,7 +563,7 @@ describe('contrato visual', () => {
     for (const [rule, before, after] of [
       ['píldora', '<Text style={styles.cardName}>', '<Tag tone="gold">Nuevo</Tag><Text style={styles.cardName}>'],
       ['píldora', '<Text style={styles.cardName}>', '<Chips options={[]} value="" onChange={() => {}} /><Text style={styles.cardName}>'],
-      ['etiqueta sobre el título', '<Text style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
+      ['etiqueta sobre el título', '<Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.title}', '<Eyebrow>Catálogo</Eyebrow><Text style={styles.title}'],
       ['etiqueta sobre el título', '<Text style={styles.cardName}>', '<Text style={type.label}>Flores</Text><Text style={styles.cardName}>'],
       ['pieza retirada de Catálogo', 'accessibilityRole="tablist"', 'accessibilityRole="tablist" /><Segmented'],
       ['tarjeta blanca', 'card: { alignSelf: \'stretch\' },', 'card: { alignSelf: \'stretch\', backgroundColor: color.paper },'],
@@ -602,6 +636,24 @@ describe('contrato visual', () => {
     withMutatedCopy('kit.tsx', 'transformOrigin: `${originX}px ${-PHOTO_MENU_GAP', 'transformOrigen: `${originX}px ${-PHOTO_MENU_GAP', (read) => {
       expect(optionViolations(read('kit.tsx'))).toContain('nace de la cámara');
     });
+  });
+
+  it('con el texto al 200 % ninguna palabra se parte: pestañas en una línea, modos y total apilados (#190)', () => {
+    expect(largeTextViolations(source)).toEqual([]);
+    for (const [file, before, after, rule] of [
+      ['textScale.ts', 'NAV_TEXT_MAX_SCALE = 1.2;', 'NAV_TEXT_MAX_SCALE = 2;', 'valores de la A'],
+      ['kit.tsx', '<Text maxFontSizeMultiplier={NAV_TEXT_MAX_SCALE} style', '<Text style', 'pestañas en una línea'],
+      ['kit.tsx', 'fontSize: cappedSize(11, NAV_TEXT_MAX_SCALE)', 'fontSize: scalableSize(11)', 'pestañas en una línea'],
+      ['kit.tsx', '{item.label}</Text>', '{item.label}</Text><Text numberOfLines={1}>…</Text>', 'texto cortado en kit.tsx'],
+      ['HomeScreen.tsx', "stackedWay: { flexDirection: 'column'", "stackedWay: { flexDirection: 'row'", 'modos apilados'],
+      ['HomeScreen.tsx', 'style={[styles.soonWay, stacked && styles.stackedWay]}', 'style={styles.soonWay}', 'modos apilados'],
+      ['HomeScreen.tsx', '<Text style={styles.heroTitle}>', '<Text numberOfLines={1} style={styles.heroTitle}>', 'texto cortado en HomeScreen.tsx'],
+      ['QuoteShareScreen.tsx', 'style={[styles.total, stackedTotal && styles.totalStacked]}', 'style={styles.total}', 'total apilado'],
+      ['QuoteShareScreen.tsx', '<Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.finalPrice}>', '<Text adjustsFontSizeToFit style={styles.finalPrice}>', 'precio en una línea'],
+      ['CatalogScreen.tsx', 'fontSize: cappedSize(type.display.fontSize, LARGE_TEXT)', 'fontSize: scalableSize(type.display.fontSize)', 'título de Catálogo en una línea'],
+    ] as const) {
+      withMutatedCopy(file, before, after, (read) => expect(largeTextViolations(read)).toContain(rule));
+    }
   });
 
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {

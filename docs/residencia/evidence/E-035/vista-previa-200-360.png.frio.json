@@ -1,0 +1,42 @@
+{
+  "captura": "vista-previa-200-360.png",
+  "sha256": "937919461f85be367d6383c3a2f223f5f69b2f365ffc33425e24a10e0fa5fd57",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T16:29:37.682Z",
+  "esperado": {
+    "proposito": "Revisar la tarjeta de la cotización que recibirá la clienta, con el total y su vigencia, antes de compartirla",
+    "accion_principal": "Compartir envía la tarjeta a la clienta"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la vista previa final de una cotización para revisarla antes de mandársela al cliente.",
+    "accion_principal": "Se envía la cotización por WhatsApp o mensaje al cliente.",
+    "dudas": [
+      "¿Qué hace exactamente el botón 'Ya la envié' si todavía no la he mandado?",
+      "¿Si le doy a 'Guardar como ramo nuevo' se crea automáticamente en mi Catálogo con este precio?",
+      "¿El anticipo del 50% se descuenta solo cuando pase a Pedidos o tengo que hacerlo manual?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de revisión previa y la acción de envío.",
+  "primer_vistazo": {
+    "esperado": [
+      "El total con el precio y la vigencia",
+      "Ya la envié",
+      "Compartir"
+    ],
+    "miro": [
+      "el número grande y oscuro en el recuadro amarillo central",
+      "la imagen rectangular de tonos cálidos en la parte superior",
+      "el bloque rectangular amarillo claro en la zona media"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

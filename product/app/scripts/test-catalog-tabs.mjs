@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, realpath, rm, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { brokenWords, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
@@ -321,7 +322,7 @@ try {
   await capture('catalogo-ramos-320');
 
   // Resize text only, as with a 200% browser font preference, at both mobile viewport sizes.
-  await page.addStyleTag({ content: 'html { font-size: 200%; }' });
+  await setTextSize(page, 200);
   for (const viewport of [{ width: 320, height: 560 }, { width: 360, height: 800 }]) {
     await page.setViewportSize(viewport);
     for (const [label, id, addName, card] of [
@@ -340,18 +341,22 @@ try {
         const card = [...panel.querySelectorAll('[role="button"]')].find((node) => node.getAttribute('aria-label')?.startsWith(name));
         return card?.getBoundingClientRect().width >= width - 42;
       }, { id, name: card, width: viewport.width });
-      assert.equal(await title.evaluate((node) => getComputedStyle(node).fontSize), '56px');
+      if (captureDir && id === 'ramos') {
+        await scrollList(page, 'catalog-panel-ramos', 0);
+        await page.waitForTimeout(200);
+        await page.screenshot({ path: join(captureDir, `catalogo-200-${viewport.width}.png`) });
+      }
+      // The title grows at most to 1.5× (42 px), so it stays on one line beside «+» even at 320 px (#190).
+      assert.equal(await title.evaluate((node) => getComputedStyle(node).fontSize), '42px');
+      assert(titleBox.height <= 50, `«Catálogo» debe quedar en una línea: ${titleBox.height}px`);
+      assert.deepEqual(await brokenWords(page, '[role="heading"]'), []);
       assert.equal(await tab(label).getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).fontSize), '28px');
       assert.equal(await search.evaluate((node) => getComputedStyle(node).fontSize), '30px');
       assert(titleBox.x + titleBox.width <= addBox.x && addBox.x + addBox.width <= viewport.width && addBox.width >= 48);
       assert(labelBox.y + labelBox.height <= barBox.y, `El subrayado pisa ${label}`);
       const gridShare = (await panel.boundingBox()).height / viewport.height;
-      if (viewport.width === 320) {
-        // Señal, no compuerta: el título partido en 320 px al 200 % es la falla de #190, que decide Ignacio.
-        if (gridShare < 0.45) console.log(`WARN #190: la cuadrícula de ${label} ocupa ${Math.round(gridShare * 100)} % en 320×560 al 200 %.`);
-      } else {
-        assert(gridShare >= 0.45, `La cuadrícula de ${label} perdió su área útil`);
-      }
+      console.log(`Cuadrícula de ${label} en ${viewport.width}×${viewport.height} al 200 %: ${Math.round(gridShare * 100)} %.`);
+      assert(gridShare >= 0.45, `La cuadrícula de ${label} perdió su área útil en ${viewport.width}×${viewport.height}`);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await scrollList(page, `catalog-panel-${id}`, 9999);
       await button('Cargar desde Excel').click();

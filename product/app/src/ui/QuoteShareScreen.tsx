@@ -12,9 +12,10 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Notice, Row, Screen, Tap, Title, useBack } from './kit';
+import { BackBar, Body, Button, Notice, Row, Screen, scalableSize, Tap, Title, useBack } from './kit';
 import { Icon } from './art';
 import { webWriteStyle } from './OrderKit';
+import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -119,6 +120,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const linkedOrder = conversion?.order;
   const confirming = confirmQuoteStatus(closing, current.status);
   const now = useQuoteClock(draft || waiting);
+  // With 150 % text or more, the total stacks «Total», the price and the validity, so no word breaks (#190).
+  const stackedTotal = useTextScale() >= LARGE_TEXT;
   const expired = isExpired(current, now);
   const validDays = api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS;
   const depositPercent = (draft ? api.quoteData?.depositPercent : current.shareDepositPercent) ?? DEFAULT_DEPOSIT;
@@ -462,10 +465,10 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
               />
             )}
             {shared.description ? <Text style={styles.description}>{shared.description}</Text> : null}
-            <View style={styles.total}>
-              <View style={styles.amountLabel}>
+            <View style={[styles.total, stackedTotal && styles.totalStacked]}>
+              <View style={[styles.amountLabel, stackedTotal && styles.amountLabelStacked]}>
                 <Text style={styles.totalLabel}>Total</Text>
-                <Text style={type.small}>{`Válida hasta el ${shared.validity}`}</Text>
+                {!stackedTotal && <Text style={styles.validity}>{`Válida hasta el ${shared.validity}`}</Text>}
               </View>
               <View style={styles.priceGroup}>
                 {shared.promo && (
@@ -476,8 +479,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
                     {shared.promo.regularPrice}
                   </Text>
                 )}
-                <Text style={type.bigPrice}>{shared.finalPrice}</Text>
+                <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.finalPrice}>{shared.finalPrice}</Text>
               </View>
+              {stackedTotal && <Text style={styles.validity}>{`Válida hasta el ${shared.validity}`}</Text>}
             </View>
             {shared.promo && <Text style={styles.promoLabel}>{shared.promo.label}</Text>}
             <Text style={styles.description}>{`Anticipo para reservar: ${shared.deposit}`}</Text>
@@ -514,10 +518,15 @@ const styles = StyleSheet.create({
   description: { ...type.body, textAlign: 'center' },
   total: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.md, backgroundColor: color.softGold, borderRadius: radius.md, padding: space.md },
   priceGroup: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
-  regularPrice: { fontFamily: fontAssets.serif, fontSize: 18, color: color.muted, textDecorationLine: 'line-through' },
+  totalStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: space.xs },
+  amountLabelStacked: { flexGrow: 0, flexBasis: 'auto' },
+  // The price grows at most to 1.5× so it stays on one line inside the gold total at 320 px (#190).
+  finalPrice: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
+  regularPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), color: color.muted, textDecorationLine: 'line-through' },
+  validity: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   promoLabel: { ...type.small, color: color.goldText, textAlign: 'center' },
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
-  totalLabel: { ...type.label, color: color.goldText },
+  totalLabel: { ...type.label, fontSize: scalableSize(type.label.fontSize), color: color.goldText },
   prepError: { ...type.small, color: color.danger },
   outlinePrimary: { minHeight: TARGET, borderRadius: radius.lg, borderWidth: 1.5, borderColor: color.ink, backgroundColor: 'transparent' },
   actionList: { width: '100%' },
