@@ -1,19 +1,31 @@
-// A flower or supply of the catalog: how it is bought (by piece or by package), its price and its season price, and
-// whether it is charged with profit or at its own price (CA-CAT-01, CA-CAT-02, CA-CAT-06). Its photo uses the same
-// in-place control as the bouquet sheet (#168), the alternative A that Ignacio chose for #120 (D-01).
+// A flower or supply of the catalog, edited in place like the client and bouquet sheets: the approved round 3 of the
+// supply sheet (alternative A, rows that open in place) under the photo of #120 (D-01). Name and price are underlined
+// with a pencil, «Compra», «Unidad en la receta» and «Tipo» open their options under the row, and «Más detalles» keeps
+// the synonyms, the note, availability and deleting. How it is bought (by piece or by package), its price and season
+// price, and whether it is charged with profit (CA-CAT-01, CA-CAT-02, CA-CAT-06). No white boxes: actions are text.
 import * as Crypto from 'expo-crypto';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/dictionary';
 import { formatMoney, moneyInput, parseCount, parseMoney } from '../catalog/format';
 import { base64Bytes, IMAGE_MAX_BYTES, keepImage, newImageKey, toDataUri, type StoredImage } from '../catalog/images';
 import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type BouquetPriceImpact, type MaterialInput, type MaterialRecord } from '../catalog/repository';
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Card, Chips, Choice, Field, Notice, Photo, Row, Screen, Tag, Tap, Title, Toggle, useBack } from './kit';
+import { Icon } from './art';
+import { BackBar, Notice, Photo, PhotoOptions, Screen, Tap, Toggle, useBack } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
-import { color, space, TARGET, type } from './theme';
+import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { rememberImage, useImage } from './useImage';
+
+type Panel = null | 'photo' | 'name' | 'price' | 'units' | 'season' | 'buy' | 'unit' | 'kind';
+type Buy = 'pieza' | 'paquete';
+
+const BUY: readonly Buy[] = ['pieza', 'paquete'];
+const BUY_NAMES: Record<Buy, string> = { pieza: 'Por pieza', paquete: 'Por paquete' };
+const UNITS_COLLAPSED = 3;
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const UNIT_NAMES = Object.fromEntries(RECIPE_UNITS.map((unit) => [unit, capitalized(unitWord(unit, 2))])) as Record<Unit, string>;
 
 const bouquetCount = (count: number) => `${count} ${count === 1 ? 'ramo' : 'ramos'}`;
 
@@ -27,13 +39,102 @@ function priceNotes(impact: BouquetPriceImpact): string[] {
   return notes;
 }
 
+/** A row whose value opens its options right under it, as in the sheets of the house (round 3, P2). */
+function SelectRow({ label, value, open, disabled, controlRef, onPress }: {
+  label: string; value: string; open: boolean; disabled: boolean; controlRef: (node: View | null) => void; onPress: () => void;
+}) {
+  return (
+    <Tap ref={controlRef} wide instant expanded={open} disabled={disabled} accessibilityLabel={`${label}, ${value}`}
+      onPress={onPress} style={[styles.row, styles.line]}>
+      <Text style={[styles.rowLabel, open && styles.rowLabelOpen]}>{label}</Text>
+      <View style={styles.rowValue}>
+        <Text style={styles.rowValueText}>{value}</Text>
+        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+          <Icon name="chevron" size={16} tint={color.muted} />
+        </View>
+      </View>
+    </Tap>
+  );
+}
+
+/** The options of a row: lines from edge to edge, the chosen one on the price cream with an ink check. */
+function Options<T extends string>({ label, options, value, names, onChange, after }: {
+  label: string; options: readonly T[]; value: T; names: Record<T, string>; onChange: (value: T) => void; after?: ReactNode;
+}) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.options}>
+      {options.map((option, index) => {
+        const chosen = option === value;
+        return (
+          <Tap key={option} wide instant accessibilityRole="radio" checked={chosen} accessibilityLabel={names[option]}
+            onPress={() => onChange(option)} style={[styles.option, index > 0 && styles.line, chosen && styles.optionChosen]}>
+            <Text style={chosen ? styles.optionTextChosen : styles.optionText}>{names[option]}</Text>
+            {chosen && <Icon name="check" size={16} />}
+          </Tap>
+        );
+      })}
+      {after}
+    </View>
+  );
+}
+
+/** A value written in place: underlined with a pencil, and a field of the same size while it is being written. */
+function ValueRow({ label, shown, placeholder, editing, invalid, disabled, controlRef, onOpen, children }: {
+  label: string; shown: string; placeholder: string; editing: boolean; invalid: boolean; disabled: boolean;
+  controlRef: (node: View | null) => void; onOpen: () => void; children: ReactNode;
+}) {
+  return (
+    <View style={[styles.row, styles.line]}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      {editing ? children : (
+        <Tap ref={controlRef} instant disabled={disabled} accessibilityLabel={`${label}, ${shown || placeholder}`}
+          onPress={onOpen} style={styles.valueTap}>
+          <Text style={[shown ? styles.valueText : styles.valueEmpty, invalid && styles.invalidText]}>{shown || placeholder}</Text>
+          <Icon name="pencil" size={14} />
+        </Tap>
+      )}
+    </View>
+  );
+}
+
+/**
+ * A field as wide as what it holds, underlined like the value it replaces, so the pencil stays beside it. The width
+ * comes from a hidden copy of the text, as in the quote editor's price.
+ */
+function SizedInput({ textStyle, invalid, inputRef, bare = false, value, placeholder, ...props }: TextInputProps & {
+  textStyle: StyleProp<TextStyle>; invalid: boolean; inputRef?: (node: TextInput | null) => void; bare?: boolean;
+}) {
+  const [width, setWidth] = useState(0);
+  return (
+    <View style={styles.sized}>
+      <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.measureBox}>
+        <Text numberOfLines={1} style={[textStyle, styles.measure]}
+          onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>{value || placeholder}</Text>
+      </View>
+      <TextInput ref={inputRef} value={value} placeholder={placeholder} placeholderTextColor={color.muted} {...props}
+        style={[textStyle, styles.sizedInput, { width: Math.ceil(width) + 6 }, bare ? styles.bareInput : invalid && styles.invalidLine]} />
+    </View>
+  );
+}
+
+/** An action written in plain text, the house's way to act without boxes. */
+function TextAction({ label, tone = 'blue', disabled, onPress, controlRef }: {
+  label: string; tone?: 'blue' | 'ink' | 'danger'; disabled?: boolean; onPress: () => void; controlRef?: (node: View | null) => void;
+}) {
+  return (
+    <Tap ref={controlRef} instant disabled={disabled} accessibilityLabel={label} onPress={onPress} style={styles.textAction}>
+      <Text style={[styles.textActionText, tone === 'ink' && styles.inkText, tone === 'danger' && styles.dangerText]}>{label}</Text>
+    </Tap>
+  );
+}
+
 export function InsumoScreen({ api, material, onDone }: { api: SessionApi; material: MaterialRecord | null; onDone: (notice: string) => void }) {
   const [name, setName] = useState(material?.name ?? '');
   const [kind, setKind] = useState<Kind>((material?.kind as Kind) ?? 'flor');
   const [unit, setUnit] = useState<Unit>((material?.recipeUnit as Unit) ?? 'tallo');
-  const [byPackage, setByPackage] = useState<'pieza' | 'paquete'>((material?.unitsPerPackage ?? 1) > 1 ? 'paquete' : 'pieza');
+  const [byPackage, setByPackage] = useState<Buy>((material?.unitsPerPackage ?? 1) > 1 ? 'paquete' : 'pieza');
   const [price, setPrice] = useState(moneyInput(material?.packagePriceCents));
-  const [units, setUnits] = useState(String(material?.unitsPerPackage ?? 10));
+  const [units, setUnits] = useState(String(material && material.unitsPerPackage > 1 ? material.unitsPerPackage : 10));
   const [season, setSeason] = useState(moneyInput(material?.seasonPriceCents));
   const [applyFactor, setApplyFactor] = useState(material?.applyFactor ?? true);
   const initialSynonyms = (material?.synonyms ?? []).join(', ');
@@ -46,15 +147,17 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [base] = useState(() => (material ? materialInputOf(material) : undefined));
   const [attempted, setAttempted] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [allUnits, setAllUnits] = useState(false);
+  const [more, setMore] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [photoKey, setPhotoKey] = useState<string | null>(material?.photoKey ?? null);
-  const [photoPanel, setPhotoPanel] = useState(false);
   const [photoNote, setPhotoNote] = useState('');
   const [pickingPhoto, setPickingPhoto] = useState(false);
   const [pendingPhoto, setPendingPhoto] = useState<{ key: string; image: StoredImage; uri: string } | null>(null);
   const photoSeq = useRef(0);
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
-  useBack(() => onDone(''), api.phase === 'lista');
 
   const controls = useRef(new Map<string, View | TextInput>()).current;
   const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null);
@@ -73,6 +176,10 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
     }
   }, [controls, focusRequest]);
+
+  const snapshot = JSON.stringify([name, kind, unit, byPackage, price, units, season, applyFactor, synonyms, notes, active, photoKey]);
+  const [initial] = useState(snapshot);
+  const dirty = snapshot !== initial;
 
   const storedPhotoUri = useImage(api, photoKey);
   const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
@@ -101,7 +208,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       const uri = toDataUri(result.image);
       setPendingPhoto({ key, image: result.image, uri });
       setPhotoKey(key);
-      setPhotoPanel(false);
+      setPanel(null);
       focus('photoButton');
     } catch (error) {
       if (mounted.current && seq === photoSeq.current) {
@@ -122,9 +229,14 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     season: season.trim() !== '' && seasonCents === null ? 'Escribe un precio en pesos o déjalo vacío.' : null,
   };
   const valid = !errors.name && !errors.price && !errors.units && !errors.season;
-  // A new form starts clean: a field shows its error once it has text or after a save attempt.
+  // A new sheet starts clean: a value shows its error once it has text or after a save attempt.
   const shown = (error: string | null, value: string) => (attempted || value.trim() !== '' ? error : null);
+  const nameError = attempted ? errors.name : null;
+  const priceError = shown(errors.price, price);
+  const unitsError = byPackage === 'paquete' ? shown(errors.units, units) : null;
+  const seasonError = shown(errors.season, season);
   const each = priceCents !== null && unitsCount !== null && unitsCount > 1 ? unitPriceCents({ packagePriceCents: priceCents, unitsPerPackage: unitsCount }) : null;
+  const unitOne = unitWord(unit, 1);
 
   const save = async () => {
     if (saving || pickingPhoto) return;
@@ -134,6 +246,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       return;
     }
     setSaving(true);
+    setPanel(null);
     const input: MaterialInput = {
       name,
       kind,
@@ -163,10 +276,10 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
       setSaving(false);
     }
     if (!result) return;
-    const notices = priceNotes(result.impact);
-    const confirmation = notices.length > 0 ? 'Listo.' : `Se guardó “${name.trim()}”.`;
-    if (result.duplicates.length > 0) notices.push('Ojo: ya había otro con ese nombre. Revisa si es el mismo.');
-    onDone([confirmation, ...notices].join(' '));
+    const noticeLines = priceNotes(result.impact);
+    const confirmation = noticeLines.length > 0 ? 'Listo.' : `Se guardó “${name.trim()}”.`;
+    if (result.duplicates.length > 0) noticeLines.push('Ojo: ya había otro con ese nombre. Revisa si es el mismo.');
+    onDone([confirmation, ...noticeLines].join(' '));
   };
 
   const remove = async () => {
@@ -185,38 +298,94 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     if (impact) onDone([`“${material.name}” ya no aparece al armar ramos nuevos.`, ...priceNotes(impact)].join(' '));
   };
 
+  /** Close the open row or field and give the focus back to the control that opened it. */
+  const close = (target: string) => {
+    setPanel(null);
+    focus(target);
+  };
+  const toggle = (next: Exclude<Panel, null>, target: string) => {
+    if (panel === next) close(target);
+    else setPanel(next);
+  };
+
+  const goBack = () => {
+    if (saving) return;
+    if (leaving) {
+      setLeaving(false);
+      return;
+    }
+    if (confirmDelete) {
+      setConfirmDelete(false);
+      focus('delete');
+      return;
+    }
+    if (panel !== null && panel !== 'name' && panel !== 'price' && panel !== 'units' && panel !== 'season') {
+      close(panel === 'photo' ? 'photoButton' : `${panel}Row`);
+      return;
+    }
+    if (dirty) {
+      setPanel(null);
+      setLeaving(true);
+      focus('leave');
+      return;
+    }
+    onDone('');
+  };
+  useBack(goBack, api.phase === 'lista');
+
+  const pickKind = (value: Kind) => {
+    setKind(value);
+    // A gift or extra starts without profit when it is new, as in the previous form.
+    if (!material) setApplyFactor(value !== 'adicional');
+    close('kindRow');
+  };
+  const unitOptions = allUnits || RECIPE_UNITS.indexOf(unit) >= UNITS_COLLAPSED ? RECIPE_UNITS : RECIPE_UNITS.slice(0, UNITS_COLLAPSED);
+  const hiddenUnits = RECIPE_UNITS.length - unitOptions.length;
+  const nameEditing = panel === 'name' || name.trim() === '';
+  const priceEditing = panel === 'price' || price.trim() === '';
+
   return (
     <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={() => onDone('')} />
-      <Screen footer={<View style={styles.footer}><Button label={saving ? 'Guardando…' : 'Guardar'} onPress={() => void save()} disabled={saving || pickingPhoto} /></View>}>
+      <BackBar label="Catálogo" onPress={goBack} />
+      {leaving && (
+        <View ref={control('leave')} tabIndex={-1} style={styles.leave}>
+          <Text style={styles.leaveText}>¿Salir sin guardar los cambios?</Text>
+          <View style={styles.actions}>
+            <TextAction label="Descartar cambios" tone="danger" onPress={() => onDone('')} />
+            <TextAction label="Seguir editando" tone="ink" onPress={() => setLeaving(false)} />
+          </View>
+        </View>
+      )}
+      <Screen
+        contentStyle={styles.content}
+        footer={<View style={styles.footer}>
+          <TextAction label={saving ? 'Guardando…' : 'Guardar insumo'} disabled={saving || pickingPhoto} onPress={() => void save()} />
+        </View>}
+      >
         <View style={styles.gapXs}>
           <Photo uri={photoUri} fallback={{ material: kind }} height={172} />
           {photoRejected && (
             <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
           )}
-          {photoRejected || photoPanel ? (
-            <View style={styles.photoOptions}>
-              <Row>
-                <Button compact variant="secondary" label={photoRejected ? 'Cambiar foto' : 'Tomar foto'} onPress={() => void choosePhoto('camera')} disabled={saving} />
-                <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} disabled={saving} />
-                {photoKey && !photoRejected && (
-                  <Button compact variant="quiet" label="Quitar la foto" onPress={() => {
-                    photoSeq.current += 1;
-                    setPickingPhoto(false);
-                    setPendingPhoto(null);
-                    setPhotoKey(null);
-                    setPhotoPanel(false);
-                    focus('photoButton');
-                  }} />
-                )}
-              </Row>
-              {photoPanel && !photoRejected && (
-                <Button compact variant="quiet" label="Cerrar opciones de foto" style={styles.closeOptions} onPress={() => { setPhotoPanel(false); focus('photoButton'); }} />
-              )}
-            </View>
+          {photoRejected || panel === 'photo' ? (
+            <PhotoOptions
+              hasPhoto={Boolean(photoKey)}
+              rejected={photoRejected}
+              disabled={saving}
+              onTake={() => void choosePhoto('camera')}
+              onPick={() => void choosePhoto('library')}
+              onRemove={() => {
+                photoSeq.current += 1;
+                setPickingPhoto(false);
+                setPendingPhoto(null);
+                setPhotoKey(null);
+                close('photoButton');
+              }}
+              onClose={() => close('photoButton')}
+            />
           ) : (
             <View style={styles.photoAction}>
-              <Tap ref={control('photoButton')} instant disabled={saving} onPress={() => setPhotoPanel(true)}
+              <Tap ref={control('photoButton')} instant disabled={saving} onPress={() => setPanel('photo')}
                 accessibilityLabel={photoUri ? 'Cambiar foto' : 'Tomar foto'} style={styles.quietTap}>
                 <Text style={styles.quietTapText}>{photoUri ? 'Cambiar foto' : 'Tomar foto'}</Text>
               </Tap>
@@ -224,41 +393,197 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
           )}
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
         </View>
-        <Title size="title">{material ? material.name : 'Nueva flor o insumo'}</Title>
-        <Field label="Nombre" value={name} onChangeText={setName} placeholder="Por ejemplo, Rosa roja" error={shown(errors.name, name)} autoCapitalize="sentences" />
-        <Chips label="¿Qué es?" options={MATERIAL_KINDS} value={kind} onChange={(value) => { setKind(value); if (value === 'adicional' && !material) setApplyFactor(false); if (value !== 'adicional' && !material) setApplyFactor(true); }} names={KIND_NAMES} />
-        <Choice label="¿Cómo lo compras?" options={['pieza', 'paquete'] as const} value={byPackage} onChange={setByPackage} names={{ pieza: 'Por pieza', paquete: 'Por paquete' }} />
-        <Field label={byPackage === 'paquete' ? 'Precio del paquete' : 'Precio de cada uno'} prefix="$" value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="250" error={shown(errors.price, price)} />
-        {byPackage === 'paquete' && (
-          <Field label="¿Cuántos trae el paquete?" value={units} onChangeText={setUnits} keyboardType="number-pad" error={shown(errors.units, units)} hint="Si varía, como el follaje, pon el número habitual; en la receta puedes usar medio paquete." />
+
+        <View>
+          {nameEditing ? (
+            <View style={styles.nameRow}>
+              <SizedInput
+                inputRef={control('nameInput')}
+                textStyle={type.display}
+                invalid={nameError !== null}
+                autoFocus={panel === 'name'}
+                accessibilityLabel="Nombre"
+                value={name}
+                editable={!saving}
+                onChangeText={setName}
+                placeholder="Nueva flor o insumo"
+                autoCapitalize="sentences"
+                returnKeyType="done"
+                onSubmitEditing={() => { if (name.trim() !== '') close('nameButton'); }}
+                onBlur={() => { if (panel === 'name' && name.trim() !== '') setPanel(null); }}
+              />
+              <Icon name="pencil" size={14} />
+            </View>
+          ) : (
+            <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre, ${name}`}
+              onPress={() => setPanel('name')} style={styles.nameRow}>
+              <Text style={styles.nameText}>{name}</Text>
+              <Icon name="pencil" size={14} />
+            </Tap>
+          )}
+          {nameError && <Text style={styles.error}>{nameError}</Text>}
+        </View>
+
+        <View>
+          <View style={styles.heroMain}>
+            {priceEditing ? (
+              <View style={styles.priceRow}>
+                <View style={[styles.priceEntry, priceError !== null && styles.invalidLine]}>
+                <Text style={[styles.priceText, price.trim() === '' && styles.mutedText]}>$</Text>
+                <SizedInput
+                  inputRef={control('priceInput')}
+                  textStyle={styles.priceText}
+                  invalid={priceError !== null}
+                  bare
+                  autoFocus={panel === 'price'}
+                  accessibilityLabel={byPackage === 'paquete' ? 'Precio del paquete' : `Precio de cada ${unitOne}`}
+                  value={price}
+                  editable={!saving}
+                  onChangeText={setPrice}
+                  keyboardType="decimal-pad"
+                  placeholder="0"
+                  returnKeyType="done"
+                  onSubmitEditing={() => { if (price.trim() !== '') close('priceButton'); }}
+                  onBlur={() => { if (panel === 'price' && price.trim() !== '') setPanel(null); }}
+                />
+                </View>
+                <Icon name="pencil" size={14} />
+              </View>
+            ) : (
+              <Tap ref={control('priceButton')} instant disabled={saving}
+                accessibilityLabel={`Precio, ${priceCents !== null ? formatMoney(priceCents) : price}`}
+                onPress={() => setPanel('price')} style={styles.priceRow}>
+                <Text style={[styles.priceText, styles.underlined, priceError !== null && styles.invalidText]}>
+                  {priceCents !== null ? formatMoney(priceCents) : `$${price}`}
+                </Text>
+                <Icon name="pencil" size={14} />
+              </Tap>
+            )}
+            <Text style={styles.heroUnit}>{byPackage === 'paquete' ? 'el paquete' : `cada ${unitOne}`}</Text>
+          </View>
+          {each !== null && <Text style={styles.heroCalc}>{formatMoney(each)} cada {unitOne}</Text>}
+          {priceError && <Text style={styles.error}>{priceError}</Text>}
+        </View>
+
+        <View style={styles.rows}>
+          <SelectRow label="Compra" value={BUY_NAMES[byPackage]} open={panel === 'buy'} disabled={saving}
+            controlRef={control('buyRow')} onPress={() => toggle('buy', 'buyRow')} />
+          {panel === 'buy' && (
+            <Options label="Compra" options={BUY} value={byPackage} names={BUY_NAMES}
+              onChange={(value) => { setByPackage(value); close('buyRow'); }} />
+          )}
+          {byPackage === 'paquete' && (
+            <ValueRow label="Cuántos trae" shown={units.trim()} placeholder="10" editing={panel === 'units'}
+              invalid={unitsError !== null} disabled={saving} controlRef={control('unitsRow')} onOpen={() => setPanel('units')}>
+              <SizedInput
+                textStyle={styles.valueType}
+                invalid={unitsError !== null}
+                autoFocus
+                accessibilityLabel="Cuántos trae el paquete"
+                value={units}
+                editable={!saving}
+                onChangeText={setUnits}
+                keyboardType="number-pad"
+                returnKeyType="done"
+                onSubmitEditing={() => close('unitsRow')}
+                onBlur={() => setPanel((open) => (open === 'units' ? null : open))}
+              />
+            </ValueRow>
+          )}
+          {unitsError && <Text style={styles.error}>{unitsError}</Text>}
+          <SelectRow label="Unidad en la receta" value={UNIT_NAMES[unit]} open={panel === 'unit'} disabled={saving}
+            controlRef={control('unitRow')} onPress={() => toggle('unit', 'unitRow')} />
+          {panel === 'unit' && (
+            <Options label="Unidad en la receta" options={unitOptions} value={unit} names={UNIT_NAMES}
+              onChange={(value) => { setUnit(value); close('unitRow'); }}
+              after={hiddenUnits > 0 && (
+                <Tap wide instant accessibilityLabel={`Ver ${hiddenUnits} más`} onPress={() => setAllUnits(true)} style={[styles.option, styles.line]}>
+                  <Text style={styles.moreText}>Ver {hiddenUnits} más</Text>
+                  <View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={16} tint={color.blue} /></View>
+                </Tap>
+              )} />
+          )}
+          <SelectRow label="Tipo" value={KIND_NAMES[kind]} open={panel === 'kind'} disabled={saving}
+            controlRef={control('kindRow')} onPress={() => toggle('kind', 'kindRow')} />
+          {panel === 'kind' && (
+            <Options label="Tipo" options={MATERIAL_KINDS} value={kind} names={KIND_NAMES} onChange={pickKind} />
+          )}
+          <ValueRow label="Precio de temporada" shown={season.trim() === '' ? '' : seasonCents !== null ? formatMoney(seasonCents) : season}
+            placeholder="Opcional" editing={panel === 'season'} invalid={seasonError !== null} disabled={saving}
+            controlRef={control('seasonRow')} onOpen={() => setPanel('season')}>
+            <SizedInput
+              textStyle={styles.valueType}
+              invalid={seasonError !== null}
+              autoFocus
+              accessibilityLabel="Precio de temporada"
+              value={season}
+              editable={!saving}
+              onChangeText={setSeason}
+              keyboardType="decimal-pad"
+              placeholder="Opcional"
+              returnKeyType="done"
+              onSubmitEditing={() => close('seasonRow')}
+              onBlur={() => setPanel((open) => (open === 'season' ? null : open))}
+            />
+          </ValueRow>
+          {seasonError && <Text style={styles.error}>{seasonError}</Text>}
+          <View style={styles.line}>
+            <Toggle label="Se cobra con ganancia" value={applyFactor} disabled={saving} onChange={setApplyFactor} />
+          </View>
+          <Tap ref={control('more')} wide instant expanded={more} accessibilityLabel="Más detalles"
+            onPress={() => setMore((open) => {
+              if (open) setConfirmDelete(false);
+              return !open;
+            })}
+            style={[styles.row, styles.line]}>
+            <Text style={styles.rowLabelOpen}>Más detalles</Text>
+            <View style={{ transform: [{ rotate: more ? '-90deg' : '0deg' }] }}>
+              <Icon name="chevron" size={16} tint={color.muted} />
+            </View>
+          </Tap>
+        </View>
+
+        {more && (
+          <View style={styles.morePanel}>
+            <View style={styles.gapXs}>
+              <Text style={type.small}>También le dicen</Text>
+              <TextInput accessibilityLabel="También le dicen" value={synonyms} editable={!saving} onChangeText={setSynonyms}
+                autoCapitalize="none" placeholder="rosa roja, rosa" placeholderTextColor={color.muted} style={styles.inlineNote} />
+            </View>
+            <View style={styles.gapXs}>
+              <Text style={type.small}>Nota</Text>
+              <TextInput accessibilityLabel="Nota" value={notes} editable={!saving} onChangeText={setNotes} multiline
+                placeholder="Agregar nota" placeholderTextColor={color.muted} style={[styles.inlineNote, styles.multilineNote]} />
+            </View>
+            {material && <Toggle label="Disponible para ramos nuevos" value={active} disabled={saving} onChange={setActiveState} />}
+            {material && !confirmDelete && !inUse && (
+              <View style={styles.actions}>
+                <TextAction label="Borrar" tone="danger" disabled={saving} controlRef={control('delete')}
+                  onPress={() => { setConfirmDelete(true); focus('confirmDelete'); }} />
+              </View>
+            )}
+            {material && confirmDelete && !inUse && (
+              <View ref={control('confirmDelete')} tabIndex={-1} style={styles.confirm}>
+                <Text style={type.body}>¿Borrar «{material.name}»?</Text>
+                <View style={styles.actions}>
+                  <TextAction label="Sí, borrar" tone="danger" disabled={saving} onPress={() => void remove()} />
+                  <TextAction label="No" tone="ink" disabled={saving} onPress={() => { setConfirmDelete(false); focus('delete'); }} />
+                </View>
+              </View>
+            )}
+            {inUse && (
+              <View style={styles.confirm}>
+                <Text style={type.body}>No se puede borrar porque lo llevan estos ramos: {inUse.join(', ')}.</Text>
+                <View style={styles.actions}>
+                  <TextAction label="Dejar de ofrecer" disabled={saving} onPress={() => void stopUsing()} />
+                </View>
+              </View>
+            )}
+          </View>
         )}
-        <Chips label="En la receta se cuenta por" options={RECIPE_UNITS} value={unit} onChange={setUnit} names={Object.fromEntries(RECIPE_UNITS.map((entry) => [entry, unitWord(entry, 2)])) as Record<Unit, string>} />
-        {each !== null && <Tag tone="blue">{`Cada ${unit} sale en ${formatMoney(each)}`}</Tag>}
-        <Field label="Precio de temporada (opcional)" prefix="$" value={season} onChangeText={setSeason} keyboardType="decimal-pad" error={shown(errors.season, season)} hint="Para fechas como el 14 de febrero o el 10 de mayo." />
-        <Card>
-          <Toggle label="Se cobra con ganancia" value={applyFactor} onChange={setApplyFactor} hint={applyFactor ? 'Su costo se multiplica como el resto del ramo.' : 'Se suma a su precio, sin ganancia: como un peluche o una tarjeta.'} />
-        </Card>
-        <Field label="También le dicen (opcional)" value={synonyms} onChangeText={setSynonyms} autoCapitalize="none" placeholder="rosa roja, rosa" hint="Sepáralos con comas; sirven para encontrarlo rápido." />
-        <Field label="Nota (opcional)" value={notes} onChangeText={setNotes} multiline />
-        {material && <Toggle label="Disponible para ramos nuevos" value={active} onChange={setActiveState} hint="Apágalo si ya no lo compras; los ramos que lo llevan no cambian." />}
-        {problem !== '' && <Notice tone="error">{problem}</Notice>}
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        {inUse && (
-          <Card>
-            <Body>No se puede borrar porque lo llevan estos ramos: {inUse.join(', ')}.</Body>
-            <Button variant="secondary" label="Que ya no aparezca en ramos nuevos" onPress={() => void stopUsing()} disabled={saving} />
-          </Card>
-        )}
-        {material && !confirmDelete && !inUse && <Button variant="danger" label="Borrar" onPress={() => setConfirmDelete(true)} accessibilityLabel={`Borrar ${material.name}`} />}
-        {material && confirmDelete && !inUse && (
-          <Card>
-            <Text style={type.body}>¿Borrar «{material.name}»?</Text>
-            <Row>
-              <Button compact variant="danger" label="Sí, borrar" onPress={() => void remove()} />
-              <Button compact variant="quiet" label="No" onPress={() => setConfirmDelete(false)} />
-            </Row>
-          </Card>
-        )}
+
+        {problem !== '' && <Text style={styles.error}>{problem}</Text>}
+        {api.message !== '' && <Text style={styles.error}>{api.message}</Text>}
       </Screen>
     </View>
   );
@@ -266,11 +591,56 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  footer: { paddingHorizontal: space.xl, paddingVertical: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  content: { gap: space.md },
   gapXs: { gap: space.xs },
-  photoOptions: { gap: space.xs },
+  footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
+  leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line },
+  leaveText: { ...type.strong },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl },
+  textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
+  textActionText: { ...type.button, fontSize: 15, color: color.blue },
+  inkText: { color: color.ink },
+  dangerText: { color: color.danger },
   photoAction: { alignItems: 'flex-end' },
-  closeOptions: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   quietTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
   quietTapText: { ...type.button, fontSize: 15, color: color.blue },
+  nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
+  sized: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },
+  measureBox: { position: 'absolute', left: 0, top: 0, width: 2000, flexDirection: 'row', opacity: 0 },
+  measure: { flexShrink: 0 },
+  bareInput: { borderBottomWidth: 0 },
+  sizedInput: { ...textInputTarget, maxWidth: '100%', minWidth: 24, padding: 0, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable },
+  heroMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm },
+  priceRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  priceEntry: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, borderBottomWidth: 1.5, borderBottomColor: color.priceEditable },
+  priceText: { ...type.bigPrice, fontVariant: ['tabular-nums'] },
+  underlined: { textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
+  mutedText: { color: color.muted },
+  heroUnit: { ...type.body, color: color.muted },
+  heroCalc: { fontFamily: fontAssets.serif, fontSize: 17, lineHeight: 22, color: color.ink, fontVariant: ['tabular-nums'] },
+  rows: { borderBottomWidth: 1, borderBottomColor: color.line },
+  line: { borderTopWidth: 1, borderTopColor: color.line },
+  row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md, paddingVertical: space.xs },
+  rowLabel: { ...type.body, flexShrink: 1 },
+  rowLabelOpen: { ...type.strong, flexShrink: 1 },
+  rowValue: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 1 },
+  rowValueText: { ...type.strong, textAlign: 'right', flexShrink: 1 },
+  valueTap: { minHeight: TARGET, minWidth: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, paddingLeft: space.sm, flexShrink: 1 },
+  valueText: { ...type.heading, fontVariant: ['tabular-nums'], textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
+  valueEmpty: { ...type.body, color: color.muted, textDecorationLine: 'underline', textDecorationColor: color.priceEditable },
+  valueType: { ...type.heading, fontVariant: ['tabular-nums'] },
+  invalidLine: { borderBottomColor: color.danger },
+  invalidText: { color: color.danger, textDecorationColor: color.danger },
+  options: { marginHorizontal: -space.xl, borderTopWidth: 1, borderTopColor: color.line },
+  option: { minHeight: TARGET, paddingHorizontal: space.xl, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  optionChosen: { backgroundColor: color.priceSelected },
+  optionText: { ...type.body },
+  optionTextChosen: { ...type.strong },
+  moreText: { ...type.strong, color: color.blue },
+  morePanel: { gap: space.md },
+  inlineNote: { ...textInputTarget, ...type.body, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingVertical: space.xs },
+  multilineNote: { minHeight: 68, textAlignVertical: 'top' },
+  confirm: { gap: space.xs, borderTopWidth: 1, borderTopColor: color.line, paddingTop: space.sm },
+  error: { ...type.small, fontFamily: fontAssets.sansSemibold, color: color.danger },
 });

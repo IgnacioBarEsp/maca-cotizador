@@ -711,6 +711,42 @@ export interface NavItem<T extends string> {
   icon: IconName;
 }
 
+/**
+ * The photo options of a bouquet or supply sheet, opened in place under its photo. They are the house's icon actions,
+ * the same as «Escribir · Llamar · Cotizar» on the client sheet, with no boxes (#120, alternative B chosen by Ignacio).
+ */
+export function PhotoOptions({ hasPhoto, rejected, disabled, onTake, onPick, onRemove, onClose }: {
+  hasPhoto: boolean; rejected: boolean; disabled?: boolean;
+  onTake: () => void; onPick: () => void; onRemove: () => void; onClose: () => void;
+}) {
+  const take = rejected ? 'Cambiar foto' : 'Tomar foto';
+  return (
+    <View style={styles.photoOptions}>
+      <View style={styles.photoActions}>
+        <Tap accessibilityLabel={take} disabled={disabled} onPress={onTake} style={styles.photoAction}>
+          <Icon name="camera" size={26} />
+          <Text style={styles.photoActionText}>{take}</Text>
+        </Tap>
+        <Tap accessibilityLabel="Elegir de tus fotos" disabled={disabled} onPress={onPick} style={styles.photoAction}>
+          <Icon name="image" size={26} />
+          <Text style={styles.photoActionText}>Tus fotos</Text>
+        </Tap>
+        {hasPhoto && !rejected && (
+          <Tap accessibilityLabel="Quitar la foto" disabled={disabled} onPress={onRemove} style={styles.photoAction}>
+            <Icon name="minus" size={26} tint={color.danger} />
+            <Text style={[styles.photoActionText, styles.photoRemoveText]}>Quitar</Text>
+          </Tap>
+        )}
+      </View>
+      {!rejected && (
+        <Tap instant accessibilityLabel="Cerrar opciones de foto" onPress={onClose} style={styles.photoClose}>
+          <Text style={styles.photoCloseText}>Cerrar opciones de foto</Text>
+        </Tap>
+      )}
+    </View>
+  );
+}
+
 export function BottomNav<T extends string>({ items, active, onChange }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void }) {
   return (
     <View style={styles.nav} accessibilityRole="tablist">
@@ -756,6 +792,13 @@ export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel
 }
 
 export const styles = StyleSheet.create({
+  photoOptions: { gap: space.xs },
+  photoActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxl, marginTop: space.xs },
+  photoAction: { minWidth: 56, minHeight: TARGET, gap: space.xs, justifyContent: 'center', alignItems: 'center' },
+  photoActionText: { fontFamily: fontAssets.sans, fontSize: 12.5, color: color.ink },
+  photoRemoveText: { color: color.danger },
+  photoClose: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
+  photoCloseText: { ...type.button, fontSize: 15, color: color.blue },
   flex: { flex: 1 },
   flexText: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },

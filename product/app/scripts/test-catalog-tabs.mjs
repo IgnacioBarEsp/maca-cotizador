@@ -179,10 +179,16 @@ try {
     assert.equal(await search.evaluate((node) => node === document.activeElement), true);
   }
 
-  // Direct "+" opens the supply form. Its photo control is the bouquet sheet's (#168, alternative A of D-01): a quiet
-  // «Tomar foto» that opens the options in place, all of them at least 48 px, and closes them again.
+  // Direct "+" opens a clean supply sheet in place (round 3, fin-A8): the name and price to write, Por pieza, Tallos,
+  // Flor and profit on. Its photo control is the bouquet's, with the house's icon actions (#120, alternative B).
   await button('Agregar flor o insumo').click();
-  await text('Nueva flor o insumo').waitFor();
+  await page.getByRole('textbox', { name: 'Nombre', exact: true }).waitFor();
+  for (const name of ['Compra, Por pieza', 'Unidad en la receta, Tallos', 'Tipo, Flor', 'Precio de temporada, Opcional', 'Más detalles']) {
+    const box = await button(name).boundingBox();
+    assert(box && box.height >= 48, `«${name}» mide menos de 48 px`);
+  }
+  assert.equal(await button('Guardar insumo').count(), 1);
+  if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-alta-360.png') });
   assert.equal(await button('Elegir de tus fotos').count(), 0);
   await button('Tomar foto').click();
   for (const name of ['Tomar foto', 'Elegir de tus fotos', 'Cerrar opciones de foto']) {
@@ -194,7 +200,19 @@ try {
   await button('Cerrar opciones de foto').click();
   await button('Tomar foto').waitFor();
   assert.equal(await button('Elegir de tus fotos').count(), 0);
+  // «Compra» opens its two options under the row; «Por paquete» adds «Cuántos trae» with 10 and keeps Tallos (fin-A9).
+  await button('Compra, Por pieza').click();
+  await page.getByRole('radio', { name: 'Por paquete', exact: true }).click();
+  await button('Cuántos trae, 10').waitFor();
+  await button('Unidad en la receta, Tallos').waitFor();
+  if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-alta-paquete-360.png') });
+  // Leaving with changes asks first, and discarding goes back to Insumos (fin-A7).
   await button('Regresar a Catálogo').click();
+  await text('¿Salir sin guardar los cambios?').waitFor();
+  await button('Descartar cambios').click();
+  await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
+  // Past the pager's 100 ms settle: the hidden pager's reset to offset 0 must not have switched to Ramos.
+  await page.waitForTimeout(250);
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
 
   // Direct "+" on Ramos opens new bouquet screen

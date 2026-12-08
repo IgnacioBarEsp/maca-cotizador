@@ -28,7 +28,11 @@ vi.mock('./kit', () => {
   const empty = () => null;
   return {
     BackBar: empty, Body: block, Button: ({ label }: { label: string }) => createElement('button', null, label),
-    Notice: block, Photo: empty, RecipeAddRow: ({ label }: { label: string }) => createElement('button', null, label),
+    Notice: block, Photo: empty,
+    PhotoOptions: ({ hasPhoto, rejected }: { hasPhoto: boolean; rejected: boolean }) => createElement('div', null,
+      createElement('button', null, rejected ? 'Cambiar foto' : 'Tomar foto'), createElement('button', null, 'Elegir de tus fotos'),
+      hasPhoto && !rejected && createElement('button', null, 'Quitar la foto')),
+    RecipeAddRow: ({ label }: { label: string }) => createElement('button', null, label),
     RecipeRow: ({ name, detail, stepper }: { name: string; detail?: string; stepper?: ReactNode }) =>
       createElement('div', null, createElement('span', null, name), detail && createElement('span', null, detail), stepper),
     Row: block, Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),

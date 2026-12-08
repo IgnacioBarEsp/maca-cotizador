@@ -209,8 +209,10 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
 
   // Any platform: while the finger or the momentum moves the pager, the side follows it once it settles, so an
   // interrupted momentum never leaves the visible side inert (R-01).
+  // While an item sheet covers the catalog, the hidden pager may report offset 0 (web resets it under display: none).
+  // That is not the florist moving it, so it never changes the side; the return puts the pager back on the active side.
   const handlePagerScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (pagerWidth <= 0 || programmaticTarget.current !== null) return;
+    if (open !== null || pagerWidth <= 0 || programmaticTarget.current !== null) return;
     if (!bothSides) setBothSides(true);
     const x = event.nativeEvent.contentOffset.x;
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
@@ -228,7 +230,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
 
   // A native drag without inertia may have no momentum event. The following scroll events also reconcile a snap.
   const handlePagerEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    if (pagerWidth <= 0) return;
+    if (open !== null || pagerWidth <= 0) return;
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     programmaticTarget.current = null;
     setTab(catalogPageForOffset(event.nativeEvent.contentOffset.x, pagerWidth));

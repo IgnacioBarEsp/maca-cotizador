@@ -549,29 +549,49 @@ describe('contrato visual', () => {
     expect(contrast(color.clientEditable, color.paper)).toBeGreaterThanOrEqual(3);
   });
 
-  it('la ficha del insumo usa el control de foto del ramo y un insumo sin foto se dibuja suelto (#120, D-01 y D-06)', () => {
-    const photoViolations = (text: string): string[] => {
+  it('la ficha del insumo va en el lugar con la foto del ramo, sin cajas blancas, y un insumo sin foto se dibuja suelto (#120)', () => {
+    const sheetViolations = (text: string): string[] => {
       const violations: string[] = [];
       if (!text.includes('<Photo uri={photoUri} fallback={{ material: kind }} height={172} />')) violations.push('foto de 172 px');
-      for (const label of ['Tomar foto', 'Cambiar foto', 'Elegir de tus fotos', 'Quitar la foto', 'Cerrar opciones de foto']) {
-        if (!text.includes(`'${label}'`) && !text.includes(`"${label}"`)) violations.push(`opción ${label}`);
+      if (!text.includes('<PhotoOptions')) violations.push('opciones de foto de la casa');
+      for (const label of ['Tomar foto', 'Cambiar foto', 'Guardar insumo', 'Compra', 'Unidad en la receta', 'Tipo', 'Precio de temporada', 'Más detalles']) {
+        if (!text.includes(`'${label}'`) && !text.includes(`"${label}"`)) violations.push(`fila ${label}`);
       }
       if (/bouquetFor\(/.test(text)) violations.push('ramo envuelto');
+      if (/<(Button|Chips|Choice|Field|Card|Tag)\b/.test(text)) violations.push('caja blanca o formulario');
       return violations;
     };
-    expect(photoViolations(source('InsumoScreen.tsx'))).toEqual([]);
+    const optionViolations = (text: string): string[] => {
+      const block = text.split('export function PhotoOptions')[1]?.split('\nexport function')[0] ?? '';
+      const violations: string[] = [];
+      for (const label of ['Elegir de tus fotos', 'Quitar la foto', 'Cerrar opciones de foto']) {
+        if (!block.includes(`"${label}"`)) violations.push(`opción ${label}`);
+      }
+      for (const icon of ['camera', 'image', 'minus']) {
+        if (!block.includes(`<Icon name="${icon}"`)) violations.push(`ícono ${icon}`);
+      }
+      if (/<Button\b/.test(block)) violations.push('caja blanca');
+      return violations;
+    };
+    expect(sheetViolations(source('InsumoScreen.tsx'))).toEqual([]);
+    expect(optionViolations(source('kit.tsx'))).toEqual([]);
+    expect(source('RamoScreen.tsx')).toContain('<PhotoOptions');
     const card = source('CatalogScreen.tsx').split('function InsumoCard')[1] ?? '';
     expect(card).toContain('fallback={{ material: material.kind }}');
     expect(card).not.toContain('bouquetFor(');
     for (const [rule, before, after] of [
       ['foto de 172 px', 'height={172} />', 'height={120} />'],
-      ['opción Elegir de tus fotos', 'label="Elegir de tus fotos"', 'label="Galería"'],
+      ['opciones de foto de la casa', '<PhotoOptions', '<PhotoButtons'],
       ['ramo envuelto', 'fallback={{ material: kind }}', 'fallback={bouquetFor(name)}'],
+      ['caja blanca o formulario', '<TextAction label={saving', '<Button label={saving'],
     ] as const) {
       withMutatedCopy('InsumoScreen.tsx', before, after, (read) => {
-        expect(photoViolations(read('InsumoScreen.tsx'))).toContain(rule);
+        expect(sheetViolations(read('InsumoScreen.tsx'))).toContain(rule);
       });
     }
+    withMutatedCopy('kit.tsx', '<Icon name="image" size={26} />', '<Button compact variant="secondary" label="Galería" onPress={onPick} />', (read) => {
+      expect(optionViolations(read('kit.tsx'))).toEqual(expect.arrayContaining(['ícono image', 'caja blanca']));
+    });
   });
 
   it('el − y el + conservan 48 de área tocable con un círculo ligero adentro', () => {
