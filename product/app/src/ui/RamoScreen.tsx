@@ -15,7 +15,7 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, Notice, Photo, PhotoOptions, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, Toggle, useBack,
+  BackBar, Body, Button, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, Toggle, useBack,
   styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
@@ -535,34 +535,30 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
           : <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />}</View>}
       >
         <View style={styles.gapXs}>
-          <Photo uri={photoUri} fallback={look} height={172} />
+          <PhotoPicker
+            ref={control('photoButton')}
+            uri={photoUri}
+            fallback={look}
+            height={172}
+            open={panel === 'photo'}
+            hasPhoto={Boolean(photoKey)}
+            rejected={photoRejected}
+            disabled={saving}
+            onOpen={() => setPanel('photo')}
+            onClose={() => { setPanel(null); focus('photoButton'); }}
+            onTake={() => void choosePhoto('camera')}
+            onPick={() => void choosePhoto('library')}
+            onRemove={() => {
+              photoSeq.current += 1;
+              setPickingPhoto(false);
+              setPendingPhoto(null);
+              setPhotoKey(null);
+              setPanel(null);
+              focus('photoButton');
+            }}
+          />
           {photoRejected && (
             <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
-          )}
-          {photoRejected || panel === 'photo' ? (
-            <PhotoOptions
-              hasPhoto={Boolean(photoKey)}
-              rejected={photoRejected}
-              disabled={saving}
-              onTake={() => void choosePhoto('camera')}
-              onPick={() => void choosePhoto('library')}
-              onRemove={() => {
-                photoSeq.current += 1;
-                setPickingPhoto(false);
-                setPendingPhoto(null);
-                setPhotoKey(null);
-                setPanel(null);
-                focus('photoButton');
-              }}
-              onClose={() => { setPanel(null); focus('photoButton'); }}
-            />
-          ) : (
-            <View style={styles.photoAction}>
-              <Tap ref={control('photoButton')} instant disabled={saving} onPress={() => setPanel('photo')}
-                accessibilityLabel={photoUri ? 'Cambiar foto' : 'Tomar foto'} style={styles.quietTap}>
-                <Text style={styles.quietTapText}>{photoUri ? 'Cambiar foto' : 'Tomar foto'}</Text>
-              </Tap>
-            </View>
           )}
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
         </View>
@@ -911,9 +907,6 @@ const styles = StyleSheet.create({
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
   leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.sm },
-  photoAction: { alignItems: 'flex-end' },
-  quietTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
-  quietTapText: { ...type.button, fontSize: 15, color: color.blue },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
   nameColumn: { flexGrow: 1, flexShrink: 1, minWidth: 160 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },

@@ -13,7 +13,7 @@ import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
-import { BackBar, Notice, Photo, PhotoOptions, Screen, Tap, Toggle, useBack } from './kit';
+import { BackBar, Notice, PhotoPicker, Screen, Tap, Toggle, useBack } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { rememberImage, useImage } from './useImage';
@@ -363,33 +363,29 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
         </View>}
       >
         <View style={styles.gapXs}>
-          <Photo uri={photoUri} fallback={{ material: kind }} height={172} />
+          <PhotoPicker
+            ref={control('photoButton')}
+            uri={photoUri}
+            fallback={{ material: kind }}
+            height={172}
+            open={panel === 'photo'}
+            hasPhoto={Boolean(photoKey)}
+            rejected={photoRejected}
+            disabled={saving}
+            onOpen={() => setPanel('photo')}
+            onClose={() => close('photoButton')}
+            onTake={() => void choosePhoto('camera')}
+            onPick={() => void choosePhoto('library')}
+            onRemove={() => {
+              photoSeq.current += 1;
+              setPickingPhoto(false);
+              setPendingPhoto(null);
+              setPhotoKey(null);
+              close('photoButton');
+            }}
+          />
           {photoRejected && (
             <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
-          )}
-          {photoRejected || panel === 'photo' ? (
-            <PhotoOptions
-              hasPhoto={Boolean(photoKey)}
-              rejected={photoRejected}
-              disabled={saving}
-              onTake={() => void choosePhoto('camera')}
-              onPick={() => void choosePhoto('library')}
-              onRemove={() => {
-                photoSeq.current += 1;
-                setPickingPhoto(false);
-                setPendingPhoto(null);
-                setPhotoKey(null);
-                close('photoButton');
-              }}
-              onClose={() => close('photoButton')}
-            />
-          ) : (
-            <View style={styles.photoAction}>
-              <Tap ref={control('photoButton')} instant disabled={saving} onPress={() => setPanel('photo')}
-                accessibilityLabel={photoUri ? 'Cambiar foto' : 'Tomar foto'} style={styles.quietTap}>
-                <Text style={styles.quietTapText}>{photoUri ? 'Cambiar foto' : 'Tomar foto'}</Text>
-              </Tap>
-            </View>
           )}
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
         </View>
@@ -601,9 +597,6 @@ const styles = StyleSheet.create({
   textActionText: { ...type.button, fontSize: 15, color: color.blue },
   inkText: { color: color.ink },
   dangerText: { color: color.danger },
-  photoAction: { alignItems: 'flex-end' },
-  quietTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
-  quietTapText: { ...type.button, fontSize: 15, color: color.blue },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
   sized: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },

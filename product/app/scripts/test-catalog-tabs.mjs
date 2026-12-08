@@ -180,7 +180,7 @@ try {
   }
 
   // Direct "+" opens a clean supply sheet in place (round 3, fin-A8): the name and price to write, Por pieza, Tallos,
-  // Flor and profit on. Its photo control is the bouquet's, with the house's icon actions (#120, alternative B).
+  // Flor and profit on. Its photo is the button, with a camera in the corner (#120, photo round 2, alternative A).
   await button('Agregar flor o insumo').click();
   await page.getByRole('textbox', { name: 'Nombre', exact: true }).waitFor();
   for (const name of ['Compra, Por pieza', 'Unidad en la receta, Tallos', 'Tipo, Flor', 'Precio de temporada, Opcional', 'Más detalles']) {
@@ -190,15 +190,27 @@ try {
   assert.equal(await button('Guardar insumo').count(), 1);
   if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-alta-360.png') });
   assert.equal(await button('Elegir de tus fotos').count(), 0);
-  await button('Tomar foto').click();
-  for (const name of ['Tomar foto', 'Elegir de tus fotos', 'Cerrar opciones de foto']) {
+  const photo = button('Agregar una foto');
+  const photoBox = await photo.boundingBox();
+  assert(photoBox && photoBox.height >= 172, 'la foto que se toca mide menos de 172 px');
+  // Tapping the photo veils the screen and the house window grows from the camera, anchored just under it.
+  await photo.click();
+  await button('Elegir de tus fotos').waitFor();
+  await page.waitForTimeout(300);
+  for (const name of ['Tomar foto', 'Elegir de tus fotos']) {
     const box = await button(name).boundingBox();
     assert(box && box.height >= 48, `«${name}» mide menos de 48 px`);
   }
   assert.equal(await button('Quitar la foto').count(), 0);
+  const take = await button('Tomar foto').boundingBox();
+  const photoBottom = photoBox.y + photoBox.height;
+  const cameraRight = photoBox.x + photoBox.width - 10;
+  assert(Math.abs(take.y - photoBottom) <= 8, `la ventana no sale debajo de la cámara (${take.y} frente a ${photoBottom})`);
+  assert(Math.abs(take.x + take.width - (cameraRight - 16)) <= 4, 'la ventana no se alinea con la cámara');
   if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-foto-opciones-360.png') });
-  await button('Cerrar opciones de foto').click();
-  await button('Tomar foto').waitFor();
+  // Tapping outside closes it and gives the focus back to the photo.
+  await page.mouse.click(20, 760);
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Agregar una foto');
   assert.equal(await button('Elegir de tus fotos').count(), 0);
   // «Compra» opens its two options under the row; «Por paquete» adds «Cuántos trae» with 10 and keeps Tallos (fin-A9).
   await button('Compra, Por pieza').click();
@@ -263,6 +275,24 @@ try {
   await button('Regresar a Catálogo').click();
   assert.equal(await insumosTab.getAttribute('aria-selected'), 'true');
   await waitForScroll(page, 'catalog-panel-insumos', beforeFile);
+
+  // A bouquet with a photo uses the same camera and window, now with «Quitar la foto», and Escape closes it.
+  await ramosTab.click();
+  await scrollList(page, 'catalog-panel-ramos', 0);
+  await page.getByRole('button', { name: /^Rosas pastel/ }).first().click();
+  await button('Cambiar la foto').click();
+  await button('Quitar la foto').waitFor();
+  await page.waitForTimeout(300);
+  for (const name of ['Tomar foto', 'Elegir de tus fotos', 'Quitar la foto']) {
+    const box = await button(name).boundingBox();
+    assert(box && box.height >= 48, `«${name}» del ramo mide menos de 48 px`);
+  }
+  if (captureDir) await page.screenshot({ path: join(captureDir, 'ramo-foto-opciones-360.png') });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Cambiar la foto');
+  assert.equal(await button('Quitar la foto').count(), 0);
+  await button('Regresar a Catálogo').click();
+  await insumosTab.click();
 
   // Both sides keep their scroll offset after changing from two to three columns and back.
   await ramosTab.click();

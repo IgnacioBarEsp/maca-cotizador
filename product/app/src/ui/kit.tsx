@@ -2,8 +2,8 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  Text, TextInput, View, useWindowDimensions, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { stepQuantity } from '../catalog/format';
@@ -693,7 +693,7 @@ export function BouquetGrid({ children }: { children: ReactNode }) {
  * drawn loose by its kind (#120, D-06).
  */
 export function Photo({ uri, fallback, height, style }: {
-  uri?: string | null; fallback: { kind: BouquetKind; seed: number } | { material: string }; height: number; style?: StyleProp<ViewStyle>;
+  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>;
 }) {
   const art = 'material' in fallback
     ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
@@ -711,41 +711,113 @@ export interface NavItem<T extends string> {
   icon: IconName;
 }
 
+type PhotoFallback = { kind: BouquetKind; seed: number } | { material: string };
+type PhotoAnchor = { x: number; y: number; width: number; height: number };
+
+const PHOTO_MENU_WIDTH = 264;
+const PHOTO_MENU_GAP = 6;
+const photoMenuEasing = Easing.bezier(...motion.pressCurve);
+
 /**
- * The photo options of a bouquet or supply sheet, opened in place under its photo. They are the house's icon actions,
- * the same as «Escribir · Llamar · Cotizar» on the client sheet, with no boxes (#120, alternative B chosen by Ignacio).
+ * The photo of a bouquet or supply sheet. The photo is the button and a small camera in its corner says so. Tapping it
+ * veils the screen and the house window («Canal de contacto» on the client sheet) grows from the camera, anchored just
+ * under it, with «Tomar foto», «Elegir de tus fotos» and «Quitar la foto». Choosing one closes it first; tapping
+ * outside or going back closes it too (#120, alternative A of photo round 2, chosen by Ignacio on 8 Dec 2026).
  */
-export function PhotoOptions({ hasPhoto, rejected, disabled, onTake, onPick, onRemove, onClose }: {
-  hasPhoto: boolean; rejected: boolean; disabled?: boolean;
-  onTake: () => void; onPick: () => void; onRemove: () => void; onClose: () => void;
-}) {
-  const take = rejected ? 'Cambiar foto' : 'Tomar foto';
+export const PhotoPicker = forwardRef<View, {
+  uri?: string | null; fallback: PhotoFallback; height: number; open: boolean; hasPhoto: boolean; rejected: boolean;
+  disabled?: boolean; onOpen: () => void; onClose: () => void; onTake: () => void; onPick: () => void; onRemove: () => void;
+}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove }, ref) {
+  const reduced = useReducedMotion();
+  const screen = useWindowDimensions();
+  const camera = useRef<View>(null);
+  const firstRow = useRef<View>(null);
+  const [anchor, setAnchor] = useState<PhotoAnchor | null>(null);
+  const grow = useSharedValue(0);
+
+  useEffect(() => {
+    if (!open) {
+      setAnchor(null);
+      grow.value = 0;
+      return;
+    }
+    camera.current?.measureInWindow((x, y, width, badgeHeight) => setAnchor({ x, y, width, height: badgeHeight }));
+  }, [open, grow]);
+  useEffect(() => {
+    if (anchor === null) return;
+    grow.value = withTiming(1, {
+      duration: reduced ? motion.noticeReducedEnter : motion.noticeEnter,
+      easing: photoMenuEasing,
+      reduceMotion: ReduceMotion.Never,
+    });
+    if (Platform.OS === 'web') requestAnimationFrame(() => (firstRow.current as unknown as { focus?: () => void } | null)?.focus?.());
+  }, [anchor, reduced, grow]);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
+  const menuStyle = useAnimatedStyle(() => (reduced
+    ? { opacity: grow.value }
+    : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
+
+  const removable = hasPhoto && !rejected;
+  const rows = removable ? 3 : 2;
+  const menuWidth = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
+  const menuHeight = rows * TARGET + 2 * space.xs;
+  let place: ViewStyle | null = null;
+  if (anchor !== null) {
+    const right = Math.max(space.lg, screen.width - (anchor.x + anchor.width));
+    const below = anchor.y + anchor.height + PHOTO_MENU_GAP;
+    // The window opens under the camera; if the camera sits too low for it, it opens above and grows upwards.
+    const above = below + menuHeight > screen.height - space.lg;
+    const originX = menuWidth - (screen.width - right - anchor.x - anchor.width / 2);
+    place = above
+      ? { right, top: Math.max(space.lg, anchor.y - PHOTO_MENU_GAP - menuHeight), transformOrigin: `${originX}px ${menuHeight + PHOTO_MENU_GAP + anchor.height / 2}px` }
+      : { right, top: Math.max(space.lg, below), transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - anchor.height / 2}px` };
+  }
+
   return (
-    <View style={styles.photoOptions}>
-      <View style={styles.photoActions}>
-        <Tap accessibilityLabel={take} disabled={disabled} onPress={onTake} style={styles.photoAction}>
-          <Icon name="camera" size={26} />
-          <Text style={styles.photoActionText}>{take}</Text>
-        </Tap>
-        <Tap accessibilityLabel="Elegir de tus fotos" disabled={disabled} onPress={onPick} style={styles.photoAction}>
-          <Icon name="image" size={26} />
-          <Text style={styles.photoActionText}>Tus fotos</Text>
-        </Tap>
-        {hasPhoto && !rejected && (
-          <Tap accessibilityLabel="Quitar la foto" disabled={disabled} onPress={onRemove} style={styles.photoAction}>
-            <Icon name="minus" size={26} tint={color.danger} />
-            <Text style={[styles.photoActionText, styles.photoRemoveText]}>Quitar</Text>
-          </Tap>
-        )}
-      </View>
-      {!rejected && (
-        <Tap instant accessibilityLabel="Cerrar opciones de foto" onPress={onClose} style={styles.photoClose}>
-          <Text style={styles.photoCloseText}>Cerrar opciones de foto</Text>
-        </Tap>
-      )}
-    </View>
+    <>
+      <Tap ref={ref} instant disabled={disabled} expanded={open} accessibilityLabel={hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'}
+        onPress={onOpen} style={[styles.photoTap, { height }]}>
+        <Photo uri={uri} fallback={fallback} height={height} />
+        <View ref={camera} collapsable={false} pointerEvents="none" style={styles.photoCamera}>
+          <Icon name="camera" size={22} />
+        </View>
+      </Tap>
+      <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+        <View style={styles.photoLayer}>
+          <Pressable onPress={onClose} accessible={false} focusable={false} accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+            <Animated.View style={[styles.photoVeil, veilStyle]} />
+          </Pressable>
+          {anchor !== null && place !== null && (
+            <>
+              <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                style={[styles.photoCamera, styles.photoCameraRaised, { left: anchor.x, top: anchor.y }]}>
+                <Icon name="camera" size={22} />
+              </View>
+              <Animated.View accessibilityViewIsModal accessibilityLabel="Foto"
+                style={[styles.photoMenu, { width: menuWidth }, place, menuStyle]}>
+                <Tap ref={firstRow} wide disabled={disabled} accessibilityLabel="Tomar foto" onPress={() => { onClose(); onTake(); }} style={styles.photoMenuRow}>
+                  <Icon name="camera" size={22} />
+                  <Text style={styles.photoMenuText}>Tomar foto</Text>
+                </Tap>
+                <Tap wide disabled={disabled} accessibilityLabel="Elegir de tus fotos" onPress={() => { onClose(); onPick(); }} style={[styles.photoMenuRow, styles.photoMenuDivider]}>
+                  <Icon name="image" size={22} />
+                  <Text style={styles.photoMenuText}>Elegir de tus fotos</Text>
+                </Tap>
+                {removable && (
+                  <Tap wide disabled={disabled} accessibilityLabel="Quitar la foto" onPress={onRemove} style={[styles.photoMenuRow, styles.photoMenuDivider]}>
+                    <Icon name="minus" size={22} tint={color.danger} />
+                    <Text style={[styles.photoMenuText, styles.photoMenuDanger]}>Quitar la foto</Text>
+                  </Tap>
+                )}
+              </Animated.View>
+            </>
+          )}
+        </View>
+      </Modal>
+    </>
   );
-}
+});
 
 export function BottomNav<T extends string>({ items, active, onChange }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void }) {
   return (
@@ -792,13 +864,19 @@ export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel
 }
 
 export const styles = StyleSheet.create({
-  photoOptions: { gap: space.xs },
-  photoActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxl, marginTop: space.xs },
-  photoAction: { minWidth: 56, minHeight: TARGET, gap: space.xs, justifyContent: 'center', alignItems: 'center' },
-  photoActionText: { fontFamily: fontAssets.sans, fontSize: 12.5, color: color.ink },
-  photoRemoveText: { color: color.danger },
-  photoClose: { alignSelf: 'flex-start', minHeight: TARGET, justifyContent: 'center' },
-  photoCloseText: { ...type.button, fontSize: 15, color: color.blue },
+  photoTap: { borderRadius: radius.lg },
+  photoCamera: {
+    position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(245, 241, 234, 0.92)', borderWidth: 1, borderColor: color.clientEditable,
+  },
+  photoCameraRaised: { right: undefined, bottom: undefined },
+  photoLayer: { flex: 1 },
+  photoVeil: { flex: 1, backgroundColor: 'black' },
+  photoMenu: { position: 'absolute', backgroundColor: color.paper, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.xs, ...shadow },
+  photoMenuRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  photoMenuDivider: { borderTopWidth: 1, borderTopColor: color.line },
+  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
+  photoMenuDanger: { color: color.danger },
   flex: { flex: 1 },
   flexText: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
