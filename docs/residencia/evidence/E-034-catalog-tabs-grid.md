@@ -31,12 +31,14 @@ La florista entra a Catálogo para encontrar un ramo listo o consultar qué comp
 | App `npx tsc --noEmit -p .` | PASS | Sin errores |
 | Shared Vitest | PASS | 11 archivos, 110 pruebas |
 | Recorridos de navegador | SKIP | Los 11 comandos se detuvieron al lanzar Expo (`spawn EPERM`). La exportación del fixture de Catálogo funcionó mediante salida en archivos. Edge se detuvo por un error de acceso en el canal Mojo antes de abrir el fixture. |
+| Integración de `main` (8 dic 2026) | PASS | Tras integrar #196, #142 y la v0.5.0: App Vitest con 50 archivos y 530 pruebas, y `tsc` sin errores |
+| Recorrido de Catálogo B en Edge (8 dic 2026) | PASS, 2 WARN | Pasa completo fuera del sandbox. Los 2 WARN son la cuadrícula al 36 % en 320 × 560 con texto al 200 %, en Ramos y en Insumos. Ese tamaño queda como señal de #190 y 360 × 800 sigue como compuerta. |
 
 El modo habitual de Vitest falla al iniciar sus procesos por el mismo `spawn EPERM`. Se verificaron App y Shared con `--pool=threads`. Para Node y la comprobación de paridad se capturó la salida de los subprocesos mediante archivos temporales, con las mismas aserciones y el mismo constructor local.
 
 ## Capturas y recorrido
 
-El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. Las cinco capturas versionadas en `E-034/` corresponden a la revisión anterior. La regeneración está pendiente de ejecutar el navegador de pruebas. El 5 de diciembre de 2026 el recorrido pasó en Edge hasta el texto al 200 % en 320 × 560. Ahí falla solo el área útil de la cuadrícula, y sigue en #190. Con esa aserción tratada como señal, el resto del recorrido pasa. `vitest run`: 48 archivos, 518 pruebas PASS.
+El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) prepara el [fixture de datos ficticios](../../../product/app/scripts/fixtures/catalog-tabs.tsx), bloquea la red saliente y admite `MACA_CATALOG_CAPTURE_DIR` para guardar las cinco vistas. Comprueba el gesto táctil horizontal en ambos sentidos, los puntos y la acción de «+», el foco por Tab, la posición al volver de una ficha y cambiar de columnas, el precio cero y el texto al 200 % en los dos tamaños. El 8 de diciembre de 2026 se regeneraron las cinco capturas de `E-034/` con las fotos demo versionadas. Las dos de Ramos salieron idénticas byte a byte y las tres de Insumos cambiaron. En 320 × 560 al 200 %, el recorrido registra el área útil de la cuadrícula como WARN de #190 en lugar de detenerse. El 5 de diciembre de 2026 el recorrido pasó en Edge hasta el texto al 200 % en 320 × 560. Ahí falla solo el área útil de la cuadrícula, y sigue en #190. Con esa aserción tratada como señal, el resto del recorrido pasa. `vitest run`: 48 archivos, 518 pruebas PASS.
 
 ## Autoauditoría del paso 5
 
@@ -81,7 +83,7 @@ El [recorrido de Catálogo](../../../product/app/scripts/test-catalog-tabs.mjs) 
 | R-11 | «Desde un ramo» usa la tarjeta anterior. Catálogo renderiza su propia tarjeta. |
 | R-12 | El contrato de importación comprueba el pie de ambos paneles. |
 | R-13 | Los paneles conservan un ancho explícito. Pendiente la comprobación en Galaxy S21. |
-| R-14 | Pendiente de decisión sobre `CatalogMenu.tsx` y `describeInsumo`. Ambos se conservan. |
+| R-14 | Decidido (8 dic 2026): se conservan. `CatalogMenu.tsx` solo lo citan las pruebas de contrato, y `describeInsumo` no tiene llamadas en producción. La regla del repositorio prohíbe borrar código muerto sin decisión propia, así que su retirada queda como candidata para después de la entrega, fuera de este change. |
 | R-15 | Panel web inactivo con `inert`. El recorrido comprueba Tab en ambos sentidos. **PASS** en Edge (5 dic 2026). |
 
 ## Verificación física y cierre

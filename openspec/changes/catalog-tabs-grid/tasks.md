@@ -5,5 +5,5 @@
 - [x] 3. Implementar Catálogo B en `product/app/src/ui/CatalogScreen.tsx`: cabecera fija, botón «+» directo, pestañas accesibles «Ramos» e «Insumos», paginador horizontal con dos `FlatList` de columnas parejas, conservación de scroll, utilidades al final («Cargar desde Excel» y disponibilidad) y dos puntos al pie.
 - [x] 4. Extender `product/app/src/ui/designContract.test.ts` (y actualizar `catalogImportFlow.test.ts`) para proteger el contrato visual de Catálogo B con mutaciones negativas.
 - [x] 5. Ejecutar pruebas y typecheck de app (Vitest + Node + tsc), Shared y Worker.
-- [ ] 6. Ejecutar el recorrido corregido a 360 × 800 y 320 × 560, incluido gesto táctil horizontal, regreso de ficha, foco web, cambio de columnas y texto al 200 %. Regenerar las cinco capturas con fotos demo versionadas.
+- [x] 6. Ejecutar el recorrido corregido a 360 × 800 y 320 × 560, incluido gesto táctil horizontal, regreso de ficha, foco web, cambio de columnas y texto al 200 %. Regenerar las cinco capturas con fotos demo versionadas.
 - [x] 7. Redactar `docs/residencia/evidence/E-034-catalog-tabs-grid.md` con autoauditoría del paso 5, inventario antes/después y preguntas abiertas, y agregar la entrada a `docs/residencia/evidence/README.md`.

@@ -23,6 +23,7 @@ import { useImage } from './useImage';
 export { RamoCard } from './RamoCard';
 
 export type CatalogTab = 'ramos' | 'insumos';
+const HIDDEN_SIDE_DELAY_MS = 400;
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
 
 const TABS: readonly { id: CatalogTab; label: string; addLabel: string }[] = [
@@ -86,6 +87,9 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const [pagerWidth, setPagerWidth] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
   const [webFontScale, setWebFontScale] = useState(1);
+  // Opening Catálogo prepares only the visible side's photos; the hidden side's grid mounts a moment later, or as soon
+  // as the person swipes or picks it (R-06: both grids at once cost an ~80 ms frame on the Galaxy S21).
+  const [bothSides, setBothSides] = useState(false);
   const { fontScale } = useWindowDimensions();
   const reduced = useReducedMotion();
 
@@ -115,6 +119,12 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
     if (restoreTimer.current) clearTimeout(restoreTimer.current);
   }, []);
+
+  useEffect(() => {
+    if (bothSides || catalog === null) return;
+    const timer = setTimeout(() => setBothSides(true), HIDDEN_SIDE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [bothSides, catalog === null]);
 
   useLayoutEffect(() => {
     if (pagerWidth <= 0 || open !== null) return;
@@ -176,6 +186,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
     programmaticTarget.current = next;
+    setBothSides(true);
     setTab(next);
     setNotice('');
     if (pagerWidth > 0) {
@@ -200,6 +211,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   // interrupted momentum never leaves the visible side inert (R-01).
   const handlePagerScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (pagerWidth <= 0 || programmaticTarget.current !== null) return;
+    if (!bothSides) setBothSides(true);
     const x = event.nativeEvent.contentOffset.x;
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     scrollTimer.current = setTimeout(() => {
@@ -208,6 +220,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   };
 
   const handlePagerDragStart = () => {
+    setBothSides(true);
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
     programmaticTarget.current = null;
@@ -363,7 +376,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
               aria-hidden={Platform.OS === 'web' ? tab !== 'ramos' : undefined}
               importantForAccessibility={tab === 'ramos' ? 'auto' : 'no-hide-descendants'}
             >
-              {cardWidth > 0 && (
+              {cardWidth > 0 && (bothSides || tab === 'ramos') && (
                 <FlatList
                   ref={ramosListRef}
                   key={`ramos-${columns}`}
@@ -412,7 +425,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
               aria-hidden={Platform.OS === 'web' ? tab !== 'insumos' : undefined}
               importantForAccessibility={tab === 'insumos' ? 'auto' : 'no-hide-descendants'}
             >
-              {cardWidth > 0 && (
+              {cardWidth > 0 && (bothSides || tab === 'insumos') && (
                 <FlatList
                   ref={insumosListRef}
                   key={`insumos-${columns}`}
