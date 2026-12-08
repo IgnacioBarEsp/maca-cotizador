@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { brokenWords, setTextSize, textBox } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
@@ -342,7 +343,70 @@ try {
   await page.getByRole('tab', { name: 'Ramos' }).waitFor();
   await text('Aún no hay ramos').waitFor();
 
+  // 7. Texto al 200 % (#190, alternativa A): cada forma pone la foto arriba y el título a todo el ancho, y las cinco
+  // pestañas conservan icono y nombre en una línea, en 320x560 y 360x800, sin palabras partidas.
+  const wayGeometry = () => page.evaluate(() => {
+    const out = {};
+    for (const label of ['Desde un ramo', 'Por presupuesto', 'Ramo especial']) {
+      const el = [...document.querySelectorAll('div,span')].find((n) => n.textContent === label && [...n.childNodes].some((c) => c.nodeType === Node.TEXT_NODE) && n.getClientRects().length > 0);
+      const row = el?.closest('[role=button]') || el?.parentElement;
+      const img = row?.querySelector('img');
+      if (!el || !row || !img) throw new Error('Falta la forma ' + label);
+      const [title, photo, box] = [el, img, row].map((node) => node.getBoundingClientRect());
+      out[label] = { title, photo, box, fontSize: parseFloat(getComputedStyle(el).fontSize), interactive: Boolean(el.closest('[role=button]')) };
+    }
+    return out;
+  });
+  const tabNames = ['Cotizar', 'Pedidos', 'Clientes', 'Catálogo', 'Ajustes'];
+  for (const [query, opens] of [['', ['Desde un ramo']], ['&ways=presupuesto,especial', ['Desde un ramo', 'Por presupuesto', 'Ramo especial']]]) {
+    await page.goto(url + '/?photo' + query);
+    await waitLoadedPhotos();
+    await setTextSize(page, 200);
+    for (const viewport of [{ width: 320, height: 560 }, { width: 360, height: 800 }]) {
+      await page.setViewportSize(viewport);
+      await page.waitForFunction(() => {
+        const el = [...document.querySelectorAll('div,span')].find((n) => n.textContent === 'Ramo especial' && [...n.childNodes].some((c) => c.nodeType === Node.TEXT_NODE) && n.getClientRects().length > 0);
+        const img = (el?.closest('[role=button]') || el?.parentElement)?.querySelector('img');
+        return Boolean(el && img && img.getBoundingClientRect().bottom <= el.getBoundingClientRect().top);
+      });
+      const ways = await wayGeometry();
+      for (const [label, way] of Object.entries(ways)) {
+        const open = opens.includes(label);
+        assert.equal(way.interactive, open, label + ' abre solo si está disponible');
+        assert.equal(Math.round(way.photo.width), open ? 64 : 48, label + ': conserva el tamaño de foto aprobado');
+        assert.equal(way.fontSize, open ? 44 : 36, label + ': el título crece al 200 %');
+        assert(way.photo.bottom <= way.title.top + 0.5, label + ': la foto va arriba del título');
+        assert(Math.abs(way.title.left - way.photo.left) <= 1 && way.title.width >= way.box.width - 1, label + ': el título ocupa todo el ancho');
+        assert(way.box.height >= (open ? 84 : 48), label + ': la forma conserva su objetivo');
+      }
+      for (const name of tabNames) {
+        const tabBox = await tab(name).boundingBox();
+        const label = await textBox(page, name);
+        assert(tabBox && tabBox.height >= 48 && tabBox.width >= 48, name + ': la pestaña mide 48 px o más');
+        assert(label && Math.abs(label.fontSize - 13.2) < 0.05, name + ': la etiqueta crece solo a 1.2×');
+        assert(label.height <= label.fontSize * 1.6, name + ': la etiqueta queda en una línea');
+        assert(label.x >= tabBox.x - 0.5 && label.x + label.width <= tabBox.x + tabBox.width + 0.5, name + ': la etiqueta cabe en su pestaña');
+      }
+      assert.deepEqual(await brokenWords(page), [], 'Ninguna palabra se parte al 200 % en ' + viewport.width + ' px');
+      assert.equal(await page.evaluate((maxWidth) => document.documentElement.scrollWidth <= maxWidth, viewport.width), true);
+      if (query === '') {
+        await page.evaluate(() => { for (const d of document.querySelectorAll('div')) if (d.scrollTop > 0) d.scrollTop = 0; });
+        await capture('inicio-200-' + viewport.width);
+      }
+    }
+  }
+  // Señal, no compuerta: al 130 % las formas siguen en fila (la A apila desde 150 %).
+  await page.goto(url + '/?photo');
+  await waitLoadedPhotos();
+  await page.setViewportSize({ width: 320, height: 560 });
+  await setTextSize(page, 130);
+  const broken130 = await brokenWords(page);
+  console.log(broken130.length ? 'WARN #190: al 130 % en 320 px se parten: ' + broken130.join(', ') : 'Al 130 % en 320 px ninguna palabra se parte.');
+  await setTextSize(page, 100);
+  await page.setViewportSize({ width: 360, height: 800 });
+
   assert.deepEqual(errors, []);
+  console.log('PASS Inicio de Cotizar al 200 % en Edge (#190): formas apiladas y pestañas en una línea en 320x560 y 360x800.');
   console.log('PASS Inicio de Cotizar sin barra en Edge (#171): BrandBar retirado en Cotizar/Pedidos/Catálogo, 4 combinaciones 64/48 px verificadas, Pendientes y Ver todas sin filtros, alertas de Ajustes y catálogo vacío/bloqueo intactos.');
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));

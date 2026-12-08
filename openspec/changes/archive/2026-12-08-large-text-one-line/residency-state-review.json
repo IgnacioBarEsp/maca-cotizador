@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "large-text-one-line",
+  "issue": 190,
+  "reviewedOn": "2026-12-08",
+  "evidenceRef": "docs/residencia/evidence/E-035-large-text-one-line.md",
+  "reviews": [
+    {"guide": "docs/residencia/guia/00 EMPIEZA AQUI.md", "status": "reviewed-no-change", "rationale": "El texto ampliado ajusta pantallas existentes; el arranque del producto y del piloto no cambia.", "canonicalSources": ["docs/residencia/README.md"]},
+    {"guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md", "status": "reviewed-no-change", "rationale": "La corrección de accesibilidad está dentro de la ronda de pantallas planeada; entregables y plazos se mantienen.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md", "status": "reviewed-no-change", "rationale": "La prueba en el Galaxy S21 con texto grande y la pregunta del 130 % son de Ignacio; no añaden preguntas al guion con MACA.", "canonicalSources": ["docs/residencia/ux/05-plan-de-experiencia-maca.md"]},
+    {"guide": "docs/residencia/guia/03 PLAN DE ACCION.md", "status": "reviewed-no-change", "rationale": "El cambio no altera la cola del piloto ni la entrega.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md", "status": "reviewed-no-change", "rationale": "El avance queda en #190 y en E-035; la versión de la app se registra al publicar el siguiente lote.", "canonicalSources": ["docs/residencia/04-history.md"]},
+    {"guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md", "status": "reviewed-no-change", "rationale": "La accesibilidad del texto ampliado ya estaba en el alcance; no cambia cotizaciones, pedidos ni titulación.", "canonicalSources": ["docs/residencia/04-history.md"]}
+  ]
+}

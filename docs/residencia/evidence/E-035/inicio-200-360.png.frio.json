@@ -1,0 +1,42 @@
+{
+  "captura": "inicio-200-360.png",
+  "sha256": "5492d8794913c3efb34e550175acf47a5520a54d84b5e47a40159a138e8eda53",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T16:25:53.841Z",
+  "esperado": {
+    "proposito": "Elegir cómo empezar una cotización: desde un ramo del catálogo, por presupuesto o un ramo especial",
+    "accion_principal": "Desde un ramo abre los ramos del catálogo para cotizar"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la pantalla de inicio para elegir cómo quieres empezar a hacer una cotización hoy.",
+    "accion_principal": "Seleccionar un ramo que ya tengo en mi catálogo para empezar a darle precio al cliente.",
+    "dudas": [
+      "¿Por qué las opciones de 'Por presupuesto' y 'Ramo especial' dicen 'Muy pronto'?",
+      "¿Qué son los 4 pendientes que aparecen abajo?",
+      "¿El ramo de rosas rojas de $520.00 es uno de los pendientes o una cotización reciente?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito y la acción principal de la pantalla.",
+  "primer_vistazo": {
+    "esperado": [
+      "Las formas de cotizar con su foto y su nombre",
+      "La barra de pestañas de abajo",
+      "Desde un ramo"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior central",
+      "la pequeña imagen colorida a la izquierda del primer texto",
+      "la barra horizontal con iconos en la base"
+    ],
+    "zonas": [
+      0,
+      0,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

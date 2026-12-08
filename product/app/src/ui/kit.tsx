@@ -13,6 +13,7 @@ import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconNa
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -844,7 +845,7 @@ export function BottomNav<T extends string>({ items, active, onChange }: { items
           <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={({ pressed }) => [styles.navItem, pressed && styles.pressedInstant]} {...immediatePress}>
             <View style={[styles.navMark, selected && styles.navMarkOn]} />
             <Icon name={item.icon} size={23} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
-            <Text style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
+            <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -994,7 +995,7 @@ export const styles = StyleSheet.create({
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
   navMarkOn: { backgroundColor: color.ink },
-  navText: { fontFamily: fontAssets.sansSemibold, fontSize: 11, color: color.muted },
+  navText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), color: color.muted },
   navTextOn: { color: color.ink },
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },

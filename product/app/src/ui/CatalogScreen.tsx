@@ -3,7 +3,7 @@
 // para el lado activo, «Cargar desde Excel» y disponibilidad al final, y dos puntos indicadores al pie.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  FlatList, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions,
+  FlatList, Platform, ScrollView, StyleSheet, Text, View,
   type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle,
 } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
@@ -16,6 +16,7 @@ import { InsumoScreen } from './InsumoScreen';
 import { Empty, Photo, SearchBox, Tap, Toggle, scalableSize, useReducedMotion } from './kit';
 import { basePriceOf, recipeSummary, unitWord } from './labels';
 import { RamoScreen } from './RamoScreen';
+import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
 import { TARGET, color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
 
@@ -86,11 +87,10 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const [notice, setNotice] = useState('');
   const [pagerWidth, setPagerWidth] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
-  const [webFontScale, setWebFontScale] = useState(1);
   // Opening Catálogo prepares only the visible side's photos; the hidden side's grid mounts a moment later, or as soon
   // as the person swipes or picks it (R-06: both grids at once cost an ~80 ms frame on the Galaxy S21).
   const [bothSides, setBothSides] = useState(false);
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useTextScale();
   const reduced = useReducedMotion();
 
   const pagerRef = useRef<ScrollView>(null);
@@ -110,7 +110,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const materials = useMemo(() => catalog?.materials ?? [], [catalog]);
 
   const activeIndex = tab === 'ramos' ? 0 : 1;
-  const columns = catalogColumns(pagerWidth, Platform.OS === 'web' ? webFontScale : fontScale);
+  const columns = catalogColumns(pagerWidth, fontScale);
   const innerWidth = Math.max(0, pagerWidth - space.xl * 2);
   const cardWidth = catalogCardWidth(innerWidth, columns);
 
@@ -301,13 +301,9 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
         aria-hidden={subScreen !== null}
         importantForAccessibility={subScreen !== null ? 'no-hide-descendants' : 'auto'}
       >
-        {Platform.OS === 'web' && (
-          <View aria-hidden style={styles.fontScaleProbe}
-            onLayout={(event) => setWebFontScale(event.nativeEvent.layout.width / 16 || 1)} />
-        )}
         <View style={styles.header}>
           <View style={styles.titleRow}>
-            <Text style={styles.title} accessibilityRole="header">Catálogo</Text>
+            <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.title} accessibilityRole="header">Catálogo</Text>
             <Tap
               instant
               style={styles.add}
@@ -537,11 +533,11 @@ function InsumoCard({ api, material, onPress, width }: {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
   hidden: { display: 'none' },
-  fontScaleProbe: { position: 'absolute', width: scalableSize(16), height: 0, overflow: 'hidden' },
   header: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, marginBottom: 2 },
-  // At 200 % text the title wraps inside its own space and never pushes «+» out (D-04).
-  title: { ...type.display, fontSize: scalableSize(type.display.fontSize), lineHeight: scalableSize(type.display.lineHeight), flex: 1, flexShrink: 1, minWidth: 0, minHeight: TARGET, textAlignVertical: 'center' },
+  // The title grows at most to 1.5×, so at 200 % text it stays on one line beside «+» even at 320 px (#190); it still
+  // wraps inside its own space and never pushes «+» out (D-04).
+  title: { ...type.display, fontSize: cappedSize(type.display.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.display.lineHeight, LARGE_TEXT), flex: 1, flexShrink: 1, minWidth: 0, minHeight: TARGET, textAlignVertical: 'center' },
   add: { width: TARGET, height: TARGET, flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   views: { flexDirection: 'row', marginBottom: space.sm },
   viewTabSlot: { flex: 1 },

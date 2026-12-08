@@ -1,0 +1,42 @@
+{
+  "captura": "catalogo-200-360.png",
+  "sha256": "560c0bee042af4f18b17dbbf5b968dd60a21fe32386eaf964114125c5180b0af",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T16:35:29.422Z",
+  "esperado": {
+    "proposito": "Ver y buscar los ramos e insumos del catálogo con su foto",
+    "accion_principal": "El + agrega un ramo nuevo"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es el listado de los ramos y materiales que tengo disponibles para elegir al armar pedidos.",
+    "accion_principal": "Entrar a ver los detalles del ramo de girasoles o añadirlo directamente a una cotización.",
+    "dudas": [
+      "¿Cómo puedo agregar un nuevo ramo al catálogo?",
+      "¿El precio de $390.00 ya incluye mi margen de ganancia o es el costo base?",
+      "¿Qué flores o materiales específicos aparecen en la pestaña de Insumos?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entiende la pantalla como una lista de selección para pedidos en lugar de una herramienta para agregar nuevos ramos al catálogo.",
+  "primer_vistazo": {
+    "esperado": [
+      "La foto del ramo en la cuadrícula",
+      "Las pestañas Ramos e Insumos",
+      "El + para agregar"
+    ],
+    "miro": [
+      "el ramo de flores amarillas grande en el centro",
+      "el bloque de texto oscuro debajo del ramo",
+      "el texto azul en la parte superior izquierda"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

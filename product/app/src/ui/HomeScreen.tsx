@@ -1,4 +1,5 @@
 // Inicio de Cotizar A sin barra de marca (#171): las tres formas con foto real demo, «Pendientes» y «Ver todas».
+// Con el texto al 150 % o más, cada forma pone la foto arriba y el título a todo el ancho (#190, alternativa A).
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { localDate } from '../../../shared/src/domain/quote';
 import { formatMoney } from '../catalog/format';
@@ -8,7 +9,8 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
 import { HOME_DEMO_PHOTOS } from './homeDemoPhotos';
-import { Heading, Notice, Row, Screen, Tap, Title } from './kit';
+import { Heading, Notice, Row, Screen, scalableSize, Tap, Title } from './kit';
+import { LARGE_TEXT, useTextScale } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 
 export type QuoteEntryWay = 'presupuesto' | 'especial';
@@ -60,6 +62,7 @@ export function HomeScreen({
   const hasSent = quotes.some((quote) => quote.status === 'enviada');
   const now = useQuoteClock(hasSent);
   const clients = new Map(api.quoteData?.clients.map((client) => [client.id, client.name]));
+  const stacked = useTextScale() >= LARGE_TEXT;
 
   const pending = quotes
     .filter((quote) => quote.status === 'enviada' || quote.status === 'borrador')
@@ -86,28 +89,35 @@ export function HomeScreen({
         <Title>¿Qué vamos a cotizar hoy?</Title>
         {api.lockNote !== '' && <Notice tone="warn">{api.lockNote}</Notice>}
         <View style={styles.waysList}>
-          {ways.map(({ id, title, detail, onPress }) => onPress ? (
-            <Tap
-              key={id}
-              wide
-              onPress={onPress}
-              accessibilityLabel={detail ? `${title}. ${detail}` : title}
-              style={styles.heroWay}
-            >
-              <Image source={DEMO_PHOTOS[id]} aria-hidden importantForAccessibility="no-hide-descendants" resizeMode="cover" style={styles.heroPhoto} />
-              <View style={styles.heroBody}>
-                <Text style={styles.heroTitle}>{title}</Text>
-                {detail ? <Text style={type.small}>{detail}</Text> : null}
+          {ways.map(({ id, title, detail, onPress }) => {
+            const photo = (size: 'hero' | 'soon') => (
+              <Image source={DEMO_PHOTOS[id]} aria-hidden importantForAccessibility="no-hide-descendants" resizeMode="cover"
+                style={size === 'hero' ? styles.heroPhoto : styles.soonPhoto} />
+            );
+            const chevron = <Icon name="chevron" size={16} tint={color.muted} />;
+            return onPress ? (
+              <Tap
+                key={id}
+                wide
+                onPress={onPress}
+                accessibilityLabel={detail ? `${title}. ${detail}` : title}
+                style={[styles.heroWay, stacked && styles.stackedWay]}
+              >
+                {stacked ? <View style={styles.stackedTop}>{photo('hero')}{chevron}</View> : photo('hero')}
+                <View style={[styles.heroBody, stacked && styles.stackedText]}>
+                  <Text style={styles.heroTitle}>{title}</Text>
+                  {detail ? <Text style={styles.small}>{detail}</Text> : null}
+                </View>
+                {!stacked && chevron}
+              </Tap>
+            ) : (
+              <View key={id} style={[styles.soonWay, stacked && styles.stackedWay]}>
+                {photo('soon')}
+                <Text style={[styles.soonTitle, stacked && styles.stackedText]}>{title}</Text>
+                <Text style={styles.small}>Muy pronto</Text>
               </View>
-              <Icon name="chevron" size={16} tint={color.muted} />
-            </Tap>
-          ) : (
-            <View key={id} style={styles.soonWay}>
-              <Image source={DEMO_PHOTOS[id]} aria-hidden importantForAccessibility="no-hide-descendants" resizeMode="cover" style={styles.soonPhoto} />
-              <Text style={styles.soonTitle}>{title}</Text>
-              <Text style={type.small}>Muy pronto</Text>
-            </View>
-          ))}
+            );
+          })}
         </View>
         {pending.length > 0 && (
           <View style={styles.pendingWrap}>
@@ -172,8 +182,13 @@ const styles = StyleSheet.create({
     borderBottomColor: color.line,
   },
   heroPhoto: { width: 64, height: 64, borderRadius: radius.md, backgroundColor: color.photo },
+  // Stacked: the photo (and the chevron of a way that opens) above, the title alone on the full width below.
+  stackedWay: { flexDirection: 'column', alignItems: 'stretch' },
+  stackedTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  stackedText: { flex: 0 },
   heroBody: { flex: 1, minWidth: 0, gap: 2 },
-  heroTitle: { fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink },
+  heroTitle: { fontFamily: fontAssets.serif, fontSize: scalableSize(22), lineHeight: scalableSize(28), color: color.ink },
+  small: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   soonWay: {
     minHeight: TARGET,
     paddingVertical: space.sm,
@@ -184,7 +199,7 @@ const styles = StyleSheet.create({
     borderBottomColor: color.line,
   },
   soonPhoto: { width: 48, height: 48, borderRadius: radius.md, backgroundColor: color.photo },
-  soonTitle: { flex: 1, minWidth: 0, fontFamily: fontAssets.serif, fontSize: 18, lineHeight: 24, color: color.ink },
+  soonTitle: { flex: 1, minWidth: 0, fontFamily: fontAssets.serif, fontSize: scalableSize(18), lineHeight: scalableSize(24), color: color.ink },
   pendingWrap: { marginTop: space.xs },
   sectionHead: { justifyContent: 'space-between', alignItems: 'baseline', marginBottom: space.xs },
   pendingList: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },

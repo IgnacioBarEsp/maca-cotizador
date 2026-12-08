@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "large-text-one-line",
+  "date": "2026-12-08",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Alternativa A de #190: Inicio y la vista previa apilan desde 1.5x, el precio grande y las etiquetas de la barra se topan en 1.2x y el título de Catálogo en 1.5x. Los recorridos en Edge al 200 % (360x800 y 320x560) quedan sin palabras partidas y son gate. La comprobación en el S21 con el texto del sistema al máximo viaja en el próximo lote de APK junto con debt-611134501eda; no se captura deuda nueva porque el plan product-roadmap está en 4/5. Las dos decisiones abiertas para Ignacio (topes del precio y del título y el umbral del 130 %) son preguntas de diseño, no deuda."
+}

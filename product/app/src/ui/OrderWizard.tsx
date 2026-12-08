@@ -13,6 +13,7 @@ import { BackBar, Body, Button, Heading, Notice, Photo, Row, Screen, Tap, Title,
 import { OrderWrite, PaperRow } from './OrderKit';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
+import { LARGE_TEXT } from './textScale';
 
 const MODES = { envio: 'A domicilio', recoleccion: 'Recoger en tienda' } as const;
 type Section = 'when' | 'delivery' | 'shift' | 'address' | 'recipient' | 'card' | 'payment' | 'withoutAdvance';
@@ -67,8 +68,7 @@ function formatDeliveryDay(date: string): string {
   });
 }
 
-// From 150 % text the label goes above its value, so no word breaks inside the 84 px label column.
-const LARGE_TEXT = 1.5;
+// From 150 % text (LARGE_TEXT) the label goes above its value, so no word breaks inside the 84 px label column.
 
 function InPlaceRow({ label, value, placeholder, onPress, disabled, expanded = false, controlRef }: {
   label: string; value: string; placeholder?: string; onPress: () => void; disabled?: boolean; expanded?: boolean;
