@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 196,
+  "change": "align-quote-time-measure",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate (validate --all --strict --no-interactive): 19 passed y 0 failed; align-quote-time-measure válido en modo estricto (8 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/tesis/capitulo-1-generalidades.md, capitulo-4-metodologia.md, conclusiones.md, README.md, docs/residencia/03-decisions.md y 11-acceptance-criteria.md existen; la nota de la sección 4.7.3 y CA-CAP-01 se alinearon tras la reverificación; npm run residency:state:check: PASS residency-state-review (align-quote-time-measure) y PASS private-sources (8 dic 2026). Exportador: node --test scripts/thesis/exportar.test.mjs: 6 pass y 0 fail; node scripts/thesis/exportar.mjs generó dist/tesis.docx y dist/tesis.pdf (ignorados por Git) (8 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 16 archivos Markdown tocados o nuevos (git status): 155 enlaces relativos y anclas, 0 rotos (8 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a 03-decisions.md (D-050), 11-acceptance-criteria.md y tesis/README.md (2 saltos), que enlaza los capítulos I y IV y las conclusiones. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "La revisión adversarial (https://github.com/IgnacioBarEsp/maca-cotizador/issues/196#issuecomment-7513796694) comprobó que la estimación de 30 a 90 minutos se presenta como autoinformada y no cronometrada, que no se afirma impacto medido y que no hay nombres, teléfonos, precios, recetas ni rutas privadas; la cita usa el rol de la florista.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/196",
+      "justification": "Issue con historia original, enriquecida y bloque pre-propose; npm run sdd:ready:propose -- --issue 196: PASS 13, FAIL 0 antes de crear el change (7 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/196#issuecomment-7513796694",
+      "justification": "Revisor independiente en solo lectura: la primera pasada encontró 0 Blockers, 3 Majors, 2 Minors y 2 Questions (R-01 a R-07), todos corregidos o respondidos. La reverificación encontró 2 Majors nuevos (N-01, N-02), 2 Minors y 1 Question, también corregidos o respondidos. Quedan 0 Blockers y 0 Majors abiertos.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/align-quote-time-measure/proposal.md",
+      "justification": "Change de documentación: solo la superficie documentation; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/align-quote-time-measure/residency-state-review.json",
+      "justification": "Seis guías revisadas el 8 de diciembre de 2026; se actualizaron la guía 02 (medición por formulario en dos tandas) y la 04 (registro de actualizaciones).",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/196#issuecomment-7513796694",
+      "justification": "Dos derivas registradas en D-050 y en el comentario: el capítulo I medía del mensaje recibido al precio enviado, mientras el capítulo IV, el Plan 10 y el protocolo medían el tiempo activo desde el 27–28 de noviembre; y el protocolo de #23 cambió el 4 de diciembre de la sesión presencial a un formulario en dos tandas.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; solo hay documentación.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura la medición anterior de la sección 1.4, retira D-050 y devuelve CA-SES-01, la guía 02, el Plan 10, la sección 4.8.2 y la conclusión del objetivo 8 a su texto previo; no hay código, datos ni servicios.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/196#issuecomment-7513796694",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

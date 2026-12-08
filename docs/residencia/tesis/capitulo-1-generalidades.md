@@ -182,15 +182,20 @@ Fuente: elaboración propia.
 
 **Variable dependiente:** el tiempo mediano de elaboración de una cotización.
 
-**Medición:** se usa el protocolo de #23. Se cronometra cada cotización desde que se recibe el mensaje hasta que se envía el precio, con las mismas cinco clases de cotización en las dos mediciones:
-- la línea base, con la hoja de cálculo, se mide en la sesión con la empresa (CA-SES-01);
-- la medición con el sistema que se hace en la sesión, con un catálogo de prueba, se reporta como intermedia;
-- la medición con el sistema se repite en la capacitación, con el catálogo real (CA-CAP-01), y es la que decide.
+**Medición:** se usa el protocolo de #23 (D-050). Se cronometra el tiempo activo de cada cotización:
+- parte con la hoja de cálculo o la app abierta;
+- empieza al terminar de leer el encargo;
+- en los primeros cuatro casos, se detiene al obtener el precio final;
+- en el quinto caso, se detiene cuando el mensaje para el cliente está listo para compartir.
 
-El diseño de medición es provisional al corte. La sesión con MACA confirmará el catálogo, los casos y el entorno de cada medición: CA-SES-01 prevé un catálogo de prueba y D-048 abrió la posibilidad de medir con el catálogo real cargado en QA. El protocolo acordado se registrará en el capítulo VI.
+Cada florista registra sus tiempos en un formulario, en dos tandas con los mismos extremos:
+- **línea base:** cronometra con la hoja de cálculo cinco solicitudes reales de clientes y completa con casos de práctica si le faltan (CA-SES-01);
+- **medición con el sistema:** después de la entrega y una demostración breve, repite con la app los mismos cinco casos, en el mismo orden (CA-CAP-01).
+
+Los tiempos se emparejan por florista y por caso. La mediana de cada método se calcula sobre los pares completos y equivalentes: hasta diez por método. Este protocolo sustituyó el 4 de diciembre de 2026 a la sesión presencial de medición; el capítulo VI registra su ejecución.
 
 **Regla de decisión:**
-- Con dos usuarias y cinco cotizaciones por método, no se aplica una prueba estadística inferencial.
+- Con dos usuarias y hasta diez cotizaciones por método, no se aplica una prueba estadística inferencial.
 - Las hipótesis se evalúan con una regla descriptiva sobre las medianas, cuyos tres casos cubren todos los resultados posibles.
 - El umbral del 50 % es una meta de diseño, no una estimación previa: el sistema elimina la recaptura de la receta, que hoy se hace a mano en cada cotización (Barboza Espinoza, 2026a).
 
@@ -209,6 +214,10 @@ La mediana del tiempo de cotización con el sistema es menor que la mediana con 
 **Indicadores complementarios.** No forman parte de la hipótesis, pero se reportan en los resultados:
 - **Exactitud del cálculo:** el costo y los precios de referencia coinciden al centavo con los casos de validación. Ya se verificó en E-013 y se vuelve a comprobar con cada cambio del motor.
 - **Pedidos olvidados durante el piloto:** se cuenta como olvidado todo pedido registrado que llega a su fecha de entrega sin haberse preparado.
+- **Tiempo de respuesta en la práctica:** lo que tarda la florería en contestar, desde que recibe el mensaje hasta que envía el precio.
+  - Incluye la espera antes de empezar a cotizar, que el cronómetro de la hipótesis no mide.
+  - Se registra como una estimación de las floristas antes y después del piloto, no como un tiempo cronometrado.
+  - En la línea base con la hoja de cálculo, una de las floristas lo estimó entre 30 minutos y una hora y media. Lo atribuyó a que posponen la cotización porque les resulta poco atractiva (florista de MACA, comunicación personal, 6 de diciembre de 2026).
 
 ## 1.5 Alcances y limitaciones
 

@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 7 de diciembre de 2026: extremos de la medición de la hipótesis
+
+- **Tiempo activo en la hipótesis (#196).**
+  - Una florista envió sus dos primeros tiempos con la hoja de cálculo: 1:00 y 1:27, hasta dejar listo el mensaje con el precio (#23).
+  - Estimó que en la práctica tardan de 30 minutos a una hora y media en contestar, porque posponen la cotización.
+  - La sección 1.4 del capítulo I mide ahora el tiempo activo, igual que el capítulo IV, y añade el tiempo de respuesta como indicador complementario autoinformado. [D-050](../03-decisions.md#medición-de-la-hipótesis-7-de-diciembre-de-2026).
 ## 5 de diciembre de 2026: sonido y luces de la landing
 
 - **Sonido y luz de tarde en la landing (#142).**

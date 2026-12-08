@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "align-quote-time-measure",
+  "issue": 196,
+  "reviewedOn": "2026-12-08",
+  "evidenceRef": "docs/residencia/03-decisions.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Dónde mirar ya enlaza las decisiones y la tesis; el estado del producto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian: solo se precisa qué tiempo mide la hipótesis.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "La fila de medición describe ahora el protocolo vigente de #23: formulario en dos tandas, cinco casos por florista con cada método y los extremos de D-050. La sesión del prototipo queda como antecedente.",
+      "canonicalSources": [
+        "docs/residencia/02-requirements.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción pide cronometrar cinco cotizaciones con la hoja y repetirlas con la app; sigue siendo cierto por florista y los extremos coinciden con D-050.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 7 de diciembre: primeros tiempos de la línea base y extremos de la medición (D-050).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis sigue sin resultado; la medición sigue pendiente y registrada.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}
