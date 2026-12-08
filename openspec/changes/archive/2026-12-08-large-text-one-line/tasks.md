@@ -10,4 +10,4 @@
 - [x] 8. Agregar `scripts/large-text.mjs` y el texto al 200 % en 320 × 560 y 360 × 800 a los recorridos de Cotizar, la vista previa y Catálogo. Pasar a compuerta el WARN de Catálogo y guardar las capturas en `E-035/`.
 - [x] 9. Correr la prueba en frío y el primer vistazo sobre las capturas a 360 × 800.
 - [x] 10. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
-- [ ] 11. Redactar E-035 con la autoauditoría del paso 5, capturar la deuda que quede y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor.
+- [x] 11. Redactar E-035 con la autoauditoría del paso 5, capturar la deuda que quede y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor.

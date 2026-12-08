@@ -2,7 +2,7 @@
 
 - Fecha: 8 de diciembre de 2026.
 - Issue: [#190](https://github.com/IgnacioBarEsp/maca-cotizador/issues/190).
-- Change OpenSpec: [large-text-one-line](../../../openspec/changes/large-text-one-line/proposal.md).
+- Change OpenSpec: [large-text-one-line](../../../openspec/changes/archive/2026-12-08-large-text-one-line/proposal.md).
 - Diseño aprobado: alternativa A, «casa simple, una línea», que Ignacio eligió el 8 de diciembre de 2026 ([comentario en #190](https://github.com/IgnacioBarEsp/maca-cotizador/issues/190)).
 - Datos: los fixtures ficticios de los recorridos y las fotos demo versionadas de `landing/assets/fotos/`.
 
@@ -24,7 +24,7 @@ Con el texto normal, las cuatro piezas se ven como antes. Los recorridos lo comp
 - **Precio a 1.2× y título a 1.5×.** La A fija 1.2× para las pestañas y el apilado desde 1.5×, pero no cubre el precio ni el título. Medido en Edge, «$520.00» a 64 px mide 244 px y la caja dorada en 320 px deja 222 px, así que apilar no basta. «Catálogo» a 56 px mide 235 px y le quedan 224 px junto al «+».
   - El precio usa el mismo 1.2× que las pestañas. La primera versión usaba 1.5×, pero la revisión adversarial mostró que con un total de cinco cifras el precio se salía del dorado: a 48 px, «$2,480.00» mide 226 px. A 1.2× (38.4 px), «$12,500.00» mide 197 px e incluso «$125,000.00» cabe, con 221 px.
   - El título usa `LARGE_TEXT` (42 px), porque es una sola palabra fija y cabe con margen.
-  - Los dos valores se pueden cambiar si Ignacio prefiere otros.
+  - Ignacio aceptó el precio a 1.2× el 8 de diciembre de 2026 («acepto 1.2×»). El título a 1.5× y el chevron junto a la foto siguen abiertos en el PR.
 - **Fotos de los modos.** Al apilar, cada foto conserva su tamaño aprobado (64 o 48 px), en lugar de la tira de 88 px del prototipo, para no inventar un tamaño.
 - **Pregunta abierta.** Al 130 % en 320 px, «presupuesto» todavía se parte en la fila «Muy pronto», porque la A apila desde 150 %. Ver el WARN en Validaciones.
 
@@ -62,7 +62,7 @@ Los recorridos las regeneran con `MACA_QUOTE_ENTRY_CAPTURE_DIR`, `MACA_PREVIEW_C
 | Datos repetidos | Ninguno. Apilar solo cambia el orden: la vigencia pasa debajo del precio |
 | ¿Se arregla con el dato? | No: los textos son correctos y lo que falla es la distribución (paso 0) |
 | Prueba en frío | Señal, Gemma 4 12B local. Inicio: **PASA** («elegir cómo quieres empezar a hacer una cotización»). Vista previa, repetida con el precio a 1.2×: **PASA** («revisar el resumen final de una cotización antes de enviársela al cliente»). Catálogo: **FALLA**, porque el modelo entiende la lista de ramos e insumos, pero no nombra el «+» como la acción. Es el mismo «+» del Catálogo B que eligió Ignacio y que ya falló así en Insumos en E-034; este cambio solo limita el título. FALLA aceptada por Ignacio según el protocolo 08, por ser su diseño elegido. Registros: [Inicio](E-035/inicio-200-360.png.frio.json), [vista previa](E-035/vista-previa-200-360.png.frio.json) y [Catálogo](E-035/catalogo-200-360.png.frio.json) |
-| Primer vistazo | Señal.<br>- Inicio y Catálogo: **PASA**. Primero se ven el título o los modos, y la foto.<br>- Vista previa con el precio a 1.2×: **FALLA**, registrada tal como salió. El modelo describe foto → bloque dorado → «Compartir», pero asignó el bloque dorado, que es el total, a «Ya la envié». Por el orden que describe, el total se ve antes que la acción. Con el precio a 1.5× había salido PASA. Queda pendiente de Ignacio, junto con el tope del precio, antes del archivo |
+| Primer vistazo | Señal.<br>- Inicio y Catálogo: **PASA**. Primero se ven el título o los modos, y la foto.<br>- Vista previa con el precio a 1.2×: **FALLA**, registrada tal como salió. El modelo describe foto → bloque dorado → «Compartir», pero asignó el bloque dorado, que es el total, a «Ya la envié». Por el orden que describe, el total se ve antes que la acción. Con el precio a 1.5× había salido PASA. FALLA aceptada por Ignacio el 8 de diciembre de 2026, al aceptar el precio a 1.2× («acepto 1.2×») |
 | Tamaños de texto | Pestañas 11 px, hasta 13.2 px. Títulos de modo 22/28 y 18/24, que crecen completos. Precio 32/38, hasta 38.4 px. Título de Catálogo 28/33, hasta 42 px. «Total» y la vigencia crecen completos. No se inventaron tamaños |
 | Contraste | Sin cambios de color |
 | Objetivos de 48 px | **PASS** en Edge: las cinco pestañas miden 48 px o más al 200 % en 320 y 360 px. Los modos que abren miden 84 px o más y el «+» de Catálogo mide 48 px |
@@ -81,7 +81,7 @@ Revisión independiente con OpenCode `big-pickle` de las dos mitades, código y 
 | C6 | Pregunta | Re-render por `useWindowDimensions` en la web; sin prueba unitaria de la escala | Catálogo ya se re-renderizaba así antes del cambio, y en Android la suscripción web no hace nada. Se agregó `textScale.test.ts` para `cappedSize` y `readRootScale` |
 | C7 | Pregunta | `catalogColumns` divide por la escala también en tablet | Es el comportamiento de #120 sin cambios: este change solo cambia de dónde sale la escala |
 | D2 | Minor | El `minHeight: TARGET` del título de Catálogo lo sube unos 7 px en la web | **Descartado.** Viene de #120 y ya está en `main`; con el texto normal la pantalla queda igual que antes de este change |
-| D3 | Pregunta | Topes del precio (1.2×) y del título (1.5×), y chevron junto a la foto | Para Ignacio en el PR |
+| D3 | Pregunta | Topes del precio (1.2×) y del título (1.5×), y chevron junto a la foto | Ignacio aceptó el precio a 1.2× el 8 de diciembre de 2026. El título y el chevron siguen para él en el PR |
 | D4 | Pregunta | Al 130 % en 320 px, «presupuesto» se parte | Para Ignacio en el PR (WARN de Validaciones) |
-| D5 | Pregunta | La imagen compartida depende del tamaño de texto de la florista | Ya dependía antes, y con el texto grande se compartía con las palabras partidas. Ahora se comparte apilada. Está en los riesgos de [design.md](../../../openspec/changes/large-text-one-line/design.md) |
+| D5 | Pregunta | La imagen compartida depende del tamaño de texto de la florista | Ya dependía antes, y con el texto grande se compartía con las palabras partidas. Ahora se comparte apilada. Está en los riesgos de [design.md](../../../openspec/changes/archive/2026-12-08-large-text-one-line/design.md) |
 | D6 | Pregunta | Las pestañas Ramos/Insumos crecen completas y la barra inferior se topa | Es deliberado: #190 cubre la barra inferior. Ramos e Insumos ocupan medias celdas y el recorrido de Catálogo comprueba que su etiqueta, a 28 px, no pisa el subrayado |
