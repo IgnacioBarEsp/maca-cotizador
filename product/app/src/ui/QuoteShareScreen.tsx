@@ -15,7 +15,7 @@ import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Notice, Row, Screen, scalableSize, Tap, Title, useBack } from './kit';
 import { Icon } from './art';
 import { webWriteStyle } from './OrderKit';
-import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
+import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, useTextScale } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -479,7 +479,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
                     {shared.promo.regularPrice}
                   </Text>
                 )}
-                <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.finalPrice}>{shared.finalPrice}</Text>
+                <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.finalPrice}>{shared.finalPrice}</Text>
               </View>
               {stackedTotal && <Text style={styles.validity}>{`Válida hasta el ${shared.validity}`}</Text>}
             </View>
@@ -520,8 +520,8 @@ const styles = StyleSheet.create({
   priceGroup: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm, flexWrap: 'wrap' },
   totalStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: space.xs },
   amountLabelStacked: { flexGrow: 0, flexBasis: 'auto' },
-  // The price grows at most to 1.5× so it stays on one line inside the gold total at 320 px (#190).
-  finalPrice: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
+  // The price grows at most to 1.2× so a five-digit total stays on one line inside the gold total at 320 px (#190).
+  finalPrice: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.bigPrice.lineHeight, ONE_LINE_MAX_SCALE) },
   regularPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), color: color.muted, textDecorationLine: 'line-through' },
   validity: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   promoLabel: { ...type.small, color: color.goldText, textAlign: 'center' },

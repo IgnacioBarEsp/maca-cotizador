@@ -1,8 +1,8 @@
 {
   "captura": "vista-previa-200-360.png",
-  "sha256": "937919461f85be367d6383c3a2f223f5f69b2f365ffc33425e24a10e0fa5fd57",
+  "sha256": "8c58edefffe50233476d812b18a34a6afb5cbf6e57303aa6f46ed49b36ccf761",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-12-08T16:29:37.682Z",
+  "fecha": "2026-12-08T17:04:57.077Z",
   "esperado": {
     "proposito": "Revisar la tarjeta de la cotización que recibirá la clienta, con el total y su vigencia, antes de compartirla",
     "accion_principal": "Compartir envía la tarjeta a la clienta"
@@ -10,16 +10,16 @@
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Es la vista previa final de una cotización para revisarla antes de mandársela al cliente.",
-    "accion_principal": "Se envía la cotización por WhatsApp o mensaje al cliente.",
+    "proposito": "Es la pantalla para revisar el resumen final de una cotización antes de enviársela al cliente.",
+    "accion_principal": "Enviar la cotización por WhatsApp o mensaje al cliente.",
     "dudas": [
-      "¿Qué hace exactamente el botón 'Ya la envié' si todavía no la he mandado?",
-      "¿Si le doy a 'Guardar como ramo nuevo' se crea automáticamente en mi Catálogo con este precio?",
-      "¿El anticipo del 50% se descuenta solo cuando pase a Pedidos o tengo que hacerlo manual?"
+      "¿Qué hace exactamente el botón de 'Ya la envié'?",
+      "¿Si le doy a 'Guardar como ramo nuevo' se crea automáticamente en mi catálogo con estos precios?",
+      "¿Por qué la fecha de vigencia es tan lejana (2026)?"
     ]
   },
   "veredicto": "PASA",
-  "motivo": "El usuario comprendió correctamente el propósito de revisión previa y la acción de envío.",
+  "motivo": "El usuario identificó correctamente el propósito de revisión previa y la acción principal de envío.",
   "primer_vistazo": {
     "esperado": [
       "El total con el precio y la vigencia",
@@ -27,16 +27,16 @@
       "Compartir"
     ],
     "miro": [
-      "el número grande y oscuro en el recuadro amarillo central",
-      "la imagen rectangular de tonos cálidos en la parte superior",
-      "el bloque rectangular amarillo claro en la zona media"
+      "la imagen rectangular de colores en la parte superior central",
+      "el bloque rectangular amarillo grande en el centro inferior",
+      "el botón blanco alargado en la parte inferior"
     ],
     "zonas": [
-      1,
       0,
-      0
+      2,
+      3
     ],
-    "veredicto": "PASA",
-    "motivo": "La acción no aparece entre las primeras zonas."
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
   }
 }

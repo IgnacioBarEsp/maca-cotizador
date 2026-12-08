@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 190,
+  "change": "large-text-one-line",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · OpenSpec en modo estricto, 19 de 19 con el change abierto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Propuesta, TLDR, línea base, diseño, tareas, delta de product-experience, readiness, revisión del estado de la residencia y E-035 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Enlaces relativos a las capturas y registros de E-035/, al ayudante large-text.mjs y al change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · docs/residencia/evidence/README.md → E-035.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Separa PASS, WARN, SKIP y FALLA aceptada por Ignacio; solo datos ficticios y fotos demo versionadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · App 51 archivos y 536 pruebas de Vitest, 9 de Node y tsc; recorridos de Edge de Inicio, vista previa y Catálogo PASS al 200 %, con un total de cinco cifras dentro del dorado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Texto al 200 % en Edge sin palabras partidas; pestañas, modos y «+» de 48 px o más; nombres accesibles sin cambio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Capturas de Edge al 200 % comparadas con la alternativa A elegida por Ignacio; contrato de diseño con trece mutaciones negativas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Edge a 320×560 y 360×800 con texto normal y al 200 %, sin desbordamiento horizontal; WARN registrado al 130 % en 320 px.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · El diff desde main no cambia package.json ni archivos de bloqueo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/; capturas con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/large-text-one-line/proposal.md",
+      "justification": "Issue #190 con pre-propose 13/13 PASS y la elección de la alternativa A en su comentario del 8 dic 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/large-text-one-line/proposal.md",
+      "justification": "Superficies documentation y ui; no cambian product/shared, el Worker, D1 ni las dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+      "justification": "Capturas de Edge al 200 % comparadas con la alternativa A de la ronda 1 de #190 que eligió Ignacio; las diferencias (fotos de 64/48 px, chevron junto a la foto, precio y título a 1.5×) quedan señaladas en E-035.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+      "justification": "Verificado en Edge: nombres accesibles de pestañas, modos y total sin cambio y objetivos de 48 px al 200 %. TalkBack y el Galaxy S21 quedan en SKIP para el siguiente lote de APK; no se cuentan como verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+      "justification": "Revisión de código y diseño con OpenCode big-pickle el 8 dic 2026: cero Blockers. El Major (precio a 1.5× fuera del dorado con cinco cifras) se corrigió con el tope de 1.2×. Tres Minor se corrigieron y dos se descartaron con su razón; las preguntas quedan respondidas o para Ignacio en el PR (ver E-035).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+      "justification": "E-035, TLDR, línea base, diseño y spec revisados; cada decisión enlaza la elección de Ignacio y su medición.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+      "justification": "E-035 registra las decisiones nuevas dentro de la A (precio y título a 1.5×, fotos de tamaño aprobado, chevron junto a la foto) y la pregunta del 130 %, con la elección de Ignacio en el comentario de #190.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+      "justification": "Los recorridos conservan el catálogo vacío, el aviso de bloqueo, el fallo de imagen con «Compartir texto» y los seis estados de la vista previa; el cambio no toca carga, red ni errores.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit de la interfaz; no hay datos, contratos ni dependencias que migrar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-035-large-text-one-line.md",
+    "justification": "El cambio solo toca estilos y el orden de piezas en pantalla; con el texto normal las pantallas son iguales, comprobado en los recorridos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-035-large-text-one-line.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

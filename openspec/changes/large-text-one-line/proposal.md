@@ -9,7 +9,7 @@ Issue de origen [#190](https://github.com/IgnacioBarEsp/maca-cotizador/issues/19
 - Las cinco pestañas de la barra inferior conservan icono y nombre en una línea. El nombre crece como máximo a 1.2×: `maxFontSizeMultiplier` en Android y el mismo tope con CSS `min()` en la web.
 - Con `fontScale ≥ 1.5` (`LARGE_TEXT`, el valor de #166), cada modo de Cotizar pone la foto arriba y el título a todo el ancho. El chevron del modo que abre queda junto a la foto.
 - Con `fontScale ≥ 1.5`, el total de la vista previa apila «Total», el precio y la vigencia.
-- Con el mismo tope de la A, el precio del total y el título «Catálogo» crecen como máximo 1.5×, para quedar en una línea en 320 px.
+- Con el mismo tope de la A, el precio del total crece como máximo 1.2×, como las pestañas, y el título «Catálogo» como máximo 1.5×, para quedar en una línea en 320 px.
 - Una escala de texto compartida (`useTextScale`) para Android y la web. En la web, esas piezas usan `rem`, así que Edge reproduce el 200 %. Catálogo deja su sonda propia y usa la compartida.
 
 ## Capabilities

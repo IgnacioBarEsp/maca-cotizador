@@ -5,8 +5,9 @@ import { Platform, useWindowDimensions } from 'react-native';
 
 // From 150 % text, rows that put a photo or a label beside text stack them, so no word breaks (#166, #190).
 export const LARGE_TEXT = 1.5;
-// The bottom tabs keep icon and name on one line: their names grow at most to 1.2× (#190, alternative A).
-export const NAV_TEXT_MAX_SCALE = 1.2;
+// Text that must stay on one line and can be long, the tab names and the quote price, grows at most to 1.2× (#190,
+// alternative A). At 320 px a five-digit price still fits inside the gold total.
+export const ONE_LINE_MAX_SCALE = 1.2;
 
 // Text that must stay on one line grows with the system or browser text only up to maxScale. Native pairs it with
 // maxFontSizeMultiplier on the Text; on the web, CSS min() applies the same cap to the rem size.
@@ -21,6 +22,7 @@ export function readRootScale(root: { fontSize: string } | null): number {
 
 let webScale: number | null = null;
 let probe: HTMLElement | null = null;
+let onResize = false;
 const listeners = new Set<() => void>();
 
 function measureWebScale(): number {
@@ -32,21 +34,31 @@ function webScaleSnapshot(): number {
   return webScale;
 }
 
-// One hidden 1 rem probe for the whole page: its width changes when the browser's text size changes.
+function remeasure(): void {
+  const next = measureWebScale();
+  if (next === webScale) return;
+  webScale = next;
+  for (const notify of listeners) notify();
+}
+
+// One hidden 1 rem probe for the whole page: its width changes when the browser's text size changes. Without
+// ResizeObserver, a window resize re-measures instead. A probe that left the page is put back.
 function subscribeWebScale(listener: () => void): () => void {
   listeners.add(listener);
-  if (!probe && typeof document !== 'undefined' && typeof ResizeObserver !== 'undefined') {
-    probe = document.createElement('div');
-    probe.setAttribute('aria-hidden', 'true');
-    probe.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;width:1rem;height:0;overflow:hidden';
-    document.body.appendChild(probe);
-    new ResizeObserver(() => {
-      const next = measureWebScale();
-      if (next === webScale) return;
-      webScale = next;
-      for (const notify of listeners) notify();
-    }).observe(probe);
+  if (typeof document !== 'undefined' && document.body) {
+    if (!probe && typeof ResizeObserver !== 'undefined') {
+      probe = document.createElement('div');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;width:1rem;height:0;overflow:hidden';
+      new ResizeObserver(remeasure).observe(probe);
+    }
+    if (probe && !probe.isConnected) document.body.appendChild(probe);
+    if (!probe && !onResize) {
+      window.addEventListener('resize', remeasure);
+      onResize = true;
+    }
   }
+  remeasure();
   return () => {
     listeners.delete(listener);
   };
