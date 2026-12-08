@@ -326,7 +326,7 @@ export function Empty({ title, children, art = 'blush' }: { title: string; child
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet';
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';
 
 interface ButtonProps {
   label: string;
@@ -345,6 +345,8 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
   quiet: { bg: 'transparent', fg: color.blue },
+  // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
+  outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
 
 export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
@@ -357,8 +359,8 @@ export function Button({ label, onPress, variant = 'primary', disabled, accessib
       style={[
         styles.button,
         compact && styles.compact,
-        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? 1 : 0 },
-        variant !== 'quiet' && variant !== 'secondary' && shadow,
+        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? (variant === 'outline' ? 1.5 : 1) : 0 },
+        variant !== 'quiet' && variant !== 'secondary' && variant !== 'outline' && shadow,
         style,
       ]}
     >

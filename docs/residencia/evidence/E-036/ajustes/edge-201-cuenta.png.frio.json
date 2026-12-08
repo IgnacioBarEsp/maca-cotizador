@@ -1,39 +1,40 @@
 {
   "captura": "edge-201-cuenta.png",
-  "sha256": "8e74f99d24713fbf329e07a52fa2135dbc6eb8758ab0e2a7c9240dd4023659a4",
+  "sha256": "7b0b174bb0266696628aede543dc3a813e2bafe169f694fb582d96ab58f2b826",
   "modelo": "google/gemma-4-12b-qat",
-  "fecha": "2026-12-08T18:31:48.952Z",
+  "fecha": "2026-12-08T18:59:43.071Z",
   "esperado": {
-    "proposito": "Tu cuenta y este teléfono: ver si entraste con tu cuenta y guardar todo lo pendiente",
-    "accion_principal": "Guardar todo ahora"
+    "proposito": "Tu cuenta y este teléfono: saber si lo que guardas se queda solo en este teléfono o también en la cuenta que compartes con tu socia, y entrar con tu cuenta",
+    "accion_principal": "Entrar con mi cuenta: después de escribir el correo y la contraseña, lo que guardes queda en la cuenta"
   },
   "contexto": null,
   "pregunta": null,
   "entendio": {
-    "proposito": "Sirve para iniciar sesión con mi cuenta personal y sincronizar la información de mi taller en la nube.",
-    "accion_principal": "Entrar a mi cuenta para que mis pedidos, clientes y catálogo se guarden en internet y no solo en este celular.",
+    "proposito": "Sirve para iniciar sesión en la aplicación y sincronizar mis datos con mi cuenta personal.",
+    "accion_principal": "Entrar a mi cuenta usando el correo y la contraseña para que mis datos se guarden en la nube y no solo en este celular.",
     "dudas": [
-      "Si ya tengo datos guardados en el teléfono, ¿se van a borrar todos definitivamente al entrar?",
-      "¿Ya tengo una cuenta creada o tengo que registrarme en algún otro lado primero?",
-      "¿Puedo tener la aplicación abierta en dos teléfonos al mismo tiempo?"
+      "¿Qué pasa si ya tengo cosas guardadas aquí? ¿Se van a borrar todas mis cotizaciones actuales al entrar?",
+      "¿Qué significa 'No hay nada pendiente' si apenas estoy intentando entrar?",
+      "¿Cómo creo una cuenta si todavía no tengo una?"
     ]
   },
   "veredicto": "PASA",
-  "motivo": "El usuario comprende correctamente que el propósito es la sincronización de datos con su cuenta y la acción de asegurar el guardado de la información.",
+  "motivo": "El usuario comprende correctamente el propósito de iniciar sesión para sincronizar los datos en la cuenta.",
   "primer_vistazo": {
     "esperado": [
-      "Tu cuenta",
-      "Guardar todo ahora"
+      "el aviso de que todo se queda solo en este teléfono",
+      "los campos de correo y contraseña",
+      "Entrar con mi cuenta"
     ],
     "miro": [
-      "el botón rectangular grande de color azul en la parte inferior del recuadro blanco",
-      "el bloque de texto de color amarillo/naranja en la parte superior del recuadro blanco",
-      "el gran recuadro blanco con esquinas redondeadas que ocupa el centro de la pantalla"
+      "el texto grande y oscuro en la parte superior",
+      "los dos rectángulos blancos en el centro",
+      "el botón rectangular claro en la parte inferior"
     ],
     "zonas": [
-      2,
       0,
-      0
+      2,
+      3
     ],
     "veredicto": "FALLA",
     "motivo": "La acción se ve antes que lo importante."

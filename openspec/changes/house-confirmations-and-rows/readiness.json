@@ -59,7 +59,7 @@
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Capturas de Edge comparadas con C1, C2 y B de la ronda 1 elegidas por Ignacio; contrato de diseño con quince mutaciones negativas.",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Capturas de Edge comparadas con C1, C2 y B de la ronda 1 y con la A de la ronda 2 de Tu cuenta, elegidas por Ignacio; contrato de diseño con dieciocho mutaciones negativas.",
       "justification": null,
       "profileCondition": null
     },
@@ -107,7 +107,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
-      "justification": "Capturas de Edge comparadas con el prototipo de la ronda 1 de #201 que eligió Ignacio: ventana anclada a «‹ Catálogo» y a «Borrar este ramo», y filas en lugar de cajas.",
+      "justification": "Capturas de Edge comparadas con el prototipo de la ronda 1 de #201 que eligió Ignacio: ventana anclada a «‹ Catálogo» y a «Borrar este ramo», y filas en lugar de cajas. En Tu cuenta, la sección va sin tarjeta y «Entrar con mi cuenta» es contorno de tinta, como la A de la ronda 2.",
       "profileCondition": null
     },
     {
@@ -139,7 +139,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
-      "justification": "E-036 registra el alcance decidido por diseño (ventana solo en la ficha del ramo, filas fuera de Catálogo), la salida de la variante danger y las dos preguntas para Ignacio.",
+      "justification": "E-036 registra el alcance decidido por diseño (ventana solo en la ficha del ramo, filas fuera de Catálogo), la salida de la variante danger y las dos preguntas para Ignacio. La ronda 2 (D8) y su elección quedan en E-036.",
       "profileCondition": null
     },
     {

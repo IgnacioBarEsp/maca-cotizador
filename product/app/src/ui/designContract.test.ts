@@ -234,6 +234,11 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!ramo.includes('<TextAction label="Borrar este ramo" tone="danger"') || !ramo.includes('<TextAction label="Quitar" tone="danger"')) {
     violations.push('texto rojo en la ficha');
   }
+  // Ronda 2, alternativa A: Tu cuenta va sobre el crema y su única acción es el contorno de tinta (P3).
+  const device = read('DeviceScreen.tsx');
+  if (!/<View style=\{styles\.account\}>\s*<Heading>Tu cuenta<\/Heading>/.test(device)) violations.push('cuenta sin tarjeta');
+  if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
+    || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
   return violations;
 }
 
@@ -727,7 +732,7 @@ describe('contrato visual', () => {
       ['OrderOutcome.tsx', '<ActionRow label="Confirmar cancelación" tone="danger"', '<Button label="Confirmar cancelación" variant="danger"', 'caja blanca en OrderOutcome.tsx'],
       ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
       ['QuoteShareScreen.tsx', "borderColor: color.ink, backgroundColor: 'transparent' }", 'borderColor: color.ink, backgroundColor: color.paper }', 'contorno de la vista previa'],
-      ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet';", 'variante danger'],
+      ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'outline';", 'variante danger'],
       ['kit.tsx', 'warn: { backgroundColor: undefined, text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
       ['kit.tsx', 'noticeLine: { ...type.small,', 'noticeLine: { borderRadius: radius.md, paddingHorizontal: 14, ...type.small,', 'aviso con fondo'],
       ['kit.tsx', 'actionRow: { minHeight: TARGET,', 'actionRow: { backgroundColor: color.paper, borderRadius: radius.md, minHeight: TARGET,', 'fila de la casa'],
@@ -740,6 +745,9 @@ describe('contrato visual', () => {
       ['RamoScreen.tsx', "label: 'Descartar cambios', danger: true", "label: 'Salir sin guardar', danger: true", 'confirmaciones de la ficha en la ventana'],
       ['RamoScreen.tsx', '<TextAction label="Borrar este ramo" tone="danger"', '<TextAction label="Borrar este ramo" tone="ink"', 'texto rojo en la ficha'],
       ['RamoScreen.tsx', '<TextAction label="Quitar" tone="danger"', '<Button compact variant="danger" label="Quitar"', 'caja blanca en RamoScreen.tsx'],
+      ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
+      ['DeviceScreen.tsx', '<Button variant="outline" label={api.busy', '<Button label={api.busy', 'contorno en Tu cuenta'],
+      ['kit.tsx', "outline: { bg: 'transparent', fg: color.ink, border: color.ink },", 'outline: { bg: color.ink, fg: color.paper },', 'contorno en Tu cuenta'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
     }

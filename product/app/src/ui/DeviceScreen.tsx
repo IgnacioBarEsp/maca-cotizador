@@ -41,7 +41,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
       <Screen>
         <Title>Tu cuenta y este teléfono</Title>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-        <Card>
+        <View style={styles.account}>
           <Heading>Tu cuenta</Heading>
           {linked ? (
             <Body>Entraste con tu cuenta. Lo que guardes aquí también lo ve tu socia.</Body>
@@ -52,7 +52,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
             <>
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
-              <Button label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
             </>
           ) : (
             <ActionRows>
@@ -63,7 +63,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
             {api.report ? ` Estado: ${STATE_NAMES[api.report.state] ?? api.report.state}.` : ''}
           </Body>
-        </Card>
+        </View>
 
         {api.failed.length > 0 && (
           <Card>
@@ -114,5 +114,6 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
 }
 
 const styles = StyleSheet.create({
+  account: { gap: space.md },
   entry: { gap: space.sm },
 });

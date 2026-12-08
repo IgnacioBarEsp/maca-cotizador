@@ -58,9 +58,11 @@ Quedan fuera:
   - el aviso warn recupera su fondo;
   - la ventana deja de anclarse o de cerrarse con atrás;
   - la ventana usa `Button`;
-  - una fila recupera el fondo de papel o las esquinas.
+  - una fila recupera el fondo de papel o las esquinas;
+  - la sección «Tu cuenta» vuelve a una `Card`, o «Entrar con mi cuenta» deja de ser contorno.
 
   Cada regla tiene su mutación negativa.
+- **D8. Tu cuenta sin tarjeta (ronda 2, alternativa A).** La sección «Tu cuenta» de «Tu cuenta y este teléfono» va sobre el crema, sin `Card`, con el mismo espacio de 12 px entre piezas. «Entrar con mi cuenta» usa la nueva variante `outline` del kit: transparente, con borde de tinta de 1.5 px y sin sombra, como «Compartir» en la cotización. Es la única acción de la pantalla (P3). Las `Card` de cambios fallidos y diferencias no cambian.
 
 ## Risks / Trade-offs
 

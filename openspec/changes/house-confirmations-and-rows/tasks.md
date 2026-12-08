@@ -9,3 +9,4 @@
 - [x] 7. Correr la prueba en frío y el primer vistazo sobre las capturas a 360 × 800.
 - [x] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
 - [ ] 9. Redactar E-036 con la autoauditoría del paso 5, capturar el assessment de deuda y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor. La excepción `debt-a16598c0c5c8` sigue vigente por el defecto del constructor anotado en E-036.
+- [x] 10. Ronda 2 de Tu cuenta: prototipo A/B/C, elección de A por Ignacio, sección sin `Card`, variante `outline` en el kit, contrato con tres mutaciones más y recorrido de Ajustes que comprueba el contorno.
