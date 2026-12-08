@@ -6,6 +6,6 @@
 - [x] 4. Pasar a filas los `Button` secondary y danger de Ajustes, Tu cuenta y este teléfono, Cargar desde Excel, Precios y descuentos, pagos por revisar, cancelación del pedido, Pedidos, conversión a pedido y «Olvidé mi clave».
 - [x] 5. Extender `designContract.test.ts` con la regla de #201 y sus mutaciones negativas, y actualizar las pruebas de componentes. Ejecutar Vitest con `--pool=threads` y `tsc`.
 - [x] 6. Actualizar los recorridos de Edge que nombran «Salir sin guardar», recorrer la ficha del ramo, Tu cuenta, la cancelación y Precios en 360 × 800 y 320 × 560, y guardar las capturas en `E-036/`.
-- [ ] 7. Correr la prueba en frío y el primer vistazo sobre las capturas a 360 × 800.
-- [ ] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
+- [x] 7. Correr la prueba en frío y el primer vistazo sobre las capturas a 360 × 800.
+- [x] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
 - [ ] 9. Redactar E-036 con la autoauditoría del paso 5, cerrar la excepción `debt-a16598c0c5c8` y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor.

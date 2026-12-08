@@ -41,6 +41,7 @@ Quedan fuera:
   - danger, a fila roja;
   - un quiet que acompaña a esas filas, a fila azul;
   - el primary y el quiet que va solo no cambian.
+  - sin ningún uso, la variante `danger` de `Button` sale del kit.
 - **D5. Pantallas con filas.** Todas siguen la regla de D4:
   - Ajustes: «Abrir Tu cuenta y este teléfono».
   - Tu cuenta y este teléfono: «Guardar todo ahora», con la nube, y las acciones de cada aviso.

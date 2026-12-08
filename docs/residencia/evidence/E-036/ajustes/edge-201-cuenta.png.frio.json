@@ -1,0 +1,41 @@
+{
+  "captura": "edge-201-cuenta.png",
+  "sha256": "8e74f99d24713fbf329e07a52fa2135dbc6eb8758ab0e2a7c9240dd4023659a4",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T18:31:48.952Z",
+  "esperado": {
+    "proposito": "Tu cuenta y este teléfono: ver si entraste con tu cuenta y guardar todo lo pendiente",
+    "accion_principal": "Guardar todo ahora"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para iniciar sesión con mi cuenta personal y sincronizar la información de mi taller en la nube.",
+    "accion_principal": "Entrar a mi cuenta para que mis pedidos, clientes y catálogo se guarden en internet y no solo en este celular.",
+    "dudas": [
+      "Si ya tengo datos guardados en el teléfono, ¿se van a borrar todos definitivamente al entrar?",
+      "¿Ya tengo una cuenta creada o tengo que registrarme en algún otro lado primero?",
+      "¿Puedo tener la aplicación abierta en dos teléfonos al mismo tiempo?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que el propósito es la sincronización de datos con su cuenta y la acción de asegurar el guardado de la información.",
+  "primer_vistazo": {
+    "esperado": [
+      "Tu cuenta",
+      "Guardar todo ahora"
+    ],
+    "miro": [
+      "el botón rectangular grande de color azul en la parte inferior del recuadro blanco",
+      "el bloque de texto de color amarillo/naranja en la parte superior del recuadro blanco",
+      "el gran recuadro blanco con esquinas redondeadas que ocupa el centro de la pantalla"
+    ],
+    "zonas": [
+      2,
+      0,
+      0
+    ],
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
+  }
+}

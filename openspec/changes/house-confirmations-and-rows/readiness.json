@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 201,
+  "change": "house-confirmations-and-rows",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · OpenSpec en modo estricto, 19 de 19 con el change abierto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Propuesta, TLDR, línea base, diseño, tareas, delta de product-experience, readiness, revisión del estado de la residencia y E-036 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Enlaces relativos a las capturas y registros de E-036/, al assessment de deuda y al change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · docs/residencia/evidence/README.md → E-036.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Separa PASS, SKIP y FALLA aceptada por Ignacio; solo datos ficticios y fotos demo versionadas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · App 51 archivos y 537 pruebas de Vitest, 9 de Node y tsc; recorridos de Edge de la ficha del ramo, Catálogo, fechas especiales, detalle del pedido, pagos, Ajustes, conversión a pedido y carga desde Excel en PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Ventana con role dialog, aria-modal y nombre; Escape, atrás y el velo la cierran y el foco vuelve al control que la abrió; filas y texto rojo de 48 px o más.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Capturas de Edge comparadas con C1, C2 y B de la ronda 1 elegidas por Ignacio; contrato de diseño con quince mutaciones negativas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Edge a 320×560 y 360×800; la ventana de borrar cabe completa en 320×560 y no hay desborde horizontal.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · El diff desde main no cambia package.json ni archivos de bloqueo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/; capturas con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/house-confirmations-and-rows/proposal.md",
+      "justification": "Issue #201 con pre-propose 13/13 PASS y la elección «1. C · 2. C · 3. B» en su comentario del 8 dic 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/house-confirmations-and-rows/proposal.md",
+      "justification": "Superficies documentation y ui; no cambian product/shared, el Worker, D1 ni las dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+      "justification": "Capturas de Edge comparadas con el prototipo de la ronda 1 de #201 que eligió Ignacio: ventana anclada a «‹ Catálogo» y a «Borrar este ramo», y filas en lugar de cajas.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+      "justification": "Verificado en Edge: Escape, el velo y atrás cierran la ventana y devuelven el foco; los nombres accesibles de «Quitar» conservan el insumo. TalkBack y el Galaxy S21 quedan en SKIP para el siguiente lote de APK; no se cuentan como verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+      "justification": "Revisión de código y diseño con OpenCode big-pickle el 8 dic 2026: cero Blockers y cero Majors. Los tres Minors se descartaron con su razón y la pregunta del foco se respondió (ModalFocusTrap de react-native-web); ver E-036.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+      "justification": "E-036, TLDR, línea base, diseño y spec revisados; cada decisión enlaza la elección de Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+      "justification": "E-036 registra el alcance decidido por diseño (ventana solo en la ficha del ramo, filas fuera de Catálogo), la salida de la variante danger y las dos preguntas para Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+      "justification": "Los recorridos conservan los estados deshabilitados de «Confirmar cancelación» y «Anotar en el pedido elegido», el guardado en curso de la ficha y los avisos de error; el cambio no toca carga ni red.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit de la interfaz; no hay datos, contratos ni dependencias que migrar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+    "justification": "El cambio solo toca componentes visuales del kit y de las pantallas; las acciones y sus estados siguen iguales, comprobado en los recorridos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-036-house-confirmations-and-rows.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "house-confirmations-and-rows",
+  "date": "2026-12-08",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "#201 aplica la elección «1. C · 2. C · 3. B» de Ignacio y cumple la recuperación de la excepción debt-a16598c0c5c8 (E-036). El registro no la pasa a resolved: el assessment catalog-tabs-grid-saneamiento la declaró como excepción, y project-os 'debt check' re-aplica ese assessment, que lanza 'no admite excepción' sobre un item resuelto y deja el check en FAIL. Se reporta al constructor y la excepción queda vigente hasta 2027-03-08. No se captura deuda nueva porque el plan product-roadmap está en 4/5. Los Notice info y error, las Card y las Tag quedan como preguntas de diseño para Ignacio en el PR."
+}

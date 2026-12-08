@@ -1,0 +1,42 @@
+{
+  "captura": "ficha-salir.png",
+  "sha256": "cb4c2126cc1f6f81bbfc5870e21e446ee68fae9217d189e1266ecf2d3669bd20",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T18:28:08.767Z",
+  "esperado": {
+    "proposito": "Ficha del ramo: al salir con cambios sin guardar, una ventana pregunta si descartas los cambios o sigues editando",
+    "accion_principal": "Descartar cambios: sales del ramo sin guardar lo que cambiaste"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para configurar las diferentes presentaciones y tamaños de un producto dentro del catálogo.",
+    "accion_principal": "Se cerrará el aviso y me dejará seguir modificando los tamaños y cantidades que estoy editando.",
+    "dudas": [
+      "¿Por qué dice 'Guardar ramo' abajo si estoy en la pestaña de Catálogo?",
+      "¿Cuál es el límite máximo que permite la app para el importe de 'Deluxe'?",
+      "¿Por qué me deja poner decimales como 2.5 en la cantidad?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario no identificó que la pantalla es un aviso de confirmación para descartar cambios, sino que cree que es una configuración de productos.",
+  "primer_vistazo": {
+    "esperado": [
+      "la ventana con Descartar cambios y Seguir editando",
+      "el resto de la ficha",
+      "Guardar ramo"
+    ],
+    "miro": [
+      "el recuadro blanco grande y rectangular en la parte superior central",
+      "la franja rosa larga y horizontal en la zona inferior media",
+      "el icono azul pequeño en el centro de la barra inferior"
+    ],
+    "zonas": [
+      1,
+      2,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
