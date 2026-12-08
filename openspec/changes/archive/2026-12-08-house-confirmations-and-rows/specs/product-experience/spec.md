@@ -9,7 +9,7 @@ Outside «Catálogo», the app SHALL NOT show white boxed buttons or boxed warni
 - every other secondary or destructive action outside «Catálogo» SHALL be a row of at least 48 px with a thin line above it, in ink, red for what deletes or cancels, or blue for the way back. A row SHALL keep its icon, and each group of rows SHALL close with a thin line below;
 - every warning SHALL be a line of dark gold text with no background or border.
 
-The outline buttons of the quote preview, the primary buttons and the lone text buttons SHALL stay as they are. An automated contract test SHALL fail when a white boxed button or a boxed warning comes back.
+The outline buttons of the quote preview, the primary buttons and the lone text buttons SHALL stay as they are. In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL sit on the cream without a card, and that its only action, «Entrar con mi cuenta», SHALL be an ink outline button with no fill. An automated contract test SHALL fail when a white boxed button or a boxed warning comes back.
 
 #### Scenario: Leaving the bouquet file with changes
 - **WHEN** the florist goes back or changes tab with unsaved changes in a bouquet

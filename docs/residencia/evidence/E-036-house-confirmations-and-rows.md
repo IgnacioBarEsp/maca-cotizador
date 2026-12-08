@@ -2,7 +2,7 @@
 
 - Fecha: 8 de diciembre de 2026.
 - Issue: [#201](https://github.com/IgnacioBarEsp/maca-cotizador/issues/201).
-- Change OpenSpec: [house-confirmations-and-rows](../../../openspec/changes/house-confirmations-and-rows/proposal.md).
+- Change OpenSpec: [2026-12-08-house-confirmations-and-rows](../../../openspec/changes/archive/2026-12-08-house-confirmations-and-rows/proposal.md).
 - Diseño aprobado: «1. C · 2. C · 3. B», que Ignacio eligió en la ronda 1 el 8 de diciembre de 2026 ([comentario en #201](https://github.com/IgnacioBarEsp/maca-cotizador/issues/201#issuecomment-7526213340)). En esa ronda, la FALLA de la prueba en frío de C1 quedó aceptada por Ignacio, igual que los divisores en grupos de 2 o 3 filas. En la ronda 2, para «Tu cuenta y este teléfono», eligió la alternativa A: sin tarjeta y con contorno de tinta (chat del 8 de diciembre de 2026).
 - Datos: los fixtures ficticios de los recorridos y las fotos demo versionadas de `landing/assets/fotos/`.
 
@@ -70,7 +70,7 @@ Los recorridos las regeneran con `MACA_BOUQUET_CAPTURE_DIR`, `MACA_ORDER_DETAIL_
 | Datos repetidos | Ninguno. La copia elevada repite el control que la florista tocó, como la cámara de la foto |
 | ¿Se arregla con el dato? | No: los textos son correctos y lo que rompe la regla es la forma de caja (paso 0) |
 | Prueba en frío | Señal, Gemma 4 12B local.<br>- Borrar: **PASA** («editar o eliminar un ramo del catálogo»; acción: confirmar la eliminación).<br>- Cancelación: **PASA** («cancelar un pedido … y elegir qué tipo de acuerdo se hizo»).<br>- Tu cuenta con A, en Edge: **PASA** («iniciar sesión … y sincronizar mis datos con mi cuenta personal»).<br>- Salir con cambios: **FALLA**. El modelo lee la ficha de fondo como configuración de tamaños y toma «Seguir editando» por la acción. Es la misma FALLA que C1 tuvo en la ronda 1, aceptada por Ignacio al elegir C según el protocolo 08.<br>Registros: [salir](E-036/ficha-salir.png.frio.json), [borrar](E-036/ficha-borrar.png.frio.json), [cancelación](E-036/pedido/cancelacion.png.frio.json) y [Tu cuenta](E-036/ajustes/edge-201-cuenta.png.frio.json) |
-| Primer vistazo | Señal.<br>- Salir, borrar y cancelación: **PASA**. En las dos ventanas se ve primero la ventana; en la cancelación, la fila roja y luego el acuerdo.<br>- Tu cuenta antes de la ronda 2: **FALLA**. Se veía primero el botón relleno «Entrar con mi cuenta». Ignacio no la aceptó y pidió corregirla, y de ahí salió la ronda 2.<br>- Tu cuenta con A, en Edge: **FALLA**, registrada tal como salió y pendiente de Ignacio. El modelo ve título → los dos campos → el contorno. La acción ya no se ve antes que lo importante, pero el aviso dorado no queda entre las tres primeras zonas. Con el mismo diseño, la captura del prototipo dio **PASA**: el modelo cambia de respuesta entre corridas |
+| Primer vistazo | Señal.<br>- Salir, borrar y cancelación: **PASA**. En las dos ventanas se ve primero la ventana; en la cancelación, la fila roja y luego el acuerdo.<br>- Tu cuenta antes de la ronda 2: **FALLA**. Se veía primero el botón relleno «Entrar con mi cuenta». Ignacio no la aceptó y pidió corregirla, y de ahí salió la ronda 2.<br>- Tu cuenta con A, en Edge: **FALLA**, aceptada por Ignacio el 8 de diciembre de 2026 («Sí, la acepto»). El modelo ve título → los dos campos → el contorno. La acción ya no se ve antes que lo importante, pero el aviso dorado no queda entre las tres primeras zonas. Con el mismo diseño, la captura del prototipo dio **PASA**: el modelo cambia de respuesta entre corridas |
 | Tamaños de texto | Se copian de la ventana de la foto (#120): filas de 48 px en serif 16.5 y papel de 264 px. Las filas usan `type.strong` y el texto rojo usa `type.button` a 15 px, como «Quitar» en la ficha del insumo. El aviso warn usa `type.small` en seminegrita. No se inventaron tamaños |
 | Contraste | Sobre crema y papel: dorado oscuro `#755B00` 5.7:1 y 6.4:1, rojo `#9B2C2C` 6.7:1 y 7.4:1, azul `#4A6D8C` 4.8:1 y 5.4:1, tinta `#2E4A63` 8.2:1 y 9.1:1. Todos superan 4.5:1 |
 | Objetivos de 48 px | **PASS** en Edge: las filas de la ventana, «Borrar este ramo», «Confirmar cancelación» y «Anotar en el pedido elegido» miden 48 px o más. Las filas y `TextAction` tienen un mínimo de 48 px en el kit, y el contrato lo exige |
@@ -88,7 +88,7 @@ Revisión independiente con OpenCode `big-pickle` de las dos mitades, código y 
 
 ## Ronda 2: Tu cuenta y este teléfono
 
-Ignacio no aceptó la FALLA del primer vistazo de Tu cuenta («No, corrígela»), así que se hizo una ronda solo para esa sección, según el protocolo 08.
+Ignacio no aceptó que Tu cuenta no pasara el primer vistazo («No, corrígela»), así que se hizo una ronda solo para esa sección, según el protocolo 08.
 - **Paso 0:** no se arregla con un dato. Los textos están bien; fallan el peso del botón relleno y la tarjeta blanca, que además rompen P3 y la regla de hegemonía.
 - **Modelo mental:** la florista abre la pantalla para saber si lo que guarda queda solo en su teléfono o también en la cuenta que comparte con su socia, y entra una sola vez con el correo y la contraseña que le da Ignacio. Fuentes: el texto con sesión («Lo que guardes aquí también lo ve tu socia»), E-032 y la regla de hegemonía.
 - **Alternativas** (prototipo privado en `docs/residencia/private/auditoria-pantallas/cajas-blancas-201/`, con datos ficticios):
@@ -99,4 +99,5 @@ Ignacio no aceptó la FALLA del primer vistazo de Tu cuenta («No, corrígela»)
   - prueba en frío: **PASA** en hoy, A, B y C;
   - primer vistazo: **PASA** en A, B y C. El diseño de hoy no pasa (título → botón relleno → tarjeta), igual que en Edge.
 - **Elección:** Ignacio eligió **A** al ver el prototipo, el 8 de diciembre de 2026.
+- **Señal en Edge:** con A programada, la prueba en frío **PASA** y la FALLA del primer vistazo quedó aceptada por Ignacio («Sí, la acepto», 8 de diciembre de 2026).
 - **Crítica externa:** SKIP. Ignacio eligió antes de pedirla y el cambio es de una sola sección. No se cuenta como hecha.
