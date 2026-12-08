@@ -211,7 +211,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
                 )}
               </Row>
               {photoPanel && !photoRejected && (
-                <Button compact variant="quiet" label="Cerrar opciones de foto" onPress={() => { setPhotoPanel(false); focus('photoButton'); }} />
+                <Button compact variant="quiet" label="Cerrar opciones de foto" style={styles.closeOptions} onPress={() => { setPhotoPanel(false); focus('photoButton'); }} />
               )}
             </View>
           ) : (
@@ -270,6 +270,7 @@ const styles = StyleSheet.create({
   gapXs: { gap: space.xs },
   photoOptions: { gap: space.xs },
   photoAction: { alignItems: 'flex-end' },
+  closeOptions: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   quietTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
   quietTapText: { ...type.button, fontSize: 15, color: color.blue },
 });
