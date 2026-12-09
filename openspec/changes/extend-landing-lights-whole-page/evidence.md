@@ -1537,3 +1537,30 @@ Causas encontradas y arreglos:
 Lo que no cambió: la primera pintura (3.4 s con esa red) y el peso inicial (1.6 MB). Lo que sigue pesando y se dejó por
 diseño: el crecimiento de las ramas con GSAP y el viaje del cielo. Pendiente: revisión de dos mitades de esta pasada
 (5.6/6.9) y la prueba en el S21.
+
+## QA completa sobre la pasada de producción, commit 10e1500 (10 dic, sesión principal)
+
+Versiones: `app.js?v=20261210p10`, `tanda-2.css?v=20261210p10`, `luz-interacciones.js?v=20261210p10`,
+`landings.js` y `landings.css?v=20261210co`, `luz-de-tarde.js?v=20261210vt`, `luz-de-tarde.css?v=20261210vt2` y
+`ramas-tarde.js?v=20261210lz`. En el árbol solo queda sin commit un comentario de `styles.css`.
+
+- **`qa-letras-madrugada` adaptada a la decisión de Ignacio** (10 dic: voz y letras de Madrugada solo de
+  computadora, > 679 px).
+  - La H y el renglón se miden a 768 × 1024, el ancho más angosto con huevo, y a 1280 × 800. El movimiento
+    reducido se mide a 768.
+  - A 390 × 844 la prueba fuerza el huevo y comprueba que no se piden la voz cantada, la fuente ni
+    `letras-madrugada.*`, que el escenario no se activa y que no hay ninguna frase.
+- **PASS:**
+  - **letras, 2 de 2:**
+    - H visible en 26 de 30 muestras, 0 frases encima de controles, 0 cortes;
+    - renglón vivo en 30 de 30;
+    - recorrido de la canción: 1742 pasos y como máximo 1 frase a la vez;
+    - celular: 0 cargas del huevo, escenario inactivo, 0 frases.
+  - **Cómo pedir:** teclado en la guía y las preguntas, 20 ramos (13 redondos), línea dorada 2D→3D y 0 errores.
+  - **Sonda de la vitrina y del modal:**
+    - a 390 y 1280, sobre D y sobre flechas, sin ningún reintento de desplazamiento;
+    - «Ver foto» centrada, «Pausar» sin pintar y ningún aviso de pausa, arrastre o carga a la vista;
+    - las flechas van de Lyla a Alexia y vuelven;
+    - 0 errores.
+  - **WhatsApp:** solo `wa-fab` en Redes a 360, 390 y 1280.
+  - **Las demás QA:** Nosotras, r10, luz-de-tarde y transición.
