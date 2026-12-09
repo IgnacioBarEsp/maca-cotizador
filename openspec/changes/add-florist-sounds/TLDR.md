@@ -1,0 +1,3 @@
+# Sonidos de florería en la app
+
+Implementa #116 (`add-florist-sounds`) con las tomas que Ignacio eligió de oído el 9 de diciembre de 2026 en el taller de sonido de la app. En el teléfono suenan cinco momentos, cada uno junto con la vibración que ya tiene: canasta al apartar un pedido, punteo al enviar una cotización, moneda al registrar un pago (monedas si lo liquida), ola pequeña al entregar y hoja satinada al tocar un ramo. «Sonidos» se agrega a Preferencias, encendido de fábrica; con el teléfono en silencio no suena y en la web no hay sonidos. La toma de la clienta de casa queda lista para la ola 3 de #127.

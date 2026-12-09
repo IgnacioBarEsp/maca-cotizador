@@ -1,0 +1,11 @@
+# Tareas: `add-florist-sounds` (#116)
+
+- [ ] 1. Crear el change OpenSpec `add-florist-sounds` (propuesta, TLDR, línea base, diseño, tareas, readiness y delta de `product-experience`) y validarlo en modo estricto.
+- [ ] 2. Agregar `expo-audio` con `npx expo install`, declarar su plugin sin micrófono ni reproducción en segundo plano y comprobar los permisos de Android con `expo config --type introspect`.
+- [ ] 3. Copiar las siete tomas a `product/app/assets/sounds/` con su `LICENCIAS.md` y medir duración, peso y volumen.
+- [ ] 4. Crear `platform/sounds.ts` y `platform/sounds.native.ts`, y agregar `sounds` a `preferences-store.ts`.
+- [ ] 5. Agregar «Sonidos» a Preferencias y conectar los cinco momentos: pedido, envío, pago, entrega y ramo.
+- [ ] 6. Pruebas de Vitest del módulo, de la preferencia, de la fila y de cada momento. Ejecutar Vitest y `tsc`.
+- [ ] 7. Recorrido de Edge de Preferencias en 360 × 800 y 320 × 560, con la captura en `E-040/`, y prueba en frío y primer vistazo.
+- [ ] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
+- [ ] 9. Redactar E-040 con la autoauditoría del paso 5 y pasar `sdd:ready:archive --run-local` y los checks del constructor.
