@@ -952,6 +952,7 @@
         tieneJumbo: Boolean(item.tieneJumbo),
         modelo3d: modeloParaPantalla(rawModel),
         encuadre,
+        vitrina: item.vitrina === true, // RT-C07 (10 dic): la vitrina abre en este ramo aunque no sea el primero.
         mood: polish.mood || "cream"
       };
     });
@@ -962,7 +963,7 @@
 
   async function loadModelos3dMap() {
     try {
-      const response = await fetch("modelos3d.json?v=20261207");
+      const response = await fetch("modelos3d.json?v=20261210rt");
       if (!response.ok) return {};
       const data = await response.json();
       return data && typeof data === "object" && !Array.isArray(data) ? data : {};

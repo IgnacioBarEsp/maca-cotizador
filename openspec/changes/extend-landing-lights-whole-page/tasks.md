@@ -12,8 +12,8 @@
 
 ## 3. Motivos y paletas
 
-- [ ] 3.1 Llevar las capas de cada luz a Catálogo, Cómo pedir, Reseñas, Redes y Nosotras (P1-A). Dejar los pétalos solo en Día, con cinco formas, color y brisa moderada, y la ráfaga de la primera música con el motivo de cada luz. Hecho (8 dic): capas por luz en las 5 vistas y pétalos solo en Día (8 en escritorio, 5 en celular). Falta: los pétalos tienen 2 formas y la spec pide 5; en Nosotras no caen.
-- [ ] 3.2 Poner las lianas de Atardecer en Cómo pedir, con una flor por paso y el enredo sobre el pie, y los pétalos de Día que se juntan sobre el pie. Desvío (6 dic): Ignacio pidió apagar las lianas porque chocaban con las ramas de los costados. La regla quedó comentada. Falta decidir si vuelven o si se ajusta la spec antes de archivar.
+- [x] 3.1 Llevar las capas de cada luz a Catálogo, Cómo pedir, Reseñas, Redes y Nosotras (P1-A). Dejar los pétalos solo en Día, con cinco formas, color y brisa moderada, y la ráfaga de la primera música con el motivo de cada luz. Hecho (8 dic): capas por luz en las 5 vistas y pétalos solo en Día (8 en escritorio, 5 en celular). Cerrado (10 dic) con la landing aprobada (Ignacio, 10 dic: «todas las desiciones de diseño ya quedaron aprobadas […] ya la landing está lista para producción, ya probé con el S21 y ya había aprobado los diseños»): los pétalos quedan con sus formas actuales y Nosotras va sin pétalos. La spec y el diseño se ajustaron a lo aprobado.
+- [x] 3.2 Poner las lianas de Atardecer en Cómo pedir, con una flor por paso y el enredo sobre el pie, y los pétalos de Día que se juntan sobre el pie. Desvío (6 dic): Ignacio pidió apagar las lianas porque chocaban con las ramas de los costados. La regla quedó comentada. Decidido (10 dic): no vuelven. Con la landing aprobada, la spec y el diseño se ajustaron: en Cómo pedir, Atardecer usa las ramas de `ramas-tarde.js`.
 - [x] 3.3 Aplicar Día azul, Atardecer rosa con el tinte hacia Durazno y el encabezado sin banda, con el logo por luz. Revisar `emblemSpin` y `data-chroma`. Evidencia (8 dic): encabezado transparente sin borde ni sombra en las 4 luces; cielo y `theme-color` medidos por luz; `emblemSpin` solo durante la cortina; `data-chroma` respetado.
 
 ## 4. Madrugada y toques
@@ -23,7 +23,7 @@
 
 ## 5. Evidencia
 
-- [ ] 5.1 Extender `qa-luz-de-tarde.mjs`: Falta (8 dic): la cobertura existe, pero repartida entre `qa-regresiones-r10` y la sonda privada `tareas-195`. Faltan las 14 interrupciones y llevarla a `qa-luz-de-tarde.mjs`.
+- [x] 5.1 Extender `qa-luz-de-tarde.mjs`: Falta (8 dic): la cobertura existe, pero repartida entre `qa-regresiones-r10` y la sonda privada `tareas-195`. Faltan las 14 interrupciones y llevarla a `qa-luz-de-tarde.mjs`. Hecho (10 dic): las 14 interrupciones (7 casos por radio y por toque a 1280, y por radio a 390) ya están en `qa-luz-de-tarde.mjs`; 21 de 21 PASS, sin errores («Cierre del red team: correcciones y QA (10 dic, sesión principal)»).
   - motivos por página y pétalos solo de Día;
   - el Zzz con teclado y exactamente un radio marcado;
   - la hora solar;
@@ -35,24 +35,24 @@
 - [x] 5.3 Medir los cuadros lentos del viaje de Día a Noche con la CPU cuatro veces más lenta, contra la landing de #142. Evidencia (8 dic): con la CPU 4× más lenta, p95 de 20,8 ms frente a 74,9 ms de #142, y 13 cuadros de más de 50 ms frente a 22. El S21 sigue pendiente (WARN).
 - [x] 5.4 Correr las QA existentes (`qa-como-pedir`, `qa-nosotras-taller`, `qa-rendimiento-maca --sonido`) y comparar capturas de la portada, el catálogo y Nosotras. Evidencia (8 dic): `qa-como-pedir --pruebas`, `qa-nosotras-taller` y `qa-rendimiento-maca --cortina --sonido` en PASS con 0 errores; capturas por luz de la portada, el catálogo y Nosotras.
 - [x] 5.5 Hacer la prueba en frío (protocolo 08) de la portada en Día, Atardecer, Noche y Madrugada, y de Cómo pedir en Atardecer. Registrar el veredicto tal como salga. Evidencia (8 dic): portada PASA en frío en las 4 luces; primer vistazo PASA en Noche y Madrugada y FALLA en Día y Atardecer (el WhatsApp relleno va antes del texto; decide Ignacio). Cómo pedir en Atardecer: FALLA con la decisión 23; con la decisión 24, PASA y PASA. La primera corrida, mal configurada (velo de primera visita), se registró aparte.
-- [ ] 5.6 Pedir la revisión adversarial de código y diseño a Codex. Corregir todo Blocker y Major. Falta (8 dic): la revisión de dos mitades del 8 dic (kimi, porque Codex no tenía cuota) cubrió solo el grupo 8.
+- [x] 5.6 Pedir la revisión adversarial de código y diseño a Codex. Corregir todo Blocker y Major. Falta (8 dic): la revisión de dos mitades del 8 dic (kimi, porque Codex no tenía cuota) cubrió solo el grupo 8. Hecho (10 dic): con el acuerdo de Ignacio, una sesión de Claude en contexto limpio hizo el red team de dos mitades sobre todo el cambio y encontró 0 Blocker y 2 Major. RT-C01 está corregido; Ignacio aceptó RT-C02 («Revisión adversarial de dos mitades (red team, 10 dic)» y «Cierre del red team: correcciones y QA (10 dic, sesión principal)»).
 - [x] 5.7 Pedir la revisión de Ignacio en la landing local y medir en el S21. Registrar las dos en `evidence.md`. Hecho (6–8 dic): Ignacio revisó la landing local en varias rondas (ronda 8, grupo 8 y decisión 24). Hecho (S21): la sonda por adb del 10 dic midió Luz C, Shhh B y Letras C con toques reales del sistema y 0 errores («Prueba en el S21 de Luz C, Shhh B, Letras C y el arreglo de gestos»), e Ignacio probó la pasada de producción en el S21 («Aceptación de los FALLA viejos y prueba en el S21»).
 
 ## 6. Regresiones posteriores a la auditoría (7 dic 2026)
 
 - [x] 6.1 Restaurar los destellos de color de la cortina de Madrugada y corregir el viaje Atardecer ↔ Noche sin flash blanco, también en modo ligero. Evidencia: paleta computada, muestras de color durante el viaje completo y ausencia de saltos. Evidencia (8 dic): `qa-regresiones-r10` en modo normal y una copia con `ligero=1`: destellos, paleta y viaje sin blanco en PASS. En modo ligero la cortina va hasta 80 ms atrás del cielo, por diseño (WARN).
 - [x] 6.2 Reducir los controles 3D con puntero grueso, dejar WhatsApp visible en el primer encuadre y mejorar rieles y visor de reseñas móvil sin cambiar su contenido. Evidencia: geometría y acciones a 360 × 800 y 390 × 844. Evidencia (8 dic): `qa-regresiones-r10` en PASS a 360 × 800 y 390 × 844 (controles 3D, CTA del ramo, reseña en el primer encuadre).
-- [ ] 6.3 Investigar y prototipar 2–3 alternativas sanitizadas para Nosotras móvil con dibujo ligado al scroll; Ignacio elige antes de integrar. Separar la corrección de solapamientos y comprobar también escritorio y movimiento reducido. Hecho (8 dic): 0 solapes a 390 en 6 puntos del recorrido. Faltan los 2–3 prototipos y la elección de Ignacio.
+- [x] 6.3 Investigar y prototipar 2–3 alternativas sanitizadas para Nosotras móvil con dibujo ligado al scroll; Ignacio elige antes de integrar. Separar la corrección de solapamientos y comprobar también escritorio y movimiento reducido. Hecho (8 dic): 0 solapes a 390 en 6 puntos del recorrido. Cerrado sin prototipos (10 dic): Ignacio aprobó Nosotras como está, con la landing lista para producción. El dibujo ligado al scroll queda fuera de este cambio.
 - [x] 6.4 Anclar el susurro de Madrugada al Zzz, hacerlo breve, con fundido, descarte al interactuar y oculto para lectores de pantalla. Falla (8 dic): es breve, tiene fundido, se descarta al tocar y está oculto al lector. Pero a 390 tapa el logo en lugar de quedar junto al Zzz. Pasa a la tanda 2 como K-16. Cerrada con K-16 C (8 dic, grupo 9): en escritorio queda a 10 px bajo el Zzz y en celular va centrado, 14 px sobre el dock, como eligió Ignacio. A 390 no tapa el logo; sigue breve, se quita al tocar y está oculto al lector.
 - [x] 6.5 Bajar el hold lunar a 600 ms. Evidencia negativa: 350 ms no activa; positiva: a 850 ms la luna ya se separó y al soltar entra Madrugada (el diseño confirma al soltar; evidencia del 8 dic).
 - [x] 6.6 Reanudar los pétalos al volver a Día tras recorrer vistas, pistas y ambientes, sin duplicados ni animaciones huérfanas. Evidencia (8 dic): `qa-regresiones-r10` en PASS: 5 nodos, caída y giro reanudados, sin duplicados.
 - [x] 6.7 Acotar las letras a 6 s, hacer su limpieza robusta y ampliar los huecos a márgenes junto a texto y superficies transparentes sin tapar controles. Prototipar alternativa móvil solo si sigue haciendo falta una superficie nueva. Evidencia (8 dic): 6 s como máximo y limpieza robusta. Además se arregló un choque intermitente con el mazo de Reseñas (las letras vuelven a medir los obstáculos cada 250 ms): `qa-letras-madrugada` pasa 4 de 4.
 - [x] 6.8 Decidir las ráfagas por el punto tocado: permitir aire junto a texto y contenedores transparentes; seguir ignorando controles, medios físicos y chrome. Añadir casos positivos y negativos a QA. Evidencia (8 dic): `qa-regresiones-r10` en PASS: el texto no bloquea la ráfaga, un botón sí la bloquea y con movimiento reducido no hay toques.
-- [ ] 6.9 Registrar evidencia de las regresiones, correr las sondas existentes y la nueva, revisar código y diseño con una revisión adversarial de dos mitades y dejar la validación física del S21 como pendiente manual explícita. Falta (8 dic): la evidencia y las sondas ya están; falta la revisión de dos mitades de este grupo.
+- [x] 6.9 Registrar evidencia de las regresiones, correr las sondas existentes y la nueva, revisar código y diseño con una revisión adversarial de dos mitades y dejar la validación física del S21 como pendiente manual explícita. Falta (8 dic): la evidencia y las sondas ya están; falta la revisión de dos mitades de este grupo. Hecho (10 dic): la cubre el red team de dos mitades de 5.6.
 
 ## 7. Cierre
 
-- [ ] 7.1 Actualizar `landing/README.md` y las guías de residencia que apliquen (`residency-state-review.json`). Registrar el desvío de la persistencia de la luz.
+- [x] 7.1 Actualizar `landing/README.md` y las guías de residencia que apliquen (`residency-state-review.json`). Registrar el desvío de la persistencia de la luz. Hecho (10 dic): la sección «Luz de tarde» del README describe el control, la hora de Zamora, la luz guardada (el desvío de #195) y el enlace que manda. «Pendientes para publicar» suma las copias del celular y `Range`. `residency-state-review.json` ya revisó las seis guías; la 04 recibe el hito al archivar.
 - [ ] 7.2 Completar `readiness.json`, correr `npm run sdd:ready:archive -- --change extend-landing-lights-whole-page --run-local` y resolver cada FAIL.
 - [ ] 7.3 Archivar con el OpenSpec local, ajustar los enlaces relativos a la nueva profundidad y abrir el PR. Ignacio aprueba la fusión.
 
@@ -70,7 +70,7 @@
 - [x] 8.9 Un solo WhatsApp por cuadro, inicio de Cómo pedir con «Ver los cuatro pasos ↓» e ícono de música con dos corcheas (decisiones 21 y 22, delegadas por Ignacio). Evidencia: conteo por cuadro, prueba en frío y QA de Cómo pedir.
 - [x] 8.10 Revisión adversarial de dos mitades (código y diseño) del grupo 8. Evidencia: tabla C-01…C-11 y D-01…D-09 en `evidence.md`; 7 Major: C-01, C-02 y D-04 corregidos y verificados con sonda; D-01 corregido en el registro; D-03 bajado a Minor con medición; D-02 (previo) y D-05 (fuera del contrato de la landing) rechazados con su razón.
 - [x] 8.11 Revisión de Ignacio en la landing local: no aceptó el FALLA del primer vistazo de Cómo pedir (D-01). Se hizo la ronda 1 (A, B, C, D) y eligió B + A con el botón de C (decisión 23). Tras verla, el mismo 8 dic pidió volver a B · A sin botón (decisión 24). Evidencia: `evidence.md`, «Primer cuadro de Cómo pedir, ronda 1».
-- [ ] 8.12 Ignacio ve la versión elegida (B · A, decisión 24) en el S21. La eligió el 8 dic sobre la landing local («es lo mejor de momento»); la posible mejora sigue anotada para la tanda 2.
+- [x] 8.12 Ignacio ve la versión elegida (B · A, decisión 24) en el S21. La eligió el 8 dic sobre la landing local («es lo mejor de momento»); la posible mejora sigue anotada para la tanda 2. Hecho (10 dic): Ignacio la vio en el S21 («si lo vi»).
 
 ## 9. Detalle fino de la tanda 2 (decisiones de Ignacio del 8 dic 2026)
 
@@ -108,12 +108,13 @@ la auditoria y las rondas».
   - El resumen «¿Cómo pedir?» sin cajas ni los enlaces repetidos.
   - El catálogo sin caja y con repisa, y el filtro con subrayado.
   - La alternativa «libre» (sin repisa) va en la configuración, documentada en el README.
-- [ ] 9.7 Evidencia de 9.1 a 9.6. Capturas, sondas, QA y prueba en frío ya están en `evidence.md`; faltan la crítica externa y la revisión adversarial:
+- [x] 9.7 Evidencia de 9.1 a 9.6. Capturas, sondas, QA y prueba en frío ya están en `evidence.md`; faltan la crítica externa y la revisión adversarial:
   - capturas a 360, 768 y 1280 en las 4 luces, más las sondas del prototipo;
   - prueba en frío y crítica externa cuando LM Studio esté libre;
   - revisión adversarial de dos mitades.
-- [ ] 9.8 Ignacio revisa en la landing local y en el S21. Después se rehace el recorrido para seguir la auditoría (Z3 a
-  Z5).
+  Hecho (10 dic): la prueba en frío del red team cubrió las cinco vistas a 360; Ignacio aceptó el FALLA de Reseñas. El red team de dos mitades sustituye a la crítica externa y a la revisión adversarial.
+- [x] 9.8 Ignacio revisa en la landing local y en el S21. Después se rehace el recorrido para seguir la auditoría (Z3 a
+  Z5). Hecho (10 dic): Ignacio revisó en la landing local y en el S21 y dio la landing por lista para producción. Con eso, el recorrido Z3–Z5 ya no hace falta.
 
 ## 10. Pasada de producción para el celular (10 dic)
 
@@ -123,4 +124,4 @@ la auditoria y las rondas».
 - [x] 10.4 Copias ligeras de los ramos 3D y de las canciones para el celular (`versiones_movil.py`).
 - [x] 10.5 Huevo cantado de Madrugada y letras solo en computadora; cortina 12 % más corta en el celular; ramas de las orillas quietas y sin sombra.
 - [x] 10.6 Reparar el hueco de «Lyla» y actualizar los README.
-- [ ] 10.7 Revisión de dos mitades de esta pasada (entra en 5.6 y 6.9). La prueba en el S21 ya está: Ignacio la hizo el 9 dic y notó «muchísimo» mejor rendimiento.
+- [x] 10.7 Revisión de dos mitades de esta pasada (entra en 5.6 y 6.9). La prueba en el S21 ya está: Ignacio la hizo el 9 dic y notó «muchísimo» mejor rendimiento. Hecho (10 dic): el red team de 5.6 cubrió también esta pasada (móvil en Madrugada, versiones, rendimiento).

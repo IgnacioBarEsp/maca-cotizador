@@ -2,18 +2,23 @@
 
 ### Requirement: Luz de tarde
 
-La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, ligadas a la música, con Madrugada dentro de Noche. Un control de tres estados SHALL estar en el encabezado y dentro del engrane en celular. La elección manual SHALL prevalecer sobre la hora local.
+La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dentro de Noche. Un control de luz con cuatro radios (Día, Atardecer, Noche y Madrugada) SHALL estar en el encabezado y, en pantallas de menos de 560 px, dentro de Ajustes. La página SHALL abrir en la luz de la hora de Zamora; la elección manual y el enlace con `?ambiente=` SHALL prevalecer sobre la hora, y la música no SHALL cambiar la luz.
 
-#### Scenario: Primera música según el sol
-- **WHEN** la persona activa Música por primera vez y no ha elegido una luz a mano
-- **THEN** la landing elige la luz según la salida y la puesta del sol en Zamora (19,98 N, 102,28 O; UTC−6, sin horario de verano):
-  - Noche desde 30 minutos después de la puesta hasta la salida;
+#### Scenario: Primera visita según el sol
+- **WHEN** la persona abre la página sin una luz elegida antes y sin `?ambiente=`
+- **THEN** la página abre en la luz de la hora de Zamora, según la salida y la puesta del sol (19,98 N, 102,28 O; hora de `America/Mexico_City`, UTC−6, sin horario de verano), sin importar la zona horaria del aparato:
+  - Noche desde 30 minutos después de la puesta hasta la salida, vista como Madrugada entre las 00:00 y la salida;
   - Atardecer desde 90 minutos antes de la puesta;
   - Día en el resto del día.
+- **AND** activar Música no cambia la luz.
 
 #### Scenario: Hora solar en diciembre
-- **WHEN** la persona activa Música por primera vez el 5 de diciembre
-- **THEN** la landing enciende Atardecer a las 17:00, Noche a las 18:45 y Día a las 12:00.
+- **WHEN** la persona abre la página por primera vez el 5 de diciembre
+- **THEN** la página abre en Atardecer a las 17:00, en Noche a las 18:45 y en Día a las 12:00.
+
+#### Scenario: El enlace manda
+- **WHEN** la página abre con `?ambiente=dia`, `?ambiente=atardecer` o `?ambiente=noche`
+- **THEN** abre en esa luz aunque haya otra guardada, y `?ambiente=noche` abre en Noche aunque haya una Madrugada guardada.
 
 #### Scenario: Cambio manual
 - **WHEN** la persona elige otra luz en el control
@@ -29,22 +34,22 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, ligadas a la músi
 - **THEN** las bandas claras de pasos, políticas, preguntas frecuentes y pie pasan a azul noche con texto marfil en Noche, y a un papel más cálido y oscuro en Atardecer.
 - **AND** el texto conserva un contraste de al menos 4,5:1.
 
-#### Scenario: Luz en el engrane del celular
-- **WHEN** la pantalla mide menos de 520 px y la persona abre el engrane
-- **THEN** la fila Luz muestra un solo interruptor de 48 px de alto que pasa a la luz siguiente y anuncia la luz actual y la siguiente.
+#### Scenario: Luz en Ajustes del celular
+- **WHEN** la pantalla mide menos de 560 px y la persona abre Ajustes
+- **THEN** la fila Luz muestra la línea de luz con sus cuatro radios y la luna como control, con las mismas funciones que el control del encabezado.
 
 #### Scenario: Movimiento reducido en Luz de tarde
 - **WHEN** la persona usa movimiento reducido
 - **THEN** la luz cambia de una vez, sin viaje del astro ni del cielo y sin capas de transición.
-- **AND** no hay rayos animados, caída de pétalos, brisa, toques ni lianas que crezcan.
+- **AND** no hay rayos animados, caída de pétalos, brisa, toques ni ramas que crezcan; las ramas aparecen ya crecidas.
 
 ## ADDED Requirements
 
 ### Requirement: Cada luz en toda la página
 
 Cada luz SHALL mostrar su motivo en Catálogo, Cómo pedir, Reseñas, Redes y Nosotras, detrás del contenido y sin recibir clics:
-- Día: pétalos;
-- Atardecer: ramas, o lianas en Cómo pedir;
+- Día: pétalos, salvo en Nosotras, que va sin pétalos;
+- Atardecer: ramas;
 - Noche: estrellas;
 - Madrugada: montañas y estrellas.
 
@@ -52,7 +57,7 @@ Los pétalos SHALL ser exclusivos de Día.
 
 #### Scenario: Pétalos de Día
 - **WHEN** la luz es Día y el movimiento está permitido
-- **THEN** caen pétalos de cinco formas con color y vaivén de brisa, a lo más 8 en escritorio y 5 en celular, con una ráfaga cada 20 s.
+- **THEN** caen pétalos con color y vaivén de brisa, a lo más 8 en escritorio y 5 en celular, con una ráfaga cada 20 s.
 - **AND** ningún pétalo pasa sobre los botones.
 
 #### Scenario: Regreso a Día después de navegar
@@ -65,10 +70,14 @@ Los pétalos SHALL ser exclusivos de Día.
 - **THEN** no aparece ningún pétalo de Día en ninguna sublanding.
 - **AND** la ráfaga de la primera música usa hojas al atardecer y estrellas de noche.
 
-#### Scenario: Lianas de Cómo pedir
+#### Scenario: Nosotras sin pétalos
+- **WHEN** la persona abre Nosotras en Día
+- **THEN** no cae ningún pétalo ni pasa la brisa de pétalos.
+
+#### Scenario: Ramas de Atardecer en Cómo pedir
 - **WHEN** la persona recorre Cómo pedir en Atardecer
-- **THEN** una liana en cada borde crece con el recorrido y abre una flor cuando cambia el paso del pedido.
-- **AND** al final, las lianas se enredan sobre el borde del pie sin tapar texto.
+- **THEN** las ramas crecen en las orillas detrás del contenido y no crece ninguna liana.
+- **AND** ninguna rama tapa texto ni botones.
 
 #### Scenario: Paleta propia de Atardecer
 - **WHEN** la luz es Atardecer
@@ -80,8 +89,8 @@ Los pétalos SHALL ser exclusivos de Día.
 Al cambiar de luz, un solo astro SHALL recorrer su arco: Día a la izquierda, Atardecer al centro, y en Noche se vuelve luna a la derecha. El cielo SHALL pasar por las horas intermedias con colores de la paleta de la casa. La tinta del texto SHALL cambiar cuando el cielo cruza cada límite entre claro y oscuro. Las sombras, el arco de la portada y las superficies SHALL seguir al cielo.
 
 #### Scenario: Contraste durante el viaje
-- **WHEN** la luz cambia entre cualesquiera dos luces a 390 × 844
-- **THEN** el título pasa a lo más 0,1 s por debajo de 3:1.
+- **WHEN** la luz cambia entre cualesquiera dos luces a 390 × 844 o a 1280 × 800
+- **THEN** el título pasa a lo más 0,35 s por debajo de 3:1, solo mientras la tinta cruza el límite entre claro y oscuro.
 
 #### Scenario: Contraste en reposo
 - **WHEN** termina el viaje
@@ -102,30 +111,27 @@ Al cambiar de luz, un solo astro SHALL recorrer su arco: Día a la izquierda, At
 
 ### Requirement: Madrugada en Noche
 
-En Noche, la landing SHALL ofrecer un botón Zzz junto a los controles de sonido que alterna entre Noche y Madrugada. El botón SHALL anunciar su estado con `aria-pressed`. La píldora SHALL mostrar el cielo de Madrugada mientras dure. Entre las 00:00 y la salida del sol, la Noche elegida por la hora SHALL verse como Madrugada.
+El control de luz SHALL ofrecer Madrugada como su cuarto radio, sobre el nido al final de la línea; no hay otro botón para Madrugada. El control SHALL mostrar el cielo de Madrugada mientras dure. Entre las 00:00 y la salida del sol, la Noche elegida por la hora SHALL verse como Madrugada.
 
-#### Scenario: Zzz solo de noche
-- **WHEN** la luz es Día o Atardecer
-- **THEN** el botón Zzz no se ve ni recibe foco.
-
-#### Scenario: Alternar Madrugada
-- **WHEN** la persona activa el Zzz en Noche con clic, Enter o Espacio
-- **THEN** la página pasa a Madrugada y la píldora y el botón anuncian Madrugada.
-- **AND** si la persona lo activa otra vez, la página vuelve a Noche.
+#### Scenario: Llegar a Madrugada
+- **WHEN** la persona elige el radio Madrugada, llega a él con → desde Noche, o jala la luna hacia el nido
+- **THEN** la página pasa a Madrugada y el control marca Madrugada.
+- **AND** con ← o eligiendo Noche, la página vuelve a Noche.
 
 #### Scenario: Un solo radio marcado
-- **WHEN** la luz cambia por la píldora, por la fila Luz o por el Zzz
-- **THEN** en todo momento hay exactamente un radio de luz marcado.
+- **WHEN** la luz cambia por el control del encabezado, por el de Ajustes o por la hora
+- **THEN** en todo momento cada control tiene exactamente un radio de luz marcado.
+- **AND** los lectores de pantalla oyen el radio marcado, no las luces por las que pasa el cielo.
 
 #### Scenario: Guiño de Madrugada
 - **WHEN** la página llega a Madrugada por primera vez en la visita
-- **THEN** sale «Shhh… las flores siguen dormidas. Tú elige con calma.» anclado al grupo del Zzz, con fundido y sin tapar el título ni los controles.
-- **AND** el guiño se va solo en unos 3 segundos, al interactuar o al salir de Madrugada, y los lectores de pantalla no lo anuncian.
+- **THEN** sale «Shhh… las flores duermen hasta las 10:30. Elige con calma.» junto al control de luz que se ve, o sobre el dock en el celular, con fundido y sin tapar el título ni los controles.
+- **AND** el guiño se va solo en unos 3 segundos o al salir de Madrugada; un toque, la rueda o una tecla no lo quitan, y los lectores de pantalla no lo anuncian.
 
 #### Scenario: Descubrimiento lunar sin espera excesiva
-- **WHEN** la persona arrastra la luna más allá del borde de Noche y la sostiene
-- **THEN** el anillo completa su avance y activa Madrugada a los 600 ms.
-- **AND** un gesto rápido de menos de 350 ms no activa Madrugada por accidente.
+- **WHEN** la persona sostiene la luna en Noche
+- **THEN** el anillo completa su avance y activa Madrugada a los 1,5 s.
+- **AND** un toque corto no activa Madrugada por accidente.
 
 ### Requirement: Toques en el cielo
 
@@ -155,7 +161,7 @@ La landing SHALL pintar la luz correcta desde el primer cuadro. En teléfonos mo
 #### Scenario: Modo ligero
 - **WHEN** el navegador indica ahorro de datos o un equipo modesto
 - **THEN** el cielo del viaje usa menos cuadros sin destellos blancos ni saltos bruscos entre Atardecer y Noche.
-- **AND** las estrellas, la neblina y las lianas quedan quietas y no caen pétalos.
+- **AND** las estrellas, la neblina y las ramas quedan quietas y no caen pétalos.
 - **AND** la cortina de Madrugada conserva sus destellos champán, durazno y lila, aunque se muestren estáticos.
 
 #### Scenario: Rendimiento del viaje
@@ -178,11 +184,11 @@ Con puntero grueso, los controles 3D SHALL limitarse a «Pausar/Girar» en la vi
 
 ### Requirement: Letras de Madrugada acotadas
 
-La versión cantada y sus letras SHALL existir solo en pantallas de más de 679 px; en el celular Madrugada SHALL sonar con la instrumental de Afternoon Bloom sin descargar la voz, las letras ni su código. Cada frase SHALL desaparecer al terminar su propia ventana cantada o, como máximo, 6 segundos después de entrar, sin esperar la siguiente frase. Al detener el easter egg, todas las letras SHALL retirarse tras el fundido de salida. Las letras SHALL evitar controles y medios físicos, pero el texto y los contenedores transparentes no SHALL consumir sus márgenes vacíos como obstáculos.
+La versión cantada y sus letras SHALL existir solo en pantallas de más de 679 px; en el celular Madrugada SHALL sonar con la instrumental de Afternoon Bloom sin descargar la voz, las letras ni su código. Cada frase SHALL desaparecer al terminar su propia ventana cantada o, como máximo, 8 segundos después de entrar, sin esperar la siguiente frase, y SHALL verse una sola frase a la vez. Al detener el easter egg, todas las letras SHALL retirarse tras el fundido de salida. Las letras SHALL evitar controles y medios físicos, pero el texto y los contenedores transparentes no SHALL consumir sus márgenes vacíos como obstáculos.
 
 #### Scenario: Silencio instrumental largo
-- **WHEN** hay un silencio instrumental de más de 6 segundos después de una frase
-- **THEN** la frase sale con fundido a más tardar 6 segundos después de entrar y no permanece hasta la siguiente frase.
+- **WHEN** hay un silencio instrumental de más de 8 segundos después de una frase
+- **THEN** la frase sale con fundido a más tardar 8 segundos después de entrar y no permanece hasta la siguiente frase.
 
 #### Scenario: Salida y regreso rápidos
 - **WHEN** la persona sale y vuelve a entrar en Madrugada durante el fundido de las letras
@@ -206,8 +212,8 @@ Con movimiento reducido, cada vista SHALL conservar la superficie de su luz y un
 - **THEN** los textos del inicio, los pasos y horarios cumplen el contraste mínimo y el encabezado no tiene banda.
 
 #### Scenario: Noche en el teléfono de referencia
-- **WHEN** la página se abre en Noche a 360 × 800 y aparece el Zzz
-- **THEN** el logo cede ancho con el gesto del hueco y queda a 8 px del primer círculo, sin cambiar la altura del encabezado.
+- **WHEN** la página se abre en Noche a 360 × 800
+- **THEN** el logo queda al menos a 8 px del primer círculo de sonido, sin cambiar la altura del encabezado.
 
 #### Scenario: Un solo WhatsApp por cuadro
 - **WHEN** un botón de WhatsApp de la página está visible al 60 % o más
@@ -220,15 +226,15 @@ Con movimiento reducido, cada vista SHALL conservar la superficie de su luz y un
 
 ### Requirement: Detalle fino de la tanda 2
 
-Cada pieza de la landing SHALL seguir la familia de la casa que le corresponde en las cuatro luces. Ningún riel SHALL saltar al soltar un arrastre. Ninguna capa de luz SHALL cambiar más de 0.08 de opacidad en 100 ms durante un viaje del cielo. La luz SHALL mostrarse y cambiarse en un arco con un sol o una luna que también es el control. El catálogo y el resumen «¿Cómo pedir?» del inicio SHALL mostrarse sin cajas.
+Cada pieza de la landing SHALL seguir la familia de la casa que le corresponde en las cuatro luces. Ningún riel SHALL saltar al soltar un arrastre. Ninguna capa de luz SHALL cambiar más de 0.08 de opacidad en 100 ms durante un viaje del cielo. La luz SHALL mostrarse y cambiarse en una línea con un sol o una luna que también es el control. El catálogo y el resumen «¿Cómo pedir?» del inicio SHALL mostrarse sin cajas.
 
 #### Scenario: Filtros en una fila en el teléfono
 - **WHEN** se abre el catálogo a 360 o 390 px
 - **THEN** los filtros dicen Todos, Redondo y Abierto, sin conteo, y caben en una sola fila de 48 px.
 
-#### Scenario: Control de luz en arco
-- **WHEN** la persona toca el orbe del arco
-- **THEN** la página pasa a la luz siguiente y el orbe recorre el arco con el cielo, sin saltos.
+#### Scenario: Control de luz en línea
+- **WHEN** la persona toca el orbe de la línea
+- **THEN** la página pasa a la luz siguiente y el orbe recorre la línea con el cielo, sin saltos.
 - **AND** si sostiene la luna 1.5 s en Noche llega la Madrugada, y si la suelta antes la luz no cambia.
 
 #### Scenario: Ramas sin microsalto

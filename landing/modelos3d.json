@@ -1,6 +1,6 @@
 {
  "lyla": {
-  "glb": "assets/3d-web-v2/lyla.glb",
+  "glb": "assets/3d-web-v2/lyla.glb?v=20261210",
   "encuadre": {
    "orbit": "0deg 90deg 8.034m",
    "target": "0.002m 0.528m 0m",

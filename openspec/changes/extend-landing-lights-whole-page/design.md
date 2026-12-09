@@ -61,8 +61,8 @@ El dueño es la landing estática de MACA. No hay datos, Worker ni app involucra
 
 5. **Los motivos se ven en todas las páginas.**
    - Se quita el candado que limita las capas a la portada (P1-A), con menos opacidad en Reseñas, Redes y Cómo pedir.
-   - Los pétalos se dibujan solo con `data-atmosphere="dia"`: cinco formas con color y brisa, 8 en escritorio y 5 en celular, con una ráfaga cada 20 s.
-   - En Cómo pedir, las lianas de Atardecer viven en `landings.js` y `landings.css`. Escuchan el mismo cambio de «Paso n de 4» que ya usa la guía.
+   - Los pétalos se dibujan solo con `data-atmosphere="dia"`, con color y brisa: 8 en escritorio y 5 en celular, con una ráfaga cada 20 s. Nosotras va sin pétalos.
+   - Desvío aprobado (6 dic, confirmado el 10 dic): las lianas de Atardecer en Cómo pedir se apagaron porque chocaban con las ramas de los costados. Cómo pedir usa las ramas de `ramas-tarde.js`, como el resto de la página.
 
 6. **Paletas por variables de la casa.**
    - Día azul: el azul de Atardecer de siempre pasa al logo, la píldora activa y los filtros de Día.

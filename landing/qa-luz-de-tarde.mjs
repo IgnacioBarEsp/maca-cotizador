@@ -697,6 +697,88 @@ try {
   assert.equal(redNight.transitionFxCount, 0);
   report.reducedMotion = { musicNightAt2100: { atmosphere: redNight.atmosphere, transitionFxCount: redNight.transitionFxCount } };
 
+  // 5.1 (#195): las 14 interrupciones del prototipo de la ronda 7 (7 casos × 2 caminos), en la landing real.
+  // Camino «radio»: el radio del arco (lo que activa el teclado o un lector de pantalla). Camino «toque»: toque real del
+  // puntero en el arco; a Madrugada se llega desde Noche con la flecha, como en el arco real (sin Zzz desde el 9 dic).
+  // A 390 se repite el camino «radio» con el arco del panel. Al final: la luz y la fase pedidas, una sola luz marcada en
+  // cada arco, ningún viaje ni capa de transición colgados y la página donde se pidió.
+  {
+    const CASOS = [
+      ["dia→noche, a los 900 ms → dia", "dia", [[0, "noche"], [900, "dia"]], ["dia", ""]],
+      ["noche→atardecer, a los 800 ms → noche", "noche", [[0, "atardecer"], [800, "noche"]], ["noche", ""]],
+      ["madrugada→dia, a los 700 ms → madrugada", "madrugada", [[0, "dia"], [700, "madrugada"]], ["noche", "madrugada"]],
+      ["madrugada→dia, a los 1500 ms → noche", "madrugada", [[0, "dia"], [1500, "noche"]], ["noche", ""]],
+      ["dia→madrugada, a los 1200 ms → atardecer", "dia", [[0, "madrugada"], [1200, "atardecer"]], ["atardecer", ""]],
+      ["noche→madrugada→noche→madrugada seguidos", "noche", [[0, "madrugada"], [200, "noche"], [400, "madrugada"]], ["noche", "madrugada"]],
+      ["madrugada→atardecer y a los 900 ms ir a Cómo pedir", "madrugada", [[0, "atardecer"], [900, "#como-pedir"]], ["atardecer", ""]],
+    ];
+    const settled = "(() => { const s = MacaAtmosphere.getState(); return (!window.MacaCielo || MacaCielo.__debug.anims === 0) && document.querySelectorAll('.atmo-transition-fx').length === 0 && !s.activeTransition && !document.getElementById('view-curtain')?.classList.contains('is-running'); })()";
+    const pedido = "(() => { const s = MacaAtmosphere.getState(); return s.atmosphere === 'noche' && s.phase === 'madrugada' ? 'madrugada' : s.atmosphere; })()";
+    async function abrirLimpio(url) {
+      // Page.navigate vuelve antes de cambiar de documento: se marca la página vieja y se espera la nueva.
+      await evaluate("try { localStorage.removeItem('maca_landing_atmosphere_v1'); localStorage.removeItem('maca_landing_phase_v1'); } catch (_e) {} window.__qaPaginaVieja = true; true");
+      await send("Page.navigate", { url });
+      await waitFor("!window.__qaPaginaVieja && document.readyState === 'complete' && !!window.MacaApp && !!window.MacaAtmosphere && !MacaApp.getIntroState().active", 12000);
+    }
+    async function paso(scope, camino, que) {
+      if (que.startsWith("#")) {
+        // En el celular la cabecera no lleva pestañas: se cambia de vista desde el dock.
+        const vista = que.slice(1);
+        const sel = await evaluate(`[".view-nav-pill", ".mobile-view-dock .dock-btn"].map((s) => s + '[data-switch-view="${vista}"]').find((s) => document.querySelector(s)?.getBoundingClientRect().width > 0) || ""`);
+        assert(sel, "sin botón visible para " + vista);
+        await click(sel);
+        return;
+      }
+      if (camino === "radio") {
+        await evaluate(`document.querySelector(${JSON.stringify(scope + ` .arco-hit[data-luz="${que}"]`)}).click(), true`);
+        return;
+      }
+      if (que !== "madrugada") { await tapArc(scope, que); return; }
+      if (await evaluate(pedido) !== "noche") { await tapArc(scope, "noche"); await pause(120); }
+      await evaluate(`document.querySelector(${JSON.stringify(scope + ' .arco-hit[data-luz="noche"]')}).focus(), true`);
+      await key("ArrowRight", "ArrowRight", 39);
+    }
+    const corridas = [[1280, 800, "radio"], [1280, 800, "toque"], [390, 844, "radio"]];
+    report.interrupciones = [];
+    for (const [width, height, camino] of corridas) {
+      await setViewport(width, height);
+      for (const [nombre, desde, pasos, [luz, fase]] of CASOS) {
+        await abrirLimpio(BASE + `?visita=recarga&hora=15:00&ambiente=${desde === "madrugada" ? "noche" : desde}`);
+        if (desde === "madrugada") await evaluate("MacaAtmosphere.setFase('madrugada'), true");
+        await waitFor(settled, 9000);
+        await pause(300);
+        const scope = await evaluate("document.querySelector('.site-header .arco-luz')?.getBoundingClientRect().width > 0 ? '.site-header' : '#audio-settings'");
+        const t0 = Date.now();
+        for (const [ms, que] of pasos) {
+          const falta = ms - (Date.now() - t0);
+          if (falta > 0) await pause(falta);
+          await paso(scope, camino, que);
+        }
+        await waitFor(settled, 9000);
+        await pause(400);
+        const r = await evaluate(`(() => {
+          const s = MacaAtmosphere.getState();
+          const arcos = [...document.querySelectorAll('.arco-luz')].map((a) => [...a.querySelectorAll('.arco-hit[aria-checked="true"]')].map((b) => b.dataset.luz).join('+'));
+          return { luz: s.atmosphere, fase: s.phase || '', bodyLuz: document.body.dataset.atmosphere, htmlFase: document.documentElement.dataset.fase || '',
+            vista: document.body.dataset.activeView, arcos, anims: window.MacaCielo ? MacaCielo.__debug.anims : 0,
+            fx: document.querySelectorAll('.atmo-transition-fx').length, toggle: s.skyToggleState };
+        })()`);
+        const marcada = fase ? "madrugada" : luz;
+        const etiqueta = `${width} ${camino} · ${nombre}`;
+        assert.equal(r.luz, luz, `${etiqueta}: luz final ${r.luz}`);
+        assert.equal(r.fase, fase, `${etiqueta}: fase final ${r.fase}`);
+        assert.equal(r.bodyLuz, luz, `${etiqueta}: body en ${r.bodyLuz}`);
+        assert.equal(r.htmlFase, fase, `${etiqueta}: html en fase ${r.htmlFase}`);
+        assert(r.arcos.length >= 1 && r.arcos.every((a) => a === marcada), `${etiqueta}: arcos marcados ${r.arcos.join(" | ")}, se esperaba solo ${marcada}`);
+        assert.equal(r.anims + r.fx, 0, `${etiqueta}: quedan ${r.anims} viajes y ${r.fx} capas`);
+        if (pasos.some(([, que]) => que.startsWith("#"))) assert.equal(r.vista, "como-pedir", `${etiqueta}: vista ${r.vista}`);
+        report.interrupciones.push(`${etiqueta}: ${r.luz}${r.fase ? "/" + r.fase : ""}, ${r.vista}, arcos ${r.arcos.join("|")}`);
+      }
+    }
+    assert.equal(report.interrupciones.length, 21);
+    await setViewport(1280, 800);
+  }
+
   assert.deepEqual(exceptions, []);
   await writeFile(new URL("./qa-luz-de-tarde-report.json", CAPTURES_DIR), JSON.stringify(report, null, 2));
   console.log("QA RONDA 4 PASS:", JSON.stringify(report, null, 2));

@@ -68,13 +68,13 @@ Las capturas de [Cómo pedir](capturas/como-pedir-codex/) incluyen el estado pre
 
 ## Luz de tarde
 
-[`luz-de-tarde.css`](luz-de-tarde.css) y [`luz-de-tarde.js`](luz-de-tarde.js) añaden tres luces ligadas a la música (#142, ronda 4 aprobada por Ignacio):
+[`luz-de-tarde.css`](luz-de-tarde.css) y [`luz-de-tarde.js`](luz-de-tarde.js) dan a toda la página sus luces (#142; en todas las vistas desde #195):
 
-- **Luces:** Día, Atardecer (ramas laterales y pétalos más vivos al hacer scroll) y Noche (luna blanca desde la esquina superior derecha, estrellas y paleta azul en Catálogo, Reseñas y Nosotras).
-- **Control:** píldora de tres estados a la derecha del encabezado, en línea en tabletas y dentro del engrane en celular. Cada cambio tiene su sonido de transición, que calla con Efectos apagado.
-- **Hora local:** la primera música lleva a Atardecer, o a Noche de 19:30 a 05:59. Lo que se elige a mano manda. Para revisar: `?ambiente=noche`, `?hora=21:00` y `?visita=nueva`.
+- **Luces:** Día (pétalos que caen; en Nosotras no), Atardecer (ramas en las orillas, [`ramas-tarde.js`](ramas-tarde.js)), Noche (luna y estrellas) y Madrugada dentro de Noche (montañas y estrellas). El cielo viaja por las horas intermedias ([`luz-cielo.js`](luz-cielo.js)).
+- **Control:** una línea con el sol o la luna y cuatro radios, Día, Atardecer, Noche y Madrugada ([`luz-arco.js`](luz-arco.js), Luz C). Va en el encabezado desde 560 px y, abajo de eso, en Ajustes. Tocar el orbe pasa a la luz siguiente; sostener la luna 1,5 s o jalarla al nido lleva a Madrugada; con teclado, las flechas. Cada cambio tiene su sonido de transición, que calla con Efectos apagado.
+- **Hora:** sin una luz elegida antes, la página abre en la luz de la hora de Zamora (`America/Mexico_City`), sin importar la zona del aparato; la música ya no cambia la luz. La luz elegida a mano se guarda en el navegador (`maca_landing_atmosphere_v1` y `maca_landing_phase_v1`) y manda al volver; esto es un desvío registrado de #195, porque antes solo se leía `?ambiente=`. Un enlace con `?ambiente=` manda sobre lo guardado, y `?ambiente=noche` no recupera una Madrugada guardada. Para revisar: `?ambiente=noche`, `?hora=21:00` y `?visita=nueva`.
 - **Puente:** `app.js` expone su grafo de audio en `window.__macaAudioBridge` y `luz-de-tarde.js` controla la música. `initMusicControl()` sigue definida sin llamarse, como respaldo.
-- **QA:** con el servidor en 8090, `node qa-luz-de-tarde.mjs` abre Chrome sin ventana en el puerto 9244 y deja capturas e informe en `capturas/luz-de-tarde/`.
+- **QA:** con el servidor en 8090, `node qa-luz-de-tarde.mjs` abre Chrome sin ventana en el puerto 9244 y deja capturas e informe en `capturas/luz-de-tarde/`. Incluye las 14 interrupciones a medio viaje (7 casos con el radio y con el toque a 1280, y con el radio a 390): al final, la luz pedida, un solo radio marcado por control y ningún viaje colgado.
 
 ## Detalle fino de la tanda 2
 
@@ -256,6 +256,8 @@ Antes de subir esta página a internet, falta completar con la florería:
 1. **Confirmar la autorización de MACA** para publicar fotos, reseñas y vistas 3D.
 2. **Dominio y hospedaje:** registrar o conectar el dominio oficial y publicar los archivos estáticos con HTTPS (por ejemplo, Cloudflare Pages o Netlify).
 3. **Revisión final:** validar descripciones de los 22 ramos, versión jumbo, modelos 3D y zonas de entrega en Zamora y Jacona.
+4. **Copias del celular en el paquete (red team del 10 dic, RT-C08):** `assets/sonidos/movil/` y `assets/3d-web-v2/movil/` no están en Git. Hasta 679 px la página pide esas copias sin volver al original si fallan, así que el paquete que se suba debe llevarlas, o el celular se queda sin música ni 3D.
+5. **El hospedaje atiende `Range` (RT-C10):** al salir del huevo cantado la música vuelve a su segundo con `currentTime`. `python -m http.server` no atiende `Range` y la regresa a 0; Cloudflare Pages y Netlify sí lo atienden. Probar una vez en el hospedaje final.
 
 ## Modelos 3D, versión 2 (28 de noviembre de 2026)
 

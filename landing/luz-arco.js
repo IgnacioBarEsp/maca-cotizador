@@ -159,7 +159,8 @@
         <span class="arco-chispas" aria-hidden="true"></span>
         <span class="arco-tactil" aria-hidden="true"></span>
       </span>
-      <span class="arco-nombre" aria-live="polite"></span>`;
+      <span class="arco-nombre" aria-hidden="true"></span>`;
+    // RT-C06 (10 dic): el nombre sigue al cielo y pasaba por la luz intermedia; el lector oye el radio marcado.
     const c = {
       el, enPanel,
       arco: el.querySelector(".arco-arco"),

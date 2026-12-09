@@ -55,11 +55,20 @@
   <script>
     (() => { try {
       const q = new URLSearchParams(location.search), allowed = ["dia", "atardecer", "noche"];
-      let ambiente = allowed.includes(q.get("ambiente")) ? q.get("ambiente") : (allowed.includes(q.get("modo")) ? q.get("modo") : localStorage.getItem("maca_landing_atmosphere_v1"));
-      let fase = ambiente === "noche" ? (localStorage.getItem("maca_landing_phase_v1") || "") : "";
+      const enlace = allowed.includes(q.get("ambiente")) ? q.get("ambiente") : (allowed.includes(q.get("modo")) ? q.get("modo") : "");
+      let ambiente = enlace || localStorage.getItem("maca_landing_atmosphere_v1");
+      // RT-C05 (10 dic): el enlace manda; ?ambiente=noche no recupera una Madrugada guardada.
+      let fase = ambiente === "noche" && !enlace ? (localStorage.getItem("maca_landing_phase_v1") || "") : "";
       // Ignacio (9 dic): sin una luz elegida antes, la página abre en la luz de la hora. Misma cuenta solar que
       // resolveTargetForTime de luz-de-tarde.js (NOAA, Zamora); ?hora=HH:MM la fija. sonda-luz-de-la-hora.mjs las compara.
-      window.MacaLuzDeLaHora = (hora, ahora = new Date()) => {
+      // RT-C04 (10 dic): la hora es la de Zamora (America/Mexico_City), no la del aparato.
+      const deZamora = (f) => { try {
+        const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(f);
+        const v = (t) => +p.find((x) => x.type === t).value;
+        return new Date(v("year"), v("month") - 1, v("day"), v("hour"), v("minute"));
+      } catch (_e) { return new Date(f); } };
+      window.MacaLuzDeLaHora = (hora, cuando = new Date()) => {
+        const ahora = deZamora(cuando);
         const hm = /^(\d{1,2})(?::(\d{2}))?$/.exec(String(hora || "").trim());
         let h = ahora.getHours(), m = ahora.getMinutes();
         if (hm && +hm[1] <= 23 && +(hm[2] || 0) <= 59) { h = +hm[1]; m = +(hm[2] || 0); }
@@ -682,12 +691,12 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=20261210p10" defer></script>
+  <script src="app.js?v=20261210rt" defer></script>
   <script src="landings.js?v=20261210co" defer></script>
-  <script src="luz-de-tarde.js?v=20261210vt" defer></script>
+  <script src="luz-de-tarde.js?v=20261210rt" defer></script>
   <script src="luz-cielo.js?v=20261208t3" defer></script>
   <script src="luz-interacciones.js?v=20261210p10" defer></script>
-  <script src="luz-arco.js?v=20261210a" defer></script>
+  <script src="luz-arco.js?v=20261210rt" defer></script>
   <script src="vendor/gsap/gsap.min.js?v=3.15.1" defer></script>
   <script src="vendor/gsap/DrawSVGPlugin.min.js?v=3.15.1" defer></script>
   <script src="vendor/gsap/MorphSVGPlugin.min.js?v=3.15.1" defer></script>

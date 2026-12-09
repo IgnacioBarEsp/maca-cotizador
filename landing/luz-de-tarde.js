@@ -115,7 +115,20 @@
   const hourOverride = params.get("hora");
   let documentWelcomeShown = false;
 
-  function resolveTargetForTime(rawTime, nowDate = new Date()) {
+  // RT-C04 (10 dic): la luz de la hora es la de Zamora (America/Mexico_City), no la de la zona del aparato. Devuelve
+  // un Date local con la fecha y la hora de reloj de Zamora; la cuenta solar ya trabaja en minutos de Zamora (UTC-6).
+  function horaDeZamora(fecha) {
+    try {
+      const partes = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(fecha);
+      const v = (tipo) => Number(partes.find((p) => p.type === tipo).value);
+      return new Date(v("year"), v("month") - 1, v("day"), v("hour"), v("minute"));
+    } catch (_err) {
+      return new Date(fecha);
+    }
+  }
+
+  function resolveTargetForTime(rawTime, cuando = new Date()) {
+    const nowDate = horaDeZamora(cuando);
     let hours = nowDate.getHours();
     let minutes = nowDate.getMinutes();
     let source = "local";
@@ -1421,7 +1434,9 @@
     const luzElegidaAntes = ATMOSPHERES.includes(envOverride) || ATMOSPHERES.includes(storedEnv);
     const initialEnv = ATMOSPHERES.includes(envOverride) ? envOverride : (ATMOSPHERES.includes(storedEnv) ? storedEnv : horaInicial.target);
     const storedPhase = (() => { try { return window.localStorage.getItem(PHASE_STORAGE_KEY) || ""; } catch (_err) { return ""; } })();
-    applyAtmosphereAttr(initialEnv, 0, luzElegidaAntes ? (initialEnv === "noche" ? storedPhase : "") : horaInicial.phase);
+    // RT-C05 (10 dic): con ?ambiente= manda el enlace; la Madrugada guardada solo vuelve sin enlace.
+    const faseGuardada = initialEnv === "noche" && !ATMOSPHERES.includes(envOverride) ? storedPhase : "";
+    applyAtmosphereAttr(initialEnv, 0, luzElegidaAntes ? faseGuardada : horaInicial.phase);
     let lastTardeMix = "";
     let tardeRaf = 0;
     const flushTardeMix = () => {

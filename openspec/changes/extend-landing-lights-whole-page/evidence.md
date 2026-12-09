@@ -1570,3 +1570,135 @@ Versiones: `app.js?v=20261210p10`, `tanda-2.css?v=20261210p10`, `luz-interaccion
 Ignacio, 9 dic: «Acepto los falla viejos, ya lo probé en el S21 y si mejoro muchísimo el rendimiento». Cada FALLA
 anterior de la prueba en frío y del primer vistazo (rondas del 6 al 8 dic) queda aceptado por Ignacio, y él probó la
 pasada de producción (10e1500, 920951d) en el S21.
+
+## Revisión adversarial de dos mitades (red team, 10 dic)
+
+Sesión lateral de Claude en contexto limpio, sobre `sdd/issue-195-landing-lights-whole-page` en `0e7ccae` (diff
+`main...HEAD` de `landing/` y de este cambio). Codex no tenía cuota. Solo se buscó refutar: no se corrigió nada. Las
+sondas corrieron en un Chrome propio (puerto 9260), una a la vez, contra el servidor de 8090. Las capturas, las sondas y
+los registros quedan en el scratchpad de la sesión, fuera del repositorio. Las decisiones de diseño de Ignacio no cuentan
+como hallazgos.
+
+Resumen: **0 Blocker, 2 Major, 8 Minor y 2 Question.**
+
+### Hallazgos
+
+| ID | Severidad | Hallazgo | Reproducción | Archivo:línea |
+|---|---|---|---|---|
+| RT-C01 | Major | El delta de la spec describe un diseño anterior al que se entregó. Si se archiva así, la spec principal pide cosas que ya no existen. | `grep -n Zzz specs/landing-sound-cues/spec.md`: 9 renglones. Sus requisitos contra el código y el diseño: **(a)** «Madrugada en Noche» y sus escenarios piden el botón Zzz, retirado en la decisión 25. **(b)** «Descubrimiento lunar» pide 600 ms, pero el escenario de la línea 236 y el código dicen 1,5 s. **(c)** «Luz en el engrane del celular» pide un interruptor de 48 px por debajo de 520 px; se entregó la línea de Luz C con 4 radios en Ajustes, por debajo de 560 px (decisión 31). **(d)** «Primera música según el sol»: desde la decisión 27, la página abre en la luz de la hora y la música ya no cambia la luz. **(e)** «Guiño de Madrugada» pide «Shhh… las flores siguen dormidas. Tú elige con calma.», anclado al Zzz y que se va al interactuar. El código dice «…las flores duermen hasta las 10:30. Elige con calma.», sale junto a la luna (decisión 32) y no se va al interactuar. **(f)** «Noche en el teléfono de referencia» empieza con «aparece el Zzz». **(g)** «Luz de tarde» habla de un control de tres estados; el control tiene 4 radios. Esperado: el delta dice lo que se entregó. El árbol de trabajo ya corrige pétalos y lianas, pero nada de esto. | `spec.md:5`, `:7-12`, `:32-34`, `:109-132`, `:212-214`; `luz-arco.js:39`; `luz-de-tarde.js:1578` |
+| RT-C02 | Major | Contraste durante el viaje: la spec pide que el título pase **a lo más 0,1 s** por debajo de 3:1. Con View Transitions sigue debajo 0,15 a 0,3 s. El WARN 5.2 («Ignacio decide si se acepta o se acorta ese cruce») sigue sin decisión: la aceptación del 9 dic habla de los FALLA de la prueba en frío, no de este WARN. **Cierre (10 dic):** cruce aceptado por Ignacio («acepto los fallos»); la spec pide ahora a lo más 0,35 s (ver «Cierre del red team»). | Sonda con capturas seguidas del h1 de Inicio durante el cruce. El contraste se toma con los percentiles 3 y 97 de luminancia de la caja. Cuatro cruces medidos: **(1)** Día → Noche a 390: unos 160 a 230 ms bajo 3:1, mínimo 1,71. **(2)** Noche → Día a 390: unos 200 ms, mínimo 1,41. **(3)** Atardecer → Noche a 390: unos 300 ms, mínimo 1,01. **(4)** Día → Noche a 1280: unos 150 a 200 ms, mínimo 1,51. En reposo, todo pasa. Dos salidas: Ignacio acepta el cruce y el escenario se reescribe, o se acorta el cruce de la tinta. | `spec.md:86-88`; `luz-de-tarde.js:1333` (`voltearLuz`); `luz-de-tarde.css:1990-1994` |
+| RT-C03 | Minor | WCAG 2.2.2 (pausar lo que se mueve): CR-06, en este cambio, quitó la pausa táctil de la marquesina. En el celular la marquesina (32 s y 38 s, sin fin) no tiene ninguna forma de pausarse. Pétalos, ramas y cielo tampoco tienen pausa en la página. Solo queda `prefers-reduced-motion` del sistema. | 390 × 844, Día, Inicio: un toque en la marquesina no la detiene. Con el puntero fino sí se detiene al pasar encima. | `landings.css:1979-1984` |
+| RT-C04 | Minor | La luz de la hora compara la hora local del aparato con el sol de Zamora (UTC−6). Un aparato en otra zona abre en otra luz. | Mismo instante (10 dic, 20:00 en Zamora), con `Emulation.setTimezoneOverride` y `MacaLuzDeLaHora`. Ciudad de México: noche. Nueva York: noche. Tijuana y Los Ángeles: atardecer. Esperado (spec y decisión 27): la luz de Zamora para todos, es decir Noche. | `index.html:62-78`; `luz-de-tarde.js:118-141` |
+| RT-C05 | Minor | `?ambiente=noche` abre en Madrugada si había una Madrugada guardada. | Guardar `maca_landing_phase_v1 = madrugada` y abrir `?ambiente=noche`: se ve `data-atmosphere=noche` con `data-fase=madrugada`. Esperado: el enlace manda («`?ambiente=` sigue mandando», decisión 27). | `index.html:58-59`, `:82` |
+| RT-C06 | Minor | El nombre del control de Luz es `aria-live="polite"`. En reposo escribe la luz real, no la pedida, así que durante el viaje el lector anuncia la luz que cruza el cielo y luego la final. | 1280 × 800, Día: elegir Noche con el radio o con las flechas. `.arco-nombre` cambia más de una vez antes de quedar en Noche. | `luz-arco.js:162`, `:715` |
+| RT-C07 | Minor | `enrichRamos` no copia `vitrina`, así que `find((r) => r.vitrina === true)` nunca encuentra nada. La vitrina abre en Lyla solo porque Lyla es el primero de la lista. | Por lectura de código: si Lyla deja el primer lugar de `ramos.json`, la vitrina abre en el nuevo primero. | `app.js:927-958`, `:2510` |
+| RT-C08 | Minor | En pantallas de hasta 679 px, las copias del celular se piden sin volver al original si fallan. Viven en carpetas sin versionar (`assets/sonidos/movil/`, `assets/3d-web-v2/movil/`). Si el paquete de publicación las olvida, el celular se queda sin música ni 3D y sin aviso. | Por lectura de código: en un clon nuevo, sin esas carpetas, a 390 la canción pide `assets/sonidos/movil/<id>.m4a`, recibe 404 y no hay respaldo. | `luz-de-tarde.js:97-102`; `app.js:923-926`; `.gitignore:58-59`; `landing/README.md:7` y «Pendientes para publicar» |
+| RT-C09 | Minor | `lyla.glb` se reparó (10.6) sin cambiar su URL: no lleva `?v=`. Un navegador que ya lo tenía en caché, como el del S21 de Ignacio, puede seguir mostrando la mancha negra. Las gerberas sí llevan `?v=20261207`. | Comparar `modelos3d.json:3` con las entradas de gerberas. | `modelos3d.json:3` |
+| RT-C10 | Question | Al detenerse el huevo cantado, se reasigna `track.currentTime`, aunque la voz no haya cargado. En 8090 la canción vuelve a 0,09 s, cuando se esperaban 8,81 s. El control da lo mismo sin huevo: asignarle a la pista su propio tiempo la regresa a 0,3 s. Así que viene de `http.server`, que no atiende Range, y no del código. ¿El hospedaje final atiende Range? Cloudflare Pages y Netlify sí; con eso no hay efecto. | Sonda G a 1280: voz retenida con `Fetch`, música a 8,7 s, salir de Madrugada. | `luz-de-tarde.js:1715-1719`, `:1852-1854` |
+| RT-D01 | Minor (deuda previa) | Contando como el 8 dic (sin el dock), el primer cuadro a 360 × 800 pasa de 12 elementos en dos vistas. **Redes: 13**; ya es la deuda D-02, y TikTok entró por decisión de Ignacio (26). **Nosotras: 13**: logo, 3 de sonido, 4 pestañas, h1, h2, cargo, foto y WhatsApp. Las pestañas son anteriores a este cambio. | Conteo automático de controles, textos e imágenes visibles, sin `aria-hidden`. Las otras vistas: Inicio 10 a ojo (los filtros quedan bajo el dock), Cómo pedir 9 y Reseñas 9. | `index.html` (vistas Redes y Nosotras) |
+| RT-D02 | Question | Reseñas, Día, 360: la prueba en frío y el primer vistazo salieron FALLA. La florista entendió el propósito, pero leyó «abrir más reseñas» como la acción. En el primer vistazo, la captura destacada gana, luego el botón verde y luego el título. La composición no cambió en este grupo, solo su luz. ¿La aceptación del 9 dic cubre este FALLA, o va a una ronda propia? **Cierre (10 dic):** FALLA aceptado por Ignacio («acepto los fallos»; ver «Cierre del red team»). | `npm run design:cold-open` sobre la captura `360-dia-resenas-0.png` (veredicto abajo). | — |
+
+Revisado sin hallazgo:
+- **Carreras:** Madrugada desde Día con el radio a 1× y a 6× de CPU, y dos flechas a 15 ms desde Atardecer a 4×, siempre terminan en Noche + Madrugada.
+- **Fugas:** tras calentar, 3 vueltas de luces dejan 3 785 nodos fijos, 25 → 27 animaciones y 5 pétalos. Al salir no queda `data-luz-vt` ni `data-luz-corte`, y el cielo queda con 0 animaciones.
+- **Errores de página:** 0 errores de JS y 0 respuestas malas en todas las sondas. El único aviso es el de `frida.webp` precargada sin usar.
+- **Estructura:** 0 ids repetidos, 0 controles sin nombre, 0 imágenes sin `alt`, 0 focos dentro de `aria-hidden`. El anillo de foco está en todos los controles; el `model-viewer` atrapado a opacidad 0 durante su entrada es de tiempo.
+- **`innerHTML`:** solo interpola colores y trazos constantes; ninguna escritura usa datos.
+- **Desborde:** `scrollWidth` 362 y 392 por la capa del héroe, pero `body` lleva `overflow-x: clip` y `scrollX` sigue en 0.
+- **WhatsApp:** un solo botón destacado por cuadro.
+- **Celular en Madrugada:** solo pide `movil/afternoon-bloom.m4a`; ni voz, ni letras, ni fuente.
+- **Versiones:** los `?v=` del HTML coinciden con el último commit de cada archivo; la única excepción es RT-C09.
+- **Choques a 360, 390, 768 y 1280 en las 4 luces:** solo el dock y el botón verde sobre contenido que se desplaza, y los recortes del héroe, que se enciman por diseño.
+- **Líneas de instrucción:** 0 en las 5 vistas.
+- **Momento dorado:** uno por cuadro en Inicio (el aro) y en Cómo pedir (el aro del ramo).
+- **Primer cuadro de Cómo pedir a 360:** una captura de la sonda C salió sin título, pero era del tiempo de la sonda. La sonda H ve la cabecera (0 a 84 px) y «Cómo pedir tu d'tallito» a los 0,5, 1,5, 3 y 5 s, tanto desde el dock como desde `#como-pedir`.
+
+### QA existente
+
+| Prueba | Resultado |
+|---|---|
+| `qa-luz-de-tarde` | PASS: «QA RONDA 4 PASS» |
+| `qa-regresiones-r10` | PASS: 31 de 31, 0 errores y 0 respuestas malas |
+| `qa-transicion-luces` | PASS: 49 casos en 0 |
+| `qa-letras-madrugada` | PASS: en el celular, 0 cargas del huevo y escenario inactivo |
+| `qa-nosotras-taller` | PASS: 4 anchos, teclado y movimiento reducido, `errors []` |
+| `qa-como-pedir --pruebas` | PASS: teclado, rueda, cadencia p95 16,7 ms, celular, movimiento reducido, 20 ramos (13 redondos), `errors []` |
+
+### Prueba en frío y primer vistazo (360 × 800, `google/gemma-4-12b-qat`, tal como salieron)
+
+| Vista y luz | En frío | Primer vistazo | Lo que entendió |
+|---|---|---|---|
+| Inicio, Madrugada | PASA | PASA | Bienvenida para ver ramos y escribir por WhatsApp |
+| Cómo pedir, Día | PASA | PASA | Cómo pedir por WhatsApp; la acción muestra los cuatro pasos |
+| Reseñas, Día | FALLA | FALLA | Testimonios para dar confianza; tomó «abrir más reseñas» por la acción. Vio la captura negra, luego el botón verde y luego el título Cierre: FALLA aceptado por Ignacio (10 dic). |
+| Redes, Día | PASA | PASA | Publicaciones de la casa; abrir el perfil de Instagram |
+| Nosotras, Día | PASA | PASA | Quiénes hacen los ramos |
+
+Las dudas de la florista sobre ligar pedidos, subir fotos o ver sus precios vienen de la persona del guion y no son de la
+landing. El FALLA de Reseñas queda como RT-D02 para Ignacio.
+
+Las tareas 5.6, 6.9, 9.7 y 10.7 siguen abiertas hasta que RT-C01 y RT-C02 se corrijan o Ignacio acepte RT-C02.
+
+## Cierre del red team: correcciones y QA (10 dic, sesión principal)
+
+Ignacio, en la sesión de la tanda 2: «Ya repetí varias veces que acepto los fallos, que no vamos a esperar a codex y que si
+se ocupa más bien usen otra sesión de Claude y que aceptaba todos lo cambios, también ya vi como pedir, todo ya están».
+En esta sesión: «todas las desiciones de diseño ya quedaron aprobadas […] ya la landing está lista para producción, ya
+probé con el S21».
+
+Con eso, el red team de Claude reemplaza a la revisión de Codex (5.6, 6.9, 9.7 y 10.7).
+
+| ID | Cierre |
+|---|---|
+| RT-C01 (Major) | **Corregido.** El delta describe lo entregado. Cambios: el control de cuatro radios, en el encabezado y abajo de 560 px en Ajustes; la página abre en la luz de la hora de Zamora y la música no cambia la luz; el enlace `?ambiente=` manda; Madrugada como cuarto radio, sin Zzz; el «Shhh…» actual, que no se quita al tocar; 1,5 s para sostener la luna; frases de a lo más 8 s y una a la vez; la línea en lugar del arco; ramas en vez de lianas; Nosotras sin pétalos. `npm run openspec:validate`: 19 de 19. |
+| RT-C02 (Major) | **Aceptado por Ignacio** (citas de arriba). El escenario ya no pide 0,1 s: el título puede pasar a lo más 0,35 s bajo 3:1, solo mientras cruza la tinta. Lo medido fue de 0,15 a 0,3 s. En reposo, todo sigue pasando. |
+| RT-C03 | Se queda: la marquesina no tiene pausa táctil por la decisión CR-06. La pausa del sistema (`prefers-reduced-motion`) la detiene. |
+| RT-C04 | **Corregido.** `MacaLuzDeLaHora` (index.html) y `resolveTargetForTime` (luz-de-tarde.js) usan la hora de reloj de `America/Mexico_City`. |
+| RT-C05 | **Corregido.** Con `?ambiente=` no se recupera una fase guardada, ni en la primera pintura ni en `luz-de-tarde.js`. |
+| RT-C06 | **Corregido.** `.arco-nombre` pasa de `aria-live` a `aria-hidden`, y el lector oye el radio marcado. También está en `cambiosArco` de `portar.mjs` (tanda 2). |
+| RT-C07 | **Corregido.** `enrichRamos` copia `vitrina`. |
+| RT-C08 | Anotado en «Pendientes para publicar» de `landing/README.md`: el paquete debe llevar `assets/sonidos/movil/` y `assets/3d-web-v2/movil/`. |
+| RT-C09 | **Corregido.** `lyla.glb?v=20261210`, y `modelos3d.json?v=20261210rt` en `app.js`. |
+| RT-C10 | Anotado en «Pendientes para publicar»: probar `Range` una vez en el hospedaje final. |
+| RT-D01 | Deuda previa (D-02 y las pestañas de Nosotras); este cambio no la toca. |
+| RT-D02 | FALLA aceptado por Ignacio (citas de arriba). |
+
+Cachés: `app.js`, `luz-de-tarde.js` y `luz-arco.js` en `?v=20261210rt`.
+
+### 5.1: las 14 interrupciones en `qa-luz-de-tarde.mjs`
+
+Son los 7 casos de la ronda 7 del prototipo, sin el Zzz (decisión 25). Cada caso corre por dos caminos:
+- **Radio:** el radio del arco, como con el teclado o con un lector de pantalla.
+- **Toque:** toque real del puntero en el arco. A Madrugada se llega con → desde Noche.
+
+Los dos caminos corren a 1280, y el camino del radio, otra vez a 390.
+
+Al final de cada caso se comprueba:
+- la luz y la fase pedidas, en el estado, en `body` y en `html`;
+- un solo radio marcado en cada control, y es el pedido;
+- 0 viajes del cielo y 0 capas de transición;
+- en el caso de Cómo pedir, la vista. A 390 se entra desde el dock.
+
+**PASS:** 21 de 21, con 0 excepciones. El resto de la prueba también pasa («QA RONDA 4 PASS»).
+
+### Sonda de las correcciones (`sonda-rt-correcciones.mjs`, Chrome propio en 9252)
+
+- **PASS, RT-C04:** cuatro instantes, 13:00, 17:00, 20:00 y 05:00 en Zamora, dan Día, Atardecer, Noche y Madrugada. Se repitió en `America/Mexico_City`, `New_York`, `Tijuana`, `Los_Angeles`, `Europe/Madrid` y `Asia/Tokyo`, tanto en la primera pintura como en `luz-de-tarde.js`.
+- **PASS, RT-C05:** con Madrugada guardada, `?ambiente=noche` abre en Noche sin fase, y sin enlace vuelve la Madrugada.
+- **PASS, RT-C06:** los dos `.arco-nombre` quedan sin `aria-live` y con `aria-hidden="true"`.
+- **PASS, RT-C07 y RT-C09:** con Lyla movida al final de `ramos.json` (respuesta reescrita con `Fetch`), la vitrina abre en Lyla y pide `lyla.glb?v=20261210`.
+- 0 excepciones y 0 respuestas malas.
+
+### QA completa después de las correcciones
+
+| Prueba | Resultado |
+|---|---|
+| `qa-luz-de-tarde` | PASS, con las 14 interrupciones (21 corridas) |
+| `qa-regresiones-r10` | PASS: 31 de 31, `errors []`, `badResponses []` |
+| `qa-transicion-luces` | PASS: 50 casos con 0 saltos |
+| `qa-letras-madrugada` | PASS: en el celular, 0 woff2, 0 cantada y 0 letras; un solo escenario sin fugas |
+| `qa-nosotras-taller` | PASS: 4 anchos, teclado, ajuste asistido y movimiento reducido, `errors []` |
+| `qa-como-pedir --pruebas` | PASS: 20 ramos habilitados (13 redondos), teclado, rueda, p95 16,7 ms, `errors []` |
+| Sonda de la vitrina K-38 D (`sonda-k38-foco.mjs`) | PASS: vitrina en Lyla y modal, sin reacomodo |
+
+Con esto se cierran las tareas 5.1, 5.6, 6.9, 7.1, 9.7 y 10.7.
