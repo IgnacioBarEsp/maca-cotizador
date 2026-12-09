@@ -247,7 +247,7 @@ darle espacio y que se vuelvan a juntar con la misma animación en reversa.
 - Lo que se ve que puede mejorar en las capturas: la frase pequeña se corta en la orilla izquierda a 1280 y queda pegada
   al título «Nuestros ramos»; el eco grande pasa por encima de los filtros; el buscador solo alterna entre los dos
   primeros huecos. Se corrige al pasarlo a la landing.
-- Prueba en frío a 360 × 800: PASA en A, B y C. Primer vistazo: FALLA en las tres por el botón durazno «Pedir tu ramo» de
+- Prueba en frío a 360 × 800: PASA en A, B y C. Primer vistazo: FALLA (aceptado por Ignacio el 9 dic) en las tres por el botón durazno «Pedir tu ramo» de
   la maqueta, no por las letras; se vuelve a medir sobre la landing real.
 - Pendiente: S21 y altavoz real.
 - Ignacio pidió el destello C «más brillante», en luminosidad y no en animación. En el prototipo se subió la luz: núcleo
@@ -476,7 +476,7 @@ interfaz con Playwright Core y servidor `127.0.0.1:8090`. Caché de los archivos
   desde 768; destacados «M·S | 48h | 50% | 04 | 15 | Mapa». Corrección de la auditoría: «M·S» (Mayra y Stephanie) y
   «48h» (paso 2, dos días de anticipación) eran correctos y no se tocaron.
 - **Pruebas en frío (gemma-4-12b-qat local, persona florista):**
-  - Cómo pedir 360 Día: PASA en frío. Primer vistazo: **FALLA** («La acción se ve antes que lo importante», zonas
+  - Cómo pedir 360 Día: PASA en frío. Primer vistazo: **FALLA** (aceptado por Ignacio el 9 dic) («La acción se ve antes que lo importante», zonas
     0, 0, 3). No se cuenta como PASA: queda para que Ignacio lo acepte o pida otro arreglo (revisión adversarial D-01).
   - Redes 360 Día: PASA y PASA; desapareció la duda de la «varita mágica» y sigue la de los círculos destacados.
 - **QA existentes:** `qa-luz-de-tarde`: PASS (4 de 4, 0 errores). `qa-como-pedir --pruebas` con Edge sin interfaz en
@@ -484,7 +484,7 @@ interfaz con Playwright Core y servidor `127.0.0.1:8090`. Caché de los archivos
   segunda corrida PASS con 0 errores.
 - **Consola:** 0 errores de página en las sondas; los avisos de los embebidos de Instagram y Facebook son de terceros
   (WARN).
-- **Pendiente:** revisión de Ignacio (incluye aceptar o corregir el FALLA del primer vistazo) y validación física en el
+- **Pendiente:** revisión de Ignacio (incluye aceptar o corregir el FALLA (aceptado por Ignacio el 9 dic) del primer vistazo) y validación física en el
   S21.
 
 ### Revisión adversarial de dos mitades (8 dic 2026)
@@ -507,7 +507,7 @@ sonda antes de clasificarlo.
 | C-09 | Minor | Ctrl/Cmd+clic en «Ver los cuatro pasos ↓» no abría otra pestaña | Corregido: con teclas modificadoras decide el navegador. `defaultPrevented = false` en normal y reducido |
 | C-10 | Question | ¿Y si el navegador ignora `pseudoElement`? | Respondida: la segunda animación caería sobre el propio visor con la misma opacidad y duración; no hay daño visible y el fondo se va al cerrar |
 | C-11 | Question | ¿Una salida pendiente cierra un visor reabierto? | Reforzado: abrir o cambiar de vista cancela la salida pendiente. Sonda: cerrar, cierre directo y reabrir dejan el visor abierto con opacidad 1 |
-| D-01 | Major | El FALLA del primer vistazo estaba narrado como mejora | Corregido el registro: FALLA tal cual. Aceptarlo o corregirlo es decisión de Ignacio (tarea 8.11) |
+| D-01 | Major | El FALLA (aceptado por Ignacio el 9 dic) del primer vistazo estaba narrado como mejora | Corregido el registro: FALLA tal cual. Aceptarlo o corregirlo es decisión de Ignacio (tarea 8.11) |
 | D-02 | Major | Redes supera 12 elementos | Fuera de este cambio: el conteo es previo y este grupo solo tocó el ícono y el usuario. Queda como deuda para una ronda propia con Ignacio |
 | D-03 | Major | El botón verde tapa contenido | Bajado a Minor aceptado: en los pasos 2, 3 y 4 de Cómo pedir no tapa ningún texto (medido por cajas y captura). En Redes pasa sobre tarjetas que se desplazan, el comportamiento normal de un botón flotante; nada queda inalcanzable |
 | D-04 | Major | 12 de 22 ramos seguían repitiendo la técnica («Ramo redondo en tonos…», «Bouquet abierto doble…») | Corregido: se muestra desde la palabra siguiente con mayúscula. 21 de 22 sin repetir; «Ramo armado sobre base» no repite la etiqueta «Ramo con base» y se queda |
@@ -530,7 +530,7 @@ sonda antes de clasificarlo.
 | ¿Se arregla con el dato? | Respondido en la decisión 21 |
 | Prueba en frío | PASA (registrada) |
 | Línea de propósito | 1, previa: «Aparta tu fecha en cuatro pasos.» |
-| Primer vistazo | FALLA, registrado; pendiente de Ignacio |
+| Primer vistazo | FALLA, aceptado por Ignacio el 9 dic |
 | Tamaños de texto | Los de la vista aprobada; los enlaces reusan `.cp-text-link` |
 | Contraste | Pasa en las 4 luces, normal y reducido |
 | Objetivos de 48 px | Pasa (`.cp-text-link` con altura mínima de 48 px) |
@@ -540,7 +540,7 @@ archivos tocados.
 
 ### Primer cuadro de Cómo pedir, ronda 1 (8 dic 2026)
 
-Ignacio no aceptó el FALLA del primer vistazo (D-01).
+Ignacio no aceptó entonces el FALLA del primer vistazo (D-01); el 9 dic quedó aceptado por Ignacio.
 
 **Ronda 1.** Las alternativas se inyectaron solo en las capturas, sin cambiar `landing/`. Capturas a 360 × 800 en Día
 y Noche y pruebas con gemma-4-12b-qat local, descargado al terminar. Comparación en la carpeta privada:
@@ -816,9 +816,9 @@ punto está en el informe privado de la tanda (`INFORME.md`, «Aplicado a la lan
 - **QA:** `qa-como-pedir.mjs` ahora usa el filtro Videos. `qa-como-pedir --pruebas` pasa con 0 errores en Edge sin
   interfaz, con las banderas de antes y sin frenar temporizadores.
 - **Prueba en frío y primer vistazo** (360, son señales):
-  - **Inicio:** en frío PASA; el primer vistazo FALLA porque se ve el botón dorado antes que el título. Es la misma
+  - **Inicio:** en frío PASA; el primer vistazo FALLA (aceptado por Ignacio el 9 dic) porque se ve el botón dorado antes que el título. Es la misma
     falla con la que Ignacio eligió G.
-  - **Redes:** en frío FALLA, porque toma como acción el WhatsApp flotante; el primer vistazo PASA.
+  - **Redes:** en frío FALLA (aceptado por Ignacio el 9 dic), porque toma como acción el WhatsApp flotante; el primer vistazo PASA.
   - **Visor en Noche:** PASA las dos.
   - **Nosotras:** en frío FALLA, porque toma como acción las pestañas del dock (igual que antes de la tanda); el primer
     vistazo PASA.
@@ -1564,3 +1564,9 @@ Versiones: `app.js?v=20261210p10`, `tanda-2.css?v=20261210p10`, `luz-interaccion
     - 0 errores.
   - **WhatsApp:** solo `wa-fab` en Redes a 360, 390 y 1280.
   - **Las demás QA:** Nosotras, r10, luz-de-tarde y transición.
+
+## Aceptación de los FALLA viejos y prueba en el S21 (9 dic)
+
+Ignacio, 9 dic: «Acepto los falla viejos, ya lo probé en el S21 y si mejoro muchísimo el rendimiento». Cada FALLA
+anterior de la prueba en frío y del primer vistazo (rondas del 6 al 8 dic) queda aceptado por Ignacio, y él probó la
+pasada de producción (10e1500, 920951d) en el S21.

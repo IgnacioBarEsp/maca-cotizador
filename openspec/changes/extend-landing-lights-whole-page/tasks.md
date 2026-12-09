@@ -123,4 +123,4 @@ la auditoria y las rondas».
 - [x] 10.4 Copias ligeras de los ramos 3D y de las canciones para el celular (`versiones_movil.py`).
 - [x] 10.5 Huevo cantado de Madrugada y letras solo en computadora; cortina 12 % más corta en el celular; ramas de las orillas quietas y sin sombra.
 - [x] 10.6 Reparar el hueco de «Lyla» y actualizar los README.
-- [ ] 10.7 Revisión de dos mitades de esta pasada y prueba en el S21 (entra en 5.6, 6.9 y 9.8).
+- [ ] 10.7 Revisión de dos mitades de esta pasada (entra en 5.6 y 6.9). La prueba en el S21 ya está: Ignacio la hizo el 9 dic y notó «muchísimo» mejor rendimiento.
