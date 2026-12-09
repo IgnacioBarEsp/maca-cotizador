@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "align-quote-time-measure",
+  "date": "2026-12-07",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: la sección 1.4 del capítulo I mide el tiempo activo con los extremos del capítulo IV, y el tiempo de respuesta queda como indicador complementario autoinformado (D-050). No se reportan medianas: la línea base sigue en #23. La excepción debt-bf0200baa373 sigue vigente y no es parte de este change."
+}

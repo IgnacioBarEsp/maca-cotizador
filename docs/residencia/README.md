@@ -67,6 +67,8 @@ Los seis nombres de la carpeta anterior se conservan como vistas breves y vigent
 5. [04 REGISTRO DE ACTUALIZACIONES](<guia/04 REGISTRO DE ACTUALIZACIONES.md>)
 6. [05 AUDITORIA DE ALCANCE Y TITULACION](<guia/05 AUDITORIA DE ALCANCE Y TITULACION.md>)
 
+La guía [06 RESPALDO Y RESTAURACION](<guia/06 RESPALDO Y RESTAURACION.md>) es nueva (#64): es el runbook del respaldo cifrado, la restauración y los accesos que se entregan a MACA.
+
 Los homónimos de la carpeta anterior del escritorio son antecedentes del 24 de agosto. Hoy se conservan en la carpeta privada del repositorio, que Git ignora. El flujo SDD revisa estas versiones del repositorio antes de cada archivo mediante `residency-state-review.json`.
 
 ## Regla simple de alcance

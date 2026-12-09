@@ -58,7 +58,7 @@ La ventana aprobada en [f5e2a62](https://github.com/IgnacioBarEsp/maca-cotizador
 
 - WARN · La pestaña principal conserva una relación entre sus tres columnas originales: la base suma las otras dos. Por eso tres factores independientes no se pueden ajustar a la vez en esas columnas. En un diagnóstico adicional con el mismo ramo ficticio, se fijaron la base en ×2.6 y una referencia en ×1.8. La columna acoplada dio $160.00 frente a $350.00 con el factor independiente ×1.75. La comparación por referencia usa la fórmula original con el factor equivalente, y el diagnóstico conserva la diferencia sin modificar el libro fuente.
 - WARN · El runtime de hojas avisó que cargó WebAssembly por ArrayBuffer tras detectar un tipo de contenido distinto de `application/wasm`. Los valores de la tabla se leyeron después del recálculo en LibreOffice.
-- La tabla y la interpretación quedaron en el [capítulo VI de la tesis](../tesis/capitulo-6-resultados.md#comparación-del-cálculo-con-la-hoja-del-taller).
+- La tabla y la interpretación quedaron en el [capítulo VI de la tesis](../tesis/capitulo-6-resultados.md#62-comparación-del-cálculo-con-la-hoja-del-taller).
 
 ## Documentación de producto
 

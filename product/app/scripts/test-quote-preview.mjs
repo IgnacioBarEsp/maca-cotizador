@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { brokenWords, setTextSize } from './large-text.mjs';
 import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
 
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
@@ -257,7 +258,73 @@ try {
   await text('Cotización enviada').waitFor();
   await text('La cotización quedó marcada como enviada.').waitFor();
 
+  // 9. Texto al 200 % (#190, alternativa A): el total apila «Total», el precio y la vigencia; el precio crece hasta 1.2× y
+  // queda en una línea dentro del dorado, también con un total de cinco cifras, en 320x560 y 360x800, sin palabras partidas.
+  const totalGeometry = () => page.evaluate(() => {
+    const own = (node, wanted) => [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && wanted(child.textContent));
+    const label = [...document.querySelectorAll('div')].find((node) => own(node, (text) => text === 'Total') && node.getClientRects().length > 0);
+    const total = label?.parentElement?.parentElement;
+    const price = total && [...total.querySelectorAll('div')].find((node) => own(node, (text) => /^\$[\d,]+\.\d{2}$/.test(text)));
+    const validity = total && [...total.querySelectorAll('div')].find((node) => own(node, (text) => text.startsWith('Válida hasta el ')));
+    if (!label || !total || !price || !validity) throw new Error('Falta una pieza del total');
+    const [labelBox, totalBox, priceBox, validityBox] = [label, total, price, validity].map((node) => node.getBoundingClientRect());
+    return { label: labelBox, total: totalBox, price: priceBox, validity: validityBox, priceFont: parseFloat(getComputedStyle(price).fontSize) };
+  });
+  // Pone otro monto en el precio ya dibujado, mide si cabe en una línea dentro del dorado y deja el monto original.
+  const priceFits = (amount) => page.evaluate((amount) => {
+    const own = (node, wanted) => [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && wanted(child.textContent));
+    const label = [...document.querySelectorAll('div')].find((node) => own(node, (text) => text === 'Total') && node.getClientRects().length > 0);
+    const total = label.parentElement.parentElement;
+    const price = [...total.querySelectorAll('div')].find((node) => own(node, (text) => /^\$[\d,]+\.\d{2}$/.test(text)));
+    const textNode = [...price.childNodes].find((child) => child.nodeType === Node.TEXT_NODE);
+    const original = textNode.textContent;
+    textNode.textContent = amount;
+    const box = price.getBoundingClientRect();
+    const fits = box.right <= total.getBoundingClientRect().right + 0.5 && box.height <= parseFloat(getComputedStyle(price).fontSize) * 1.6;
+    textNode.textContent = original;
+    return { fits, width: Math.round(box.width) };
+  }, amount);
+  const openCard = async () => {
+    await page.goto(url + '/?photo');
+    await tab('Clientes').click();
+    await page.getByRole('button', { name: /Florista ficticia/ }).click();
+    await page.getByRole('button', { name: /Cotización de prueba/ }).click();
+    await button('Ver tarjeta').click();
+    await page.getByLabel('Foto del ramo del catálogo').waitFor();
+  };
+  await openCard();
+  const normalTotal = await totalGeometry();
+  assert(normalTotal.validity.top < normalTotal.price.top && normalTotal.priceFont === 32,
+    'Con el texto normal la vigencia sigue bajo «Total», antes del precio, y el precio mide 32 px');
+  await setTextSize(page, 200);
+  for (const viewport of [{ width: 320, height: 560 }, { width: 360, height: 800 }]) {
+    await page.setViewportSize(viewport);
+    await page.waitForFunction(() => {
+      const nodes = [...document.querySelectorAll('div')];
+      const label = nodes.find((node) => node.textContent === 'Total' && node.getClientRects().length > 0);
+      const validity = nodes.find((node) => node.textContent.startsWith('Válida hasta el ') && node.childNodes.length === 1);
+      return Boolean(label && validity && validity.getBoundingClientRect().top > label.getBoundingClientRect().bottom + 30);
+    });
+    const big = await totalGeometry();
+    assert.equal(big.priceFont, 38.4, 'El precio crece solo hasta 1.2×');
+    assert(big.label.bottom <= big.price.top + 0.5 && big.price.bottom <= big.validity.top + 0.5, '«Total», precio y vigencia van uno debajo de otro');
+    assert(big.price.height >= big.priceFont && big.price.height <= big.priceFont * 1.6, 'El precio queda en una línea, con su interlineado topado');
+    assert(big.price.right <= big.total.right + 0.5 && big.validity.right <= big.total.right + 0.5, 'El total no se sale del dorado');
+    assert.deepEqual(await brokenWords(page), [], 'Ninguna palabra se parte al 200 % en ' + viewport.width + ' px');
+    assert.equal(await page.evaluate((maxWidth) => document.documentElement.scrollWidth <= maxWidth, viewport.width), true);
+    const fiveDigits = await priceFits('$99,999.99');
+    assert(fiveDigits.fits, 'Un total de cinco cifras cabe en una línea dentro del dorado en ' + viewport.width + ' px (' + fiveDigits.width + ' px)');
+    const sixDigits = await priceFits('$125,000.00');
+    console.log((sixDigits.fits ? 'PASS' : 'WARN') + ' Señal: «$125,000.00» al 200 % en ' + viewport.width + ' px mide ' + sixDigits.width + ' px'
+      + (sixDigits.fits ? ' y cabe en el dorado.' : ' y no cabe en el dorado.'));
+    await page.getByText('Anticipo para reservar: 50 %', { exact: true }).scrollIntoViewIfNeeded();
+    await capture('vista-previa-200-' + viewport.width);
+  }
+  await setTextSize(page, 100);
+  await page.setViewportSize({ width: 360, height: 800 });
+
   assert.deepEqual(errors, []);
+  console.log('PASS Vista previa al 200 % en Edge (#190): total apilado y precio en una línea en 320x560 y 360x800.');
   console.log('PASS Vista previa de cotización en Edge (#172): 360x800 y 320x560 sin desborde, posición idéntica en Compartir texto, Escape/No-volver/cierre concurrente con retorno de foco y los 6 estados verificados.');
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));

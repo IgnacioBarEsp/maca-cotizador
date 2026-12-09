@@ -4,7 +4,7 @@ import { color } from './theme';
 
 export type IconName =
   | 'cotizar' | 'cotizaciones' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes' | 'mas' | 'back' | 'search' | 'check' | 'plus' | 'minus'
-  | 'camera' | 'chevron' | 'whatsapp' | 'message' | 'phone' | 'pencil' | 'lock' | 'cloud' | 'file' | 'tag' | 'bow';
+  | 'camera' | 'chevron' | 'whatsapp' | 'message' | 'phone' | 'pencil' | 'lock' | 'cloud' | 'file' | 'tag' | 'bow' | 'image';
 
 const PATHS: Record<IconName, string[]> = {
   cotizar: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 12h6M9 16h4'],
@@ -34,6 +34,8 @@ const PATHS: Record<IconName, string[]> = {
   file: ['M6 3h9l4 4v14H6z', 'M15 3v4h4', 'M9 13l2 2 4-4'],
   tag: ['M3 12V4h8l9 9-8 8z', 'M7.5 8.5h.01'],
   bow: ['M12 11C7 5 2 6 3 10c1 3 5 4 9 1 4 3 8 2 9-1 1-4-4-5-9 1Z', 'M12 12c0 3-2 5-5 6m5-6c0 3 2 5 5 6'],
+  // A photo from the phone's gallery: the camera's rounded frame with a hill and a sun (#120, photo options B).
+  image: ['M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5z', 'M4 16.5l4.5-4.5 4 4 2.5-2.5 5 5', 'M14.5 9a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0'],
 };
 
 export function Icon({ name, size = 22, tint = color.ink, weight = 1.8 }: { name: IconName; size?: number; tint?: string; weight?: number }) {
@@ -126,6 +128,38 @@ export function BrandFlowers() {
       <Flower x={60} y={60} r={30} palette={PALETTES.cream[1]} rnd={rnd} />
       <Flower x={112} y={34} r={20} palette={PALETTES.cream[0]} rnd={rnd} />
       <Ellipse cx={26} cy={84} rx={9} ry={22} fill="#5E6E54" rotation={40} origin="26, 84" />
+    </Svg>
+  );
+}
+
+/**
+ * A loose flower or supply where it has no photo yet, by its kind: one stem, a few leaves, a bow or a tag. Never a
+ * wrapped bouquet, so a ribbon or a paper does not look like a finished arrangement (#120, D-06, alternative A).
+ */
+export function MaterialArt({ kind, compact = false }: { kind: string; compact?: boolean }) {
+  if (kind === 'insumo' || kind === 'adicional') {
+    return <Icon name={kind === 'insumo' ? 'bow' : 'tag'} size={compact ? 34 : 46} weight={1.5} />;
+  }
+  const width = compact ? 64 : 110;
+  const height = compact ? 64 : 98;
+  if (kind === 'follaje') {
+    return (
+      <Svg width={width} height={height} viewBox="0 0 110 96" fill="none" aria-hidden>
+        <Path d="M36 82 C46 62, 58 42, 72 18" stroke="#5E6E54" strokeWidth={2} strokeLinecap="round" />
+        <Ellipse cx={44} cy={62} rx={6} ry={14} rotation={-38} origin="44, 62" fill={color.sage} />
+        <Ellipse cx={62} cy={56} rx={6} ry={14} rotation={36} origin="62, 56" fill="#5E6E54" />
+        <Ellipse cx={53} cy={40} rx={6} ry={13} rotation={-34} origin="53, 40" fill="#5E6E54" />
+        <Ellipse cx={70} cy={36} rx={5.5} ry={12.5} rotation={38} origin="70, 36" fill={color.sage} />
+        <Ellipse cx={72} cy={19} rx={5} ry={11} rotation={14} origin="72, 19" fill={color.sage} />
+      </Svg>
+    );
+  }
+  return (
+    <Svg width={width} height={height} viewBox="0 0 110 98" fill="none" aria-hidden>
+      <Path d="M48 86 C51 68, 54 54, 56 38" stroke="#5E6E54" strokeWidth={2.2} strokeLinecap="round" />
+      <Ellipse cx={44} cy={64} rx={5.5} ry={13} rotation={-36} origin="44, 64" fill={color.sage} />
+      <Ellipse cx={63} cy={58} rx={5.5} ry={13} rotation={34} origin="63, 58" fill="#5E6E54" />
+      <Flower x={56} y={33.5} r={18} palette={PALETTES.blush[0]} rnd={seeded(7)} />
     </Svg>
   );
 }

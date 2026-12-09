@@ -77,7 +77,7 @@ try {
   await page.getByRole('button', { name: /Ramo ficticio/ }).click();
   await text('Ver 2 más').waitFor();
   await text('$2,197.00').first().waitFor();
-  assert.equal(await page.getByText('Girasol ficticio', { exact: true }).count(), 0);
+  assert.equal(await page.getByText('Girasol ficticio', { exact: true }).filter({ visible: true }).count(), 0);
   assert.equal(await page.getByText('Receta', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Tamaños', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Se cuenta en', { exact: true }).count(), 0);
@@ -146,25 +146,56 @@ try {
   await button('Quitar tamaño 3').click();
   assert.equal(await page.getByRole('textbox', { name: 'Nombre del tamaño 3' }).count(), 0);
 
-  // Confirmación de borrado se limpia al ocultar Otras opciones.
+  // «Borrar este ramo» es texto rojo; la ventana de la casa nace de él hacia arriba, y Escape o tocar fuera no borran (#201).
   await button('Otras opciones').click();
-  await text('Borrar este ramo').waitFor();
-  await button('Borrar este ramo').click();
-  await button('Sí, borrar').waitFor();
-  await button('Ocultar opciones').click();
-  await button('Otras opciones').click();
-  assert.equal(await page.getByRole('button', { name: 'Sí, borrar' }).count(), 0);
+  const deleteText = button('Borrar este ramo');
+  await deleteText.waitFor();
+  assert.equal(await text('Borrar este ramo').evaluate((node) => getComputedStyle(node).color), 'rgb(155, 44, 44)');
+  const deleteBox = await deleteText.boundingBox();
+  await deleteText.click();
+  const deleteWindow = page.getByRole('dialog', { name: '¿Borrar «Ramo ficticio»?' });
+  await deleteWindow.waitFor();
+  await button('Sí, borrar «Ramo ficticio»').waitFor();
+  await button('Dejar de ofrecerlo').waitFor();
+  const deleteWindowBox = await deleteWindow.boundingBox();
+  assert(deleteWindowBox.y + deleteWindowBox.height <= deleteBox.y + 1, 'la ventana abre arriba de «Borrar este ramo»');
+  for (const row of await deleteWindow.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
+  await page.waitForTimeout(300);
+  await capture('ficha-borrar');
+  await page.keyboard.press('Escape');
+  await deleteWindow.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Borrar este ramo');
+  await deleteText.click();
+  await deleteWindow.waitFor();
+  await page.mouse.click(180, deleteWindowBox.y > 80 ? 12 : 788);
+  await deleteWindow.waitFor({ state: 'detached' });
+  assert.equal(await button('Guardar ramo').count(), 1);
   await button('Ocultar opciones').click();
 
-  // Atrás dos veces y cambio de pestaña nunca descartan cambios sin pulsar «Salir sin guardar».
+  // Salir con cambios abre la ventana desde «‹ Catálogo»; Escape, tocar fuera y «Seguir editando» no descartan (#201).
+  const backBox = await button('Regresar a Catálogo').boundingBox();
   await button('Regresar a Catálogo').click();
-  await text('Tienes cambios sin guardar en este ramo.').waitFor();
-  await button('Regresar a Catálogo').click();
+  const leaveWindow = page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?' });
+  await leaveWindow.waitFor();
+  const leaveBox = await leaveWindow.boundingBox();
+  assert(leaveBox.y >= backBox.y + backBox.height - 1, 'la ventana abre bajo «‹ Catálogo»');
+  assert(Math.abs(leaveBox.x - backBox.x) <= 1, 'la ventana se alinea con «‹ Catálogo»');
+  await button('Descartar cambios').waitFor();
+  await page.waitForTimeout(300);
+  await capture('ficha-salir');
+  await page.keyboard.press('Escape');
+  await leaveWindow.waitFor({ state: 'detached' });
   assert.equal(await button('Guardar ramo').count(), 1);
-  assert.equal(await page.getByText('Tienes cambios sin guardar en este ramo.').count(), 0);
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Regresar a Catálogo');
   await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
-  await text('Tienes cambios sin guardar en este ramo.').waitFor();
+  await leaveWindow.waitFor();
+  await page.mouse.click(180, 700);
+  await leaveWindow.waitFor({ state: 'detached' });
+  assert.equal(await button('Guardar ramo').count(), 1);
+  await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
+  await leaveWindow.waitFor();
   await button('Seguir editando').click();
+  await leaveWindow.waitFor({ state: 'detached' });
 
   // Renombrar en línea, guardar y comprobar persistencia.
   await button('Nombre del ramo, Ramo ficticio').click();
@@ -178,14 +209,14 @@ try {
   assert.equal(await page.getByRole('textbox', { name: 'Veces que cambia Grande' }).inputValue(), '2');
   assert.equal(await page.getByRole('textbox', { name: 'Cantidad de Eucalipto ficticio en manojo' }).inputValue(), '2.5');
 
-  // «Salir sin guardar» tras tocar otra pestaña lleva a esa pestaña y descarta solo el borrador.
+  // «Descartar cambios» tras tocar otra pestaña lleva a esa pestaña y descarta solo el borrador.
   await page.getByRole('button', { name: /^Nombre del ramo/ }).click();
   const discardInput = page.getByRole('textbox', { name: 'Nombre del ramo' });
   await discardInput.fill('Ramo descartado');
   await discardInput.press('Enter');
   await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
-  await text('Tienes cambios sin guardar en este ramo.').waitFor();
-  await button('Salir sin guardar').click();
+  await leaveWindow.waitFor();
+  await button('Descartar cambios').click();
   await page.getByRole('tab', { name: 'Pedidos', exact: true, selected: true }).waitFor();
   await page.getByRole('tab', { name: 'Catálogo', exact: true }).click();
   await page.getByRole('button', { name: /Ramo editado/ }).click();
@@ -194,12 +225,23 @@ try {
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
   assert((await button('Cotizar este ramo').boundingBox())?.height >= 48);
+  await button('Otras opciones').click();
+  await button('Borrar este ramo').click();
+  const smallWindow = page.getByRole('dialog', { name: '¿Borrar «Ramo editado»?' });
+  await smallWindow.waitFor();
+  const small = await smallWindow.boundingBox();
+  assert(small.x >= 0 && small.y >= 0 && small.x + small.width <= 320 && small.y + small.height <= 560, 'la ventana cabe en 320 × 560');
+  await page.waitForTimeout(300);
+  await capture('ficha-borrar-320');
+  await page.keyboard.press('Escape');
+  await smallWindow.waitFor({ state: 'detached' });
+  await button('Ocultar opciones').click();
 
   await button('Cotizar este ramo').click();
   await text('Ajustar la cotización').waitFor();
 
   assert.deepEqual(errors, []);
-  console.log('PASS Ficha del ramo en Edge: receta en el lugar, búsqueda sin subrayar, conversión exacta de unidad, multiplicadores con tope, guardas de Atrás/pestañas, foco y 320 px.');
+  console.log('PASS Ficha del ramo en Edge: receta en el lugar, búsqueda sin subrayar, conversión exacta de unidad, multiplicadores con tope, ventana de la casa al salir y al borrar, foco y 320 px.');
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));
   console.error('ERRORS:', errors);

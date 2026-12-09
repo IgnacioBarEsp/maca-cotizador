@@ -94,7 +94,6 @@ try {
   await page.goto(url + '/?photo');
 
   await page.getByRole('tab', { name: 'Catálogo', exact: true }).click();
-  await button('Menú de Catálogo').click();
   await button('Cargar desde Excel').click();
   await text('Cargar desde Excel').waitFor();
 
@@ -223,10 +222,9 @@ try {
   await button('Elegir archivo CSV').click();
   await text('Leyendo el archivo…').waitFor();
   await button('Regresar a Catálogo').click();
-  await button('Menú de Catálogo').waitFor();
+  await button('Cargar desde Excel').waitFor();
   await page.evaluate(() => window.__resolveSlowNav('nombre,tipo,unidad,precio_paquete\nFantasma regreso,flor,tallo,99'));
   await page.waitForTimeout(50);
-  await button('Menú de Catálogo').click();
   await button('Cargar desde Excel').click();
   await text('Cargar desde Excel').waitFor();
   assert.equal(await page.getByText('Archivo elegido: lento-regreso.csv').count(), 0);
@@ -337,7 +335,6 @@ try {
   assert.equal(await page.evaluate(() => window.__macaImportWrites), 1, 'La lista mixta solo se escribe al confirmar.');
 
   // 7. Flujo del paquete JSON completo sigue funcionando en web.
-  await button('Menú de Catálogo').click();
   await button('Cargar desde Excel').click();
   await page.evaluate(() => {
     window.__macaNextFile = {

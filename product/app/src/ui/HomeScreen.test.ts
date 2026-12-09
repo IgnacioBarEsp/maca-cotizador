@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./homeDemoPhotos', () => ({ HOME_DEMO_PHOTOS: { ramo: 1, presupuesto: 2, especial: 3 } }));
+const textScale = vi.hoisted(() => ({ value: 1 }));
+vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => textScale.value }));
 import type { QuoteRecord } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { AjustesScreen } from './AjustesScreen';
@@ -28,12 +30,16 @@ vi.mock('./kit', () => {
   return {
     Button: ({ label }: { label: string }) => createElement('button', { 'aria-label': label }, label),
     Heading: block,
+    ActionRows: block,
+    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
+      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block,
     ChevronRow: ({ label }: { label: string }) => createElement('button', null, label),
     Field: ({ label }: { label: string }) => createElement('input', { 'aria-label': label }),
     Toggle: ({ label }: { label: string }) => createElement('button', { role: 'switch', 'aria-label': label }, label),
     Screen: block,
+    scalableSize: (size: number) => size,
     Title: ({ children }: { children?: ReactNode }) => createElement('h1', null, children),
     Tap: ({ accessibilityLabel, children }: { accessibilityLabel?: string; children?: ReactNode }) =>
       createElement('button', { 'aria-label': accessibilityLabel }, children),
@@ -150,6 +156,34 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
     }));
     expect(both.match(/data-width="64" data-height="64"/g)).toHaveLength(3);
     expect(both).not.toContain('Muy pronto');
+  });
+
+  it('con el texto al 150 % o más pone la foto arriba y el título a todo el ancho en cada forma (#190)', () => {
+    const render = (scale: number) => {
+      textScale.value = scale;
+      try {
+        return renderToStaticMarkup(createElement(HomeScreen, {
+          api: baseApi, onCatalog() {}, onBouquets() {}, onOpenQuote() {}, onHistory() {},
+        }));
+      } finally {
+        textScale.value = 1;
+      }
+    };
+    const column = /flexDirection&quot;:&quot;column/g;
+    // The way that opens keeps its chevron beside the photo, above the title, so the title gets the whole width.
+    const photoAndChevron = /<div data-style="[^"]*space-between[^"]*"><img data-width="64" data-height="64"\/><i data-icon="chevron"><\/i><\/div>/;
+    for (const scale of [1, 1.3]) {
+      const markup = render(scale);
+      expect(markup.match(column)).toBeNull();
+      expect(markup).not.toMatch(photoAndChevron);
+    }
+    for (const scale of [1.5, 2]) {
+      const markup = render(scale);
+      expect(markup.match(column)).toHaveLength(2);
+      expect(markup).toMatch(photoAndChevron);
+      expect(markup.indexOf('data-width="48"')).toBeLessThan(markup.indexOf('Por presupuesto'));
+      expect(markup).toContain('Muy pronto');
+    }
   });
 
   it('conserva catálogo vacío y aviso de bloqueo de navegador en Cotizar', () => {

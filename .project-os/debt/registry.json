@@ -1015,6 +1015,213 @@
         "flow": "quote-history-agenda-android",
         "evidence": "docs/residencia/evidence/E-025-list-title-filters.md. Con TalkBack activo, elegir y pulsar Atrás devuelve el foco al título de Historial y Agenda."
       }
+    },
+    {
+      "id": "debt-611134501eda",
+      "title": "Verificar en el S21 la ficha del insumo en el lugar y la ventana de la foto (#120)",
+      "description": "Verificar en el S21 la ficha del insumo en el lugar y la ventana de la foto (#120)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "consequence": "La ficha en el lugar y la ventana que nace de la cámara pasan en Edge. Falta comprobar en Android de borde a borde que la ventana queda anclada bajo la cámara, también al girar el teléfono, y recorrer la ficha y la ventana (role=dialog) con TalkBack. TalkBack y VoiceOver están en SKIP y no cuentan como verificados.",
+      "remediation": "Con el APK de QA, abrir un insumo y un ramo con foto y sin foto, tocar la foto, comprobar el anclaje y el cierre con el regreso, y recorrer la ficha y la ventana con TalkBack.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": null
+    },
+    {
+      "id": "debt-a16598c0c5c8",
+      "title": "Rediseñar las cajas blancas que quedan fuera de Catálogo B (#120, D-10)",
+      "description": "Rediseñar las cajas blancas que quedan fuera de Catálogo B (#120, D-10)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": true,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/RamoScreen.tsx",
+      "consequence": "«Otras opciones» y la barra de salida del ramo, el aviso de foto rechazada y los botones secundarios de otras pantallas siguen como cajas blancas con borde, fuera del estilo de la casa.",
+      "remediation": "Inventariar los Button secondary y danger y los Notice warn, prototipar su versión de la casa según el protocolo 08 y aplicarla cuando Ignacio elija.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "accepted-exception",
+      "exception": {
+        "reason": "No es un residuo de Catálogo B: es el rediseño de otras pantallas según la regla de hegemonía, con rondas del protocolo 08 y elección de Ignacio. Se atiende en el issue #201.",
+        "owner": "Ignacio Barboza Espinoza",
+        "approvedBy": "Ignacio Barboza Espinoza, en el chat del 8 dic 2026 («Sí, reclasifica»)",
+        "expiresOn": "2027-03-08",
+        "recovery": "Resolver el issue #201 y cerrar esta excepción con la evidencia de su cambio."
+      },
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": null
+    },
+    {
+      "id": "debt-b72280a5b61e",
+      "title": "Mutaciones de la proporción de foto por ancho en el contrato de Catálogo (#120, R-08)",
+      "description": "Mutaciones de la proporción de foto por ancho en el contrato de Catálogo (#120, R-08)",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/designContract.test.ts",
+      "consequence": "El contrato cubre tarjetas, borde, foto de 172 px y respaldo, pero no falla si cambia la proporción 4 : 4.4 de la cuadrícula.",
+      "remediation": "Agregar una mutación que cambie la proporción de la tarjeta y compruebe que el contrato falla.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": null
+    },
+    {
+      "id": "debt-eab5e9e15ac1",
+      "title": "Retirar CatalogMenu.tsx y describeInsumo sin uso (#120, R-14)",
+      "description": "Retirar CatalogMenu.tsx y describeInsumo sin uso (#120, R-14)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/CatalogMenu.tsx",
+      "consequence": "CatalogMenu.tsx solo lo citan las pruebas de contrato y describeInsumo no tiene llamadas en producción.",
+      "remediation": "Después de la entrega, decidir su retirada junto con sus pruebas de contrato.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "accepted-exception",
+      "exception": {
+        "reason": "Ignacio decidió el 8 dic 2026 conservar CatalogMenu.tsx y describeInsumo (R-14). Borrar código sin uso requiere su aprobación expresa.",
+        "owner": "Ignacio Barboza Espinoza",
+        "approvedBy": "Ignacio Barboza Espinoza, en el chat del 8 dic 2026 («Sí, reclasifica»)",
+        "expiresOn": "2027-03-08",
+        "recovery": "Después de la entrega, decidir su retiro junto con sus pruebas de contrato."
+      },
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": null
+    },
+    {
+      "id": "debt-dcf81aa51b10",
+      "title": "Prueba de comportamiento de la ventana de la foto (#120, F-07)",
+      "description": "Prueba de comportamiento de la ventana de la foto (#120, F-07)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "consequence": "El contrato de diseño compara el fuente, y la prueba del ramo sustituye PhotoPicker por un botón. Si se quitara el reinicio de la animación al cerrar o el toque del velo, Vitest seguiría en verde; hoy solo lo detecta el recorrido de Edge.",
+      "remediation": "Agregar una prueba de interacción de PhotoPicker que abra, cierre con el velo y con Escape, vuelva a abrir y compruebe el foco y la ventana centrada cuando no llega la medida.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": {
+        "flow": "catalog-tabs-grid-saneamiento",
+        "evidence": "Reclasificado como mejora opcional por Ignacio el 8 dic 2026, igual que R-08: el recorrido de Edge cubre el comportamiento. Sigue como mejora opcional en el flujo catalog-tabs-grid-saneamiento."
+      }
+    },
+    {
+      "id": "debt-ccf7d20c59fe",
+      "title": "Prueba unitaria de interacción de la ventana de la foto, como mejora opcional (#120, F-07)",
+      "description": "Prueba unitaria de interacción de la ventana de la foto, como mejora opcional (#120, F-07)",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "consequence": "Si se quitara el reinicio de la animación al cerrar o el toque del velo, Vitest seguiría en verde. El recorrido de Edge sí lo detecta: comprueba el anclaje, el cierre al tocar fuera, Escape y el regreso del foco.",
+      "remediation": "Cuando la app tenga un entorno de pruebas con DOM, que es una dependencia nueva y necesita su propio cambio, agregar una prueba de interacción de PhotoPicker.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "catalog-tabs-grid-saneamiento",
+          "date": "2026-12-08"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-08",
+      "updatedAt": "2026-12-08",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

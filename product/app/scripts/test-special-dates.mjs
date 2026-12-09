@@ -111,12 +111,14 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await bouquetName.fill('Ramo sin guardar');
           await bouquetName.press('Enter');
           await page.evaluate(() => globalThis.openDateFixture({ dateId: 'fecha-quitada', name: 'Fiesta ficticia' }));
-          await page.getByText('Tienes cambios sin guardar en este ramo.', { exact: true }).waitFor();
+          const leaveWindow = page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?' });
+          await leaveWindow.waitFor();
           await page.getByRole('button', { name: 'Seguir editando', exact: true }).click();
           await page.getByText('Ramo sin guardar', { exact: true }).first().waitFor();
           assert.equal(await page.getByRole('button', { name: 'Guardar precios', exact: true }).count(), 0);
           await page.evaluate(() => globalThis.openDateFixture({ dateId: 'fecha-quitada', name: 'Fiesta ficticia' }));
-          await page.getByRole('button', { name: 'Salir sin guardar', exact: true }).click();
+          await leaveWindow.waitFor();
+          await page.getByRole('button', { name: 'Descartar cambios', exact: true }).click();
           await page.getByRole('textbox', { name: 'Nombre de Promoción de Fiesta ficticia' }).waitFor();
           assert.deepEqual(errors, []);
         } catch (error) {

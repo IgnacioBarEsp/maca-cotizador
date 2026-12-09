@@ -1,0 +1,43 @@
+{
+  "captura": "cancelacion.png",
+  "sha256": "66b10e3c0198c893bfe8e402629ca9c4ca73c0f5170f8877786c443169a581fa",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T18:30:23.641Z",
+  "esperado": {
+    "proposito": "Cancelar un pedido: elegir qué acordaste con el cliente y confirmar la cancelación",
+    "accion_principal": "Confirmar cancelación"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para cancelar un pedido que ya estaba registrado y elegir qué tipo de acuerdo se hizo con el cliente.",
+    "accion_principal": "Se cancela el pedido definitivamente en el sistema aplicando la opción seleccionada (como reembolso o crédito).",
+    "dudas": [
+      "¿A qué se refieren los '5 movimientos'?",
+      "¿Por qué la fecha dice 2026?",
+      "Si cancelo, ¿se borra la receta del ramo o se queda guardada en mi catálogo?",
+      "¿Qué pasa con el dinero si elijo 'Reembolso'?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito y la acción principal de la pantalla.",
+  "primer_vistazo": {
+    "esperado": [
+      "el acuerdo con el cliente",
+      "Confirmar cancelación",
+      "Conservar pedido"
+    ],
+    "miro": [
+      "el texto de color rojizo en la parte inferior",
+      "el bloque de texto azul oscuro en el centro",
+      "la línea horizontal y el texto pequeño en la parte superior"
+    ],
+    "zonas": [
+      2,
+      1,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

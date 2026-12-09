@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "update-thesis-advisor-review",
+  "date": "2026-12-08",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Change de documentación: capítulos IV a VI, resumen, introducción, conclusiones e índice de la tesis al corte del 8 de diciembre, más etiquetas configurables de asesores y anclas del capítulo VI y las conclusiones en el exportador. Los resultados con MACA quedan marcados como pendientes y no se afirma impacto. Los agradecimientos siguen como marcador porque los escribe Ignacio; no es deuda técnica. El plan de deuda está en 4/5 y este change no agrega deuda."
+}

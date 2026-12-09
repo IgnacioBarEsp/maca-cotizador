@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 204,
+  "change": "house-notices-cards-and-pills",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · OpenSpec local en modo estricto, 20 de 20 con el change abierto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · Propuesta, TLDR, línea base, diseño, tareas, delta de product-experience, readiness, revisión del estado de la residencia, assessment de deuda y E-037 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · Enlaces relativos de E-037 a sus capturas y registros de E-037/, al assessment de deuda y al change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · docs/residencia/evidence/README.md → E-037.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · Separa PASS, SKIP, señales y FALLA aceptada por Ignacio; solo datos ficticios y fotos demo versionadas; los Minors abiertos y las preguntas quedan a la vista.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · App 53 archivos y 551 pruebas de Vitest, 9 de Node y tsc; trece recorridos de Edge en PASS después de integrar main y de las correcciones, con el detalle del pedido, los pagos, Catálogo y «Desde un ramo».",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · El error sigue con role alert y región viva; Escape y el velo cierran las ventanas y devuelven el foco; filas del pie, ventanas y tarjeta del selector de 48 px o más; contraste de 5.04:1 o más sobre la crema.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · Capturas de Edge comparadas con «2 A · 3 A · 4 B» de la ronda 1 y con la C de la ronda del pie, elegidas por Ignacio; contrato de diseño con veinticuatro mutaciones negativas nuevas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · Edge a 360×800 sin desborde horizontal; Pagos a 320×560; las demás capturas a 320×560 quedan SKIP en E-037.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · El diff del change no cambia package.json ni archivos de bloqueo; expo-audio y expo-asset llegan de main (#116).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/; capturas con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/house-notices-cards-and-pills/proposal.md",
+      "justification": "Issue #204 con la elección «2 A · 3 A · 4 B» en su comentario del 8 dic 2026 (issuecomment-7536068523) y la C de la ronda del pie del 9 dic 2026.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/house-notices-cards-and-pills/proposal.md",
+      "justification": "Superficies documentation y ui; no cambian product/shared, el Worker, D1 ni las dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+      "justification": "Capturas de Edge comparadas con el prototipo de la ronda 1 de #204 y con la C de la ronda del pie: avisos en línea, secciones sobre el crema, estado en el renglón, tarjeta de Catálogo B en «Desde un ramo» y pie del pedido en filas de la casa.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+      "justification": "Verificado en Edge: Escape, el velo y atrás cierran las ventanas del insumo y de la conversión y devuelven el foco; el error del pago se anuncia como alerta y el éxito no. TalkBack y el Galaxy S21 quedan en SKIP para el siguiente lote de APK.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+      "justification": "Revisión de código y diseño con contexto limpio el 9 dic 2026 (revisor de Claude; Codex, kimi y big-pickle sin cuota): 0 Blockers, 2 Majors corregidos (M1 y M2), 10 Minors (8 corregidos o respondidos, m5 abierto, m6 y m9 como preguntas) y 4 Questions para Ignacio en el PR.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+      "justification": "E-037, TLDR, línea base, diseño y spec revisados; cada decisión enlaza la elección de Ignacio.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+      "justification": "E-037 registra la aceptación de las dos FALLA de las ventanas, la ronda del pie (D6), el error junto a lo que falló (D7), la contradicción del primer vistazo entre el protocolo 08 y el arnés (Q1) sin resolverla, y el código sin montar como pregunta.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+      "justification": "Los recorridos conservan los estados deshabilitados durante el guardado, el error y el éxito del pago, la cancelación y la corrección en el lugar; el cambio no toca carga ni red.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; no hay datos, contratos ni dependencias que migrar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+    "justification": "El cambio solo toca componentes visuales del kit y de las pantallas; las acciones y sus estados siguen iguales, comprobado en los recorridos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

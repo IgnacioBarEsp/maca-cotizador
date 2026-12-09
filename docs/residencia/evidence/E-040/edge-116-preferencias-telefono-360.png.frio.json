@@ -1,0 +1,39 @@
+{
+  "captura": "edge-116-preferencias-telefono-360.png",
+  "sha256": "574284b9fc38fee4a861c2b418981fba0d3697eab41098b9735361d830ff8a19",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T09:08:42.513Z",
+  "esperado": {
+    "proposito": "Elegir cómo se comporta la app en este teléfono: vibración, sonidos, avisos y movimiento",
+    "accion_principal": "Encender o apagar un ajuste, como los sonidos"
+  },
+  "contexto": "Ajustes",
+  "pregunta": "Sonidos",
+  "entendio": {
+    "proposito": "Sirve para configurar cómo se comporta la aplicación en mi teléfono, como los sonidos y las alertas.",
+    "accion_principal": "Activar o desactivar las notificaciones y efectos de la aplicación.",
+    "dudas": [],
+    "al_tocar": "Se activará o desactivará el sonido de las notificaciones de ramos, envíos, pagos y entregas."
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de configuración y la acción de activar/desactivar sonidos.",
+  "primer_vistazo": {
+    "esperado": [
+      "el título Preferencias y los nombres de los ajustes",
+      "la fila Sonidos",
+      "los interruptores"
+    ],
+    "miro": [
+      "el texto grande, oscuro y rectangular en la parte superior izquierda",
+      "los iconos pequeños, azules y cuadrados alineados verticalmente a la derecha",
+      "la barra horizontal con iconos pequeños y grises en el borde inferior"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

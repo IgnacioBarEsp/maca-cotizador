@@ -122,7 +122,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 - **Tecnológica:**
   - El reporte preliminar de agosto de 2026 planteó un sistema web y excluyó una aplicación móvil nativa.
   - En la etapa de arquitectura (ADR-001, aprobado el 3 de octubre de 2026) se decidió construir el sistema con un solo código que genera la aplicación web y, además, una aplicación instalable en Android (D-032). El motivo fue que las usuarias cotizan desde la tablet y el teléfono, que deben trabajar sin conexión y que sus datos deben quedar cifrados en el dispositivo.
-  - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se propone conservar el título registrado del proyecto, pendiente de confirmación del asesor interno (sección 2.8.2).
+  - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se conserva el título registrado del proyecto (sección 2.8.2).
 - **Fuera del alcance de la aplicación interna:** punto de venta, procesamiento o cobro de pagos, facturación electrónica, inventario, compras, proveedores, producción y mensajes automáticos a clientes.
 - **Catálogo para clientes:** se planteó como posibilidad condicionada y se implementó en un sitio web separado de la aplicación interna. La comprobación local verificó que se pueden explorar los ramos y preparar una solicitud por WhatsApp. El registro de alcance del proyecto documenta por separado la revisión final, el permiso escrito de MACA y la publicación.
 
@@ -134,7 +134,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 
 **Social.** El proyecto atiende a una microempresa dirigida por mujeres. Entre los establecimientos mipymes con régimen de persona física que nacieron o sobrevivieron hasta 2023, el 47.35 % tenía a una mujer como propietaria (INEGI, 2024). Una herramienta adecuada a su forma de trabajar contribuye a que una microempresa local sostenga su crecimiento sin depender de la memoria de sus dueñas.
 
-**Tecnológica y académica.** El proyecto integra competencias de Ingeniería en Tecnologías de la Información y Comunicaciones:
+**Tecnológica y académica.** El proyecto integra competencias de Ingeniería en Tecnologías de la Información y las Comunicaciones:
 - análisis de procesos y diseño centrado en el usuario (International Organization for Standardization [ISO], 2019);
 - bases de datos y desarrollo multiplataforma;
 - sincronización sin conexión, cifrado y protección de datos personales;
@@ -171,7 +171,7 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 | 5 | P1, P5 | Los criterios de aceptación del cotizador y de la cotización compartible se cumplen | Criterios del cotizador |
 | 6 | P2, P4, P5, P7 | Los criterios de aceptación de pedidos, pagos y agenda se cumplen, y los olvidos durante el piloto se registran (definidos en 1.4) | Criterios de pedidos y registro del piloto |
 | 7 | P2, P4 | Las pruebas automatizadas de sincronización y cifrado pasan, y la prueba con dos dispositivos reales se completa | Evidencia del bloque de calidad |
-| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de #23 | Criterios CA-SES-01 y CA-CAP-01 |
+| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de medición por formulario | Criterios CA-SES-01 y CA-CAP-01 |
 | 9 | Todos | El sistema está desplegado, la capacitación se realizó y los manuales se entregaron | Acta de entrega y manuales |
 
 Fuente: elaboración propia.
@@ -182,15 +182,20 @@ Fuente: elaboración propia.
 
 **Variable dependiente:** el tiempo mediano de elaboración de una cotización.
 
-**Medición:** se usa el protocolo de #23. Se cronometra cada cotización desde que se recibe el mensaje hasta que se envía el precio, con las mismas cinco clases de cotización en las dos mediciones:
-- la línea base, con la hoja de cálculo, se mide en la sesión con la empresa (CA-SES-01);
-- la medición con el sistema que se hace en la sesión, con un catálogo de prueba, se reporta como intermedia;
-- la medición con el sistema se repite en la capacitación, con el catálogo real (CA-CAP-01), y es la que decide.
+**Medición:** se usa el protocolo de medición por formulario (D-050). Se cronometra el tiempo activo de cada cotización:
+- parte con la hoja de cálculo o la app abierta;
+- empieza al terminar de leer el encargo;
+- en los primeros cuatro casos, se detiene al obtener el precio final;
+- en el quinto caso, se detiene cuando el mensaje para el cliente está listo para compartir.
 
-El diseño de medición es provisional al corte. La sesión con MACA confirmará el catálogo, los casos y el entorno de cada medición: CA-SES-01 prevé un catálogo de prueba y D-048 abrió la posibilidad de medir con el catálogo real cargado en QA. El protocolo acordado se registrará en el capítulo VI.
+Cada florista registra sus tiempos en un formulario, en dos tandas con los mismos extremos:
+- **línea base:** cronometra con la hoja de cálculo cinco solicitudes reales de clientes y completa con casos de práctica si le faltan (CA-SES-01);
+- **medición con el sistema:** después de la entrega y una demostración breve, repite con la app los mismos cinco casos, en el mismo orden (CA-CAP-01).
+
+Los tiempos se emparejan por florista y por caso. La mediana de cada método se calcula sobre los pares completos y equivalentes: hasta diez por método. Este protocolo sustituyó el 4 de diciembre de 2026 a la sesión presencial de medición; el capítulo VI registra su ejecución.
 
 **Regla de decisión:**
-- Con dos usuarias y cinco cotizaciones por método, no se aplica una prueba estadística inferencial.
+- Con dos usuarias y hasta diez cotizaciones por método, no se aplica una prueba estadística inferencial.
 - Las hipótesis se evalúan con una regla descriptiva sobre las medianas, cuyos tres casos cubren todos los resultados posibles.
 - El umbral del 50 % es una meta de diseño, no una estimación previa: el sistema elimina la recaptura de la receta, que hoy se hace a mano en cada cotización (Barboza Espinoza, 2026a).
 
@@ -209,6 +214,10 @@ La mediana del tiempo de cotización con el sistema es menor que la mediana con 
 **Indicadores complementarios.** No forman parte de la hipótesis, pero se reportan en los resultados:
 - **Exactitud del cálculo:** el costo y los precios de referencia coinciden al centavo con los casos de validación. Ya se verificó en E-013 y se vuelve a comprobar con cada cambio del motor.
 - **Pedidos olvidados durante el piloto:** se cuenta como olvidado todo pedido registrado que llega a su fecha de entrega sin haberse preparado.
+- **Tiempo de respuesta en la práctica:** lo que tarda la florería en contestar, desde que recibe el mensaje hasta que envía el precio.
+  - Incluye la espera antes de empezar a cotizar, que el cronómetro de la hipótesis no mide.
+  - Se registra como una estimación de las floristas antes y después del piloto, no como un tiempo cronometrado.
+  - En la línea base con la hoja de cálculo, una de las floristas lo estimó entre 30 minutos y una hora y media. Lo atribuyó a que posponen la cotización porque les resulta poco atractiva (florista de MACA, comunicación personal, 6 de diciembre de 2026).
 
 ## 1.5 Alcances y limitaciones
 

@@ -47,7 +47,7 @@ export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => voi
         {linked && <Body>Código de este teléfono: {linked}</Body>}
         <Body>Datos guardados en el {storageLabel}.</Body>
         {api.web && <Body>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
-        <Body muted>Versión 0.4.0 · {Platform.OS}</Body>
+        <Body muted>Versión 0.5.0 · {Platform.OS}</Body>
         <Button label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
         {contract && <Body>

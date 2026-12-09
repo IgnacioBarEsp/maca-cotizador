@@ -160,11 +160,11 @@ Order screens SHALL use the shared `RecipeRow`, `Stepper` and cream-gold price p
 
 Each destination of the app SHALL live in exactly one place:
 - clients SHALL be the «Clientes» tab;
-- loading the Excel list of flowers and supplies SHALL be «Cargar desde Excel» in the «⋯» menu of «Catálogo»;
+- loading the Excel list of flowers and supplies SHALL be «Cargar desde Excel» at the end of the «Catálogo» grid;
 - «Ajustes» SHALL hold only how the shop works and how this phone behaves, and SHALL NOT repeat an entry of «Catálogo», «Clientes» or «Pedidos».
 
 #### Scenario: Looking for the Excel import
-- **WHEN** the florist opens the «⋯» menu of «Catálogo»
+- **WHEN** the florist scrolls to the end of «Catálogo»
 - **THEN** it offers «Cargar desde Excel»
 - **AND** «Ajustes» does not offer loading the Excel.
 
@@ -216,13 +216,17 @@ The reorganized screens SHALL follow `07-contrato-visual.md` and the anti-slop r
 - titles SHALL NOT end in a period;
 - they SHALL use no negative letter spacing;
 - they SHALL use no `rgba` shade of a brand color;
-- dividers SHALL appear only in lists of four or more equal rows;
+- dividers SHALL appear only in lists of four or more equal rows, with one boundary line allowed before the Catálogo utilities;
 - no text SHALL be cut with «…».
 
-The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo menu, the import wizard, the Clientes list and the client file. The Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixture SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. The name, phone, note and channel SHALL show the thin editing underline and a small ink pencil, the bow in «Clienta de casa» SHALL be the file's only gold moment, and an automated contract test SHALL fail when one of these screens breaks a checkable rule.
+The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo screen, the Catálogo menu, the import wizard, the Clientes list and the client file. The Catálogo screen, Clientes list and client file SHALL be understandable without helper text, and their approved fictitious fixtures SHALL contain at most 12 visible content elements at 360 × 800 and zero helper-text lines. In Clientes, the name, phone, note and channel SHALL show the thin editing underline and a small ink pencil, and the bow in «Clienta de casa» SHALL be the file's only gold moment. In Catálogo, there SHALL be zero gold accents and the photos SHALL carry the visual identity directly on the cream background without white cards, tags, chips, segmented controls or eyebrows. An automated contract test SHALL fail when one of these screens breaks a checkable rule.
 
 #### Scenario: A reorganized screen drifts back to generic patterns
 - **WHEN** a change adds `textTransform: 'uppercase'`, an eyebrow style, an `rgba(` literal or a negative `letterSpacing` to a reorganized screen
+- **THEN** `designContract.test.ts` fails before the change can close.
+
+#### Scenario: Catálogo drifts back to chips, eyebrows or white cards
+- **WHEN** a change adds `<Chips`, `<Tag`, `<Eyebrow`, `<Segmented`, `type.eyebrow`, `type.label` or a white card background to `CatalogScreen.tsx`
 - **THEN** `designContract.test.ts` fails before the change can close.
 
 #### Scenario: Clientes drifts back to quoting or order data
@@ -230,8 +234,8 @@ The reorganized screens are the Ajustes home, «Preferencias», «Reglas de tus 
 - **THEN** `designContract.test.ts` fails before the change can close.
 
 #### Scenario: Comparing with the approved prototype
-- **WHEN** the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo menu or the import wizard is captured on the Galaxy S21 with fictitious data
-- **THEN** it matches its approved prototype v4 screen in order, hierarchy and text, and the comparison is recorded in E-019.
+- **WHEN** the Ajustes home, «Preferencias», «Reglas de tus cotizaciones», «Ayuda», the Catálogo screen or the import wizard is captured with fictitious data
+- **THEN** it matches its approved prototype in order, hierarchy and text, and the comparison is recorded in its evidence note.
 
 #### Scenario: Comparing Clientes with its approved design
 - **WHEN** the Clientes list and client file are captured on the Galaxy S21 and in Edge at 360 × 800 with fictitious data
@@ -367,4 +371,200 @@ The catalog quote editor SHALL follow the approved alternative B and the design 
 - **WHEN** the florist enables «Fechas especiales», receives a scheduled reminder 7 days before an active date, and taps it
 - **THEN** the app opens «Ajustes → Precios y descuentos» with «Promoción de <fecha>» prefilled, marked as a promotion and selected without writing any price change until «Guardar precios» is tapped (`Aviso A`)
 - **AND** toggling or updating special dates never cancels or alters order reminders (`maca-pedidos-`).
+
+### Requirement: Catalog B navigation, independent scroll and direct add
+
+The «Catálogo» screen SHALL keep its title «Catálogo», its direct «+» button, its accessible text tabs «Ramos» and «Insumos» (`accessibilityRole="tab"` with selected state) and its shared search box fixed above the scrollable photo grid, and SHALL show two decorative position dots above the bottom navigation. Tapping a tab, pressing arrow keys on a focused tab on the web, or swiping horizontally SHALL switch between «Ramos» and «Insumos» without vertical scrolling stealing the horizontal switch or horizontal swiping breaking vertical scrolling. Each view SHALL preserve its own vertical scroll position when switching views or returning from a file. The «+» button SHALL announce and open «Agregar un ramo» when «Ramos» is active and «Agregar flor o insumo» when «Insumos» is active.
+
+#### Scenario: Switching views by tap, keyboard or horizontal gesture
+- **WHEN** the florist taps «Insumos», presses the right arrow key on the focused «Ramos» tab, or swipes horizontally from «Ramos»
+- **THEN** «Insumos» becomes selected, the indicator dots update, and the «+» button announces «Agregar flor o insumo».
+
+#### Scenario: Independent vertical scroll position
+- **WHEN** the florist scrolls down in «Ramos», switches to «Insumos», scrolls to a different position and returns to «Ramos»
+- **THEN** each view keeps its own vertical scroll position.
+
+#### Scenario: Using Catálogo with enlarged text
+- **WHEN** the florist sets text to 200% on a phone-sized viewport
+- **THEN** the tab marker stays below its label, «+» stays within the header and the grid remains visible and scrollable.
+
+#### Scenario: Tabbing through Catálogo on the web
+- **WHEN** the florist tabs through the catalog
+- **THEN** the inactive view's controls are skipped.
+
+#### Scenario: Direct add for the active side
+- **WHEN** the florist taps «+» while «Ramos» is active
+- **THEN** the new bouquet screen opens directly without an intermediate menu
+- **AND WHEN** she taps «+» while «Insumos» is active
+- **THEN** the new supply screen opens directly without an intermediate menu.
+
+#### Scenario: Returning from a supply file keeps the side
+- **WHEN** the florist opens a supply file from «Insumos», opens one of its options and goes back
+- **THEN** «Insumos» stays selected, even if the hidden pager reports another offset while the file covers it.
+
+### Requirement: Supply file edited in place with a tappable photo
+
+The flower or supply file SHALL follow the approved round 3 design: the name and price SHALL show as values with the thin editing underline and a small ink pencil and turn into fields in place, sized to their text; «Compra», «Cuántos trae» (only when bought by package), «Unidad en la receta», «Tipo» and «Precio de temporada» SHALL be rows of at least 48 px whose options open in place; «Se cobra con ganancia» SHALL stay a switch; other names, note, availability and deletion SHALL sit under «Más detalles»; and saving SHALL be the text action «Guardar insumo». Leaving with unsaved changes SHALL ask «¿Salir sin guardar los cambios?». In the supply and bouquet files the photo SHALL be the button, with a small camera in its corner; tapping it SHALL veil the screen and open the house window anchored under the camera and growing from it, with «Tomar foto», «Elegir de tus fotos» and, when there is a photo, «Quitar la foto». The window SHALL close on a choice, a tap outside, going back or Escape, and SHALL give the focus back to the photo. With reduced motion it SHALL only fade in. The file SHALL NOT use white boxed buttons, chips, cards or tags, and an automated contract test SHALL fail when it does.
+
+#### Scenario: Adding a flower
+- **WHEN** the florist taps «+» on «Insumos»
+- **THEN** the file opens with the name «Nueva flor o insumo» and the price to write in place, «Por pieza», «Tallos», «Flor», profit on and «Guardar insumo».
+
+#### Scenario: Buying by package
+- **WHEN** the florist chooses «Por paquete» in «Compra»
+- **THEN** «Cuántos trae» appears with 10 and the price reads «el paquete».
+
+#### Scenario: Leaving with changes
+- **WHEN** the florist goes back with unsaved changes
+- **THEN** the file asks «¿Salir sin guardar los cambios?» with «Descartar cambios» and «Seguir editando».
+
+#### Scenario: Changing the photo
+- **WHEN** the florist taps the photo of a supply or bouquet that has one
+- **THEN** the window grows from the camera, just under it, with «Tomar foto», «Elegir de tus fotos» and «Quitar la foto»
+- **AND WHEN** she taps outside the window
+- **THEN** the window closes and the focus returns to the photo.
+
+#### Scenario: The supply file drifts back to a form
+- **WHEN** the supply file or the photo window uses a boxed button, chip, card or tag, or the window stops growing from the camera
+- **THEN** the design contract test fails.
+
+### Requirement: Enlarged text keeps every word whole
+
+When the florist enlarges the text of the phone or the browser, the bottom tabs, the ways to quote on the «Cotizar» home, the total of the quote preview and the «Catálogo» title SHALL never split a word across two lines or push it off the screen:
+- the five bottom tabs SHALL keep their icon and their name on one line, and the name SHALL grow at most to 1.2 times its size;
+- from 150 % text, each way to quote SHALL put its photo above its title, and the title SHALL take the full width;
+- from 150 % text, the preview total SHALL stack «Total», the price and the validity, and the price SHALL grow at most to 1.2 times its size so a five-digit total stays on one line;
+- the «Catálogo» title SHALL grow at most to 1.5 times its size so it stays on one line beside «+»;
+- with standard text, these screens SHALL look as they did before.
+
+#### Scenario: 200 % text on a small phone
+- **WHEN** the florist sets text to 200 % on a 320 × 560 or a 360 × 800 screen
+- **THEN** no word of the bottom tabs, the ways to quote, the preview total or the «Catálogo» title splits across lines or leaves the screen
+- **AND** every tab measures at least 48 px, a five-digit total stays inside the gold total, and the «Catálogo» grid keeps at least 45 % of the screen height.
+
+#### Scenario: Standard text
+- **WHEN** the text is at its standard size
+- **THEN** each way to quote keeps its photo beside its title
+- **AND** the total keeps «Total» and the validity before the price.
+
+#### Scenario: A screen drifts back to breaking words
+- **WHEN** a change removes the 1.2 cap of the tabs or of the price, the stacking of the ways or of the total, or the 1.5 cap of the «Catálogo» title
+- **THEN** `designContract.test.ts` fails before the change can close.
+
+### Requirement: Confirmations, secondary actions and warnings keep the house look
+
+Outside «Catálogo», the app SHALL NOT show white boxed buttons or boxed warnings. Ignacio chose this design in round 1 of #201 on 8 Dec 2026:
+- in the bouquet file, leaving with unsaved changes SHALL veil the screen and open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando»;
+- in the bouquet file, «Borrar este ramo» SHALL be red text and SHALL open the house window above it, with «Sí, borrar «name»» in red and «Dejar de ofrecerlo» or «Ofrecerlo otra vez»;
+- the house window SHALL close on a choice, a tap outside, going back or Escape, and SHALL give the focus back to the control that opened it;
+- every other secondary or destructive action outside «Catálogo» SHALL be a row of at least 48 px with a thin line above it, in ink, red for what deletes or cancels, or blue for the way back. A row SHALL keep its icon, and each group of rows SHALL close with a thin line below;
+- every warning SHALL be a line of dark gold text with no background or border.
+
+The outline buttons of the quote preview, the primary buttons and the lone text buttons SHALL stay as they are. In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL sit on the cream without a card, and that its only action, «Entrar con mi cuenta», SHALL be an ink outline button with no fill. An automated contract test SHALL fail when a white boxed button or a boxed warning comes back.
+
+#### Scenario: Leaving the bouquet file with changes
+- **WHEN** the florist goes back or changes tab with unsaved changes in a bouquet
+- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she taps outside the window or goes back
+- **THEN** the window closes, the bouquet keeps its changes and the focus returns to «‹ Catálogo».
+
+#### Scenario: Deleting a bouquet
+- **WHEN** the florist taps the red text «Borrar este ramo» under «Otras opciones»
+- **THEN** the house window opens above it with «Sí, borrar «Ramo Aurora»» and «Dejar de ofrecerlo»
+- **AND WHEN** she taps outside the window
+- **THEN** nothing is deleted and the focus returns to «Borrar este ramo».
+
+#### Scenario: Cancelling an order
+- **WHEN** the florist chooses what she agreed with the client on «Cancelar pedido»
+- **THEN** «Confirmar cancelación» is a red row and «Conservar pedido» a blue row, each at least 48 px with a thin line above, and the group closes with a thin line below.
+
+#### Scenario: A warning on an order
+- **WHEN** an order shows «Confirma el folio con tu cliente»
+- **THEN** the warning is a line of dark gold text with no background, contrasting at least 4.5:1 with the cream.
+
+#### Scenario: A white box comes back
+- **WHEN** a change brings back a secondary or destructive boxed button outside «Catálogo», a background on the warning, or a boxed button in the house window
+- **THEN** `designContract.test.ts` fails before the change can close.
+
+### Requirement: Florist sounds mark the shop's achievements
+
+The phone app SHALL play one short real foley sound at each of these moments, with the vibration each one already has. Ignacio chose the sounds by ear on 9 Dec 2026:
+- a quote becomes an order: the basket;
+- a quote is marked as sent: the pluck, once the share sheet closes;
+- a payment is registered in the order's payments: the coin, or the coins when that payment covers the remaining balance. The deposit saved while converting a quote into an order is part of that order's basket;
+- an order is delivered: the small wave;
+- the florist taps a bouquet card in «Catálogo», «Desde un ramo» or «Venta en tienda»: the glossy page, with no vibration.
+
+«Preferencias» SHALL offer «Sonidos», on by default and stored only on this phone like the other preferences, with the hint «Ramos, envíos, pagos y entregas». The app SHALL play no sound when «Sonidos» is off or the phone is in silent or vibrate mode. It SHALL also play none while typing, when changing tabs, on notices or errors, or when a payment is cancelled.
+
+The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «Solo en la app del teléfono». Each sound SHALL last 0.6 s or less, and all of them together SHALL weigh under 100 KB. Sounds SHALL NOT need microphone access or background playback. If the audio module is missing or cannot load, the app SHALL keep working in silence.
+
+#### Scenario: Registering the payment that settles an order
+- **WHEN** the florist saves a payment equal to the remaining balance with «Sonidos» on
+- **THEN** the coins play once and the success vibration fires
+- **AND** a partial payment plays the single coin instead.
+
+#### Scenario: Turning sounds off
+- **WHEN** the florist turns «Sonidos» off and delivers an order
+- **THEN** no sound plays and the success vibration still fires
+- **AND** «Sonidos» is still off after the app restarts.
+
+#### Scenario: Phone in silent mode
+- **WHEN** the phone is in silent or vibrate mode and the florist sends a quote
+- **THEN** no sound plays.
+
+#### Scenario: Cancelling a payment
+- **WHEN** the florist taps «Confirmar anulación» on a payment
+- **THEN** no sound plays.
+
+#### Scenario: Web app
+- **WHEN** the florist opens «Preferencias» in the web app
+- **THEN** «Sonidos» is off and disabled with «Solo en la app del teléfono»
+- **AND** no moment plays a sound.
+
+### Requirement: Notices, sections, states and unsaved exits keep the house look
+
+Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
+- in the supply file, leaving with unsaved changes SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
+- every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced as an alert;
+- the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo», «Pagos por revisar» and the «Olvidé mi clave» confirmation SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
+- the order footer SHALL show «Comprobante del pedido», «Volver a un estado anterior» and «Cancelar pedido» as house rows aligned to the margin, in ink, with «Cancelar pedido» in red; Ignacio chose this footer (C) in the footer round of #204 on 9 Dec 2026;
+- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price or «Revisa la receta» in its line; it lists only the bouquets that are offered.
+
+An automated contract test SHALL fail when a boxed notice, a paper card, a pill or the old exit bars come back.
+
+#### Scenario: Leaving the supply file with changes
+- **WHEN** the florist goes back with unsaved changes in a supply
+- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she presses Escape
+- **THEN** the window closes, the supply keeps its changes and the focus returns to «‹ Catálogo».
+
+#### Scenario: Leaving a counter sale without saving
+- **WHEN** the florist goes back from a counter sale with unsaved data
+- **THEN** the house window grows from «‹ Pedidos» with «Descartar el pedido» and «Seguir aquí».
+
+#### Scenario: A payment cannot be saved
+- **WHEN** saving a payment fails
+- **THEN** «No pude anotar ese pago.» shows as a red line right under «Guardar pago» and is announced as an alert.
+
+#### Scenario: The order footer
+- **WHEN** the florist opens the recipe of an order
+- **THEN** the recipe rows close with the line of «Comprobante del pedido», and «Volver a un estado anterior» and «Cancelar pedido» follow as house rows, the last one in red.
+
+#### Scenario: A payment is saved
+- **WHEN** the florist saves a payment on an order
+- **THEN** «Pago anotado» shows as a sage green line with no background.
+
+#### Scenario: Picking a bouquet to quote
+- **WHEN** the florist opens «Desde un ramo»
+- **THEN** each bouquet shows the photo card of «Catálogo», without paper or shadow, with its price and recipe in one line, or «Revisa la receta» in red.
+
+#### Scenario: A practice order
+- **WHEN** the florist opens a practice order
+- **THEN** «Práctica» reads at the end of the client and folio line, without a pill.
+
+#### Scenario: A card or pill comes back
+- **WHEN** a screen mounts a card or a tag, or a notice gets a background again
+- **THEN** the design contract test fails.
 

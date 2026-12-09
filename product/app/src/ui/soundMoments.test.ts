@@ -1,0 +1,44 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const source = (dir: string, file: string) => readFileSync(join(__dirname, dir, file), 'utf8');
+const sourceFiles = (dir: string) => readdirSync(join(__dirname, dir)).filter((file) => /\.tsx?$/.test(file) && !file.includes('.test.'));
+
+describe('momentos con sonido (#116)', () => {
+  it('suenan solo los cinco logros elegidos, y la cajita de la clienta de casa todavía no', () => {
+    const calls = ['.', '../shell'].flatMap((dir) => sourceFiles(dir).flatMap((file) =>
+      [...source(dir, file).matchAll(/playSound\(([^)]*)\)/g)].map((match) => `${file}: ${match[1]}`)));
+    expect(calls.sort()).toEqual([
+      "CatalogScreen.tsx: 'petalo'",
+      "OrderDetail.tsx: 'agua'",
+      'OrderPayments.tsx: cue',
+      "OrderWizard.tsx: 'liston'",
+      "QuoteShareScreen.tsx: 'firma'",
+      "QuoteShareScreen.tsx: 'firma'",
+    ]);
+  });
+
+  it('cada logro suena junto a la vibración de éxito que ya tenía', () => {
+    expect(source('.', 'OrderWizard.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
+    expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
+    expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
+    const share = source('.', 'QuoteShareScreen.tsx');
+    expect(share).toMatch(/if \(status === 'enviada' \|\| status === 'aceptada'\) successHaptic\(\);\n\s+setClosing/);
+    // The pluck waits for the share sheet to close, or sounds right away when she only marks it as sent.
+    expect(share).toMatch(/if \(manual\) \{\n\s+if \(draft\) playSound\('firma'\);/);
+    expect(share).toMatch(/if \(draft && \(result === 'shared' \|\| result === 'cancelled'\)\) playSound\('firma'\);/);
+  });
+
+  it('el pago elige moneda o monedas y la anulación no suena', () => {
+    const payments = source('.', 'OrderPayments.tsx');
+    expect(payments).toMatch(/savePayment\(deps, order\.id, \{[^}]*\}\)\), paymentCue\(balance, cents\)\);/);
+    expect(payments).toMatch(/run\(\(\) => api\.change\(\(deps\) => reversePayment\(deps, payment\)\)\)\}/);
+  });
+
+  it('tocar un ramo suena antes de abrirlo, sin vibrar', () => {
+    expect(source('.', 'CatalogScreen.tsx')).toMatch(/<Tap onPress=\{\(\) => \{ playSound\('petalo'\); onPress\(\); \}\}/);
+    // «Desde un ramo» monta la misma tarjeta de Catálogo B (#204), así que también suena.
+    expect(source('.', 'QuoteLists.tsx')).toMatch(/<CatalogRamoCard \{\.\.\.props\}/);
+  });
+});

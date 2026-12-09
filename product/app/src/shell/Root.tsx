@@ -20,7 +20,7 @@ import { CatalogScreen } from '../ui/CatalogScreen';
 import { ClientsScreen } from '../ui/ClientsScreen';
 import { HomeScreen } from '../ui/HomeScreen';
 import { BackScope, TabRootBack, useBack } from '../ui/back';
-import { BackBar, BottomNav, Button, Card, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
+import { ActionRow, ActionRows, BackBar, BottomNav, Button, Field, Loading, Notice, Screen, type NavItem } from '../ui/kit';
 import { saveStatus } from '../ui/saveStatus';
 import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
@@ -138,12 +138,15 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
       {creating && <Field label="Escríbela otra vez" value={repeat} onChangeText={setRepeat} secureTextEntry autoCapitalize="none" error={mismatch} onSubmitEditing={submit} />}
       <Button label={api.busy ? 'Abriendo…' : creating ? 'Crear clave y entrar' : 'Abrir'} onPress={submit} disabled={!ready || api.busy} />
       {!creating && !forgetting && <Button variant="quiet" label="Olvidé mi clave" onPress={() => setForgetting(true)} />}
+      {/* #204, alternative A: the confirmation sits on the cream, ordered by its text and rows. */}
       {forgetting && (
-        <Card>
+        <View style={styles.forget}>
           <Text style={type.body}>Se borrará lo guardado en este navegador, incluidos los cambios que aún no se enviaron. Lo demás vuelve cuando entres con tu cuenta.</Text>
-          <Button variant="danger" label="Borrar lo de este navegador" onPress={() => { setForgetting(false); void api.forgetPassphrase(); }} />
-          <Button variant="quiet" label="Cancelar" onPress={() => setForgetting(false)} />
-        </Card>
+          <ActionRows>
+            <ActionRow label="Borrar lo de este navegador" tone="danger" onPress={() => { setForgetting(false); void api.forgetPassphrase(); }} />
+            <ActionRow label="Cancelar" tone="blue" onPress={() => setForgetting(false)} />
+          </ActionRows>
+        </View>
       )}
     </Welcome>
   );
@@ -342,6 +345,7 @@ function Shell({ api }: { api: SessionApi }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   hidden: { display: 'none' },
+  forget: { gap: space.md },
   body: { flex: 1 },
   welcome: { flex: 1, backgroundColor: color.cream },
   welcomeBrand: { backgroundColor: color.logo, alignItems: 'center', justifyContent: 'center', paddingVertical: space.xxl + 8 },

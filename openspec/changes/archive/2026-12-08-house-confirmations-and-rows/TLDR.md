@@ -1,0 +1,3 @@
+# Confirmaciones de la casa y filas en lugar de cajas blancas
+
+Implementa #201 (`house-confirmations-and-rows`) con la elección «1. C · 2. C · 3. B» de Ignacio del 8 de diciembre de 2026. En la ficha del ramo, salir con cambios y borrar se confirman en la ventana de la casa, la misma de la foto, que nace del control que la abrió. Fuera de Catálogo, cada botón secundario o destructivo con caja blanca pasa a una fila de 48 px con línea arriba, y cada aviso pasa a una línea en dorado oscuro sin fondo. Un contrato de diseño falla si vuelve una caja blanca. La evidencia está en [E-036](../../../docs/residencia/evidence/E-036-house-confirmations-and-rows.md).

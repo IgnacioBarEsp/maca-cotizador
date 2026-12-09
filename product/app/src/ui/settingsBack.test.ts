@@ -10,6 +10,7 @@ const harness = vi.hoisted(() => ({
   listeners: [] as Array<() => boolean>,
   cleanups: [] as Array<() => void>,
   state: vi.fn(),
+  soundsSupported: false,
 }));
 
 vi.mock('react', async (original) => ({
@@ -39,6 +40,7 @@ vi.mock('./kit', async () => ({
 }));
 vi.mock('./art', () => ({ Icon: 'i' }));
 vi.mock('./CatalogScreen', () => ({}));
+vi.mock('./textScale', () => ({ useTextScale: () => 1 }));
 vi.mock('./OrderKit', () => ({ BowRule: 'bow-rule' }));
 vi.mock('./DeviceScreen', () => ({}));
 vi.mock('./HelpScreen', () => ({}));
@@ -46,9 +48,10 @@ vi.mock('./SettingsScreen', () => ({}));
 vi.mock('./QuoteRulesScreen', () => ({}));
 vi.mock('../shell/useSession', () => ({ LOCAL_AUTHOR: 'local' }));
 vi.mock('./useImage', () => ({}));
+vi.mock('../platform/sounds', () => ({ get soundsSupported() { return harness.soundsSupported; }, playSound: vi.fn() }));
 
 const api = {
-  phase: 'lista', remindersAvailable: false, remindersSupported: false, preferences: { vibration: false, reminders: true, motion: 'reducido' },
+  phase: 'lista', remindersAvailable: false, remindersSupported: false, preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
   catalog: { models: [], materials: [], factors: [] }, failed: [], conflicts: [],
   setMessage: vi.fn(),
 } as unknown as SessionApi;
@@ -67,6 +70,7 @@ beforeEach(() => {
   harness.listeners = [];
   harness.cleanups = [];
   harness.state.mockReset();
+  harness.soundsSupported = false;
 });
 
 describe('listeners de Atrás en Android', () => {
@@ -94,6 +98,25 @@ describe('listeners de Atrás en Android', () => {
     expect(onBack).toHaveBeenCalledOnce();
     harness.cleanups.pop()?.();
     expect(androidBack()).toBe(false);
+  });
+
+  it('pone «Sonidos» después de «Vibración» y lo guarda en el teléfono', async () => {
+    harness.soundsSupported = true;
+    const savePhonePreferences = vi.fn(async () => {});
+    const view = PreferencesScreen({ api: { ...api, savePhonePreferences }, onDone() {} });
+    const labels = elements(view).filter((element) => element.type === 'qa-switch').map((element) => element.props.label);
+    expect(labels).toEqual(['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento']);
+    const toggle = elements(view).find((element) => element.props.label === 'Sonidos');
+    expect(toggle?.props).toMatchObject({ disabled: false, value: true, hint: 'Ramos, envíos, pagos y entregas' });
+    (toggle?.props.onChange as (value: boolean) => void)(false);
+    await Promise.resolve();
+    expect(savePhonePreferences).toHaveBeenCalledExactlyOnceWith({ sounds: false });
+  });
+
+  it('en la web deja «Sonidos» apagado e inhabilitado, como los avisos', () => {
+    const view = PreferencesScreen({ api, onDone() {} });
+    const toggle = elements(view).find((element) => element.props.label === 'Sonidos');
+    expect(toggle?.props).toMatchObject({ disabled: true, value: false, hint: 'Solo en la app del teléfono' });
   });
 
   it.each([[false, 'Solo en la app del teléfono'], [true, 'Entra con tu cuenta para recibirlos']])(

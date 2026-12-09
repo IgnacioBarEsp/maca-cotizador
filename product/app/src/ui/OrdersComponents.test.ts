@@ -38,7 +38,7 @@ vi.mock('react-native', () => ({
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./CatalogScreen', () => ({ RamoCard: () => null }));
+vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
@@ -56,17 +56,21 @@ vi.mock('./kit', () => {
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block,
+    Body: block, Eyebrow: block, Heading: block, Title: block,
+    scalableSize: (size: number) => size,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
-    Row: block, Tag: block,
-    BackBar: () => null, SearchBox: () => null, Toggle: () => null,
+    Row: block, StateText: block,
+    ActionRows: block,
+    ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
+      createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
+    BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
     Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
       createElement('div', { 'aria-label': accessibilityLabel }, children),
     Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
     useBack: () => {},
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
-    RecipeRow: block, styles: { recipeCard: {} },
+    RecipeRow: block, styles: {},
     Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
       createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
   };
@@ -177,9 +181,17 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).toMatch(/data-uri=""[^>]*data-fallback="mix"/);
   });
 
-  it('usa botón de peligro en Confirmar cancelación', () => {
+  it('escribe «Práctica» en la línea de clienta y folio, sin píldora (#204)', () => {
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, practice: true }, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).toMatch(new RegExp(order.folio + ' · Práctica<'));
+    expect(detail.match(/Práctica/g)).toHaveLength(1);
+  });
+
+  it('confirma la cancelación en una fila roja y conserva el pedido en una fila azul (#201)', () => {
     const markup = renderToStaticMarkup(createElement(OrderOutcome, { api, order, mode: 'cancel', busy: false, run() {}, onBack() {} }));
-    expect(markup).toContain('data-variant="danger">Confirmar cancelación</button>');
+    expect(markup).toContain('data-row="danger">Confirmar cancelación</button>');
+    expect(markup).toContain('data-row="blue">Conservar pedido</button>');
+    expect(markup).not.toContain('data-variant="danger"');
   });
 
   it('muestra tres movimientos recientes y permite abrir el historial completo', () => {
@@ -308,7 +320,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toContain('2026-11-27');
     expect(markup).not.toContain('$12.00');
     expect(markup).toContain('D4-0142-B · Ramo ficticio de envío');
-    expect(markup).toContain('<button data-variant="secondary">Ver el pedido</button>');
+    expect(markup).toContain('<button data-row="ink">Ver el pedido</button>');
     expect(markup).not.toContain('Anotar en el pedido elegido');
     expect(markup).not.toContain('Los pagos de esta lista no se sumaron');
 
@@ -318,7 +330,7 @@ describe('Pedidos en el árbol renderizado', () => {
     }));
     expect(missingOrderMarkup).toContain('Pago ya anotado');
     expect(missingOrderMarkup).not.toContain('>Ver el pedido</button>');
-    expect(missingOrderMarkup).toContain('<button data-variant="secondary">Actualizar</button>');
+    expect(missingOrderMarkup).toContain('<button data-row="ink">Actualizar</button>');
 
     // Cuando payment_id_in_use aún no tiene el registro canónico del pago, nunca permite anotarlo en B.
     const unresolvedCollisionApi = {
@@ -339,7 +351,7 @@ describe('Pedidos en el árbol renderizado', () => {
       api: unresolvedCollisionApi, orders: api.orderData!.orders, payments: [], onOpen() {},
     }));
     expect(unresolvedMarkup).toContain('Pago ya anotado');
-    expect(unresolvedMarkup).toContain('<button data-variant="secondary">Actualizar</button>');
+    expect(unresolvedMarkup).toContain('<button data-row="ink">Actualizar</button>');
     expect(unresolvedMarkup).not.toContain('$45.00');
     expect(unresolvedMarkup).not.toContain('2026-11-28');
     expect(unresolvedMarkup).not.toContain('Revisar pago');
@@ -432,7 +444,7 @@ describe('Pedidos en el árbol renderizado', () => {
       const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
       return {
         AmountPanel: ({ label, amount }: { label: string; amount: string }) => createElement('section', null, label, amount),
-        Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
+        Body: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block,
         BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null,
         Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
         useBack: () => {},

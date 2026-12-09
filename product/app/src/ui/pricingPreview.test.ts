@@ -9,7 +9,7 @@ import { calculatorAmounts, compilePriceDraft, formatCalculatedFactor, failedPri
 const stamp = { createdBy: 'qa', createdAt: '2026-11-29T00:00:00Z', active: true };
 const rose: MaterialRecord = {
   ...stamp, id: 'flor', kind: 'flor', name: 'Rosa ficticia', recipeUnit: 'tallo', synonyms: [],
-  notes: null, packagePriceCents: 30000, unitsPerPackage: 3, seasonPriceCents: null, applyFactor: true,
+  notes: null, photoKey: null, packagePriceCents: 30000, unitsPerPackage: 3, seasonPriceCents: null, applyFactor: true,
 };
 const pricing: WorkshopPricing = { mode: 'independent', prices: initializePrices(JSON.parse(String(SEED_SETTINGS.factors))) };
 const catalog: Catalog = {

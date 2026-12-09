@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "flow": "catalog-tabs-grid-saneamiento",
+  "date": "2026-12-08",
+  "kind": "remediation",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Prueba unitaria de interacción de la ventana de la foto, como mejora opcional (#120, F-07)",
+      "artifact": "product/app/src/ui/kit.tsx",
+      "source": "Reclasificación de F-07 aprobada por Ignacio el 8 dic 2026",
+      "category": "optional-improvement",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Si se quitara el reinicio de la animación al cerrar o el toque del velo, Vitest seguiría en verde. El recorrido de Edge sí lo detecta: comprueba el anclaje, el cierre al tocar fuera, Escape y el regreso del foco.",
+      "remediation": "Cuando la app tenga un entorno de pruebas con DOM, que es una dependencia nueva y necesita su propio cambio, agregar una prueba de interacción de PhotoPicker.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-034-catalog-tabs-grid.md",
+          "date": "2026-12-08"
+        }
+      ],
+      "verification": {
+        "method": "Lectura de vitest.config y de las dependencias de la app; el recorrido de Edge pasa.",
+        "result": "Confirmado: no hay jsdom ni Testing Library; el recorrido de Edge da PASS.",
+        "date": "2026-12-08"
+      }
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "debt-a16598c0c5c8",
+      "reason": "No es un residuo de Catálogo B: es el rediseño de otras pantallas según la regla de hegemonía, con rondas del protocolo 08 y elección de Ignacio. Se atiende en el issue #201.",
+      "owner": "Ignacio Barboza Espinoza",
+      "approvedBy": "Ignacio Barboza Espinoza, en el chat del 8 dic 2026 («Sí, reclasifica»)",
+      "expiresOn": "2027-03-08",
+      "recovery": "Resolver el issue #201 y cerrar esta excepción con la evidencia de su cambio."
+    },
+    {
+      "id": "debt-eab5e9e15ac1",
+      "reason": "Ignacio decidió el 8 dic 2026 conservar CatalogMenu.tsx y describeInsumo (R-14). Borrar código sin uso requiere su aprobación expresa.",
+      "owner": "Ignacio Barboza Espinoza",
+      "approvedBy": "Ignacio Barboza Espinoza, en el chat del 8 dic 2026 («Sí, reclasifica»)",
+      "expiresOn": "2027-03-08",
+      "recovery": "Después de la entrega, decidir su retiro junto con sus pruebas de contrato."
+    }
+  ],
+  "resolves": [
+    {
+      "id": "debt-dcf81aa51b10",
+      "evidence": "Reclasificado como mejora opcional por Ignacio el 8 dic 2026, igual que R-08: el recorrido de Edge cubre el comportamiento. Sigue como mejora opcional en el flujo catalog-tabs-grid-saneamiento."
+    }
+  ],
+  "notes": "Saneamiento del plan product-roadmap tras #120: con D-10 llevado a #201 y R-14 como excepciones aceptadas, y F-07 reclasificado como mejora opcional, el presupuesto vuelve a 4 de 5. La revisión en el S21 con TalkBack sigue abierta."
+}

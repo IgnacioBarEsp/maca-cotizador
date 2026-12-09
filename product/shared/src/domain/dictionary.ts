@@ -219,6 +219,7 @@ const RULES: Partial<Record<EntityName, Record<string, FieldRule>>> = {
     applyFactor: req(bool),
     active: req(bool),
     notes: opt(text(NOTE_MAX)),
+    photoKey: opt(text(200)),
   },
   model: {
     ...common,

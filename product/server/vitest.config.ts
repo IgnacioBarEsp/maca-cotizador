@@ -11,6 +11,14 @@ export default defineConfig(async () => {
   const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
   const publicJwk = { ...(await exportJWK(publicKey)), kid: 'spike-test-key', alg: 'RS256', use: 'sig' };
   const privateJwk = { ...(await exportJWK(privateKey)), kid: 'spike-test-key', alg: 'RS256' };
+  // Test-only backup key pair (D-036): the Worker gets the public half, the restore drill the private one.
+  const backup = (await crypto.subtle.generateKey(
+    { name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['wrapKey', 'unwrapKey'],
+  )) as CryptoKeyPair;
+  const backupPublicJwk = await crypto.subtle.exportKey('jwk', backup.publicKey);
+  const backupPrivateJwk = await crypto.subtle.exportKey('jwk', backup.privateKey);
 
   return {
     plugins: [
@@ -20,6 +28,8 @@ export default defineConfig(async () => {
           bindings: {
             TEST_MIGRATIONS: migrations,
             TEST_SIGNING_JWK: JSON.stringify(privateJwk),
+            BACKUP_PUBLIC_JWK: JSON.stringify(backupPublicJwk),
+            TEST_BACKUP_PRIVATE_JWK: JSON.stringify(backupPrivateJwk),
           },
           // No test reaches the network: only the JWKS URL answers, everything else fails.
           outboundService(request: Request) {

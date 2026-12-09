@@ -7,16 +7,18 @@ import { shiftHours } from '../order/agenda';
 import { PAYMENT_NAMES, suggestedAdvance } from '../order/payments';
 import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
+import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { BackBar, Body, Button, Heading, Notice, Photo, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
+import { BackBar, BackCopy, Body, Button, ConfirmWindow, Heading, Notice, Photo, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
 import { OrderWrite, PaperRow } from './OrderKit';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
+import { LARGE_TEXT } from './textScale';
 
 const MODES = { envio: 'A domicilio', recoleccion: 'Recoger en tienda' } as const;
 type Section = 'when' | 'delivery' | 'shift' | 'address' | 'recipient' | 'card' | 'payment' | 'withoutAdvance';
-type FocusTarget = Section | 'confirmLeave';
+type FocusTarget = Section | 'back';
 
 export function isValidCalendarDate(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
@@ -67,8 +69,7 @@ function formatDeliveryDay(date: string): string {
   });
 }
 
-// From 150 % text the label goes above its value, so no word breaks inside the 84 px label column.
-const LARGE_TEXT = 1.5;
+// From 150 % text (LARGE_TEXT) the label goes above its value, so no word breaks inside the 84 px label column.
 
 function InPlaceRow({ label, value, placeholder, onPress, disabled, expanded = false, controlRef }: {
   label: string; value: string; placeholder?: string; onPress: () => void; disabled?: boolean; expanded?: boolean;
@@ -190,11 +191,11 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
     if (saving.current) return;
     if (confirmLeave) {
       setConfirmLeave(false);
+      focusControl('back');
       return;
     }
     if (dirty) {
       setConfirmLeave(true);
-      focusControl('confirmLeave');
       return;
     }
     api.setMessage('');
@@ -220,6 +221,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
       const result = await api.change((deps) => convertOrder(deps, orderId, source, cleanInput));
       if (result) {
         successHaptic();
+        playSound('liston');
         onSaved(result);
       }
     } finally {
@@ -234,11 +236,20 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const whenSummary = [validDate ? formatDeliveryDay(input.deliveryDate) : 'Fecha inválida', input.deliveryTime?.trim()].filter(Boolean).join(' · ');
   const deliverySummary = [whenSummary, MODES[input.modality], shippingOrder ? selectedShift?.label : null, shippingOrder ? input.address?.trim() : null]
     .filter(Boolean).join(' · ');
+  const backLabel = source.kind === 'counter' ? 'Pedidos' : 'Cotización';
   const confirmLabel = busy ? 'Guardando…' : source.kind === 'counter' ? 'Guardar venta' : 'Confirmar pedido';
 
   return (
     <View style={styles.root}>
-      <BackBar label={source.kind === 'counter' ? 'Pedidos' : 'Cotización'} onPress={back} />
+      <BackBar label={backLabel} onPress={back} controlRef={refOf('back')} />
+      {/* #204: the house window of the bouquet sheet (#201), grown from the way back. */}
+      <ConfirmWindow open={confirmLeave} anchor={() => controls.get('back')} label="¿Salir sin guardar este pedido?" disabled={busy}
+        raised={<BackCopy label={backLabel} />}
+        choices={[
+          { label: 'Descartar el pedido', danger: true, onPress: () => { api.setMessage(''); onBack(); } },
+          { label: 'Seguir aquí', onPress: () => undefined },
+        ]}
+        onClose={() => { setConfirmLeave(false); focusControl('back'); }} />
       <Screen
         contentStyle={styles.content}
         footer={<View style={styles.footer}>
@@ -246,17 +257,6 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
           <Button variant="quiet" label={confirmLabel} disabled={busy || !api.ordersEnabled || !canConfirm} onPress={() => void save()} />
         </View>}
       >
-        {confirmLeave && (
-          <View style={styles.leaveBar}>
-            <Body>¿Salir sin guardar este pedido?</Body>
-            <Row>
-              <Button compact variant="danger" label="Descartar" disabled={busy} onPress={() => { api.setMessage(''); onBack(); }} />
-              <Tap ref={refOf('confirmLeave')} instant style={styles.keepTap} disabled={busy} onPress={() => setConfirmLeave(false)}>
-                <Text style={styles.keepText}>Seguir aquí</Text>
-              </Tap>
-            </Row>
-          </View>
-        )}
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Title>{headline}</Title>
@@ -445,9 +445,6 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.xs },
-  leaveBar: { gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
-  keepTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.md },
-  keepText: { ...type.button, color: color.blue },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.xs },
   headerText: { flex: 1, minWidth: 0 },
   headPhoto: { width: 64, borderRadius: radius.md, flexShrink: 0 },

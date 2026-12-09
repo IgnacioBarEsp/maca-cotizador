@@ -2,17 +2,18 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
-  Text, TextInput, View, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  AccessibilityInfo, ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  Text, TextInput, View, useWindowDimensions, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { stepQuantity } from '../catalog/format';
 import { selectionTick } from '../platform/haptics';
 import { phonePreferences } from '../platform/preferences';
-import { Bouquet, BrandFlowers, Icon, type BouquetKind, type IconName } from './art';
+import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
+import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -196,6 +197,11 @@ export function BackBar({ label, onPress, right, controlRef }: { label: string; 
   );
 }
 
+/** The raised copy of «‹ label» that the house window keeps above its veil when it grows from the way back (#204). */
+export function BackCopy({ label }: { label: string }) {
+  return <View style={styles.backTap}><Icon name="back" size={22} /><Text style={type.strong}>{label}</Text></View>;
+}
+
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={type.eyebrow}>{children}</Text>;
 }
@@ -218,10 +224,6 @@ export function Heading({ children }: { children: ReactNode }) {
 
 export function Body({ children, muted, center }: { children: ReactNode; muted?: boolean; center?: boolean }) {
   return <Text style={[muted ? type.small : type.body, center && styles.center]}>{children}</Text>;
-}
-
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function AmountPanel({ label, amount, children, stacked = false, plain = false }: {
@@ -254,11 +256,13 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
+// Every notice is a written note: a semibold line with no background or border, only its colour changes
+// (warn in #201; info, ok and error in #204, alternative A chosen by Ignacio on 8 Dec 2026).
 const NOTICE_TONES = {
-  info: { backgroundColor: color.softBlue, text: color.ink },
-  ok: { backgroundColor: color.softSage, text: color.sageText },
-  warn: { backgroundColor: color.softGold, text: color.goldText },
-  error: { backgroundColor: color.softDanger, text: color.danger },
+  info: { text: color.ink },
+  ok: { text: color.sageText },
+  warn: { text: color.goldText },
+  error: { text: color.danger },
 } as const;
 
 // Keep the same shared value when the text or tone changes. The wrapper stays in the layout flow.
@@ -291,8 +295,8 @@ function NoticeMotion({ children }: { children: ReactNode }) {
 export function Notice({ tone = 'info', children, animated = false }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode; animated?: boolean }) {
   const palette = NOTICE_TONES[tone];
   const content = (
-    <View style={[styles.notice, { backgroundColor: palette.backgroundColor }]} accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
-      <Text style={[type.body, { color: palette.text, fontSize: 14 }]}>{children}</Text>
+    <View accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
+      <Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>
     </View>
   );
   return animated ? <NoticeMotion>{content}</NoticeMotion> : content;
@@ -322,7 +326,7 @@ export function Empty({ title, children, art = 'blush' }: { title: string; child
   );
 }
 
-type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet';
+type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';
 
 interface ButtonProps {
   label: string;
@@ -340,8 +344,9 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   primary: { bg: color.ink, fg: color.paper },
   secondary: { bg: color.paper, fg: color.ink, border: color.lineStrong },
   gold: { bg: color.gold, fg: color.goldInk },
-  danger: { bg: color.paper, fg: color.danger, border: color.dangerLine },
   quiet: { bg: 'transparent', fg: color.blue },
+  // P3: the single action of a screen is an ink outline without fill, like «Compartir» in the quote preview (#201).
+  outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
 
 export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
@@ -354,8 +359,8 @@ export function Button({ label, onPress, variant = 'primary', disabled, accessib
       style={[
         styles.button,
         compact && styles.compact,
-        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? 1 : 0 },
-        variant !== 'quiet' && variant !== 'secondary' && variant !== 'danger' && shadow,
+        { backgroundColor: palette.bg, borderColor: palette.border ?? palette.bg, borderWidth: palette.border ? (variant === 'outline' ? 1.5 : 1) : 0 },
+        variant !== 'quiet' && variant !== 'secondary' && variant !== 'outline' && shadow,
         style,
       ]}
     >
@@ -512,53 +517,66 @@ export function Segmented<T extends string>({ options, value, onChange, names }:
 // React Native Web paints the thumb of a switched-on Switch teal unless activeThumbColor is given (web-only prop).
 const webThumb = Platform.OS === 'web' ? ({ activeThumbColor: color.paper } as object) : {};
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel }: {
+// Native text follows the system scale. On the web, rem honors the browser's text-size preference.
+export function scalableSize(size: number): number {
+  return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
+}
+
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
+  compact?: boolean;
 }) {
   return (
     <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
       <View style={styles.flexText}>
-        <Text style={type.strong}>{label}</Text>
+        <Text style={[type.strong, compact && styles.toggleCompact]}>{label}</Text>
         {hint ? <Text style={type.small}>{hint}</Text> : null}
       </View>
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
-        <Switch value={value} trackColor={{ true: color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
+        <Switch value={value} trackColor={{ true: compact ? color.ink : color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
       </View>
     </Pressable>
   );
 }
 
-export function ListItem({ title, detail, badge, onPress, accessibilityLabel, icon }: { title: string; detail?: string; badge?: string; onPress: () => void; accessibilityLabel?: string; icon?: IconName }) {
+export function ListItem({ title, detail, state, onPress, accessibilityLabel, icon }: {
+  title: string; detail?: string; state?: { label: string; tone?: StateTone }; onPress: () => void; accessibilityLabel?: string; icon?: IconName;
+}) {
   return (
-    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, detail, badge].filter(Boolean).join(', ')} style={styles.item}>
+    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, state?.label, detail].filter(Boolean).join(', ')} style={styles.item}>
       {icon ? <View style={styles.itemIcon}><Icon name={icon} size={22} /></View> : null}
       <View style={styles.flexText}>
         <Text style={type.strong}>{title}</Text>
-        {detail ? <Text style={type.small}>{detail}</Text> : null}
+        {state || detail ? (
+          <Text style={type.small}>
+            {state ? <StateText tone={state.tone}>{state.label}</StateText> : null}
+            {state && detail ? ' · ' : ''}
+            {detail}
+          </Text>
+        ) : null}
       </View>
-      {badge ? <Tag tone="neutral">{badge}</Tag> : <Icon name="chevron" size={18} tint={color.muted} />}
+      <Icon name="chevron" size={18} tint={color.muted} />
     </Tap>
   );
 }
 
-const TAG_TONES = {
-  blue: [color.softBlue, color.ink],
-  gold: [color.softGold, color.goldText],
-  sage: [color.softSage, color.sageText],
-  danger: [color.softDanger, color.danger],
-  neutral: ['rgba(46,74,99,0.07)', color.muted],
+const STATE_TONES = {
+  neutral: color.muted,
+  gold: color.goldText,
+  sage: color.sageText,
+  danger: color.danger,
 } as const;
+export type StateTone = keyof typeof STATE_TONES;
 
-export function Tag({ tone = 'blue', children }: { tone?: keyof typeof TAG_TONES; children: ReactNode }) {
-  const [bg, fg] = TAG_TONES[tone];
-  return (
-    <View style={[styles.tag, { backgroundColor: bg }]}>
-      <Text style={[styles.tagText, { color: fg }]}>{children}</Text>
-    </View>
-  );
+/**
+ * A state is one more word of its line, joined with « · », like «No se ofrece» on the Catálogo B card: no pill and
+ * no background, only semibold in its colour (#204, alternative B chosen by Ignacio on 8 Dec 2026).
+ */
+export function StateText({ tone = 'neutral', children }: { tone?: StateTone; children: ReactNode }) {
+  return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;
 }
 
 /**
@@ -611,8 +629,8 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
  * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
  * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
  */
-export function RecipeRow({ name, detail, note, action, stepper, below, first, inline }: {
-  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean;
+export function RecipeRow({ name, detail, note, action, stepper, below, first, inline, plain }: {
+  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean; plain?: boolean;
   action?: { label: string; accessibilityLabel: string; onPress: () => void; expanded?: boolean; disabled?: boolean; controlRef?: Ref<View> };
 }) {
   const text = (
@@ -632,7 +650,7 @@ export function RecipeRow({ name, detail, note, action, stepper, below, first, i
     </View>
   );
   return (
-    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, !first && styles.recipeLineBorder]}>
+    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, plain && styles.recipePlainLine, !first && styles.recipeLineBorder]}>
       <View style={styles.recipeRow}>
         <View style={styles.flex}>
           {action ? <Tap ref={action.controlRef} disabled={action.disabled} instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} expanded={action.expanded} style={styles.recipeTap}>{text}</Tap> : text}
@@ -667,9 +685,9 @@ export function useGridWidth(): number {
  * Bouquet cards in even columns: two on a phone, three or four on a wide screen. Widths are measured, never guessed,
  * so a card can neither fall alone to the left nor stretch across the row.
  */
-export function BouquetGrid({ children }: { children: ReactNode }) {
+export function BouquetGrid({ children, columnsFor }: { children: ReactNode; columnsFor?: (width: number) => number }) {
   const [width, setWidth] = useState(0);
-  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const columns = columnsFor ? columnsFor(width) : width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const item = width > 0 ? Math.floor((width - space.md * (columns - 1)) / columns) : 0;
   return (
     <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -682,11 +700,19 @@ export function BouquetGrid({ children }: { children: ReactNode }) {
   );
 }
 
-/** A bouquet picture: the stored photo or, until there is one, its illustrated bouquet. */
-export function Photo({ uri, fallback, height, style }: { uri?: string | null; fallback: { kind: BouquetKind; seed: number }; height: number; style?: StyleProp<ViewStyle> }) {
+/**
+ * A catalog picture: the stored photo or, until there is one, a bouquet's illustrated bouquet or a flower or supply
+ * drawn loose by its kind (#120, D-06).
+ */
+export function Photo({ uri, fallback, height, style }: {
+  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>;
+}) {
+  const art = 'material' in fallback
+    ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
+    : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />;
   return (
     <View style={[styles.photo, { height }, style]}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />}
+      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : art}
     </View>
   );
 }
@@ -695,6 +721,269 @@ export interface NavItem<T extends string> {
   id: T;
   label: string;
   icon: IconName;
+}
+
+type PhotoFallback = { kind: BouquetKind; seed: number } | { material: string };
+type PhotoAnchor = { x: number; y: number; width: number; height: number; measured: boolean };
+const PHOTO_MEASURE_WAIT = 300;
+
+const PHOTO_MENU_WIDTH = 264;
+const PHOTO_MENU_GAP = 6;
+const photoMenuEasing = Easing.bezier(...motion.pressCurve);
+
+/**
+ * The photo of a bouquet or supply sheet. The photo is the button and a small camera in its corner says so. Tapping it
+ * veils the screen and the house window («Canal de contacto» on the client sheet) grows from the camera, anchored just
+ * under it, with «Tomar foto», «Elegir de tus fotos» and «Quitar la foto». Choosing one closes it first; tapping
+ * outside or going back closes it too (#120, alternative A of photo round 2, chosen by Ignacio on 8 Dec 2026).
+ */
+export const PhotoPicker = forwardRef<View, {
+  uri?: string | null; fallback: PhotoFallback; height: number; open: boolean; hasPhoto: boolean; rejected: boolean;
+  disabled?: boolean; onOpen: () => void; onClose: () => void; onTake: () => void; onPick: () => void; onRemove: () => void;
+}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove }, ref) {
+  const reduced = useReducedMotion();
+  const screen = useWindowDimensions();
+  const camera = useRef<View>(null);
+  const firstRow = useRef<View>(null);
+  const [anchor, setAnchor] = useState<PhotoAnchor | null>(null);
+  const grow = useSharedValue(0);
+
+  useEffect(() => {
+    if (!open) {
+      setAnchor(null);
+      grow.value = 0;
+      return;
+    }
+    let settled = false;
+    const settle = (next: PhotoAnchor) => {
+      if (settled) return;
+      settled = true;
+      setAnchor(next);
+    };
+    // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
+    const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
+    camera.current?.measureInWindow((x, y, width, badgeHeight) => {
+      if (width > 0 && badgeHeight > 0) settle({ x, y, width, height: badgeHeight, measured: true });
+    });
+    return () => {
+      settled = true;
+      clearTimeout(fallback);
+    };
+    // Turning the phone moves the camera, so the window measures it again.
+  }, [open, grow, screen.width, screen.height]);
+  useEffect(() => {
+    if (anchor === null) return;
+    grow.value = withTiming(1, {
+      duration: reduced ? motion.noticeReducedEnter : motion.noticeEnter,
+      easing: photoMenuEasing,
+      reduceMotion: ReduceMotion.Never,
+    });
+    if (Platform.OS === 'web') requestAnimationFrame(() => (firstRow.current as unknown as { focus?: () => void } | null)?.focus?.());
+  }, [anchor, reduced, grow]);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
+  const menuStyle = useAnimatedStyle(() => (reduced
+    ? { opacity: grow.value }
+    : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
+
+  const removable = hasPhoto && !rejected;
+  const rows = removable ? 3 : 2;
+  const menuWidth = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
+  const menuHeight = rows * TARGET + 2 * space.xs;
+  let place: ViewStyle | null = null;
+  if (anchor !== null) {
+    const right = Math.max(space.lg, screen.width - (anchor.x + anchor.width));
+    const below = anchor.y + anchor.height + PHOTO_MENU_GAP;
+    // The window opens under the camera; if the camera sits too low for it, it opens above and grows upwards.
+    const above = below + menuHeight > screen.height - space.lg;
+    const originX = menuWidth - (screen.width - right - anchor.x - anchor.width / 2);
+    place = above
+      ? { right, top: Math.max(space.lg, anchor.y - PHOTO_MENU_GAP - menuHeight), transformOrigin: `${originX}px ${menuHeight + PHOTO_MENU_GAP + anchor.height / 2}px` }
+      : { right, top: Math.max(space.lg, below), transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - anchor.height / 2}px` };
+  }
+
+  return (
+    <>
+      <Tap ref={ref} instant disabled={disabled} expanded={open} accessibilityLabel={hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'}
+        onPress={onOpen} style={[styles.photoTap, { height }]}>
+        <Photo uri={uri} fallback={fallback} height={height} />
+        <View ref={camera} collapsable={false} pointerEvents="none" style={styles.photoCamera}>
+          <Icon name="camera" size={22} />
+        </View>
+      </Tap>
+      <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+        <View style={styles.photoLayer}>
+          <Pressable onPress={onClose} accessible={false} focusable={false} accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+            <Animated.View style={[styles.photoVeil, veilStyle]} />
+          </Pressable>
+          {anchor !== null && place !== null && (
+            <>
+              {anchor.measured && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                style={[styles.photoCamera, styles.photoCameraRaised, { left: anchor.x, top: anchor.y }]}>
+                <Icon name="camera" size={22} />
+              </View>}
+              <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label="Foto"
+                style={[styles.photoMenu, { width: menuWidth }, place, menuStyle]}>
+                <Tap ref={firstRow} wide disabled={disabled} accessibilityLabel="Tomar foto" onPress={() => { onClose(); onTake(); }} style={styles.photoMenuRow}>
+                  <Icon name="camera" size={22} />
+                  <Text style={styles.photoMenuText}>Tomar foto</Text>
+                </Tap>
+                <Tap wide disabled={disabled} accessibilityLabel="Elegir de tus fotos" onPress={() => { onClose(); onPick(); }} style={[styles.photoMenuRow, styles.photoMenuDivider]}>
+                  <Icon name="image" size={22} />
+                  <Text style={styles.photoMenuText}>Elegir de tus fotos</Text>
+                </Tap>
+                {removable && (
+                  <Tap wide disabled={disabled} accessibilityLabel="Quitar la foto" onPress={onRemove} style={[styles.photoMenuRow, styles.photoMenuDivider]}>
+                    <Icon name="minus" size={22} tint={color.danger} />
+                    <Text style={[styles.photoMenuText, styles.photoMenuDanger]}>Quitar la foto</Text>
+                  </Tap>
+                )}
+              </Animated.View>
+            </>
+          )}
+        </View>
+      </Modal>
+    </>
+  );
+});
+
+/** An action written in plain text, the house's way to act without boxes (#120, shared by both catalog files since #201). */
+export function TextAction({ label, tone = 'blue', disabled, onPress, controlRef, accessibilityLabel }: {
+  label: string; tone?: 'blue' | 'ink' | 'danger'; disabled?: boolean; onPress: () => void; controlRef?: Ref<View>; accessibilityLabel?: string;
+}) {
+  return (
+    <Tap ref={controlRef} instant disabled={disabled} accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.textAction}>
+      <Text style={[styles.textActionText, tone === 'ink' && styles.textActionInk, tone === 'danger' && styles.textActionDanger]}>{label}</Text>
+    </Tap>
+  );
+}
+
+/**
+ * A secondary action as a row of the house: at least 48 px, a thin line above, ink text, red for what deletes or cancels
+ * and blue for the way back, never a white box (#201, alternative B, chosen by Ignacio on 8 Dec 2026).
+ */
+export const ActionRow = forwardRef<View, {
+  label: string; tone?: 'ink' | 'danger' | 'blue'; icon?: IconName; disabled?: boolean; onPress: () => void; accessibilityLabel?: string;
+}>(function ActionRow({ label, tone = 'ink', icon, disabled, onPress, accessibilityLabel }, ref) {
+  return (
+    <Tap ref={ref} wide disabled={disabled} accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.actionRow}>
+      {icon && <Icon name={icon} size={20} />}
+      <Text style={[styles.actionRowText, tone === 'danger' && styles.actionRowDanger, tone === 'blue' && styles.actionRowBlue]}>{label}</Text>
+    </Tap>
+  );
+});
+
+/** Rows that answer together; the group closes with a thin line below. */
+export function ActionRows({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  if (Children.toArray(children).length === 0) return null;
+  return <View style={[styles.actionRows, style]}>{children}</View>;
+}
+
+export interface ConfirmChoice { label: string; danger?: boolean; onPress: () => void }
+
+/**
+ * The house window that answers a question of the moment where it was asked (#201, alternative C, chosen by Ignacio on
+ * 8 Dec 2026). It is the photo window's sibling: it veils the screen and grows from the control that opened it, under or
+ * above it, with a copy of that control over the veil. Its rows are the answers and it has no title nor «No»: tapping
+ * outside, going back or Escape closes it, and the screen gives the focus back to the control.
+ */
+export function ConfirmWindow({ open, anchor, raised, side = 'below', label, choices, disabled, onClose }: {
+  open: boolean; anchor: () => View | null | undefined; raised: ReactNode; side?: 'below' | 'above'; label: string;
+  choices: ConfirmChoice[]; disabled?: boolean; onClose: () => void;
+}) {
+  const reduced = useReducedMotion();
+  const screen = useWindowDimensions();
+  const box = useRef<View>(null);
+  // The screen may pass a new function on each render; the window measures only when it opens or the phone turns.
+  const anchorOf = useRef(anchor);
+  anchorOf.current = anchor;
+  const [place, setPlace] = useState<PhotoAnchor | null>(null);
+  const grow = useSharedValue(0);
+
+  useEffect(() => {
+    if (!open) {
+      setPlace(null);
+      grow.value = 0;
+      return;
+    }
+    let settled = false;
+    const settle = (next: PhotoAnchor) => {
+      if (settled) return;
+      settled = true;
+      setPlace(next);
+    };
+    // Without a measure the window still opens, centred, so the veil never stays empty over the screen.
+    const fallback = setTimeout(() => settle({ x: (screen.width - 40) / 2, y: (screen.height - 40) / 2, width: 40, height: 40, measured: false }), PHOTO_MEASURE_WAIT);
+    anchorOf.current()?.measureInWindow((x, y, width, height) => {
+      if (width > 0 && height > 0) settle({ x, y, width, height, measured: true });
+    });
+    return () => {
+      settled = true;
+      clearTimeout(fallback);
+    };
+    // Turning the phone moves the control, so the window measures it again.
+  }, [open, grow, screen.width, screen.height]);
+  useEffect(() => {
+    if (place === null) return;
+    grow.value = withTiming(1, {
+      duration: reduced ? motion.noticeReducedEnter : motion.noticeEnter,
+      easing: photoMenuEasing,
+      reduceMotion: ReduceMotion.Never,
+    });
+    // The keyboard enters the window, not its red row.
+    if (Platform.OS === 'web') requestAnimationFrame(() => (box.current as unknown as { focus?: () => void } | null)?.focus?.());
+  }, [place, reduced, grow]);
+  const veilStyle = useAnimatedStyle(() => ({ opacity: 0.22 * grow.value }));
+  const windowStyle = useAnimatedStyle(() => (reduced
+    ? { opacity: grow.value }
+    : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
+
+  const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
+  const height = choices.length * TARGET + 2 * space.xs;
+  let at: ViewStyle | null = null;
+  if (place !== null) {
+    const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
+    const below = place.y + place.height + PHOTO_MENU_GAP;
+    const above = place.y - PHOTO_MENU_GAP - height;
+    const fitsBelow = below + height <= screen.height - space.lg;
+    const fitsAbove = above >= space.lg;
+    // It opens on its side; if it does not fit there, it opens on the other one.
+    const upwards = side === 'above' ? fitsAbove || !fitsBelow : !fitsBelow && fitsAbove;
+    const originX = place.x + place.width / 2 - left;
+    at = upwards
+      ? { left, top: Math.max(space.lg, above), transformOrigin: `${originX}px ${height + PHOTO_MENU_GAP + place.height / 2}px` }
+      : { left, top: Math.max(space.lg, below), transformOrigin: `${originX}px ${-PHOTO_MENU_GAP - place.height / 2}px` };
+  }
+
+  return (
+    <Modal visible={open} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <View style={styles.photoLayer}>
+        <Pressable onPress={onClose} accessible={false} focusable={false} accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
+          <Animated.View style={[styles.photoVeil, veilStyle]} />
+        </Pressable>
+        {place !== null && at !== null && (
+          <>
+            {place.measured && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={[styles.confirmRaised, { left: place.x, top: place.y, width: place.width, height: place.height }]}>
+              {raised}
+            </View>}
+            <Animated.View role="dialog" aria-modal accessibilityViewIsModal aria-label={label}
+              style={[styles.photoMenu, { width }, at, windowStyle]}>
+              <View ref={box} tabIndex={-1}>
+                {choices.map((choice, index) => (
+                  <Tap key={choice.label} wide disabled={disabled} accessibilityLabel={choice.label}
+                    onPress={() => { onClose(); choice.onPress(); }} style={[styles.photoMenuRow, index > 0 && styles.photoMenuDivider]}>
+                    <Text style={[styles.photoMenuText, choice.danger && styles.photoMenuDanger]}>{choice.label}</Text>
+                  </Tap>
+                ))}
+              </View>
+            </Animated.View>
+          </>
+        )}
+      </View>
+    </Modal>
+  );
 }
 
 export function BottomNav<T extends string>({ items, active, onChange }: { items: NavItem<T>[]; active: T; onChange: (id: T) => void }) {
@@ -706,7 +995,7 @@ export function BottomNav<T extends string>({ items, active, onChange }: { items
           <Pressable key={item.id} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={item.label} onPress={() => onChange(item.id)} style={({ pressed }) => [styles.navItem, pressed && styles.pressedInstant]} {...immediatePress}>
             <View style={[styles.navMark, selected && styles.navMarkOn]} />
             <Icon name={item.icon} size={23} tint={selected ? color.ink : color.muted} weight={selected ? 2 : 1.7} />
-            <Text style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
+            <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={[styles.navText, selected && styles.navTextOn]}>{item.label}</Text>
           </Pressable>
         );
       })}
@@ -724,24 +1013,47 @@ export function Fab({ label, onPress }: { label: string; onPress: () => void }) 
 
 const searchInputWebFocus = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 
-export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus, focusFrame }: {
+export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel = placeholder, plain, autoFocus, focusFrame, compact }: {
   value: string; onChangeText: (text: string) => void; placeholder: string; accessibilityLabel?: string; plain?: boolean;
-  autoFocus?: boolean; focusFrame?: boolean;
+  autoFocus?: boolean; focusFrame?: boolean; compact?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const frame = focusFrame && Platform.OS === 'web';
   return (
-    <View style={[plain ? styles.plainSearch : styles.search, frame && focused && styles.searchFocused]}>
+    <View style={[plain ? styles.plainSearch : styles.search, compact && styles.searchCompact, frame && focused && styles.searchFocused]}>
       <Icon name="search" size={18} tint={color.muted} />
       <TextInput autoFocus={autoFocus} accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder}
         placeholderTextColor={color.muted} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search"
-        style={[styles.searchInput, plain && styles.plainSearchInput, frame && searchInputWebFocus]}
+        style={[styles.searchInput, compact && styles.searchCompactInput, plain && styles.plainSearchInput, frame && searchInputWebFocus]}
         onFocus={frame ? () => setFocused(true) : undefined} onBlur={frame ? () => setFocused(false) : undefined} />
     </View>
   );
 }
 
 export const styles = StyleSheet.create({
+  photoTap: { borderRadius: radius.lg },
+  photoCamera: {
+    position: 'absolute', right: 10, bottom: 10, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(245, 241, 234, 0.92)', borderWidth: 1, borderColor: color.clientEditable,
+  },
+  photoCameraRaised: { right: undefined, bottom: undefined },
+  photoLayer: { flex: 1 },
+  photoVeil: { flex: 1, backgroundColor: 'black' },
+  photoMenu: { position: 'absolute', backgroundColor: color.paper, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.xs, ...shadow },
+  photoMenuRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  photoMenuDivider: { borderTopWidth: 1, borderTopColor: color.line },
+  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
+  photoMenuDanger: { color: color.danger },
+  confirmRaised: { position: 'absolute', justifyContent: 'center', backgroundColor: color.cream, borderRadius: radius.md },
+  textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
+  textActionText: { ...type.button, fontSize: 15, color: color.blue },
+  textActionInk: { color: color.ink },
+  textActionDanger: { color: color.danger },
+  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: space.xs, borderTopWidth: 1, borderTopColor: color.line },
+  actionRowText: { ...type.strong, flexShrink: 1, lineHeight: 22 },
+  actionRowDanger: { color: color.danger },
+  actionRowBlue: { color: color.blue },
+  actionRows: { borderBottomWidth: 1, borderBottomColor: color.line },
   flex: { flex: 1 },
   flexText: { flex: 1, gap: 2 },
   center: { textAlign: 'center' },
@@ -759,9 +1071,8 @@ export const styles = StyleSheet.create({
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
   backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
   backTap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, paddingRight: space.md },
-  card: { backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.md, ...shadow },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
-  notice: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
+  noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },
   loadingMark: { width: 200, height: 87 },
   splash: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, padding: space.xxl, backgroundColor: color.logo },
@@ -799,10 +1110,11 @@ export const styles = StyleSheet.create({
   segmentText: { fontFamily: fontAssets.sansSemibold, fontSize: 14, color: color.muted },
   segmentTextOn: { color: color.paper },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
+  // Approved Catálogo B footer size: 14/20, the same step as «Cargar desde Excel» just above (D-08).
+  toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
-  tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
-  tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
+  stateText: { ...type.small, fontFamily: fontAssets.sansSemibold },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepHit: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
@@ -812,11 +1124,12 @@ export const styles = StyleSheet.create({
   stepInvalid: { color: color.danger },
   stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
   stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
-  recipeCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  // The order recipe sits on the cream (#204): each line keeps its thin line above and the group closes with one below.
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
+  recipePlainLine: { paddingLeft: 0, paddingRight: 0 },
   recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   recipeUnderlined: { flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
@@ -836,17 +1149,21 @@ export const styles = StyleSheet.create({
   recipeAddText: { fontFamily: fontAssets.sansSemibold, fontSize: 15, color: color.blue },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   photo: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: color.photo },
+  photoArt: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   nav: { flexDirection: 'row', backgroundColor: color.paper, borderTopWidth: 1, borderTopColor: color.line, paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 3, minHeight: TARGET + 8, justifyContent: 'center' },
   navMark: { width: 28, height: 3, borderRadius: 3, backgroundColor: 'transparent', marginBottom: 3 },
   navMarkOn: { backgroundColor: color.ink },
-  navText: { fontFamily: fontAssets.sansSemibold, fontSize: 11, color: color.muted },
+  navText: { fontFamily: fontAssets.sansSemibold, fontSize: cappedSize(11, ONE_LINE_MAX_SCALE), color: color.muted },
   navTextOn: { color: color.ink },
   fabWrap: { position: 'absolute', right: space.xl, bottom: space.xl },
   fab: { borderRadius: radius.pill, minHeight: 52, shadowOpacity: 0.18, shadowRadius: 14 },
   search: { minHeight: TARGET, borderRadius: radius.md, backgroundColor: color.paper, borderWidth: 1, borderColor: color.line, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: 14 },
+  // The Catálogo B resting frame clears 3:1 against both cream and paper.
+  searchCompact: { borderColor: color.clientEditable },
   searchFocused: { borderColor: color.blue, borderWidth: 2 },
   searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
+  searchCompactInput: { minWidth: 0, fontSize: scalableSize(15), lineHeight: scalableSize(20), paddingVertical: 0 },
   plainSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },
   plainSearchInput: { fontSize: 13.5 },
 });

@@ -23,7 +23,8 @@ const model = (patch: Fields = {}): Fields => ({ ...author, name: 'Ramo ficticio
 describe('diccionario de datos (D-044)', () => {
   it('acepta registros válidos y los ajustes sembrados', () => {
     expect(validateRecord('material', material())).toBeNull();
-    expect(validateRecord('material', material({ synonyms: JSON.stringify(['roja']), seasonPriceCents: 30000, notes: 'nota' }))).toBeNull();
+    expect(validateRecord('material', material({ synonyms: JSON.stringify(['roja']), seasonPriceCents: 30000, notes: 'nota', photoKey: '0123456789abcdef0123456789abcdef' }))).toBeNull();
+    expect(validateRecord('material', material({ photoKey: '' }))).toBe('bad_fields:photoKey:texto');
     expect(validateRecord('model', model({ variants: JSON.stringify([{ id: 'jumbo', label: 'Jumbo', multiplier: '2' }]) }))).toBeNull();
     expect(validateRecord('setting', SEED_SETTINGS)).toBeNull();
   });

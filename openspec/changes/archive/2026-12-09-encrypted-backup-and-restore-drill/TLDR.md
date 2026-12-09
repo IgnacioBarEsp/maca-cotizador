@@ -1,0 +1,3 @@
+# Respaldo cifrado diario y ensayo de restauración
+
+Implementa la parte de respaldos de #64 (`encrypted-backup-and-restore-drill`), según D-036 y la sección 5.5 del ADR. Un Workflow diario lee D1 por páginas y guarda cada página en KV cifrada con la llave pública de MACA, de modo que ni el Worker ni quien entre a la cuenta de Cloudflare puede leerla. Unos scripts de computadora generan el par de llaves, descargan una copia y arman el SQL de restauración, que rota la época y reaplica los borrados de clientas. Un ensayo automatizado con dos dispositivos ficticios prueba que nada borrado revive y que ninguna edición se pierde en silencio. La evidencia está en [E-038](../../../docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md).

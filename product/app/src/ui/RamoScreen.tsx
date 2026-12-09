@@ -15,8 +15,8 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, Notice, Photo, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, Toggle, useBack,
-  styles as kit,
+  BackBar, Body, Button, ConfirmWindow, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
+  useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
@@ -296,7 +296,6 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     setConfirmDelete(false);
     setPanel(null);
     setLeaving(true);
-    focus('leave');
     return false;
   }, [focus]);
 
@@ -308,13 +307,13 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const goBack = () => {
     if (writing.current) return;
     if (leaving) {
-      leaveTo.current = null;
       setLeaving(false);
+      focus('back');
       return;
     }
     if (confirmDelete) {
       setConfirmDelete(false);
-      focus('more');
+      focus('delete');
       return;
     }
     if (panel !== null) {
@@ -329,7 +328,6 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     if (dirty) {
       leaveTo.current = null;
       setLeaving(true);
-      focus('leave');
       return;
     }
     onDone('');
@@ -491,7 +489,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     if (dirty) {
       setActiveState((current) => !current);
       setConfirmDelete(false);
-      focus('more');
+      focus('delete');
       return;
     }
     writing.current = true;
@@ -513,21 +511,21 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={goBack} />
-      {leaving && (
-        <View ref={control('leave')} tabIndex={-1} style={styles.leave}>
-          <Notice tone="warn">Tienes cambios sin guardar en este ramo.</Notice>
-          <Row>
-            <Button compact variant="quiet" label="Seguir editando" onPress={() => { leaveTo.current = null; setLeaving(false); }} />
-            <Button compact variant="danger" label="Salir sin guardar" onPress={() => {
+      <BackBar label="Catálogo" onPress={goBack} controlRef={control('back')} />
+      <ConfirmWindow open={leaving} anchor={() => controls.get('back') as View | undefined} label="¿Salir sin guardar los cambios?"
+        raised={<View style={kit.backTap}><Icon name="back" size={22} /><Text style={type.strong}>Catálogo</Text></View>}
+        choices={[
+          {
+            label: 'Descartar cambios', danger: true, onPress: () => {
               const target = leaveTo.current;
               leaveTo.current = null;
               onDone('');
               target?.();
-            }} />
-          </Row>
-        </View>
-      )}
+            },
+          },
+          { label: 'Seguir editando', onPress: () => { leaveTo.current = null; } },
+        ]}
+        onClose={() => { setLeaving(false); focus('back'); }} />
       <Screen
         contentStyle={styles.content}
         footer={<View style={styles.footer}>{canQuoteClean
@@ -535,37 +533,30 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
           : <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />}</View>}
       >
         <View style={styles.gapXs}>
-          <Photo uri={photoUri} fallback={look} height={172} />
+          <PhotoPicker
+            ref={control('photoButton')}
+            uri={photoUri}
+            fallback={look}
+            height={172}
+            open={panel === 'photo'}
+            hasPhoto={Boolean(photoKey)}
+            rejected={photoRejected}
+            disabled={saving}
+            onOpen={() => setPanel('photo')}
+            onClose={() => { setPanel(null); focus('photoButton'); }}
+            onTake={() => void choosePhoto('camera')}
+            onPick={() => void choosePhoto('library')}
+            onRemove={() => {
+              photoSeq.current += 1;
+              setPickingPhoto(false);
+              setPendingPhoto(null);
+              setPhotoKey(null);
+              setPanel(null);
+              focus('photoButton');
+            }}
+          />
           {photoRejected && (
             <Notice tone="warn">Esta foto quedó solo aquí. Tómala de nuevo o elige otra para guardarla en tu cuenta.</Notice>
-          )}
-          {photoRejected || panel === 'photo' ? (
-            <View style={styles.photoOptions}>
-              <Row>
-                <Button compact variant="secondary" label={photoRejected ? 'Cambiar foto' : 'Tomar foto'} onPress={() => void choosePhoto('camera')} disabled={saving} />
-                <Button compact variant="secondary" label="Elegir de tus fotos" onPress={() => void choosePhoto('library')} disabled={saving} />
-                {photoKey && !photoRejected && (
-                  <Button compact variant="quiet" label="Quitar la foto" onPress={() => {
-                    photoSeq.current += 1;
-                    setPickingPhoto(false);
-                    setPendingPhoto(null);
-                    setPhotoKey(null);
-                    setPanel(null);
-                    focus('photoButton');
-                  }} />
-                )}
-              </Row>
-              {panel === 'photo' && !photoRejected && (
-                <Button compact variant="quiet" label="Cerrar opciones de foto" onPress={() => { setPanel(null); focus('photoButton'); }} />
-              )}
-            </View>
-          ) : (
-            <View style={styles.photoAction}>
-              <Tap ref={control('photoButton')} instant disabled={saving} onPress={() => setPanel('photo')}
-                accessibilityLabel={photoUri ? 'Cambiar foto' : 'Tomar foto'} style={styles.quietTap}>
-                <Text style={styles.quietTapText}>{photoUri ? 'Cambiar foto' : 'Tomar foto'}</Text>
-              </Tap>
-            </View>
           )}
           {photoNote !== '' && <Notice tone="warn">{photoNote}</Notice>}
         </View>
@@ -728,7 +719,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
                       {line.alternatives.length > 0 && (
                         <Button compact variant="quiet" label="Quitar opciones" onPress={() => updateLine(line.key, { alternatives: [] })} />
                       )}
-                      <Button compact variant="danger" label="Quitar" accessibilityLabel={`Quitar ${label} del ramo`}
+                      <TextAction label="Quitar" tone="danger" accessibilityLabel={`Quitar ${label} del ramo`}
                         onPress={() => {
                           setLines((current) => current.filter((entry) => entry.key !== line.key));
                           setPanel(null);
@@ -885,21 +876,21 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               style={[styles.inlineNote, styles.multilineNote]}
             />
             {model && <Toggle label="Se ofrece al cotizar" value={active} disabled={saving} onChange={setActiveState} />}
-            {model && !confirmDelete && (
-              <Button compact variant="danger" label="Borrar este ramo" disabled={saving}
-                onPress={() => { setConfirmDelete(true); focus('confirmDelete'); }} />
-            )}
-            {model && confirmDelete && (
-              <View ref={control('confirmDelete')} tabIndex={-1} style={styles.gapSm}>
-                <Body>¿Borrar «{model.name}»?</Body>
-                <Row>
-                  <Button compact variant="danger" label="Sí, borrar" disabled={saving} onPress={() => void remove()} />
-                  <Button compact variant="secondary" label={active ? 'Dejar de ofrecerlo' : 'Ofrecerlo otra vez'}
-                    disabled={saving} onPress={() => void toggleOffer()} />
-                  <Button compact variant="quiet" label="No" disabled={saving}
-                    onPress={() => { setConfirmDelete(false); focus('more'); }} />
-                </Row>
+            {model && (
+              <View style={[styles.deleteRow, kit.recipeLineBorder]}>
+                <TextAction label="Borrar este ramo" tone="danger" disabled={saving} controlRef={control('delete')}
+                  onPress={() => setConfirmDelete(true)} />
               </View>
+            )}
+            {model && (
+              <ConfirmWindow open={confirmDelete} anchor={() => controls.get('delete') as View | undefined} side="above"
+                label={`¿Borrar «${model.name}»?`} disabled={saving}
+                raised={<View style={kit.textAction}><Text style={[kit.textActionText, kit.textActionDanger]}>Borrar este ramo</Text></View>}
+                choices={[
+                  { label: `Sí, borrar «${model.name}»`, danger: true, onPress: () => void remove() },
+                  { label: active ? 'Dejar de ofrecerlo' : 'Ofrecerlo otra vez', onPress: () => void toggleOffer() },
+                ]}
+                onClose={() => { setConfirmDelete(false); focus('delete'); }} />
             )}
           </View>
         )}
@@ -913,11 +904,7 @@ const styles = StyleSheet.create({
   content: { gap: space.md },
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
-  leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.sm },
-  photoAction: { alignItems: 'flex-end' },
-  photoOptions: { gap: space.xs },
-  quietTap: { minHeight: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
-  quietTapText: { ...type.button, fontSize: 15, color: color.blue },
+  deleteRow: { paddingTop: space.xs, alignItems: 'flex-start' },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
   nameColumn: { flexGrow: 1, flexShrink: 1, minWidth: 160 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },

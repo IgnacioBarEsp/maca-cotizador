@@ -1,0 +1,42 @@
+{
+  "captura": "edge-201-cuenta.png",
+  "sha256": "7b0b174bb0266696628aede543dc3a813e2bafe169f694fb582d96ab58f2b826",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-08T18:59:43.071Z",
+  "esperado": {
+    "proposito": "Tu cuenta y este teléfono: saber si lo que guardas se queda solo en este teléfono o también en la cuenta que compartes con tu socia, y entrar con tu cuenta",
+    "accion_principal": "Entrar con mi cuenta: después de escribir el correo y la contraseña, lo que guardes queda en la cuenta"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para iniciar sesión en la aplicación y sincronizar mis datos con mi cuenta personal.",
+    "accion_principal": "Entrar a mi cuenta usando el correo y la contraseña para que mis datos se guarden en la nube y no solo en este celular.",
+    "dudas": [
+      "¿Qué pasa si ya tengo cosas guardadas aquí? ¿Se van a borrar todas mis cotizaciones actuales al entrar?",
+      "¿Qué significa 'No hay nada pendiente' si apenas estoy intentando entrar?",
+      "¿Cómo creo una cuenta si todavía no tengo una?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de iniciar sesión para sincronizar los datos en la cuenta.",
+  "primer_vistazo": {
+    "esperado": [
+      "el aviso de que todo se queda solo en este teléfono",
+      "los campos de correo y contraseña",
+      "Entrar con mi cuenta"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior",
+      "los dos rectángulos blancos en el centro",
+      "el botón rectangular claro en la parte inferior"
+    ],
+    "zonas": [
+      0,
+      2,
+      3
+    ],
+    "veredicto": "FALLA",
+    "motivo": "La acción se ve antes que lo importante."
+  }
+}

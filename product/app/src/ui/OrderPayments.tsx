@@ -6,8 +6,9 @@ import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, suggestedAdvance, type Payment, type RecoveredPaymentInfo } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
+import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
+import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { space, type } from './theme';
 
@@ -28,7 +29,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
   const cents = parseMoney(amount);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const reversed = new Set(payments.map((payment) => payment.reverses));
-  const run = async (write: () => Promise<boolean | null>) => {
+  const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
     if (writing.current) return;
     writing.current = true;
     onSavingChange(true);
@@ -37,6 +38,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
     try {
       if (await write()) {
         successHaptic();
+        if (cue) playSound(cue);
         if (advance && !reversing) onPaymentSaved();
         setSaved(reversing ? 'Pago anulado.' : 'Pago anotado.');
         setAmount('');
@@ -49,6 +51,8 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       setBusy(false);
     }
   };
+  // #204: without its box, the error is a note right under what failed: «Guardar pago» or «Confirmar anulación».
+  const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
     <Heading>{advance ? 'Anotar anticipo' : 'Anotar pago'}</Heading>
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
@@ -69,7 +73,11 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
         <OrderWrite plainLabel label="Nota del pago" accessibilityHint="Opcional" editable={!busy} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
       <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
-        onPress={() => { if (cents) void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note }))); }} />
+        onPress={() => {
+          if (!cents) return;
+          void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note })), paymentCue(balance, cents));
+        }} />
+      {error}
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </View>}
     {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}
@@ -81,13 +89,14 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       {reversing === payment.id ? <View>
         <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
         <Button compact variant="quiet" label="Confirmar anulación" disabled={busy || !api.ordersEnabled} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
+        {error}
         <Button compact variant="quiet" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
       </View> : payment.amountCents > 0 && (reversed.has(payment.id)
         ? <Body muted>Ya se anuló este pago.</Body>
         : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
     </View>)}
     </OrderDisclosure>}
-    {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+    {reversing !== null && !payments.some((payment) => payment.id === reversing) && error}
   </>;
 }
 
@@ -187,7 +196,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
     if (await dismissNotice(opId, trace)) onOpen(orderId);
   };
 
-  return <Card>
+  // #204, alternative A: on the cream without paper; the gold drawing stays as the section's gold moment.
+  return <View style={styles.section}>
     <GoldDrawing kind="message" size={43} />
     <Heading>Pagos por revisar</Heading>
     {entries.map((entry) => {
@@ -207,31 +217,27 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                   ? `Quedó en ${realOrder.folio} · ${realOrder.description}.`
                   : 'Ya quedó anotado en otro pedido de tu cuenta. Actualiza tus pedidos para verlo.'}
               </Body>
-              <Row>
+              <ActionRows>
                 {realOrder && onOpen && (
-                  <Button compact variant="secondary" label="Ver el pedido" disabled={busy}
+                  <ActionRow label="Ver el pedido" disabled={busy}
                     onPress={() => void openOriginalOrder(entry.opId, entry.trace, recoveredInfo.orderId)} />
                 )}
                 {!realOrder && api.session?.linkedCode && (
-                  <Button compact variant="secondary" label="Actualizar" disabled={busy}
-                    onPress={() => void api.sync()} />
+                  <ActionRow label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
                 )}
-                <Button compact variant="quiet" label="Entendido" disabled={busy}
-                  onPress={() => void dismissNotice(entry.opId, entry.trace)} />
-              </Row>
+                <ActionRow label="Entendido" tone="blue" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+              </ActionRows>
             </View>
           ) : entry.collisionPending ? (
             <View style={styles.recovered}>
               <Text style={type.strong}>Pago ya anotado</Text>
               <Body muted>Este pago ya quedó anotado en tu cuenta. Actualiza tus pedidos para ver el importe y en cuál quedó.</Body>
-              <Row>
+              <ActionRows>
                 {api.session?.linkedCode && (
-                  <Button compact variant="secondary" label="Actualizar" disabled={busy}
-                    onPress={() => void api.sync()} />
+                  <ActionRow label="Actualizar" disabled={busy} onPress={() => void api.sync()} />
                 )}
-                <Button compact variant="quiet" label="Entendido" disabled={busy}
-                  onPress={() => void dismissNotice(entry.opId, entry.trace)} />
-              </Row>
+                <ActionRow label="Entendido" tone="blue" disabled={busy} onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+              </ActionRows>
             </View>
           ) : (
             <View style={styles.recovered}>
@@ -250,7 +256,9 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                     ))}
                   </View>
                   {chosen && <Toggle label="Ya revisé que este pago sigue sin anotarse" value={confirmed} onChange={setConfirmed} disabled={busy} />}
-                  <Button compact variant="secondary" label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy} onPress={() => {
+                </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
+                <ActionRows>
+                  {Number(entry.fields.amountCents) > 0 && <ActionRow label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy} onPress={() => {
                     if (!chosen || writing.current) return;
                     const callScope = dataScope;
                     writing.current = true;
@@ -283,10 +291,10 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                         writing.current = false;
                         setBusy(false);
                       });
-                  }} />
-                </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
-                <Button compact variant="quiet" label="Ya lo revisé por separado" disabled={busy}
-                  onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+                  }} />}
+                  <ActionRow label="Ya lo revisé por separado" tone="blue" disabled={busy}
+                    onPress={() => void dismissNotice(entry.opId, entry.trace)} />
+                </ActionRows>
               </>}
             </View>
           )}
@@ -294,10 +302,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
       );
     })}
     {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
-  </Card>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  section: { gap: space.md },
   reviewItem: { gap: space.xs },
   recovered: { gap: space.xs },
   amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },

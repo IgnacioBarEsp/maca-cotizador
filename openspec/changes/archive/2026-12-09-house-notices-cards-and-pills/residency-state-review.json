@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "house-notices-cards-and-pills",
+  "issue": 204,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/evidence/E-037-house-notices-cards-and-pills.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Los avisos, secciones y estados ajustan pantallas existentes; el arranque del producto y del piloto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "#204 sigue la regla de hegemonía de #201 dentro del plan de la app; entregables y plazos se mantienen.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "El diseño lo eligió Ignacio; no añade preguntas al guion con MACA.",
+      "canonicalSources": [
+        "docs/residencia/02-requirements.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "No altera la cola del piloto ni la entrega; la prueba en el S21 va en el siguiente lote de APK.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El avance queda en #204 y en E-037; la versión de la app se registra al publicar el siguiente lote.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia la forma de pantallas ya en alcance; no cambia cotizaciones, pedidos ni titulación.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}

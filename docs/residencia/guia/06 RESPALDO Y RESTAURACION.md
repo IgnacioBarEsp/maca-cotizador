@@ -1,0 +1,129 @@
+# 06 Respaldo y restauración
+
+Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-architecture-decision.md)) y de los accesos que se entregan a MACA. Lo escribió el change `encrypted-backup-and-restore-drill` (#64); la evidencia del ensayo está en [E-038](../evidence/E-038-encrypted-backup-and-restore-drill.md).
+
+## Qué se respalda
+
+- **Qué:** las 10 tablas de D1 con datos. Las fotos viven en KV y no se copian.
+- **Cuándo:** todos los días a las 09:00 UTC, de madrugada en México, con un cron que arranca el Workflow `maca-respaldo`.
+- **Dónde:** en el mismo KV del Worker. Cada copia guarda un trozo cifrado por cada página de 500 filas en `respaldo/AAAA-MM-DD/<tabla>/<n>` y, al final, su `respaldo/AAAA-MM-DD/manifiesto`. Una copia sin manifiesto está incompleta.
+- **Cifrado:**
+  - cada trozo usa una llave AES-256-GCM propia, envuelta con la llave pública RSA-OAEP de MACA;
+  - el Worker solo tiene la llave pública, así que ni él ni quien entre a la cuenta de Cloudflare puede leer las copias;
+  - la llave privada vive en el gestor de contraseñas de MACA.
+- **Cuántas:** se conservan las 30 copias completas más recientes. Las 12 mensuales sin datos personales llegan con #97.
+- **Estado:** `respaldo/estado` dice `ok` (con el id y el total de filas), `sin_llave` o `error`, sin contenido.
+- **Registro de borrados:** cuando una florista borra a una clienta, el Worker escribe `erasure/<fecha>-<operación>` con la entidad, el id y la fecha. La restauración lo vuelve a aplicar, para que nada borrado reviva.
+
+## Preparar el respaldo (una vez, al desplegar en las cuentas de MACA, #65)
+
+1. En una computadora con el repositorio, dentro de `product/server`, generar el par de llaves:
+
+   ```powershell
+   node scripts/respaldo.mjs llaves --privada C:\ruta\privada-respaldo-maca.jwk
+   ```
+
+   El script imprime la huella y la llave pública. No sobrescribe un archivo que ya exista.
+2. Guardar el contenido del archivo privado en el gestor de contraseñas de MACA, con la huella en el nombre, y borrar el archivo.
+3. En la copia de despliegue ignorada por Git (`wrangler.deploy.jsonc`), agregar `BACKUP_PUBLIC_JWK` en `vars` con la llave pública impresa. Es pública: no es un secreto.
+4. Desplegar el Worker. Al día siguiente, revisar el estado:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js kv key get respaldo/estado --binding KV --remote --config wrangler.deploy.jsonc
+   ```
+
+Sin `BACKUP_PUBLIC_JWK`, el Workflow no escribe ningún trozo y el estado dice `sin_llave`. Así está QA, a propósito.
+
+## Revisar cada semana
+
+- `respaldo/estado` debe decir `ok` con la fecha de ayer o de hoy. Si tiene más de 48 horas o dice `error`, revisar el Workflow `maca-respaldo` en el panel de Cloudflare.
+- Errores esperables del plan Free:
+  - 10 ms de CPU por paso;
+  - mil escrituras de KV al día;
+  - cinco crons por cuenta.
+  Todos fallan sin cobrar.
+
+## Deshacer rápido: Time Travel (hasta 7 días)
+
+Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma base a un momento, sin clonarla.
+
+1. Restaurar la base con Time Travel:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 time-travel restore DB --timestamp <instante ISO> --config wrangler.deploy.jsonc
+   ```
+
+2. Descargar el registro de borrados y armar el SQL posterior:
+
+   ```powershell
+   node scripts/respaldo.mjs descargar --config wrangler.deploy.jsonc --carpeta C:\ruta\borrados
+   ```
+
+   ```powershell
+   node scripts/respaldo.mjs tras-time-travel --carpeta C:\ruta\borrados --salida C:\ruta\tras-time-travel.sql
+   ```
+
+3. Ejecutarlo:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 execute DB --remote --file C:\ruta\tras-time-travel.sql --config wrangler.deploy.jsonc
+   ```
+
+   Vuelve a borrar a las clientas borradas después del instante, fija el corte en el último `seq` restaurado y rota la época. Si falta este paso, los dispositivos no se enteran del cambio y sus datos divergen del servidor.
+
+## Restaurar una copia en una base nueva
+
+Úsalo si la base se perdió o el error tiene más de 7 días. La base de MACA nunca se usa para ensayar: los ensayos van en una base de pruebas aparte.
+
+1. Descargar la copia y el registro de borrados en una carpeta nueva; el script no sobrescribe archivos:
+
+   ```powershell
+   node scripts/respaldo.mjs descargar --config wrangler.deploy.jsonc --id AAAA-MM-DD --carpeta C:\ruta\copia
+   ```
+
+2. Con la llave privada del gestor guardada en un archivo temporal, armar el SQL:
+
+   ```powershell
+   node scripts/respaldo.mjs restaurar --carpeta C:\ruta\copia --id AAAA-MM-DD --llave C:\ruta\privada.jwk --salida C:\ruta\restauracion.sql
+   ```
+
+   El script verifica la huella de la llave, el SHA-256 y la etiqueta GCM de cada trozo, y las filas de cada tabla. Con otra llave, un trozo alterado o uno faltante, se detiene sin escribir nada. Imprime solo conteos. Borra el archivo de la llave al terminar.
+3. Crear una base nueva y aplicarle las migraciones:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 create maca-restaurada-AAAAMMDD
+   ```
+
+   Poner su `database_id` en `wrangler.deploy.jsonc` y luego:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --remote --config wrangler.deploy.jsonc
+   ```
+
+4. Cargar el SQL:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 execute DB --remote --file C:\ruta\restauracion.sql --config wrangler.deploy.jsonc
+   ```
+
+   Su primera sentencia se detiene si la base ya tiene dispositivos o registros del negocio, para no pisar una base viva.
+
+   En cuanto termine, borrar `restauracion.sql`: tiene los datos de las clientas en claro. La carpeta de la copia puede quedarse, porque sigue cifrada.
+5. Desplegar el Worker con la base nueva.
+
+**Qué ven las floristas.** Cada dispositivo recibe el cambio de época en su siguiente sincronización. Lo confirmado antes del corte vuelve del servidor. Lo confirmado después del corte queda en el teléfono como recuperado, para capturarlo otra vez. Lo que nunca se confirmó y las ediciones pendientes se reenvían. Un teléfono vinculado después del corte debe vincularse de nuevo. El ensayo automatizado de todo esto está en `product/server/test/backup.test.ts`.
+
+Si la llave privada se pierde, las copias no se pueden leer. Quedan Time Travel, de 7 días, y la exportación desde la app.
+
+## Accesos para la entrega (revisión de roles)
+
+| Acceso | Quién lo tiene al entregar | Cómo se da o se quita |
+|---|---|---|
+| Usar la app | Las cuentas de Mayra y Stephanie en Firebase, una por persona (D-003, D-034) | Tabla `allowlist` de D1 con su `uid`. Antes de quitar una cuenta, se sincronizan sus dispositivos: al salir del allowlist, sus teléfonos borran lo local, incluido lo no sincronizado (ADR, sección 5.4). |
+| Un teléfono o computadora | Cada dispositivo vinculado, con una credencial propia | El Worker revisa la revocación, el allowlist y la caducidad de 30 días en cada petición. La app todavía no tiene un botón para revocar otro dispositivo: se hace con el endpoint `POST /api/v1/devices/<id>/revoke` y la contraseña de una cuenta del allowlist, o marcando `revoked_at` en la tabla `devices` con `wrangler d1 execute`. Un botón en la app es un cambio visible y pasa por el protocolo 08. |
+| Cuenta de Cloudflare (Worker, D1, KV, Workflow) | MACA, con correo dedicado y verificación en dos pasos (ADR, sección 13) | Ignacio sale de la cuenta al terminar la entrega; ve las copias cifradas, no su contenido. |
+| Proyecto de Firebase | MACA | Registro y borrado de cuentas por las usuarias deshabilitados (D-041). |
+| Llave privada de respaldos | Solo el gestor de contraseñas de MACA | Nunca en Cloudflare, en el repositorio ni en un modelo externo. |
+| Repositorio y Releases del APK, con la llave de firma de Android | Ignacio, hasta que MACA decida otra cosa en #65 | Secretos de GitHub por nombre: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. |
+
+La app no tiene roles distintos entre Mayra y Stephanie: las dos cuentas pueden lo mismo, y la autoría de cada cambio queda en `change_log` con el código del dispositivo (D-014).
