@@ -1,10 +1,10 @@
 # CAPÍTULO VI. RESULTADOS
 
-> **Corte del 8 de diciembre de 2026, hora de Ciudad de México.** Las cifras de este capítulo proceden de evidencias del repositorio y de ejecuciones registradas. Los resultados que dependen de la medición con MACA se señalan como `[PENDIENTE: medición con MACA]` y no se estiman.
+> **Corte del 8 de diciembre de 2026, hora de Ciudad de México.** Las cifras de este capítulo proceden de evidencias del repositorio y de ejecuciones registradas. Los resultados que dependen de la medición con MACA se señalan como [PENDIENTE: medición con MACA] y no se estiman.
 
 ## Introducción
 
-En este capítulo se presentan los resultados de la residencia que corresponden a los rubros 12 y 13 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I.
+En este capítulo se presentan los resultados de la residencia que corresponden a los rubros 12 y 13 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I. La sección 6.5 añade las opiniones que expresaron las floristas, que no son resultados medidos.
 
 ## 6.1 Verificación técnica del sistema
 
@@ -19,10 +19,10 @@ Cada bloque del sistema se cerró con pruebas automatizadas en sus tres paquetes
 | Base del producto y catálogo | E-012 | 47 | 82 | 55 |
 | Cotizador, después de su revisión adversarial | E-015 | 74 | 100 | 163 |
 | Pedidos, pagos y comprobante | E-017 | 93 | 115 | 267 + 9 |
-| Clientes, al iniciar 134-A | E-021 | 103 | — | 397 + 9 |
-| Corte del 8 de diciembre (`main`, `e22c405`) | Ejecución de este capítulo | 111 | 128 | 537 + 9 |
+| Clientes, al iniciar su primera parte (#134) | E-021 | 103 | No registrado | 397 + 9 |
+| Corte del 8 de diciembre (versión e22c405 de la rama principal) | Ejecución de este capítulo | 111 | 128 | 537 + 9 |
 
-*Nota.* Elaboración propia. En la aplicación, el primer número corresponde a pruebas de Vitest y el segundo a pruebas de Node. E-021 no registró el Worker en su línea base. La última fila se obtuvo al ejecutar `npm test` en los tres paquetes el 8 de diciembre de 2026: 11 archivos en el código compartido, 15 en el Worker y 51 en la aplicación, todos aprobados.
+*Nota.* Elaboración propia. En la aplicación, el primer número corresponde a pruebas de Vitest y el segundo a pruebas de Node. E-021 no registró el Worker en su línea base. La última fila se obtuvo al ejecutar las pruebas de los tres paquetes el 8 de diciembre de 2026: 11 archivos en el código compartido, 15 en el Worker y 51 en la aplicación, todos aprobados.
 
 Al corte, las tres suites suman 785 pruebas aprobadas y ninguna fallida. Además, cada solicitud de integración ejecuta en integración continua la comprobación de tipos, las pruebas y la exportación web del producto, y valida las especificaciones y la paridad de las instrucciones del proyecto en Ubuntu, Windows y macOS con dos versiones de Node.js. Las pruebas cubren los riesgos que el capítulo I asignó al sistema:
 
@@ -53,9 +53,9 @@ La pestaña principal acopla sus tres columnas de precio. Se fijó un factor a l
 
 ## 6.3 Accesibilidad y revisión del diseño
 
-La accesibilidad se verificó con mediciones en el navegador y en el teléfono de prueba, no con usuarias. En Edge a 360 × 800 se revisaron 166 observaciones de controles en 21 vistas del recorrido de Pedidos, cotizaciones y clientes, todas con un objetivo táctil de al menos 48 × 48 px (E-017); el Catálogo B mantuvo esa medida en sus pestañas, su buscador y sus controles, y en el Galaxy S21 las opciones de foto del insumo midieron 48 dp (E-034). El subrayado que marca la opción elegida en Precios y descuentos alcanzó un contraste de 4.16:1 (E-020). Con el texto del navegador al 200 % en Edge, ninguna palabra se parte en las pantallas revisadas a 320 y 360 px, y una prueba del contrato de diseño impide reintroducir el problema (E-035).
+La accesibilidad se verificó con mediciones en el navegador y en el teléfono de prueba, no con usuarias. En Edge a 360 × 800 se revisaron 166 observaciones de controles en 21 vistas del recorrido de Pedidos, cotizaciones y clientes, todas con un objetivo táctil de al menos 48 × 48 px (E-017); el catálogo con pestañas mantuvo esa medida en sus pestañas, su buscador y sus controles, y en el Galaxy S21 las opciones de foto del insumo midieron 48 dp (E-034). El subrayado que marca la opción elegida en Precios y descuentos alcanzó un contraste de 4.16:1 (E-020). Con el texto del navegador al 200 % en Edge, ninguna palabra se parte en las pantallas revisadas a 320 y 360 px, y una prueba del contrato de diseño impide reintroducir el problema. Queda una advertencia abierta: con el texto al 130 % a 320 px, la palabra «presupuesto» todavía se parte en la fila «Muy pronto» de Cotizar, porque el apilado empieza al 150 % (E-035).
 
-El protocolo de diseño descrito en el capítulo V se aplicó con registros desiguales. Las evidencias de la ficha del ramo (E-027), el Catálogo B (E-034), el texto grande (E-035) y las confirmaciones de la casa (E-036) documentan la alternativa elegida por el autor; en E-036 la crítica externa no se hizo y quedó registrada como omitida, y otras evidencias del periodo, como E-028 a E-031, no registran alternativas. Las pruebas en frío con un modelo local que solo ve la captura se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño elegido por el autor, la falla quedó registrada como aceptada (E-035 y E-036). El recorrido completo con TalkBack y la prueba de usabilidad con las floristas permanecen pendientes: `[PENDIENTE: medición con MACA]`.
+El protocolo de diseño descrito en el capítulo V se aplicó con registros desiguales. Las evidencias de la ficha del ramo (E-027), la vista previa y el comprobante (E-030 y E-031), el inicio de Cotizar (E-032), las fechas especiales (E-033), el catálogo con pestañas (E-034), el texto grande (E-035) y las confirmaciones junto al control (E-036) registran la alternativa elegida por el autor, mientras que E-028 y E-029 no registran alternativas. La crítica externa consta como omitida en E-036 y no consta en E-027 ni en E-035. Las pruebas en frío con un modelo local que solo ve la captura se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño elegido por el autor, la falla quedó registrada como aceptada (E-030 y E-034 a E-036). El recorrido completo con TalkBack y la prueba de usabilidad con las floristas permanecen pendientes: [PENDIENTE: medición con MACA].
 
 ## 6.4 Línea base del tiempo de cotización
 
@@ -76,9 +76,28 @@ Los dos tiempos son 2 de los 10 casos previstos con la hoja de cálculo. Por eso
 
 La misma florista estimó que, en la práctica, la florería tarda de 30 minutos a una hora y media en contestar, porque posponen la cotización (florista de MACA, comunicación personal, 6 de diciembre de 2026). Esa cifra es una estimación autoinformada del tiempo de respuesta, no un tiempo cronometrado, y se reporta aparte como indicador complementario. La diferencia entre los dos indicadores sugiere que el costo principal de cotizar está en la espera antes de empezar y no en el cálculo mismo; esta lectura se contrastará con la estimación posterior al piloto.
 
-**Resultado de la hipótesis:** `[PENDIENTE: medición con MACA]`.
+**Resultado de la hipótesis:** [PENDIENTE: medición con MACA].
 
-## 6.5 Resultados pendientes con MACA
+## 6.5 Opiniones de las floristas sobre la propuesta y las demostraciones
+
+Las floristas todavía no usan el sistema en su trabajo, por lo que esta sección no mide su aceptación. Registra, como opiniones, lo que la titular y la socia expresaron por WhatsApp al recibir la propuesta y las demostraciones (Tabla 6.4). Son un antecedente de la evaluación de usabilidad pendiente (sección 6.6), no su resultado.
+
+**Tabla 6.4**
+
+*Opiniones expresadas por las floristas antes de usar el sistema*
+
+| Fecha | Material recibido | Opinión expresada |
+|---|---|---|
+| 23 de agosto de 2026 | Propuesta del sistema en 15 diapositivas | La titular escribió que se quedaron sin palabras al verla y que la idea estaba muy bien planteada, «con todas las alternativas para cotizar» |
+| 1 de octubre de 2026 | Informe de avance | La socia lo calificó como un gran avance |
+| 28 de noviembre de 2026 | Video de demostración del cotizador, de un minuto y medio | La titular lo encontró «súper intuitivo», pensó que no les costaría aprender a usarlo y que ayudaría a reducir el tiempo de cotizar. La socia dijo que, además de bonito, era «súper práctico» |
+| Principios de diciembre de 2026 | Avance de la página de catálogo para clientes, que la propuesta planteaba como posibilidad adicional | La socia la revisó en el celular y en la computadora, le pareció muy bonita, pidió agregar TikTok y señaló una foto de ramo invertida |
+
+*Nota.* Elaboración propia a partir de los mensajes del grupo de WhatsApp del proyecto (titular y socia de MACA, comunicaciones personales, 23 de agosto a diciembre de 2026). Se citan por rol y sin datos de contacto.
+
+Las opiniones coinciden en valorar el aspecto y la facilidad aparente del sistema, pero ninguna proviene de una tarea real. La línea base de la sección 6.4 muestra el riesgo que el sistema debe atender: la florería pospone las cotizaciones porque le resultan poco atractivas. Si una herramienta que les parece sencilla reduce esa espera es algo que solo la segunda tanda de la medición podrá mostrar.
+
+## 6.6 Resultados pendientes con MACA
 
 Los siguientes resultados dependen de actividades que no se habían realizado al corte. Se reportarán solo a partir de sus registros (CA-SES, CA-CAP y CA-ENT):
 
@@ -87,9 +106,9 @@ Los siguientes resultados dependen de actividades que no se habían realizado al
 - **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4.
 - **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones.
 
-`[PENDIENTE: medición con MACA]`
+[PENDIENTE: medición con MACA]
 
-## 6.6 Actividades sociales realizadas en la empresa
+## 6.7 Actividades sociales realizadas en la empresa
 
 El rubro 13 del Anexo XXVIII pide las actividades sociales realizadas en la empresa, si es el caso (Tecnológico Nacional de México, 2015, p. 217). [PENDIENTE: confirmar si durante la residencia se realizaron actividades sociales en MACA D'tallitos Florales.]
 

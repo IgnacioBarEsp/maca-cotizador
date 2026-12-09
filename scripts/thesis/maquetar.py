@@ -166,6 +166,14 @@ def chapter_dividers(xml):
         position = match.start() + len(paragraph)
 
 
+IMAGE_CAPTION = re.compile(r'<w:p(?: [^>]*)?>\s*<w:pPr>\s*<w:pStyle w:val="ImageCaption"\s*/>.*?</w:p>', re.S)
+
+
+def drop_image_captions(xml):
+    # Each figure already has its number and title above it; the alt text stays in the image description.
+    return IMAGE_CAPTION.sub("", xml)
+
+
 def apply_section_layout(source):
     """Insert cover/front/body section breaks in a copy of the DOCX. Returns temp path."""
     temp = Path(tempfile.mkdtemp(prefix="thesis-layout-")) / "layout.docx"
@@ -176,7 +184,7 @@ def apply_section_layout(source):
         raise ValueError("El DOCX no contiene una sección base.")
     base = base.group(0)
 
-    document = chapter_dividers(document)
+    document = drop_image_captions(chapter_dividers(document))
 
     # Chapter I must start on the body section's first page, not after an extra blank page.
     document = _strip_page_break_on(document, "CAPÍTULO I. GENERALIDADES DEL PROYECTO", last=True)

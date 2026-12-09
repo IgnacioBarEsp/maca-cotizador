@@ -30,3 +30,16 @@ The thesis export SHALL follow the layout of the ITESZ example thesis: Letter pa
 #### Scenario: A reviewer checks the structure against Anexo XXVIII
 - **WHEN** the reviewer looks for items 13, 17 and 18
 - **THEN** each appears in the thesis either with its content or with a `[PENDIENTE: …]` marker.
+
+### Requirement: The printed thesis reads without unexplained repository jargon
+
+The printed thesis SHALL NOT show code-formatted spans, diagrams drawn with text characters, file paths, command names or change identifiers in its chapters. Diagrams SHALL be images with a numbered caption and a source line, and each English or technical term SHALL be explained in Spanish at its first use or in the glossary. A figure SHALL NOT repeat its alternative text as a second caption under the image.
+
+#### Scenario: A reviewer reads the methodology chapter
+- **WHEN** the reviewer reads the cycle of a change and its example specification
+- **THEN** the cycle appears as an image captioned Figura 4.1 and the example requirement appears translated into Spanish
+- **AND** no obligation keyword appears without its Spanish meaning.
+
+#### Scenario: A reference names a repository file
+- **WHEN** a bibliography entry writes a file path between backticks
+- **THEN** the printed entry shows the path as plain text.

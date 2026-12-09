@@ -2,7 +2,7 @@
 
 > **Aprobado por Ignacio el 27 de noviembre de 2026 (#113).** Las citas remiten a [referencias.md](referencias.md). Las personas de la empresa se mencionan por su rol.
 >
-> Los datos que solo la empresa puede confirmar (año de inicio, antecedentes, misión, estructura revisada y asesoría externa) se redactan sin esos datos. Se completan con las confirmaciones a distancia acordadas con la empresa (D-049), sin cambiar la estructura del capítulo.
+> Los datos que solo la empresa puede confirmar (año de inicio, antecedentes, estructura revisada y asesoría externa) se redactan sin esos datos. Se completan con las confirmaciones a distancia acordadas con la empresa (D-049), sin cambiar la estructura del capítulo.
 
 ## Introducción
 
@@ -15,7 +15,7 @@ En este capítulo se describe la organización en la que se desarrolla el proyec
 - el contexto del sector: las microempresas, la floricultura y la digitalización de los negocios pequeños;
 - el área de intervención del proyecto y el puesto del residente.
 
-La información de la empresa proviene del levantamiento realizado de julio a septiembre de 2026 con el material que la propia florería proporcionó y con sus publicaciones en Instagram. Ese material incluye videos, audios, capturas de pantalla, fichas técnicas y la exportación de su libro de cotización. Se conserva en una carpeta privada y se cita a través de la evidencia sanitizada del repositorio (Barboza Espinoza, 2026a), sin reproducir precios, costos, recetas ni datos de clientes.
+La información de la empresa proviene del levantamiento realizado de julio a septiembre de 2026 con el material que la propia florería proporcionó, con un formulario de datos que respondió el 12 de agosto y con sus publicaciones en Instagram. Ese material incluye videos, audios, capturas de pantalla, fichas técnicas y la exportación de su libro de cotización. Se conserva en una carpeta privada y se cita a través de la evidencia del repositorio, de la que se retiraron los datos privados (Barboza Espinoza, 2026a), sin reproducir precios, costos, recetas ni datos de clientes.
 
 ## 2.1 Descripción de la empresa
 
@@ -36,11 +36,11 @@ Las fuentes revisadas no documentan la fecha de fundación ni la historia comerc
 - **Promete reconocer a sus clientes.** En Instagram anuncia que guarda el historial de compras de sus clientes para regalos o descuentos.
 - **Tiene un segundo canal de pedidos.** Está afiliada a una plataforma de pedidos florales, por la que recibe pedidos con su propia hoja de entrega.
 
-Entre julio y agosto de 2026 se levantó con la empresa el problema de la cotización repetitiva. En agosto se le presentó una propuesta del sistema en 15 diapositivas, que la empresa recibió de forma positiva. El 1 de septiembre la florería envió videos y audios de su proceso real, que sustituyeron la visita presencial que se había planeado (Barboza Espinoza, 2026d). La propuesta de agosto es hoy la referencia visual del producto (Barboza Espinoza, 2026c).
+Entre julio y agosto de 2026 se levantó con la empresa el problema de la cotización repetitiva. El 22 de agosto se le presentó una propuesta del sistema en 15 diapositivas, con ejemplos de pantallas marcados como prototipo. La propuesta recorría el proceso completo: elegir o ajustar un ramo, compartir la cotización por WhatsApp, recibir la aceptación y convertirla en pedido. Mostraba también el catálogo interno, los modelos con recetas editables, tres formas de cotizar (desde un modelo, desde cero o por presupuesto), los cambios especiales sin alterar el original, la actualización de los precios relacionados, las cotizaciones compartibles sin costos internos, el seguimiento del anticipo, el saldo y los estados del pedido, y una posible página de catálogo para clientes. Al día siguiente la titular respondió que se habían quedado sin palabras al verla y que la idea estaba muy bien planteada, «con todas las alternativas para cotizar» (titular de MACA, comunicación personal, 23 de agosto de 2026). El 31 de agosto la florería envió videos y audios de su proceso real, que sustituyeron la visita presencial que se había planeado (Barboza Espinoza, 2026d). La propuesta de agosto es hoy la referencia visual del producto (Barboza Espinoza, 2026c).
 
 ### 2.1.2 Misión, visión y valores
 
-No se dispone de una declaración escrita de misión, visión o valores de la empresa. Sus rasgos de identidad observados en sus publicaciones y en su forma de trabajar son los que se describen enseguida.
+La empresa no tiene una declaración formal de visión ni de valores. En el formulario de datos para la residencia expresó así su propósito: «Crear experiencias emocionales a través de arreglos florales cuidadosamente diseñados con flores de excelente calidad, transmitiendo amor, belleza y atención al detalle en cada entrega». Su eslogan es «Regala un d´tallito, regala amor» (MACA D'tallitos, comunicación personal, 12 de agosto de 2026). Los rasgos de identidad que se observan en sus publicaciones y en su forma de trabajar coinciden con ese propósito.
 
 Esos rasgos, que el proyecto respeta, son (Barboza Espinoza, 2026a):
 - el diseño personalizado a partir de la idea del cliente;
@@ -110,27 +110,9 @@ La organización es pequeña y horizontal. No hay departamentos: la titular y la
 
 **Figura 2.1.** Estructura organizacional de MACA D'tallitos.
 
-```text
-                +---------------------------------------------+
-                |       Dirección compartida de la empresa    |
-                |          La titular   y   la socia          |
-                +----------------------+----------------------+
-                                       |
-        +------------------------------+------------------------------+
-        |                              |                              |
-+-------+--------------+   +-----------+-----------+   +--------------+--------+
-| Atención, cotización |   | Producción de         |   | Tienda: cobro en      |
-| y pedidos            |   | arreglos              |   | efectivo y entrega    |
-| (la titular y la     |   | (la titular y la      |   | de recolecciones      |
-|  socia)              |   |  socia)               |   | (persona de tienda)   |
-+----------------------+   +-----------------------+   +-----------------------+
+![Organigrama: dirección compartida de la titular y la socia, tres funciones, apoyo externo y residencia](figuras/figura-2-1-organizacion.png)
 
-  Apoyo externo:  envíos con repartidor, en taxi o por otro medio.
-  Residencia:     el residente del ITESZ analiza, diseña e implementa el sistema
-                  de forma remota; no forma parte de la operación diaria.
-```
-
-Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026a) y de las decisiones D-003 y D-014 (Barboza Espinoza, 2026c). La estructura se dedujo del proceso observado.
+Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026a) y de las decisiones D-003 y D-014 (Barboza Espinoza, 2026c). La estructura se dedujo del proceso observado; en el formulario del 12 de agosto la empresa prefirió revisar los roles en conversación con el residente.
 
 **Tabla 2.3.** Roles que intervienen en la cotización y en los pedidos.
 
@@ -152,34 +134,7 @@ El proceso se reconstruyó con dos videos que la florería grabó sobre su forma
 
 **Figura 2.2.** Flujo actual de cotización y pedido en MACA D'tallitos.
 
-```text
- CLIENTE                         LA TITULAR O LA SOCIA                   PERSONA DE TIENDA
- -------                         ---------------------                   -----------------
- (1) Escribe por Instagram  -->  Saludo automático con el horario
-     y envía una imagen          y la indicación de agendar por WhatsApp
-                                 (2) Identifica la receta: la conoce
-                                     o la estima
-                                 (3) La captura en la hoja (tablet):
-                                     costo y tres referencias;
-                                     decide el precio final
- (4) Recibe el precio con   <--  Responde con una o dos opciones
-     una descripción breve
- (5) Pide apartar una fecha -->  Envía la publicación «¿Cómo comprar?»
- (6) Paga el anticipo:      -->  Verifica el pago en el banco,     <--  Recibe el efectivo
-     transferencia, depósito     confirma y pregunta si será             y les avisa
-     o efectivo en la tienda     recolección o envío
-                                 (7) A veces escribe la nota a mano:
-                                     le manda una foto al cliente y la
-                                     nota se pega en el pizarrón de
-                                     producción; lo demás, en la memoria
- (8) Acuerda la hora        <->  El día previo: hora de recolección
- (9) Liquida el saldo       -->  Envía con repartidor o taxi      -->  o entrega en la tienda
-     al recoger o antes del      (el saldo se cobra antes de             si el cliente recoge
-     envío                       que salga)
-
- Variante: el pedido de la plataforma de afiliación llega con su propia receta, horario,
- mensaje de tarjeta y una lista de verificación que se llena antes de salir a ruta.
-```
+![Flujo por carriles: cliente, la titular o la socia y la persona de tienda, en nueve pasos](figuras/figura-2-2-flujo-actual.png)
 
 Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H6 y H7 (Barboza Espinoza, 2026a).
 

@@ -72,7 +72,8 @@ export function references(markdown) {
   const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
   return [...entries.values()]
     .sort((a, b) => collator.compare(a.author, b.author) || collator.compare(a.year, b.year) || collator.compare(a.value, b.value))
-    .map((entry) => entry.value);
+    // Paths in internal references read as plain text, not as code, in the printed thesis.
+    .map((entry) => entry.value.replace(/`([^`\n]+)`/g, "$1"));
 }
 
 const anchors = new Map([

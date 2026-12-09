@@ -38,6 +38,13 @@ test("la bibliografía preserva títulos, elimina duplicados y omite las notas d
   ]);
 });
 
+test("la bibliografía imprime las rutas de archivo como texto normal", () => {
+  const input = "Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/03-decisions.md`.";
+  const [entry] = references(input);
+  assert.equal(entry, "Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proyecto]. Repositorio maca-cotizador, docs/residencia/03-decisions.md.");
+  assert.doesNotMatch(entry, /`/);
+});
+
 test("los enlaces internos se convierten en anclas y los enlaces privados se retiran", () => {
   const input = [
     "[Metodología](capitulo-4-metodologia.md)",

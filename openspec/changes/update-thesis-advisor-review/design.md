@@ -22,7 +22,13 @@ Ignacio pidió el 8 de diciembre de 2026 cotejar fuente, tamaño, APA y estructu
 
 ## D6. Anexos y rubros pendientes del Anexo XXVIII
 
-El glosario pasa a ser el Anexo A dentro de un capítulo de Anexos. El manual de usuario, la carta de autorización de la empresa (rubro 17) y los registros de productos (rubro 18) quedan como Anexos B a D con `[PENDIENTE: …]`. Las actividades sociales (rubro 13) quedan en §6.6 con su marcador. Nada de eso se redacta sin el dato de Ignacio o de MACA.
+El glosario pasa a ser el Anexo A dentro de un capítulo de Anexos. El manual de usuario, la carta de autorización de la empresa (rubro 17) y los registros de productos (rubro 18) quedan como Anexos B a D con `[PENDIENTE: …]`. Las actividades sociales (rubro 13) quedan en §6.7 con su marcador. Nada de eso se redacta sin el dato de Ignacio o de MACA.
+
+## D7. Lenguaje llano, figuras reales y fuentes de MACA
+
+Ignacio pidió el 8 de diciembre de 2026 quitar la jerga que no se explica sola y las señales evidentes de texto generado: las palabras *SHALL* y *WHEN/THEN* del resumen, el formato de código, los diagramas hechos con guiones y las rayas largas. El texto de la tesis no lleva formato de código: los identificadores quedan como texto, los nombres de archivo, comandos y cambios se describen en español, y los términos en inglés se explican en su primer uso o en el glosario. Las Figuras 2.1, 2.2 y 4.1 pasan a imágenes con el estilo de la Figura 5.3 y texto de al menos 8 puntos impresos; su texto alternativo queda en la descripción de la imagen y ya no se repite como pie. La especificación de ejemplo del capítulo IV se presenta traducida.
+
+También pidió considerar el proceso de diseño, los mensajes de WhatsApp con MACA, el formulario y la propuesta de agosto. Se incorporan como comunicaciones personales citadas por rol: el formulario del 12 de agosto (propósito y eslogan), la propuesta del 22 de agosto y su recepción, los videos del 31 de agosto y las opiniones sobre las demostraciones (§6.5), marcadas como opiniones y no como mediciones. A su pregunta sobre las correcciones, §5.6 reúne en una tabla los problemas encontrados y cómo se resolvieron, con la sección que los documenta. La página de catálogo para clientes aparece solo como posibilidad adicional de la propuesta. A su pregunta sobre la orquestación de asistentes, §4.5.3 describe el reparto entre Claude, Codex, OpenCode, Antigravity y los modelos locales, el relevo cuando se agota una cuota, la regla de no enviar datos privados a modelos externos y el equipo en que corren los modelos locales.
 
 ## Riesgos
 
