@@ -76,7 +76,7 @@ External-platform capture is post-pilot and SHALL be enabled only after explicit
 
 ### Requirement: Order states, transitions, delivery and cancellation
 
-An order SHALL follow the seven states of the data model (`pendiente_anticipo`, `confirmado`, `en_produccion`, `listo`, `en_camino`, `entregado`, `cancelado`). In the UI the states SHALL use the florists' words chosen with Ignacio on 2026-11-28: «Falta anticipo», «Confirmado», «En preparación» (with the hint «Se está armando»), «Listo para recoger» on pickup or «Listo, falta enviarlo» on delivery, «En camino», «Entregado» and «Cancelado»; `en_camino` SHALL apply only to `envio`. Moving backward to an earlier state SHALL require a non-empty reason appended to `stateHistory`. Marking an order `entregado` SHALL require the effective `deliveredAt` instant and `receiverName` (plus `receiverRelation` on `envio`, or `receiverName` when `pickupByOther` is true on `recoleccion`) without capturing photos or signatures (D-028). Marking an order `cancelado` SHALL require `cancelledAt` and `cancelOutcome` (`credito`, `reembolso` or `ninguno`) without processing refunds.
+An order SHALL follow the seven states of the data model (`pendiente_anticipo`, `confirmado`, `en_produccion`, `listo`, `en_camino`, `entregado`, `cancelado`). In the UI the states SHALL use the florists' words chosen with Ignacio on 2026-11-28: «Falta anticipo», «Confirmado», «Armando» (renamed by Ignacio on 2026-12-09; its action reads «Empezar a armar»), «Listo para recoger» on pickup or «Listo, falta enviarlo» on delivery, «En camino», «Entregado» and «Cancelado»; `en_camino` SHALL apply only to `envio`. Moving backward to an earlier state SHALL require a non-empty reason appended to `stateHistory`. Marking an order `entregado` SHALL require the effective `deliveredAt` instant and `receiverName` (plus `receiverRelation` on `envio`, or `receiverName` when `pickupByOther` is true on `recoleccion`) without capturing photos or signatures (D-028). Marking an order `cancelado` SHALL require `cancelledAt` and `cancelOutcome` (`credito`, `reembolso` or `ninguno`) without processing refunds.
 
 #### Scenario: Delivery evidence without photos or signatures
 - **WHEN** the florist marks a delivery order as `entregado`
@@ -85,7 +85,7 @@ An order SHALL follow the seven states of the data model (`pendiente_anticipo`, 
 
 #### Scenario: States in the florists' words
 - **WHEN** an order moves from `confirmado` to `en_produccion` and then to `listo` on a delivery
-- **THEN** its tag reads «En preparación» with «Se está armando» and then «Listo, falta enviarlo»
+- **THEN** its tag reads «Armando» after the florist taps «Empezar a armar», and then «Listo, falta enviarlo»
 - **AND** no screen shows the internal state names.
 
 #### Scenario: Backward state correction
