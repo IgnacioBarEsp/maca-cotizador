@@ -5,6 +5,7 @@ import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, t
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
+import { playSound } from '../platform/sounds';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
@@ -227,6 +228,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     const updated = draft ? await changeStatus('enviada') : current;
     if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
     if (manual) {
+      if (draft) playSound('firma');
       setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
       return;
     }
@@ -239,6 +241,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     const text = buildQuoteText(shared);
     const result = prepared && 'share' in prepared ? await prepared.share(text) : await shareQuoteText(text);
     const message = shareFeedback(result);
+    // The pluck waits for the share sheet to close: opening it pauses the app and would cut the sound (#116 review C2).
+    if (draft && (result === 'shared' || result === 'cancelled')) playSound('firma');
     if (message) setFeedback({ tone: typeof result === 'object' ? 'error' : 'ok', message });
     else if (result === 'shared' && draft) setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
     else if (result === 'cancelled' && draft) setFeedback({ tone: 'info', message: 'La cotización quedó marcada como enviada. Puedes compartirla de nuevo.' });

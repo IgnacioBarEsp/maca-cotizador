@@ -1,11 +1,13 @@
 export interface DevicePreferences {
   vibration: boolean;
+  sounds: boolean;
   reminders: boolean;
   motion: 'sistema' | 'reducido';
 }
 
 export const DEFAULT_PREFERENCES: Readonly<DevicePreferences> = Object.freeze({
   vibration: true,
+  sounds: true,
   reminders: false,
   motion: 'sistema',
 });
@@ -39,6 +41,7 @@ export function createPreferenceStore(storage: {
       const value = JSON.parse(raw) as Partial<DevicePreferences> | null;
       publish({
         vibration: typeof value?.vibration === 'boolean' ? value.vibration : DEFAULT_PREFERENCES.vibration,
+        sounds: typeof value?.sounds === 'boolean' ? value.sounds : DEFAULT_PREFERENCES.sounds,
         reminders: typeof value?.reminders === 'boolean' ? value.reminders : DEFAULT_PREFERENCES.reminders,
         motion: value?.motion === 'reducido' ? 'reducido' : DEFAULT_PREFERENCES.motion,
       });
