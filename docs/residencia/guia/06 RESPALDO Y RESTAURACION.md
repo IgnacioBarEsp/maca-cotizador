@@ -15,7 +15,7 @@ Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-archite
 - **Estado:** `respaldo/estado` dice `ok` (con el id y el total de filas), `sin_llave` o `error`, sin contenido.
 - **Registro de borrados:** cuando una florista borra a una clienta, el Worker escribe `erasure/<fecha>-<operación>` con la entidad, el id y la fecha. La restauración lo vuelve a aplicar, para que nada borrado reviva.
 
-## Preparar el respaldo (una vez, en la sesión de cuentas de #65)
+## Preparar el respaldo (una vez, al desplegar en las cuentas de MACA, #65)
 
 1. En una computadora con el repositorio, dentro de `product/server`, generar el par de llaves:
 
