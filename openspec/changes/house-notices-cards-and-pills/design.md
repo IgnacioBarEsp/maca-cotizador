@@ -46,17 +46,24 @@ Ignacio eligió «2 A · 3 A · 4 B» el 8 de diciembre de 2026 ([comentario de 
   - el kit vuelve a exportar `Card` o `Tag`;
   - un tono de `Notice` recupera el fondo;
   - una pantalla monta `<Card` o `<Tag`;
-  - la receta del pedido pierde `plain` o su cierre;
-  - el selector deja la tarjeta de Catálogo B;
+  - el aviso o el estado se envuelven en una caja, se llame como se llame su estilo (revisión, m1);
+  - la receta del pedido pierde `plain`;
+  - el pie del pedido deja las filas de la casa o «Cancelar pedido» pierde el rojo (D6);
+  - el selector deja la tarjeta de Catálogo B o las columnas de Catálogo B con texto grande;
   - «Práctica» sale de la línea del pedido;
   - la ficha del insumo o la conversión dejan la ventana.
 
   Cada regla tiene su mutación negativa. La regla de `kit.recipeCard` cambia por la nueva forma.
+- **D6. Pie del pedido (C, ronda del pie).** La prueba del primer vistazo de la receta veía primero «Cancelar pedido» en rojo. Ignacio pidió una ronda corta solo del pie, y el 9 de diciembre de 2026 eligió C entre Hoy, A (azul), B (rojo a la izquierda) y C (filas de la casa).
+  - «Comprobante del pedido», «Volver a un estado anterior» y «Cancelar pedido» son `ActionRow` de #201 dentro de `ActionRows`, en tinta y con «Cancelar pedido» en rojo.
+  - La primera fila cierra la receta: los renglones de la receta ya no llevan su propia línea de cierre (`kit.recipeRows` sale del kit), así que no hay doble línea.
+  - Cada fila abre su panel en el lugar: la corrección queda entre «Comprobante» y «Cancelar pedido», y la cancelación debajo de las otras dos filas.
+- **D7. El error del pago va pegado a lo que falló.** Sin su recuadro, «No pude anotar ese pago.» va justo bajo «Guardar pago» o bajo «Confirmar anulación», y no al final del panel (revisión adversarial, M1).
 
 ## Risks / Trade-offs
 
 - **Errores más ligeros.** Un error sin fondo pesa menos. Va en rojo seminegrita (6.7:1 sobre crema) y el lector de pantalla lo sigue anunciando como alerta.
-- **Avisos seguidos.** Sin fondo se pueden pegar. El espacio lo da el contenedor (`gap`) y se revisa en las capturas.
+- **Avisos seguidos.** Sin fondo se pueden pegar. El espacio lo da el contenedor (`gap`). Ninguna captura muestra dos avisos juntos: queda como Minor abierto de la revisión (m5) en E-037.
 - **Secciones largas sin papel.** En Tu cuenta, una lista larga de cambios fallidos se separa solo por su título y las filas. Ignacio lo aceptó al elegir A.
-- **Señal de la ventana.** La prueba en frío de salir con cambios da FALLA en el insumo y en la conversión, como C1 en #201: el modelo lee la pantalla de fondo. Se le pregunta a Ignacio si acepta la FALLA antes de archivar.
+- **Señal de la ventana.** La prueba en frío de salir con cambios da FALLA en el insumo y en la conversión, como C1 en #201: el modelo lee la pantalla de fondo. Ignacio aceptó las dos FALLA el 9 de diciembre de 2026 y pidió la ronda del pie para la receta (D6).
 - **Código sin montar.** `QuoteList`, `ListItem` y `OrderStatus` se convierten en lugar de borrarse; queda la pregunta de retirarlos en otro cambio.

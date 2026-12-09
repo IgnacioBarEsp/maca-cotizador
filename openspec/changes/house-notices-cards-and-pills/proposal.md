@@ -15,6 +15,7 @@ Issue de origen [#204](https://github.com/IgnacioBarEsp/maca-cotizador/issues/20
 - **Ficha del insumo:** salir con cambios abre la ventana de la casa desde «‹ Catálogo». «Borrar» la abre hacia arriba, con «Sí, borrar «nombre»» y «Dejar de ofrecer». La conversión a pedido abre la ventana desde la vuelta, con «Descartar el pedido» y «Seguir aquí». El kit suma `BackCopy`, la copia elevada de «‹ volver».
 - **Avisos:** `Notice` info, ok y error pasan a una línea en seminegrita, sin fondo, en tinta, verde salvia o rojo. El error conserva `role="alert"`.
 - **Secciones:** «Cambios que no se pudieron guardar», «Cambios al mismo tiempo», «Pagos por revisar» y «Olvidé mi clave» quedan sobre el crema, sin `Card`. La receta del pedido queda en renglones con línea, sin tarjeta. `Card` sale del kit.
+- **Pie del pedido:** «Comprobante del pedido», «Volver a un estado anterior» y «Cancelar pedido» pasan a filas de la casa, la última en rojo. Es la C de la ronda del pie, que Ignacio eligió el 9 de diciembre de 2026. El error del pago va justo bajo «Guardar pago».
 - **Estados:** «Práctica» entra a la línea de clienta y folio del pedido. El selector «Desde un ramo» usa la tarjeta de foto de Catálogo B. `ListItem` y `OrderStatus` escriben el estado como palabra. `Tag` sale del kit y `RamoCard.tsx` se retira.
 - **Contrato:** `designContract.test.ts` suma estas reglas con mutaciones negativas.
 
