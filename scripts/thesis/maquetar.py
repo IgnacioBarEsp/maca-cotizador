@@ -123,9 +123,9 @@ def _strip_page_break_on(xml, text, last=False):
     return xml[:start] + _without_page_break(xml[start:end]) + xml[end:]
 
 
-# Chapters of the Anexo XXVIII open on their own page, as in the ITESZ example:
+# As in the ITESZ example, chapters I to VI and the Anexos open on their own page:
 # the title alone, centered, in Arial bold 36 pt; the text starts on the next page.
-DIVIDER = re.compile(r"^(CAPÍTULO [IVXLC]+\.|CONCLUSIONES$|COMPETENCIAS |ANEXOS$)")
+DIVIDER = re.compile(r"^(CAPÍTULO [IVXLC]+\.|ANEXOS$)")
 HEADING1 = re.compile(r'<w:p><w:pPr><w:pStyle w:val="Heading1"\s*/>(.*?)</w:pPr>(.*?)</w:p>', re.S)
 
 
