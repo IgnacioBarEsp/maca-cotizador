@@ -5,6 +5,7 @@ import { Rational } from '../../../shared/src/domain/rational';
 import { factorFromPercent, MAX_PRICES, priceNameKey, type WorkshopPrice } from '../../../shared/src/domain/workshop-pricing';
 import { BackBar, Tap, Title } from './kit';
 import { FixedPriceScale } from './FixedPriceScale';
+import { keepTogether } from '../catalog/format';
 import { calculatorAmounts, formatCalculatedFactor, priceGainLabel, pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';
 
@@ -78,8 +79,8 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
           </View>}
         </View>
         {sale !== undefined && gain !== undefined && totals && <Text style={type.small} accessibilityLiveRegion="polite">
-          Lo vendes en {pricingMoney(sale)} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(sale, totals.costCents)}>
-            {gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain)}
+          {keepTogether('Vendes en ' + pricingMoney(sale))} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(sale, totals.costCents)}>
+            {keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))}
           </Text>
         </Text>}
       </View>

@@ -4,6 +4,7 @@ import type { Catalog } from '../catalog/repository';
 import type { DevicePreferences } from '../platform/preferences-store';
 import type { QuoteBook } from '../quote/repository';
 import { baseFactor } from './labels';
+import { keepTogether } from '../catalog/format';
 import { firstPricingExample, pricingMoney } from './pricingPreview';
 
 export type SettingsPage = 'precios' | 'reglas' | 'preferencias' | 'cuenta' | 'ayuda';
@@ -31,7 +32,7 @@ function priceExample(catalog: Catalog | null) {
   const example = firstPricingExample(catalog, catalog.factors);
   const price = example?.totals.references.find((reference) => reference.factorId === base.id);
   return price && example
-    ? { value, detail: 'Te cuesta ' + pricingMoney(example.totals.costCents) + ', lo vendes en ' + pricingMoney(price.priceCents) }
+    ? { value, detail: keepTogether('Te cuesta ' + pricingMoney(example.totals.costCents) + ', lo vendes en ' + pricingMoney(price.priceCents)) }
     : { value };
 }
 

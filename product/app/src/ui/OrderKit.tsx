@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type
 import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { formatShopDate, parseShopDate } from '../catalog/format';
 import { Icon } from './art';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
 import { color, fontAssets, motion, radius, space, TARGET, textInputTarget, type } from './theme';
@@ -111,7 +112,7 @@ export const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknow
 const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
 
 export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
-  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string; plainLabel?: boolean;
+  label: string; emphasis?: 'amount' | 'date' | 'name' | 'when'; suffix?: string; plainLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
@@ -132,12 +133,30 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlu
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
         style={[styles.writeInput, web && webWriteStyle, emphasis && styles.editorialInput,
-          emphasis === 'amount' && styles.amountInput, longAmount && styles.longAmount,
+          emphasis === 'amount' && styles.amountInput, emphasis === 'when' && styles.whenInput, longAmount && styles.longAmount,
           multiline && styles.writeMultiline, multiline && emphasis === 'name' && styles.writeMultilineSerif,
           multiline && web && webMultilineStyle]} />
       {suffix && <Text style={styles.suffix}>{suffix}</Text>}
     </View>
   </View>;
+}
+
+/**
+ * A date the florist reads and writes as «8 de diciembre» (A-04). It hands back the ISO date, or what she wrote while it
+ * is not a date yet, so the caller's own check still says the date is missing.
+ */
+export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<ComponentProps<typeof OrderWrite>, 'value' | 'onChangeText'> & {
+  value: string; onDate: (value: string) => void; now: Date;
+}) {
+  const [text, setText] = useState(() => formatShopDate(value, now));
+  useEffect(() => {
+    if (parseShopDate(text, now) !== value && text !== value) setText(formatShopDate(value, now));
+    // Only an outside change of the value rewrites what she is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return <OrderWrite {...props} accessibilityHint="Día y mes, como 8 de diciembre" inputMode="text" value={text}
+    onChangeText={(next) => { setText(next); onDate(parseShopDate(next, now) ?? next); }}
+    onBlur={(event) => { const iso = parseShopDate(text, now); if (iso) setText(formatShopDate(iso, now)); onBlur?.(event); }} />;
 }
 
 export function PaperRow({ label, detail, selected, onPress, plain, disabled, controlRef, tabIndex, onKeyDown }: {
@@ -264,6 +283,7 @@ const styles = StyleSheet.create({
   writeTop: { alignItems: 'flex-start' },
   writeInput: { ...textInputTarget, flex: 1, minWidth: 0, paddingVertical: space.sm, paddingHorizontal: space.xs, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
   editorialInput: { fontFamily: fontAssets.serif, fontSize: 27 },
+  whenInput: { fontSize: 22 },
   amountInput: { fontFamily: fontAssets.serif, fontSize: 37, lineHeight: 46 },
   longAmount: { fontSize: 21 },
   writeMultiline: { minHeight: 72, maxHeight: 4 * 22 + 2 * space.sm, lineHeight: 22, textAlignVertical: 'top' },
@@ -272,13 +292,13 @@ const styles = StyleSheet.create({
   paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
     paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
   paperRowSelected: { borderBottomColor: color.goldText, borderBottomWidth: 2 },
-  paperRowPlain: { backgroundColor: 'transparent' },
+  paperRowPlain: { backgroundColor: 'transparent', paddingHorizontal: 0 },
   paperRowInk: { color: color.ink },
   paperRowCopy: { flex: 1, minWidth: 0, gap: space.xs },
   filterTrigger: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
   filterMenu: { borderTopWidth: 1, borderColor: color.line },
   disclosure: { borderTopWidth: 1, borderTopColor: color.line },
-  disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },
+  disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm },
   disclosureLabel: { ...type.strong, flexShrink: 1, fontFamily: fontAssets.sansSemibold },
   disclosureSign: { ...type.heading, color: color.goldText },
   disclosureContent: { gap: space.md, paddingBottom: space.md },

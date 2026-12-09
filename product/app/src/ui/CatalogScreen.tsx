@@ -7,7 +7,7 @@ import {
   type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle,
 } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, keepTogether } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
@@ -486,7 +486,7 @@ export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   return (
     <Tap onPress={() => { playSound('petalo'); onPress(); }} accessibilityLabel={spoken} style={styles.card}>
       <Photo uri={uri} fallback={bouquetFor(model.id)} height={photoHeight} style={styles.cardPhoto} />
-      <Text style={styles.cardName}>{model.name}</Text>
+      <Text style={styles.cardName}>{keepTogether(model.name)}</Text>
       <Text style={styles.cardNote}>
         {price !== null ? (
           <>

@@ -1,9 +1,9 @@
 import { SHOP_TIME_ZONE, type ClientChannel } from '../../../shared/src/domain/quote';
+import { formatShopDate } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
 import type { ClientRecord, QuoteRecord } from './repository';
 
 const month = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: SHOP_TIME_ZONE });
-const historyDate = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: SHOP_TIME_ZONE });
 const channelText: Record<ClientChannel, string> = {
   whatsapp: 'Te contacta por WhatsApp',
   instagram: 'Te contacta por Instagram',
@@ -20,9 +20,9 @@ export function clientContactLine({ channel, createdAt }: Pick<ClientRecord, 'ch
   return { channel: channelText[channel], since: valid ? `desde ${month.format(date)}` : null };
 }
 
-export function clientHistoryDate(createdAt: string) {
+export function clientHistoryDate(createdAt: string, now: Date = new Date()) {
   const date = Date.parse(createdAt);
-  return Number.isFinite(date) ? historyDate.format(date) : '';
+  return Number.isFinite(date) ? formatShopDate(new Date(date), now) : '';
 }
 
 export const incompleteFigures = 'Cifras incompletas';

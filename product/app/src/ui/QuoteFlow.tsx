@@ -580,9 +580,9 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   );
 }
 
-/** What one unit of the line costs, in the words of «Ramo»: «$8.00 c/u» or «$120.00 el paquete». */
+/** What one unit of the line costs, in the words of «Ramo»: «$8.00 el tallo» or «$120.00 el paquete» (A-18). */
 function lineDetail(line: Extract<QuoteDraft['lines'][number], { type: 'material' }>): string {
-  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} c/u`;
+  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} el ${line.recipeUnit}`;
   return line.seasonApplied ? `${price} · temporada` : price;
 }
 

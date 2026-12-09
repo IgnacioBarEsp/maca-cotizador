@@ -4,13 +4,14 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, keepTogether } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
 import { importMaterials } from '../catalog/repository';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
 import { GoldRibbon } from './OrderKit';
+import { pricingMoney } from './pricingPreview';
 import { color, fontAssets, space } from './theme';
 
 const SHEET_MAX_BYTES = 2 * 1024 * 1024;
@@ -371,19 +372,19 @@ function ListReview({ sourceLabel, result }: { sourceLabel: string; result: Impo
     <Body>Se leyeron {result.rows} filas: {result.drafts.length} listas para cargar y {result.invalid.length} por corregir.</Body>
     {result.invalid.length > 0 && <>
       <Heading>Filas por corregir</Heading>
-      {result.invalid.map((problem) => <Body key={problem.line}>Línea {problem.line}: {problem.reason}.</Body>)}
+      {result.invalid.map((problem) => <Body key={problem.line}>{keepTogether(`Fila ${problem.line} de tu hoja: ${problem.reason}.`)}</Body>)}
     </>}
     {result.duplicates.length > 0 && <>
       <Heading>Nombres repetidos</Heading>
       <Body muted>Las filas repetidas se cargarán. Revísalas antes de continuar.</Body>
       {result.duplicates.map((duplicate) => <Body key={duplicate.line}>
-        Línea {duplicate.line}: «{duplicate.name}» {duplicate.firstLine === null ? 'ya está en tu catálogo' : `repite la línea ${duplicate.firstLine}`}.
+        {keepTogether(`«${duplicate.name}» ${duplicate.firstLine === null ? 'ya está en tu catálogo' : `repite la fila ${duplicate.firstLine} de tu hoja`}.`)}
       </Body>)}
     </>}
     {result.drafts.length > 0 && <>
       <Heading>Así se van a cargar</Heading>
       {result.drafts.map((draft) => <Body key={draft.line}>
-        Línea {draft.line}: {draft.name} · {formatMoney(draft.packagePriceCents)} {draft.unitsPerPackage === 1 ? `por ${draft.recipeUnit}` : `el paquete de ${draft.unitsPerPackage}`}{draft.applyFactor ? '' : ' · se cobra a su precio'}
+        {keepTogether(`${draft.name} · ${pricingMoney(draft.packagePriceCents)} por ${draft.unitsPerPackage === 1 ? draft.recipeUnit : draft.unitsPerPackage}${draft.applyFactor ? '' : ' · se cobra a su precio'}`)}
       </Body>)}
     </>}
   </>;

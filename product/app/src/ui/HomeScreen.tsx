@@ -1,8 +1,7 @@
 // Inicio de Cotizar A sin barra de marca (#171): las tres formas con foto real demo, «Pendientes» y «Ver todas».
 // Con el texto al 150 % o más, cada forma pone la foto arriba y el título a todo el ancho (#190, alternativa A).
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { localDate } from '../../../shared/src/domain/quote';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDate, keepTogether } from '../catalog/format';
 import type { QuoteRecord } from '../quote/repository';
 import { displayQuoteState } from '../quote/history';
 import { useQuoteClock } from '../quote/useQuoteClock';
@@ -26,8 +25,8 @@ const STATE_NAMES = {
 
 const STATE_ORDER = { enviada: 0, vencida: 1, borrador: 2 } as const;
 
-function shortDate(iso: string): string {
-  return localDate(new Date(iso)).split('-').slice(1).reverse().join('/');
+function shortDate(iso: string, now: Date = new Date()): string {
+  return formatShopDate(new Date(iso), now);
 }
 
 function timestampMs(iso: string): number {
@@ -86,7 +85,7 @@ export function HomeScreen({
   return (
     <View style={styles.flex}>
       <Screen>
-        <Title>¿Qué vamos a cotizar hoy?</Title>
+        <Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>
         {api.lockNote !== '' && <Notice tone="warn">{api.lockNote}</Notice>}
         <View style={styles.waysList}>
           {ways.map(({ id, title, detail, onPress }) => {
