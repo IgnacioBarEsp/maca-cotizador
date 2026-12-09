@@ -97,7 +97,7 @@ export function PriceCalculator({ base, prices, totals, editable, vibration, onB
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: color.cream },
-  content: { paddingHorizontal: space.xl, paddingBottom: space.xl, gap: space.sm },
+  content: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.xl, gap: space.sm },
   reference: { minHeight: TARGET, flexDirection: 'row', alignItems: 'flex-start', flexWrap: 'wrap' },
   result: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   percentage: { flexDirection: 'row', alignItems: 'baseline' },

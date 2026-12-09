@@ -7,7 +7,7 @@ import { keyringExists, unlockWithPassphrase } from '../storage/web-crypto';
 
 const NAME = 'maca';
 
-export const storageLabel = 'navegador, protegido con tu clave secreta';
+export const storageLine = 'Tus datos están en este navegador, protegidos con tu clave secreta.';
 /** The web opens with a passphrase; the phone opens with PIN or biometrics (lock.native.ts). */
 export const usesPassphrase = true;
 

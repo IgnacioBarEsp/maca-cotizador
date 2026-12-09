@@ -262,7 +262,9 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     ? (mainFactor ? basePreview.totals.references.find((entry) => entry.factorId === mainFactor.id)?.priceCents : basePreview.totals.references[0]?.priceCents) ?? null
     : null;
 
-  const look = bouquetFor(model?.id ?? (name || 'nuevo'));
+  const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());
+  const [priceWidth, setPriceWidth] = useState(0);
+  const look = bouquetFor(bouquetId);
   const snapshot = JSON.stringify({
     name, description, photoKey, active, sizes,
     lines: lines.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note]),
@@ -437,7 +439,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         setPendingPhoto(null);
       }
       const result = await api.change((deps) =>
-        saveModel(deps, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, active }, base),
+        saveModel(model ? deps : { ...deps, newId: () => bouquetId }, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, active }, base),
       );
       if (!result) return;
       onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
@@ -592,12 +594,16 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               </Tap>
             )}
           </View>
-          <Text
-            accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
-            style={styles.titlePrice}
-          >
-            {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
-          </Text>
+          <View style={styles.priceSlot}>
+            <Text aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.titlePrice, styles.priceGhost]}
+              onLayout={({ nativeEvent }) => setPriceWidth(Math.ceil(nativeEvent.layout.width))}>{formatMoney(999_999)}</Text>
+            <Text
+              accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
+              style={[styles.titlePrice, { minWidth: priceWidth }]}
+            >
+              {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
+            </Text>
+          </View>
         </View>
 
         {model !== null && !liveModel && (
@@ -909,7 +915,9 @@ const styles = StyleSheet.create({
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nameText: { ...type.display },
   nameInput: { ...type.display, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
-  titlePrice: { ...type.display, flexShrink: 0, fontVariant: ['tabular-nums'] },
+  titlePrice: { ...type.display, flexShrink: 0, fontVariant: ['tabular-nums'], textAlign: 'right' },
+  priceSlot: { flexShrink: 0 },
+  priceGhost: { position: 'absolute', opacity: 0 },
   recipe: { borderTopWidth: 1, borderColor: color.line },
   linePanel: { paddingVertical: space.sm, gap: space.sm },
   search: { gap: space.xs },
