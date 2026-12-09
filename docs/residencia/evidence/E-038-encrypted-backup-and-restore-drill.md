@@ -2,7 +2,7 @@
 
 - Fecha: 8 de diciembre de 2026.
 - Issue: [#64](https://github.com/IgnacioBarEsp/maca-cotizador/issues/64).
-- Change OpenSpec: [encrypted-backup-and-restore-drill](../../../openspec/changes/encrypted-backup-and-restore-drill/proposal.md).
+- Change OpenSpec: [encrypted-backup-and-restore-drill](../../../openspec/changes/archive/2026-12-09-encrypted-backup-and-restore-drill/proposal.md).
 - Decisiones: D-036 y D-039 en [03-decisions](../03-decisions.md), y las secciones 4.4 y 5.5 del [ADR](../08-architecture-decision.md).
 - Runbook: [06 RESPALDO Y RESTAURACION](<../guia/06 RESPALDO Y RESTAURACION.md>).
 - Datos: solo ficticios, creados por las pruebas. Las llaves de prueba se generan en cada corrida y no se guardan.
@@ -27,8 +27,9 @@ No cambian la app, `product/shared`, el protocolo ni las dependencias.
 | `npx openspec validate encrypted-backup-and-restore-drill --strict` | PASS | Change válido |
 | Worker `npx tsc --noEmit` | PASS | Sin errores |
 | Worker Vitest en workerd | PASS | 16 archivos y 134 pruebas, 6 de ellas en `test/backup.test.ts` |
-| Script `node --test scripts/respaldo.test.mjs` (Node 24.18) | PASS | 6 pruebas |
+| Script `node --test scripts/respaldo.test.mjs` (Node 24.18) | PASS | 7 pruebas |
 | `wrangler deploy --dry-run` con `wrangler.jsonc` | PASS | Enlaza `env.BACKUP_WORKFLOW (BackupWorkflow)`, KV, D1 y la variable de Firebase |
+| `npm run -s debt:check` | PASS | Assessment `encrypted-backup-and-restore-drill` limpio; plan `product-roadmap` en 4/5 |
 | Ensayo en el S21 y la web contra una base de pruebas | SKIP | Va con el despliegue en las cuentas de MACA (#65), con la base de pruebas aparte que exige el ADR. No se cuenta como verificado |
 
 ### Lo que prueba `test/backup.test.ts`
@@ -52,9 +53,10 @@ No cambian la app, `product/shared`, el protocolo ni las dependencias.
 - El par de llaves y que la privada no se sobrescribe.
 - El SQL: guarda primero, filas con comillas escapadas, borrado reaplicado con `seq = (SELECT MAX(seq) FROM change_log)`, época nueva y corte.
 - Rechazo por otra llave (`llave_distinta`), trozo alterado (`huella_distinta`), trozo faltante y copia sin manifiesto.
+- Rechazo de un manifiesto dañado: corte que no es un conteo, época inválida, trozo de otra copia, filas que no suman y tabla repetida.
 - La descarga con wrangler, siempre con `--remote`, tolera un encabezado antes de la lista, y la descarga solo del registro de borrados.
 - El SQL posterior a Time Travel en el orden corte → borrados → época.
-- La salida del script no imprime filas.
+- La salida del script no imprime filas y avisa que el SQL en claro se borra al cargarlo.
 
 ## Advertencias clasificadas
 
@@ -73,7 +75,6 @@ No cambian la app, `product/shared`, el protocolo ni las dependencias.
 
 La app no tiene un botón para revocar otro dispositivo: el endpoint existe y el runbook explica cómo usarlo. Un botón es un cambio visible y pasa por el protocolo 08.
 
-## Pendiente antes de archivar
+## Revisión adversarial
 
-- La revisión adversarial independiente de código. La tarea para Codex quedó lista el 8 de diciembre de 2026; Codex vuelve el 10 de diciembre. El change no toca nada visible, así que no lleva mitad de diseño.
-- `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor.
+La hizo Claude el 9 de diciembre de 2026, a pedido de Ignacio, en lugar de esperar a Codex. Cero Blockers. El Major, que el SQL de restauración queda con los datos en claro sin una instrucción para borrarlo, se corrigió en el script y en el runbook. El manifiesto quedó endurecido. Los Minors se aceptaron con su razón. La tabla completa está en el [diseño del change](../../../openspec/changes/archive/2026-12-09-encrypted-backup-and-restore-drill/design.md). El change no toca nada visible, así que no lleva mitad de diseño.

@@ -6,5 +6,5 @@
 - [x] 4. Escribir `scripts/respaldo.mjs` (`llaves`, `descargar`, `restaurar`) y sus pruebas con `node --test`.
 - [x] 5. Escribir el ensayo `test/backup.test.ts` con dos dispositivos ficticios, sin llave, retención, llave equivocada, trozo alterado y base viva. Correr Vitest y `tsc` del Worker.
 - [x] 6. Escribir el runbook de respaldo y restauración, con Time Travel y la revisión de accesos, enlazado desde las guías.
-- [ ] 7. Revisión adversarial de código y corrección de los Blockers y Majors.
-- [ ] 8. Redactar E-038, capturar el assessment de deuda y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor. El ensayo con el S21 y la web contra QA queda en SKIP para el lote de APK o #65.
+- [x] 7. Revisión adversarial de código y corrección de los Blockers y Majors. La hizo Claude el 9 de diciembre: el Major se corrigió y el manifiesto quedó endurecido; el detalle está en `design.md`.
+- [x] 8. Redactar E-038, capturar el assessment de deuda y pasar `debt:check`, `sdd:ready:archive --run-local` y los checks del constructor. El ensayo con el S21 y la web contra QA queda en SKIP para el lote de APK o #65.

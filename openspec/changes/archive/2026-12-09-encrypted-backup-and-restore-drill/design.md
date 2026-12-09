@@ -29,3 +29,17 @@ Quedan fuera:
 8. **Sin elevar `seq` a mano.** El ADR dice «se eleva seq». Aquí no hace falta: cada push y cada pull comparan la época, y un dispositivo que cambia de época vuelve a leer desde el cursor 0. Además, D1 no garantiza acceso a `sqlite_sequence`.
 9. **El formato es compartido.** `src/backup-format.ts` no importa nada y solo usa WebCrypto, así que lo usan el Worker y el script de Node 24, que quita los tipos al cargarlo.
 10. **Ensayo automatizado.** En workerd, dos dispositivos ficticios crean y sincronizan, corre el respaldo, siguen los cambios (una clienta borrada, un registro nuevo confirmado y ediciones pendientes) y se pierde la base. La restauración carga la copia en la misma base, que hace de base nueva. Los dispositivos reciben `epoch_changed` y se comprueba el estado final.
+
+## Revisión adversarial (9 de diciembre)
+
+La hizo Claude, a pedido de Ignacio, en lugar de Codex. Revisó el cifrado, el Workflow, la retención, el script de restauración, el registro de borrados y el runbook. No toca nada visible, así que no lleva la mitad de diseño.
+
+| Hallazgo | Clase | Qué se hizo |
+|---|---|---|
+| El SQL de restauración tiene los datos de las clientas en claro y el runbook no decía que se borrara | Major | El script avisa al terminar. El runbook pide borrar `restauracion.sql` en cuanto se carga |
+| `parseManifest` no revisaba el corte, la época ni las claves de los trozos. Con un manifiesto dañado, el corte llegaba como `restored_at_seq` no numérico y ningún dispositivo guardaba lo posterior como recuperado: una pérdida silenciosa | Minor (endurecido) | Valida el corte como conteo, la época, cada clave de trozo dentro de su copia y en orden, el SHA-256, las tablas sin repetir y la suma de filas. Lo prueba `respaldo.test.mjs` |
+| El Worker escribe la entrada de `erasure/` antes del lote de D1. Si el borrado falla, una restauración igual borra a esa clienta | Minor (aceptado) | Falla hacia el lado de la privacidad; queda anotado |
+| Una corrida que se alarga hasta la del día siguiente pierde sus trozos en la limpieza, y su manifiesto queda apuntando a trozos borrados | Minor (aceptado) | La restauración la rechaza con `falta_trozo`: falla visible, no silenciosa. Siempre hay copias anteriores |
+| El respaldo no es una instantánea. Un registro editado durante la corrida puede volver del servidor y además quedar en «recuperados» | Minor (aceptado) | Es una ventana de minutos a las 09:00 UTC. A lo más sugiere capturar dos veces |
+| Con la llave pública cualquiera puede cifrar, así que quien escriba en KV podría falsificar una copia | Pregunta (aceptada) | El objetivo es la confidencialidad y detectar daños. Quien escribe en KV ya puede escribir en D1 |
+| Los 10 ms de CPU del plan Free por página de 500 filas no están medidos en Cloudflare | Riesgo | Queda para el despliegue (#65), con el estado `respaldo/estado` |

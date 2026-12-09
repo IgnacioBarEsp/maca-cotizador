@@ -203,6 +203,7 @@ export async function main(argv, print = console.log) {
     print(`SQL de restauración en ${result.output}.`);
     print(`Corte: ${result.cutSeq}. Época nueva: ${result.epoch}. Borrados reaplicados: ${result.erasures}.`);
     for (const [table, rows] of Object.entries(result.rows)) print(`  ${table}: ${rows} filas`);
+    print('El SQL tiene los datos en claro: bórralo en cuanto termine de cargarse en la base nueva.');
     return;
   }
   if (command === 'tras-time-travel') {

@@ -107,6 +107,8 @@ Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma ba
    ```
 
    Su primera sentencia se detiene si la base ya tiene dispositivos o registros del negocio, para no pisar una base viva.
+
+   En cuanto termine, borrar `restauracion.sql`: tiene los datos de las clientas en claro. La carpeta de la copia puede quedarse, porque sigue cifrada.
 5. Desplegar el Worker con la base nueva.
 
 **Qué ven las floristas.** Cada dispositivo recibe el cambio de época en su siguiente sincronización. Lo confirmado antes del corte vuelve del servidor. Lo confirmado después del corte queda en el teléfono como recuperado, para capturarlo otra vez. Lo que nunca se confirmó y las ediciones pendientes se reenvían. Un teléfono vinculado después del corte debe vincularse de nuevo. El ensayo automatizado de todo esto está en `product/server/test/backup.test.ts`.

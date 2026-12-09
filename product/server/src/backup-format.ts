@@ -78,6 +78,7 @@ const MIN_MODULUS_CHARS = 512;
 const BACKUP_ID = /^\d{4}-\d{2}-\d{2}$/;
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const EPOCH = /^[0-9a-f]{32}$/;
+const SHA256 = /^[0-9a-f]{64}$/;
 
 export function isBackupId(id: string): boolean {
   return BACKUP_ID.test(id);
@@ -194,15 +195,43 @@ export function decodePayload(bytes: Uint8Array): ChunkPayload {
   return JSON.parse(new TextDecoder().decode(bytes)) as ChunkPayload;
 }
 
+/**
+ * Checks every field the restore relies on. A cut that is not a count would reach the devices as restored_at_seq and
+ * none of them would keep what came after it; a chunk key outside this backup would load another day's rows.
+ */
 export function parseManifest(text: string): BackupManifest {
-  const manifest = JSON.parse(text) as BackupManifest;
-  if (manifest?.format !== BACKUP_FORMAT || !isBackupId(manifest.id) || !Array.isArray(manifest.tables)) {
+  let manifest: BackupManifest;
+  try {
+    manifest = JSON.parse(text) as BackupManifest;
+  } catch {
     throw new Error('manifiesto_invalido');
   }
+  if (
+    manifest?.format !== BACKUP_FORMAT || !isBackupId(manifest.id) || !Array.isArray(manifest.tables)
+    || !isCount(manifest.cutSeq) || !EPOCH.test(String(manifest.epoch)) || typeof manifest.keyThumbprint !== 'string'
+  ) {
+    throw new Error('manifiesto_invalido');
+  }
+  const seen = new Set<string>();
   for (const table of manifest.tables) {
-    if (!BACKUP_TABLES.includes(table.name)) throw new Error('manifiesto_invalido');
+    if (!BACKUP_TABLES.includes(table?.name) || seen.has(table.name) || !isCount(table.rows) || !Array.isArray(table.chunks)) {
+      throw new Error('manifiesto_invalido');
+    }
+    seen.add(table.name);
+    let rows = 0;
+    table.chunks.forEach((chunk, index) => {
+      if (chunk?.key !== chunkKey(manifest.id, table.name, index) || !isCount(chunk.rows) || !SHA256.test(String(chunk.sha256))) {
+        throw new Error('manifiesto_invalido');
+      }
+      rows += chunk.rows;
+    });
+    if (rows !== table.rows) throw new Error('manifiesto_invalido');
   }
   return manifest;
+}
+
+function isCount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
 /**

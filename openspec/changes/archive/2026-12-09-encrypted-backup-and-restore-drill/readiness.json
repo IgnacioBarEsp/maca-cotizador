@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 64,
+  "change": "encrypted-backup-and-restore-drill",
+  "surfaces": [
+    "documentation",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · OpenSpec en modo estricto con el change abierto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, delta de product-foundation, readiness, revisión del estado de la residencia, runbook 06 y E-038 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Enlaces relativos del runbook 06, de la guía 00 y de E-038 al change, al Worker y a las pruebas verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · docs/residencia/README.md → guía 06; docs/residencia/evidence/README.md → E-038.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Separa PASS y SKIP; el ensayo en el S21 y contra QA queda en SKIP y no se cuenta como verificado. Solo datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · El Worker rechaza una llave privada en lugar de la pública y una llave corta (estado sin_llave); la restauración rechaza otra llave privada por huella (llave_distinta).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Tras la restauración, los dos dispositivos ficticios reciben epoch_changed y no siguen con la época vieja; el resto de la autenticación del Worker no cambia y sus pruebas siguen en verde (134 de Vitest).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Sin secretos ni llaves privadas versionadas: el par de llaves de prueba se genera en vitest.config.ts al correr. BACKUP_PUBLIC_JWK es pública. Sin archivos de docs/residencia/private/.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · El diff desde main no cambia dependencias ni archivos de bloqueo; solo scripts de package.json. El cifrado usa WebCrypto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · El formato compartido (sobre MR1, manifiesto, SQL de restauración) se prueba desde el Worker en workerd y desde el script en Node 24; el protocolo de sincronización no cambia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Sin llave, llave equivocada, trozo alterado, movido o faltante, copia sin manifiesto, manifiesto con corte inválido o trozo de otra copia, y base viva: todos fallan sin escribir.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · La restauración usa el procedimiento de época que los dispositivos ya tienen (D-019); el ensayo lo prueba con dos dispositivos sin cambiar la app.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · respaldo/estado registra ok, sin_llave o error sin contenido; el Workflow real de workerd termina complete con salida ok. La lectura en Cloudflare va con #65.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · No hay migración de esquema; el SQL de restauración se carga sobre una base con las migraciones aplicadas en el ensayo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Sin migración; la guarda detiene el SQL sobre una base viva antes de borrar o cargar filas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · SHA-256 y etiqueta GCM por trozo, filas por tabla contra el manifiesto, clienta borrada que no revive y nada confirmado después del corte perdido en silencio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Un segundo arranque del cron el mismo día no duplica la instancia; cada paso es idempotente; cambios hechos después del corte quedan como recuperados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · wrangler.jsonc y wrangler.app.jsonc declaran el Workflow, el cron de las 09:00 UTC y el binding; tsc del Worker sin errores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · wrangler deploy --dry-run enlaza BACKUP_WORKFLOW (BackupWorkflow), KV, D1 y la variable de Firebase.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · /health y las rutas de sincronización no cambian y sus pruebas siguen en verde; el humo en las cuentas de MACA va con #65.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md · Revertir el commit quita el cron y el Workflow; las copias en KV quedan cifradas y se pueden borrar por prefijo respaldo/.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/proposal.md",
+      "justification": "Issue #64, parte de respaldos según D-036 y la sección 5.5 del ADR; el PR #207 lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/proposal.md",
+      "justification": "Superficies de documentación, backend, sincronización, seguridad y despliegue; no cambian la app, product/shared, el protocolo ni las dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+      "justification": "Runbook 06, E-038, TLDR, diseño y spec revisados; el runbook dice quién guarda la llave y cuándo borrar el SQL en claro.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "La diferencia con el ADR («se eleva seq») queda como decisión 8 del diseño; las copias mensuales sin datos personales quedan fuera hasta #97.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "Confidencialidad frente a la cuenta de Cloudflare con la llave pública de MACA; detección de daños por SHA-256 y GCM; la falsificación por quien escribe en KV queda aceptada en la revisión adversarial.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
+      "justification": "El Worker solo tiene la llave pública y rechaza una privada; la privada vive en el gestor de contraseñas de MACA; la tabla de accesos del runbook dice quién entra a qué.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+      "justification": "Ensayo automatizado de restauración en base nueva y de la salida tras Time Travel; el ensayo con cuentas reales va con #65.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "Formato del sobre, manifiesto y SQL descritos en las decisiones 2, 3 y 7; restored_at_seq usa el contrato de época existente.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+      "justification": "Workflow real de workerd con cron, instancia diaria, estado y retención; los 10 ms de CPU por paso se miden en el primer despliegue con llave (#65).",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "Sin cambio de protocolo ni de app; los dispositivos se recuperan con el procedimiento de época que ya existe.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
+      "justification": "D-036 aprobada por Ignacio; la guía 06 deja la llave de MACA para el despliegue sin sesión con MACA (commit 410739b).",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+      "justification": "Ensayo con dos dispositivos ficticios en product/server/test/backup.test.ts: clienta borrada sin revivir, confirmado después del corte como recuperado, ediciones pendientes reenviadas.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "30 copias diarias cifradas; ningún valor de KV tiene nombres ni teléfonos en claro; el registro de borrados solo guarda ids y fechas; el SQL en claro se borra al cargarlo.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "Plan Free de Cloudflare (Workflows, cron, KV y D1) dentro de sus límites, sin dependencias ni licencias nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+      "justification": "Humo en workerd local con el Workflow real; en QA sin llave el respaldo solo registra sin_llave. El humo con la llave de MACA va con #65 y no se cuenta aquí.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
+      "justification": "El runbook cubre Time Travel de 7 días y la restauración en base nueva; los dos caminos se ensayan en las pruebas.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+      "justification": "Revisión de código de Claude el 9 dic 2026, a pedido de Ignacio: cero Blockers; un Major (SQL en claro sin instrucción de borrado) corregido; manifiesto endurecido; Minors aceptados con su razón. No toca nada visible.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit: se van el cron y el Workflow; las copias en KV quedan cifradas y se borran por el prefijo respaldo/.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+    "justification": "El change no migra datos ni cambia el protocolo; sin BACKUP_PUBLIC_JWK el Workflow solo escribe sin_llave."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/encrypted-backup-and-restore-drill/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

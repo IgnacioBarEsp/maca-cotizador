@@ -12,6 +12,7 @@ import {
   importPublicKey,
   keyThumbprint,
   manifestKey,
+  parseManifest,
   sha256Hex,
 } from '../src/backup-format.ts';
 import { afterTimeTravel, download, generateKeys, keyPath, main, options, restore } from './respaldo.mjs';
@@ -133,6 +134,23 @@ describe('respaldo.mjs', () => {
     assert.equal(result.erasures, 1);
   });
 
+  it('rechaza un manifiesto con un corte que no es un conteo o un trozo de otra copia', async () => {
+    const folder = await fakeBackup(keys.publicJwk);
+    const good = JSON.parse(readFileSync(keyPath(folder, manifestKey('2026-12-08')), 'utf8'));
+    assert.equal(parseManifest(JSON.stringify(good)).cutSeq, 3);
+    const first = good.tables[0];
+    const broken = [
+      { ...good, cutSeq: undefined },
+      { ...good, cutSeq: -1 },
+      { ...good, epoch: 'otra' },
+      { ...good, tables: [{ ...first, chunks: [{ ...first.chunks[0], key: chunkKey('2026-12-07', first.name, 0) }] }] },
+      { ...good, tables: [{ ...first, rows: first.rows + 1 }] },
+      { ...good, tables: [first, first] },
+    ];
+    for (const manifest of broken) assert.throws(() => parseManifest(JSON.stringify(manifest)), /manifiesto_invalido/);
+    assert.throws(() => parseManifest('{'), /manifiesto_invalido/);
+  });
+
   it('valida las opciones y nunca imprime filas', async () => {
     assert.throws(() => options(['--id']), /opcion_invalida/);
     assert.throws(() => download({ config: 'x', id: '08-12-2026', carpeta: 'y' }, () => Buffer.from('[]')), /id_invalido/);
@@ -140,6 +158,7 @@ describe('respaldo.mjs', () => {
     const printed = [];
     await main(['restaurar', '--carpeta', folder, '--id', '2026-12-08', '--llave', keys.privatePath, '--salida', fresh('f.sql')], (line) => printed.push(line));
     assert.ok(!printed.join('\n').includes('Ficticia'));
+    assert.ok(printed.some((line) => line.includes('bórralo')));
     await assert.rejects(main(['borrar']), /orden_desconocida/);
   });
 });
