@@ -239,6 +239,14 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!/<View style=\{styles\.account\}>\s*<Heading>Tu cuenta<\/Heading>/.test(device)) violations.push('cuenta sin tarjeta');
   if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
     || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
+  // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.
+  const insumo = read('InsumoScreen.tsx');
+  if ((insumo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !insumo.includes("{ label: 'Descartar cambios', danger: true")
+    || !insumo.includes('label: `Sí, borrar «${material.name}»`, danger: true')) violations.push('confirmaciones del insumo en la ventana');
+  const wizard = read('OrderWizard.tsx');
+  if (!wizard.includes('<ConfirmWindow open={confirmLeave}') || !wizard.includes("{ label: 'Descartar el pedido', danger: true")) {
+    violations.push('salida de la conversión en la ventana');
+  }
   return violations;
 }
 
@@ -748,6 +756,9 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
       ['DeviceScreen.tsx', '<Button variant="outline" label={api.busy', '<Button label={api.busy', 'contorno en Tu cuenta'],
       ['kit.tsx', "outline: { bg: 'transparent', fg: color.ink, border: color.ink },", 'outline: { bg: color.ink, fg: color.paper },', 'contorno en Tu cuenta'],
+      ['InsumoScreen.tsx', '<ConfirmWindow open={leaving}', '<LeaveBar open={leaving}', 'confirmaciones del insumo en la ventana'],
+      ['InsumoScreen.tsx', '<ConfirmWindow open={confirmDelete}', '<DeleteBar open={confirmDelete}', 'confirmaciones del insumo en la ventana'],
+      ['OrderWizard.tsx', '<ConfirmWindow open={confirmLeave}', '<LeaveBar open={confirmLeave}', 'salida de la conversión en la ventana'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
     }

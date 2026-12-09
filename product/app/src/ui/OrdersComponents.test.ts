@@ -63,7 +63,7 @@ vi.mock('./kit', () => {
     ActionRows: block,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
-    BackBar: () => null, SearchBox: () => null, Toggle: () => null,
+    BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
     Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
       createElement('div', { 'aria-label': accessibilityLabel }, children),
     Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),

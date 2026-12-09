@@ -197,6 +197,11 @@ export function BackBar({ label, onPress, right, controlRef }: { label: string; 
   );
 }
 
+/** The raised copy of «‹ label» that the house window keeps above its veil when it grows from the way back (#204). */
+export function BackCopy({ label }: { label: string }) {
+  return <View style={styles.backTap}><Icon name="back" size={22} /><Text style={type.strong}>{label}</Text></View>;
+}
+
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={type.eyebrow}>{children}</Text>;
 }
