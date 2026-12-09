@@ -282,11 +282,15 @@ Barboza Espinoza, I. (2026u). *Cotizador desde un ramo: tareas y evidencia de ar
 
 Barboza Espinoza, I. (2026v). *Readiness gates* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/engineering/READINESS_GATES.md`.
 
+Barboza Espinoza, I. (2026w). *Project Engineering OS* (Versión 1.0.0) [Software]. GitHub. https://github.com/IgnacioBarEsp/project-engineering-os
+
 Bradner, S. (1997). *Key words for use in RFCs to indicate requirement levels* (RFC 2119). RFC Editor. https://www.rfc-editor.org/rfc/rfc2119
 
 Cucumber Open. (s. f.-a). *Behaviour-driven development*. Recuperado el 27 de noviembre de 2026, de https://cucumber.io/docs/bdd/
 
 Cucumber Open. (s. f.-b). *Gherkin reference*. Recuperado el 27 de noviembre de 2026, de https://cucumber.io/docs/gherkin/reference/
+
+Beck, K., Beedle, M., van Bennekum, A., Cockburn, A., Cunningham, W., Fowler, M., Grenning, J., Highsmith, J., Hunt, A., Jeffries, R., Kern, J., Marick, B., Martin, R. C., Mellor, S., Schwaber, K., Sutherland, J., y Thomas, D. (2001). *Manifiesto por el desarrollo ágil de software*. https://agilemanifesto.org/iso/es/manifesto.html
 
 Cunningham, W. (1992). The WyCash portfolio management system. En *Addendum to the proceedings on Object-oriented programming systems, languages, and applications (Addendum)* (pp. 29–30). Association for Computing Machinery. https://doi.org/10.1145/157709.157715
 
@@ -342,6 +346,8 @@ Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27
 | Barboza Espinoza (2026h–2026t) | Flujo SDD, fuentes de verdad, Plan de experiencia, sistema de evidencia, backlog/horas, criterios `CA-*`, evidencias `E-006`, `E-009`, `E-010`, `E-012`, `E-014` y `E-015`, y plan aprobado de la tesis | Archivos directos en `docs/engineering/` y `docs/residencia/` de `main` | 28 nov 2026 |
 | Barboza Espinoza (2026u) | Conteo en la compuerta de archivo, alcance de las tres pruebas de Node y remediación | `readiness.json` y tarea 8.2 del cambio archivado del cotizador | 28 nov 2026 |
 | Barboza Espinoza (2026v) | Compuerta previa a la propuesta y resultados `PASS`, `FAIL` y `EXCEPTION` | `docs/engineering/READINESS_GATES.md` | 28 nov 2026 |
+| Barboza Espinoza (2026w) | Proyecto de código abierto, licencia MIT, fecha de creación y paquete de npm | Repositorio público (creado el 23 jul 2026, licencia MIT) y registro de npm de `create-project-engineering-os` (0.0.0 del 23 jul 2026) | 8 dic 2026 |
+| Beck et al. (2001) | Cuatro valores y principios de entrega frecuente y de aceptar requisitos cambiantes | Versión en español del manifiesto y de sus principios (`agilemanifesto.org/iso/es/`) | 8 dic 2026 |
 
 ### Letras de las referencias del capítulo IV
 

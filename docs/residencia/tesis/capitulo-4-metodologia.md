@@ -8,13 +8,15 @@ En este capítulo se describe la metodología seguida para especificar, diseñar
 
 Las condiciones de la florería impiden adoptar un esquema improvisado o una entrega única al cierre. MACA D'tallitos opera con dos usuarias no técnicas, la titular y la socia (en adelante, las floristas), que trabajan desde teléfonos y tablet, en tienda y en casa, sin conexión garantizada y con datos personales de clientes y destinatarios. La computadora se contempla como plataforma para la solución, pero no se afirma como dispositivo de uso actual observado (D-002, D-003, D-019 y D-020; Barboza Espinoza, 2026a, 2026c). Además, la entrega institucional del 18 de diciembre de 2026 es fija y el proyecto registró una pausa operativa del 5 de octubre al 13 de noviembre (D-043; Barboza Espinoza, 2026c, 2026d).
 
-Por ello, la metodología articula dos ejes: primero, un enfoque iterativo e incremental de desarrollo guiado por especificaciones (SDD) con la herramienta OpenSpec: los requisitos se escriben antes de programar, cada comportamiento se describe con un ejemplo verificable, revisiones automáticas impiden avanzar sin la evidencia necesaria y una revisión independiente intenta refutar cada cambio (D-008 y D-042; Barboza Espinoza, 2026c, 2026h); segundo, un diseño centrado en el usuario, aplicado a las usuarias de MACA, basado en evidencia de la empresa, evaluación heurística, pruebas iterativas con pocos participantes y un sistema visual alineado con la marca (D-027, D-045 y D-046; Barboza Espinoza, 2026c, 2026j). Las secciones 4.2 a 4.7 documentan el estado integrado en la rama principal al 28 de noviembre de 2026: las quince evidencias, de E-001 a E-015, están en esa rama. La sección 4.8 añade las actividades realizadas hasta el 4 de diciembre de 2026 y las que permanecen programadas. Los capítulos I (#108, PR #109), II (#113, PR #114) y III (#115, PR #117) están aprobados e integrados en la rama principal (Barboza Espinoza, 2026d, 2026t).
+Por ello, la metodología articula dos ejes: primero, un enfoque ágil, iterativo e incremental de desarrollo guiado por especificaciones (SDD) con la herramienta OpenSpec, sobre la base de trabajo que instala Project Engineering OS: los requisitos se escriben antes de programar, cada comportamiento se describe con un ejemplo verificable, revisiones automáticas impiden avanzar sin la evidencia necesaria y una revisión independiente intenta refutar cada cambio (D-008 y D-042; Barboza Espinoza, 2026c, 2026h); segundo, un diseño centrado en el usuario, aplicado a las usuarias de MACA, basado en evidencia de la empresa, evaluación heurística, pruebas iterativas con pocos participantes y un sistema visual alineado con la marca (D-027, D-045 y D-046; Barboza Espinoza, 2026c, 2026j). Las secciones 4.2 a 4.7 documentan el estado integrado en la rama principal al 28 de noviembre de 2026: las quince evidencias, de E-001 a E-015, están en esa rama. La sección 4.8 añade las actividades realizadas hasta el 4 de diciembre de 2026 y las que permanecen programadas. Los capítulos I (#108, PR #109), II (#113, PR #114) y III (#115, PR #117) están aprobados e integrados en la rama principal (Barboza Espinoza, 2026d, 2026t).
 
 ## 4.2 Enfoque: desarrollo guiado por especificaciones (SDD)
 
-### 4.2.1 Desarrollo iterativo e incremental y deuda técnica
+### 4.2.1 Metodología ágil, desarrollo iterativo e incremental y deuda técnica
 
 El sistema se construye de manera iterativa e incremental por bloques ordenados según su valor operativo para la florería. Larman y Basili (2003) reseñan la historia del desarrollo iterativo e incremental. Cunningham (1992), en su informe sobre el sistema WyCash, describe el crecimiento incremental de un programa a partir de un prototipo funcional y la revisión de sus secciones maduras. Tras la pausa de octubre y la reanudación del 13 de noviembre de 2026 (D-043), esta organización permitió entregar en secuencia capacidades utilizables: el modelo de datos, el catálogo con sus recetas y el cotizador. Los pedidos, la calidad y el despliegue quedan programados para diciembre (Barboza Espinoza, 2026c, 2026d).
+
+El enfoque es ágil. El *Manifiesto por el desarrollo ágil de software* valora el software funcionando, la colaboración con el cliente y la respuesta ante el cambio, y entre sus principios pide entregar software funcional con frecuencia y aceptar que los requisitos cambien, incluso en etapas tardías (Beck et al., 2001). No se adoptó un marco formal como Scrum, porque el desarrollo lo realiza una sola persona. Las prácticas ágiles se aplican así: versiones de prueba frecuentes (sección 5.5.7) y demostraciones a las floristas (sección 6.5); un tablero de seguimiento con los estados pendiente, en progreso, bloqueado y completado (sección 4.5.1); y cambios de rumbo cuando la evidencia los pidió, como el rechazo de la primera interfaz que dio lugar al Plan de experiencia MACA (sección 4.3.2). El manifiesto prefiere el software funcionando a la documentación extensa; aquí cada incremento lleva una especificación breve y su evidencia, que además sirven de base a esta tesis.
 
 El crecimiento incremental a partir de prototipos y exploraciones tempranas (*spikes*) exige controlar la deuda técnica. Cunningham (1992) comparó el código inicial no consolidado con adquirir una deuda. Una deuda pequeña acelera el desarrollo si se paga pronto con una reescritura. El tiempo dedicado a código no consolidado es el «interés», y la deuda no pagada puede frenar a una organización entera. Para evitar deuda oculta, el repositorio mantiene un registro estructurado de deuda técnica que se evalúa en cada cambio, con un umbral de cinco unidades (Barboza Espinoza, 2026p, 2026r).
 
@@ -22,7 +24,21 @@ Al 28 de noviembre de 2026, el registro contiene trece elementos: cuatro resuelt
 
 Durante el cierre del cotizador, la revisión automática de deuda técnica detuvo el plan del producto en seis de cinco unidades. Dos deudas menores se resolvieron con pruebas antes de la fusión. El plan quedó en cuatro de cinco unidades (Barboza Espinoza, 2026u).
 
-### 4.2.2 OpenSpec: requisitos y escenarios verificables
+### 4.2.2 Project Engineering OS: la base del repositorio
+
+Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026w). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010; Barboza Espinoza, 2026r). El autor presentó el proyecto en una conferencia en Colombia [PENDIENTE: nombre y fecha del evento].
+
+La herramienta instala en un repositorio nuevo las reglas de trabajo que describe este capítulo:
+
+- el flujo de desarrollo guiado por especificaciones con OpenSpec en una versión exacta, y las revisiones automáticas que deben pasar antes de proponer y antes de archivar un cambio (secciones 4.2.3 y 4.4.1);
+- la jerarquía de fuentes de verdad y los perfiles de evidencia (sección 4.2.4);
+- el registro de deuda técnica con el umbral que detiene el plan cuando se supera (sección 4.2.1);
+- un mismo juego de instrucciones para cinco asistentes de programación, con reglas según el tipo de archivo y habilidades reutilizables (*skills*) (sección 4.5.3);
+- un diagnóstico del entorno que solo lee y nunca modifica, y las reglas sobre permisos, secretos y costos.
+
+Así, las reglas de cómo se trabaja quedaron fijadas antes del primer cambio del producto, y los requisitos del sistema se definieron después con MACA.
+
+### 4.2.3 OpenSpec: requisitos y escenarios verificables
 
 El proyecto adopta el desarrollo guiado por especificaciones (SDD, por sus siglas en inglés) con OpenSpec, en la versión 1.6.0 fijada en el proyecto, por mandato de la decisión D-008 (Barboza Espinoza, 2026c, 2026h). OpenSpec es una herramienta para escribir y mantener especificaciones revisables. Su ciclo comprende explorar, proponer y revisar, aplicar, verificar y archivar; al final se contrasta la implementación con lo acordado (Fission AI, s. f.-a, s. f.-b, s. f.-c).
 
@@ -33,7 +49,7 @@ Su forma de redactar retoma dos prácticas:
 
 El proyecto toma de BDD la estructura «cuando ocurre esto, entonces se espera aquello», pero no ejecuta los ejemplos con la herramienta Cucumber: cada escenario se comprueba con pruebas automatizadas en Vitest, recorridos automáticos en el navegador o pruebas manuales documentadas (Barboza Espinoza, 2026n, 2026p).
 
-### 4.2.3 Fuentes de verdad y perfiles de evidencia
+### 4.2.4 Fuentes de verdad y perfiles de evidencia
 
 Para resolver contradicciones entre documentos históricos, especificaciones y código, el repositorio aplica la jerarquía de siete niveles definida en su guía de fuentes de verdad (Barboza Espinoza, 2026i), mostrada en la Tabla 4.1.
 
@@ -182,12 +198,12 @@ Fuente: elaboración propia a partir del índice de evidencias, la historia veri
 El desarrollo se apoyó en varios asistentes de programación con inteligencia artificial, coordinados por el residente. Ninguno decide por él: las decisiones de alcance, diseño y aprobación quedan registradas como suyas, y cada resultado de un asistente se contrasta con el código y las pruebas antes de aceptarse. El reparto fue el siguiente:
 
 - **Claude (Claude Code), asistente principal.** Coordina el trabajo: escribe las instrucciones de cada tarea para los demás asistentes, verifica sus resultados en el código, ejecuta las revisiones de preparación y de cierre y prepara las evidencias.
-- **Codex (ChatGPT).** Escribió buena parte del código del producto y corrigió hallazgos de las revisiones, como los de la revisión de Ajustes (E-019).
-- **OpenCode.** Hace revisiones independientes, borradores de cambios y prototipos de pantallas. El modelo se elige según la tarea: uno de mayor capacidad para revisiones y correcciones en varios archivos, uno económico para tareas pequeñas y uno gratuito cuando se agota la cuota de uso.
-- **Antigravity y Gemini.** Construyeron la página de catálogo para clientes y dieron segundas opiniones de diseño, como la crítica externa que pide el protocolo de diseño.
+- **Codex (ChatGPT).** Escribió código del producto, como el inicio de Cotizar con filtros en el título (PR #182); corrigió los hallazgos de la revisión de Ajustes (E-019) y revisó en solo lectura los cambios de E-024 a E-029.
+- **OpenCode.** Hace revisiones independientes, como la de Ajustes (E-019) y las de los detalles de pedido y de la ficha del ramo (E-023 y E-026), además de borradores de cambios y prototipos de pantallas. El modelo se elige según la tarea: uno de mayor capacidad para revisiones y correcciones en varios archivos, uno económico para tareas pequeñas y uno gratuito cuando se agota la cuota de uso.
+- **Antigravity y Gemini.** Dieron segundas opiniones: Gemini criticó las capturas de Precios y descuentos y de Clientes (E-020 y E-021), y Antigravity revisó la edición de cotizaciones en el lugar (E-022).
 - **Modelos locales en LM Studio.** Revisan código y hacen las pruebas en frío de las capturas sin enviar datos fuera del equipo, como Gemma 4 12B en Precios y descuentos (E-020) y Qwen3 Coder 30B en una revisión del cambio de experiencia (E-014). Se carga un solo modelo a la vez.
 
-Cuando un asistente alcanzaba su límite de uso, la tarea pasaba a otro con la misma instrucción escrita, de modo que el relevo no dependía de la memoria de una conversación. Dos reglas fijan qué recibe cada uno. Los asistentes externos que dan segundas opiniones reciben solo código y documentos del repositorio con datos ficticios, nunca precios, recetas, clientes ni el catálogo real de MACA. Lo privado que necesita una segunda revisión se trabaja con modelos locales. Estos corren en el equipo del residente, con un procesador Intel Core Ultra 5 225, una tarjeta gráfica AMD Radeon RX 9070 XT de 16 GB y 32 GB de memoria RAM. Los modelos que caben en la memoria de la tarjeta, como gpt-oss-20b, responden más rápido; los mayores ocupan también la memoria del sistema y se vuelven lentos cuando corre otra tarea pesada, como una compilación de Android.
+Las instrucciones que leen todos los asistentes provienen de una sola fuente instalada por Project Engineering OS (sección 4.2.2). Cuando un asistente alcanzaba su límite de uso, la tarea pasaba a otro con la misma instrucción escrita, de modo que el relevo no dependía de la memoria de una conversación. Dos reglas fijan qué recibe cada uno. Los asistentes externos que dan segundas opiniones reciben solo código y documentos del repositorio con datos ficticios, nunca precios, recetas, clientes ni el catálogo real de MACA. Lo privado que necesita una segunda revisión se trabaja con modelos locales. Estos corren en el equipo del residente, con un procesador Intel Core Ultra 5 225, una tarjeta gráfica AMD Radeon RX 9070 XT de 16 GB y 32 GB de memoria RAM. Los modelos que caben en la memoria de la tarjeta, como gpt-oss-20b, responden más rápido; los mayores ocupan también la memoria del sistema y se vuelven lentos cuando corre otra tarea pesada, como una compilación de Android.
 
 ## 4.6 Cronograma y distribución de horas
 

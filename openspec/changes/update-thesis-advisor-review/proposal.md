@@ -12,7 +12,7 @@ El asesor interno pidió revisar el avance de la tesis. El capítulo V se quedó
 - Capítulo VI con la verificación técnica (suites actuales), la comparación con la hoja, accesibilidad, la línea base parcial de tiempo y los resultados pendientes con MACA.
 - Resumen, sección 4.8.1, conclusiones de los objetivos 3, 4, 5 y 8, introducción general e índice de la tesis al mismo corte.
 - Nombre de la carrera como en la carta de presentación del ITESZ.
-- Lenguaje llano sin formato de código ni diagramas con guiones; Figuras 2.1, 2.2 y 4.1 como imágenes; formulario, propuesta de agosto y opiniones de las floristas citadas por rol; tabla de problemas y soluciones (§5.6); uso de asistentes de inteligencia artificial (§4.5.3).
+- Lenguaje llano sin formato de código ni diagramas con guiones; Figuras 2.1, 2.2 y 4.1 como imágenes; formulario, propuesta de agosto y opiniones de las floristas citadas por rol; tabla de problemas y soluciones (§5.6); uso de asistentes de inteligencia artificial (§4.5.3); metodología ágil (§4.2.1) y Project Engineering OS como base del repositorio (§4.2.2).
 - Formato de la tesis de ejemplo del ITESZ en el exportador: portada con etiquetas y logotipos privados, página propia por capítulo, sangría y pies en 10 puntos; Anexos con el glosario y los rubros 13, 17 y 18 marcados como pendientes.
 
 ## Capabilities
