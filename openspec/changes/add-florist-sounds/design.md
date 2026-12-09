@@ -53,6 +53,7 @@ Quedan fuera:
 - **D6. Fila «Sonidos».** Copia la fila aprobada de la ronda 1 de #127/#116, entre «Vibración» y «Avisos de pedidos», con el mismo `Toggle`.
   - La ayuda pasa de «Pétalos, papel y listón, bajito» a «Suaves, al terminar cada paso», porque las tomas elegidas ya no son pétalos ni papel.
   - En la web, la fila queda apagada e inhabilitada con «Solo en la app del teléfono», como «Avisos de pedidos».
+  - El resumen de Preferencias en la portada de Ajustes no cambia («Vibra · sin avisos · según el teléfono»). Un cuarto dato lo pasaría a dos líneas a 360 px, y la ola 2 de #127 reescribe ese resumen con «Animaciones».
 - **D7. Independiente de «Animaciones».** El sonido no se mueve. «Reducir movimiento», o «Animaciones: Reducidas» en la ola 2, no lo apaga; para eso está «Sonidos».
 - **D8. Plugin.** `app.json` declara `expo-audio` con `microphonePermission: false`, `recordAudioAndroid: false` y `enableBackgroundPlayback: false`. Así no agrega el permiso de micrófono ni el servicio de reproducción en segundo plano.
 

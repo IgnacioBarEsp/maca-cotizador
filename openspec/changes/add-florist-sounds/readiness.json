@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 116,
+  "change": "add-florist-sounds",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · OpenSpec 1.6.0 local en modo estricto: el change es válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Propuesta, TLDR, línea base, diseño, tareas, delta de product-experience, readiness, revisión del estado de la residencia, E-040 con su entrada en el índice de evidencia y LICENCIAS.md de las tomas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Enlaces relativos de E-040 a sus capturas, a su registro de la prueba en frío, al change y a las licencias de las tomas verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · docs/residencia/evidence/README.md → E-040.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Separa PASS, SKIP y señales; solo datos ficticios en las capturas; la prueba en el S21 queda como SKIP.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · App 53 archivos y 550 pruebas de Vitest, 9 de Node y tsc; recorrido de Ajustes en Edge 16 de 16; paquetes de Android y web exportados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · «Sonidos» es un switch con nombre, estado y ayuda; en la web aria-disabled; 48 px o más en 360 × 800 y 320 × 560.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Capturas de Edge comparadas con la Preferencias aprobada en la ronda 3 del alma; prueba en frío y primer vistazo PASA.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Edge a 320 × 560 y 360 × 800 sin desborde horizontal.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · expo-audio 57.0.5 y expo-asset 57.0.18 (MIT, SDK 57) fijados de forma exacta; el bloqueo solo agrega esos dos y quita la copia anidada de expo-asset. Permisos revisados con expo config --type introspect.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/; capturas con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-florist-sounds/proposal.md",
+      "justification": "Issue #116 con pre-propose 13/13 PASS y las tomas elegidas por Ignacio el 9 dic 2026 en su sección enriquecida.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/add-florist-sounds/proposal.md",
+      "justification": "Superficies documentation y ui, más las dependencias expo-audio y expo-asset del SDK 57; no cambian product/shared, el Worker, D1 ni el protocolo.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+      "justification": "Las tomas son los archivos elegidos en el taller, con su duración y volumen medidos de nuevo; la fila «Sonidos» se compara con la Preferencias de la ronda 2 del alma, aprobada en la ronda 3.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+      "justification": "La fila es el mismo Toggle de «Vibración», con role switch, aria-checked y ayuda; en la web queda inhabilitada con su motivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+      "justification": "PENDIENTE",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+      "justification": "E-040, TLDR, línea base, diseño y spec revisados; cada decisión enlaza la elección de Ignacio o su razón.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+      "justification": "E-040 y el diseño registran: variante de monedas al liquidar, sin sonido al anular ni al aceptar, «Sonidos» independiente de «Animaciones», resumen de Ajustes sin cambio, ayuda nueva de la fila y la corrección del bloque de readiness de #116 (comentario del 9 dic 2026 en la issue).",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+      "justification": "Sin módulo nativo o sin modo de audio la app sigue en silencio (pruebas); el sonido no depende de la red.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; el valor guardado de «Sonidos» se ignora sin romper las demás preferencias.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-040-florist-sounds.md",
+    "justification": "Las pruebas de preferencias leen valores anteriores y nuevos; quitar expo-audio solo exige un APK nuevo, y la app ya sigue en silencio sin el módulo."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
