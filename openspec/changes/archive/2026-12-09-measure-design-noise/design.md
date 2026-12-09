@@ -33,18 +33,20 @@ El detalle del pedido, en cambio, tiene 6 estilos, 8 líneas y 3 títulos de sec
   - **líneas:** bordes superiores o inferiores, y barras de 2 px o menos, de al menos media pantalla de ancho, contadas por altura;
   - **acciones:** botones, enlaces, interruptores, casillas, radios y campos, sin contar los anidados en otra acción;
   - **textos:** elementos con texto propio;
-  - **títulos:** encabezados.
+  - **títulos:** encabezados (`h1`, `h2`, `h3` y `role="heading"`): el de la pantalla y los de sección.
+
+  No mira la opacidad ni el eje horizontal: un elemento con opacidad 0 o fuera de la pantalla hacia un lado cuenta. Cambiarlo obliga a recalibrar, así que queda escrito como límite.
 
   La familia de la app ya trae el peso en su nombre (por ejemplo `PlusJakartaSans_600SemiBold`). Sumar el peso CSS al estilo no cambia la calibración y distingue los pesos en un prototipo HTML.
-- **D3. El umbral sale de la vara versionada.** `VARA` guarda las 6 medidas de la ola 1 y el umbral es la mayor de cada medida: estilos 5, líneas 4, acciones 11, textos 21 y títulos 1. Si un recorrido trae las 6 pantallas de la vara, el comando calcula la vara de hoy y avisa si ya no coincide; recalibrar es una decisión que se anota, no automática.
-- **D4. Veredicto.** Una pantalla que pasa el umbral en 2 medidas o más sale FALLA (ruidosa); con 0 o 1, PASA. Son las mismas palabras de la prueba en frío, para que la fila del gate se lea igual. El comando sale con código 0 en los dos casos: es una señal. Sin Edge, la medida directa da SKIP, nunca PASA.
+- **D3. El umbral sale de la vara versionada.** `VARA` guarda las 6 medidas de la ola 1 y el umbral es la mayor de cada medida: estilos 5, líneas 4, acciones 11, textos 21 y títulos 1. Si un recorrido trae las 6 pantallas de la vara, el comando calcula la vara de hoy y avisa si ya no coincide; recalibrar es una decisión que se anota, no automática. Reconoce cada pantalla por su paso, igual o como sufijo `/paso`, con barras de Windows o de Unix; una pantalla repetida cuenta una vez y no completa la vara.
+- **D4. Veredicto.** Una pantalla que pasa el umbral en 2 medidas o más sale FALLA (ruidosa); con 0 o 1, PASA. Son las mismas palabras de la prueba en frío, para que la fila del gate se lea igual. El comando sale con código 0 en los dos casos: es una señal. Sale con 2 cuando hay SKIP (sin Edge, una página en blanco sin textos ni acciones, o un recorrido sin filas) y con 1 ante un error; nunca convierte un SKIP en PASA. Una pantalla que pasa el umbral en una sola medida sale PASA, pero el reporte la marca aparte para que se mire.
 - **D5. Protocolo 08.** Cada regla nueva quita o aclara otra:
   - paso 1: «presupuesto» pasa de contarse a ojo a medirse con la vara;
   - paso 2: la frase «suele pasar sola» se reemplaza por «la prueba en frío no basta: manda la vara»;
   - paso 5: fila «Vara (ruido medido)»;
   - el arnés suma el comando y el gate;
   - en la revisión adversarial, una vara en FALLA sin revisar con Ignacio es Major, como la prueba en frío.
-- **D6. Gate de archivo solo para lo nuevo.** `validateDesignAudit` exige la fila «Vara» cuando el change se creó desde el 10 de diciembre de 2026 (campo `created` de `.openspec.yaml`), o cuando no tiene fecha. Así no cambian los archivados, que el gate ya no lee, ni los changes `ui` que ya estaban en curso, como el de #208. La fila vale con PASA, o con FALLA y «aceptado por Ignacio».
+- **D6. Gate de archivo solo para lo nuevo.** `validateDesignAudit` exige la fila «Vara» cuando el change se creó desde el 10 de diciembre de 2026 (campo `created` de `.openspec.yaml`), o cuando no tiene una fecha real de calendario. Así no cambian los archivados, que el gate ya no lee, ni los changes `ui` en curso con una fecha anterior legible, como el de #208. La fila tiene que estar en la tabla de la autoauditoría (su primera celda dice «Vara»), traer las 5 medidas y valer con PASA, o con FALLA y «aceptado por Ignacio»; una mención en prosa no cuenta.
 
 ## Risks / Trade-offs
 

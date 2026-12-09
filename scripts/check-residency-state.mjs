@@ -165,10 +165,22 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 // `npm run design:noise`. Los creados antes, archivados o en curso, siguen con la regla anterior.
 export const VARA_SINCE = '2026-12-10';
 
-// Sin una fecha legible no se sabe si el change es anterior: se le pide la vara.
+// Sin una fecha real de calendario no se sabe si el change es anterior: se le pide la vara.
 export function requiresVara(created) {
-  return !/^\d{4}-\d{2}-\d{2}$/.test(String(created ?? '')) || created >= VARA_SINCE;
+  const text = String(created ?? '');
+  const date = new Date(`${text}T00:00:00Z`);
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(text) && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+  return !valid || text >= VARA_SINCE;
 }
+
+// La fila de la vara es una fila de la tabla del paso 5 cuya primera celda la nombra, para que la prosa que la
+// menciona no cuente ni bloquee. Se registra con sus 5 medidas (estilos, líneas, acciones, textos y títulos).
+export function isVaraRow(line) {
+  const cell = /^\s*\|([^|]*)\|/.exec(line);
+  return Boolean(cell && /\bvaras?\b/i.test(cell[1]));
+}
+
+const hasFiveMeasures = (line) => (line.match(/\d+/g) ?? []).length >= 5;
 
 // La fecha de creación que OpenSpec escribe en .openspec.yaml, o null si no hay.
 export function changeCreatedOn(repositoryRoot, change) {
@@ -181,19 +193,25 @@ export function changeCreatedOn(repositoryRoot, change) {
 export function validateDesignAudit(surfaces, evidenceText, errors, { vara = false } = {}) {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
   const lines = String(evidenceText ?? '').split(/\r?\n/);
-  const checks = [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]];
-  if (vara) checks.push(['la vara (ruido medido)', /\bvara\b/i]);
-  for (const [label, pattern] of checks) {
-    const rows = lines.filter((line) => pattern.test(line));
+  const checks = [
+    { label: 'la prueba en frío', matches: (line) => /prueba en fr[ií]o/i.test(line) },
+    { label: 'la prueba del primer vistazo', matches: (line) => /primer vistazo/i.test(line) },
+  ];
+  if (vara) checks.push({ label: 'la vara (ruido medido)', matches: isVaraRow, measured: true });
+  for (const { label, matches, measured } of checks) {
+    const rows = lines.filter(matches);
     // Las pruebas son señales (#154): un FALLA vale si Ignacio aceptó ese diseño, y lo dice la fila.
     const accepted = (line) => /\bFALLA\b/.test(line) && /aceptad[oa] por Ignacio/i.test(line);
     const unaccepted = rows.filter((line) => /\bFALLA\b/.test(line) && !accepted(line));
+    const decided = rows.filter((line) => /\bPASA\b/.test(line) || accepted(line));
     if (rows.length === 0) {
-      errors.push(`El change declara la superficie ui: su evidencia debe registrar ${label} (protocolo 08, #150).`);
+      errors.push(`El change declara la superficie ui: su evidencia debe registrar ${label} (protocolo 08, #150${measured ? ' y #214, en una fila de la tabla del paso 5' : ''}).`);
     } else if (unaccepted.length > 0) {
       errors.push(`La evidencia registra ${label} con FALLA sin «aceptado por Ignacio» (protocolo 08, #154).`);
-    } else if (!rows.some((line) => /\bPASA\b/.test(line) || accepted(line))) {
+    } else if (decided.length === 0) {
       errors.push(`La evidencia registra ${label}, pero ninguna fila dice PASA ni «FALLA, aceptado por Ignacio» (protocolo 08, #154).`);
+    } else if (measured && !decided.some(hasFiveMeasures)) {
+      errors.push(`La evidencia registra ${label} sin sus 5 medidas: estilos, líneas, acciones, textos y títulos (protocolo 08, #214).`);
     }
   }
 }

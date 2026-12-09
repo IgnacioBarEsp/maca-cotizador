@@ -14,7 +14,7 @@ En #121, la primera propuesta tenía 3 pantallas para una sola tarea, unos 25 el
 
 El 30 de noviembre de 2026 el protocolo se recortó después de 12 rondas de la calculadora de #121: varias reglas empujaban a agregar texto, tamaño y adornos. El detalle está en los [aprendizajes de #121](09-aprendizajes-121.md). **Una regla nueva entra solo si quita o aclara otra.**
 
-El 9 de diciembre de 2026 el detalle del pedido pasó el contrato de diseño y la prueba en frío aunque es ruido. Desde [#214](https://github.com/IgnacioBarEsp/maca-cotizador/issues/214) el presupuesto se mide con la vara (pasos 1 y 2), en lugar de contarse a ojo.
+El 9 de diciembre de 2026 el detalle del pedido pasó el contrato de diseño y la prueba en frío aunque es ruido. Desde [#214](https://github.com/IgnacioBarEsp/maca-cotizador/issues/214) el presupuesto ya no se comprueba solo a ojo: el ruido de cada pantalla se mide con la vara (pasos 1 y 2).
 
 ## Paso 0. El problema y el modelo mental, antes de dibujar
 
@@ -27,7 +27,7 @@ El 9 de diciembre de 2026 el detalle del pedido pasó el contrato de diseño y l
 
 - **Una tarea = una pantalla.** No se reparte en hojas, pasos ni pantallas extra salvo que la tarea de verdad tenga pasos (como el asistente de pedidos).
 - **Presupuesto:** 12 elementos visibles como máximo en 360 × 800, contando filas, controles, textos y la imagen protagonista. La barra de pestañas no cuenta. Una lista de datos propios que crece (clientas, pedidos) cuenta como un solo elemento, y cada una de sus filas lleva 3 piezas como máximo. Las filas fijas, como los precios de E1, sí cuentan una por una.
-- **El presupuesto se mide, no se estima.** `npm run design:noise` cuenta los textos y las acciones de la primera pantalla, con los estilos de letra, las líneas y los títulos, y los compara con la vara (paso 2). El detalle del pedido «cabía» en 12 elementos contados a ojo, pero tenía 19 textos, 8 acciones y 8 líneas a la vista.
+- **El presupuesto también se mide.** Los 12 elementos se cuentan con la regla de arriba, y la vara (paso 2) mide las piezas que los forman. Son dos comprobaciones y ninguna sustituye a la otra: el detalle del pedido «cabía» en 12 elementos contados a ojo, pero a la vista tenía 19 textos, 8 acciones y 8 líneas.
 - **0 líneas de ayuda por defecto.** Una línea de ayuda dice cómo usar algo («toca aquí», «desliza para…»). También es ayuda una frase que enseña un concepto, como «Multiplicado por 2.60, tu precio completo es $520». Cada una se justifica por escrito, y solo si ninguna alternativa de diseño lo resuelve.
 - **Nada redundante.** Si algo ya se ve (por ejemplo, el factor base en la cuenta de arriba), no se repite en otra fila.
 
@@ -42,7 +42,7 @@ El 9 de diciembre de 2026 el detalle del pedido pasó el contrato de diseño y l
 - **Prueba en frío.** A alguien que no diseñó la pantalla se le muestra solo la captura. Debe poder decir en una frase para qué sirve y qué pasa al tocar la acción principal.
   - **Quien la ve es una florista del taller:** conoce su oficio, su Excel (costo × factor), sus precios y las pestañas de la app, pero nunca vio esta pantalla.
   - Las dudas que ella resolvería con su oficio, o que Ignacio resuelve al enseñarle la app, no se arreglan con texto.
-  - **En una pantalla que muestra datos propios (una clienta, un pedido, la lista de precios), la prueba en frío no basta.** El modelo lee el título y los datos y acierta el propósito aunque la pantalla sea ruido: así pasó el detalle del pedido. En esas pantallas manda la vara.
+  - **En una pantalla que muestra datos propios (una clienta, un pedido, la lista de precios), la prueba en frío no basta.** El modelo lee el título y los datos y acierta el propósito aunque la pantalla sea ruido: así pasó el detalle del pedido. En esas pantallas, si la prueba en frío pasa y la vara falla, la pantalla es ruidosa.
 - **Jerarquía.** Antes de dibujar, se escribe qué es lo importante (el dato o la respuesta) y cuál es la acción principal. Hay tres niveles como máximo (contrato visual 07).
   - **Tamaños:** se copian los de la pantalla aprobada más parecida, como Precios y descuentos E1 o la ficha de la clienta, en vez de inventar unos nuevos. Si todo es grande, nada destaca: lo importante no compite con otro elemento del mismo peso ([NN/g, «Visual Hierarchy in UX»](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)).
   - **Contraste:** la jerarquía funciona en gris antes que en color. Si todo contrasta, nada destaca. El dorado nunca es la única señal.
@@ -59,10 +59,11 @@ El 9 de diciembre de 2026 el detalle del pedido pasó el contrato de diseño y l
     - las líneas divisorias;
     - las acciones;
     - los bloques de texto;
-    - los títulos de sección.
-  - El umbral es la mayor de cada medida en la vara: estilos 5, líneas 4, acciones 11, textos 21 y títulos 1. Los textos y las acciones se cuentan por pieza: una fila con nombre, dato y lápiz son 3. Por eso el umbral pasa de 12.
-  - **Falla** si la pantalla pasa el umbral en 2 medidas o más: es ruidosa. El detalle del pedido (6, 8, 8, 19 y 3) falla en tres; la ficha de la clienta (4, 0, 11, 21 y 1) pasa.
-  - **Pasar no hace buena una pantalla.** La vara mide ruido, no claridad; la pantalla se juzga además por su composición contra las 6 capturas.
+    - los títulos: el de la pantalla y los de sección. En la vara solo está el de la pantalla.
+  - El umbral es la mayor de cada medida en la vara; la fuente es `VARA` en `scripts/design/noise.mjs` y el comando lo imprime (hoy 5, 4, 11, 21 y 1). Los textos y las acciones se cuentan por pieza: una fila con nombre, dato y lápiz son 3. Por eso el umbral pasa de 12.
+  - **Falla** si la pantalla pasa el umbral en 2 medidas o más: es ruidosa. El detalle del pedido (6, 8, 8, 19 y 3) falla en tres; la ficha de la clienta (4, 0, 11, 21 y 1) pasa. Una sola medida sobre el umbral no hace FALLA, pero el comando la marca y se mira igual. Una página sin textos ni acciones da SKIP: casi siempre es la página o la alternativa equivocada.
+  - **Pasar no hace buena una pantalla.** La vara mide ruido, no claridad ni propósito, y no ve los colores, los fondos, las sombras, los párrafos largos ni las líneas verticales. La pantalla se juzga además por su composición contra las 6 capturas.
+  - **No se recorta para pasar.** Una lista larga de datos propios puede pasar el umbral por sus filas: se revisa con Ignacio, no se esconden filas. Quitarle el rol a un título o el subrayado a lo editable tampoco arregla nada.
   - Con `--pasos <pasos.json>` compara un recorrido entero. Si el recorrido trae las 6 pantallas de la vara y ya no coinciden con el umbral, avisa: recalibrar es una decisión que se anota.
 - **Las pruebas son señales, no compuertas.** Muestran dudas reales; quien decide es Ignacio. Se registra el veredicto real. Si falla y Ignacio eligió ese diseño, se anota «aceptado por Ignacio» con su razón.
 - **Una acción, un efecto.** El botón dice lo que hace y no se adelanta a decisiones de las floristas. En la calculadora de #121, «Agregar este precio» agrega; no ofrece cambiar el precio que ya tienen.
@@ -167,10 +168,10 @@ El protocolo se aplica **cada vez** que se crea o cambia algo visible: una panta
 2. **La regla por ruta `ui-design`** aparece en cuanto un agente lee o edita la interfaz, los prototipos o la landing.
 3. **Los hooks de Claude Code:**
    - recuerdan este protocolo y la vara cuando un pedido habla de diseño;
-   - no dejan terminar un turno si se tocó un prototipo y falta su prueba en frío.
+   - no dejan terminar un turno si se tocó un prototipo y falta su prueba en frío. La vara no frena el turno: es una señal que el gate de archivo pide en la evidencia.
 4. **`npm run design:cold-open -- <captura> "<propósito esperado>" "<acción>" --orden "<lo importante>|<el control>|<la acción>"`** hace la prueba en frío y la del primer vistazo con un modelo de visión local que nunca vio el diseño. Su respuesta se guarda junto a la captura. Es una señal: el modelo cambia de respuesta entre corridas.
 5. **`npm run design:noise -- <prototipo.html?solo=…|url>`** mide la vara (paso 2) en Edge a 360 × 800, sin dependencias nuevas. Un recorrido de Playwright mide cada paso con `page.evaluate(measureNoise)` de `scripts/design/noise-page.mjs` y lo compara con `--pasos`. Sin Edge da SKIP, que nunca es PASA.
-6. **El gate de archivo** no archiva un change con superficie `ui` sin las filas «Prueba en frío» y «Primer vistazo» en su evidencia. Desde el 10 de diciembre de 2026 (la fecha `created` del change) también pide la fila «Vara». Cada una dice PASA, o FALLA con «aceptado por Ignacio».
+6. **El gate de archivo** no archiva un change con superficie `ui` sin las filas «Prueba en frío» y «Primer vistazo» en su evidencia. Desde el 10 de diciembre de 2026 (la fecha `created` del change) también pide la fila «Vara» de la tabla del paso 5, con sus 5 medidas. Cada una dice PASA, o FALLA con «aceptado por Ignacio».
 
 ## La revisión adversarial tiene dos mitades
 

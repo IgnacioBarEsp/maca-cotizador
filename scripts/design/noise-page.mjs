@@ -8,8 +8,10 @@ import { pathToFileURL } from 'node:url';
 
 // Corre dentro de la página y no usa nada de fuera de su cuerpo: un recorrido de Playwright la pasa tal cual a
 // page.evaluate(measureNoise), y measureUrls la manda como texto por el protocolo de DevTools. Es la medida de la
-// ola 1 (#208): lo que se ve sin desplazar y sin la barra de pestañas de abajo. El estilo lleva la familia, el
-// tamaño y el peso; noise.mjs los agrupa como los ve el ojo.
+// ola 1 (#208), con la que se calibró la vara: lo que queda arriba del borde de abajo, sin desplazar y sin la barra
+// de pestañas (role="tablist" pegada abajo). Los títulos son el de la pantalla y los de sección. No mira la opacidad
+// ni el eje horizontal; cambiar eso obliga a recalibrar. El estilo lleva la familia, el tamaño y el peso; noise.mjs
+// los agrupa como los ve el ojo.
 export function measureNoise() {
   const inView = (el) => {
     const r = el.getBoundingClientRect();
@@ -92,6 +94,7 @@ function connect(webSocketUrl, timeoutMs) {
     const socket = new WebSocket(webSocketUrl);
     const pending = new Map();
     const waiting = new Map();
+    const timers = new Set();
     let next = 0;
     socket.onmessage = (event) => {
       const message = JSON.parse(event.data);
@@ -99,6 +102,7 @@ function connect(webSocketUrl, timeoutMs) {
         const call = pending.get(message.id);
         pending.delete(message.id);
         clearTimeout(call.timer);
+        timers.delete(call.timer);
         if (message.error) call.reject(new Error(`${call.method}: ${message.error.message}`));
         else call.resolve(message.result);
       } else if (message.method && waiting.has(message.method)) {
@@ -113,20 +117,37 @@ function connect(webSocketUrl, timeoutMs) {
         return new Promise((done, fail) => {
           next += 1;
           const id = next;
-          const timer = setTimeout(() => { pending.delete(id); fail(new Error(`Edge no respondió ${method}`)); }, timeoutMs);
+          const timer = setTimeout(() => { timers.delete(timer); pending.delete(id); fail(new Error(`Edge no respondió ${method}`)); }, timeoutMs);
+          timers.add(timer);
           pending.set(id, { method, resolve: done, reject: fail, timer });
           socket.send(JSON.stringify({ id, method, params }));
         });
       },
+      // Espera un evento. cancel() suelta la espera sin rechazo, por ejemplo cuando la navegación falla o no recarga
+      // la página; close() suelta todas, para que ningún temporizador rechace después de terminar.
       once(method) {
-        return new Promise((done, fail) => {
-          const timer = setTimeout(() => fail(new Error(`Edge no terminó de cargar (${method})`)), timeoutMs);
-          const listeners = waiting.get(method) ?? [];
-          listeners.push((params) => { clearTimeout(timer); done(params); });
-          waiting.set(method, listeners);
+        let timer;
+        let listener;
+        const promise = new Promise((done, fail) => {
+          timer = setTimeout(() => { timers.delete(timer); fail(new Error(`Edge no terminó de cargar (${method})`)); }, timeoutMs);
+          timers.add(timer);
+          listener = (params) => { clearTimeout(timer); timers.delete(timer); done(params); };
+          waiting.set(method, [...(waiting.get(method) ?? []), listener]);
         });
+        promise.catch(() => {});
+        const cancel = () => {
+          clearTimeout(timer);
+          timers.delete(timer);
+          waiting.set(method, (waiting.get(method) ?? []).filter((item) => item !== listener));
+        };
+        return { promise, cancel };
       },
-      close() { socket.close(); },
+      close() {
+        for (const timer of timers) clearTimeout(timer);
+        timers.clear();
+        waiting.clear();
+        socket.close();
+      },
     });
   });
 }
@@ -139,9 +160,20 @@ export async function measureUrls(targets, { width = 360, height = 800, settleMs
   const child = spawn(edge, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run',
     '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${dir}`,
     `--window-size=${width},${height}`, 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  let launchError = null;
+  const exited = new Promise((resolve) => {
+    child.once('exit', resolve);
+    child.once('error', (error) => { launchError = error; resolve(); });
+  });
+  // Si Edge no arranca o se cierra antes de tiempo, no se espera el puerto hasta el límite. El catch vacío evita
+  // un rechazo sin atender cuando Edge se cierra al final, ya con la medida hecha.
+  const died = exited.then(() => {
+    throw new Error(`Edge se cerró antes de abrir DevTools${launchError ? `: ${launchError.message}` : ''}`);
+  });
+  died.catch(() => {});
   let cdp;
   try {
-    const port = await waitForPort(dir, timeoutMs);
+    const port = await Promise.race([waitForPort(dir, timeoutMs), died]);
     const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
     const page = pages.find((target) => target.type === 'page');
     if (!page) throw new Error('Edge no abrió ninguna pestaña');
@@ -152,9 +184,20 @@ export async function measureUrls(targets, { width = 360, height = 800, settleMs
     const steps = [];
     for (const target of targets) {
       const loaded = cdp.once('Page.loadEventFired');
-      const navigation = await cdp.send('Page.navigate', { url: toUrl(target) });
-      if (navigation.errorText) throw new Error(`No pude abrir ${target}: ${navigation.errorText}`);
-      await loaded;
+      let navigation;
+      try {
+        navigation = await cdp.send('Page.navigate', { url: toUrl(target) });
+      } catch (error) {
+        loaded.cancel();
+        throw error;
+      }
+      if (navigation.errorText) {
+        loaded.cancel();
+        throw new Error(`No pude abrir ${target}: ${navigation.errorText}`);
+      }
+      // Sin loaderId la navegación no recarga la página (solo cambió el #), y no habrá evento de carga.
+      if (navigation.loaderId) await loaded.promise;
+      else loaded.cancel();
       const expression = `document.fonts.ready.then(() => new Promise((r) => setTimeout(r, ${Number(settleMs)})))`
         + `.then(() => (${measureNoise.toString()})())`;
       const evaluated = await cdp.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -165,7 +208,12 @@ export async function measureUrls(targets, { width = 360, height = 800, settleMs
   } finally {
     cdp?.close();
     child.kill();
-    await new Promise((resolve) => { if (child.exitCode !== null) resolve(); else child.once('exit', resolve); });
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    await exited;
+    // Edge puede tardar en soltar su perfil temporal; no poder borrarlo no cambia la medida, pero se avisa.
+    try {
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    } catch {
+      console.error(`AVISO vara: no pude borrar el perfil temporal de Edge (${dir}); se puede borrar a mano.`);
+    }
   }
 }

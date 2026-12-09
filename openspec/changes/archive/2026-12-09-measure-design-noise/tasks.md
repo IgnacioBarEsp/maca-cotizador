@@ -6,5 +6,5 @@
 - [x] 4. Cambiar el protocolo 08 (pasos 1, 2 y 5, arnés y revisión adversarial) y el recordatorio de `hooks.mjs`.
 - [x] 5. Agregar la lección «Las piezas de la casa no hacen una pantalla de la casa» a `09-aprendizajes-121.md`.
 - [x] 6. Extender el gate de archivo a la fila «Vara» para los changes `ui` creados desde el 10 de diciembre de 2026, con pruebas negativas, sin romper los archivados.
-- [ ] 7. Hacer la revisión adversarial de las dos mitades, código y diseño, y corregir los Blockers y Majors.
-- [ ] 8. Redactar E-043, guardar el assessment de deuda y pasar `debt:check`, `residency:state:check`, `readiness-check --phase archive --run-local` y `project-os sync`.
+- [x] 7. Hacer la revisión adversarial de las dos mitades, código y diseño, y corregir los Blockers y Majors.
+- [x] 8. Redactar E-043, guardar el assessment de deuda y pasar `debt:check`, `residency:state:check`, `readiness-check --phase archive --run-local` y `project-os sync`.

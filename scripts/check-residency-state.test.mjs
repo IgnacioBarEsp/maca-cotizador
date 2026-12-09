@@ -9,6 +9,7 @@ import {
   changeCreatedOn,
   PRIVATE_SOURCE_DIRS,
   REQUIRED_GUIDES,
+  isVaraRow,
   requiresVara,
   validatePrivateSources,
   validateDesignAudit,
@@ -317,6 +318,8 @@ test('la vara se pide a los changes creados desde el 10 de diciembre de 2026 o s
   assert.equal(requiresVara('2027-01-15'), true);
   assert.equal(requiresVara(null), true);
   assert.equal(requiresVara('ayer'), true);
+  assert.equal(requiresVara('2026-02-30'), true, 'una fecha que no existe cuenta como sin fecha');
+  assert.equal(requiresVara('2026-11-31'), true);
 });
 
 test('con la vara, un change ui sin su fila o con FALLA sin aceptar no se archiva (#214)', () => {
@@ -334,7 +337,7 @@ test('con la vara, un change ui sin su fila o con FALLA sin aceptar no se archiv
   validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido): 4 · 0 · 11 · 21 · 1 | PASA |`, passing, { vara: true });
   assert.deepEqual(passing, []);
   const accepted = [];
-  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido) | FALLA, aceptado por Ignacio el 10 de diciembre: el detalle lleva la receta |`, accepted, { vara: true });
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido): 6 · 8 · 8 · 19 · 3 | FALLA, aceptado por Ignacio el 10 de diciembre: el detalle lleva la receta |`, accepted, { vara: true });
   assert.deepEqual(accepted, []);
   const before = [];
   validateDesignAudit(['documentation', 'ui'], rows, before);
@@ -364,7 +367,24 @@ test('el gate lee la fecha del change: uno ui en curso desde antes no pide la va
     assert.match(validateResidencyState({ root, change: 'fixture-change' }).errors.join('\n'), /debe registrar la vara/);
 
     fs.writeFileSync(yaml, 'schema: spec-driven\ncreated: 2026-12-10\n');
-    writeText(root, artifact.evidenceRef, '| Prueba en frío | PASA |\n| Primer vistazo | PASA |\n| Vara (ruido medido) | PASA |\n');
+    writeText(root, artifact.evidenceRef, '| Prueba en frío | PASA |\n| Primer vistazo | PASA |\n| Vara (ruido medido): 4 · 0 · 11 · 21 · 1 | PASA |\n');
     assert.deepEqual(validateResidencyState({ root, change: 'fixture-change' }).errors, []);
   });
+});
+
+test('la fila de la vara está en la tabla, con sus 5 medidas; la prosa no cuenta ni bloquea (#214)', () => {
+  assert.equal(isVaraRow('| Vara (ruido medido) | PASA |'), true);
+  assert.equal(isVaraRow('| Varas medidas, Tu cuenta | PASA |'), true);
+  assert.equal(isVaraRow('El detalle anterior salió FALLA en la vara.'), false);
+  assert.equal(isVaraRow('| Prueba en frío | PASA, se comparó con la vara |'), false, 'solo la primera celda nombra la fila');
+  const rows = '| Prueba en frío | PASA |\n| Primer vistazo | PASA |';
+  const prose = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido): 4 · 0 · 11 · 21 · 1 | PASA |\nEl detalle anterior salió FALLA en la vara.`, prose, { vara: true });
+  assert.deepEqual(prose, [], 'una frase de historia no bloquea');
+  const unmeasured = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara | PASA sin medir |`, unmeasured, { vara: true });
+  assert.match(unmeasured.join('\n'), /la vara \(ruido medido\) sin sus 5 medidas/);
+  const onlyProse = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\nSe comparó con la vara y PASA.`, onlyProse, { vara: true });
+  assert.match(onlyProse.join('\n'), /debe registrar la vara \(ruido medido\).*tabla del paso 5/);
 });

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "measure-design-noise",
+  "issue": 214,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/evidence/E-043-measure-design-noise.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La vara medida es una herramienta del arnés de diseño; el arranque del producto y del piloto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Prepara el rediseño de flujos de la fase C de #127 sin cambiar entregables ni plazos.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La vara la eligió Ignacio con sus capturas; no añade preguntas para MACA.",
+      "canonicalSources": [
+        "docs/residencia/02-requirements.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "No altera la cola del piloto ni la entrega; cambia cómo se juzga cada pantalla nueva.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El avance queda en #214 y en E-043; no hay versión nueva de la app.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Cambia el proceso de diseño, no el alcance del producto ni la titulación.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}

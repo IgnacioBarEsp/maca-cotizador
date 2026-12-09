@@ -2,7 +2,7 @@
 
 Estos entregables resumen **quién usa el sistema, a quién afecta y qué necesita cada uno**, a partir de evidencia observada. Cada documento respalda decisiones de diseño concretas. No se crean documentos para llenar una lista.
 
-Actualizado: **27 de noviembre de 2026**. El plan de experiencia de #110 incorpora el guion de sesión de #112. Los entregables 01 a 04 son del 29 de septiembre (#90) y cubren el issue #30.
+Actualizado: **9 de diciembre de 2026**. El protocolo 08 mide el ruido con la vara (#214). El plan de experiencia de #110 incorpora el guion de sesión de #112. Los entregables 01 a 04 son del 29 de septiembre (#90) y cubren el issue #30.
 
 ## Entregables
 

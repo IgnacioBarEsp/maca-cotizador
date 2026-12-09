@@ -657,7 +657,7 @@
       "sourceHash": "ed29d264f76462b3a7775abf708cf5ca59b6303264f8d819dddfdb146d66c2ae"
     },
     "package.json": {
-      "hash": "9cf78172bcc7073463fa4cd6aee9395e019ba362552eba45f2a03136531a2827",
+      "hash": "c65dc45ced498398e0a3bf117f982ad80bfbdd67b3f49f0daea1edc0764df3e9",
       "id": "package",
       "owner": "project",
       "seeded": true,
@@ -673,7 +673,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-12-08T15-51-01-196Z-2477001b",
+  "lastTransaction": "tx-2026-12-09T13-56-39-124Z-7bd394bd",
   "packageHash": "0e2827bcb999f8b696af5e4fc0fe87440d0a316d0afbbdbbe8a059aea9fa3f09",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

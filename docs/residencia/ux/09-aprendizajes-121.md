@@ -135,7 +135,7 @@ Las dos habían pasado el contrato de diseño y la prueba en frío. La diferenci
 | Líneas divisorias | 0 | **8** |
 | Acciones | 11 | 8 |
 | Bloques de texto | 21 | 19 |
-| Títulos de sección | 1 | **3** |
+| Títulos: el de la pantalla y los de sección | 1 | **3** |
 | Contrato de diseño | Pasa | Pasa |
 | Prueba en frío | Pasa | Pasa |
 | Vara | PASA | **FALLA:** pasa el umbral en 3 medidas |
@@ -156,9 +156,10 @@ Las dos habían pasado el contrato de diseño y la prueba en frío. La diferenci
 | La vara se citaba por nombre | Sus 6 pantallas dan el umbral: estilos 5, líneas 4, acciones 11, textos 21 y títulos 1. Pasarlo en 2 medidas o más es FALLA |
 | El gate pedía la prueba en frío y el primer vistazo | Desde el 10 de diciembre de 2026 también pide la fila «Vara» en los changes `ui` |
 
-Con la vara, 57 de los 94 pasos del recorrido de la ola 1 (#208) salen ruidosos. Clientes sale con 0 de 8, y todo el flujo de pagos (F-07) y el de preparar y entregar (F-09) salen ruidosos. Esa lista guía el rediseño de flujos de la fase C de #127, que empieza por Pedidos.
+Con la vara, 57 de los 94 pasos del recorrido de la ola 1 (#208) salen FALLA, sobre el umbral. Clientes sale con 0 de 8, y todo el flujo de pagos (F-07) y el de preparar y entregar (F-09) salen FALLA. Esa lista guía el rediseño de flujos de la fase C de #127, que empieza por Pedidos.
 
 ### Lo que la vara no hace
 
 - **No dice si una pantalla se entiende.** Mide ruido. La ficha de la clienta llega al umbral en acciones y textos y es la mejor de la app; una pantalla vacía de sentido pasaría. Por eso la pantalla se sigue juzgando por su composición contra las 6 capturas, y quien decide es Ignacio.
-- **Se calibró con una sola exportación de la app.** Si cambian las pantallas de la vara, el comando avisa, y recalibrar se anota como decisión.
+- **Se calibró con una sola exportación de la app, con datos de prueba.** Si cambian las pantallas de la vara, el comando avisa, y recalibrar se anota como decisión. Una lista larga con datos reales puede pasar el umbral por sus filas; eso se revisa con Ignacio y no se recorta la lista.
+- **Todavía no se comparó con el juicio de Ignacio pantalla por pantalla.** La revisión de los flujos en la fase C de #127 dirá cuántas FALLA son ruido de verdad y cuántas pantallas buenas castiga.

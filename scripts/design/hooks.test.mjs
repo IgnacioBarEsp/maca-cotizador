@@ -24,8 +24,10 @@ test('no interrumpe un pedido que no toca nada visible', () => {
 
 test('registra prototipos e interfaz, e ignora lo demás', () => {
   const root = tmpRoot();
-  assert.ok(onEdit({ session_id: 's', tool_input: { file_path: path.join(root, 'docs/diseno/prototipo-x.html') } }, root));
-  assert.ok(onEdit({ session_id: 's', tool_input: { file_path: 'product/app/src/ui/SettingsScreen.tsx' } }, root));
+  const prototype = onEdit({ session_id: 's', tool_input: { file_path: path.join(root, 'docs/diseno/prototipo-x.html') } }, root);
+  assert.match(prototype.hookSpecificOutput.additionalContext, /la vara \(`npm run design:noise`\)/);
+  const ui = onEdit({ session_id: 's', tool_input: { file_path: 'product/app/src/ui/SettingsScreen.tsx' } }, root);
+  assert.match(ui.hookSpecificOutput.additionalContext, /prueba en frío y la vara/);
   assert.equal(onEdit({ session_id: 's', tool_input: { file_path: 'product/server/src/sync.ts' } }, root), null);
   const state = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'design-gate.json'), 'utf8'));
   assert.deepEqual(Object.keys(state.s).sort(), ['docs/diseno/prototipo-x.html', 'product/app/src/ui/SettingsScreen.tsx']);

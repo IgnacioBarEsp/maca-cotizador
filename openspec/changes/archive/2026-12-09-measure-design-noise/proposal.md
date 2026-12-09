@@ -43,4 +43,4 @@ Superficie de documentación:
 
 No cambian la app, `landing/`, `.project-os/` ni las dependencias. Para retroceder, se revierte el PR.
 
-La evidencia se registra en [E-043](../../../docs/residencia/evidence/E-043-measure-design-noise.md).
+La evidencia se registra en [E-043](../../../../docs/residencia/evidence/E-043-measure-design-noise.md).

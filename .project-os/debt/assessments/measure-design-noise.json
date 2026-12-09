@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "measure-design-noise",
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "#214 lleva la vara medida al arnés versionado: scripts/design/noise.mjs (parte pura), noise-page.mjs (medida en Edge por DevTools, sin dependencias nuevas), la fila «Vara» del gate de archivo para los changes ui creados desde el 10 dic 2026 y el protocolo 08. No queda código sin usar. La deriva del Design gate de AGENTS.md y sus espejos (no nombra la vara) queda registrada en E-043 y no se captura como deuda porque el plan product-roadmap está en 4/5. La excepción debt-a16598c0c5c8 sigue vigente por el defecto del constructor reportado en project-engineering-os#219."
+}

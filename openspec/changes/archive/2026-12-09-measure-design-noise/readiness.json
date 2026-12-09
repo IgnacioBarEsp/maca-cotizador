@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 214,
+  "change": "measure-design-noise",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-043-measure-design-noise.md · OpenSpec local en modo estricto con el change abierto, también después de las correcciones de la revisión.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-043-measure-design-noise.md · Propuesta, TLDR, línea base, diseño, tareas, spec nueva de design-harness, readiness, revisión del estado de la residencia, assessment de deuda y E-043 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-043-measure-design-noise.md · Enlaces relativos de E-043, del protocolo 08, de la lección de 09, del índice de UX y del change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-043-measure-design-noise.md · docs/residencia/evidence/README.md → E-043; docs/residencia/ux/README.md → 08 y 09.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-043-measure-design-noise.md · Separa PASS, SKIP y FALLA como señal; las cifras salen de fixtures ficticios y las capturas privadas no se versionan; los límites y las preguntas para Ignacio quedan a la vista.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/measure-design-noise/proposal.md",
+      "justification": "Issue #214, creado el 9 dic 2026 tras la comparación de Ignacio entre la ficha de la clienta y el detalle del pedido.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/measure-design-noise/proposal.md",
+      "justification": "Superficie documentation: scripts del arnés de diseño, gate de archivo, protocolo 08 y aprendizajes. No cambian la app, landing/, .project-os/ ni las dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-043-measure-design-noise.md",
+      "justification": "Revisión de código y diseño con contexto limpio el 9 dic 2026 (OpenCode muse-ember-1.1-free; Codex, kimi y big-pickle sin cuota): 0 Blockers y 10 Majors; 8 Majors corregidos, C-05 y D-02 bajan a Minor y Question con su parte corregida y quedan como preguntas para Ignacio en el PR.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-043-measure-design-noise.md",
+      "justification": "E-043, protocolo 08, lección de 09, TLDR, línea base, diseño y spec revisados; el umbral tiene una sola fuente (VARA en scripts/design/noise.mjs).",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-043-measure-design-noise.md",
+      "justification": "E-043 registra la deriva del Design gate de AGENTS.md y sus espejos, que no nombra la vara y queda fuera de este change, y los límites de la medida y de la calibración.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; no hay datos, servicios ni dependencias que migrar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-043-measure-design-noise.md",
+    "justification": "El change suma un comando y una comprobación del gate que solo aplica a changes creados desde el 10 dic 2026; revertirlo deja el arnés como en main."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-043-measure-design-noise.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import {
-  compareSteps, formatReport, MEDIDAS, normalize, parseArgs, parseStyle, perceivedStyles, sizeBand, thresholdOf,
-  UMBRAL, VARA, verdict,
+  compareSteps, exitCode, formatReport, main, MEDIDAS, normalize, parseArgs, parseStyle, perceivedStyles, sizeBand,
+  thresholdOf, UMBRAL, VARA, varaScreenOf, verdict,
 } from './noise.mjs';
 import { findEdge, measureNoise, measureUrls, toUrl } from './noise-page.mjs';
 
@@ -20,9 +21,9 @@ test('el umbral es la mayor de cada medida en las 6 pantallas de la vara (#214)'
 });
 
 test('el detalle del pedido sale FALLA y la ficha de la clienta PASA', () => {
-  assert.deepEqual(verdict(ORDER_DETAIL), { sobre: ['estilos', 'lineas', 'titulos'], ruidosa: true, veredicto: 'FALLA' });
+  assert.deepEqual(verdict(ORDER_DETAIL), { sobre: ['estilos', 'lineas', 'titulos'], ruidosa: true, vacia: false, veredicto: 'FALLA' });
   const file = VARA.find((screen) => screen.pantalla === 'Ficha de la clienta').ruido;
-  assert.deepEqual(verdict(file), { sobre: [], ruidosa: false, veredicto: 'PASA' });
+  assert.deepEqual(verdict(file), { sobre: [], ruidosa: false, vacia: false, veredicto: 'PASA' });
   for (const screen of VARA) assert.equal(verdict(screen.ruido).veredicto, 'PASA', screen.pantalla);
 });
 
@@ -88,7 +89,8 @@ test('lee las páginas, el recorrido y las opciones', () => {
   assert.deepEqual(parseArgs(['p.html?solo=A', '--ancho', '320', '--alto', '560', '--espera', '200', '--json']),
     { pages: ['p.html?solo=A'], pasos: null, todo: false, json: true, width: 320, height: 560, settleMs: 200 });
   assert.equal(parseArgs(['--pasos', 'pasos.json', '--todo']).pasos, 'pasos.json');
-  assert.throws(() => parseArgs(['--ancho', 'cero']), /número positivo/);
+  assert.throws(() => parseArgs(['--ancho', 'cero']), /número entero positivo/);
+  assert.throws(() => parseArgs(['--ancho', '360.5']), /número entero positivo/);
   assert.throws(() => parseArgs(['--rapido']), /Opción desconocida/);
 });
 
@@ -137,4 +139,97 @@ test('mide una página en Edge a 360 × 800, sin lo que queda abajo ni la barra 
     listaEstilos: ['Georgia 13px 400', 'Georgia 16.5px 400', 'Georgia 16px 400', 'Georgia 28px 400'],
   });
   assert.deepEqual(normalize(step.ruido), { estilos: 3, lineas: 2, acciones: 2, textos: 7, titulos: 1 });
+});
+
+test('una medida que no es un entero no se vuelve 0 en silencio', () => {
+  for (const bad of [null, '', false, true, '3', 2.5, -1]) {
+    assert.throws(() => normalize({ ...ORDER_DETAIL, lineas: bad }), /Medida inválida: lineas/, JSON.stringify(bad));
+  }
+  assert.throws(() => normalize({ ...ORDER_DETAIL, listaEstilos: 'A 16px 400' }), /listaEstilos debe ser una lista de textos/);
+  assert.throws(() => normalize({ ...ORDER_DETAIL, listaEstilos: [16] }), /listaEstilos debe ser una lista de textos/);
+  const { estilos, ...withoutRaw } = ORDER_DETAIL;
+  assert.equal(estilos, 6);
+  assert.equal(normalize({ ...withoutRaw, listaEstilos: ['A 16px 400'] }).estilos, 1, 'con la lista no hace falta el conteo crudo');
+});
+
+test('la vara se reconoce con carpeta delante o barras de Windows, y una repetida no completa la vara', () => {
+  assert.equal(varaScreenOf('capturas/F-10/02-ficha.png').pantalla, 'Ficha de la clienta');
+  assert.equal(varaScreenOf('C:\\capturas\\F-10\\02-ficha.png').pantalla, 'Ficha de la clienta');
+  assert.equal(varaScreenOf('F-10/02-ficha.png.bak'), null);
+  assert.equal(varaScreenOf('X-F-10/02-ficha.png'), null, 'el prefijo tiene que ser una carpeta');
+  const prefixed = compareSteps(varaSteps().map((step) => ({ ...step, file: `ola1\\${step.file.replace('/', '\\')}` })));
+  assert.equal(prefixed.vara.length, 6);
+  assert.deepEqual(prefixed.varaMedida, { ...UMBRAL });
+  const repeated = compareSteps(Array.from({ length: 6 }, () => ({ file: 'F-10/02-ficha.png', ruido: VARA[5].ruido })));
+  assert.equal(repeated.vara.length, 1);
+  assert.equal(repeated.varaMedida, null);
+  assert.equal(repeated.repetidas, 5);
+  assert.equal(repeated.resto.length, 0);
+});
+
+test('una página sin textos ni acciones es SKIP, no una pantalla limpia', () => {
+  const blank = { estilos: 0, lineas: 0, acciones: 0, textos: 0, titulos: 0 };
+  assert.equal(verdict(blank).veredicto, 'SKIP');
+  const result = compareSteps([{ file: 'about:blank', ruido: blank }]);
+  assert.equal(result.vacias, 1);
+  assert.equal(exitCode(result, null), 2);
+  assert.match(formatReport(result), /no muestran textos ni acciones: SKIP/);
+});
+
+test('el comando: PASA o FALLA salen 0; sin medir, SKIP sale 2 aunque haya pasos', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruido-cli-'));
+  const walk = path.join(dir, 'pasos.json');
+  fs.writeFileSync(walk, JSON.stringify([{ file: 'F-08/02-detalle-reposo.png', ruido: ORDER_DETAIL },
+    { file: 'F-10/03-editar-telefono.png', ruido: { estilos: 4, lineas: 5, acciones: 11, textos: 20, titulos: 1 } }]));
+  const run = async (argv, measure) => {
+    const out = [];
+    const err = [];
+    const code = await main(argv, { measure, log: (line) => out.push(line), warn: (line) => err.push(line) });
+    return { code, out: out.join('\n'), err: err.join('\n') };
+  };
+  const plain = await run(['--pasos', walk]);
+  assert.equal(plain.code, 0);
+  assert.match(plain.out, /1 de 2 pantallas salen FALLA/);
+  assert.match(plain.out, /1 pantallas PASA con una medida sobre el umbral/);
+  const noEdge = async () => ({ skip: 'No encontré Edge (EDGE_PATH)' });
+  const mixed = await run(['--pasos', walk, 'prototipo.html', '--json'], noEdge);
+  assert.equal(mixed.code, 2, 'las páginas pedidas no se esconden detrás de los pasos');
+  assert.match(mixed.err, /SKIP vara: No encontré Edge/);
+  assert.equal(JSON.parse(mixed.out).skip, 'No encontré Edge (EDGE_PATH)', 'el JSON queda limpio y dice el SKIP');
+  assert.equal((await run([], noEdge)).code, 2);
+  fs.writeFileSync(walk, '[]');
+  const empty = await run(['--pasos', walk]);
+  assert.equal(empty.code, 2);
+  assert.match(empty.err, /ninguna pantalla trae medida/);
+  fs.writeFileSync(walk, '{}');
+  await assert.rejects(run(['--pasos', walk]), /no es una lista de pasos/);
+});
+
+test('el proceso del comando sale 1 con un archivo que no existe o una opción desconocida', () => {
+  const script = path.join(import.meta.dirname, 'noise.mjs');
+  const missing = spawnSync(process.execPath, [script, '--pasos', path.join(os.tmpdir(), 'no-existe-ruido.json')], { encoding: 'utf8' });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /ERROR vara: ENOENT/);
+  const unknown = spawnSync(process.execPath, [script, '--rapido'], { encoding: 'utf8' });
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /Opción desconocida: --rapido/);
+  const usage = spawnSync(process.execPath, [script], { encoding: 'utf8' });
+  assert.equal(usage.status, 2);
+});
+
+test('si Edge se cierra antes de abrir DevTools, el error llega enseguida', async () => {
+  const started = Date.now();
+  await assert.rejects(measureUrls(['x.html'], { edge: process.execPath, timeoutMs: 30_000 }), /Edge se cerró antes de abrir DevTools/);
+  assert.ok(Date.now() - started < 15_000, 'no espera el límite completo');
+});
+
+test('una navegación que falla da su error y no deja temporizadores que rechacen después', { skip: !findEdge() && 'sin Edge', timeout: 90_000 }, async () => {
+  const missing = path.join(os.tmpdir(), 'no-existe-ruido', 'prototipo.html');
+  await assert.rejects(measureUrls([missing], { settleMs: 50, timeoutMs: 3000 }), /No pude abrir .*ERR_FILE_NOT_FOUND/);
+  const stray = [];
+  const onRejection = (reason) => stray.push(reason);
+  process.on('unhandledRejection', onRejection);
+  await new Promise((resolve) => setTimeout(resolve, 3600));
+  process.off('unhandledRejection', onRejection);
+  assert.deepEqual(stray, []);
 });
