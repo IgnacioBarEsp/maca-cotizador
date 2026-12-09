@@ -290,8 +290,6 @@ Cucumber Open. (s. f.-a). *Behaviour-driven development*. Recuperado el 27 de no
 
 Cucumber Open. (s. f.-b). *Gherkin reference*. Recuperado el 27 de noviembre de 2026, de https://cucumber.io/docs/gherkin/reference/
 
-Beck, K., Beedle, M., van Bennekum, A., Cockburn, A., Cunningham, W., Fowler, M., Grenning, J., Highsmith, J., Hunt, A., Jeffries, R., Kern, J., Marick, B., Martin, R. C., Mellor, S., Schwaber, K., Sutherland, J., y Thomas, D. (2001). *Manifiesto por el desarrollo ágil de software*. https://agilemanifesto.org/iso/es/manifesto.html
-
 Cunningham, W. (1992). The WyCash portfolio management system. En *Addendum to the proceedings on Object-oriented programming systems, languages, and applications (Addendum)* (pp. 29–30). Association for Computing Machinery. https://doi.org/10.1145/157709.157715
 
 Fission AI. (s. f.-a). *OpenSpec: The spec framework for building the right thing and building it right*. https://openspec.dev/  
@@ -347,7 +345,6 @@ Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27
 | Barboza Espinoza (2026u) | Conteo en la compuerta de archivo, alcance de las tres pruebas de Node y remediación | `readiness.json` y tarea 8.2 del cambio archivado del cotizador | 28 nov 2026 |
 | Barboza Espinoza (2026v) | Compuerta previa a la propuesta y resultados `PASS`, `FAIL` y `EXCEPTION` | `docs/engineering/READINESS_GATES.md` | 28 nov 2026 |
 | Barboza Espinoza (2026w) | Proyecto de código abierto, licencia MIT, fecha de creación y paquete de npm | Repositorio público (creado el 23 jul 2026, licencia MIT) y registro de npm de `create-project-engineering-os` (0.0.0 del 23 jul 2026) | 8 dic 2026 |
-| Beck et al. (2001) | Cuatro valores y principios de entrega frecuente y de aceptar requisitos cambiantes | Versión en español del manifiesto y de sus principios (`agilemanifesto.org/iso/es/`) | 8 dic 2026 |
 
 ### Letras de las referencias del capítulo IV
 
