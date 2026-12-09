@@ -235,7 +235,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const whenSummary = [validDate ? formatDeliveryDay(input.deliveryDate, today) : 'Fecha inválida', input.deliveryTime?.trim()].filter(Boolean).join(' · ');
   const deliverySummary = keepTogether([whenSummary, MODES[input.modality], shippingOrder ? selectedShift?.label : null, shippingOrder ? input.address?.trim() : null]
     .filter(Boolean).join(' · '));
-  const backLabel = source.kind === 'counter' ? 'Pedidos' : 'Cotización';
+  const backLabel = source.kind === 'counter' ? 'Pedidos' : 'Cotización aceptada';
   const confirmLabel = busy ? 'Guardando…' : source.kind === 'counter' ? 'Guardar venta' : 'Confirmar pedido';
 
   return (

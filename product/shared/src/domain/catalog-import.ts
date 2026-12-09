@@ -113,23 +113,23 @@ function parseRow(get: (column: string) => string): { draft: Omit<MaterialDraft,
   if (!name) return { reason: 'falta el nombre' };
   if (name.length > SHORT_TEXT_MAX) return { reason: `el nombre pasa de ${SHORT_TEXT_MAX} caracteres` };
   const kind = normalizeName(get('tipo'));
-  if (!(MATERIAL_KINDS as readonly string[]).includes(kind)) return { reason: `tipo “${get('tipo')}” no válido; usa ${MATERIAL_KINDS.join(', ')}` };
+  if (!(MATERIAL_KINDS as readonly string[]).includes(kind)) return { reason: `tipo «${get('tipo')}» no válido; usa ${MATERIAL_KINDS.join(', ')}` };
   const unit = normalizeName(get('unidad'));
-  if (!(RECIPE_UNITS as readonly string[]).includes(unit)) return { reason: `unidad “${get('unidad')}” no válida; usa ${RECIPE_UNITS.join(', ')}` };
+  if (!(RECIPE_UNITS as readonly string[]).includes(unit)) return { reason: `unidad «${get('unidad')}» no válida; usa ${RECIPE_UNITS.join(', ')}` };
   const price = parseMoney(get('precio_paquete'));
-  if (price === null) return { reason: `precio “${get('precio_paquete')}” no válido` };
+  if (price === null) return { reason: `precio «${get('precio_paquete')}» no válido` };
   const unitsText = get('unidades_por_paquete').trim();
   const units = unitsText === '' ? 1 : /^\d{1,6}$/.test(unitsText) ? Number(unitsText) : NaN;
-  if (!Number.isInteger(units) || units < 1 || units > 100_000) return { reason: `unidades por paquete “${unitsText}” no válidas` };
+  if (!Number.isInteger(units) || units < 1 || units > 100_000) return { reason: `unidades por paquete «${unitsText}» no válidas` };
   const seasonText = get('precio_temporada').trim();
   const season = seasonText === '' ? null : parseMoney(seasonText);
-  if (seasonText !== '' && season === null) return { reason: `precio de temporada “${seasonText}” no válido` };
+  if (seasonText !== '' && season === null) return { reason: `precio de temporada «${seasonText}» no válido` };
   const factorText = normalizeName(get('aplica_factor'));
   let applyFactor = kind !== 'adicional';
   if (factorText !== '') {
     if (YES.has(factorText)) applyFactor = true;
     else if (NO.has(factorText)) applyFactor = false;
-    else return { reason: `aplica_factor “${get('aplica_factor')}” no válido; usa sí o no` };
+    else return { reason: `aplica_factor «${get('aplica_factor')}» no válido; usa sí o no` };
   }
   // Commas separate synonyms too, as in the app form, so no stored synonym contains one (review N3).
   const synonyms = [...new Set(get('sinonimos').split(/[|;,]/).map((entry) => entry.trim()).filter(Boolean))];

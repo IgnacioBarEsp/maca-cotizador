@@ -214,7 +214,7 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
           </View>
           {conversion ? (
             <Text style={styles.conversion}>
-              <Text style={styles.conversionNumber}>{conversion.converted} de {quoteCount}</Text> cotizaciones se volvieron pedido
+              <Text style={styles.conversionNumber}>{conversion.converted} de {quoteCount}</Text>{quoteCount === 1 ? ' cotización se volvió pedido' : ' cotizaciones se volvieron pedido'}
             </Text>
           ) : !warning && <Text style={styles.conversion}>Todavía no hay cotizaciones enviadas</Text>}
           {warning && <Text style={styles.detail} accessibilityLiveRegion="polite">{warning}</Text>}

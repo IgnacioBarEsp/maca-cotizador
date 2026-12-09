@@ -266,7 +266,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     }
     if (!result) return;
     const noticeLines = priceNotes(result.impact);
-    const confirmation = noticeLines.length > 0 ? 'Listo.' : `Se guardó “${name.trim()}”.`;
+    const confirmation = noticeLines.length > 0 ? 'Listo.' : `Se guardó «${name.trim()}».`;
     if (result.duplicates.length > 0) noticeLines.push('Ojo: ya había otro con ese nombre. Revisa si es el mismo.');
     onDone([confirmation, ...noticeLines].join(' '));
   };
@@ -278,7 +278,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     setSaving(false);
     if (!result) return;
     if (result.status === 'in_use') setInUse(result.models);
-    else onDone(`Se borró “${material.name}”.`);
+    else onDone(`Se borró «${material.name}».`);
   };
 
   const stopUsing = async () => {
@@ -286,7 +286,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     setSaving(true);
     const impact = await api.change((deps) => deactivateMaterial(deps, material.id));
     setSaving(false);
-    if (impact) onDone([`“${material.name}” ya no aparece al armar ramos nuevos.`, ...priceNotes(impact)].join(' '));
+    if (impact) onDone([`«${material.name}» ya no aparece al armar ramos nuevos.`, ...priceNotes(impact)].join(' '));
   };
 
   /** Close the open row or field and give the focus back to the control that opened it. */

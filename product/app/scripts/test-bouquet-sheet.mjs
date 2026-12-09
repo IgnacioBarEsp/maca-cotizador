@@ -203,7 +203,7 @@ try {
   await nameInput.fill('Ramo editado');
   await nameInput.press('Enter');
   await button('Guardar ramo').click();
-  await text('Se guardó “Ramo editado”.').waitFor();
+  await text('Se guardó «Ramo editado».').waitFor();
   await page.getByRole('button', { name: /Ramo editado/ }).click();
   assert.equal(await page.getByRole('textbox', { name: 'Nombre del tamaño 2' }).inputValue(), 'Deluxe');
   assert.equal(await page.getByRole('textbox', { name: 'Veces que cambia Grande' }).inputValue(), '2');

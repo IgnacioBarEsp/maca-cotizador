@@ -299,7 +299,7 @@ function Shell({ api }: { api: SessionApi }) {
       </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
-          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tabLabel}
+          backLabel={quote ? 'Cotización aceptada' : history ? 'Tus cotizaciones' : tabLabel}
           onBack={() => setOpenOrderId(null)}
           onAgenda={() => { setOpenOrderId(null); setQuote(null); setHistory(false); setPickingBouquet(null); setTab('pedidos'); }} />
       ) : (

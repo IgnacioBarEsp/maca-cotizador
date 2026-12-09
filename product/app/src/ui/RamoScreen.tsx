@@ -440,7 +440,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         saveModel(deps, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, active }, base),
       );
       if (!result) return;
-      onDone(result.duplicates.length > 0 ? `Se guardó “${name.trim()}”. Ojo: ya había otro ramo con ese nombre.` : `Se guardó “${name.trim()}”.`);
+      onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'No se pudo guardar el ramo.');
     } finally {
@@ -477,7 +477,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     setSaving(true);
     try {
       const ok = await api.change((deps) => removeModel(deps, model.id).then(() => true));
-      if (ok) onDone(`Se borró “${model.name}”.`);
+      if (ok) onDone(`Se borró «${model.name}».`);
     } finally {
       writing.current = false;
       setSaving(false);
@@ -496,7 +496,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     setSaving(true);
     try {
       const ok = await api.change((deps) => setActive(deps, 'model', model.id, !model.active).then(() => true));
-      if (ok) onDone(model.active ? `“${model.name}” ya no se ofrece al cotizar.` : `“${model.name}” se ofrece otra vez.`);
+      if (ok) onDone(model.active ? `«${model.name}» ya no se ofrece al cotizar.` : `«${model.name}» se ofrece otra vez.`);
     } finally {
       writing.current = false;
       setSaving(false);
