@@ -22,7 +22,7 @@ const catalog: Catalog = {
   pricing: { mode: 'percentage', prices: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true, percent: '100', isPromo: false }] },
   factors: [{ id: 'precio-base', label: 'Completo', multiplier: '2.5', isBase: true }],
 };
-const summary = preferenceSummary({ vibration: true, reminders: false, motion: 'reducido' }, true);
+const summary = preferenceSummary({ vibration: true, sounds: true, reminders: false, motion: 'reducido' }, true);
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 
 describe('portada y pantallas de Ajustes', () => {
@@ -32,8 +32,8 @@ describe('portada y pantallas de Ajustes', () => {
     [false, 'reducido', 'menos movimiento', true],
     [true, 'reducido', 'menos movimiento', true],
   ] as const)('resume movimiento con el sistema en %s y la app en %s', (system, motion, label, reduced) => {
-    expect(preferenceSummary({ vibration: false, reminders: true, motion }, false)).toBe('Sin vibrar · sin avisos · ' + label);
-    expect(preferenceSummary({ vibration: false, reminders: true, motion }, true)).toBe('Sin vibrar · con avisos · ' + label);
+    expect(preferenceSummary({ vibration: false, sounds: false, reminders: true, motion }, false)).toBe('Sin vibrar · sin avisos · ' + label);
+    expect(preferenceSummary({ vibration: false, sounds: false, reminders: true, motion }, true)).toBe('Sin vibrar · con avisos · ' + label);
     expect(prefersReducedMotion(system, motion)).toBe(reduced);
   });
   it('muestra la fórmula del primer ramo calculable y explica el resto con datos actuales', () => {

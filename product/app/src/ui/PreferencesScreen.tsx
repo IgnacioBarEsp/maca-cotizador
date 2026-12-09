@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { DevicePreferences } from '../platform/preferences-store';
+import { soundsSupported } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Notice, Screen, Title, Toggle, useBack } from './kit';
 import { BowRule } from './OrderKit';
 import { color, space } from './theme';
 
 export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
-  const { vibration, reminders, motion } = api.preferences;
+  const { vibration, sounds, reminders, motion } = api.preferences;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const writing = useRef(false);
@@ -40,6 +41,9 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
         <View style={styles.rows}>
           <Toggle label="Vibración" hint="Respuesta suave al tocar botones" value={vibration} disabled={saving}
             onChange={(value) => void save({ vibration: value })} />
+          <Toggle label="Sonidos" hint={soundsSupported ? 'Suaves, al terminar cada paso' : 'Solo en la app del teléfono'}
+            value={soundsSupported && sounds} disabled={saving || !soundsSupported}
+            onChange={(value) => void save({ sounds: value })} />
           <Toggle label="Avisos de pedidos" hint={reminderHint} value={api.remindersAvailable && reminders} disabled={saving || !api.remindersAvailable}
             onChange={(value) => void save({ reminders: value })} />
           <Toggle label="Reducir movimiento" accessibilityLabel="Reducir movimiento"

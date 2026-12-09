@@ -5,6 +5,7 @@ import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, t
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
 import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
+import { playSound } from '../platform/sounds';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
 import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
@@ -216,6 +217,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     if (updated) {
       onUpdated(updated);
       if (status === 'enviada' || status === 'aceptada') successHaptic();
+      if (status === 'enviada') playSound('firma');
       setClosing(null);
     }
     return updated;

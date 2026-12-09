@@ -56,6 +56,14 @@
           "photosPermission": "MACA usa tus fotos para mostrar tus ramos.",
           "cameraPermission": "MACA usa la cámara para tomar la foto de tus ramos."
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
       ]
     ]
   }

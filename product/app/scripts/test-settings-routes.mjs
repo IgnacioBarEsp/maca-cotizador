@@ -552,6 +552,26 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
       assert.equal(await button('Ver tus 5 precios').count(), 0);
     });
 
+    await suite.test('Preferencias pone «Sonidos» tras «Vibración» y en la web lo deja apagado e inhabilitado (#116)', async () => {
+      for (const [width, height] of [[360, 800], [320, 560]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(url);
+        await tab('Ajustes').click();
+        await button(/^Preferencias/).click();
+        await text('Preferencias').waitFor();
+        assert.deepEqual(await page.getByRole('switch').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label'))),
+          ['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento']);
+        const sounds = page.getByRole('switch', { name: 'Sonidos' });
+        assert.equal(await sounds.getAttribute('aria-checked'), 'false');
+        assert.equal(await sounds.getAttribute('aria-disabled'), 'true');
+        assert.equal(await sounds.getByText('Solo en la app del teléfono', { exact: true }).count(), 1);
+        assert.ok((await sounds.boundingBox()).height >= 48);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (captures) await page.screenshot({ path: join(resolve(captures), `edge-116-preferencias-${width}.png`), animations: 'disabled' });
+      }
+      await page.setViewportSize({ width: 360, height: 800 });
+    });
+
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();
