@@ -14,7 +14,7 @@ import {
   manifestKey,
   sha256Hex,
 } from '../src/backup-format.ts';
-import { download, generateKeys, keyPath, main, options, restore } from './respaldo.mjs';
+import { afterTimeTravel, download, generateKeys, keyPath, main, options, restore } from './respaldo.mjs';
 
 const work = mkdtempSync(join(tmpdir(), 'respaldo-maca-'));
 after(() => rmSync(work, { recursive: true, force: true }));
@@ -70,7 +70,8 @@ describe('respaldo.mjs', () => {
     assert.match(sql.split(';\n')[0], /^INSERT INTO abort_guard/);
     assert.match(sql, /INSERT INTO records \(.*\) VALUES \('client', 'cli-1'/);
     assert.match(sql, /'\{"name":"Clienta O''Ficticia"\}'/);
-    assert.match(sql, /UPDATE records SET deleted_at = '2026-12-08T12:00:00.000Z', fields = '\{\}'/);
+    assert.match(sql, /UPDATE records SET deleted_at = '2026-12-08T12:00:00.000Z', fields = '\{\}', .*seq = \(SELECT MAX\(seq\) FROM change_log\)/);
+    assert.ok(!sql.includes('last_insert_rowid'));
     assert.match(sql, new RegExp(`'epoch', '${result.epoch}'`));
     assert.match(sql, /'restored_at_seq', '3'/);
     assert.equal(result.erasures, 1);
@@ -114,6 +115,21 @@ describe('respaldo.mjs', () => {
     assert.deepEqual(download({ config: 'wrangler.deploy.jsonc', id: '2026-12-08', carpeta: folder }, run), { folder, files: 4 });
     assert.ok(calls.every((args) => args.includes('--remote')));
     const result = await restore({ carpeta: folder, id: '2026-12-08', llave: keys.privatePath, salida: fresh('e.sql') });
+    assert.equal(result.erasures, 1);
+  });
+
+  it('descarga solo el registro de borrados y arma el SQL posterior a Time Travel', async () => {
+    const source = await fakeBackup(keys.publicJwk);
+    const erasure = readFileSync(keyPath(source, 'erasure/2026-12-08-op:1'));
+    const run = (args) => (args[2] === 'list' ? Buffer.from(JSON.stringify([{ name: 'erasure/2026-12-08-op:1' }])) : erasure);
+    const folder = fresh('borrados');
+    assert.deepEqual(download({ config: 'wrangler.deploy.jsonc', carpeta: folder }, run), { folder, files: 1 });
+    const salida = fresh('tras.sql');
+    const result = afterTimeTravel({ carpeta: folder, salida });
+    const statements = readFileSync(salida, 'utf8').split(';\n');
+    assert.match(statements[0], /'restored_at_seq', CAST\(COALESCE\(MAX\(seq\), 0\) AS TEXT\) FROM change_log/);
+    assert.match(statements[2], /UPDATE records SET deleted_at = '2026-12-08T12:00:00.000Z'/);
+    assert.match(statements[3], new RegExp(`'epoch', '${result.epoch}'`));
     assert.equal(result.erasures, 1);
   });
 

@@ -4,6 +4,8 @@
 //   node scripts/respaldo.mjs llaves --privada <archivo>
 //   node scripts/respaldo.mjs descargar --config <wrangler.deploy.jsonc> --id <AAAA-MM-DD> --carpeta <carpeta>
 //   node scripts/respaldo.mjs restaurar --carpeta <carpeta> --id <AAAA-MM-DD> --llave <archivo> --salida <archivo.sql>
+//   node scripts/respaldo.mjs descargar --config <wrangler.deploy.jsonc> --carpeta <carpeta>   (solo el registro de borrados)
+//   node scripts/respaldo.mjs tras-time-travel --carpeta <carpeta> --salida <archivo.sql>
 //
 // Nunca imprime filas ni llaves privadas: solo conteos, huellas y la llave pública.
 import { execFileSync } from 'node:child_process';
@@ -22,6 +24,7 @@ import {
   parseManifest,
   restoreStatements,
   sha256Hex,
+  timeTravelStatements,
 } from '../src/backup-format.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -75,13 +78,16 @@ export async function generateKeys(parsed) {
   return { publicJwk, thumbprint: await keyThumbprint(publicJwk), privatePath };
 }
 
-/** Lists and downloads a backup and the erasure log through wrangler, with the deploy configuration. */
+/**
+ * Lists and downloads a backup and the erasure log through wrangler, with the deploy configuration. Without --id
+ * only the erasure log is downloaded, for the step after a Time Travel restore.
+ */
 export function download(parsed, run = runWrangler) {
   const config = resolve(required(parsed, 'config'));
-  const id = backupId(parsed);
+  const id = parsed.id === undefined ? null : backupId(parsed);
   const folder = resolve(required(parsed, 'carpeta'));
   let files = 0;
-  for (const prefix of [`${BACKUP_PREFIX}${id}/`, ERASURE_PREFIX]) {
+  for (const prefix of id ? [`${BACKUP_PREFIX}${id}/`, ERASURE_PREFIX] : [ERASURE_PREFIX]) {
     const listed = run(['kv', 'key', 'list', '--binding', 'KV', '--remote', '--prefix', prefix, '--config', config]).toString('utf8');
     // Wrangler may print a banner before the JSON list.
     const keys = JSON.parse(listed.slice(listed.indexOf('[')));
@@ -92,13 +98,18 @@ export function download(parsed, run = runWrangler) {
       files += 1;
     }
   }
-  if (!statSafe(keyPath(folder, manifestKey(id)))) throw new Error('sin_manifiesto');
+  if (id && !statSafe(keyPath(folder, manifestKey(id)))) throw new Error('sin_manifiesto');
   return { folder, files };
 }
 
 function runWrangler(args) {
   const command = process.env.RESPALDO_WRANGLER ?? WRANGLER;
-  return execFileSync(process.execPath, [command, ...args], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
+  // Without the banner, the bytes of kv key get are exactly the stored value; a stray line would fail the SHA-256 check.
+  return execFileSync(process.execPath, [command, ...args], {
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, WRANGLER_HIDE_BANNER: 'true', WRANGLER_SEND_METRICS: 'false' },
+  });
 }
 
 function statSafe(path) {
@@ -140,8 +151,8 @@ export async function restore(parsed) {
       payloads.push(payload);
     }
   }
-  const erasures = filesUnder(keyPath(folder, ERASURE_PREFIX.slice(0, -1))).map((path) => JSON.parse(readFileSync(path, 'utf8')));
-  const epoch = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  const erasures = readErasures(folder);
+  const epoch = randomEpoch();
   const statements = restoreStatements(manifest, payloads, erasures, epoch, new Date().toISOString());
   writeNew(output, `${statements.join(';\n')};\n`, 0o600);
   return {
@@ -151,6 +162,24 @@ export async function restore(parsed) {
     erasures: erasures.length,
     rows: Object.fromEntries(manifest.tables.map(({ name, rows }) => [name, rows])),
   };
+}
+
+function readErasures(folder) {
+  return filesUnder(keyPath(folder, ERASURE_PREFIX.slice(0, -1))).map((path) => JSON.parse(readFileSync(path, 'utf8')));
+}
+
+function randomEpoch() {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** SQL to run after a D1 Time Travel restore: re-applies the erasure log and rotates the epoch. */
+export function afterTimeTravel(parsed) {
+  const folder = resolve(required(parsed, 'carpeta'));
+  const output = resolve(required(parsed, 'salida'));
+  const erasures = readErasures(folder);
+  const epoch = randomEpoch();
+  writeNew(output, `${timeTravelStatements(erasures, epoch, new Date().toISOString()).join(';\n')};\n`, 0o600);
+  return { output, epoch, erasures: erasures.length };
 }
 
 export async function main(argv, print = console.log) {
@@ -176,7 +205,12 @@ export async function main(argv, print = console.log) {
     for (const [table, rows] of Object.entries(result.rows)) print(`  ${table}: ${rows} filas`);
     return;
   }
-  throw new Error('orden_desconocida: usa llaves, descargar o restaurar');
+  if (command === 'tras-time-travel') {
+    const result = afterTimeTravel(parsed);
+    print(`SQL posterior a Time Travel en ${result.output}. Época nueva: ${result.epoch}. Borrados reaplicados: ${result.erasures}.`);
+    return;
+  }
+  throw new Error('orden_desconocida: usa llaves, descargar, restaurar o tras-time-travel');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

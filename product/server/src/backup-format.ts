@@ -77,6 +77,7 @@ const RSA_OAEP = { name: 'RSA-OAEP', hash: 'SHA-256' } as const;
 const MIN_MODULUS_CHARS = 512;
 const BACKUP_ID = /^\d{4}-\d{2}-\d{2}$/;
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
+const EPOCH = /^[0-9a-f]{32}$/;
 
 export function isBackupId(id: string): boolean {
   return BACKUP_ID.test(id);
@@ -219,7 +220,7 @@ export function restoreStatements(
   newEpoch: string,
   nowIso: string,
 ): string[] {
-  if (!/^[0-9a-f]{32}$/.test(newEpoch)) throw new Error('epoca_invalida');
+  if (!EPOCH.test(newEpoch)) throw new Error('epoca_invalida');
   const rowsByTable = new Map<BackupTable, Row[]>();
   for (const payload of payloads) {
     if (!BACKUP_TABLES.includes(payload.table) || !Array.isArray(payload.rows)) throw new Error('trozo_invalido');
@@ -243,8 +244,28 @@ export function restoreStatements(
       statements.push(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${columns.map((column) => literal(row[column] ?? null)).join(', ')})`);
     }
   }
+  statements.push(...erasureStatements(erasures, nowIso), ...epochStatements(newEpoch, literal(String(manifest.cutSeq))));
+  return statements;
+}
+
+/**
+ * After a D1 Time Travel restore, which goes back in place: the cut is the restored MAX(seq), taken before the
+ * erasure log adds rows; then the erasures apply again and the epoch rotates, so devices see the restore.
+ */
+export function timeTravelStatements(erasures: readonly ErasureEntry[], newEpoch: string, nowIso: string): string[] {
+  if (!EPOCH.test(newEpoch)) throw new Error('epoca_invalida');
+  return [
+    "INSERT OR REPLACE INTO meta (key, value) SELECT 'restored_at_seq', CAST(COALESCE(MAX(seq), 0) AS TEXT) FROM change_log",
+    ...erasureStatements(erasures, nowIso),
+    `INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ${literal(newEpoch)})`,
+  ];
+}
+
+/** Each erasure log entry applied again as a system deletion with its own change_log row; repeats count once. */
+function erasureStatements(erasures: readonly ErasureEntry[], nowIso: string): string[] {
+  const statements: string[] = [];
   const seen = new Set<string>();
-  const ordered = [...erasures].sort((a, b) => a.at.localeCompare(b.at));
+  const ordered = [...erasures].sort((a, b) => String(a?.at).localeCompare(String(b?.at)));
   for (const erasure of ordered) {
     if (typeof erasure?.entity !== 'string' || typeof erasure.id !== 'string' || typeof erasure.at !== 'string') {
       throw new Error('borrado_invalido');
@@ -257,15 +278,19 @@ export function restoreStatements(
     const live = `entity = ${entity} AND id = ${id} AND deleted_at IS NULL`;
     statements.push(
       `INSERT INTO change_log (entity, entity_id, kind, actor, at) SELECT ${entity}, ${id}, 'delete', 'sistema', ${literal(nowIso)} WHERE EXISTS (SELECT 1 FROM records WHERE ${live})`,
-      // Runs right after its change_log row, so last_insert_rowid() is that row's seq; matches nothing if no row was logged.
-      `UPDATE records SET deleted_at = ${literal(erasure.at)}, fields = '{}', revision = revision + 1, last_op_id = NULL, updated_by = 'sistema', seq = last_insert_rowid() WHERE ${live}`,
+      // Runs right after its change_log row, so MAX(seq) is that row's seq even if the file runs statement by statement;
+      // it matches nothing when no row was logged.
+      `UPDATE records SET deleted_at = ${literal(erasure.at)}, fields = '{}', revision = revision + 1, last_op_id = NULL, updated_by = 'sistema', seq = (SELECT MAX(seq) FROM change_log) WHERE ${live}`,
     );
   }
-  statements.push(
-    `INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ${literal(newEpoch)})`,
-    `INSERT OR REPLACE INTO meta (key, value) VALUES ('restored_at_seq', ${literal(String(manifest.cutSeq))})`,
-  );
   return statements;
+}
+
+function epochStatements(newEpoch: string, cutLiteral: string): string[] {
+  return [
+    `INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ${literal(newEpoch)})`,
+    `INSERT OR REPLACE INTO meta (key, value) VALUES ('restored_at_seq', ${cutLiteral})`,
+  ];
 }
 
 function literal(value: CellValue): string {

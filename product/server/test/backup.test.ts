@@ -12,11 +12,12 @@ import {
   parseManifest,
   restoreStatements,
   sha256Hex,
+  timeTravelStatements,
   type BackupManifest,
   type ChunkPayload,
   type ErasureEntry,
 } from '../src/backup-format';
-import { runBackup } from '../src/backup';
+import { runBackup, startDailyBackup } from '../src/backup';
 import { clientFields, materialFields, newClient, serverRecord } from './helpers';
 
 // Runs each step directly, as the Workflow would, without its persistence.
@@ -139,6 +140,54 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const clientOnB = (await b.store.listRecords()).find(({ entity, id }) => entity === 'client' && id === client);
     expect(clientOnB?.deleted).toBe(true);
     expect(JSON.stringify(clientOnB?.fields ?? {})).not.toContain(CLIENT_NAME);
+  });
+
+  it('tras un Time Travel de D1 vuelve a borrar a la clienta y cambia la época', async () => {
+    const a = await newClient();
+    const client = `cli-${crypto.randomUUID()}`;
+    await a.engine.create('client', client, clientFields(a, { name: CLIENT_NAME, phone: CLIENT_PHONE }));
+    await a.engine.sync();
+    const before = await env.DB.prepare('SELECT revision, seq, fields FROM records WHERE entity = ? AND id = ?')
+      .bind('client', client)
+      .first<{ revision: number; seq: number; fields: string }>();
+    const cut = (await env.DB.prepare('SELECT MAX(seq) AS cut FROM change_log').first<{ cut: number }>())?.cut ?? 0;
+    await a.engine.remove('client', client);
+    await a.engine.sync();
+
+    // Time Travel goes back in place: the row as it was and no change_log after the cut, with the same epoch.
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET deleted_at = NULL, fields = ?, revision = ?, seq = ? WHERE entity = ? AND id = ?')
+        .bind(before?.fields, before?.revision, before?.seq, 'client', client),
+      env.DB.prepare('DELETE FROM change_log WHERE seq > ?').bind(cut),
+    ]);
+    const newEpoch = 'b'.repeat(32);
+    await runSql(timeTravelStatements(await readErasures(), newEpoch, '2026-12-13T10:00:00.000Z'));
+
+    expect((await serverRecord('client', client))?.deleted_at).not.toBeNull();
+    const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('epoch', 'restored_at_seq')").all<{ key: string; value: string }>();
+    expect(Object.fromEntries(meta.results.map(({ key, value }) => [key, value]))).toEqual({ epoch: newEpoch, restored_at_seq: String(cut) });
+    expect((await a.engine.sync()).epochChanged).toBe(true);
+    await a.engine.sync();
+    expect((await a.store.getRecord('client', client))?.deleted).toBe(true);
+    expect(JSON.stringify(await a.store.getMeta('recovered'))).not.toContain(CLIENT_NAME);
+  });
+
+  it('el cron arranca una sola instancia del Workflow por día y la copia queda completa', async () => {
+    await (await newClient()).engine.create('material', `mat-${crypto.randomUUID()}`, materialFields());
+    const scheduled = Date.parse('2026-12-14T09:00:00.000Z');
+    await startDailyBackup(env, scheduled);
+    // A second start the same day is refused by the instance id and does not throw.
+    await startDailyBackup(env, scheduled);
+    const instance = await env.BACKUP_WORKFLOW.get('respaldo-2026-12-14');
+    let state = await instance.status();
+    for (let tries = 0; tries < 100 && !['complete', 'errored', 'terminated'].includes(state.status); tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = await instance.status();
+    }
+    expect(state.status).toBe('complete');
+    expect(state.output).toBe('ok');
+    const { manifest } = await readBackup('2026-12-14');
+    expect(manifest.tables.find(({ name }) => name === 'records')?.rows).toBeGreaterThan(0);
   });
 
   it('sin llave pública no escribe trozos y deja el estado sin_llave', async () => {
