@@ -1,0 +1,940 @@
+/* Tanda 2 · Detalle fino de la landing (grupo 9 de #195). Ignacio eligió cada pieza el 8 dic 2026.
+   Se genera desde el demo en vivo de la tanda 2 (carpeta privada de diseño, portar.mjs); no se edita a mano.
+   Va al final de las hojas de estilo: muchas reglas ganan a las de la luz con la misma especificidad que en el demo. */
+
+/* ===== K-28 D · Un solo acento por luz: solo la acción rellena; lo elegido es contorno de tinta ===== */
+body[data-atmosphere="dia"] { --k-acento: #D5B86D; --k-acento-ink: #13212E; --k-sel: #2E4A63; --k-sel-fondo: rgba(46, 74, 99, .06); }
+body[data-atmosphere="atardecer"] { --k-acento: #4F5E45; --k-acento-ink: #FFF8F2; --k-sel: var(--tarde-act); --k-sel-fondo: color-mix(in srgb, var(--tarde-act) 6%, transparent); }
+body[data-atmosphere="noche"] { --k-acento: #D5B86D; --k-acento-ink: #13212E; --k-sel: #EFE5D8; --k-sel-fondo: rgba(239, 229, 216, .07);
+  --cielo-card-ink: #EFE5D8; --r8e-ink: #EFE5D8; --r8e-muted: #EFE5D8; }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] { --k-acento-ink: #2A2444; }
+body[data-atmosphere="noche"] :is(h1, h2, h3, .hero-lead, .bouquet-name, .bouquet-desc, .view-nav-pill, .dock-btn, .filter-pill,
+  .btn-secondary, .marquee-item, .review-quote, .section-lead, .catalog-lead) { color: #EFE5D8 !important; }
+body[data-atmosphere="noche"] :is(.view-nav, .mobile-view-dock, .filter-pill, .btn-secondary, .bouquet-card) { --cielo-card-line: rgba(239, 229, 216, .26); }
+html body[data-atmosphere="noche"] .brand-link picture { background-color: #EFE5D8 !important; }
+body[data-atmosphere="noche"] #audio-settings { --panel-accent: #EFE5D8; --color-ink: #EFE5D8; --panel-btn-border: rgba(239, 229, 216, .48); }
+body[data-atmosphere] :is([data-whatsapp-cta], .btn-primary):not(.cp-text-link) {
+  background-color: var(--k-acento) !important; color: var(--k-acento-ink) !important;
+  border-color: var(--k-acento) !important;
+}
+body[data-atmosphere] #wa-fab {
+  border-color: transparent !important;
+  box-shadow: 0 4px 10px rgba(20, 35, 48, .16), 0 12px 24px rgba(20, 35, 48, .2) !important;
+}
+body[data-atmosphere] :is(.filter-pill.is-active, .view-nav-pill.is-active, .dock-btn.is-active) {
+  background-color: var(--k-sel-fondo) !important; color: var(--k-sel) !important;
+  border: 1.5px solid var(--k-sel) !important; box-shadow: none !important;
+}
+body[data-atmosphere] { --pill-active-bg: var(--k-sel-fondo); --pill-active-ink: var(--k-sel); }
+body[data-atmosphere] .glass-lens {
+  background-color: var(--k-sel-fondo) !important;
+  box-shadow: inset 0 0 0 1.5px var(--k-sel) !important;
+}
+
+/* ===== K-29 B · Los ramos conservan volumen en Noche y Madrugada ===== */
+body[data-atmosphere="noche"] .bouquet-frame img, body[data-atmosphere="noche"] .hero-cutout img, body[data-atmosphere="noche"] #showcase-img, body[data-atmosphere="noche"] #dialog-img, body[data-atmosphere="noche"] .home-nosotras-media img { filter: drop-shadow(0 9px 10px rgba(3, 7, 14, .55)) !important; }
+body[data-atmosphere="noche"] .bouquet-frame::after, body[data-atmosphere="noche"] .hero-floor-shadow { background: radial-gradient(ellipse at center, rgba(3, 7, 14, .62) 0%, rgba(3, 7, 14, 0) 72%) !important; }
+
+body[data-atmosphere="noche"] .bouquet-frame::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 0; height: 70%; z-index: 0;
+  pointer-events: none; background: radial-gradient(ellipse 46% 40% at 50% 58%, rgba(239, 229, 216, .15) 0%, rgba(239, 229, 216, 0) 100%); }
+body[data-atmosphere="noche"] .hero-floor-shadow::before { content: ""; position: absolute; left: -18%; right: -18%; bottom: -6px; height: 300px;
+  pointer-events: none; background: radial-gradient(ellipse 46% 46% at 50% 52%, rgba(239, 229, 216, .13) 0%, rgba(239, 229, 216, 0) 100%); }
+/* Sombreado de Noche suave (Ignacio, 9 dic: «cambia muy abrupto»). La sombra de piso, el halo y la sombra de cada ramo
+   aparecían de golpe porque solo existían en Noche. Ahora existen en todas las luces y se funden en 900 ms al ir de Día o
+   Atardecer a Noche o Madrugada, y de regreso. */
+@property --k29-piso { syntax: "<color>"; inherits: false; initial-value: rgba(46, 74, 99, .16); }
+html:root body[data-atmosphere] .bouquet-frame::after, html:root body[data-atmosphere] .hero-floor-shadow { --k29-piso: rgba(46, 74, 99, .16);
+  background: radial-gradient(ellipse at center, var(--k29-piso) 0%, rgba(46, 74, 99, 0) 72%) !important; transition: --k29-piso 900ms var(--light-ease, ease); }
+html:root body[data-atmosphere="noche"] .bouquet-frame::after, html:root body[data-atmosphere="noche"] .hero-floor-shadow { --k29-piso: rgba(3, 7, 14, .62); }
+html:root body[data-atmosphere] .bouquet-frame::before { content: ""; position: absolute; left: 8%; right: 8%; bottom: 0; height: 70%; z-index: 0; pointer-events: none;
+  background: radial-gradient(ellipse 46% 40% at 50% 58%, rgba(239, 229, 216, .15) 0%, rgba(239, 229, 216, 0) 100%); opacity: 0;
+  transition: opacity 900ms var(--light-ease, ease); }
+html:root body[data-atmosphere] .hero-floor-shadow::before { content: ""; position: absolute; left: -18%; right: -18%; bottom: -6px; height: 300px; pointer-events: none;
+  background: radial-gradient(ellipse 46% 46% at 50% 52%, rgba(239, 229, 216, .13) 0%, rgba(239, 229, 216, 0) 100%); opacity: 0;
+  transition: opacity 900ms var(--light-ease, ease); }
+html:root body[data-atmosphere="noche"] :is(.bouquet-frame, .hero-floor-shadow)::before { opacity: 1; }
+html:root body[data-atmosphere] :is(.bouquet-frame img, .hero-cutout img, #showcase-img, #dialog-img, .home-nosotras-media img) { transition-property: transform, filter; transition-duration: .24s, 900ms; }
+/* Sombras de Noche en el ramo abierto y la vitrina 3D (Ignacio, 9 dic: «B»): el mismo piso oscuro y el mismo halo crema
+   del catálogo, con el mismo fundido de 900 ms. La sombra del visor 3D la lleva app.js (0.55 → 0.95). */
+html:root body[data-atmosphere] .dialog-media-stage::before { --k29-piso: rgba(46, 74, 99, .18);
+  background: radial-gradient(ellipse at center, var(--k29-piso) 0%, rgba(46, 74, 99, 0) 72%) !important;
+  transition: --k29-piso 900ms var(--light-ease, ease), height 900ms var(--light-ease, ease), bottom 900ms var(--light-ease, ease); }
+html:root body[data-atmosphere="noche"] .dialog-media-stage::before { --k29-piso: rgba(3, 7, 14, .62); height: 24px; bottom: 2px; }
+html:root body[data-atmosphere] .dialog-media-stage::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: 0; height: 72%; z-index: 0;
+  pointer-events: none; background: radial-gradient(ellipse 46% 40% at 50% 58%, rgba(239, 229, 216, .15) 0%, rgba(239, 229, 216, 0) 100%);
+  opacity: 0; transition: opacity 900ms var(--light-ease, ease); }
+html:root body[data-atmosphere] #showcase-model-wrap::before { content: ""; position: absolute; left: 4%; right: 4%; bottom: 0; height: 74%; z-index: -1;
+  pointer-events: none; background: radial-gradient(ellipse 46% 40% at 50% 60%, rgba(239, 229, 216, .14) 0%, rgba(239, 229, 216, 0) 100%);
+  opacity: 0; transition: opacity 900ms var(--light-ease, ease); }
+html:root body[data-atmosphere="noche"] .dialog-media-stage::after, html:root body[data-atmosphere="noche"] #showcase-model-wrap::before { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  html:root body[data-atmosphere] .dialog-media-stage::before, html:root body[data-atmosphere] .dialog-media-stage::after,
+  html:root body[data-atmosphere] #showcase-model-wrap::before { transition: none; }
+}
+/* Vitrina sin saltos (Ignacio, 9 dic): al cambiar de ramo (el rayo amarillo) los controles del 3D se ocultaban con
+   display: none y la tarjeta se encogía 58 px (360) o 37 px (web); todo lo de abajo brincaba. Ahora guardan su lugar
+   siempre y solo se desvanecen. */
+html:root:root body[data-atmosphere] #vitrina-3d #showcase-3d-controls { opacity: 1; visibility: visible; transition: opacity 240ms ease, visibility 0s; }
+html:root:root body[data-atmosphere] #vitrina-3d #showcase-3d-controls[hidden] { display: flex !important; opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s linear 160ms; }
+/* En la web la descripción de cada ramo ocupa 1 o 2 renglones; la columna de texto va centrada y brincaba 12 px al cambiar
+   de ramo. Se reservan siempre los 2 renglones (ningún ramo usa 3 a 1024, 1280 ni 1440). */
+@media (min-width: 560px) { html:root:root body[data-atmosphere] #vitrina-3d #showcase-desc:not(.sr-only) { min-height: calc(2 * 1lh); } }
+
+/* ===== K-02 · Dock con el glass de la casa ===== */
+html body[data-atmosphere="dia"] .mobile-view-dock { background-color:color-mix(in oklab, #EEF2F6 85%, transparent) !important; }
+html body[data-atmosphere="atardecer"] .mobile-view-dock { background-color:color-mix(in oklab, #EFE1D9 85%, transparent) !important; }
+html body[data-atmosphere="noche"] .mobile-view-dock { background-color:color-mix(in oklab, #162739 85%, transparent) !important; }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .mobile-view-dock { background-color:color-mix(in oklab, #221E38 85%, transparent) !important; }
+html body .mobile-view-dock { -webkit-backdrop-filter:blur(14px) saturate(1.1) !important; backdrop-filter:blur(14px) saturate(1.1) !important; }
+/* El desenfoque cuesta en el S21: fuera en el modo ligero y durante el cruce del cielo */
+html:is([data-ligero], [data-sky-crossing="1"]) body .mobile-view-dock { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ===== K-03 · Riel de la vitrina con chips de la casa y más aire ===== */
+html body[data-atmosphere] .showcase-thumb:not(.is-active) { background-color:transparent !important; background-image:none !important;
+  border-color:var(--cielo-card-line, rgba(46,74,99,.22)) !important; color:var(--cielo-card-ink, #2E4A63) !important; }
+@media (max-width:639px) { html body .showcase-thumbs { padding:10px 16px 16px !important; gap:12px !important; } }
+/* (9 dic) La barra táctil vuelve: es la del mazo de polaroids (ver Ajustes de Ignacio en el celular). */
+
+/* ===== K-10 y T2-01 · Flechas con el SVG de la casa (flecha() en landings.js), del tamaño de la letra ===== */
+.flecha { width: 1em; height: 1em; vertical-align: -0.125em; flex: none; overflow: visible; }
+/* En los botones y enlaces flex el espacio de texto desaparece: lo da el margen */
+:is(.cp-text-link, .btn-secondary, .btn-primary, .viewer-ctrl-btn, .ig-bar-link) > .flecha:not(.flecha-izquierda) { margin-inline-start: .35em; }
+:is(.cp-text-link, .btn-secondary, .btn-primary, .viewer-ctrl-btn, .ig-bar-link) > .flecha-izquierda { margin-inline-end: .35em; }
+.deck-nav .viewer-ctrl-btn { padding: 0; }
+.deck-nav .viewer-ctrl-btn > .flecha, :is(#proof-prev, #proof-next) > .flecha { width: 22px; height: 22px; margin: 0; }
+.chapter-next-arrow { display: inline-flex; align-items: center; }
+
+/* ===== T2-02 · Botones de Redes de 48 px y gemelos ===== */
+html body :is(.ig-fallback-cta, .ig-bar-link) { min-height: 48px; box-sizing: border-box; }
+
+/* ===== T2-03 · Sin tarjeta suelta en Redes: 9 llenan las 3 columnas de escritorio; con 2 columnas se ven 8 ===== */
+@media (min-width: 740px) and (max-width: 1079px) {
+  .ig-embeds-grid > :nth-child(9):last-child { display: none; }
+}
+
+/* ===== K-04 A y K-05 C · «Dónde y cuándo» sin foto; «Cómo llegar» sigue dorado ===== */
+html body #view-como-pedir .cp-store-photo { display:none !important; }
+html body #view-como-pedir .cp-store-layout { grid-template-columns:1fr !important; justify-items:center !important; }
+html body #view-como-pedir .cp-store-copy { text-align:center !important; }
+html body #view-como-pedir .cp-store-copy .cp-s3-address { margin-inline:auto !important; }
+html body #view-como-pedir .cp-store-copy .cp-s3-actions { justify-content:center !important; }
+
+/* ===== K-06 a K-09 C · La polaroid es el visor de la reseña (textos en landings.js) ===== */
+html body #proof-quote, html body #proof-reply, html body #proof-context { display:none !important; }
+html body .proof-nav-row { display:flex !important; align-items:center !important; justify-content:center !important; gap:14px !important; padding-top:0 !important; }
+html body :is(#proof-prev, #proof-next) { width:48px !important; min-width:48px !important; height:48px !important; padding:0 !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; border-radius:999px !important; }
+html body .proof-counter { min-width:44px; text-align:center; font-variant-numeric: tabular-nums; }
+html body .proof-body .dialog-actions { margin-top:6px !important; display:flex !important; justify-content:center !important; }
+html body #proof-whatsapp { width:auto !important; min-height:48px !important; padding:0 24px !important; font-size:.9375rem !important; }
+html body .proof-body .review-tag { order:2; align-self:center !important; padding:0 !important; background:transparent !important; border-radius:0 !important;
+  font-size:.8125rem !important; font-weight:600 !important; letter-spacing:0 !important; text-transform:none !important; color:inherit !important; opacity:.8; margin:0 0 8px !important; }
+html body .proof-title { order:1; font-size:1.25rem !important; line-height:1.25 !important; color:inherit !important; text-align:center; margin:0 0 2px !important; }
+html body .proof-nav-row { order:3; }
+html body .proof-body .dialog-actions { order:4; }
+html body .proof-body { text-align:center !important; align-items:center !important; background:transparent !important; overflow:visible !important; }
+
+html body .proof-dialog { width:auto !important; max-width:min(calc(100% - 28px), 372px) !important; max-height:calc(100dvh - 48px) !important; margin:auto !important;
+  padding:12px 12px 10px !important; border:1px solid rgba(46,74,99,.16) !important; border-radius:14px !important; background:#FFFDF9 !important;
+  box-shadow:0 2px 4px rgba(46,74,99,.08), 0 18px 48px rgba(16,24,34,.26) !important; color:#2E4A63 !important; overflow:visible !important; }
+html body .proof-dialog::before{content:"";position:absolute;top:-9px;left:50%;transform:translateX(-50%) rotate(-1.5deg);
+  width:66px;height:16px;border-radius:3px;background-color:rgba(243,210,122,.58);border:1px solid rgba(201,162,39,.35);z-index:3;pointer-events:none}
+html body .proof-dialog::backdrop { background:color-mix(in oklab, var(--cielo-surf-bg, #F2EEE7) 42%, transparent) !important;
+  -webkit-backdrop-filter:blur(3px) !important; backdrop-filter:blur(3px) !important; }
+html body .proof-shell { display:flex !important; flex-direction:column !important; min-height:0 !important; }
+html body .proof-stage { background:transparent !important; padding:0 !important; min-height:0 !important; }
+html body .proof-frame-wrap { border-radius:8px !important; box-shadow:none !important; max-height:none !important; padding:0 !important; }
+html body .proof-frame-wrap img { max-height:50dvh !important; border-radius:8px !important; }
+html body .proof-body { padding:12px 4px 0 !important; gap:0 !important; }
+html body .proof-title { font-size:1.125rem !important; margin:2px 0 4px !important; }
+html body .proof-dialog .proof-counter { color:#2E4A63 !important; }
+html body :is(#proof-prev, #proof-next) { background:transparent !important; border:1px solid rgba(46,74,99,.22) !important; color:#2E4A63 !important; }
+html body #proof-whatsapp { background:transparent !important; color:#2E4A63 !important; box-shadow:none !important; border:0 !important;
+  text-decoration:underline !important; text-underline-offset:.28em; text-decoration-thickness:1px; padding:0 8px !important; font-weight:700 !important; }
+html body #proof-whatsapp::after { display:none !important; }
+html body #proof-close { top:-14px !important; right:-10px !important; width:44px !important; height:44px !important; background:#FFFDF9 !important; color:#2E4A63 !important;
+  border:1px solid rgba(46,74,99,.22) !important; box-shadow:0 4px 12px rgba(16,24,34,.18) !important; }
+@media (min-width:720px) {
+  html body .proof-dialog { max-width:min(calc(100% - 200px), 520px) !important; padding:16px 16px 12px !important; }
+  html body .proof-frame-wrap img { max-height:64dvh !important; }
+  html body .proof-nav-row { position:static !important; }
+  html body #proof-prev { position:absolute !important; left:-72px; top:42%; background:color-mix(in oklab, var(--cielo-surf-bg, #F2EEE7) 80%, transparent) !important; }
+  html body #proof-next { position:absolute !important; right:-72px; top:42%; background:color-mix(in oklab, var(--cielo-surf-bg, #F2EEE7) 80%, transparent) !important; }
+}
+/* La tinta del papel de la polaroid la pone K-32 A (abajo), en cada luz. */
+
+/* ===== K-12 B · Filtros de Redes por tipo, en una fila del teléfono ===== */
+@media (max-width:639px) { html body .underline-tabs { flex-wrap:nowrap !important; } }
+/* Errores de la tanda 2 (Ignacio, 8 dic): los filtros de Redes usan la lente del catálogo (luz-interacciones.js): se
+   arrastra igual y su subrayado toma el color de cada luz (--k-sel), en vez del dorado fijo. */
+.underline-tabs { position: relative; touch-action: pan-y; }
+.underline-tabs.has-lens .tab-underline { position: relative; z-index: 1; }
+.underline-tabs.has-lens .tab-underline::after { display: none !important; }
+html:root .underline-tabs .glass-lens { border-radius: 0 !important; }
+html:root .underline-tabs .glass-lens::after { left: 2px; right: 2px; bottom: 0; height: 2px; border-radius: 2px; }
+
+/* ===== K-21 C · En el teléfono la Luz vive en Ajustes. Sin Zzz desde el 9 dic (Ignacio): la luna ya lleva a Madrugada ===== */
+@media (max-width: 559px) {
+  /* Errores de la tanda 2 (Ignacio, 8 dic): la fila Luz de Ajustes iba cargada a la izquierda. Un relleno viejo de
+     46 px (el de la píldora anterior) la empujaba; ahora el arco se alinea con la columna de los porcentajes y la luna
+     no queda pegada al borde de abajo. */
+  #audio-settings .atmosphere-row-head { padding-right: 0; min-height: 48px; }
+  #audio-settings .atmosphere-row-head .arco-luz-g { margin-right: -2px; }
+  #audio-settings .atmosphere-row { padding-bottom: 12px; }
+}
+
+/* ===== K-23 B · Redes: cada red una vez, al inicio del riel, y una línea «Síguenos en…» al final ===== */
+#view-redes .red-historia .highlight-inner { display: grid; place-items: center; }
+#view-redes .red-historia .highlight-inner svg { width: 24px; height: 24px; display: block; }
+#view-redes .redes-sigue { margin: 14px 0 0; font-size: 1rem; }
+#view-redes .redes-sigue a { color: inherit; text-decoration: underline; text-underline-offset: 4px; display: inline-flex; align-items: center; min-height: 48px; }
+
+/* ===== K-27 C · Nosotras en el teléfono: las notas al lado de la foto (la frase de Stephanie está en landings.js) ===== */
+@media (max-width: 639px) {
+  .founder-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-rows: auto repeat(5, auto) !important; align-content: center; gap: 2px 12px !important; }
+  .founder-portrait { grid-area: 2 / 1 / 7 / 2 !important; align-self: center; }
+  .founder-photo-crop { max-width: 100% !important; }
+  .founder-note { grid-area: auto / 2 !important; padding: 4px 0 4px 20px !important; }
+  .founder-note:nth-child(1) { grid-row: 2 !important; } .founder-note:nth-child(2) { grid-row: 3 !important; }
+  .founder-note:nth-child(3) { grid-row: 4 !important; } .founder-note:nth-child(4) { grid-row: 5 !important; }
+  .founder-note:nth-child(5) { grid-row: 6 !important; }
+  .founder-note dd { font-size: 1rem !important; max-width: none !important; }
+  .founder-note .founder-arrow { display: block !important; left: -30px !important; right: auto !important; top: 10px !important;
+    width: 40px !important; height: 18px; transform: scaleX(-1) !important; }
+  .founder-note .founder-arrow-compact { display: none !important; }
+  .founder-note .founder-arrow-wide { display: inline !important; }
+  .founder-note .founder-arrow path { stroke-dashoffset: 0 !important; }
+}
+
+/* ===== K-17/18 B ===== */
+/* K-17/18 B: los colores de la píldora cambian con la página, en el tiempo de la tinta (la píldora queda para
+   el teclado y como respaldo; con G se oculta). */
+html:root .sky-bg { transition-duration: var(--ink-ms, 520ms) !important; }
+html:root .sky-orb {
+  transition: transform 520ms cubic-bezier(0.34, 1.24, 0.64, 1), --sky-orb-c1 var(--ink-ms, 520ms) ease,
+    --sky-orb-c2 var(--ink-ms, 520ms) ease, --sky-orb-c3 var(--ink-ms, 520ms) ease, box-shadow var(--ink-ms, 520ms) ease;
+}
+html:root .atmo-sky-toggle[data-orb-luz="dia"]:not(.sky-is-scrubbing):not([data-madrugada-pop="out"]) .sky-orb { transform: translate3d(4px, 0, 0) !important; }
+html:root .atmo-sky-toggle-panel[data-orb-luz="dia"]:not(.sky-is-scrubbing):not([data-madrugada-pop="out"]) .sky-orb { transform: translate3d(4px, 0, 0) !important; }
+html:root .atmo-sky-toggle[data-orb-luz="atardecer"]:not(.sky-is-scrubbing):not([data-madrugada-pop="out"]) .sky-orb { transform: translate3d(32px, 0, 0) !important; }
+html:root .atmo-sky-toggle-panel[data-orb-luz="atardecer"]:not(.sky-is-scrubbing):not([data-madrugada-pop="out"]) .sky-orb { transform: translate3d(27px, 0, 0) !important; }
+html:root .atmo-sky-toggle[data-orb-luz="noche"]:not(.sky-is-scrubbing):not([data-madrugada-pop="out"]) .sky-orb { transform: translate3d(60px, 0, 0) !important; }
+html:root .atmo-sky-toggle-panel[data-orb-luz="noche"]:not(.sky-is-scrubbing):not([data-madrugada-pop="out"]) .sky-orb { transform: translate3d(50px, 0, 0) !important; }
+html:root body[data-atmosphere] #audio-settings :is(h2, h3, p, label, small, .audio-readout, .atmosphere-label) { transition: color var(--ink-ms, 520ms) ease; }
+
+/* ===== K-30 G · Portada ligera y control de luz en arco (luz-arco.js) ===== */
+body[data-atmosphere="dia"] { --arco-icono: #2E4A63; }
+body[data-atmosphere="atardecer"] { --arco-icono: var(--tarde-act); }
+body[data-atmosphere="noche"] { --arco-icono: #EFE5D8; }
+/* Menú sin cápsula */
+html:root body[data-atmosphere] .view-nav { border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
+/* Íconos sin círculo: la zona táctil de 48 px se queda; el estado vive en el dibujo del ícono */
+html:root body[data-atmosphere] .sound-controls .sound-toggle {
+  border-color: transparent !important; box-shadow: none !important; color: var(--arco-icono) !important; }
+html:root body[data-atmosphere] .sound-controls .sound-toggle::before {
+  border-color: transparent !important; background: transparent !important; box-shadow: none !important; }
+html:root body[data-atmosphere] .sound-controls .sound-toggle:hover::before {
+  background: color-mix(in srgb, currentColor 8%, transparent) !important; }
+/* Filtro como pestañas: sin caja */
+html:root body[data-atmosphere] .filter-bar .filter-pill {
+  border-color: transparent !important; background: transparent !important; box-shadow: none !important; color: var(--arco-icono) !important; }
+/* Lo elegido sin aro: la lente dibuja el indicador */
+html:root body[data-atmosphere] :is(.filter-pill.is-active, html:root .view-nav-pill.is-active, html:root .dock-btn.is-active) {
+  border-color: transparent !important; background-color: transparent !important; box-shadow: none !important; }
+html:root body[data-atmosphere] .glass-lens { background-color: transparent !important; box-shadow: none !important; }
+html:root body[data-atmosphere] .glass-lens::after {
+  content: ""; position: absolute; background: var(--k-sel); transition: background-color var(--ink-ms, 520ms) ease; }
+/* El subrayado del filtro (en E también el del menú y el dock) */
+html:root .filter-bar .glass-lens::after { left: 10px; right: 10px; bottom: 3px; height: 2px; border-radius: 2px; }
+html:root :is(.view-nav, html:root .mobile-view-dock) .glass-lens::after {
+  left: 50%; bottom: 3px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; }
+html:root body[data-atmosphere="dia"] .view-nav-pill { color: #13212E !important; }
+html:root body[data-atmosphere="dia"] .view-nav-pill.is-lens-over { color: #3F5A75 !important; }
+/* El dorado de la imagen (#E5B855) con letra casi negra, en Día y Noche; Atardecer sigue en salvia */
+html:root body[data-atmosphere="dia"],
+html:root body[data-atmosphere="noche"] { --k-acento: #E5B855; --k-acento-ink: #1A1408; }
+html:root[data-fase="madrugada"] body[data-atmosphere="noche"] { --k-acento-ink: #1A1408; }
+/* «Ver ramos» blanco con sombra, solo en F (G vuelve al de la casa, como pidió Ignacio) */
+html:root :is(.atmo-sky-toggle, html:root .atmo-sky-toggle-panel) { display: none !important; }
+.arco-luz { display: none; }
+html:root .arco-luz-g { display: inline-flex; }
+.arco-luz { position: relative; align-items: flex-start; color: var(--arco-icono); font-family: var(--font-body); font-size: 12px; font-weight: 600; line-height: 1.2; flex: none; }
+.arco-luz button { all: unset; box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.arco-luz button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 10px; }
+.arco-orbe {
+  position: absolute; width: 24px; height: 24px; border-radius: 50%; pointer-events: none; z-index: 2;
+  background: radial-gradient(circle at 36% 34%, var(--o1) 0%, var(--o2) 58%, var(--o3) 100%);
+  box-shadow: 0 0 10px var(--o-halo), 0 1px 4px rgba(15, 27, 38, .22);
+  transition: transform 520ms cubic-bezier(.34, 1.24, .64, 1), offset-distance 620ms cubic-bezier(.45, 0, .2, 1),
+    --o1 var(--ink-ms, 520ms) ease, --o2 var(--ink-ms, 520ms) ease, --o3 var(--ink-ms, 520ms) ease, box-shadow var(--ink-ms, 520ms) ease;
+}
+@property --o1 { syntax: "<color>"; inherits: false; initial-value: #FFFDF0; }
+@property --o2 { syntax: "<color>"; inherits: false; initial-value: #FFF6C8; }
+@property --o3 { syntax: "<color>"; inherits: false; initial-value: #F7E7A8; }
+.arco-orbe[data-luz="dia"] { --o1: #FFFDF0; --o2: #FFF6C8; --o3: #F7E7A8; --o-halo: rgba(255, 246, 200, .9); }
+.arco-orbe[data-luz="atardecer"] { --o1: #FFE9C4; --o2: #F7B66E; --o3: #E0794D; --o-halo: rgba(247, 182, 110, .7); }
+.arco-orbe[data-luz="noche"] { --o1: #FFFFFF; --o2: #E6ECF3; --o3: #C5D1DE; --o-halo: rgba(235, 241, 246, .7); }
+.arco-orbe[data-luz="madrugada"] { --o1: #FFF6EC; --o2: #F3CDBB; --o3: #E8A084; --o-halo: rgba(232, 160, 132, .75); }
+.arco-aro { position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: conic-gradient(currentColor var(--aro, 0%), transparent 0); mask: radial-gradient(circle, transparent 58%, #000 60%); }
+.arco-luz.is-sosteniendo .arco-aro { opacity: .9; animation: arco-aro 600ms linear forwards; }
+@property --aro { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+@keyframes arco-aro { to { --aro: 100%; } }
+/* F · tal cual: tres paradas con nombre y flechas */
+/* Paradas de 48 px y flechas de 12 px con 2 px entre cada pieza: el centro de cada parada está a 64 px del anterior */
+/* G · arco del cielo (ronda 2): el sol recorre el arco del astro del fondo; se toca, se arrastra y se suelta como la
+   píldora. Madrugada: en Noche, sostener la luna 1.5 s; la luna brinca hacia adelante a su nido. arco.js mueve el orbe. */
+.arco-luz-g { flex-direction: column; align-items: flex-start; width: 148px; gap: 1px; }
+.arco-arco { position: relative; width: 148px; height: 40px; }
+.arco-arco > svg { position: absolute; inset: 0; width: 148px; height: 40px; overflow: visible; pointer-events: none; }
+.arco-arco .arco-camino { fill: none; stroke: currentColor; stroke-width: 1.4; opacity: .38; }
+.arco-arco .arco-marca { fill: currentColor; opacity: .5; }
+/* De noche se insinúa el brinco: el camino punteado al nido y unas estrellas */
+.arco-arco :is(.arco-brinco, .arco-nido) { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-dasharray: 1 4; stroke-linecap: round; opacity: 0;
+  transition: opacity var(--sync-ms, 520ms) ease; }
+.arco-arco .arco-estrellas { fill: currentColor; opacity: 0; transition: opacity var(--sync-ms, 520ms) ease; }
+/* Línea recta (Ignacio, 9 dic: «Luz C»): un trazo un poco más firme, las tres paradas más visibles, sin estrellas (eran
+   del cielo del arco) y sin el punteado del brinco; el paso al nido lo dibuja el cuello del «Pop!». */
+.arco-luz-g:not(.arco-es-arco) .arco-arco .arco-camino { stroke-width: 2.2; }
+.arco-luz-g:not(.arco-es-arco) .arco-arco .arco-marca { r: 2.2; }
+.arco-luz-g:not(.arco-es-arco) .arco-arco .arco-estrellas { display: none; }
+.arco-arco .arco-cuello { fill: none; stroke: #E9ECF4; stroke-linecap: round; }
+/* Variante interna «arco» (<html data-luz-control="arco">, issue #118): el brinco punteado y las estrellas de Noche. */
+body[data-atmosphere="noche"] .arco-es-arco .arco-arco :is(.arco-brinco, .arco-estrellas) { opacity: .5; }
+body[data-atmosphere="noche"] .arco-arco .arco-nido { opacity: .5; }
+/* recta: sin brinco punteado ni estrellas */
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .arco-arco .arco-brinco { opacity: .28; }
+/* en Madrugada el rastro hacia el nido */
+.arco-luz-g .arco-orbe { left: 0; top: 0; transition: --o1 var(--ink-ms, 520ms) ease, --o2 var(--ink-ms, 520ms) ease,
+  --o3 var(--ink-ms, 520ms) ease, box-shadow var(--ink-ms, 520ms) ease; will-change: transform; }
+.arco-luz-g:is(.is-arrastrando, .is-guiado) .arco-orbe { transition: none; }
+/* Al dar la vuelta por la derecha, la luna se oculta y el sol sale bajo el horizonte del arco: 46 px, justo bajo el
+   sol en reposo (su borde de abajo queda en 44), para que llegue completo y no aparezca el último trozo de golpe */
+.arco-luz-g.is-horizonte .arco-arco { clip-path: inset(-40px -40px -6px -40px); }
+/* La superficie gira sobre sí misma mientras viaja (la luz del brillo queda fija, como en el cielo) */
+.arco-superficie { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; clip-path: circle(50%); pointer-events: none; }
+.arco-manchas { fill: #E8C773; fill-opacity: .38; opacity: 0; transition: opacity var(--ink-ms, 520ms) ease; }
+.arco-crateres { opacity: 0; transition: opacity var(--ink-ms, 520ms) ease; }
+.arco-orbe[data-luz="dia"] .arco-manchas { opacity: 1; }
+.arco-orbe[data-luz="atardecer"] .arco-manchas { opacity: .45; }
+.arco-orbe:is([data-luz="noche"], [data-luz="madrugada"]) .arco-crateres { opacity: 1; }
+.arco-orbe[data-luz="madrugada"] .arco-crateres { opacity: .7; }
+.arco-luz-g:is(.is-arrastrando, .is-guiado) :is(.arco-manchas, .arco-crateres) { transition: none; }
+.arco-luz-g .arco-aro { inset: -5px; opacity: var(--aro-op, 0); background: conic-gradient(from -90deg, currentColor var(--aro, 0%), transparent 0); }
+.arco-luz-g .arco-onda { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #F3CDBB; opacity: 0; pointer-events: none; }
+.arco-chispas { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 3; }
+.arco-chispa { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: #FFF6EC;
+  box-shadow: 0 0 6px rgba(243, 205, 187, .95); }
+.arco-luz-g .arco-tactil { position: absolute; left: -6px; right: -6px; top: -6px; bottom: -6px; cursor: grab; touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent; z-index: 4; }
+.arco-luz-g.is-arrastrando .arco-tactil { cursor: grabbing; }
+/* Los radios quedan para el teclado y los lectores; el dedo y el ratón van a la zona táctil */
+.arco-luz-g .arco-hit { position: absolute; top: 4px; width: 32px; height: 32px; pointer-events: none; border-radius: 50%; }
+.arco-luz-g .arco-hit[data-luz="dia"] { left: -4px; }
+.arco-luz-g .arco-hit[data-luz="atardecer"] { left: 42px; top: -6px; }
+.arco-luz-g .arco-hit[data-luz="noche"] { left: 88px; }
+.arco-luz-g .arco-hit[data-luz="madrugada"] { left: 120px; }
+.arco-luz-g .arco-nombre { display: grid; width: 116px; text-align: center; font-weight: 600; letter-spacing: .01em; }
+.arco-luz-g .arco-nombre-t { grid-area: 1 / 1; }
+/* En Ajustes el nombre sobra: la fila ya dice «Luz» y el orbe muestra cuál es */
+.atmosphere-row-head .arco-luz-g .arco-nombre { display: none; }
+.atmosphere-row-head .arco-luz-g { margin-right: -8px; }
+/* La fila «Luz» de Ajustes solo donde la cabecera no tiene el control (menos de 520 px) */
+@media (min-width: 560px) {
+html:root #audio-settings .atmosphere-row { display: none !important; }
+}
+/* En el panel de Ajustes (celular) */
+.atmosphere-row-head .arco-luz { margin-left: auto; }
+/* Como la píldora de la casa: en la cabecera solo desde 520 px; abajo vive en Ajustes */
+@media (max-width: 559px) {
+.site-header .arco-luz { display: none !important; }
+}
+/* Ajustes en armonía con la luz: todo el panel cambia al ritmo del resto de la página (--sync-ms). Antes el fondo
+   cambiaba poco a poco, pero el brillo, la sombra, los bordes y el texto cambiaban de golpe; en Día → Noche el texto
+   claro llegaba antes que el fondo oscuro. */
+@property --sh-dia { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --sh-tarde { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --sh-noche { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --sh-mad { syntax: "<color>"; inherits: false; initial-value: transparent; }
+html:root body[data-atmosphere] #audio-settings#audio-settings {
+  --panel-sheen: radial-gradient(ellipse 90% 42% at 50% 0%, var(--sh-dia) 0%, transparent 100%),
+    radial-gradient(ellipse 95% 44% at 50% 0%, var(--sh-tarde) 0%, transparent 100%),
+    radial-gradient(ellipse 75% 42% at 92% 0%, var(--sh-noche) 0%, transparent 100%),
+    radial-gradient(ellipse 95% 42% at 50% 100%, var(--sh-mad) 0%, transparent 100%) !important;
+  --sh-dia: rgba(255, 248, 224, .55); --sh-tarde: rgba(247, 187, 145, 0); --sh-noche: rgba(235, 241, 246, 0); --sh-mad: rgba(232, 160, 132, 0);
+  transition: color var(--sync-ms, 520ms) var(--light-ease), background-color var(--sync-ms, 520ms) var(--light-ease),
+    border-color var(--sync-ms, 520ms) var(--light-ease), box-shadow var(--sync-ms, 520ms) var(--light-ease),
+    --sh-dia var(--sync-ms, 520ms) var(--light-ease), --sh-tarde var(--sync-ms, 520ms) var(--light-ease),
+    --sh-noche var(--sync-ms, 520ms) var(--light-ease), --sh-mad var(--sync-ms, 520ms) var(--light-ease) !important;
+}
+html:root body[data-atmosphere="atardecer"] #audio-settings#audio-settings { --sh-dia: rgba(255, 248, 224, 0); --sh-tarde: rgba(247, 187, 145, .42); }
+html:root body[data-atmosphere="noche"] #audio-settings#audio-settings { --sh-dia: rgba(255, 248, 224, 0); --sh-noche: rgba(235, 241, 246, .18); }
+html:root[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings#audio-settings { --sh-noche: rgba(235, 241, 246, 0); --sh-mad: rgba(232, 160, 132, .22); }
+html:root body[data-atmosphere] #audio-settings#audio-settings *,
+html:root body[data-atmosphere] #audio-settings#audio-settings *::before,
+html:root body[data-atmosphere] #audio-settings#audio-settings *::after {
+  transition: color var(--sync-ms, 520ms) var(--light-ease), background-color var(--sync-ms, 520ms) var(--light-ease),
+    border-color var(--sync-ms, 520ms) var(--light-ease), fill var(--sync-ms, 520ms) var(--light-ease),
+    stroke var(--sync-ms, 520ms) var(--light-ease), box-shadow var(--sync-ms, 520ms) var(--light-ease), opacity 160ms ease !important;
+}
+html:root body[data-atmosphere] #audio-settings#audio-settings :is(.arco-luz-g, .arco-luz-g *) { transition: none !important; }
+html:root body[data-atmosphere] #audio-settings#audio-settings .arco-luz-g .arco-orbe {
+  transition: --o1 var(--ink-ms, 520ms) ease, --o2 var(--ink-ms, 520ms) ease, --o3 var(--ink-ms, 520ms) ease, box-shadow var(--ink-ms, 520ms) ease !important; }
+html:root body[data-atmosphere] #audio-settings#audio-settings .arco-luz-g.is-arrastrando .arco-orbe { transition: none !important; }
+
+/* ===== Z1 A y Z2 C · Resumen «¿Cómo pedir?» y catálogo sin cajas =====
+   Alternativa interna para MACA: <html data-catalogo="libre"> quita la repisa (ver README). */
+/* ===== Z1 ===== */
+/* Paso 0 (A, B y C): fuera los cuatro enlaces que repiten el pie, que está justo abajo */
+html:root body[data-atmosphere] .home-portal-strip { display: none !important; }
+/* A · Lo más simple de la casa: las mismas piezas sin caja; una línea fina arriba de cada una */
+html:root body[data-atmosphere] .step-card { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent) !important; padding: 18px 4px 0 !important; }
+html:root body[data-atmosphere] .zones-panel { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent) !important; padding-inline: 4px !important; }
+/* ===== Z2 ===== */
+/* A, B y C: la foto ya trae su sombra; la tarjeta deja de ser caja. Se quedan el brillo dorado, la inclinación y el foco */
+html:root body[data-atmosphere] .bouquet-card,
+html:root body[data-atmosphere] .bouquet-card:hover,
+html:root body[data-atmosphere] .bouquet-card:active {
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+html:root body[data-atmosphere] .bouquet-grid { row-gap: 30px !important; }
+html:root body[data-atmosphere] .bouquet-body { padding: 6px 8px 0 !important; }
+/* C · Repisa (elegida por Ignacio, 8 dic): cada ramo se para sobre una línea fina, como en la vitrina. El filtro se queda
+   con el subrayado de G, sin punto. A queda como alternativa interna para que MACA la elija. */
+html:not([data-catalogo="libre"]) body[data-atmosphere] .bouquet-frame { border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); padding-bottom: 2px !important; }
+html:not([data-catalogo="libre"]) body[data-atmosphere] .bouquet-body { padding-top: 10px !important; }
+
+/* ===== Ronda de errores de la tanda 2 (Ignacio, 8 dic por la noche): K-31 D, K-32 A, K-33 A, K-34 A, K-35 A, K-36 A ===== */
+
+/* ===== K-31 D · Portada: el sistema de Gemini. Cambia la luz, nunca la arquitectura: botón marino, vino, champaña o
+   platino; arco marfil o vidrio con su marco fino; la tinta de inicio sigue a la luz ===== */
+html:root:root body[data-atmosphere="dia"] { --k-acento: #2E4A63; --k-acento-ink: #FFF8F2; --k-sel: #2E4A63;
+  --k31-arco: #FBF6EE; --k31-linea: rgba(46, 74, 99, .16); --k31-marco: rgba(201, 162, 39, .5); --k31-sombra: rgba(20, 35, 48, .16); --k31-halo: none;
+  --k31-sec-linea: rgba(46, 74, 99, .3); --k31-sec-tinta: #2E4A63; }
+html:root:root body[data-atmosphere="atardecer"] { --k-acento: #5C2A35; --k-acento-ink: #FFF8F4; --k-sel: #5C2A35;
+  --k31-arco: rgba(255, 244, 238, .55); --k31-linea: rgba(150, 95, 90, .26); --k31-marco: rgba(150, 95, 90, .26); --k31-sombra: rgba(99, 46, 58, .08); --k31-halo: none;
+  --k31-sec-linea: rgba(99, 46, 58, .25); --k31-sec-tinta: #5C2A35; }
+html:root:root body[data-atmosphere="noche"] { --k-acento: #DEC284; --k-acento-ink: #0F1A2B; --k-sel: #DEC284;
+  --k31-arco: rgba(255, 248, 235, .04); --k31-linea: rgba(229, 202, 142, .24); --k31-marco: rgba(229, 202, 142, .1); --k31-sombra: transparent;
+  --k31-halo: radial-gradient(ellipse 60% 55% at 50% 58%, rgba(229, 202, 142, .1), transparent 70%);
+  --k31-sec-linea: rgba(245, 240, 230, .28); --k31-sec-tinta: #F5F0E6; }
+html:root:root[data-fase="madrugada"] body[data-atmosphere="noche"] { --k-acento: #E4DAC5; --k-acento-ink: #171426; --k-sel: #E4DAC5;
+  --k31-arco: rgba(235, 228, 252, .04); --k31-linea: rgba(230, 224, 248, .22); --k31-marco: rgba(230, 224, 248, .09); --k31-sombra: transparent;
+  --k31-halo: radial-gradient(ellipse 70% 60% at 88% 8%, rgba(230, 224, 248, .12), transparent 65%);
+  --k31-sec-linea: rgba(235, 230, 248, .28); --k31-sec-tinta: #F2EFF8; }
+html:root body[data-atmosphere] .hero-backdrop { background: var(--k31-halo), var(--k31-arco) !important; border: 1px solid var(--k31-linea) !important;
+  box-shadow: 0 18px 40px -24px var(--k31-sombra) !important; }
+html:root body[data-atmosphere] .hero-backdrop::after { content: ""; position: absolute; inset: 8px; border-radius: 132px 132px 17px 17px; border: 1px solid var(--k31-marco); pointer-events: none; }
+@media (max-width: 959px) { html:root body[data-atmosphere] .hero-backdrop::after { inset: 6px; } }
+html:root:root body[data-atmosphere] .hero-actions .btn-secondary { border-color: var(--k31-sec-linea) !important; color: var(--k31-sec-tinta) !important; }
+/* Tinta cálida en Atardecer (ciruela y malva) y lunar en Noche y Madrugada */
+html:root:root body[data-atmosphere="atardecer"] #view-home :is(h1, h2, h3, .bouquet-name) { color: #3B2328 !important; }
+html:root:root body[data-atmosphere="atardecer"] #view-home :is(.hero-lead, .section-lead, .catalog-lead, .bouquet-desc, .filter-pill:not(.is-active)) { color: #72565B !important; }
+html:root:root body[data-atmosphere="noche"] #view-home :is(h1, h2, h3, .bouquet-name) { color: #F5F0E6 !important; }
+html:root:root body[data-atmosphere="noche"] #view-home :is(.hero-lead, .section-lead, .catalog-lead, .bouquet-desc, .filter-pill:not(.is-active)) { color: #B8C1CE !important; }
+html:root:root[data-fase="madrugada"] body[data-atmosphere="noche"] #view-home :is(h1, h2, h3, .bouquet-name) { color: #F2EFF8 !important; }
+html:root:root[data-fase="madrugada"] body[data-atmosphere="noche"] #view-home :is(.hero-lead, .section-lead, .catalog-lead, .bouquet-desc, .filter-pill:not(.is-active)) { color: #B3ACC4 !important; }
+/* El arco cambia de luz con su propio fundido (ajuste de Ignacio, 8 dic): colores registrados y dos halos propios */
+@property --arco-fondo { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --arco-linea { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --arco-marco { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --arco-sombra { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --arco-halo-n { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --arco-halo-m { syntax: "<color>"; inherits: false; initial-value: transparent; }
+html:root:root body[data-atmosphere="dia"], html:root:root body[data-atmosphere="atardecer"] { --k31-halo-n: rgba(229, 202, 142, 0); --k31-halo-m: rgba(230, 224, 248, 0); }
+html:root:root body[data-atmosphere="noche"] { --k31-halo-n: rgba(229, 202, 142, .1); --k31-halo-m: rgba(230, 224, 248, 0); }
+html:root:root[data-fase="madrugada"] body[data-atmosphere="noche"] { --k31-halo-n: rgba(229, 202, 142, 0); --k31-halo-m: rgba(230, 224, 248, .12); }
+html:root body[data-atmosphere] .hero-backdrop {
+  --arco-fondo: var(--k31-arco); --arco-linea: var(--k31-linea); --arco-marco: var(--k31-marco); --arco-sombra: var(--k31-sombra);
+  --arco-halo-n: var(--k31-halo-n); --arco-halo-m: var(--k31-halo-m);
+  background: radial-gradient(ellipse 60% 55% at 50% 58%, var(--arco-halo-n), transparent 70%),
+    radial-gradient(ellipse 70% 60% at 88% 8%, var(--arco-halo-m), transparent 65%), var(--arco-fondo) !important;
+  border-color: var(--arco-linea) !important; box-shadow: 0 18px 40px -24px var(--arco-sombra) !important;
+  transition: --arco-fondo var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-linea var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-marco var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-sombra var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)),
+    --arco-halo-n var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-halo-m var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)) !important;
+}
+html:root body[data-atmosphere] .hero-backdrop::after { border-color: var(--arco-marco) !important; }
+
+/* ===== K-32 · Visor de reseñas: el papel de cada luz (A) con las flechas a los costados (C), fijas aunque cambie la foto =====
+   Estilos internos para MACA: <html data-visor="vidrio"> (C completa) y <html data-visor="fila"> (flechas de A); ver README. */
+html:root body[data-atmosphere] #proof-dialog { background: var(--k32-papel) !important; color: var(--k32-tinta) !important; border-color: var(--k32-linea) !important; }
+html:root body[data-atmosphere] #proof-dialog :is(.proof-title, .review-tag, .proof-counter) { color: var(--k32-tinta) !important; }
+html:root body[data-atmosphere] #proof-dialog :is(#proof-prev, #proof-next) { background: transparent !important; color: var(--k32-flecha) !important; border: 1px solid var(--k32-flecha-linea) !important; box-shadow: none !important; }
+html:root body[data-atmosphere] #proof-dialog #proof-whatsapp { color: var(--k32-tinta) !important; }
+html:root body[data-atmosphere] #proof-dialog #proof-close { background: var(--k32-papel) !important; color: var(--k32-tinta) !important; border: 1px solid var(--k32-linea) !important; box-shadow: none !important; }
+
+@media (min-width: 720px) {
+  html[data-visor="fila"] body[data-atmosphere] #proof-dialog .proof-nav-row { display: flex !important; justify-content: center !important; gap: 14px !important; }
+  html[data-visor="fila"] body[data-atmosphere] #proof-dialog :is(#proof-prev, #proof-next) { inset: auto; position: relative !important; }
+}html:root body[data-atmosphere="dia"] { --k32-papel: #FFFDF9; --k32-tinta: #2E4A63; --k32-linea: rgba(46, 74, 99, .2); --k32-flecha: #2E4A63; --k32-flecha-linea: rgba(46, 74, 99, .35); }
+html:root body[data-atmosphere="atardecer"] { --k32-papel: #FBF1EA; --k32-tinta: #253E54; --k32-linea: rgba(132, 82, 90, .24); --k32-flecha: #253E54; --k32-flecha-linea: rgba(37, 62, 84, .35); }
+html:root body[data-atmosphere="noche"] { --k32-papel: #1B2C3E; --k32-tinta: #EFE5D8; --k32-linea: rgba(239, 229, 216, .24); --k32-flecha: #EFE5D8; --k32-flecha-linea: rgba(239, 229, 216, .45); }
+html:root[data-fase="madrugada"] body[data-atmosphere="noche"] { --k32-papel: #26223F; --k32-tinta: #EFE5D8; --k32-linea: rgba(236, 228, 255, .24); --k32-flecha: #EFE5D8; --k32-flecha-linea: rgba(236, 228, 255, .45); }
+html[data-visor="vidrio"]:root body[data-atmosphere="dia"] { --k32-papel: rgba(255, 253, 249, .8); --k32-tinta: #2E4A63; --k32-linea: rgba(46, 74, 99, .2); --k32-flecha: #2E4A63; --k32-flecha-linea: rgba(46, 74, 99, .35); }
+html[data-visor="vidrio"]:root body[data-atmosphere="atardecer"] { --k32-papel: rgba(251, 241, 234, .74); --k32-tinta: #253E54; --k32-linea: rgba(132, 82, 90, .24); --k32-flecha: #253E54; --k32-flecha-linea: rgba(37, 62, 84, .35); }
+html[data-visor="vidrio"]:root body[data-atmosphere="noche"] { --k32-papel: rgba(18, 33, 51, .72); --k32-tinta: #EFE5D8; --k32-linea: rgba(239, 229, 216, .24); --k32-flecha: #EFE5D8; --k32-flecha-linea: rgba(239, 229, 216, .45); }
+html[data-visor="vidrio"]:root[data-fase="madrugada"] body[data-atmosphere="noche"] { --k32-papel: rgba(34, 30, 56, .72); --k32-tinta: #EFE5D8; --k32-linea: rgba(236, 228, 255, .24); --k32-flecha: #EFE5D8; --k32-flecha-linea: rgba(236, 228, 255, .45); }
+html[data-visor="vidrio"]:root body[data-atmosphere] #proof-dialog { -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); }
+@media (min-width: 720px) {
+  html[data-visor="vidrio"]:root body[data-atmosphere] #proof-dialog :is(#proof-prev, #proof-next) { background: var(--k32-papel) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+}
+@media (min-width: 720px) {
+  html:not([data-visor="fila"]):root body[data-atmosphere] #proof-dialog :is(#proof-prev, #proof-next) { top: calc(50% - 51px); background: var(--k32-papel) !important; }
+}
+
+/* ===== K-33 A · «Ver en 3D»: el modal no crece; «Ver foto» se recorre y «Pausar» entra a su lado ===== */
+html body #ramo-dialog .dialog-3d-fila { display: flex; justify-content: center; align-items: center; gap: 0; margin: 0 auto; }
+html body #ramo-dialog #dialog-3d-toggle { margin: 0 !important; white-space: nowrap !important; flex: none; transition: transform 320ms cubic-bezier(.2, .8, .2, 1); }
+html body #ramo-dialog #dialog-3d-controls { display: grid !important; grid-auto-flow: column; grid-template-columns: var(--k33-cols, 1fr); column-gap: 8px;
+  margin: 0 !important; padding: 0 0 0 8px !important; opacity: 1;
+  transition: grid-template-columns 360ms cubic-bezier(.2, .8, .2, 1), padding-left 360ms cubic-bezier(.2, .8, .2, 1), opacity 220ms ease 90ms; }
+html body #ramo-dialog #dialog-3d-controls[hidden] { grid-template-columns: var(--k33-cols-0, 0fr); padding-left: 0 !important; opacity: 0; transition-delay: 0ms; }
+html body #ramo-dialog #dialog-3d-controls > .viewer-ctrl-btn { min-width: 0 !important; overflow: hidden; }
+html body #ramo-dialog #dialog-3d-caption { display: none !important; }
+html body #ramo-dialog #dialog-3d-controls [data-viewer-action="top"] { display: none !important; }
+html body #ramo-dialog #dialog-3d-controls .viewer-ctrl-btn { flex: none; white-space: nowrap; }
+html body #ramo-dialog #dialog-3d-controls [data-viewer-action="front"] { display: none !important; }
+
+/* ===== K-34 A · Dock del teléfono: la vista activa lleva la línea de los filtros, no un punto ===== */
+html:root:root body[data-atmosphere] .mobile-view-dock .glass-lens { border-radius: 0 !important; } html:root:root body[data-atmosphere] .mobile-view-dock .glass-lens::after { left: 10px; right: 10px; width: auto; margin-left: 0; bottom: 8px; height: 2px; border-radius: 2px; }
+
+/* ===== K-35 A · «Gíralo en 3D» ligera como la portada: sin caja ni cápsulas, «Pausar» en texto y el subrayado de la casa =====
+   Alternativas internas para MACA: <html data-vitrina="arco"> (B · el arco de la portada) y
+   <html data-vitrina="repisa"> (C · repisa de fotos); ver README. */
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-card { background: transparent !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-stage-col { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-info-col { background: transparent !important; }
+html:root:root body[data-atmosphere] #vitrina-3d .viewer-controls [data-viewer-action]:not([data-viewer-action="toggle-rotate"]) { display: none !important; }
+html:root:root body[data-atmosphere] #vitrina-3d .viewer-controls .viewer-ctrl-btn { background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  text-decoration: underline; text-underline-offset: .3em; text-decoration-thickness: 1px; }
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb, html:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb.is-active { position: relative; background: transparent !important; background-image: none !important;
+  border-color: transparent !important; box-shadow: none !important; color: var(--cielo-card-ink, #2E4A63) !important; }
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; border-radius: 2px;
+  background: var(--k-sel); transform: scaleX(0); transition: transform 260ms cubic-bezier(.2, .8, .2, 1); }
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb.is-active::after { transform: scaleX(1); }
+html:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb img { background-color: transparent !important; }
+html[data-vitrina="arco"]:root:root body[data-atmosphere] #vitrina-3d .showcase-stage-col { border-radius: 160px 160px 22px 22px !important; background: var(--k31-halo, none), var(--k31-arco) !important; border: 1px solid var(--k31-linea) !important; position: relative; overflow: hidden; }
+html[data-vitrina="arco"]:root:root body[data-atmosphere] #vitrina-3d .showcase-stage-col::after { content: ""; position: absolute; inset: 8px; border-radius: 152px 152px 16px 16px; border: 1px solid var(--k31-marco); pointer-events: none; }
+html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumbs { border-bottom: 1px solid var(--cielo-card-line, rgba(46, 74, 99, .22)); padding-bottom: 6px !important; gap: 6px !important; flex-wrap: wrap; }
+html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb { font-size: 0 !important; padding: 4px !important; min-height: 0 !important; gap: 0 !important; transition: transform 220ms cubic-bezier(.2, .8, .2, 1) !important; }
+html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb img { width: 56px !important; height: 56px !important; border-radius: 0 !important; padding: 0 !important; }
+html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb.is-active { transform: translateY(-4px); }
+html[data-vitrina="repisa"]:root:root body[data-atmosphere] #vitrina-3d .showcase-thumb::after { left: 10px; right: 10px; bottom: -4px; }
+
+/* ===== K-36 A · Nosotras en el teléfono: el título sube con la cabecera y abajo ya no se amontona ===== */
+@supports (animation-timeline: scroll()) {
+  @media (max-width: 679px) and (prefers-reduced-motion: no-preference) {
+    html:root body #view-nosotras.has-founder-motion .founder-frame { animation: k36-sube linear both; animation-timeline: scroll(root); animation-range: 0 101px; }
+  }
+}
+@keyframes k36-sube { from { padding-top: max(101px, min(13dvh, 114px)); } to { padding-top: calc(env(safe-area-inset-top, 0px) + 18px); } }
+
+/* ===== Ajustes de Ignacio en el celular (9 dic) ===== */
+/* «Gíralo en 3D» en el celular: la fila de ramos muestra la misma barra que el mazo de polaroids de Reseñas (solo la
+   barrita, del color de la tinta y sin fondo), para no confundirla con el subrayado del ramo elegido. */
+@media (max-width: 639px) {
+  html body[data-atmosphere] #vitrina-3d .showcase-thumbs { scrollbar-color: var(--cielo-card-ink) transparent !important; scrollbar-width: thin !important; }
+  html body[data-atmosphere] #vitrina-3d .showcase-thumbs::-webkit-scrollbar { display: block !important; height: 6px; }
+  html body[data-atmosphere] #vitrina-3d .showcase-thumbs::-webkit-scrollbar-track { background: transparent; }
+  html body[data-atmosphere] #vitrina-3d .showcase-thumbs::-webkit-scrollbar-thumb { background: var(--cielo-card-ink); border-radius: 999px; }
+}
+/* Ambiente abierto en pantalla táctil: lo de atrás no recibe el dedo y tocar afuera solo cierra el panel. Sostener la
+   luna ya no abre el menú de la foto de abajo (Chrome en Android busca una imagen cerca del dedo aunque esté tapada).
+   Producción (10 dic): luz-de-tarde.js pone data-ajustes en <html> mientras el panel se ve; con :has() en body cada
+   cambio de luz recalculaba todas las piezas de la página en el celular. */
+@media (hover: none), (pointer: coarse) {
+  html[data-ajustes] body :is(.landing-view, .landing-view *, .site-footer, .site-footer *,
+    .mobile-view-dock, .mobile-view-dock *, #wa-fab, #wa-fab *) { pointer-events: none !important; }
+}
+.arco-luz-g, .arco-luz-g * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#audio-settings .atmosphere-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* El ramo elegido en el celular, sin línea: la barra de la fila ya es una línea y dos juntas se ven mal (Ignacio, 9 dic).
+   Su foto sube (el gesto de la casa) y queda entera; los demás se quedan atrás, con la foto tenue y la tinta al 80 %.
+   En escritorio y con la repisa interna sigue el subrayado. */
+@media (max-width: 639px) {
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-thumb::after { display: none; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-thumb { color: color-mix(in srgb, var(--cielo-card-ink, #2E4A63) 80%, transparent) !important; transition: color 260ms ease; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-thumb img { opacity: .5; filter: saturate(.7);
+    transition: opacity 260ms ease, filter 260ms ease, transform 260ms cubic-bezier(.2, .8, .2, 1); }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-thumb.is-active { color: var(--cielo-card-ink, #2E4A63) !important; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-thumb.is-active img { opacity: 1; filter: none; transform: translateY(-3px); }
+}
+/* La vitrina 3D cabe en una pantalla del celular (Ignacio, 9 dic): el tipo, el nombre y la descripción empujaban la fila
+   de ramos fuera de la vista; había que bajar a elegir y volver a subir para ver el ramo. Ahora la fila va justo bajo el
+   modelo y la foto marcada dice cuál es; el texto queda solo para el lector de pantalla. Después, el botón de pedir. */
+@media (max-width: 639px) {
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d :is(#showcase-style, #showcase-name, #showcase-desc) {
+    position: absolute !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important;
+    overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; border: 0 !important; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-thumbs { order: -1; margin-top: 0 !important; }
+  /* Sin los 60 px de aire entre «Vista 3D ilustrativa» y la fila: del título al botón cabe en el S21 (unos 646 px útiles) */
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-stage-col { padding-bottom: 4px !important; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-info-col { padding-top: 0 !important; }
+}
+/* Z3–Z5 (9 dic): en el celular las flechas del visor quietas. Iban en la fila bajo la foto y saltaban hasta 58 px porque
+   el alto de la foto (305–400 px) y del título (1 o 2 renglones) cambia en cada reseña. El marco de la foto guarda su
+   alto (el mismo tope de 50 dvh) y centra la foto; el título guarda dos renglones. Es el mismo arreglo que en escritorio. */
+@media (max-width: 719px) {
+  html:root body[data-atmosphere] #proof-dialog .proof-frame-wrap { height: 50dvh; display: flex; align-items: center; justify-content: center; }
+  html:root body[data-atmosphere] #proof-dialog .proof-title { min-height: 2.5em; display: flex; align-items: flex-end; justify-content: center; }
+}
+/* Z4 A · Redes sin círculos (Ignacio, 9 dic): los 9 accesos en el mismo orden, con el ícono o la cifra sobre su nombre,
+   como los íconos de la cabecera de G. En el celular, la barrita delgada de la fila del 3D cuenta que la fila se desliza.
+   Desde Z4 B es el estilo interno <html data-redes="nueve">; los círculos de antes, <html data-redes="circulos">. */
+html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlight-ring { width: auto !important; height: 30px !important; padding: 0 !important; background: none !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlight-inner { width: auto !important; height: auto !important; background: none !important; border: 0 !important;
+  border-radius: 0 !important; font-size: 1.0625rem; line-height: 30px; }
+html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlight-story { gap: 4px; min-width: 64px; }
+html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlights-rail { gap: 10px; }
+@media (max-width: 639px) {
+  html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlights-rail { scrollbar-color: var(--cielo-card-ink) transparent !important; scrollbar-width: thin !important; padding-bottom: 12px !important; }
+  html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlights-rail::-webkit-scrollbar { display: block !important; height: 6px; }
+  html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlights-rail::-webkit-scrollbar-track { background: transparent; }
+  html:not([data-redes="circulos"]):root body[data-atmosphere] #view-redes .highlights-rail::-webkit-scrollbar-thumb { background: var(--cielo-card-ink); border-radius: 999px; }
+}
+/* Z4 B · Redes con Instagram, Facebook y TikTok, lado a lado (Ignacio, 9 dic; TikTok reemplazó a WhatsApp ese día). Ícono a la izquierda del nombre; desde
+   1100 px las tres van a la derecha del título, al pie de su último renglón. Sin el hueco de 66–76 px antes de los filtros.
+   Estilos internos: <html data-redes="nueve"> (los 9 accesos sin círculo) y <html data-redes="circulos"> (en círculo). */
+html:not([data-redes]):root body[data-atmosphere] #view-redes .highlights-rail > :not(.red-historia) { display: none !important; }
+/* El TikTok de la casa dibuja 12 × 14 px de tinta y los otros dos 17–18 px de alto: aquí crece 1.25 con el trazo de Instagram. */
+html:not([data-redes]):root body[data-atmosphere] #view-redes .red-historia[href*="tiktok"] svg { transform: scale(1.25); transform-origin: 50% 50%; stroke-width: 1.52; }
+html:not([data-redes]):root body[data-atmosphere] #view-redes .highlights-rail { overflow: visible !important; scrollbar-width: none !important; padding-bottom: 6px !important; gap: 12px !important; }
+html:not([data-redes]):root body[data-atmosphere] #view-redes .highlights-rail::-webkit-scrollbar { display: none !important; }
+html:not([data-redes]):root body[data-atmosphere] #view-redes .midnight-hero { padding-bottom: 8px !important; }
+html:not([data-redes]):root body[data-atmosphere] #view-redes .midnight-hero + .section { padding-top: 14px !important; }
+html:not([data-redes]):root body[data-atmosphere] #view-redes .highlight-story { flex-direction: row !important; gap: 6px !important; min-width: 0 !important; padding: 4px 0 !important; }
+@media (min-width: 1100px) {
+  html:not([data-redes]):root body[data-atmosphere] #view-redes .highlights-rail { gap: 24px !important; margin-top: 0 !important; padding-bottom: 10px !important; }
+  html:not([data-redes]):root body[data-atmosphere] #view-redes .midnight-hero .container { display: grid; grid-template-columns: max-content 1fr; column-gap: 48px; align-items: end; }
+  html:not([data-redes]):root body[data-atmosphere] #view-redes .midnight-hero .container > .chroma-kicker, html:not([data-redes]):root body[data-atmosphere] #view-redes .midnight-hero .container > h1 { grid-column: 1; }
+  html:not([data-redes]):root body[data-atmosphere] #view-redes .midnight-hero .container > .elastic-viewport { grid-column: 2; grid-row: 2; justify-self: end; }
+}
+/* Flechas de Nosotras (bug 2, Ignacio, 9 dic: al subir y bajar, en Stephanie dejaron de dibujarse). La tinta se recorta en
+   el <svg> y no en su <path>: Chrome no siempre repinta un recorte de un hijo de SVG que cambia por una variable heredada. */
+@media (prefers-reduced-motion: no-preference) {
+  html:root .has-founder-motion .founder-arrow path { clip-path: none !important; }
+  html:root .has-founder-motion .founder-arrow { clip-path: inset(-6px calc((1 - var(--ink-in, 1)) * (100% + 12px) - 6px) -6px -6px); }
+}
+/* Letras de Atardecer en todos los apartados (Ignacio, 9 dic: «en otros lados sigue siendo azul en vez del rojizo»). La
+   tinta ciruela del inicio y el catálogo (#3B2328) y su malva (#72565B) en lugar del azul; fondos, botones y fotos quedan igual. */
+html:root:root body[data-atmosphere="atardecer"] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) { --chroma-ink: #3B2328; --cielo-card-ink: #3B2328; --r8e-ink: #3B2328; --color-ink: #3B2328; --color-text: #3B2328;
+  --founder-ink: #3B2328; --r8e-muted: #72565B; }
+html:root:root body[data-atmosphere="atardecer"] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) :is(.chroma-display, .chroma-lead, .cp-text-link, .cp-s1-cue, h1, h2, h3) { color: #3B2328 !important; }
+html:root:root body[data-atmosphere="atardecer"] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) :is(.policy-faq-answer, .policy-updated-note, .spotlight-meta, .marquee-item, .marquee-sep, .review-context, .review-quote,
+  .redes-sigue, .redes-sigue a, .founder-note dt) { color: #3B2328 !important; }
+html:root:root body[data-atmosphere="atardecer"] #view-nosotras p:not([class]) { color: #3B2328 !important; }
+/* Sin Zzz (Ignacio, 9 dic): el grupo de sonido guarda el ancho de sus tres botones (3 × 48 px). Sin ese ancho, a 1440
+   se encogía a 118 px y los botones se salían por la izquierda hacia la navegación. */
+@media (min-width: 560px) {
+  html body .header-inner .sound-control-wrap { width: 144px; }
+}
+/* El logo en Cómo pedir también: el mismo vino de los demás apartados en Atardecer, no el azul. */
+html:root:root body[data-atmosphere="atardecer"][data-active-view="como-pedir"] .brand-link picture { background: var(--tarde-act, #84525A) !important; }
+/* Fila «Luz» de Ajustes en el celular (Ignacio, 9 dic: «muy torpe y el espacio está muy pequeño para el dedo»; eligió C):
+   la línea baja a su propio renglón bajo la palabra «Luz», a todo lo ancho del panel, 1.68 veces más grande (256 × 67 px,
+   luna de 40 px y paradas a 77 px). */
+@media (max-width: 559px) {
+  html:root #audio-settings .atmosphere-row-head { flex-wrap: wrap !important; row-gap: 2px; }
+  html:root #audio-settings .atmosphere-row-head .arco-luz-g { order: 3; flex-basis: 100%; justify-content: center; margin: 0 !important; }
+  html:root #audio-settings .atmosphere-row-head .arco-luz { margin-inline: auto !important; }
+  html:root #audio-settings .arco-luz-g .arco-arco { zoom: 1.68; }
+}
+/* Shhh B (Ignacio, 9 dic: «Ssh: B Junto a la luna»). Sin la caja desenfocada (en la web dejaba un borde recto): una sombra
+   suave sin bordes. Un solo crema y la estrella dorada. Las palabras entran de borrosas a nítidas una tras otra y al irse
+   se desenfocan. En la web sale bajo la luna de la cabecera, alineado a la derecha; «Shhh…» se escribe de izquierda a
+   derecha y la frase va en la letra de la página, más chica. */
+html:root body .motivo-egg { transform: none !important; translate: 0 0 !important; transition: opacity 0s, visibility 0s !important; }
+html:root body .motivo-egg.is-leaving { opacity: 1 !important; visibility: visible !important; }
+html:root body .motivo-egg::before { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; -webkit-mask-image: none !important; mask-image: none !important;
+  inset: -34px -56px !important; background: radial-gradient(closest-side, rgba(14, 11, 30, .62), rgba(14, 11, 30, .34) 55%, rgba(14, 11, 30, 0)) !important;
+  opacity: 0; transition: opacity 700ms ease; }
+html:root body .motivo-egg.is-on::before { opacity: 1; }
+html:root body .motivo-egg.is-leaving::before { opacity: 0; transition-duration: 460ms; }
+html:root body .motivo-egg :is(.motivo-egg-kicker, .motivo-egg-line) { color: #FFF1E6 !important; text-shadow: 0 1px 14px rgba(10, 8, 24, .9), 0 0 3px rgba(10, 8, 24, .55) !important; }
+html:root body .motivo-egg .egg-w { display: inline-block; opacity: 0; filter: blur(8px); transform: translateY(5px);
+  transition: opacity 620ms cubic-bezier(.22, 1, .36, 1), filter 760ms cubic-bezier(.22, 1, .36, 1), transform 760ms cubic-bezier(.22, 1, .36, 1);
+  transition-delay: calc(var(--i) * 70ms + 120ms); }
+html:root body .motivo-egg.is-on .egg-w { opacity: 1; filter: blur(0); transform: none; }
+html:root body .motivo-egg.is-leaving .egg-w { opacity: 0; filter: blur(6px); transform: translateY(-4px); transition-duration: 440ms; transition-delay: calc(var(--i) * 6ms); }
+html:root body .motivo-egg .motivo-egg-star { color: #FFEBB0 !important; opacity: 0; transform: scale(.4) rotate(-40deg); transition: opacity 500ms ease, transform 700ms cubic-bezier(.34, 1.56, .64, 1); }
+html:root body .motivo-egg.is-on .motivo-egg-star { opacity: 1; transform: none; }
+html:root body .motivo-egg.is-leaving .motivo-egg-star { opacity: 0; transition-duration: 300ms; }
+html:root body .motivo-egg[data-donde="luna"] { left: auto !important; right: var(--egg-luna-right, 16px) !important; top: var(--egg-luna-top, 90px) !important; width: auto !important;
+  max-width: 260px; text-align: right !important; padding: 6px 4px !important; }
+html:root body .motivo-egg[data-donde="luna"]::before { inset: -26px -40px !important; }
+/* S21 (9 dic): en el celular el susurro sale sobre los botones de la portada (360 × 717); sin la caja, sobre el botón crema
+   no se leía. Ahí la sombra es más oscura, sigue sin bordes. */
+html:root body .motivo-egg:not([data-donde="luna"])::before { background: radial-gradient(closest-side, rgba(14, 11, 30, .86), rgba(14, 11, 30, .66) 58%, rgba(14, 11, 30, 0)) !important; }
+html:root body .motivo-egg .motivo-egg-kicker { font-style: italic !important; font-size: clamp(1.5rem, 4.4vw, 1.8rem) !important; }
+html:root body .motivo-egg .motivo-egg-kicker > span { -webkit-mask-image: linear-gradient(90deg, #000 0 40%, transparent 60% 100%); mask-image: linear-gradient(90deg, #000 0 40%, transparent 60% 100%);
+  -webkit-mask-size: 250% 100%; mask-size: 250% 100%; -webkit-mask-position: 100% 0; mask-position: 100% 0;
+  transition: -webkit-mask-position 900ms cubic-bezier(.5, 0, .2, 1) 150ms, mask-position 900ms cubic-bezier(.5, 0, .2, 1) 150ms; }
+html:root body .motivo-egg.is-on .motivo-egg-kicker > span { -webkit-mask-position: 0 0; mask-position: 0 0; }
+html:root body .motivo-egg .motivo-egg-kicker > span .egg-w { opacity: 1; filter: none; transform: none; }
+html:root body .motivo-egg.is-leaving .motivo-egg-kicker > span .egg-w { opacity: 0; filter: blur(6px); }
+html:root body .motivo-egg .motivo-egg-line { font-family: var(--font-sans, system-ui), sans-serif !important; font-size: 14px !important; line-height: 1.45 !important; letter-spacing: .01em; color: rgba(255, 241, 230, .9) !important; }
+/* S21 (10 dic, Ignacio: «cuando scrolleas se sale del dock el mensaje»): el mensaje se ancla desde abajo, como el dock;
+   anclado desde arriba se quedaba quieto mientras la barra de Chrome se escondía y el dock bajaba con ella. */
+/* Shhh B en el dock (Ignacio, 10 dic: «B Shh dentro del dock»). En el celular el susurro ocupa el dock por 3 s en lugar
+   de las pestañas: no tapa la portada ni sus botones (en el S21 caía sobre «Pide tu ramo por WhatsApp»). Sin sombra propia:
+   el fondo es el del dock. */
+html:root body .motivo-egg[data-sitio="dock"] { left: var(--egg-dock-left) !important; top: auto !important; bottom: var(--egg-dock-bottom, 10px) !important; width: var(--egg-dock-w) !important; max-width: none !important; height: var(--egg-dock-h);
+  display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 12px !important; text-align: center !important; }
+html:root body .motivo-egg[data-sitio="dock"]::before { display: none; }
+html:root body .motivo-egg[data-sitio="dock"] .motivo-egg-kicker { font-size: 1.2rem !important; line-height: 1.1 !important; }
+html:root body .motivo-egg[data-sitio="dock"] .motivo-egg-line { font-size: 12px !important; line-height: 1.3 !important; }
+html:root body .mobile-view-dock > * { transition: opacity 360ms ease 120ms; }
+html:root body .mobile-view-dock.con-susurro > * { opacity: 0; pointer-events: none; transition: opacity 260ms ease; }
+/* Viñeta B (Ignacio, 10 dic: «B la luz viene del sol»). En Atardecer la sombra deja de ser un anillo: luz cálida arriba a
+   la derecha y una sombra suave abajo a la izquierda, como luz de ventana a esa hora. Entra a lo largo del viaje del cielo
+   (luz-cielo.js la anima); sin transición CSS encima: al terminar el viaje la reiniciaba desde 0 a 360 px. */
+html:root body .cielo-vt { background: radial-gradient(120% 95% at 92% 4%, rgba(255, 206, 140, .16), rgba(255, 206, 140, 0) 52%), radial-gradient(85% 75% at 0% 100%, rgba(66, 38, 36, .26), rgba(66, 38, 36, 0) 62%) !important; }
+html:root body .cielo-et { display: none; }
+/* El ramo abierto: su fondo entra con un fundido (antes aparecía de golpe) y sale como antes. En Atardecer recibe la misma
+   luz: más claro arriba a la derecha, su sombra cae hacia abajo a la izquierda. */
+html:root body .ramo-dialog[open]::backdrop { opacity: 1; transition: opacity 560ms cubic-bezier(.22, 1, .36, 1); }
+@starting-style { html:root body .ramo-dialog[open]::backdrop { opacity: 0; } }
+html:root body .ramo-dialog.is-closing::backdrop { opacity: 0; transition-duration: 250ms; }
+html:root body[data-atmosphere="atardecer"] .ramo-dialog::backdrop { background: radial-gradient(60% 55% at 70% 26%, rgba(255, 214, 150, .2), rgba(255, 214, 150, 0) 60%), radial-gradient(130% 120% at 18% 96%, rgba(28, 16, 20, .9), rgba(46, 28, 32, .58) 72%) !important; }
+html:root body[data-atmosphere="atardecer"] .ramo-dialog[open] { box-shadow: -22px 34px 80px rgba(20, 10, 14, .5), 0 0 46px rgba(243, 210, 122, .24) !important; }
+@media (prefers-reduced-motion: reduce) {
+  html:root body .ramo-dialog[open]::backdrop { transition-duration: 160ms; }
+}
+html:root body .motivo-egg .motivo-egg-line .egg-w { transition-delay: calc(var(--i) * 55ms + 620ms); }
+/* Shhh sin cortes (Ignacio, 10 dic: «el texto desaparece de golpe […] no está sincronizado con el SHH»). La frase heredaba al
+   irse su retraso de entrada (620 ms) y la página la quitaba a los 560 ms: se borraba de golpe. Ahora «Shhh…», la estrella y
+   la frase se desvanecen juntas con la misma curva, una palabra tras otra; la sombra se va un poco después. */
+@media (prefers-reduced-motion: no-preference) {
+  html:root body .motivo-egg.is-leaving :is(.motivo-egg-kicker, .motivo-egg-line) .egg-w { transition-duration: 560ms; transition-timing-function: cubic-bezier(.4, 0, .2, 1); transition-delay: calc(var(--i) * 12ms); }
+  html:root body .motivo-egg.is-leaving .motivo-egg-star { transition-duration: 560ms; }
+  html:root body .motivo-egg.is-leaving::before { transition-duration: 680ms; transition-delay: 120ms; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root body .motivo-egg .egg-w, html:root body .motivo-egg .motivo-egg-star { filter: none; transform: none; transition: opacity 200ms ease; transition-delay: 0s; }
+  html:root body .motivo-egg .motivo-egg-kicker > span { -webkit-mask-image: none; mask-image: none; transition: none; }
+}
+/* Letras C (Ignacio, 9 dic: «un renglón bajo la cabecera»). Un renglón centrado bajo la cabecera, fijo al bajar por la
+   página, en la letra de Madrugada. Las palabras entran de borrosas a nítidas y se encienden de 45 % a 100 % al ritmo del
+   renglón; las palabras clave en el dorado de la estrella. Queda debajo de Ajustes, el dock y WhatsApp. */
+html:root .madrugada-lyrics-stage.is-linea { z-index: 87; }
+html:root .madrugada-linea { position: absolute; left: 50%; translate: -50% 0; top: var(--linea-arriba, 70px); width: min(calc(100vw - 32px), 640px); text-align: center;
+  font-family: "MACA Madrugada", var(--font-serif), Georgia, serif; font-size: 1.28rem; line-height: 1.3; opacity: 0; transition: opacity 900ms ease; }
+@media (min-width: 900px) { html:root .madrugada-linea { font-size: 1.6rem; } }
+html:root .madrugada-linea.is-vivo { opacity: 1; }
+html:root .madrugada-linea .madrugada-linea-r { position: absolute; left: 0; right: 0; top: 0; margin: 0; color: #FFF1E6; text-shadow: 0 1px 3px rgba(10, 8, 24, .85), 0 0 18px rgba(10, 8, 24, .75); }
+html:root .madrugada-linea .madrugada-linea-w { display: inline-block; color: color-mix(in srgb, #FFF1E6 calc(45% + var(--p, 0) * 55%), transparent);
+  opacity: 0; filter: blur(8px); transform: translateY(6px);
+  transition: opacity 560ms ease, filter 700ms cubic-bezier(.22, 1, .36, 1), transform 700ms cubic-bezier(.22, 1, .36, 1), color 160ms linear;
+  transition-delay: calc(var(--k, 0) * 60ms), calc(var(--k, 0) * 60ms), calc(var(--k, 0) * 60ms), 0s; }
+html:root .madrugada-linea .madrugada-linea-w.is-clave { color: color-mix(in srgb, #FFEBB0 calc(45% + var(--p, 0) * 55%), transparent); }
+html:root .madrugada-linea .is-dentro .madrugada-linea-w { opacity: 1; filter: none; transform: none; }
+html:root .madrugada-linea .is-sale .madrugada-linea-w { opacity: 0; filter: blur(6px); transform: translateY(-6px); transition-duration: 420ms; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) {
+  html:root .madrugada-linea .madrugada-linea-w { filter: none !important; transform: none !important; transition: opacity 200ms ease, color 160ms linear; transition-delay: 0s; }
+}
+/* Barra superior C (Ignacio, 10 dic: «C», correcciones de Gemini). El menú al centro y los controles juntos, con una línea
+   fina entre los dos; el riel de la luz en el eje del menú; los enlaces que no estás viendo al 74 % y los íconos apagados al
+   55 %; tinta ciruela en Atardecer; al pasar el mouse, cada ícono dice qué hace y su estado; arriba solo «MACA» (el nombre
+   completo sigue en el pie y en el texto alternativo del logo). */
+
+@media (min-width: 900px) {
+  html:root body .site-header .header-inner { justify-content: flex-start !important; }
+  html:root body .site-header .view-nav { margin-inline: auto !important; }
+  html:root body .site-header .header-inner > .arco-luz-g { margin-left: 4px !important; translate: 0 4px; }
+}
+html:root body .site-header .view-nav-pill:not(.is-active) { opacity: .74; transition: opacity 160ms ease; }
+html:root body .site-header .view-nav-pill:not(.is-active):is(:hover, :focus-visible) { opacity: 1; }
+html:root body .site-header .sound-toggle[aria-pressed="false"] { opacity: .55; transition: opacity 160ms ease; }
+html:root body .site-header .sound-toggle[aria-pressed="false"]:is(:hover, :focus-visible) { opacity: .9; }
+html:root body[data-atmosphere="atardecer"] .site-header :is(.arco-nombre, .sound-toggle) { color: #6A3C45 !important; }
+@media (min-width: 900px) {
+  html:root body .site-header .sound-control-wrap { position: relative; margin-left: 22px !important; }
+  html:root body .site-header .sound-control-wrap::before { content: ""; position: absolute; left: -12px; top: 50%; width: 1px; height: 16px; margin-top: -8px; background: currentColor; opacity: .16; }
+  
+}
+html:root body .site-header .sound-toggle { position: relative; }
+html:root body .site-header .barra-tip { display: none; position: absolute; top: calc(100% - 4px); left: 50%; translate: -50% 0; white-space: nowrap; font: 500 12px/1.2 var(--font-sans, system-ui), sans-serif; letter-spacing: .01em;
+  pointer-events: none; opacity: 0; transform: translateY(-3px); transition: opacity 160ms ease, transform 160ms ease; text-shadow: 0 0 10px var(--tip-halo, rgba(255, 253, 249, .95)), 0 0 2px var(--tip-halo, rgba(255, 253, 249, .95)); }
+html:root body:is([data-atmosphere="noche"]) .site-header .barra-tip { --tip-halo: rgba(10, 14, 28, .9); }
+/* Solo con mouse y en la web: en el celular la etiqueta de Ajustes se salía por la derecha y ensanchaba la página (10 dic). */
+@media (hover: hover) and (min-width: 900px) { html:root body .site-header .barra-tip { display: block; } }
+@media (hover: hover) { html:root body .site-header .sound-toggle:is(:hover, :focus-visible) .barra-tip, html:root body .site-header .sound-toggle.tip-vivo .barra-tip { opacity: 1; transform: none; transition-delay: 150ms; } }
+html:root body .site-header .sound-toggle[aria-pressed="false"] .barra-tip { opacity: 0; }
+@media (hover: hover) { html:root body .site-header .sound-toggle[aria-pressed="false"]:is(:hover, :focus-visible) .barra-tip, html:root body .site-header .sound-toggle[aria-pressed="false"].tip-vivo .barra-tip { opacity: 1; } }
+html:root body .site-header .brand-link { overflow: hidden; align-items: flex-start !important; height: calc(var(--logo-w, 158px) * 520 / 1200 * .765); }
+html:root body .site-header .brand-wordmark { width: var(--logo-w, 158px) !important; }
+@media (min-width: 900px) { html:root body .site-header { --logo-w: 220px; } }
+/* Arco B · nicho iluminado (Ignacio, 10 dic: «Arco del héroe en Noche y Madrugada: B», sugerencia de Gemini). var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1))n Noche y
+   Madrugada el arco deja de tener el tono del cielo: por dentro se hunde hacia la base como una repisa, con un foco detrás
+   del ramo del centro (champaña en Noche; perla y hacia la luna en Madrugada); una luz de 1 px roza el borde de arriba, la
+   sombra de contacto se aprieta y los ramos bajan 7 % de luz. Todo cambia con el fundido de la luz (colores registrados;
+   el filtro de los ramos tiene la misma lista de funciones en todas las luces para que se interpole). */
+@property --nicho-foco-n { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --nicho-foco-m { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --nicho-arriba { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --nicho-abajo { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --nicho-luz { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --nicho-repisa { syntax: "<color>"; inherits: false; initial-value: transparent; }
+@property --nicho-piso-medio { syntax: "<color>"; inherits: false; initial-value: rgba(46, 74, 99, .045); }
+html:root:root body[data-atmosphere] { --k37-foco-n: rgba(235, 205, 150, 0); --k37-foco-m: rgba(220, 226, 255, 0); --k37-arriba: rgba(255, 255, 255, 0); --k37-abajo: rgba(5, 11, 22, 0);
+  --k37-luz: rgba(255, 240, 210, 0); --k37-repisa: rgba(4, 9, 18, 0); --k37-luz-x: 0px; --k37-piso-medio: rgba(46, 74, 99, .045); --k37-piso-blur: 0px; }
+html:root:root:root:not([data-fase="madrugada"]) body[data-atmosphere="noche"] { --k31-arco: rgba(255, 248, 235, 0); --k31-halo-n: rgba(229, 202, 142, 0); --k31-linea: rgba(235, 205, 150, .16);
+  --k37-foco-n: rgba(235, 205, 150, .09); --k37-arriba: rgba(255, 255, 255, .04); --k37-abajo: rgba(5, 11, 22, .34); --k37-luz: rgba(255, 240, 210, .12); --k37-repisa: rgba(4, 9, 18, .65);
+  --k37-piso-medio: rgba(3, 6, 14, .28); --k37-piso-blur: 6px; }
+html:root:root:root[data-fase="madrugada"] body[data-atmosphere="noche"] { --k31-arco: rgba(235, 228, 252, 0); --k31-halo-m: rgba(230, 224, 248, 0); --k31-linea: rgba(220, 226, 255, .16);
+  --k37-foco-m: rgba(220, 226, 255, .1); --k37-arriba: rgba(220, 225, 255, .045); --k37-abajo: rgba(10, 10, 28, .38); --k37-luz: rgba(235, 240, 255, .16); --k37-repisa: rgba(7, 7, 22, .68); --k37-luz-x: -1px;
+  --k37-piso-medio: rgba(3, 6, 14, .28); --k37-piso-blur: 6px; }
+html:root:root body[data-atmosphere] .hero-backdrop {
+  --nicho-foco-n: var(--k37-foco-n); --nicho-foco-m: var(--k37-foco-m); --nicho-arriba: var(--k37-arriba); --nicho-abajo: var(--k37-abajo); --nicho-luz: var(--k37-luz); --nicho-repisa: var(--k37-repisa);
+  background: radial-gradient(62% 58% at 50% 44%, var(--nicho-foco-n) 0%, transparent 72%), radial-gradient(64% 60% at 62% 38%, var(--nicho-foco-m) 0%, transparent 74%),
+    radial-gradient(ellipse 60% 55% at 50% 58%, var(--arco-halo-n), transparent 70%), radial-gradient(ellipse 70% 60% at 88% 8%, var(--arco-halo-m), transparent 65%),
+    linear-gradient(180deg, var(--nicho-arriba) 0%, var(--nicho-abajo) 100%), var(--arco-fondo) !important;
+  box-shadow: 0 18px 40px -24px var(--arco-sombra), inset var(--k37-luz-x) 1px 0 var(--nicho-luz), inset 0 -22px 32px -12px var(--nicho-repisa) !important;
+  transition: --arco-fondo var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-linea var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-marco var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-sombra var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-halo-n var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --arco-halo-m var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)),
+    --nicho-foco-n var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --nicho-foco-m var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --nicho-arriba var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --nicho-abajo var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --nicho-luz var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)), --nicho-repisa var(--arco-ms, 640ms) var(--light-ease, cubic-bezier(.37, 0, .63, 1)) !important;
+}
+html:root:root body[data-atmosphere] .hero-floor-shadow { --nicho-piso-medio: var(--k37-piso-medio); left: 13%; right: 13%; height: 24px;
+  background: radial-gradient(ellipse at center, var(--k29-piso) 0%, var(--nicho-piso-medio) 52%, transparent 76%) !important; filter: blur(var(--k37-piso-blur));
+  transition: --k29-piso 900ms var(--light-ease, ease), --nicho-piso-medio 900ms var(--light-ease, ease), filter 900ms var(--light-ease, ease) !important; }
+html:root:root body[data-atmosphere="noche"] .hero-floor-shadow { --k29-piso: rgba(3, 6, 14, .72); }
+html:root:root body[data-atmosphere="noche"] .hero-floor-shadow::before { opacity: 0; }
+html:root:root body[data-atmosphere] .hero-cutout img { filter: brightness(1) contrast(1) drop-shadow(0 10px 14px rgba(18, 30, 42, .16)) !important; }
+html:root:root body[data-atmosphere="noche"] .hero-cutout img { filter: brightness(.93) contrast(1.02) drop-shadow(0 12px 16px rgba(3, 7, 16, .5)) !important; }
+/* Tinta del catálogo en Atardecer B (Ignacio, 10 dic, sugerencia de Gemini). En la parte más oscura del fondo, el tipo de
+   ramo, los filtros sin elegir y el texto bajo el título quedaban entre 4.0 y 5.0:1; en cacao-ciruela #5E4647 quedan entre
+   5.2 y 6.5:1. El tipo de ramo va medio paso más grueso, la línea bajo cada ramo pasa de azul marino a ciruela al 22 % y, al
+   pasar el mouse, el filtro toma la tinta del título. */
+
+html:root:root:root body[data-atmosphere="atardecer"] #view-home :is(.hero-lead, .section-lead, .catalog-lead, .bouquet-desc, .filter-pill:not(.is-active)) { color: #5E4647 !important; }
+html:root:root:root body[data-atmosphere="atardecer"] #view-home .bouquet-frame { border-bottom-color: rgba(60, 36, 40, .18) !important; }
+html:root:root:root body[data-atmosphere="atardecer"] #view-home .bouquet-desc { font-weight: 500 !important; }
+html:root:root:root body[data-atmosphere="atardecer"] #view-home .bouquet-frame { border-bottom-color: rgba(60, 36, 40, .22) !important; }
+html:root:root:root body[data-atmosphere="atardecer"] #view-home .filter-pill:not(.is-active):is(:hover, :focus-visible) { color: #3B2328 !important; }
+/* Ramas de Atardecer (Ignacio, 10 dic): las dibuja ramas-tarde.js, que lleva su opacidad en --rama-op; aquí se quitan el
+   recorte y la transición de las de antes. En el celular son más grandes (128 px, antes 88) y la rama del arco vive en el
+   héroe. Con <html data-ramas="casa"> quedan las ramas de antes; data-ramas-lugar="centro" usa las medidas de la
+   alternativa C del lugar. */
+/* Producción (10 dic): ramas-tarde.js duerme la rama apagada; sin estilos ni pintura hasta que vuelve a crecer. */
+:is(.atmo-botanical, .rama-arco).rama-dormida { display: none !important; }
+html:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical { opacity: var(--rama-op, 0) !important; clip-path: none !important; visibility: visible !important; contain: layout style !important; overflow: visible !important; transition: none !important; }
+@media (max-width: 679px) {
+html:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical-left { width: 128px !important; top: 16vh !important; height: 76vh !important; left: -24px !important; }
+html:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical-right { width: 128px !important; top: 16vh !important; height: 76vh !important; right: -24px !important; }
+}
+html[data-ramas-lugar="centro"]:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical-left { top: 46vh !important; height: 48vh !important; }
+html[data-ramas-lugar="centro"]:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical-right { top: 4vh !important; height: 90vh !important; width: clamp(240px, 30vw, 440px) !important; }
+@media (max-width: 679px) {
+html[data-ramas-lugar="centro"]:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical-left { top: 56vh !important; height: 36vh !important; }
+html[data-ramas-lugar="centro"]:root:not([data-ramas="casa"]) body[data-atmosphere] .atmo-botanical-right { top: 10vh !important; height: 80vh !important; width: 120px !important; }
+}
+/* Filtros del catálogo sin cantidades también en la web (Ignacio, 10 dic, sugerencia de Claude): «Todos (22)» no cuadraba
+   con 14 + 7 porque «Gerbera corazón» (base de cartón o unicel) no es redondo ni abierto. Igual que en el teléfono (K-01) y
+   que en Redes (K-12): por tipo, sin conteo. El dato de MACA no se toca. */
+html:root .filter-bar .filter-count { display: none; }
+/* Etiquetas cortas también en la web (Ignacio, 10 dic: «que diga redondo y abierto; quita la palabra ramo y bouquet»). */
+html:root .filter-bar .filter-label-larga { display: none; }
+html:root .filter-bar .filter-label-corta { display: inline; }
+/* Divisor entre Nosotras y los íconos (Ignacio, 10 dic, sugerencia de Claude): al 16 % mide 1.27:1 en Día y 1.29:1 en
+   Atardecer contra 1.53:1 en Noche y Madrugada; al 28 % queda igual en las cuatro luces. */
+html:root body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) .site-header .sound-control-wrap::before { opacity: .28; }
+/* Borde derecho de la cabecera (Ignacio, 10 dic, eligió «empujado»): los íconos y el selector de luz van 42 px a la
+   derecha para que la línea del selector termine al ras del arco y de los ramos; en Madrugada la luna, en su nido, queda
+   42 px por fuera. Solo desde 1240 px: más angosto no queda margen y la luna se saldría de la pantalla. */
+@media (min-width: 1240px) {
+  html:root body .site-header .header-inner > .sound-control-wrap { translate: 42px 0; }
+  html:root body .site-header .header-inner > .arco-luz-g { translate: 42px 4px; }
+}
+
+/* ===== K-37 B · «Gíralo en 3D»: los ramos para elegir, en una repisa bajo toda la vitrina (Ignacio, 10 dic) =====
+   En la web la lista era una caja de 188 px con barra vertical y renglones disparejos (cada ramo medía lo que su
+   nombre). Ahora #showcase-thumbs es hijo de la vitrina (index.html) y ocupa todo su ancho: fotos iguales con el nombre
+   debajo, con las mismas orillas que «Nuestros ramos» (11 × 2 a 1280 y más). En el celular sigue siendo una fila
+   entre el ramo y el botón, con la foto arriba y el nombre abajo (se ven 4), sin barra: las orillas se desvanecen
+   mientras haya ramos de ese lado. La repisa interna (data-vitrina="repisa") queda como estaba. */
+@property --k37-i { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --k37-f { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes k37-orillas { 0% { --k37-i: 0px; --k37-f: 56px; } 8% { --k37-i: 56px; } 92% { --k37-f: 56px; } 100% { --k37-i: 56px; --k37-f: 0px; } }
+@media (min-width: 640px) {
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs { grid-column: 1 / -1; display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 14px !important; max-height: none !important; overflow: visible !important;
+    padding: 0 !important; margin: 28px 0 0 !important; cursor: auto; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs .showcase-thumb { flex-direction: column; justify-content: flex-start;
+    gap: 6px !important; padding: 0 0 8px !important; min-height: 0 !important; min-width: 0; font-size: .8125rem !important; line-height: 1.25; text-align: center; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs .showcase-thumb img { width: 100% !important; height: auto !important;
+    aspect-ratio: 1; padding: 0 !important; border-radius: 0 !important; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs .showcase-thumb::after { left: 22%; right: 22%; bottom: 0; }
+}
+/* Que las dos filas de la repisa queden llenas: con 19 o 20 ramos van 10 columnas; con 21 o 22, 11 (10 dic: las gerberas
+   redondo y corazón están apagadas por ahora). Más angosto o con otra cantidad, las columnas que quepan. */
+@media (min-width: 1000px) {
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs:has(> :nth-child(19)):not(:has(> :nth-child(21))) { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs:has(> :nth-child(21)):not(:has(> :nth-child(23))) { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs { order: 1; margin: 0 !important; gap: 2px !important;
+    padding: 6px 16px !important; scroll-padding-inline: 16px; scrollbar-width: none !important; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-info-col { order: 2; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs .showcase-thumb { flex-direction: column; gap: 2px !important;
+    padding: 0 6px 2px !important; min-height: 0 !important; width: 76px; font-size: .8125rem !important; line-height: 1.2; text-align: center; white-space: nowrap; }
+  html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs .showcase-thumb img { width: 52px !important; height: 52px !important; padding: 0 !important; }
+  @supports (animation-timeline: scroll()) {
+    html:not([data-vitrina="repisa"]):root:root body[data-atmosphere] #vitrina-3d .showcase-card > .showcase-thumbs {
+      -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--k37-i), #000 calc(100% - var(--k37-f)), transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0, #000 var(--k37-i), #000 calc(100% - var(--k37-f)), transparent 100%);
+      animation: k37-orillas linear both; animation-timeline: scroll(self inline); }
+  }
+}
+
+/* ===== K-38 D · «Gíralo en 3D»: solo el ramo de exhibición (Ignacio, 10 dic: «elijo D») =====
+   La repisa de K-37 B era «mucho ruido visual, especialmente viniendo de ver el catálogo de ramos con fotos ya grandes».
+   Ahora la vitrina enseña un solo ramo, el que MACA marca con "vitrina": true en ramos.json, con su ficha y el botón;
+   sin lista, sin flechas y sin «Pausar» a la vista («al final del día es una demostración de cómo funciona el 3D en la
+   web»). Al soltarlo después de arrastrarlo, el ramo sigue girando; con el teclado, «Pausar» aparece al llegarle con Tab
+   (WCAG 2.2.2). En el celular vuelve el nombre del ramo, arriba del botón.
+   Alternativas internas para MACA (ver README): <html data-vitrina="flechas"> (A · las flechas de Reseñas a los lados del
+   ramo, sin avance solo) y <html data-vitrina="lista"> (K-37 B · la repisa de 20 fotos que había antes). */
+html:not([data-vitrina="repisa"]):not([data-vitrina="lista"]):root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .showcase-card > .showcase-thumbs { display: none !important; }
+html:not([data-vitrina="repisa"]):not([data-vitrina="lista"]):root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d #showcase-3d-controls [data-viewer-action="toggle-rotate"]:not(:focus-visible) {
+  position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important;
+  white-space: nowrap !important; padding: 0 !important; border: 0 !important; margin: -1px !important; }
+html:not([data-vitrina="repisa"]):not([data-vitrina="lista"]):root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d #showcase-3d-controls { min-height: 0 !important; height: 0; margin: 0 !important; padding: 0 !important; overflow: visible; }
+@media (max-width: 639px) {
+  html:not([data-vitrina="repisa"]):not([data-vitrina="lista"]):root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d #showcase-name { position: static !important; width: auto !important; height: auto !important;
+    margin: 14px 0 12px !important; overflow: visible !important; clip-path: none !important; white-space: normal !important; text-align: center; font-size: 1.5rem !important; }
+}
+/* A · flechas (interna): las de Reseñas, sin círculo, a los lados del ramo; pasan al ramo anterior y al siguiente. */
+html body #vitrina-3d .vitrina-flecha { display: none; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .vitrina-flecha { position: absolute; z-index: 4; top: calc(50% - 24px);
+  width: 48px; height: 48px; display: grid; place-items: center; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 50%;
+  color: var(--cielo-card-ink, #2E4A63); cursor: pointer; opacity: .72; transition: opacity .2s ease; -webkit-tap-highlight-color: transparent; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .vitrina-flecha-prev { left: 0; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .vitrina-flecha-next { right: 0; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .vitrina-flecha:hover { opacity: 1; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .vitrina-flecha:focus-visible { opacity: 1; outline: 2px solid currentColor; outline-offset: -4px; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere] #vitrina-3d#vitrina-3d .vitrina-flecha > svg { width: 22px; height: 22px; }
+html[data-vitrina="flechas"]:root:root:root body[data-atmosphere="noche"] #vitrina-3d#vitrina-3d .vitrina-flecha { color: var(--cielo-card-ink, #F3EBDD); }
+
+/* ===== «Cargando vista 3D…» fuera del ramo (10 dic) =====
+   Era una cápsula blanca sobre la base del ramo (luego un halo de la luz). Ahora es texto con el tamaño de «Vista 3D
+   ilustrativa», sin halo porque ya no va sobre la foto: en el ramo
+   abierto va a la izquierda de «Ver foto» y en la vitrina ocupa el renglón de la leyenda mientras carga. */
+html:root:root body :is(#ramo-dialog .dialog-3d-fila, #vitrina-3d .showcase-stage-col) > .dialog-3d-status { position: static; left: auto; bottom: auto; transform: none;
+  z-index: auto; margin: 0; padding: 0; border: 0 !important; border-radius: 0; background: none !important; box-shadow: none !important; font-size: 1rem; font-weight: 500; line-height: 1.4;
+  color: inherit; white-space: normal; text-align: center; }
+html:root:root body #ramo-dialog .dialog-3d-fila > .dialog-3d-status { flex: 0 0 auto; margin-right: 16px; font-size: .9375rem; max-width: 62%; text-align: left; }
+html:root:root body #vitrina-3d .showcase-stage-col:has(> .dialog-3d-status:not([hidden]):not(.is-cargando)) > .dialog-3d-caption { display: none; }
+/* Sin «Cargando vista 3D…» a la vista (Ignacio, 10 dic): mientras carga, solo para el lector de pantalla. */
+html:root:root body :is(#ramo-dialog .dialog-3d-fila, #vitrina-3d .showcase-stage-col) > .dialog-3d-status.is-cargando { position: absolute !important; width: 1px !important;
+  height: 1px !important; margin: -1px !important; padding: 0 !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; }
+
+/* ===== Sin «Pausar» en el ramo abierto (Ignacio, 10 dic: «quita el botón de pausar que está al lado de "ver foto" y deja
+   bien centrado ese botón») =====
+   «Ver foto» queda solo y centrado bajo el ramo. Arrastrarlo no lo detiene: al soltarlo vuelve a girar. Con el teclado,
+   «Pausar» aparece al llegarle con Tab (WCAG 2.2.2), igual que en «Gíralo en 3D». */
+html:root:root body #ramo-dialog #dialog-3d-controls:not(:has(:focus-visible)) { position: absolute !important; width: 1px !important; height: 1px !important;
+  overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; padding: 0 !important; margin: -1px !important; transition: none !important; }
+
+/* ===== Sin «Arrastra para girar» (Ignacio, 10 dic: «también quita el aviso de "arrastra para girar"») =====
+   Ni en «Gíralo en 3D» ni en el ramo abierto: era una línea de instrucciones (protocolo 08). */
+html:root:root body :is(#showcase-drag-hint, #dialog-drag-hint).drag-hint { display: none !important; }

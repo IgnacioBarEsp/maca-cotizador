@@ -1,401 +1,974 @@
+/* #195 · Motor de espectro cromático sincronizado en GPU para MACA (B · Arcoíris en capas)
+   - Adaptado a Noche Bóveda lunar A (#09121F → #122236 → #1D344E) y Madrugada Velo índigo B (#161830 → #242142 → #372D4F).
+   - Gradiente de cielo en <canvas> 2×256 + velos, astro en arco B, crestas, pie (.site-footer) y sombras en WAAPI.
+   - Umbrales asimétricos (UP_THR = 0.19, DOWN_THR = 0.35) para proteger el contraste durante los cruces.
+*/
 (() => {
   "use strict";
-  const root=document.documentElement, params=new URLSearchParams(location.search);
-  const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const lite=params.has("ligero") ? params.get("ligero") !== "0" : (navigator.hardwareConcurrency<=4 || (navigator.deviceMemory||8)<=4 || !!navigator.connection?.saveData);
-  if(lite) root.dataset.ligero="1";
-  let faseWant = root.dataset.fase === "madrugada" ? "madrugada" : "", aplicar = null;
-  const light=()=>document.body.dataset.atmosphere||"dia";
-  const whenReady=(fn)=>{const go=()=>document.querySelector(".maca-atmosphere-back")?fn():setTimeout(go,120);go();};
-  whenReady(()=>{ const back=document.querySelector(".maca-atmosphere-back");
-    // ---------- ronda 5 (?r5=a|b): un solo astro que da la vuelta; el sol siempre sale por la izquierda ----------
-    // a: Día a la izquierda, Atardecer a la derecha a punto de esconderse; el sol se pone y la luna sube hasta el centro.
-    // b: Día a la izquierda, Atardecer al centro; el sol se vuelve luna y se queda arriba a la derecha.
-    // En las dos, de Noche a Día la luna se va por la derecha y el sol sale por la izquierda: da la vuelta, no regresa.
 
-      const sky = document.createElement("div");
-      sky.className = "cielo-sky";
-      sky.setAttribute("aria-hidden", "true");
-      sky.innerHTML = `<div class="cielo-astro">
-          <i class="cielo-ch"><i class="cielo-glow cielo-glow-dia"></i><i class="cielo-core cielo-core-dia"></i></i>
-          <i class="cielo-ch"><i class="cielo-glow cielo-glow-tarde"></i><i class="cielo-core cielo-core-tarde"></i></i>
-          <i class="cielo-ch"><i class="cielo-glow cielo-glow-alba"></i></i>
-          <i class="cielo-ch"><i class="cielo-mglow"></i><i class="cielo-halo"></i></i>
-          <i class="cielo-ch"><i class="cielo-mcore"></i></i></div>`;
-      back.append(sky);
-      const astro = sky.firstElementChild;
-      const chs = [...astro.children];
-      const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-      // Curva suave que pasa por cada estación [T, x, y] ya en píxeles.
-      const curve = (P, t) => {
-        let i = 0;
-        while (i < P.length - 2 && t > P[i + 1][0]) i++;
-        const tan = (k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)]; return [(b[1] - a[1]) / (b[0] - a[0]), (b[2] - a[2]) / (b[0] - a[0])]; };
-        const p0 = P[i], p1 = P[i + 1], h = p1[0] - p0[0], u = Math.min(1, Math.max(0, (t - p0[0]) / h));
-        const m0 = tan(i), m1 = tan(i + 1);
-        const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2, h11 = u ** 3 - u ** 2;
-        return [h00 * p0[1] + h10 * h * m0[0] + h01 * p1[1] + h11 * h * m1[0], h00 * p0[2] + h10 * h * m0[1] + h01 * p1[2] + h11 * h * m1[1]];
+  const root = document.documentElement;
+  const rt = window.__macaRuntime;
+  const params = new URLSearchParams(location.search);
+  const isReduced = () => (rt ? rt.isReduced() : Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches));
+  const lite = rt ? rt.isLite() : (params.has("ligero")
+    ? params.get("ligero") !== "0"
+    : (navigator.hardwareConcurrency <= 4 || (navigator.deviceMemory || 8) <= 4 || !!navigator.connection?.saveData));
+  if (lite) root.dataset.ligero = "1";
+
+  let faseWant = root.dataset.fase === "madrugada" ? "madrugada" : "";
+  let aplicar = null;
+  const light = () => document.body.dataset.atmosphere || "dia";
+  const whenReady = (fn) => {
+    const go = () => (document.querySelector(".maca-atmosphere-back") ? fn() : window.setTimeout(go, 40));
+    go();
+  };
+
+  /* ==================== 1. Matemática Oklab / OKLCH ==================== */
+  const lin = (c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * (c ** (1 / 2.4)) - 0.055);
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const rgbLab = ([r, g, b]) => {
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [
+      0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q,
+      1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q,
+      0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q,
+    ];
+  };
+  const lab = (h) => rgbLab(hexRgb(h).map(lin));
+  const labLinRaw = ([L, a, b]) => {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+    const q = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q,
+    ];
+  };
+  const inGamut = (L) => labLinRaw(L).every((c) => c > -1e-4 && c < 1 + 1e-4);
+  const toGamut = ([L, a, b]) => {
+    if (inGamut([L, a, b])) return [L, a, b];
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 18; i += 1) {
+      const m = (lo + hi) / 2;
+      if (inGamut([L, a * m, b * m])) lo = m;
+      else hi = m;
+    }
+    return [L, a * lo, b * lo];
+  };
+  const labLin = (L) => labLinRaw(toGamut(L)).map((c) => Math.min(1, Math.max(0, c)));
+  const hex = (L) => "#" + labLin(L).map((c) => Math.round(gam(c) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const lumOf = (L) => {
+    const [r, g, b] = labLin(L);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ok = ([L, C, h]) => {
+    const rad = (h * Math.PI) / 180;
+    const cosH = Math.cos(rad);
+    const sinH = Math.sin(rad);
+    const at = (c) => [L, c * cosH, c * sinH];
+    if (inGamut(at(C))) return at(C);
+    let lo = 0;
+    let hi = C;
+    for (let i = 0; i < 20; i += 1) {
+      const m = (lo + hi) / 2;
+      if (inGamut(at(m))) lo = m;
+      else hi = m;
+    }
+    return at(lo);
+  };
+
+  /* ==================== 2. Espectro B · Arcoíris en capas ==================== */
+  const REPOSOS = {
+    base: {
+      dia: ["#DCE6EF", "#F2EEE7", "#F8EBDD"],
+      atardecer: ["#E7D3D7", "#F1DDD4", "#F3C9A9"],
+      noche: ["#09121F", "#122236", "#1D344E"],
+      madrugada: ["#161830", "#242142", "#372D4F"],
+    },
+    blush: {
+      dia: ["#E3E4EC", "#F7F0EA", "#F8E9DC"],
+      atardecer: ["#E7D3D7", "#F2E2DD", "#F3C9A9"],
+      noche: ["#09121F", "#122236", "#1D344E"],
+      madrugada: ["#161830", "#242142", "#372D4F"],
+    },
+  };
+
+  const ATARDECER_VIVO = { ocaso: 1.4, crepusculo: 1.4, horaAzul: 1.25 };
+  const NUEVAS = {
+    dorada: [[0.93, 0.03, 75], [0.91, 0.05, 72], [0.87, 0.085, 68]],
+    ocaso: [[0.78, 0.055, 355], [0.83, 0.075, 32], [0.80, 0.115, 52]],
+    crepusculo: [[0.58, 0.075, 312], [0.68, 0.095, 358], [0.72, 0.12, 38]],
+    horaAzul: [[0.39, 0.075, 284], [0.49, 0.085, 306], [0.59, 0.09, 345]],
+    anochecer: [[0.25, 0.048, 262], [0.33, 0.054, 272], [0.42, 0.058, 292]],
+    nocheMorada: [[0.20, 0.048, 276], [0.25, 0.058, 284], [0.325, 0.068, 296]],
+    preAlba: [[0.25, 0.055, 292], [0.31, 0.065, 300], [0.42, 0.08, 322]],
+    albaMorada: [[0.35, 0.07, 290], [0.46, 0.085, 306], [0.59, 0.09, 342]],
+    albaRosa: [[0.57, 0.07, 286], [0.71, 0.07, 332], [0.79, 0.09, 24]],
+    perla: [[0.79, 0.045, 272], [0.88, 0.04, 352], [0.89, 0.07, 56]],
+  };
+
+  const buildTable = (k) => {
+    const R = (name) => REPOSOS[k][name].flatMap(lab);
+    const N = (name) => NUEVAS[name].flatMap(([L, C, h]) => ok([L, C * (ATARDECER_VIVO[name] ?? 1), h]));
+    return [
+      [0, N("albaMorada")],
+      [0.08, N("albaRosa")],
+      [0.15, N("perla")],
+      [0.25, R("dia")],
+      [0.40, N("dorada")],
+      [0.52, R("atardecer")],
+      [0.58, N("ocaso")],
+      [0.64, N("crepusculo")],
+      [0.70, N("horaAzul")],
+      [0.75, N("anochecer")],
+      [0.80, R("noche")],
+      [0.835, N("nocheMorada")],
+      [0.87, R("madrugada")],
+      [0.93, N("preAlba")],
+      [1, N("albaMorada")],
+    ];
+  };
+
+  const precomputeTable = (rows) => {
+    const n = rows.length;
+    const tans = rows.map((_, j) => {
+      const out = new Float64Array(9);
+      const a = rows[Math.max(0, j - 1)];
+      const b = rows[Math.min(n - 1, j + 1)];
+      const invSpan = 1 / (b[0] - a[0]);
+      for (let d = 0; d < 9; d += 1) {
+        let m = (b[1][d] - a[1][d]) * invSpan;
+        const sL = j > 0 ? (rows[j][1][d] - rows[j - 1][1][d]) / (rows[j][0] - rows[j - 1][0]) : null;
+        const sR = j < n - 1 ? (rows[j + 1][1][d] - rows[j][1][d]) / (rows[j + 1][0] - rows[j][0]) : null;
+        if (sL !== null && sR !== null && sL * sR <= 0) m = 0;
+        else {
+          if (sL !== null) m = Math.sign(m) * Math.min(Math.abs(m), 3 * Math.abs(sL));
+          if (sR !== null) m = Math.sign(m) * Math.min(Math.abs(m), 3 * Math.abs(sR));
+        }
+        out[d] = m;
+      }
+      return out;
+    });
+    return { rows, tans };
+  };
+
+  const TABLES = {
+    base: precomputeTable(buildTable("base")),
+    blush: precomputeTable(buildTable("blush")),
+  };
+
+  const curvaBand = ({ rows, tans }, t, banda, out) => {
+    let i = 0;
+    while (i < rows.length - 2 && t > rows[i + 1][0]) i += 1;
+    const p0 = rows[i];
+    const p1 = rows[i + 1];
+    const h = p1[0] - p0[0];
+    const u = Math.min(1, Math.max(0, (t - p0[0]) / h));
+    const u2 = u * u, u3 = u2 * u;
+    const h00 = 2 * u3 - 3 * u2 + 1;
+    const h10 = (u3 - 2 * u2 + u) * h;
+    const h01 = -2 * u3 + 3 * u2;
+    const h11 = (u3 - u2) * h;
+    const t0 = tans[i];
+    const t1 = tans[i + 1];
+    const base = banda * 3;
+    for (let k = 0; k < 3; k += 1) {
+      const d = base + k;
+      out[d] = h00 * p0[1][d] + h10 * t0[d] + h01 * p1[1][d] + h11 * t1[d];
+    }
+  };
+
+  const TRAMOS = [
+    [0.25, 0.52, [-0.08, 0, 0.08]],
+    [0.52, 0.80, [0.08, 0, -0.08]],
+    [0.80, 0.87, [0, 0, 0]],
+    [0.87, 1.25, [-0.06, 0, 0.06]],
+  ];
+  const mod = (T) => ((T % 1) + 1) % 1;
+  const desfase = (T, banda) => {
+    const t = mod(T);
+    for (let i = 0; i < TRAMOS.length; i += 1) {
+      const [a, b, d] = TRAMOS[i];
+      const x = t < a ? t + 1 : t;
+      if (x >= a && x <= b) {
+        const L = b - a;
+        return d[banda] * L * Math.sin((Math.PI * (x - a)) / L);
+      }
+    }
+    return 0;
+  };
+
+  const skyAt = (T, k = "base", out = new Array(9)) => {
+    const table = TABLES[k] || TABLES.base;
+    for (let banda = 0; banda < 3; banda += 1) {
+      curvaBand(table, mod(T + desfase(T, banda)), banda, out);
+    }
+    return out;
+  };
+
+  const textBg = (c) => [(c[0] + c[3]) / 2, (c[1] + c[4]) / 2, (c[2] + c[5]) / 2];
+
+  const footerColorAt = (T, k = "base", c = null) => {
+    const t = mod(T);
+    const tol = 0.004;
+    if (Math.abs(t - 0.25) < tol) return "#E6EEF5";
+    if (Math.abs(t - 0.52) < tol) return "#EBD4CC";
+    if (Math.abs(t - 0.80) < tol) return "#101E30";
+    if (Math.abs(t - 0.87) < tol) return "#211B38";
+    const s = c || skyAt(t, k);
+    return hex([
+      s[6] * 0.58 + s[3] * 0.42,
+      s[7] * 0.58 + s[4] * 0.42,
+      s[8] * 0.58 + s[5] * 0.42,
+    ]);
+  };
+
+  const dockColorAt = (T, k = "base", c = null) => {
+    const t = mod(T);
+    const tol = 0.004;
+    if (Math.abs(t - 0.25) < tol) return "#EEF2F6";
+    if (Math.abs(t - 0.52) < tol) return "#EFE1D9";
+    if (Math.abs(t - 0.80) < tol) return "#162739";
+    if (Math.abs(t - 0.87) < tol) return "#221E38";
+    const s = c || skyAt(t, k);
+    return hex([
+      s[3] * 0.55 + s[6] * 0.45,
+      s[4] * 0.55 + s[7] * 0.45,
+      s[5] * 0.55 + s[8] * 0.45,
+    ]);
+  };
+
+  const UP_THR = 0.19;
+  const DOWN_THR = 0.35;
+  const CROSS = {};
+  ["base", "blush"].forEach((k) => {
+    let up = 0.055;
+    let down = 0.625;
+    for (let t = 0; t <= 0.25; t += 0.002) {
+      if (lumOf(textBg(skyAt(t, k))) >= UP_THR) {
+        up = t;
+        break;
+      }
+    }
+    for (let t = 0.52; t <= 0.80; t += 0.002) {
+      if (lumOf(textBg(skyAt(t, k))) < DOWN_THR) {
+        down = t;
+        break;
+      }
+    }
+    CROSS[k] = { up, down };
+  });
+
+  const kind = () => (document.body.dataset.chroma === "blush" ? "blush" : "base");
+  const crossings = (k = kind()) => CROSS[k] || CROSS.base;
+  const attrAt = (T, k = kind()) => {
+    const t = mod(T);
+    const { up, down } = crossings(k);
+    return t >= up && t < 0.4 ? "dia" : t >= 0.4 && t < down ? "atardecer" : "noche";
+  };
+
+  const curvaTiempo = (() => {
+    const B = (s, a, b) => 3 * a * s * ((1 - s) ** 2) + 3 * b * (s ** 2) * (1 - s) + (s ** 3);
+    return (p) => {
+      const targetP = Math.min(1, Math.max(0, p));
+      let lo = 0;
+      let hi = 1;
+      for (let i = 0; i < 24; i += 1) {
+        const m = (lo + hi) / 2;
+        if (B(m, 0.37, 0.63) < targetP) lo = m;
+        else hi = m;
+      }
+      return B((lo + hi) / 2, 0, 1);
+    };
+  })();
+
+  const tAt = (ks, e) => {
+    let i = 0;
+    while (i < ks.length - 2 && ks[i + 1].offset < e) i += 1;
+    const a = ks[i];
+    const b = ks[i + 1];
+    const h = b.offset - a.offset;
+    return h > 0 ? a.T + (b.T - a.T) * Math.min(1, Math.max(0, (e - a.offset) / h)) : b.T;
+  };
+
+  /* ==================== 3. Montaje DOM + compositor WAAPI ==================== */
+  whenReady(() => {
+    const back = document.querySelector(".maca-atmosphere-back");
+    if (!back) return;
+
+    const skyCanvas = document.createElement("canvas");
+    skyCanvas.className = "r9-espectro-canvas";
+    skyCanvas.width = 2;
+    skyCanvas.height = 256;
+    skyCanvas.setAttribute("aria-hidden", "true");
+    const skyCtx = skyCanvas.getContext("2d");
+
+    const nocheVeil = document.createElement("div");
+    nocheVeil.className = "r9-noche-veil";
+    nocheVeil.setAttribute("aria-hidden", "true");
+
+    const madVeil = document.createElement("div");
+    madVeil.className = "r9-madrugada-veil";
+    madVeil.setAttribute("aria-hidden", "true");
+
+    const astroWrap = document.createElement("div");
+    astroWrap.className = "cielo-sky";
+    astroWrap.setAttribute("aria-hidden", "true");
+    astroWrap.innerHTML = `<div class="cielo-astro">
+      <i class="cielo-ch"><i class="cielo-glow cielo-glow-dia"></i><i class="cielo-core cielo-core-dia"></i></i>
+      <i class="cielo-ch"><i class="cielo-glow cielo-glow-tarde"></i><i class="cielo-core cielo-core-tarde"></i></i>
+      <i class="cielo-ch"><i class="cielo-glow cielo-glow-alba"></i></i>
+      <i class="cielo-ch"><i class="cielo-mglow"></i><i class="cielo-halo"></i></i>
+      <i class="cielo-ch"><i class="cielo-mcore"></i></i></div>`;
+
+    back.prepend(skyCanvas, nocheVeil, madVeil, astroWrap);
+
+    const astro = astroWrap.firstElementChild;
+    const chs = [...astro.children];
+
+    const faseLayer = document.createElement("div");
+    faseLayer.className = "motivo-fase";
+    faseLayer.setAttribute("aria-hidden", "true");
+    faseLayer.innerHTML = `<div class="motivo-fm motivo-madrugada">
+      <i class="motivo-dawn"></i>
+      <svg class="motivo-ridges" viewBox="0 0 1440 260" preserveAspectRatio="none">
+        <path class="motivo-r1" d="M0 150 L120 96 L230 132 L360 60 L470 118 L600 84 L720 140 L840 70 L980 126 L1100 88 L1230 136 L1340 92 L1440 120 V260 H0 Z"/>
+        <path class="motivo-r2" d="M0 196 L150 140 L290 178 L430 120 L560 170 L700 132 L850 182 L990 128 L1130 176 L1270 138 L1440 170 V260 H0 Z"/>
+        <path class="motivo-r3" d="M0 236 L180 196 L340 226 L520 184 L700 224 L880 190 L1060 228 L1240 196 L1440 222 V260 H0 Z"/>
+      </svg>
+    </div>`;
+    back.append(faseLayer);
+    const madLayer = faseLayer.querySelector(".motivo-madrugada");
+
+    const ramp = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+    const sm = (x) => {
+      const c = Math.min(1, Math.max(0, x));
+      return c * c * (3 - 2 * c);
+    };
+    // K-13 (tanda 2): la viñeta de Atardecer entra y sale a lo largo de todo el tramo, y hacia Noche se cruza con su velo
+    // en el mismo tramo (.52-.80): un fundido cruzado, sin hueco entre las dos.
+    const tarde = (t) => (t >= 0.25 && t <= 0.52 ? sm(ramp(t, 0.25, 0.52)) : t > 0.52 && t < 0.8 ? 1 - sm(ramp(t, 0.52, 0.8)) : 0);
+    const nocheFn = (t) => (t >= 0.52 ? sm(ramp(t, 0.52, 0.8)) : t < 0.25 ? 1 - sm(ramp(t, 0.04, 0.16)) : 0);
+
+    let shades = [];
+    {
+      const mk = (cls, ref) => {
+        const el = document.createElement("div");
+        el.className = `cielo-sombra ${cls}`;
+        el.setAttribute("aria-hidden", "true");
+        ref.after(el);
+        return el;
       };
-      // Estaciones: [T, x en anchos de pantalla, y en el lado corto, y extra en px]. La luna se detiene justo debajo
-      // del encabezado (TOP), para no quedar detrás del logo, la píldora ni los botones.
-      const px = (P) => {
-        const W = innerWidth, m = Math.min(W, innerHeight), TOP = W < 680 ? 96 : 150;
-        return P.map(([t, x, y, top]) => [t, x * W, y * m + (top ? TOP : 0)]);
+      const vig = document.querySelector(".atmo-dusk-vignette");
+      const edge = document.querySelector(".atmo-edge-shade");
+      if (vig && edge) {
+        const vn = mk("cielo-vn", vig);
+        const vt = mk("cielo-vt", vig);
+        const en = mk("cielo-en", edge);
+        const et = mk("cielo-et", edge);
+        shades = [
+          [vt, tarde],
+          [vn, (t) => 0.36 * nocheFn(t)],
+          [et, tarde],
+          [en, (t) => 0.40 * nocheFn(t)],
+        ];
+      }
+    }
+
+    const STOP = { dia: 0.25, atardecer: 0.52, noche: 0.80, madrugada: 0.87 };
+    const DAY = [0.25, 0.52];
+    const RISE = [[0, -0.24, 1.15], [0.18, -0.13, 0.66]];
+    const PATH_B = [
+      ...RISE.map(([t, x, y]) => [(t * 0.25) / 0.35, x, y]),
+      [0.25, -0.10, 0.28],
+      [0.52, 0.50, -0.08],
+      [0.80, 1.10, 0.28],
+      [0.87, 0.95, 0.02, 1],
+      [1.00, 1.32, 0.60],
+    ];
+    const EXIT = [1.32, -0.06];
+
+    const px = (P) => {
+      const W = window.innerWidth;
+      const m = Math.min(W, window.innerHeight);
+      const TOP = W < 680 ? 96 : 150;
+      return P.map(([t, x, y, top]) => [t, x * W, y * m + (top ? TOP : 0)]);
+    };
+
+    const curve = (P, t) => {
+      let i = 0;
+      while (i < P.length - 2 && t > P[i + 1][0]) i += 1;
+      const tan = (k) => {
+        const a = P[Math.max(0, k - 1)];
+        const b = P[Math.min(P.length - 1, k + 1)];
+        return [(b[1] - a[1]) / (b[0] - a[0]), (b[2] - a[2]) / (b[0] - a[0])];
       };
-      // El sol sale desde abajo a la izquierda y sube hasta su lugar de Día, con luz de amanecer.
-      const RISE = [[0, -0.24, 1.15], [0.18, -0.13, 0.66]];
-      const SUN_A = [...RISE, [0.35, -0.10, 0.28], [0.62, 0.46, -0.12], [0.86, 0.93, 0.34], [1, 1.32, 1.05]];
-      const MOON_A = [[0, -0.30, 0.42], [0.5, 0.5, 0, 1], [0.64, 0.68, 0.03, 1], [1, 1.30, 0.5]];
-      const PATH_B = [...RISE.map(([t, x, y]) => [t * 0.25 / 0.35, x, y]), [0.25, -0.10, 0.28], [0.52, 0.5, -0.08], [0.8, 0.86, 0, 1], [0.87, 0.95, 0.02, 1], [1, 1.32, 0.6]];
-      // Canales: [luz de día, luz de tarde, amanecer, resplandor de la luna, centro de la luna].
-      // El centro de la luna solo se enciende cerca de su lugar: en el viaje pasa solo el resplandor, sin tapar textos.
-      const V = {
-        L: 1, speed: 6000, day: [0.25, 0.52],
-        stop: { dia: 0.25, atardecer: 0.52, noche: 0.8, madrugada: 0.87 },
-        at(T) {
-          const a = ramp(T, 0, 0.09) * ramp(T, 1, 0.94), dawn = ramp(T, 0.23, 0.09), dusk = ramp(T, 0.3, 0.46), moon = ramp(T, 0.6, 0.76);
-          return [curve(px(PATH_B), T), [a * (1 - dawn) * (1 - dusk) * (1 - moon), a * dusk * (1 - moon), a * dawn, a * moon, ramp(T, 0.72, 0.79) * ramp(T, 1, 0.93)]];
-        },
+      const p0 = P[i];
+      const p1 = P[i + 1];
+      const h = p1[0] - p0[0];
+      const u = Math.min(1, Math.max(0, (t - p0[0]) / h));
+      const m0 = tan(i);
+      const m1 = tan(i + 1);
+      const h00 = 2 * (u ** 3) - 3 * (u ** 2) + 1;
+      const h10 = (u ** 3) - 2 * (u ** 2) + u;
+      const h01 = -2 * (u ** 3) + 3 * (u ** 2);
+      const h11 = (u ** 3) - (u ** 2);
+      return [
+        h00 * p0[1] + h10 * h * m0[0] + h01 * p1[1] + h11 * h * m1[0],
+        h00 * p0[2] + h10 * h * m0[1] + h01 * p1[2] + h11 * h * m1[1],
+      ];
+    };
+
+    let skipExit = false;
+    let madActiveForTrip = root.dataset.fase === "madrugada";
+    let currentMadMix = root.dataset.fase === "madrugada" ? 1 : 0;
+    let cosmosLayerRef = null;
+    const themeMetaEl = document.querySelector('meta[name="theme-color"]');
+    const footerEl = document.querySelector(".site-footer");
+    const dockEl = document.querySelector(".mobile-view-dock");
+    let lastSkyKey = "";
+    let lastSkyHex = ["#DCE6EF", "#F2EEE7", "#F8EBDD"];
+    // Quien copia el cielo (la cortina) lo recibe en el mismo cuadro en que se pinta, sin ir un cuadro atrás.
+    const skyListeners = new Set();
+    const tripSkyBuf = new Float64Array(9);
+
+    const getCosmosLayer = () => {
+      if (cosmosLayerRef && cosmosLayerRef.isConnected) return cosmosLayerRef;
+      cosmosLayerRef = document.querySelector(".r9-cosmos-layer");
+      return cosmosLayerRef;
+    };
+
+    let crossingTimer = 0;
+    const pulseCrossing = (ms = 560) => {
+      if (isReduced()) return;
+      window.clearTimeout(crossingTimer);
+      root.dataset.skyCrossing = "1";
+      crossingTimer = window.setTimeout(() => {
+        delete root.dataset.skyCrossing;
+      }, ms);
+    };
+
+    const astroAt = (T, cachedPathPx = null) => {
+      const t = mod(T);
+      const a = ramp(t, 0, 0.09) * ramp(t, 1, 0.94);
+      const dawn = ramp(t, 0.23, 0.09);
+      const dusk = ramp(t, 0.3, 0.46);
+      const skip = skipExit && t >= 0.8;
+      const moon = ramp(t, 0.6, 0.76);
+      const moonOut = moon * (1 - (skip ? ramp(t, 0.8, 0.95) : ramp(t, 0.87, 0.97)));
+      const pathPts = cachedPathPx || px(PATH_B);
+      let pos = curve(pathPts, t);
+      if (skip) {
+        const P = pathPts[4];
+        const W = window.innerWidth;
+        const m = Math.min(W, window.innerHeight);
+        const u = ramp(t, 0.8, 1) ** 2;
+        pos = [P[1] + (EXIT[0] * W - P[1]) * u, P[2] + (EXIT[1] * m - P[2]) * u];
+      }
+      const center = ramp(t, 0.72, 0.79) * ramp(t, 1, 0.93) * (skip ? 1 - ramp(t, 0.8, 0.9) : 1);
+      return {
+        transform: `translate3d(${pos[0].toFixed(1)}px, ${pos[1].toFixed(1)}px, 0)`,
+        o: [a * (1 - dawn) * (1 - dusk) * (1 - moonOut), a * dusk * (1 - moonOut), a * dawn, a * moonOut, center],
       };
-      const mod = (T) => ((T % V.L) + V.L) % V.L;
-      const state = (T) => {
-        const [[x, y], o] = V.at(mod(T));
-        return { transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`, o };
-      };
-      const stopOf = (name) => name === "noche" ? (faseWant === "madrugada" ? V.stop.madrugada : V.stop.noche) : (V.stop[name] ?? V.stop.dia);
-      // ---------- ronda 6 (?r6=a|b): el cielo pasa por todo el espectro al cambiar de luz ----------
-      // Un cielo de tres colores (arriba, en medio, abajo) viaja con el astro por las horas del día: alba, amanecer,
-      // día, hora dorada, atardecer, crepúsculo, hora azul, noche y madrugada, como el cielo de Sky (Matthew Blode).
-      // La luz de la página (texto y adornos) cambia cuando el cielo cruza cada límite, no al tocar el botón.
-      // a: en reposo, los fondos de siempre; el espectro se ve solo en el viaje. b: en reposo, un degradado suave.
-      const R6 = true;
-      let cielo = null;
-      cielo = document.createElement("div");
-        cielo.className = "cielo-cielo";
-        cielo.setAttribute("aria-hidden", "true");
-        back.prepend(cielo);
-      const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-      const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-      const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-      const rgbLab = ([r, g, b]) => {
-        const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-        const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-        const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-        return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q];
-      };
-      const lab = (h) => rgbLab(hexRgb(h).map(lin));
-      const labLin = ([L, a, b]) => {
-        const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, q = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-        return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q].map((c) => Math.min(1, Math.max(0, c)));
-      };
-      const hex = (L) => "#" + labLin(L).map((c) => Math.round(gam(c) * 255).toString(16).padStart(2, "0")).join("");
-      const lumOf = (L) => { const [r, g, b] = labLin(L); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-      // El navegador puede dar el fondo en rgb() o en oklab() (Atardecer se mezcla con color-mix).
-      const parse = (str) => {
-        const n = (String(str).match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number);
-        if (str.startsWith("oklab")) return n.slice(0, 3);
-        if (str.startsWith("rgb") && (n.length < 4 || n[3] > 0)) return rgbLab(n.slice(0, 3).map((c) => lin(c / 255)));
-        return null;
-      };
-      // Colores de paso [arriba, en medio, abajo]: los de un cielo real a esa hora, en la paleta de la casa.
-      const PASO = {
-        pre: ["#171D33", "#20223C", "#352C49"],
-        alba: ["#1F2A44", "#3A3A5C", "#7A5A6E"],
-        amanecer: ["#9FB0CC", "#E8C9C4", "#F4C69A"],
-        dorada: ["#F3E6D6", "#F4DFC4", "#F1CFA0"],
-        crepusculo: ["#8E7E9A", "#C9A3A6", "#D99A82"],
-        azul: ["#2A3552", "#4A4F72", "#8A6F86"],
-      };
-      // En reposo: a, el fondo de cada página tal cual; b, un degradado suave con ese mismo color en medio.
-      const DEGRADADO = {
-        base: { dia: ["#DCE6EF", "#F2EEE7", "#F8EBDD"], atardecer: ["#E7D3D7", "#F1DDD4", "#F3C9A9"], noche: ["#111C29", "#182735", "#26394B"], madrugada: ["#19162E", "#221E38", "#3B2F4F"] },
-        blush: { dia: ["#E3E4EC", "#F7F0EA", "#F8E9DC"], atardecer: ["#E7D3D7", "#F2E2DD", "#F3C9A9"], noche: ["#161B26", "#1E2432", "#2B3243"], madrugada: ["#161B26", "#1E2432", "#33304A"] },
-      };
-      const kind = () => (document.body.dataset.chroma === "blush" ? "blush" : "base");
-      // Solo en las páginas de fondo claro de la casa; Cómo pedir y Redes ya tienen su propio cielo.
-      const applies = () => ["home", "resenas", "nosotras"].includes(document.body.dataset.activeView || "home");
-      const travel6 = () => R6 && !reduced && applies();
-      const STN = {};
-      const stations = (k) => STN[k] || (STN[k] = [[0, PASO.pre], [0.08, PASO.alba], [0.14, PASO.amanecer],
-        [0.25, DEGRADADO[k].dia], [0.40, PASO.dorada],
-        [0.52, DEGRADADO[k].atardecer], [0.62, PASO.crepusculo], [0.70, PASO.azul],
-        [0.80, DEGRADADO[k].noche],
-        [0.87, DEGRADADO[k].madrugada], [1, PASO.pre]]
-        .map(([t, cs]) => [t, cs.flatMap(lab)]));
-      // Curva suave por las estaciones, en Oklab: el color recorre el espectro sin pasar por grises.
-      const skyAt = (T, k = kind()) => {
-        const P = stations(k), t = mod(T);
-        let i = 0;
-        while (i < P.length - 2 && t > P[i + 1][0]) i++;
-        const p0 = P[i], p1 = P[i + 1], h = p1[0] - p0[0], u = Math.min(1, Math.max(0, (t - p0[0]) / h));
-        const tan = (j) => { const a = P[Math.max(0, j - 1)], b = P[Math.min(P.length - 1, j + 1)]; return a[1].map((v, d) => (b[1][d] - v) / (b[0] - a[0])); };
-        const m0 = tan(i), m1 = tan(i + 1);
-        const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2, h11 = u ** 3 - u ** 2;
-        return p0[1].map((v, d) => h00 * v + h10 * h * m0[d] + h01 * p1[1][d] + h11 * h * m1[d]);
-      };
-      // El texto lee sobre la mitad de arriba: se mide el color entre el de arriba y el de en medio.
-      const textBg = (c) => c.slice(0, 3).map((v, i) => (v + c[3 + i]) / 2);
-      // Luminancia donde el texto oscuro (#2E4A63) y el claro (#F8F3E8) tienen el mismo contraste, cerca de 2.9:1.
-      const THR = 0.279;
-      const CROSS = {};
-      const crossings = (k = kind()) => CROSS[k] || (CROSS[k] = (() => {
-        let up = 0.11, down = 0.66;
-        for (let t = 0; t <= 0.25; t += 0.001) if (lumOf(textBg(skyAt(t, k))) >= THR) { up = t; break; }
-        for (let t = 0.52; t <= 0.8; t += 0.001) if (lumOf(textBg(skyAt(t, k))) < THR) { down = t; break; }
-        return { up, down };
-      })());
-      // Qué luz muestra la página en cada punto del cielo: Día desde que aclara hasta la hora dorada,
-      // Atardecer hasta que oscurece y Noche mientras está oscuro.
-      const attrAt = (T) => { const t = mod(T), { up, down } = crossings(); return t >= up && t < 0.4 ? "dia" : t >= 0.4 && t < down ? "atardecer" : "noche"; };
-      // El momento de cada límite sale de la misma curva de velocidad del astro (se invierte la curva).
-      const bez = (x1, y1, x2, y2) => {
-        const B = (s, a, b) => 3 * a * s * (1 - s) ** 2 + 3 * b * s * s * (1 - s) + s ** 3;
-        return (p) => { let lo = 0, hi = 1; for (let i = 0; i < 32; i++) { const m = (lo + hi) / 2; if (B(m, y1, y2) < p) lo = m; else hi = m; } return B((lo + hi) / 2, x1, x2); };
-      };
-      const INV = { "cubic-bezier(.45,0,.25,1)": bez(0.45, 0, 0.25, 1), "cubic-bezier(.37,0,.63,1)": bez(0.37, 0, 0.63, 1), "ease-out": bez(0, 0, 0.58, 1) };
-      // Ronda 7: viajes más largos y parejos. La curva es simétrica (sin pico de velocidad a la mitad) y el tiempo se
-      // reparte según cuánto cambia el cielo: donde el color cambia mucho (de oscuro a claro), el viaje va más despacio.
-      const R7 = true;
-      const EASE = "cubic-bezier(.37,0,.63,1)";
-      const INK_MS = 300, SOFT_MS = 1600;
-      // Ronda 7: las sombras de Atardecer y de Noche (viñeta y bordes) crecen y se van al paso del cielo, no de golpe.
-      // Son copias de las de la casa; las de la casa se ocultan con r7.
-      const sm = (x) => x * x * (3 - 2 * x);
-      const tarde = (t) => (t >= 0.25 && t <= 0.52 ? sm(ramp(t, 0.27, 0.5)) : t > 0.52 && t < 0.8 ? 1 - sm(ramp(t, 0.6, 0.74)) : 0);
-      const noche = (t) => (t >= 0.56 ? sm(ramp(t, 0.58, 0.76)) : t < 0.25 ? 1 - sm(ramp(t, 0.04, 0.16)) : 0);
-      const shadeOn = () => applies() && ["", "blush"].includes(document.body.dataset.chroma || "");
-      let shades = [], shadeAnims = [];
-      {
-        const mk = (cls, ref) => {
-          const el = document.createElement("div");
-          el.className = `cielo-sombra ${cls}`;
-          el.setAttribute("aria-hidden", "true");
-          ref.after(el);
-          return el;
-        };
-        const vig = document.querySelector(".atmo-dusk-vignette"), edge = document.querySelector(".atmo-edge-shade");
-        if (vig && edge) {
-          // [capa, opacidad en el punto t del cielo]
-          const vn = mk("cielo-vn", vig), vt = mk("cielo-vt", vig), en = mk("cielo-en", edge), et = mk("cielo-et", edge);
-          shades = [[vt, tarde], [vn, noche], [et, tarde], [en, (t) => 0.9 * noche(t)]];
+    };
+
+    const starsOpAt = (T) => {
+      const t = mod(T);
+      if (t >= 0.66 && t <= 0.89) return sm(ramp(t, 0.66, 0.79));
+      if (t > 0.89 || t <= 0.14) {
+        const d = t > 0.89 ? t - 0.89 : t + 0.11;
+        return 1 - sm(ramp(d, 0, 0.19));
+      }
+      return 0;
+    };
+
+    const madMixAt = (T, allowMad) => {
+      if (!allowMad || skipExit) return 0;
+      const t = mod(T);
+      if (t >= 0.80 && t <= 0.87) return sm(ramp(t, 0.80, 0.87));
+      if (t > 0.87 || t <= 0.12) {
+        const d = t > 0.87 ? t - 0.87 : t + 0.13;
+        return 1 - sm(ramp(d, 0, 0.14));
+      }
+      return 0;
+    };
+
+    const nocheVeilOpAt = (T, mm) => {
+      const t = mod(T);
+      if (t >= 0.68 && t <= 0.98) return sm(ramp(t, 0.70, 0.80)) * (1 - mm);
+      return 0;
+    };
+
+    const paintSkyCanvas = (c) => {
+      if (!skyCtx) return null;
+      const c1 = hex([c[0], c[1], c[2]]);
+      const c2 = hex([c[3], c[4], c[5]]);
+      const c3 = hex([c[6], c[7], c[8]]);
+      const key = c1 + c2 + c3;
+      lastSkyHex = [c1, c2, c3];
+      if (key === lastSkyKey) return c1;
+      lastSkyKey = key;
+      skyListeners.forEach((fn) => fn(lastSkyHex));
+      const grad = skyCtx.createLinearGradient(0, 0, 0, 256);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(0.55, c2);
+      grad.addColorStop(1, c3);
+      skyCtx.fillStyle = grad;
+      skyCtx.fillRect(0, 0, 2, 256);
+      return c1;
+    };
+
+    const updateThemeMeta = (hexTop) => {
+      if (themeMetaEl && hexTop && themeMetaEl.content !== hexTop) themeMetaEl.content = hexTop;
+    };
+
+    let lastStarsVisible = false;
+    const notifyStarsOpacity = (st) => {
+      window.MacaInteracciones?.onSkyStarsOpacity?.(st);
+    };
+
+    const applyStaticLayersAt = (T, madFlag = madActiveForTrip) => {
+      const k = kind();
+      const c = skyAt(T, k);
+      const topHex = paintSkyCanvas(c);
+      updateThemeMeta(topHex);
+
+      const t = mod(T);
+      const mm = madMixAt(T, madFlag);
+      currentMadMix = mm;
+
+      const nv = nocheVeilOpAt(T, mm);
+      nocheVeil.style.opacity = nv.toFixed(3);
+      madVeil.style.opacity = mm.toFixed(3);
+      if (madLayer) madLayer.style.opacity = mm.toFixed(3);
+
+      const cl = getCosmosLayer();
+      const st = starsOpAt(T);
+      lastStarsVisible = st > 0.01;
+      if (cl) {
+        cl.style.opacity = st.toFixed(3);
+        notifyStarsOpacity(st);
+      }
+
+      if (footerEl) footerEl.style.backgroundColor = "";
+      if (dockEl) dockEl.style.backgroundColor = "";
+
+      if (shades.length) {
+        const showShades = ["", "blush"].includes(document.body.dataset.chroma || "");
+        for (let i = 0; i < shades.length; i += 1) {
+          const [el, fn] = shades[i];
+          el.style.opacity = showShades ? fn(t).toFixed(3) : "0";
         }
       }
-      // El arco de la portada (detrás de los ramos) sigue al cielo con las mismas ventanas que las sombras, en Oklab:
-      // de Día a Atardecer mientras crece la sombra de la tarde y a Noche mientras crece la de la noche. Así no se
-      // queda claro u oscuro de más cuando la página ya cambió. Colores medidos en reposo, arriba de la página.
-      const arch = R7 ? document.querySelector(".hero-backdrop") : null;
-      const ARCH = { dia: lab("#EFE5D8"), atardecer: [0.875524, 0.0229606, 0.0172027], noche: lab("#24384A"), madrugada: lab("#2D2848") };
-      let archMad = R7 && faseWant === "madrugada", archAnim = null;
-      const mixLab = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
-      const archAt = (T) => {
-        const t = mod(T), n = noche(t);
-        const night = !archMad ? ARCH.noche : t >= 0.8 ? mixLab(ARCH.noche, ARCH.madrugada, sm(ramp(t, 0.8, 0.87))) : t < 0.25 ? ARCH.madrugada : ARCH.noche;
-        const c = mixLab(mixLab(ARCH.dia, ARCH.atardecer, tarde(t)), night, n);
-        return { backgroundColor: hex(c), borderColor: `rgba(${Math.round(46 + 209 * n)}, ${Math.round(74 + 181 * n)}, ${Math.round(99 + 156 * n)}, ${(0.14 + 0.08 * n).toFixed(3)})` };
-      };
-      const shadeAt = (T) => shades.map(([, f]) => (shadeOn() ? f(mod(T)) : 0));
-      const paintShade = (T) => { shadeAnims.forEach((x) => x.cancel()); shadeAnims = []; const o = shadeAt(T); shades.forEach(([el], i) => { el.style.opacity = o[i].toFixed(3); }); };
-      let skyAnim = null, fade = null, timers = [], shown = light(), target = light(), startDiff = null, resetT = 0;
-      const setAttr = (name, ms) => {
-        shown = name;
-        // Ronda 7: la madrugada se va cuando el cielo deja la noche, no al tocar el botón.
-        if (name !== "noche" && faseWant !== "madrugada") delete root.dataset.fase; // El guiño es del grupo 4; aquí solo se limpia la fase.
-        if (light() === name) return;
-        aplicar?.(name, ms);
-      };
-      const paintSky = (c) => {
-        cielo.style.setProperty("--cielo-c1", hex(c.slice(0, 3)));
-        cielo.style.setProperty("--cielo-c2", hex(c.slice(3, 6)));
-        cielo.style.setProperty("--cielo-c3", hex(c.slice(6, 9)));
-      };
-      // En reposo: a, el cielo se desvanece y queda el fondo de la página; b, se queda el degradado.
-      const rest6 = (T, instant) => {
-        if (!cielo) return;
-        paintSky(skyAt(T));
-        const want = true && applies() ? 1 : 0, was = Number(getComputedStyle(cielo).opacity);
-        fade?.cancel(); fade = null;
-        cielo.style.opacity = String(want);
-        if (!instant && Math.abs(was - want) > 0.01) {
-          fade = cielo.animate([{ opacity: was }, { opacity: want }], { duration: 450, easing: "ease" });
-          fade.onfinish = () => { fade = null; };
+    };
+
+    let cur = STOP[light()] ?? STOP.dia;
+    if (light() === "noche" && faseWant === "madrugada") cur = STOP.madrugada;
+    let target = light();
+    let shown = light();
+    let astroAnims = [];
+    let layerAnims = [];
+    let tripRaf = 0;
+    let tripStartMs = 0;
+    let tripDuration = 0;
+    let tripToT = cur;
+    let tripKs = null;
+    let tripKind = "base";
+    let prevStepT = cur;
+    let crossedMadThreshold = false;
+    const tripListeners = [];
+
+    const SYNC_MS = 520;
+    const stopOf = (name) => (name === "noche" ? (faseWant === "madrugada" ? STOP.madrugada : STOP.noche) : (STOP[name] ?? STOP.dia));
+
+    const setAttr = (name, ms = SYNC_MS, allowPulse = true) => {
+      shown = name;
+      if (name !== "noche" && root.dataset.fase === "madrugada" && !faseWant) {
+        delete root.dataset.fase;
+      }
+      if (light() === name) return;
+      if (allowPulse) pulseCrossing(SYNC_MS + 100);
+      aplicar?.(name, ms);
+    };
+
+    const halt = () => {
+      astroAnims.forEach((a) => a.cancel());
+      astroAnims = [];
+      layerAnims.forEach((a) => a.cancel());
+      layerAnims = [];
+      if (tripRaf) {
+        window.cancelAnimationFrame(tripRaf);
+        tripRaf = 0;
+      }
+      tripKs = null;
+    };
+
+    const settle = (T, allowPulse = false) => {
+      cur = mod(T);
+      const allowMad = light() === "noche" ? faseWant === "madrugada" : (faseWant === "madrugada" && shown === "noche");
+      const atMadStop = faseWant === "madrugada" && Math.abs(cur - STOP.madrugada) < 1e-3;
+      madActiveForTrip = atMadStop || allowMad;
+      const s = astroAt(cur);
+      astro.style.transform = s.transform;
+      chs.forEach((c, i) => { c.style.opacity = s.o[i].toFixed(3); });
+      setAttr(attrAt(cur), SYNC_MS, allowPulse);
+      if (light() === "noche" && faseWant === "madrugada") root.dataset.fase = "madrugada";
+      else delete root.dataset.fase;
+      applyStaticLayersAt(cur, root.dataset.fase === "madrugada");
+    };
+
+    const nowT = () => {
+      if (!tripRaf || !tripDuration || !tripKs) return cur;
+      const p = Math.min(1, Math.max(0, (performance.now() - tripStartMs) / tripDuration));
+      return tAt(tripKs, curvaTiempo(p));
+    };
+
+    const buildKs = (a, b) => {
+      const k = kind();
+      const n = Math.max(18, Math.ceil(Math.abs(b - a) * (lite ? 28 : 56)));
+      const dir = Math.sign(b - a) || 1;
+      const ts = [];
+      for (let i = 0; i <= n; i += 1) ts.push(a + ((b - a) * i) / n);
+      for (let m = Math.ceil(Math.min(a, b) + 1e-9); m < Math.max(a, b) - 1e-9; m += 1) {
+        ts.push(m - 1e-6 * dir, m + 1e-6 * dir);
+      }
+      ts.sort((x, y) => (x - y) * dir);
+
+      const pathPx = px(PATH_B);
+      const ks = ts.map((T) => ({
+        T,
+        offset: 0,
+        sky: skyAt(T, k, new Float64Array(9)),
+        ...astroAt(T, pathPx)
+      }));
+      const span = Math.abs(b - a) || 1;
+      const dE = ks.map((kf, i) => {
+        if (!i) return 0;
+        const c = kf.sky;
+        const prev = ks[i - 1].sky;
+        let s = 0;
+        for (let j = 0; j < 9; j += 3) {
+          s += Math.hypot(2 * (c[j] - prev[j]), c[j + 1] - prev[j + 1], c[j + 2] - prev[j + 2]);
         }
-      };
-      let cur = stopOf(light()), anims = [], from = cur, to = cur, last = light(), ksNow = null, goal = cur;
-      const settle = (T) => {
-        cur = mod(T);
-        const s = state(cur);
-        astro.style.transform = s.transform;
-        chs.forEach((c, i) => { c.style.opacity = s.o[i].toFixed(3); });
-        { if (travel6()) setAttr(attrAt(cur), INK_MS); rest6(cur); }
-        {
-          paintShade(cur);
-          if (light() !== "noche" || faseWant !== "madrugada") delete root.dataset.fase;
-          archMad = faseWant === "madrugada" && light() === "noche";
-        }
-      };
-      const halt = () => {
-        anims.forEach((x) => x.cancel()); anims = []; ksNow = null;
-        skyAnim?.cancel(); skyAnim = null; timers.forEach(clearTimeout); timers = [];
-        shadeAnims.forEach((x) => x.cancel()); shadeAnims = [];
-        archAnim?.cancel(); archAnim = null;
-      };
-      // Ronda 7: el punto del cielo sale de la tabla de cuadros (el tiempo no es parejo en T).
-      const tAt = (ks, p) => {
-        let i = 0;
-        while (i < ks.length - 2 && ks[i + 1].offset < p) i++;
-        const a = ks[i], b = ks[i + 1], h = b.offset - a.offset;
-        return h > 0 ? a.T + (b.T - a.T) * Math.min(1, Math.max(0, (p - a.offset) / h)) : b.T;
-      };
-      const offAt = (ks, T) => {
-        const dir = Math.sign(ks[ks.length - 1].T - ks[0].T) || 1;
-        let i = 0;
-        while (i < ks.length - 2 && (ks[i + 1].T - T) * dir < 0) i++;
-        const a = ks[i], b = ks[i + 1], h = b.T - a.T;
-        return h ? a.offset + (b.offset - a.offset) * Math.min(1, Math.max(0, (T - a.T) / h)) : b.offset;
-      };
-      const now = () => {
-        if (!anims.length) return cur;
-        const p = anims[0].effect.getComputedTiming().progress ?? 0;
-        return ksNow ? tAt(ksNow, p) : from + (to - from) * p;
-      };
-      // Muestras sobre el tramo; donde el astro cruza por fuera de la pantalla (sol ↔ luna) se agrega un par para que no se arrastre.
-      const build = (a, b) => {
-        const per = R7 ? (lite ? 20 : 60) : (lite ? 14 : 30), min = R7 ? 16 : (lite ? 6 : 10);
-        const n = Math.max(min, Math.ceil(Math.abs(b - a) * per)), dir = Math.sign(b - a), ts = [];
-        for (let i = 0; i <= n; i++) ts.push(a + (b - a) * i / n);
-        for (let k = Math.ceil(Math.min(a, b) + 1e-9); k < Math.max(a, b) - 1e-9; k++) ts.push(k - 1e-6 * dir, k + 1e-6 * dir);
-        ts.sort((x, y) => (x - y) * dir);
-        const ks = ts.map((T) => ({ T, offset: Math.min(1, Math.max(0, (T - a) / (b - a))), ...state(T) }));
-        if (travel6()) {
-          // Cada tramo cuesta un poco por la distancia que recorre el astro y más por cuánto cambia el color del cielo
-          // (la claridad pesa doble). Así el paso de oscuro a claro se reparte en más tiempo.
-          const k = kind(), cs = ks.map((kf) => skyAt(kf.T, k)), span = Math.abs(b - a) || 1;
-          const dE = cs.map((c, i) => {
-            if (!i) return 0;
-            let s = 0;
-            for (let j = 0; j < 9; j += 3) s += Math.hypot(2 * (c[j] - cs[i - 1][j]), c[j + 1] - cs[i - 1][j + 1], c[j + 2] - cs[i - 1][j + 2]);
-            return s;
-          });
-          const tot = dE.reduce((x, y) => x + y, 0) || 1;
-          let acc = 0;
-          ks.forEach((kf, i) => {
-            if (i) acc += 0.35 * Math.abs(kf.T - ks[i - 1].T) / span + 0.65 * dE[i] / tot;
-            kf.offset = Math.min(1, acc);
-          });
-          ks[ks.length - 1].offset = 1;
-        }
-        return ks;
-      };
-      const run = (a, b, duration, easing) => {
-        from = a; to = b;
-        const ks = build(a, b), opt = { duration, easing, fill: "both" };
-        ksNow = R7 ? ks : null;
-        anims = [astro.animate(ks.map((k) => ({ offset: k.offset, transform: k.transform })), opt),
-          ...chs.map((c, i) => c.animate(ks.map((k) => ({ offset: k.offset, opacity: k.o[i] })), opt))];
-        anims[0].onfinish = () => {
-          halt(); settle(b);
-          if (faseWant === "madrugada" && Math.abs(mod(b) - V.stop.madrugada) < 1e-3) window.MacaCielo.alLlegar?.(3, 500);
-        };
-        if (arch) {
-          if (root.dataset.fase === "madrugada" || faseWant === "madrugada") archMad = true;
-          archAnim = arch.animate(ks.map((kf) => ({ offset: kf.offset, ...archAt(kf.T) })), opt);
-        }
-        if (shades.length && shadeOn()) {
-          const o = ks.map((kf) => shadeAt(kf.T));
-          shadeAnims = shades.map(([el], i) => el.animate(ks.map((kf, j) => ({ offset: kf.offset, opacity: o[j][i] })), opt));
-        }
-        if (!travel6()) return;
-        // El cielo viaja con el astro, cuadro por cuadro. Al salir del reposo arranca del fondo real de la página
-        // (que en Atardecer se tiñe con el scroll) y en el primer tercio se funde con la curva.
-        const k = kind(), d = startDiff, smooth = (x) => x * x * (3 - 2 * x);
-        startDiff = null;
-        skyAnim = cielo.animate(ks.map((kf) => {
-          let c = skyAt(kf.T, k);
-          if (d) { const w = 1 - smooth(Math.min(1, kf.offset / 0.35)); c = c.map((v, i) => v + d[i % 3] * w); }
-          return lite ? { offset: kf.offset, "--cielo-c2": hex(c.slice(3, 6)) }
-            : { offset: kf.offset, "--cielo-c1": hex(c.slice(0, 3)), "--cielo-c2": hex(c.slice(3, 6)), "--cielo-c3": hex(c.slice(6, 9)) };
-        }), opt);
-        // La luz de la página cambia cuando el cielo cruza cada límite: el texto, rápido; Día ↔ Atardecer, despacio.
-        const inv = INV[easing] || ((p) => p), { up, down } = crossings(k), lo = Math.min(a, b), hi = Math.max(a, b);
-        for (let n = Math.floor(lo); n <= Math.ceil(hi); n++) {
-          for (const [edge, ms] of [[up, INK_MS], [0.4, SOFT_MS], [down, INK_MS]]) {
-            const T = n + edge;
-            if (T <= lo || T >= hi) continue;
-            const after = attrAt(T + 1e-4 * Math.sign(b - a));
-            timers.push(setTimeout(() => setAttr(after, ms), inv(R7 ? offAt(ks, T) : (T - a) / (b - a)) * duration));
+        return s;
+      });
+      const tot = dE.reduce((x, y) => x + y, 0) || 1;
+      let acc = 0;
+      ks.forEach((kf, i) => {
+        if (i) acc += (0.35 * Math.abs(kf.T - ks[i - 1].T)) / span + (0.65 * dE[i]) / tot;
+        kf.offset = Math.min(1, acc);
+      });
+      ks[0].offset = 0;
+      ks[ks.length - 1].offset = 1;
+      return ks;
+    };
+
+    const checkCrossings = (prevT, curT) => {
+      const dir = curT >= prevT ? 1 : -1;
+      const lo = Math.min(prevT, curT);
+      const hi = Math.max(prevT, curT);
+      const { up, down } = crossings();
+      const edges = [up, 0.4, down];
+      const hits = [];
+      for (let m = Math.floor(lo); m <= Math.ceil(hi); m += 1) {
+        for (let idx = 0; idx < edges.length; idx += 1) {
+          const edgeT = m + edges[idx];
+          if ((dir > 0 && edgeT > prevT && edgeT <= curT) || (dir < 0 && edgeT < prevT && edgeT >= curT)) {
+            hits.push(edgeT);
           }
         }
-      };
-      // Dentro del día el sol puede volver atrás (de Atardecer a Día). Desde la noche siempre va hacia adelante: da la vuelta.
-      // Ronda 7: de la noche (o la madrugada) al atardecer también regresa: la luna se vuelve sol y va a la izquierda.
-      const plan = (a, s) => {
-        if (s < a && a <= V.day[1] + 1e-4 && s >= V.day[0] - 1e-4) return s;
-        if (s < a && s >= V.stop.atardecer - 1e-4 && a <= V.stop.madrugada + 1e-4) return s;
-        return s > a ? s : s + V.L;
-      };
-      settle(cur);
-      if (R6) rest6(cur, true);
-      const go = (name) => {
-        const s = stopOf(name), a = now();
-        halt(); cur = mod(a); goal = s;
-        {
-          // La madrugada se pone al salir hacia ella (se ve cuando el cielo ya es de noche) y se quita al volver a Noche.
-          if (faseWant === "madrugada" && name === "noche") root.dataset.fase = "madrugada";
-          else if (name === "noche" || !travel6()) delete root.dataset.fase; // El guiño es del grupo 4.
+      }
+      if (hits.length) {
+        hits.sort((a, b) => (a - b) * dir);
+        hits.forEach((edgeT) => setAttr(attrAt(edgeT + 1e-4 * dir), SYNC_MS, true));
+      }
+      if (!crossedMadThreshold && faseWant === "madrugada") {
+        for (let m = Math.floor(lo); m <= Math.ceil(hi); m += 1) {
+          const thr = m + 0.79;
+          if ((dir > 0 && thr > prevT && thr <= curT) || (dir < 0 && thr < prevT && thr >= curT)) {
+            crossedMadThreshold = true;
+            pulseCrossing(SYNC_MS + 100);
+            root.dataset.fase = "madrugada";
+          }
         }
-        if (Math.abs(cur - s) < 1e-4) { settle(s); return; }
-        if (reduced || document.hidden) {
-          settle(s);
-          if (reduced) astro.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: "ease" });
-          return;
-        }
-        const b = plan(cur, s);
-        const duration = R7 ? Math.min(5000, Math.max(2200, Math.abs(b - cur) * 7000)) : Math.min(4800, Math.max(900, Math.abs(b - cur) * V.speed));
-        run(cur, b, duration, EASE);
-        // El cielo cambia de color al paso del astro, no antes. Al salir de la noche no se alarga: el texto ya cambió
-        // a sus colores de día y el cielo oscuro no debe durar más que en la casa.
-        if (duration > 1800 && name === "noche" && !travel6()) document.body.style.setProperty("--atmo-ms", `${Math.round(duration * 0.9)}ms`);
-      };
-      // Ronda 6: la casa pone la luz nueva al tocar el botón; aquí la página vuelve a la luz que se ve
-      // y el cielo la cambia al cruzar cada límite. La luz elegida se lee del botón del cielo, que ya cambió.
-      // Ronda 7: se lee de la píldora (la fila de Luz puede marcar Madrugada en lugar de Noche).
-      {
-        // Al cambiar de página: en Cómo pedir y Redes manda la casa; en las demás, el cielo de esa página.
-        new MutationObserver(() => {
-          if (!travel6()) { timers.forEach(clearTimeout); timers = []; skyAnim?.cancel(); skyAnim = null; shown = target; if (light() !== target) aplicar?.(target, 160); }
-          rest6(now(), true);
-          paintShade(anims.length ? to : now());
-        }).observe(document.body, { attributes: true, attributeFilter: ["data-active-view", "data-chroma"] });
+      }
+    };
+
+    const stepTrip = (nowMs) => {
+      tripRaf = 0;
+      if (!tripKs) return;
+      const p = Math.min(1, Math.max(0, (nowMs - tripStartMs) / tripDuration));
+      const e = curvaTiempo(p);
+      const curT = tAt(tripKs, e);
+
+      updateThemeMeta(paintSkyCanvas(skyAt(curT, tripKind, tripSkyBuf)));
+      currentMadMix = madMixAt(curT, madActiveForTrip);
+
+      const starsNow = starsOpAt(curT);
+      const starsVis = starsNow > 0.01;
+      if (starsVis || lastStarsVisible) {
+        lastStarsVisible = starsVis;
+        notifyStarsOpacity(starsNow);
       }
 
-      // Al girar el teléfono: si el astro iba viajando, sigue desde su punto con el arco nuevo.
-      let rraf = 0;
-      addEventListener("resize", () => {
-        cancelAnimationFrame(rraf);
-        rraf = requestAnimationFrame(() => {
-          if (!anims.length) { settle(cur); return; }
-          const t = now(), b = to, tm = anims[0].effect.getComputedTiming();
-          const rest = Math.max(200, (tm.endTime ?? 0) - (tm.localTime ?? 0));
-          halt(); run(t, b, rest, "ease-out");
-        });
+      checkCrossings(prevStepT, curT);
+      prevStepT = curT;
+      cur = mod(curT);
+
+      if (p < 1) {
+        tripRaf = window.requestAnimationFrame(stepTrip);
+      } else {
+        halt();
+        settle(tripToT, true);
+        if (faseWant === "madrugada" && Math.abs(mod(tripToT) - STOP.madrugada) < 1e-3) {
+          window.MacaCielo.alLlegar?.(3, 500);
+        }
+      }
+    };
+
+    const run = (a, b, duration) => {
+      const ks = buildKs(a, b);
+      tripKs = ks;
+      tripToT = b;
+      tripKind = kind();
+      prevStepT = a;
+      tripDuration = duration;
+      tripStartMs = performance.now();
+
+      const opt = { duration, easing: "cubic-bezier(.37,0,.63,1)", fill: "both" };
+      astroAnims = [
+        astro.animate(ks.map((kf) => ({ offset: kf.offset, transform: kf.transform })), opt),
+        ...chs.map((c, i) => c.animate(ks.map((kf) => ({ offset: kf.offset, opacity: kf.o[i] })), opt)),
+      ];
+
+      const cl = getCosmosLayer();
+      const showShades = ["", "blush"].includes(document.body.dataset.chroma || "");
+      const nvFrames = [];
+      const mvFrames = [];
+      const stFrames = [];
+      const ftFrames = [];
+      const dkFrames = [];
+      const shFrames = shades.map(() => []);
+
+      for (let i = 0; i < ks.length; i += 1) {
+        const kf = ks[i];
+        const t = mod(kf.T);
+        const mm = madMixAt(kf.T, madActiveForTrip);
+        nvFrames.push({ offset: kf.offset, opacity: nocheVeilOpAt(kf.T, mm) });
+        mvFrames.push({ offset: kf.offset, opacity: mm });
+        stFrames.push({ offset: kf.offset, opacity: starsOpAt(kf.T) });
+        if (footerEl) ftFrames.push({ offset: kf.offset, backgroundColor: footerColorAt(kf.T, tripKind, kf.sky) });
+        if (dockEl) dkFrames.push({ offset: kf.offset, backgroundColor: dockColorAt(kf.T, tripKind, kf.sky) });
+        if (showShades) {
+          for (let j = 0; j < shades.length; j += 1) {
+            shFrames[j].push({ offset: kf.offset, opacity: shades[j][1](t) });
+          }
+        }
+      }
+
+      layerAnims = [
+        nocheVeil.animate(nvFrames, opt),
+        madVeil.animate(mvFrames, opt),
+      ];
+      if (madLayer) layerAnims.push(madLayer.animate(mvFrames, opt));
+      if (cl) layerAnims.push(cl.animate(stFrames, opt));
+      if (footerEl && ftFrames.length) layerAnims.push(footerEl.animate(ftFrames, opt));
+      if (dockEl && dkFrames.length) layerAnims.push(dockEl.animate(dkFrames, opt));
+      if (showShades) {
+        shades.forEach(([el], j) => layerAnims.push(el.animate(shFrames[j], opt)));
+      } else {
+        shades.forEach(([el]) => { el.style.opacity = "0"; });
+      }
+
+      updateThemeMeta(paintSkyCanvas(skyAt(a, tripKind, tripSkyBuf)));
+      currentMadMix = madMixAt(a, madActiveForTrip);
+      lastStarsVisible = starsOpAt(a) > 0.01;
+      tripRaf = window.requestAnimationFrame(stepTrip);
+    };
+
+    const plan = (a, s) => {
+      if (s < a && a <= DAY[1] + 1e-4 && s >= DAY[0] - 1e-4) return s;
+      // Ignacio (8 dic): de Madrugada a Atardecer el cielo no regresa; da la vuelta por la derecha.
+      if (Math.abs(s - STOP.atardecer) < 1e-4 && a >= STOP.madrugada - 0.01) return s + 1;
+      if (s < a && s >= STOP.atardecer - 1e-4 && a < 0.97) return s;
+      return s > a ? s : s + 1;
+    };
+
+    const go = (name) => {
+      const s = stopOf(name);
+      const a = nowT();
+      const prevWasMad = root.dataset.fase === "madrugada" || currentMadMix > 0.05;
+      halt();
+      cur = mod(a);
+      crossedMadThreshold = false;
+
+      if (faseWant === "madrugada" && name === "noche" && cur >= 0.78) {
+        pulseCrossing(SYNC_MS + 100);
+        root.dataset.fase = "madrugada";
+        crossedMadThreshold = true;
+      } else if (name === "noche" && !faseWant && prevWasMad) {
+        pulseCrossing(SYNC_MS + 100);
+        delete root.dataset.fase;
+      } else if (name === "noche" && !faseWant) {
+        delete root.dataset.fase;
+      }
+
+      const wasSkip = skipExit && cur > STOP.noche + 1e-4;
+      skipExit = wasSkip || (!faseWant && !prevWasMad && Math.abs(cur - STOP.noche) < 1e-3 && s < cur);
+      madActiveForTrip = !skipExit && (faseWant === "madrugada" || prevWasMad);
+
+      if (Math.abs(cur - s) < 1e-4) {
+        settle(s, false);
+        tripListeners.forEach((fn) => fn({ hacia: name, fase: faseWant, duration: 0 }));
+        return;
+      }
+      if (isReduced() || document.hidden) {
+        settle(s, false);
+        tripListeners.forEach((fn) => fn({ hacia: name, fase: faseWant, duration: 0 }));
+        return;
+      }
+
+      const b = plan(cur, s);
+      // K-25 C y K-30 G (tanda 2): el orbe del arco viaja con el cielo; los viajes duran de 1.5 a 1.9 s.
+      const duration = Math.min(1900, Math.max(1500, Math.abs(b - cur) * 5000));
+      run(cur, b, duration);
+      tripListeners.forEach((fn) => fn({ hacia: name, fase: faseWant, duration }));
+    };
+
+    if (rt) {
+      rt.on("body:attr", ({ changed }) => {
+        if ((changed.has("data-active-view") || changed.has("data-chroma")) && !tripRaf) {
+          applyStaticLayersAt(cur, root.dataset.fase === "madrugada");
+        }
       });
-      // En una pestaña oculta no se anima nada: el astro llega a su lugar.
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden || !anims.length) return;
-        const b = to; halt(); settle(b);
+    } else {
+      new MutationObserver(() => {
+        if (!tripRaf) applyStaticLayersAt(cur, root.dataset.fase === "madrugada");
+      }).observe(document.body, { attributes: true, attributeFilter: ["data-active-view", "data-chroma"] });
+    }
+
+    let resizeRaf = 0;
+    window.addEventListener("resize", () => {
+      window.cancelAnimationFrame(resizeRaf);
+      resizeRaf = window.requestAnimationFrame(() => {
+        if (!tripRaf) {
+          settle(cur, false);
+          return;
+        }
+        const t = nowT();
+        const elapsed = performance.now() - tripStartMs;
+        const rest = Math.max(220, tripDuration - elapsed);
+        const dest = tripToT;
+        halt();
+        run(t, dest, rest);
       });
-      // Contrato con la casa (#195): la casa decide la luz y la fase; el cielo viaja y la aplica en cada límite.
-      const viajar = ({ hacia, fase }, apply) => {
-        aplicar = apply; faseWant = fase || ""; target = hacia;
-        if (!travel6()) aplicar?.(hacia, 1800);
-        go(hacia);
-        if ((reduced || document.hidden) && light() !== hacia) aplicar?.(hacia, 160);
+    }, { passive: true });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden || !tripRaf) return;
+      const b = tripToT;
+      halt();
+      settle(b, false);
+    });
+
+    settle(cur, false);
+
+    const viajar = ({ hacia, fase }, apply) => {
+      aplicar = apply;
+      faseWant = fase || "";
+      target = hacia;
+      go(hacia);
+      if ((isReduced() || document.hidden) && light() !== hacia) aplicar?.(hacia, 0);
+    };
+
+    const iniciar = ({ luz, fase }) => {
+      halt();
+      faseWant = fase || "";
+      target = luz || light();
+      shown = target;
+      skipExit = false;
+      settle(stopOf(target), false);
+    };
+
+    const scrubTo = (T, opts = {}) => {
+      halt();
+      const targetT = mod(T);
+      cur = targetT;
+      skipExit = Boolean(opts.skipExit);
+      const madFlag = opts.madrugada !== undefined ? Boolean(opts.madrugada) : (opts.fase === "madrugada" || targetT >= 0.80);
+      madActiveForTrip = madFlag;
+      const s = astroAt(targetT);
+      astro.style.transform = s.transform;
+      chs.forEach((c, i) => { c.style.opacity = s.o[i].toFixed(3); });
+
+      const attr = attrAt(targetT);
+      document.body.dataset.atmosphere = attr;
+      shown = attr;
+      target = attr;
+      if (attr === "noche" && (opts.fase === "madrugada" || (madFlag && targetT >= 0.835))) {
+        root.dataset.fase = "madrugada";
+        faseWant = "madrugada";
+      } else {
+        delete root.dataset.fase;
+        faseWant = "";
+      }
+      applyStaticLayersAt(targetT, madFlag);
+      const skyHexRaw = skyAt(targetT, kind());
+      return {
+        T: targetT,
+        attr,
+        fase: root.dataset.fase || "",
+        madMix: currentMadMix,
+        skyHex: [0, 3, 6].map((idx) => hex(skyHexRaw.slice(idx, idx + 3))),
       };
-      const iniciar = ({ luz, fase }) => { halt(); faseWant = fase || ""; target = luz || light(); shown = target; settle(stopOf(target)); };
-      window.MacaCielo = {
-        iniciar, viajar, ahora: () => now(), ligero: lite, alLlegar: null,
-        // Para las sondas de QA (contraste, interrupciones); no cambia nada.
-        __debug: { skyAt, attrAt, crossings, hex, lumOf, textBg, lab, stopOf, get anims() { return anims.length; }, get timers() { return timers.length; }, get shown() { return shown; }, get target() { return target; } },
-      };
+    };
+
+    const syncLayers = () => {
+      cosmosLayerRef = null;
+      if (!tripRaf) applyStaticLayersAt(cur, root.dataset.fase === "madrugada");
+    };
+
+    window.MacaCielo = {
+      iniciar,
+      viajar,
+      skyT: () => nowT(),
+      currentSkyHex: () => lastSkyHex.slice(),
+      madrugadaMix: () => currentMadMix,
+      syncLayers,
+      ligero: lite,
+      alLlegar: null,
+      onTrip(fn) {
+        if (typeof fn === "function") tripListeners.push(fn);
+      },
+      onSky(fn) {
+        if (typeof fn !== "function") return () => {};
+        skyListeners.add(fn);
+        return () => skyListeners.delete(fn);
+      },
+      __debug: {
+        stopOf,
+        skyAt,
+        attrAt,
+        crossings,
+        hex,
+        lumOf,
+        textBg,
+        lab,
+        scrubTo,
+        get anims() { return astroAnims.length + (tripRaf ? 1 : 0); },
+        get timers() { return 0; },
+        get shown() { return shown; },
+        get target() { return target; },
+      },
+    };
+    rt?.emit("cielo:ready", window.MacaCielo);
   });
 })();

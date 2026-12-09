@@ -7,10 +7,22 @@
 (() => {
   "use strict";
 
+  // T2-01 y K-10 (tanda 2): las flechas son el SVG de la casa (mismo trazo que la X de cerrar), no glifos de texto que
+  // en Android caen a otra fuente y salen de tamaños distintos.
+  const FLECHA_TRAZOS = {
+    derecha: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/>',
+    izquierda: '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/>',
+    abajo: '<line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/>',
+    fuera: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/>',
+  };
+  const flecha = (dir, boton = false) =>
+    `<svg class="flecha flecha-${dir}" viewBox="0 0 24 24"${boton ? ' width="22" height="22"' : ""} fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${FLECHA_TRAZOS[dir]}</svg>`;
+
   const LINKS = {
     whatsappBase: "https://wa.me/523512035945",
     instagram: "https://www.instagram.com/maca_dtallitos?jplx=emFhb3BqMW40amI0",
     facebook: "https://www.facebook.com/profile.php?id=61556287291037",
+    tiktok: "https://www.tiktok.com/@maca.dtallitosflorales",
     maps: "https://maps.app.goo.gl/C8BBvnu9SMW4dmGR6"
   };
 
@@ -153,7 +165,6 @@
   const REVIEWS_DATA = [
     {
       id: "r1",
-      cats: ["atencion", "momentos"],
       channel: "Instagram",
       img: "assets/resenas/r1.webp",
       fit: "contain",
@@ -166,7 +177,6 @@
     },
     {
       id: "r2",
-      cats: ["momentos"],
       channel: "WhatsApp",
       img: "assets/resenas/r2.webp",
       fit: "contain",
@@ -179,7 +189,6 @@
     },
     {
       id: "r3",
-      cats: ["momentos"],
       channel: "Instagram",
       img: "assets/resenas/r3.webp",
       fit: "cover",
@@ -192,7 +201,6 @@
     },
     {
       id: "r4",
-      cats: ["calidad", "atencion"],
       channel: "Instagram",
       img: "assets/resenas/r4.webp",
       fit: "contain",
@@ -205,7 +213,6 @@
     },
     {
       id: "r5",
-      cats: ["calidad", "atencion"],
       channel: "Instagram",
       img: "assets/resenas/r5.webp",
       fit: "contain",
@@ -218,7 +225,6 @@
     },
     {
       id: "r6",
-      cats: ["atencion"],
       channel: "Instagram",
       img: "assets/resenas/r6.webp",
       fit: "contain",
@@ -231,7 +237,6 @@
     },
     {
       id: "r7",
-      cats: ["calidad"],
       channel: "Instagram",
       img: "assets/resenas/r7.webp",
       fit: "contain",
@@ -244,7 +249,6 @@
     },
     {
       id: "r8",
-      cats: ["calidad", "atencion"],
       channel: "Instagram",
       img: "assets/resenas/r8.webp",
       fit: "cover",
@@ -257,7 +261,6 @@
     },
     {
       id: "r9",
-      cats: ["momentos"],
       channel: "Instagram",
       img: "assets/resenas/r9.webp",
       fit: "cover",
@@ -270,7 +273,6 @@
     },
     {
       id: "r10",
-      cats: ["calidad"],
       channel: "Instagram",
       img: "assets/resenas/r10.webp",
       fit: "cover",
@@ -283,7 +285,6 @@
     },
     {
       id: "r11",
-      cats: ["calidad", "momentos"],
       channel: "Instagram",
       img: "assets/resenas/r11.webp",
       fit: "contain",
@@ -296,7 +297,6 @@
     },
     {
       id: "r12",
-      cats: ["atencion", "calidad"],
       channel: "Instagram",
       img: "assets/resenas/r12.webp",
       fit: "cover",
@@ -309,7 +309,6 @@
     },
     {
       id: "r14",
-      cats: ["momentos"],
       channel: "Instagram",
       img: "assets/resenas/r14.webp",
       fit: "cover",
@@ -322,7 +321,6 @@
     },
     {
       id: "r15",
-      cats: ["momentos"],
       channel: "Instagram",
       img: "assets/resenas/r15.webp",
       fit: "cover",
@@ -335,7 +333,6 @@
     },
     {
       id: "r16",
-      cats: ["calidad", "atencion"],
       channel: "Instagram",
       img: "assets/resenas/r16.webp",
       fit: "cover",
@@ -347,6 +344,9 @@
       context: "Docena de rosas blancas y eucalipto"
     }
   ];
+
+  const REVIEWS_BY_ID = new Map(REVIEWS_DATA.map((r) => [r.id, r]));
+  const REVIEWS_INDEX_BY_ID = new Map(REVIEWS_DATA.map((r, i) => [r.id, i]));
 
   const POLICY_CHAPTERS = [
     {
@@ -487,41 +487,20 @@
     return `${LINKS.whatsappBase}?text=${encodeURIComponent(message)}`;
   }
 
-  function appApi() {
-    return window.MacaApp || {
-      playSound: () => {},
-      launchWhatsAppPetal: () => {},
-      prefersReducedMotion: () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      hasFinePointer: () => window.matchMedia("(hover: hover) and (pointer: fine)").matches,
-      attachCardTilt: () => {},
-      setupRevealObserver: () => {},
-      unmountShowcaseViewer: () => {},
-      restoreShowcaseAfterDialog: () => {}
-    };
-  }
-
-  function stepStageIcon(stepNum) {
-    if (stepNum === 1) {
-      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
-    }
-    if (stepNum === 2) {
-      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
-    }
-    if (stepNum === 3) {
-      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
-    }
-    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
-  }
-
-  function paymentMethodIcon(kind) {
-    if (kind === "cash") {
-      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>';
-    }
-    if (kind === "bank") {
-      return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h18L12 4 3 10z"/><line x1="6" y1="10" x2="6" y2="18"/><line x1="12" y1="10" x2="12" y2="18"/><line x1="18" y1="10" x2="18" y2="18"/><line x1="3" y1="20" x2="21" y2="20"/></svg>';
-    }
-    return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>';
-  }
+  const FALLBACK_REDUCED_MQL = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const FALLBACK_FINE_MQL = window.matchMedia("(hover: hover) and (pointer: fine)");
+  const NOOP = () => {};
+  const FALLBACK_APP_API = Object.freeze({
+    playSound: NOOP,
+    launchWhatsAppPetal: NOOP,
+    prefersReducedMotion: () => FALLBACK_REDUCED_MQL.matches,
+    hasFinePointer: () => FALLBACK_FINE_MQL.matches,
+    unmountShowcaseViewer: NOOP,
+    restoreShowcaseAfterDialog: NOOP
+  });
+  const appApi = () => window.MacaApp || FALLBACK_APP_API;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
 
   function originNetworkIcon(channel) {
     if (String(channel).toLowerCase() === "whatsapp") {
@@ -714,32 +693,32 @@
 
   function buildScene1WindPetalsHtml() {
     const far = [
-      { cls: "cp-wind-p cp-wind-far", lane: 0.16, depth: 0.55, phase: 0.06, kind: "petal", fill: "#F5F1EA" },
-      { cls: "cp-wind-p cp-wind-far", lane: 0.34, depth: 0.50, phase: 0.18, kind: "leaf", fill: "#EDF2E9" },
-      { cls: "cp-wind-p cp-wind-far", lane: 0.56, depth: 0.60, phase: 0.11, kind: "petal", fill: "#F3D27A" },
-      { cls: "cp-wind-p cp-wind-far", lane: 0.74, depth: 0.52, phase: 0.24, kind: "petal", fill: "#FFFDF9" },
-      { cls: "cp-wind-p cp-wind-far", lane: 0.86, depth: 0.58, phase: 0.03, kind: "leaf", fill: "#EDF2E9" }
+      { lane: 0.16, depth: 0.55, phase: 0.06, kind: "petal", fill: "#F5F1EA" },
+      { lane: 0.34, depth: 0.50, phase: 0.18, kind: "leaf", fill: "#EDF2E9" },
+      { lane: 0.56, depth: 0.60, phase: 0.11, kind: "petal", fill: "#F3D27A" },
+      { lane: 0.74, depth: 0.52, phase: 0.24, kind: "petal", fill: "#FFFDF9" },
+      { lane: 0.86, depth: 0.58, phase: 0.03, kind: "leaf", fill: "#EDF2E9" }
     ];
     const mid = [
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.20, depth: 0.92, phase: 0.12, kind: "petal", fill: "#F3D27A" },
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.31, depth: 1.00, phase: 0.22, kind: "petal", fill: "#FFFDF9" },
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.44, depth: 0.95, phase: 0.04, kind: "leaf", fill: "#EDF2E9" },
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.54, depth: 1.04, phase: 0.16, kind: "petal", fill: "#F3D27A" },
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.64, depth: 0.90, phase: 0.28, kind: "petal", fill: "#F5F1EA" },
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.76, depth: 0.98, phase: 0.09, kind: "leaf", fill: "#EDF2E9" },
-      { cls: "cp-wind-p cp-wind-mid", lane: 0.85, depth: 0.94, phase: 0.20, kind: "petal", fill: "#C9A227" }
+      { lane: 0.20, depth: 0.92, phase: 0.12, kind: "petal", fill: "#F3D27A" },
+      { lane: 0.31, depth: 1.00, phase: 0.22, kind: "petal", fill: "#FFFDF9" },
+      { lane: 0.44, depth: 0.95, phase: 0.04, kind: "leaf", fill: "#EDF2E9" },
+      { lane: 0.54, depth: 1.04, phase: 0.16, kind: "petal", fill: "#F3D27A" },
+      { lane: 0.64, depth: 0.90, phase: 0.28, kind: "petal", fill: "#F5F1EA" },
+      { lane: 0.76, depth: 0.98, phase: 0.09, kind: "leaf", fill: "#EDF2E9" },
+      { lane: 0.85, depth: 0.94, phase: 0.20, kind: "petal", fill: "#C9A227" }
     ];
     const near = [
-      { cls: "cp-wind-p cp-wind-near", lane: 0.24, depth: 1.38, phase: 0.14, kind: "petal", fill: "#F3D27A" },
-      { cls: "cp-wind-p cp-wind-near", lane: 0.48, depth: 1.45, phase: 0.02, kind: "petal", fill: "#FFFDF9" },
-      { cls: "cp-wind-p cp-wind-near", lane: 0.68, depth: 1.35, phase: 0.19, kind: "leaf", fill: "#EDF2E9" },
-      { cls: "cp-wind-p cp-wind-near", lane: 0.82, depth: 1.42, phase: 0.08, kind: "petal", fill: "#F3D27A" }
+      { lane: 0.24, depth: 1.38, phase: 0.14, kind: "petal", fill: "#F3D27A" },
+      { lane: 0.48, depth: 1.45, phase: 0.02, kind: "petal", fill: "#FFFDF9" },
+      { lane: 0.68, depth: 1.35, phase: 0.19, kind: "leaf", fill: "#EDF2E9" },
+      { lane: 0.82, depth: 1.42, phase: 0.08, kind: "petal", fill: "#F3D27A" }
     ];
-    return [...far, ...mid, ...near].map((p, idx) => {
+    return [...far, ...mid, ...near].map((p) => {
       const pathD = p.kind === "leaf"
         ? "M12 2C20 8 22 20 14 31C12 34 10 34 8 31C2 20 4 8 12 2Z"
         : "M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z";
-      return `<svg class="${p.cls}" data-wind-idx="${idx}" data-wind-lane="${p.lane}" data-wind-depth="${p.depth}" data-wind-phase="${p.phase}" viewBox="0 0 24 34" width="24" height="34" aria-hidden="true"><path d="${pathD}" fill="${p.fill}"/></svg>`;
+      return `<svg class="cp-wind-p" data-wind-lane="${p.lane}" data-wind-depth="${p.depth}" data-wind-phase="${p.phase}" viewBox="0 0 24 34" width="24" height="34" aria-hidden="true"><path d="${pathD}" fill="${p.fill}"/></svg>`;
     }).join("");
   }
 
@@ -853,8 +832,32 @@
     </svg>`;
   }
 
+  const CP_ROUTE_POINTS = (() => {
+    const N = 128, SUB = 512;
+    const xs = new Float64Array(SUB + 1), ys = new Float64Array(SUB + 1), arc = new Float64Array(SUB + 1);
+    for (let i = 0; i <= SUB; i += 1) {
+      const t = i / SUB, u = 1 - t, u2 = u * u, t2 = t * t;
+      xs[i] = u2 * u * 76 + 3 * u2 * t * 108 + 3 * u * t2 * 146 + t2 * t * 180;
+      ys[i] = u2 * u * 144 + 3 * u2 * t * 82 + 3 * u * t2 * 82 + t2 * t * 142;
+      if (i > 0) arc[i] = arc[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+    }
+    const total = arc[SUB];
+    const pts = new Array(N + 1);
+    let j = 0;
+    for (let i = 0; i <= N; i += 1) {
+      const target = (total * i) / N;
+      while (j < SUB - 1 && arc[j + 1] < target) j += 1;
+      const seg = arc[j + 1] - arc[j] || 1;
+      const f = (target - arc[j]) / seg;
+      pts[i] = { x: xs[j] + (xs[j + 1] - xs[j]) * f, y: ys[j] + (ys[j + 1] - ys[j]) * f };
+    }
+    return pts;
+  })();
+
   let cpCache = null;
   function cacheComoPedirRefs(container) {
+    cpCache?.trackObserver?.disconnect();
+    cpCache?.faqObserver?.disconnect();
     const masterTrack = container.querySelector("#cp-story-track");
     const l1 = container.querySelector('.cp-layer[data-cp-layer="s1"]');
     const l2 = container.querySelector('.cp-layer[data-cp-layer="s2"]');
@@ -868,10 +871,12 @@
     cpCache = {
       container,
       masterTrack,
-      background: document.querySelector("#cp-ambient").children,
+      background: Array.from(document.querySelector("#cp-ambient")?.children || []),
       backgroundSegment: -1,
+      lastOverlayOpacity: "",
       sticky: masterTrack.querySelector(".cp-master-sticky"),
       faqWrap,
+      faqDirty: true,
       studioLight: container.querySelector("#cp-studio-light"),
       initialized: false,
       centerDx: 0,
@@ -923,7 +928,7 @@
           dots: Array.from(sl.querySelectorAll(".cp-art-dot")),
           calFlap: sl.querySelector(".cp-art-cal-flap"),
           travelBox: sl.querySelector(".cp-art-travel-box"),
-          routePoints: sampleCpRoute(sl.querySelector(".cp-art-route"))
+          routePoints: sl.querySelector(".cp-art-route") ? CP_ROUTE_POINTS : null
         })),
         indexBtns: Array.from(l2.querySelectorAll(".cp-index-btn"))
       },
@@ -938,7 +943,8 @@
         jacona: l3.querySelector(".cp-sig-place-jacona"),
         odoTrack: l3.querySelector(".cp-odometer-track"),
         payWords: Array.from(l3.querySelectorAll(".cp-pay-word")),
-        goldLine: l3.querySelector(".cp-s3-gold-line")
+        goldLine: l3.querySelector(".cp-s3-gold-line"),
+        storeSteps: Array.from(l3.querySelectorAll(".cp-s3-m4 :is(.cp-s3-address, .cp-s3-mini, .cp-s3-actions)"))
       },
       s4Parts: {
         inner: l4.querySelector(".cp-s4-inner"),
@@ -946,26 +952,39 @@
         faqGroups: Array.from(faqWrap.querySelectorAll(".policy-group"))
       }
     };
-    const geometryObserver = new ResizeObserver(() => {
+    const trackObserver = new ResizeObserver(() => {
+      if (!cpCache || activeView !== "como-pedir") return;
       cpCache.geometry = null;
-      if (activeView === "como-pedir") requestScrubTick();
+      cpCache.faqDirty = true;
+      requestScrubTick();
     });
-    [masterTrack, faqWrap, cpCache.s1Parts.stage, container].forEach((el) => geometryObserver.observe(el));
+    trackObserver.observe(masterTrack);
+    trackObserver.observe(cpCache.s1Parts.stage);
+
+    let faqSyncTimer = 0;
+    const faqObserver = new ResizeObserver(() => {
+      if (!cpCache || activeView !== "como-pedir") return;
+      cpCache.faqDirty = true;
+      window.clearTimeout(faqSyncTimer);
+      faqSyncTimer = window.setTimeout(() => {
+        faqSyncTimer = 0;
+        if (activeView === "como-pedir" && cpCache) requestScrubTick();
+      }, 300);
+    });
+    faqObserver.observe(faqWrap);
+    cpCache.trackObserver = trackObserver;
+    cpCache.faqObserver = faqObserver;
   }
 
   function clamp01(val) {
     return val <= 0 ? 0 : val >= 1 ? 1 : val;
   }
 
-  function sampleCpRoute(path) {
-    if (!path) return null;
-    const length = path.getTotalLength();
-    return Array.from({ length: 129 }, (_, i) => path.getPointAtLength(length * i / 128));
-  }
-
   function easeInOutCubic(t) {
     const x = clamp01(t);
-    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    if (x < 0.5) return 4 * x * x * x;
+    const u = -2 * x + 2;
+    return 1 - (u * u * u) * 0.5;
   }
 
   function rangeEase(p, start, end) {
@@ -974,9 +993,8 @@
   }
 
   function easeOutBack(t, c1 = 2.15) {
-    const x = clamp01(t);
-    const c3 = c1 + 1;
-    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+    const u = clamp01(t) - 1;
+    return 1 + (c1 + 1) * u * u * u + c1 * u * u;
   }
 
   function clearComoPedirInlineStyles() {
@@ -991,9 +1009,8 @@
     cpCache.s4Parts.faqGroups.forEach((group) => group.classList.remove("is-in-view"));
   }
 
-  /* ---------------- 1. #como-pedir: 4 escenas a pantalla completa ligadas al scroll ---------------- */
-  function renderComoPedirView(container) {
-    const fullChaptersHtml = POLICY_CHAPTERS.map((ch) => {
+  function buildFullPolicyChaptersHtml() {
+    return POLICY_CHAPTERS.map((ch) => {
       const rowsHtml = ch.rows.map((r) => `
         <div class="ledger-row">
           <h4>${r.topic}</h4>
@@ -1010,6 +1027,10 @@
         </section>
       `;
     }).join("");
+  }
+
+  /* ---------------- 1. #como-pedir: 4 escenas a pantalla completa ligadas al scroll ---------------- */
+  function renderComoPedirView(container) {
 
     const faqGroupsHtml = POLICY_FAQS.map((grp, idx) => `
       <div class="policy-group" data-faq-col="${idx % 2}">
@@ -1046,12 +1067,14 @@
             <div class="container cp-s1-grid">
               <div class="cp-s1-copy">
                 <h1 id="cp-hero-title" class="chroma-display" tabindex="-1">Cómo pedir<br>tu d'tallito</h1>
-                <p class="chroma-lead cp-s1-lead">Aparta tu fecha en cuatro pasos.</p>
-                <div class="chroma-actions cp-s1-actions">
-                  <a class="btn-primary" data-whatsapp-cta href="${waUrl("Hola, me gustaría cotizar y agendar un d'tallito floral")}" target="_blank" rel="noopener noreferrer">Cotizar por WhatsApp</a>
-                  <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ↓</a>
+                <!-- Primer cuadro, variante B · A (Ignacio, 8 dic; decisión 24): el lead dice el canal y el botón verde
+                     flotante se aparta mientras se ven los enlaces (data-wa-fab-quiet); vuelve al bajar a los pasos.
+                     «Ver los cuatro pasos ↓» baja suave y el ramo se envuelve en el camino. -->
+                <p class="chroma-lead cp-s1-lead">Aparta tu fecha por WhatsApp.</p>
+                <div class="chroma-actions cp-s1-actions" data-wa-fab-quiet>
+                  <a class="cp-text-link toc-link" href="#pasos-reserva">Ver los cuatro pasos ${flecha("abajo")}</a>
+                  <a class="cp-text-link toc-link" href="#politicas-oficiales">Ir a políticas ${flecha("abajo")}</a>
                 </div>
-                <p class="chroma-scroll-cue cp-s1-cue" aria-hidden="true">↓ Desliza para envolver tu pedido</p>
               </div>
 
               <div class="cp-s1-stage" aria-hidden="true">
@@ -1059,7 +1082,7 @@
                   <div class="cp-gift-halo"></div>
                   <div class="cp-gift-layer cp-gift-back">${buildMacaGiftBoxBackSvg()}</div>
                   <div class="cp-gift-layer cp-gift-bouquet">
-                    <img src="assets/ramos-norm/frida.webp" alt="" width="720" height="720" decoding="async">
+                    <img src="assets/ramos-norm/frida.webp" alt="" width="720" height="720" fetchpriority="high" decoding="async">
                   </div>
                   <div class="cp-gift-layer cp-gift-front">${buildMacaGiftBoxFrontSvg()}</div>
                   <div class="cp-gift-layer cp-gift-lid">${buildMacaGiftBoxLidSvg()}</div>
@@ -1161,7 +1184,7 @@
 
               <div class="cp-s3-viewport">
                 <!-- Momento 1: Firma caligráfica de cobertura -->
-                <div class="cp-s3-moment cp-s3-m1" data-s3-moment="1">
+                <div class="cp-s3-moment cp-s3-m1">
                   <div class="cp-s3-m1-grid">
                     <div class="cp-s3-m1-copy">
                       <h3 class="cp-s3-display" tabindex="-1">Llegamos a tu puerta</h3>
@@ -1171,7 +1194,7 @@
                 </div>
 
                 <!-- Momento 2: Odómetro de dos turnos -->
-                <div class="cp-s3-moment cp-s3-m2" data-s3-moment="2">
+                <div class="cp-s3-moment cp-s3-m2">
                   <h3 class="cp-s3-kicker-serif" tabindex="-1">Dos turnos</h3>
                   <div class="cp-odometer-window" role="group" aria-label="Turnos de 11 a 2 y de 2 a 5">
                     <div class="cp-odometer-track">
@@ -1189,7 +1212,7 @@
                 </div>
 
                 <!-- Momento 3: Tres palabras grandes con máscara -->
-                <div id="pagos-liquidacion" class="cp-s3-moment cp-s3-m3" data-s3-moment="3">
+                <div id="pagos-liquidacion" class="cp-s3-moment cp-s3-m3">
                   <h3 class="cp-s3-kicker-serif" tabindex="-1">Paga como prefieras</h3>
                   <div class="cp-pay-words">
                     <p class="cp-pay-word cp-pay-word-1"><span class="cp-mask-inner">Efectivo.</span></p>
@@ -1200,7 +1223,7 @@
                 </div>
 
                 <!-- Momento 4: Cierre limpio en crema -->
-                <div class="cp-s3-moment cp-s3-m4" data-s3-moment="4">
+                <div class="cp-s3-moment cp-s3-m4">
                   <div class="cp-store-layout">
                     <div class="cp-store-copy">
                       <h3 class="cp-s3-display cp-s3-address" tabindex="-1">Amado Nervo Poniente 79<span>Col. Centro, Zamora</span></h3>
@@ -1225,32 +1248,32 @@
               <h2 id="politicas-titulo" class="act-heading" tabindex="-1">Seis tiempos clave para cuidar tus flores</h2>
 
               <div class="cp-kpi-grid" aria-label="Tiempos clave">
-                <article class="cp-kpi-card" data-kpi-idx="0">
+                <article class="cp-kpi-card">
                   <strong>48 h</strong>
                   <span class="cp-kpi-label">Agendar o cancelar</span>
                   <span class="cp-kpi-note">Anticipación mínima para pedidos y cancelaciones</span>
                 </article>
-                <article class="cp-kpi-card" data-kpi-idx="1">
+                <article class="cp-kpi-card">
                   <strong>50%</strong>
                   <span class="cp-kpi-label">Anticipo de apartado</span>
                   <span class="cp-kpi-note">Confirma tu fecha y preparación floral</span>
                 </article>
-                <article class="cp-kpi-card" data-kpi-idx="2">
+                <article class="cp-kpi-card">
                   <strong>10 min</strong>
                   <span class="cp-kpi-label">Espera en domicilio</span>
                   <span class="cp-kpi-note">Tiempo máximo del repartidor al llegar</span>
                 </article>
-                <article class="cp-kpi-card" data-kpi-idx="3">
+                <article class="cp-kpi-card">
                   <strong>1 hora</strong>
                   <span class="cp-kpi-label">Resguardo en tienda</span>
                   <span class="cp-kpi-note">Después de tu horario acordado de recolección</span>
                 </article>
-                <article class="cp-kpi-card" data-kpi-idx="4">
+                <article class="cp-kpi-card">
                   <strong>3 h</strong>
                   <span class="cp-kpi-label">Aviso para reagendar</span>
                   <span class="cp-kpi-note">Sujeto a disponibilidad del día</span>
                 </article>
-                <article class="cp-kpi-card" data-kpi-idx="5">
+                <article class="cp-kpi-card">
                   <strong>15 min</strong>
                   <span class="cp-kpi-label">Aviso al recibir</span>
                   <span class="cp-kpi-note">Plazo para reportar incidencias en envíos</span>
@@ -1274,7 +1297,7 @@
                 <polyline points="6 9 12 15 18 9"/>
               </svg>
             </summary>
-            <div class="full-policy-body">${fullChaptersHtml}</div>
+            <div class="full-policy-body"></div>
           </details>
 
           <p class="policy-updated-note">Última actualización de políticas: noviembre de 2026.</p>
@@ -1288,23 +1311,46 @@
               <span class="chapter-next-kicker">15 capturas reales</span>
               <span class="chapter-next-title">Reseñas de clientes</span>
             </span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span>
               <span class="chapter-next-kicker">Vista principal</span>
               <span class="chapter-next-title">Volver al catálogo de ramos</span>
             </span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
         </div>
       </section>
     `;
     cacheComoPedirRefs(container);
+    const fullPolicyDetails = container.querySelector("#politica-completa");
+    if (fullPolicyDetails) {
+      const hydratePolicy = () => {
+        const body = fullPolicyDetails.querySelector(".full-policy-body");
+        if (body && !body.childElementCount) body.innerHTML = buildFullPolicyChaptersHtml();
+      };
+      fullPolicyDetails.addEventListener("toggle", hydratePolicy, { once: true });
+      fullPolicyDetails.addEventListener("pointerenter", hydratePolicy, { once: true });
+    }
   }
 
   /* ---------------- 2. #resenas: Destacada + Marquesina + Mazo deslizable ---------------- */
   const DECK_REVIEW_IDS = ["r1", "r2", "r4", "r7", "r14", "r16"];
+
+  function buildAllReviewThumbsHtml() {
+    return REVIEWS_DATA.map((rev) => `
+      <button
+        type="button"
+        class="all-proof-thumb"
+        data-open-proof="${rev.id}"
+        aria-label="Abrir captura ${rev.tag} (${rev.channel})"
+      >
+        <img src="${rev.img}" alt="${rev.tag}" loading="lazy" decoding="async">
+        <span class="origin-inline">${originNetworkIcon(rev.channel)}<span>${rev.tag}</span></span>
+      </button>
+    `).join("");
+  }
 
   function renderResenasView(container) {
     const line1 = [
@@ -1324,11 +1370,11 @@
 
     const featured = REVIEWS_DATA[4]; // r5
     const deckReviews = DECK_REVIEW_IDS
-      .map((id) => REVIEWS_DATA.find((r) => r.id === id))
+      .map((id) => REVIEWS_BY_ID.get(id))
       .filter(Boolean);
 
     const deckHtml = deckReviews.map((rev) => `
-      <article class="deck-polaroid" data-review-id="${rev.id}">
+      <article class="deck-polaroid">
         <button
           type="button"
           class="review-proof-btn"
@@ -1354,18 +1400,6 @@
       </article>
     `).join("");
 
-    const allThumbsHtml = REVIEWS_DATA.map((rev) => `
-      <button
-        type="button"
-        class="all-proof-thumb"
-        data-open-proof="${rev.id}"
-        aria-label="Abrir captura ${rev.tag} (${rev.channel})"
-      >
-        <img src="${rev.img}" alt="${rev.tag}" loading="lazy" decoding="async">
-        <span class="origin-inline">${originNetworkIcon(rev.channel)}<span>${rev.tag}</span></span>
-      </button>
-    `).join("");
-
     container.innerHTML = `
       <section class="reviews-masthead" aria-labelledby="res-titulo">
         <div class="container">
@@ -1379,7 +1413,7 @@
             <div class="spotlight-polaroid-trigger">
               <button type="button" class="review-proof-btn" data-open-proof="${featured.id}" aria-label="Abrir captura destacada (${featured.channel})">
                 <span class="review-proof-window" style="background-color: ${featured.bg}">
-                  <img src="${featured.img}" alt="Captura destacada de servicio y calidad" class="is-${featured.fit}" loading="lazy" decoding="async">
+                  <img src="${featured.img}" alt="Captura destacada de servicio y calidad" class="is-${featured.fit}" fetchpriority="high" decoding="async">
                 </span>
               </button>
             </div>
@@ -1405,8 +1439,8 @@
               <p class="deck-sub">6 seleccionadas</p>
             </div>
             <div class="deck-nav" role="group" aria-label="Mover mazo de reseñas">
-              <button type="button" id="deck-prev" class="viewer-ctrl-btn" aria-label="Reseña anterior">←</button>
-              <button type="button" id="deck-next" class="viewer-ctrl-btn" aria-label="Siguiente reseña">→</button>
+              <button type="button" id="deck-prev" class="viewer-ctrl-btn" aria-label="Reseña anterior">${flecha("izquierda", true)}</button>
+              <button type="button" id="deck-next" class="viewer-ctrl-btn" aria-label="Siguiente reseña">${flecha("derecha", true)}</button>
             </div>
           </div>
 
@@ -1421,7 +1455,7 @@
             <p class="reviews-privacy-note">Capturas recortadas para cuidar la privacidad; publicación sujeta a autorización de MACA.</p>
           </div>
 
-          <div id="reviews-all-gallery" class="reviews-all-gallery" hidden>${allThumbsHtml}</div>
+          <div id="reviews-all-gallery" class="reviews-all-gallery" hidden></div>
         </div>
       </section>
 
@@ -1429,17 +1463,17 @@
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="redes">
             <span>
-              <span class="chapter-next-kicker">@maca_dtallitos</span>
+              <span class="chapter-next-kicker is-handle">@maca_dtallitos</span>
               <span class="chapter-next-title">Ver día a día en Redes</span>
             </span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span>
               <span class="chapter-next-kicker">22 diseños</span>
               <span class="chapter-next-title">Volver al catálogo de ramos</span>
             </span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
         </div>
       </section>
@@ -1471,6 +1505,8 @@
       oneX: [602, 585],
       crop: "M.05 0H.26C.31 0 .32 .08 .35 .14C.39 .22 .46 .225 .57 .225H1V1H0V.07Q0 0 .05 0Z",
       alt: "Stephanie mira un ramo de girasoles y rosas en sus brazos",
+      // K-27 A (tanda 2, Ignacio): una frase suya, corta, como la de Daniela.
+      quote: "Soy alguien llena de metas, sueños y ambiciones.",
       notes: [
         ["Formación", "Ingeniera industrial"],
         ["En MACA", "Dirige operaciones de producto y producción"],
@@ -1498,9 +1534,6 @@
 
     return `
       <article class="founder-card founder-card--${id}" data-founder-panel aria-labelledby="founder-${id}">
-        <figure class="founder-inset" aria-hidden="true">
-          <img src="assets/fotos/maca-ig/web/taller-b-5.webp" width="1307" height="1600" loading="lazy" decoding="async" alt="Flores y envolturas sobre el mostrador del taller de MACA">
-        </figure>
         <header class="founder-name">
           <h2 id="founder-${id}" tabindex="-1">${name}</h2>
           <p>Cofundadora de MACA</p>
@@ -1514,7 +1547,7 @@
         </svg>
         <figure class="founder-portrait">
           <div class="founder-photo-crop" style="--portrait-ratio:${native[0]} / ${native[1]}">
-            <img src="${photo}-1x.webp" srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" decoding="async" alt="${alt}">
+            <img src="${photo}-1x.webp" srcset="${photo}-1x.webp 1x, ${photo}-2x.webp 2x" width="${oneX[0]}" height="${oneX[1]}" data-native-width="${native[0]}" loading="lazy" ${id === "daniela" ? 'fetchpriority="high" ' : ""}decoding="async" alt="${alt}">
           </div>
           ${quote ? `<figcaption class="founder-portrait-quote">«${quote}»</figcaption>` : ""}
         </figure>
@@ -1580,7 +1613,7 @@
                   </blockquote>
                 </div>
                 <figure class="founder-finale-photo">
-                  <img class="maca-team-photo" src="assets/fotos/maca-ig/web/taller-b-1.webp" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
+                  <img class="maca-team-photo" src="assets/fotos/maca-ig/web/taller-b-1-680.webp" srcset="assets/fotos/maca-ig/web/taller-b-1-680.webp 680w, assets/fotos/maca-ig/web/taller-b-1.webp 1305w" sizes="(max-width: 640px) 92vw, 560px" width="1305" height="1600" loading="lazy" decoding="async" alt="Daniela y Stephanie sentadas juntas en el taller de MACA tras preparar los ramos del Día de las Madres">
                 </figure>
               </section>
             </div>
@@ -1592,11 +1625,11 @@
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="redes">
             <span class="chapter-next-title">Ver nuestro día a día</span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span class="chapter-next-title">Volver a los ramos</span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
         </div>
       </section>
@@ -1612,6 +1645,15 @@
     return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';
   }
 
+  // K-23 B (tanda 2): las redes de MACA, una vez cada una. Agregar una red es agregar una línea aquí.
+  const REDES_MACA_ICONO_TIKTOK = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 4c.6 2.6 2.4 4.2 5 4.5"/></svg>';
+  // Z4 B (Ignacio, 9 dic): la fila de Redes es Instagram, Facebook y TikTok, los tres de REDES_MACA.
+  const REDES_MACA = [
+    { nombre: "Instagram", url: LINKS.instagram, ico: socialBrandBadgeIcon("instagram") },
+    { nombre: "Facebook", url: LINKS.facebook, ico: socialBrandBadgeIcon("facebook") },
+    { nombre: "TikTok", url: LINKS.tiktok, ico: REDES_MACA_ICONO_TIKTOK },
+  ];
+
   function socialBrandBadgeIcon(red) {
     if (red === "facebook") {
       return '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.5 1.6-1.5h1.7V4.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1V11H8v3h2.5v8h3z"/></svg>';
@@ -1619,13 +1661,9 @@
     return '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.3"/><circle cx="17.3" cy="6.7" r="1.25" fill="#F3D27A" stroke="none"/></svg>';
   }
 
+  const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function escapeHtml(value) {
-    return String(value ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
   }
 
   function cleanSocialPermalink(url, red) {
@@ -1643,7 +1681,7 @@
   let igEmbedScriptPromise = null;
 
   function ensureInstagramEmbeds() {
-    if (window.instgrm && window.instgrm.Embeds && typeof window.instgrm.Embeds.process === "function") {
+    if (typeof window.instgrm?.Embeds?.process === "function") {
       try {
         window.instgrm.Embeds.process();
       } catch (_err) {
@@ -1654,24 +1692,31 @@
 
     if (!igEmbedScriptPromise) {
       igEmbedScriptPromise = new Promise((resolve) => {
-        const existing = document.querySelector('script[data-maca-ig-embed="1"]');
-        if (existing) {
-          existing.addEventListener("load", () => resolve(true), { once: true });
-          existing.addEventListener("error", () => resolve(false), { once: true });
+        let script = document.querySelector('script[data-maca-ig-embed="1"]');
+        if (script?.dataset.macaIgLoaded === "1") {
+          resolve(true);
           return;
         }
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = "https://www.instagram.com/embed.js";
-        script.dataset.macaIgEmbed = "1";
-        script.addEventListener("load", () => resolve(true), { once: true });
-        script.addEventListener("error", () => resolve(false), { once: true });
-        document.body.appendChild(script);
+        if (!script) {
+          script = document.createElement("script");
+          script.async = true;
+          script.src = "https://www.instagram.com/embed.js";
+          script.dataset.macaIgEmbed = "1";
+          document.body.appendChild(script);
+        }
+        script.addEventListener("load", () => {
+          script.dataset.macaIgLoaded = "1";
+          resolve(true);
+        }, { once: true });
+        script.addEventListener("error", () => {
+          igEmbedScriptPromise = null;
+          resolve(false);
+        }, { once: true });
       });
     }
 
-    igEmbedScriptPromise.then(() => {
-      if (window.instgrm && window.instgrm.Embeds && typeof window.instgrm.Embeds.process === "function") {
+    igEmbedScriptPromise.then((ok) => {
+      if (ok && typeof window.instgrm?.Embeds?.process === "function") {
         try {
           window.instgrm.Embeds.process();
         } catch (_err) {
@@ -1681,24 +1726,58 @@
     });
   }
 
+  const POST_DATE_FORMATTER = (() => {
+    try {
+      return new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", year: "numeric" });
+    } catch (_err) {
+      return null;
+    }
+  })();
+
   function formatPostDate(fecha) {
     const raw = String(fecha || "").trim();
     if (!raw) return "Publicación reciente";
-    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    if (POST_DATE_FORMATTER && /^\d{4}-\d{2}-\d{2}$/.test(raw)) {
       const parsed = new Date(`${raw}T12:00:00`);
-      if (!Number.isNaN(parsed.getTime())) {
-        try {
-          return new Intl.DateTimeFormat("es-MX", {
-            day: "numeric",
-            month: "short",
-            year: "numeric"
-          }).format(parsed);
-        } catch (_err) {
-          return raw;
-        }
-      }
+      if (!Number.isNaN(parsed.getTime())) return POST_DATE_FORMATTER.format(parsed);
     }
     return raw;
+  }
+
+  function countFeedPosts(posts) {
+    let ig = 0, fb = 0, reels = 0;
+    for (const p of posts) {
+      if (p.red === "facebook") fb += 1;
+      else ig += 1;
+      const cat = p.categoria || (p.tipo === "Reel" ? "reels" : "ramos");
+      if (cat === "reels") reels += 1;
+    }
+    return { todas: posts.length, instagram: ig, facebook: fb, reels };
+  }
+
+  function applyRedesFilter(rootEl, cat = "todas") {
+    let shown = 0;
+    rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
+      const cardNet = card.getAttribute("data-feed-network") || "instagram";
+      const cardCat = card.getAttribute("data-feed-cat") || "ramos";
+      // K-12 B (tanda 2): Fotos y Videos; los nombres por red se conservan por si vuelven.
+      const match =
+        cat === "todas" ||
+        (cat === "fotos" && cardCat !== "reels") ||
+        ((cat === "videos" || cat === "reels") && cardCat === "reels") ||
+        ((cat === "instagram" || cat === "facebook") && cardNet === cat);
+      card.hidden = !match;
+      if (match) {
+        card.style.opacity = "";
+        card.style.translate = "";
+        card.style.scale = "";
+        card.style.pointerEvents = "";
+        shown += 1;
+      }
+    });
+    const feedStatusEl = rootEl.querySelector("#feed-status");
+    if (feedStatusEl) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
+    return shown;
   }
 
   function buildInstagramEmbedCardsHtml(posts) {
@@ -1725,9 +1804,7 @@
               width="350"
               height="585"
               style="border:none;overflow:hidden"
-              scrolling="no"
-              frameborder="0"
-              allowfullscreen="true"
+              allowfullscreen
               allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
               loading="lazy"
               title="${escapeHtml(post.titulo)} — Facebook"
@@ -1745,7 +1822,7 @@
               data-instgrm-version="14"
             >
               <p class="ig-blockquote-fallback">
-                <a href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Ver publicación en Instagram ↗</a>
+                <a href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Ver publicación en Instagram ${flecha("fuera")}</a>
               </p>
             </blockquote>
           </div>
@@ -1755,17 +1832,17 @@
         <article class="ig-embed-card" data-scrub="feed-card" data-scrub-col="${idx % 3}" data-feed-cat="${escapeHtml(cat)}" data-feed-network="${escapeHtml(red)}">
           <div class="ig-embed-bar">
             <div class="ig-embed-meta">
-              <span class="origin-inline is-dark${isFb ? " is-fb" : ""}">${socialNetworkIcon(red)}<span>${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span></span>
-              <span class="ig-embed-date">${escapeHtml(fechaLabel)}</span>
+              <!-- Fecha del carrusel (Ignacio, 9 dic: «C»): el ícono dice la red; el tipo y la fecha van en un renglón. -->
+              <span class="origin-inline is-dark${isFb ? " is-fb" : ""}">${socialNetworkIcon(red)}<span><span class="sr-only">${escapeHtml(networkLabel)} · </span>${escapeHtml(tipoLabel)} · ${escapeHtml(fechaLabel)}</span></span>
             </div>
-            <a class="ig-bar-link" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>
+            <a class="ig-bar-link" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir ${flecha("fuera")}</a>
           </div>
           ${stageMarkup}
           <div class="ig-card-summary">
             <span class="ig-fallback-kicker">${escapeHtml(fechaLabel)} · ${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span>
             <h3>${escapeHtml(post.titulo)}</h3>
             <p>${escapeHtml(fallbackText)}</p>
-            <a class="btn-secondary ig-fallback-cta" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir en ${escapeHtml(networkLabel)} ↗</a>
+            <a class="btn-secondary ig-fallback-cta" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir en ${escapeHtml(networkLabel)} ${flecha("fuera")}</a>
           </div>
         </article>
       `;
@@ -1774,9 +1851,7 @@
 
   function renderRedesView(container, initialPosts = FEED_FALLBACK) {
     const posts = initialPosts.slice(0, 9);
-    const igCount = posts.filter((p) => p.red !== "facebook").length;
-    const fbCount = posts.filter((p) => p.red === "facebook").length;
-    const reelsCount = posts.filter((p) => (p.categoria || (p.tipo === "Reel" ? "reels" : "ramos")) === "reels").length;
+    const { instagram: igCount, facebook: fbCount, reels: reelsCount } = countFeedPosts(posts);
 
     container.innerHTML = `
       <section class="midnight-hero" aria-labelledby="redes-titulo">
@@ -1784,37 +1859,17 @@
           <span class="chroma-kicker">Día a día en el taller</span>
           <h1 id="redes-titulo" class="chroma-display">
             <span class="reveal-mask"><span class="reveal-mask-inner">Ramos, arreglos y reels</span></span>
-            <span class="reveal-mask"><span class="reveal-mask-inner">en Instagram y Facebook</span></span>
+            <span class="reveal-mask"><span class="reveal-mask-inner">en nuestras redes</span></span>
           </h1>
 
-          <div class="dark-social-bar">
-            <div class="dark-profile-item">
-              <div class="dark-profile-meta">
-                <div class="social-avatar is-ig-avatar" aria-hidden="true">
-                  <span class="social-avatar-core">${socialBrandBadgeIcon("instagram")}</span>
-                </div>
-                <div>
-                  <h2>@maca_dtallitos</h2>
-                  <p>Publicaciones recientes en Instagram · Zamora, Mich.</p>
-                </div>
-              </div>
-              <a class="btn-secondary" href="${LINKS.instagram}" target="_blank" rel="noopener noreferrer">Abrir Instagram ↗</a>
-            </div>
-
-            <div class="dark-profile-item">
-              <div class="dark-profile-meta">
-                <div class="social-avatar is-fb-avatar" aria-hidden="true">${socialBrandBadgeIcon("facebook")}</div>
-                <div>
-                  <h2>MACA D'tallitos florales</h2>
-                  <p>Publicaciones recientes en Facebook</p>
-                </div>
-              </div>
-              <a class="btn-secondary" href="${LINKS.facebook}" target="_blank" rel="noopener noreferrer">Abrir Facebook ↗</a>
-            </div>
-          </div>
-
+          <!-- K-23 B (tanda 2, Ignacio): sin tarjetas de perfil; cada red sale una vez, al inicio del riel. -->
           <div class="elastic-viewport">
             <nav class="highlights-rail" aria-label="Accesos rápidos de MACA">
+              ${REDES_MACA.map((r) => `<a class="highlight-story red-historia" href="${r.url}" target="_blank" rel="noopener noreferrer">
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">${r.ico}</span></span>
+                <span>${r.nombre}</span>
+              </a>`).join("")}
+              <!-- Z4 B (Ignacio, 9 dic): en la fila van Instagram, Facebook y TikTok; a WhatsApp se entra por muchos otros lados. -->
               <button type="button" class="highlight-story" data-switch-view="nosotras">
                 <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">M·S</span></span>
                 <span>Nosotras</span>
@@ -1836,7 +1891,7 @@
                 <span>Clientes</span>
               </button>
               <a class="highlight-story" href="${LINKS.maps}" target="_blank" rel="noopener noreferrer">
-                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">📍</span></span>
+                <span class="highlight-ring" aria-hidden="true"><span class="highlight-inner">Mapa</span></span>
                 <span>Visítanos</span>
               </a>
             </nav>
@@ -1846,20 +1901,19 @@
 
       <section class="section" aria-labelledby="feed-titulo">
         <div class="container">
-          <h2 id="feed-titulo" class="sr-only">Publicaciones recientes de Instagram y Facebook</h2>
+          <h2 id="feed-titulo" class="sr-only">Publicaciones recientes de MACA</h2>
           <div class="underline-tabs" role="group" aria-label="Filtrar publicaciones del día a día">
-            <button type="button" class="tab-underline is-active" data-feed-filter="todas" aria-pressed="true">Todo (<span data-feed-count="todas">${posts.length}</span>)</button>
-            <button type="button" class="tab-underline" data-feed-filter="instagram" aria-pressed="false">Instagram (<span data-feed-count="instagram">${igCount}</span>)</button>
-            <button type="button" class="tab-underline" data-feed-filter="facebook" aria-pressed="false">Facebook (<span data-feed-count="facebook">${fbCount}</span>)</button>
-            <button type="button" class="tab-underline" data-feed-filter="reels" aria-pressed="false">Reels (<span data-feed-count="reels">${reelsCount}</span>)</button>
+            <!-- K-12 B (tanda 2): por tipo, sin conteo; cabe en una fila del teléfono y ningún filtro queda vacío. -->
+            <button type="button" class="tab-underline is-active" data-feed-filter="todas" aria-pressed="true">Todo</button>
+            <button type="button" class="tab-underline" data-feed-filter="fotos" aria-pressed="false">Fotos</button>
+            <button type="button" class="tab-underline" data-feed-filter="videos" aria-pressed="false">Videos</button>
           </div>
           <p id="feed-status" class="sr-only" aria-live="polite">Mostrando ${posts.length} publicaciones recientes.</p>
 
           <div id="feed-grid" class="ig-embeds-grid">${buildInstagramEmbedCardsHtml(posts)}</div>
 
           <div class="redes-more-bar">
-            <a class="btn-primary" href="${LINKS.instagram}" target="_blank" rel="noopener noreferrer">Ver todo en Instagram ↗</a>
-            <a class="btn-secondary" href="${LINKS.facebook}" target="_blank" rel="noopener noreferrer">Seguir en Facebook ↗</a>
+            <p class="redes-sigue">Síguenos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
           </div>
         </div>
       </section>
@@ -1871,14 +1925,14 @@
               <span class="chapter-next-kicker">Mayra y Stephanie</span>
               <span class="chapter-next-title">Conoce quiénes hacen MACA</span>
             </span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span>
               <span class="chapter-next-kicker">22 diseños y 3D</span>
               <span class="chapter-next-title">Volver al catálogo de ramos</span>
             </span>
-            <span class="chapter-next-arrow" aria-hidden="true">→</span>
+            <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
         </div>
       </section>
@@ -1887,7 +1941,7 @@
 
   async function hydrateFeedFromJson(container) {
     try {
-      const res = await fetch("publicaciones.json", { cache: "no-store" });
+      const res = await fetch("publicaciones.json", { cache: "default" });
       if (!res.ok) return;
       const data = await res.json();
       if (!data || !Array.isArray(data.publicaciones) || data.publicaciones.length === 0) return;
@@ -1900,19 +1954,14 @@
         const grid = container.querySelector("#feed-grid");
         if (grid) {
           grid.innerHTML = buildInstagramEmbedCardsHtml(posts);
-          const igCount = posts.filter((p) => p.red !== "facebook").length;
-          const fbCount = posts.filter((p) => p.red === "facebook").length;
-          const reelsCount = posts.filter((p) => (p.categoria || (p.tipo === "Reel" ? "reels" : "ramos")) === "reels").length;
-
-          const elAll = container.querySelector('[data-feed-count="todas"]');
-          const elIg = container.querySelector('[data-feed-count="instagram"]');
-          const elFb = container.querySelector('[data-feed-count="facebook"]');
-          const elReels = container.querySelector('[data-feed-count="reels"]');
-          if (elAll) elAll.textContent = String(posts.length);
-          if (elIg) elIg.textContent = String(igCount);
-          if (elFb) elFb.textContent = String(fbCount);
-          if (elReels) elReels.textContent = String(reelsCount);
-
+          const counts = countFeedPosts(posts);
+          for (const key of ["todas", "instagram", "facebook", "reels"]) {
+            const el = container.querySelector(`[data-feed-count="${key}"]`);
+            if (el) el.textContent = String(counts[key]);
+          }
+          const activeFilter = container.querySelector("[data-feed-filter].is-active")?.getAttribute("data-feed-filter") || "todas";
+          applyRedesFilter(container, activeFilter);
+          refreshFeedCardCache(container);
           bindLookbookTiles(container);
           requestScrubTick();
         }
@@ -1942,13 +1991,18 @@
   let lastProofTrigger = null;
   let proofAnims = [];
   const proofFrameWrap = proofDialog ? proofDialog.querySelector(".proof-frame-wrap") : null;
+  const proofTextEls = [proofTag, proofTitle, proofQuote, proofReply, proofContext].filter(Boolean);
 
-  function renderProofAtIndex(index, direction = 0) {
-    if (!proofDialog) return;
+  function cancelProofAnims() {
     while (proofAnims.length > 0) {
       const a = proofAnims.pop();
       if (a && typeof a.cancel === "function") a.cancel();
     }
+  }
+
+  function renderProofAtIndex(index, direction = 0) {
+    if (!proofDialog) return;
+    cancelProofAnims();
 
     activeProofIndex = ((index % REVIEWS_DATA.length) + REVIEWS_DATA.length) % REVIEWS_DATA.length;
     const rev = REVIEWS_DATA[activeProofIndex];
@@ -1956,10 +2010,16 @@
       proofImg.src = rev.img;
       proofImg.alt = `Captura real completa de reseña: ${rev.tag} (${rev.channel})`;
     }
-    if (proofTag) proofTag.textContent = `${rev.tag} · Captura real (${rev.channel})`;
-    if (proofTitle) proofTitle.textContent = rev.context;
+    // K-06 a K-09 C (tanda 2): la captura ya dice la reseña; el visor nombra el ramo y, arriba, el tipo y el canal.
+    const proofPartes = String(rev.context || "").split(" · ");
+    const proofCanal = proofPartes.length > 1 ? proofPartes.pop() : "";
+    if (proofTag) proofTag.textContent = proofCanal ? `${rev.tag} · ${proofCanal}` : rev.tag;
+    if (proofTitle) proofTitle.textContent = proofPartes.join(" · ");
     if (proofQuote) proofQuote.textContent = rev.quote;
-    if (proofReply) proofReply.textContent = rev.reply;
+    if (proofReply) {
+      proofReply.textContent = rev.reply || "";
+      proofReply.hidden = !String(rev.reply || "").trim();
+    }
     if (proofContext) proofContext.textContent = `Fuente verificada: ${rev.channel} de MACA D'tallitos florales`;
     if (proofCounter) proofCounter.textContent = `${activeProofIndex + 1} / ${REVIEWS_DATA.length}`;
     if (proofWhatsapp) {
@@ -1976,44 +2036,76 @@
               { opacity: 0.25, transform: `translate3d(${dir * 42}px, 0, 0) scale(0.985)` },
               { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" }
             ],
-            { duration: 240, easing, fill: "both" }
+            { duration: 240, easing, fill: "none" }
           )
         );
       }
-      [proofTag, proofTitle, proofQuote, proofReply, proofContext].forEach((el) => {
-        if (el && typeof el.animate === "function") {
+      for (const el of proofTextEls) {
+        if (typeof el.animate === "function") {
           proofAnims.push(
             el.animate(
               [
                 { opacity: 0.18, transform: `translate3d(${dir * 24}px, 0, 0)` },
                 { opacity: 1, transform: "translate3d(0, 0, 0)" }
               ],
-              { duration: 220, easing, fill: "both" }
+              { duration: 220, easing, fill: "none" }
             )
           );
         }
-      });
+      }
     }
   }
 
   function openProofDialog(revId, triggerEl) {
     if (!proofDialog) return;
+    cancelProofClosing();
     lastProofTrigger = triggerEl || document.activeElement;
-    const idx = REVIEWS_DATA.findIndex((r) => r.id === revId);
-    renderProofAtIndex(idx >= 0 ? idx : 0, 0);
+    renderProofAtIndex(REVIEWS_INDEX_BY_ID.get(revId) ?? 0, 0);
     appApi().playSound("roce-amplio", { tag: "captura-resena" });
     if (!proofDialog.open) proofDialog.showModal();
     document.body.classList.add("is-dialog-open");
     if (proofCloseBtn) proofCloseBtn.focus({ preventScroll: true });
   }
 
+  // Auditoría de craft (CR-11): el visor sale como entra, pero más corto: 180 ms de opacidad y 8 px hacia abajo, con el
+  // fondo desvaneciéndose a la par. Con movimiento reducido solo opacidad en 120 ms.
+  // Revisión adversarial C-06: la salida parte de los valores que se ven en ese momento (si la entrada iba a la mitad,
+  // no salta primero a opaco). C-11: abrir otra vez o cambiar de vista cancela una salida pendiente.
+  let proofClosing = null;
+  let proofClosingBackdrop = null;
+  function cancelProofClosing() {
+    const exit = proofClosing;
+    const backdrop = proofClosingBackdrop;
+    proofClosing = null;
+    proofClosingBackdrop = null;
+    exit?.cancel();
+    backdrop?.cancel();
+  }
   function closeProofDialog() {
-    if (!proofDialog || !proofDialog.open) return;
-    proofDialog.close();
-    document.body.classList.remove("is-dialog-open");
-    if (lastProofTrigger && typeof lastProofTrigger.focus === "function") {
-      lastProofTrigger.focus();
-    }
+    if (!proofDialog?.open || proofClosing) return;
+    if (typeof proofDialog.animate !== "function") { proofDialog.close(); return; }
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timing = { duration: reduce ? 120 : 180, easing: "ease-out", fill: "forwards" };
+    const now = getComputedStyle(proofDialog);
+    const exit = proofDialog.animate(reduce
+      ? [{ opacity: now.opacity }, { opacity: 0 }]
+      : [{ opacity: now.opacity, transform: now.transform }, { opacity: 0, transform: "translate3d(0, 8px, 0)" }], timing);
+    let backdrop = null;
+    try {
+      const veil = getComputedStyle(proofDialog, "::backdrop").opacity || "1";
+      backdrop = proofDialog.animate([{ opacity: veil }, { opacity: 0 }], { ...timing, pseudoElement: "::backdrop" });
+    } catch (_e) { backdrop = null; }
+    proofClosing = exit;
+    proofClosingBackdrop = backdrop;
+    const finish = () => {
+      if (proofClosing !== exit) return;
+      proofClosing = null;
+      proofClosingBackdrop = null;
+      if (proofDialog.open) proofDialog.close();
+      exit.cancel();
+      backdrop?.cancel();
+    };
+    exit.finished.then(finish, finish);
   }
 
   if (proofCloseBtn) proofCloseBtn.addEventListener("click", closeProofDialog);
@@ -2030,6 +2122,14 @@
     });
   }
   if (proofDialog) {
+    proofDialog.addEventListener("close", () => {
+      cancelProofAnims();
+      document.body.classList.remove("is-dialog-open");
+      if (lastProofTrigger?.isConnected && typeof lastProofTrigger.focus === "function") {
+        lastProofTrigger.focus();
+      }
+      lastProofTrigger = null;
+    });
     proofDialog.addEventListener("click", (event) => {
       if (event.target === proofDialog) closeProofDialog();
     });
@@ -2059,28 +2159,36 @@
   const viewAnnounce = document.getElementById("view-announce");
   const scrollProgressEl = document.getElementById("scroll-progress");
 
-  const scrubValues = new WeakMap();
   let founderStory = null;
   const FOUNDER_WINDOWS = [0, 0.30, 0.57, 0.79, 1];
   const FOUNDER_HOLDS = [0.22, 0.50, 0.69, 0.91];
+  // Entrada de Nosotras (#195, 6 dic): al llegar, el título sube, el retrato aparece y las notas entran una a una.
+  const FOUNDER_INTRO_MS = 1300;
+  const FOUNDER_SNAP_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", " "]);
+  const easeOutCubic = (x) => 1 - (1 - x) ** 3;
+  const introStep = (t, from, to) => easeOutCubic(clamp01((t - from) / (to - from)));
   let scrollSoundIntent = 0;
   let scrollSoundFrame = null;
   let reducedScrollBeats = null;
   let pencilNextGrainAt = 0;
-  const founderNoteReveals = new Map();
+  const founderNoteReveals = new Float32Array(10).fill(-1);
   let activeView = "home";
   let isTransitioning = false;
   let scrubRafId = 0;
   let enteringTimerId = 0;
   let curtainTimers = [];
   let pendingTransition = null;
+  let curtainSkyUnsub = null;
+  let curtainSkyLastPaint = 0;
+  let curtainSkyTimer = 0;
+  let curtainSkyPending = null;
 
   /* Rueda nativa con un solo suavizado visual y ajuste al terminar el gesto. */
   const CP_PROGRESS_LERP = 0.12;
   const CP_SNAP_IDLE_MS = 180;
   const CP_SNAP_DURATION_MS = 580;
   const CP_SCROLL_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"]);
-  let fluidListenersBound = false;
+  let viewListenersAbort = null;
   let userScrollArmed = false;
   let activeTouchCount = 0;
   let snapTimerId = 0;
@@ -2195,20 +2303,34 @@
 
   function paintCpBackground(progress, cache) {
     const stops = cpStopsForAtmosphere(cache);
-    const end = stops.findIndex(([position], idx) => idx > 0 && progress <= position);
+    const p = clamp01(progress);
+    const lastIdx = stops.length - 1;
+    let end = cache.backgroundSegment;
+    if (end < 1 || end > lastIdx || p > stops[end][0] || p < stops[end - 1][0]) {
+      end = lastIdx;
+      for (let i = 1; i <= lastIdx; i += 1) {
+        if (p <= stops[i][0]) { end = i; break; }
+      }
+    }
     const [startG, startRgb] = stops[end - 1];
     const [endG, endRgb] = stops[end];
-    const mix = rangeEase(progress, startG, endG);
+    const mix = rangeEase(p, startG, endG);
     const [base, overlay] = cache.background;
-    if (cache.backgroundSegment !== end) {
-      cache.backgroundSegment = end;
-      base.style.backgroundColor = cpSwatches[end - 1];
-      overlay.style.backgroundColor = cpSwatches[end];
-    }
     const before = cpSwatches[end - 1];
     const after = cpSwatches[end];
-    overlay.style.opacity = before === after ? "0" : String(mix);
-    const [r, g, b] = startRgb.map((channel, idx) => Math.round(channel + (endRgb[idx] - channel) * mix));
+    if (cache.backgroundSegment !== end) {
+      cache.backgroundSegment = end;
+      if (base) base.style.backgroundColor = before;
+      if (overlay) overlay.style.backgroundColor = after;
+    }
+    const nextOpacity = before === after ? "0" : mix.toFixed(4);
+    if (overlay && cache.lastOverlayOpacity !== nextOpacity) {
+      cache.lastOverlayOpacity = nextOpacity;
+      overlay.style.opacity = nextOpacity;
+    }
+    const r = Math.round(startRgb[0] + (endRgb[0] - startRgb[0]) * mix);
+    const g = Math.round(startRgb[1] + (endRgb[1] - startRgb[1]) * mix);
+    const b = Math.round(startRgb[2] + (endRgb[2] - startRgb[2]) * mix);
     cache.lastBgRgb = `rgb(${r}, ${g}, ${b})`;
     return 0.299 * r + 0.587 * g + 0.114 * b > 142 ? "light" : "dark";
   }
@@ -2217,15 +2339,35 @@
   // Un solo temporizador: si la luz cambia otra vez antes de terminar, el anterior no corta el fundido nuevo.
   let cpAtmoFadeTimer = 0;
   new MutationObserver(() => {
-    if (!cpCache || cpCache.reduced || document.body.dataset.activeView !== "como-pedir") return;
-    const layers = Array.from(cpCache.background);
+    if (!cpCache || cpCache.reduced || activeView !== "como-pedir") return;
+    const layers = cpCache.background;
+    if (!layers.length) return;
     const ms = parseFloat(getComputedStyle(document.body).getPropertyValue("--atmo-ms")) || 1800;
-    layers.forEach((layer) => { layer.style.transition = `background-color ${ms}ms cubic-bezier(0.42, 0, 0.25, 1)`; });
-    cpCache.initialized = false;
-    updateComoPedirScenes(cpCache.container);
+    const transitionValue = `background-color ${ms}ms cubic-bezier(0.42, 0, 0.25, 1)`;
+    for (let i = 0; i < layers.length; i += 1) layers[i].style.transition = transitionValue;
+    const G = cpCache.drawnG;
+    const tone = paintCpBackground(G, cpCache);
+    if (cpCache.container.dataset.cpTone !== tone) cpCache.container.dataset.cpTone = tone;
+    const chroma = G >= 0.855 ? "ivory" : tone === "light" ? "cream" : "navy";
+    if (document.body.dataset.chroma !== chroma) document.body.dataset.chroma = chroma;
     window.clearTimeout(cpAtmoFadeTimer);
-    cpAtmoFadeTimer = window.setTimeout(() => layers.forEach((layer) => { layer.style.transition = ""; }), ms + 80);
+    cpAtmoFadeTimer = window.setTimeout(() => {
+      for (let i = 0; i < layers.length; i += 1) layers[i].style.transition = "";
+    }, ms + 80);
   }).observe(document.body, { attributes: true, attributeFilter: ["data-atmosphere"] });
+
+  // Tanda 2 (10 dic): dónde acaba la rejilla de «Seis tiempos» con el escenario ya encogido, contado desde arriba de la
+  // pantalla con el escenario fijo, para que el bloque se vaya antes de que «Preguntas frecuentes» llegue a él.
+  function medirFondoSeisTiempos(cache) {
+    const { inner, cards } = cache.s4Parts;
+    if (!inner || !cards.length || !cache.sticky) return 0;
+    const antes = inner.style.transform;
+    inner.style.transform = "translate3d(0,-14dvh,0) scale(0.870)";
+    const arriba = cache.sticky.getBoundingClientRect().top;
+    const fondo = Math.max(...cards.map((card) => card.getBoundingClientRect().bottom));
+    inner.style.transform = antes;
+    return fondo - arriba + (parseFloat(getComputedStyle(cache.sticky).top) || 0);
+  }
 
   function getCpGeometry() {
     const cache = cpCache;
@@ -2245,8 +2387,19 @@
         maxScroll: Math.max(1, document.documentElement.scrollHeight - vh),
         vh,
         vw,
-        faqStarts: cache.s4Parts.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99)
+        faqStarts: cache.s4Parts.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99),
+        faqTop,
+        fondoSeisTiempos: medirFondoSeisTiempos(cache)
       };
+      cache.faqDirty = false;
+    } else if (cache.faqDirty) {
+      const y = window.scrollY;
+      const { vh } = cache.geometry;
+      const faqTop = cache.faqWrap.getBoundingClientRect().top + y;
+      cache.geometry.maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
+      cache.geometry.faqStarts = cache.s4Parts.faqGroups.map((group) => faqTop + group.offsetTop - vh * 0.99);
+      cache.geometry.faqTop = faqTop;
+      cache.faqDirty = false;
     }
     return cache.geometry;
   }
@@ -2267,7 +2420,8 @@
     if (!cpSnap) return false;
     cpSnap.startTime ??= now;
     const elapsed = Math.min(1, (now - cpSnap.startTime) / CP_SNAP_DURATION_MS);
-    const eased = 1 - Math.pow(1 - elapsed, 3);
+    const u = 1 - elapsed;
+    const eased = 1 - u * u * u;
     window.scrollTo({ top: Math.round(cpSnap.startY + cpSnap.distance * eased), behavior: "instant" });
     if (elapsed === 1) cpSnap = null;
     return cpSnap !== null;
@@ -2342,16 +2496,28 @@
     scheduleComoPedirSnap();
   }
 
-  function bindCpScrollListeners() {
-    if (fluidListenersBound) return;
-    fluidListenersBound = true;
-    window.addEventListener("wheel", onCpWheel, { passive: true });
-    window.addEventListener("touchstart", onCpTouchStart, { passive: true });
-    window.addEventListener("touchmove", onCpTouchMove, { passive: true });
-    window.addEventListener("touchend", onCpTouchEnd, { passive: true });
-    window.addEventListener("touchcancel", onCpTouchEnd, { passive: true });
-    window.addEventListener("pointerdown", onCpPointerDown, { passive: true });
-    window.addEventListener("keydown", onCpKeyDown, { passive: true });
+  function syncViewGlobalListeners(targetView) {
+    viewListenersAbort?.abort();
+    viewListenersAbort = null;
+    if (targetView !== "como-pedir" && targetView !== "nosotras") return;
+    viewListenersAbort = new AbortController();
+    const opts = { passive: true, signal: viewListenersAbort.signal };
+    for (const type of ["wheel", "touchmove", "keydown"]) {
+      window.addEventListener(type, armScrollSound, opts);
+    }
+    if (targetView === "como-pedir") {
+      window.addEventListener("wheel", onCpWheel, opts);
+      window.addEventListener("touchstart", onCpTouchStart, opts);
+      window.addEventListener("touchmove", onCpTouchMove, opts);
+      window.addEventListener("touchend", onCpTouchEnd, opts);
+      window.addEventListener("touchcancel", onCpTouchEnd, opts);
+      window.addEventListener("pointerdown", onCpPointerDown, opts);
+      window.addEventListener("keydown", onCpKeyDown, opts);
+    } else {
+      for (const type of ["wheel", "touchmove", "touchend", "touchcancel", "keydown"]) {
+        window.addEventListener(type, armFounderSnap, opts);
+      }
+    }
   }
 
   function resetComoPedirScroll() {
@@ -2360,45 +2526,111 @@
     activeTouchCount = 0;
   }
 
+  function stopCurtainSkySync() {
+    curtainSkyUnsub?.();
+    curtainSkyUnsub = null;
+    window.clearTimeout(curtainSkyTimer);
+    curtainSkyTimer = 0;
+    curtainSkyPending = null;
+    curtainSkyLastPaint = 0;
+    if (!curtainEl) return;
+    curtainEl.style.removeProperty("--curtain-c1");
+    curtainEl.style.removeProperty("--curtain-c2");
+    curtainEl.style.removeProperty("--curtain-c3");
+    delete curtainEl.dataset.curtainTone;
+  }
+
+  function writeCurtainSky(colors) {
+    if (!curtainEl || !colors) return;
+    curtainSkyLastPaint = performance.now();
+    for (let band = 0; band < 3; band += 1) {
+      curtainEl.style.setProperty(`--curtain-c${band + 1}`, colors[band]);
+    }
+    const channel = (index) => {
+      const value = parseInt(colors[1].slice(index, index + 2), 16) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    const luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+    curtainEl.dataset.curtainTone = luminance < 0.264 ? "dark" : "light";
+  }
+
+  // El cielo avisa en el mismo cuadro en que pinta; en modo ligero se escribe cada 80 ms y siempre el último color.
+  function onCurtainSky(colors) {
+    if (!curtainEl?.classList.contains("is-running")) return;
+    const throttle = window.MacaCielo?.ligero ? 80 : 0;
+    const wait = throttle - (performance.now() - curtainSkyLastPaint);
+    if (wait <= 0) {
+      window.clearTimeout(curtainSkyTimer);
+      curtainSkyTimer = 0;
+      curtainSkyPending = null;
+      writeCurtainSky(colors);
+      return;
+    }
+    curtainSkyPending = colors;
+    if (!curtainSkyTimer) {
+      curtainSkyTimer = window.setTimeout(() => {
+        curtainSkyTimer = 0;
+        if (curtainSkyPending && curtainEl?.classList.contains("is-running")) writeCurtainSky(curtainSkyPending);
+        curtainSkyPending = null;
+      }, wait);
+    }
+  }
+
+  function startCurtainSkySync() {
+    const cielo = window.MacaCielo;
+    if (curtainSkyUnsub || !cielo?.onSky) return;
+    writeCurtainSky(cielo.currentSkyHex?.());
+    curtainSkyUnsub = cielo.onSky(onCurtainSky);
+  }
+
   function clearCurtainTimers() {
     while (curtainTimers.length > 0) {
       window.clearTimeout(curtainTimers.pop());
     }
+    stopCurtainSkySync();
   }
+
+  function getCurtainLight() {
+    const atm = document.body.dataset.atmosphere || "dia";
+    return atm === "noche" && document.documentElement.dataset.fase === "madrugada" ? "madrugada" : atm;
+  }
+
+  let enteringViewEl = null;
+  let enteringAbort = null;
 
   function clearAllEnteringStates() {
     if (enteringTimerId) {
       window.clearTimeout(enteringTimerId);
       enteringTimerId = 0;
     }
-    document.querySelectorAll(".landing-view.is-entering, .landing-view.is-entering-fast").forEach((el) => {
-      el.classList.remove("is-entering");
-      el.classList.remove("is-entering-fast");
-    });
+    enteringAbort?.abort();
+    enteringAbort = null;
+    if (enteringViewEl) {
+      enteringViewEl.classList.remove("is-entering");
+      enteringViewEl = null;
+    }
   }
 
-  function runEnteringAnimation(viewEl, fast = false) {
+  function runEnteringAnimation(viewEl) {
     clearAllEnteringStates();
     if (!viewEl || appApi().prefersReducedMotion()) return;
-    const cls = fast ? "is-entering-fast" : "is-entering";
+    enteringViewEl = viewEl;
+    enteringAbort = new AbortController();
     void viewEl.offsetWidth;
-    viewEl.classList.add(cls);
+    viewEl.classList.add("is-entering");
     viewEl.addEventListener(
       "animationend",
       (ev) => {
-        if (ev.target === viewEl) {
-          clearAllEnteringStates();
-        }
+        if (ev.target === viewEl) clearAllEnteringStates();
       },
-      { once: true }
+      { once: true, signal: enteringAbort.signal }
     );
-    enteringTimerId = window.setTimeout(() => {
-      clearAllEnteringStates();
-    }, fast ? 180 : 280);
+    enteringTimerId = window.setTimeout(clearAllEnteringStates, 280);
   }
 
   function finishCurtainImmediately() {
-    if (!isTransitioning && (!curtainEl || !curtainEl.classList.contains("is-running"))) return;
+    const running = curtainEl && curtainEl.classList.contains("is-running");
+    if (!isTransitioning && !running) return;
     clearCurtainTimers();
     if (pendingTransition) {
       const { targetView, focusTarget } = pendingTransition;
@@ -2406,7 +2638,7 @@
       activateViewDOM(targetView, focusTarget, { animateEntry: false });
     }
     if (curtainEl) curtainEl.classList.remove("is-running");
-    if (curtainPetals) curtainPetals.innerHTML = "";
+    if (curtainPetals) curtainPetals.replaceChildren();
     isTransitioning = false;
     clearAllEnteringStates();
     stepScrollScrub();
@@ -2429,6 +2661,7 @@
     if (viewId === "nosotras") renderNosotrasView(container);
     if (viewId === "redes") {
       renderRedesView(container, FEED_FALLBACK);
+      refreshFeedCardCache(container);
       hydrateFeedFromJson(container);
     }
 
@@ -2436,41 +2669,128 @@
     bindSubViewInteractions(container);
   }
 
+  function makeCurtainSvg(vb, w, h, cls, innerHtml) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", vb);
+    svg.setAttribute("width", String(w));
+    svg.setAttribute("height", String(h));
+    svg.classList.add(cls);
+    svg.innerHTML = innerHtml;
+    return svg;
+  }
+
+  const DIA_PETAL_PALETTE = ["#D98E98", "#8FA382", "#C9A227", "#4F6C8A", "#EBB9B9", "#6E7F5E"];
+  const STAR_PATH_D = "M12 2L14 10L22 12L14 14L12 22L10 14L2 12L10 10Z";
+
+  // Producción (Ignacio, 10 dic): en el celular la cortina dura 12 % menos (1220 → 1075 ms) para que el cambio de
+  // sección responda antes; landings.css usa la misma cifra en --cortina-ms. Tableta y computadora siguen igual.
+  const cortinaCorta = window.matchMedia("(max-width: 679px)");
+  const cortinaMs = (ms) => (cortinaCorta.matches ? Math.round(ms * 0.88) : ms);
+
   function spawnCurtainPetals() {
     if (!curtainPetals || appApi().prefersReducedMotion()) return;
-    curtainPetals.innerHTML = "";
-    const colors = ["#F3D27A", "#FFFDF9", "#EFE5D8", "#C9A227", "#7A8B6F"];
+    const light = getCurtainLight();
     const vw = window.innerWidth || 1000;
     const vh = window.innerHeight || 800;
-    for (let i = 0; i < 10; i += 1) {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 24 34");
-      svg.setAttribute("width", String(16 + (i % 3) * 6));
-      svg.setAttribute("height", String(22 + (i % 3) * 7));
-      svg.classList.add("curtain-petal");
+    const frag = document.createDocumentFragment();
+    const pendingAnims = [];
+    const queueAnim = (el, keyframes, options) => {
+      frag.appendChild(el);
+      if (typeof el.animate === "function") pendingAnims.push([el, keyframes, options]);
+    };
 
-      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      p.setAttribute("d", "M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z");
-      p.setAttribute("fill", colors[i % colors.length]);
-      svg.appendChild(p);
-      curtainPetals.appendChild(svg);
-
-      if (typeof svg.animate === "function") {
-        const sx = Math.round(((8 + i * 9) / 100) * vw);
-        const sy = Math.round(((65 + (i % 3) * 10) / 100) * vh);
-        const dx = (i % 2 === 0 ? 1 : -1) * (24 + i * 5);
-        svg.animate(
-          [
-            { opacity: 0, transform: `translate3d(${sx}px, ${sy + 40}px, 0) rotate(0deg) scale(0.9)` },
-            { opacity: 0.78, transform: `translate3d(${sx + dx * 0.65}px, ${sy - 90}px, 0) rotate(${i * 16}deg) scale(1.04)`, offset: 0.25 },
-            { opacity: 0.92, transform: `translate3d(${sx + dx * 0.35}px, ${sy - 240}px, 0) rotate(${i * 34}deg) scale(1)`, offset: 0.52 },
-            { opacity: 0.54, transform: `translate3d(${sx + dx * 1.15}px, ${sy - 390}px, 0) rotate(${i * 52}deg) scale(0.92)`, offset: 0.78 },
-            { opacity: 0, transform: `translate3d(${sx + dx}px, ${sy - 520}px, 0) rotate(${i * 65}deg) scale(0.84)` }
-          ],
-          { duration: 1120, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" }
-        );
+    if (light === "madrugada") {
+      ["a", "b"].forEach((band, idx) => {
+        const mist = document.createElement("div");
+        mist.className = `curtain-mist curtain-mist-${band}`;
+        const dir = idx === 0 ? 1 : -1;
+        queueAnim(mist, [
+          { opacity: 0, transform: `translate3d(${-dir * 26}px, 26px, 0)` },
+          { opacity: 0.9, transform: "translate3d(0, 0, 0)", offset: 0.25 },
+          { opacity: 0.84, transform: `translate3d(${dir * 22}px, -4px, 0)`, offset: 0.68 },
+          { opacity: 0, transform: `translate3d(${dir * 42}px, -18px, 0)` }
+        ], { duration: cortinaMs(1180), easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" });
+      });
+      const stars = [
+        [10, 14, 17], [22, 22, 13], [34, 12, 15], [52, 15, 14], [66, 13, 18],
+        [78, 22, 14], [89, 16, 17], [14, 42, 14], [86, 44, 15], [18, 66, 13],
+        [82, 68, 14], [44, 21, 12], [60, 24, 13], [92, 31, 16]
+      ];
+      // La cortina conserva el factor diferenciador de Madrugada también en modo ligero:
+      // champán, durazno y lila del cosmos elegido, no una versión desteñida de Noche.
+      const fills = ["#FFF6EC", "#F6D98B", "#F6B898", "#DEC6F4"];
+      stars.forEach(([px, py, size], idx) => {
+        const fill = fills[idx % fills.length];
+        const inner = idx % 2 === 0
+          ? `<path d="${STAR_PATH_D}" fill="${fill}"/>`
+          : `<circle cx="12" cy="12" r="4.6" fill="${fill}"/>`;
+        const x = Math.round((px / 100) * vw);
+        const y = Math.round((py / 100) * vh);
+        const fadeAt = +(0.46 + (idx % 4) * 0.06).toFixed(2);
+        queueAnim(makeCurtainSvg("0 0 24 24", size, size, "curtain-star", inner), [
+          { opacity: 0, transform: `translate3d(${x}px, ${y}px, 0) scale(0.9)` },
+          { opacity: 0.96, transform: `translate3d(${x}px, ${y}px, 0) scale(1.08)`, offset: 0.2 },
+          { opacity: 0.65, transform: `translate3d(${x}px, ${y}px, 0) scale(0.98)`, offset: fadeAt },
+          { opacity: 0.16, transform: `translate3d(${x}px, ${y}px, 0) scale(0.8)`, offset: 0.74 },
+          { opacity: 0, transform: `translate3d(${x}px, ${y}px, 0) scale(0.65)` }
+        ], { duration: cortinaMs(1120), easing: "ease-out", fill: "forwards" });
+      });
+    } else if (light === "noche") {
+      const stars = [
+        [9, 15, 16], [20, 24, 12], [33, 14, 14], [48, 16, 11], [63, 14, 16],
+        [77, 21, 13], [88, 15, 15], [13, 44, 13], [86, 46, 14], [12, 72, 15],
+        [27, 79, 12], [47, 82, 14], [69, 78, 12], [87, 73, 15], [18, 57, 10], [82, 58, 11]
+      ];
+      const fills = ["#FFFDF9", "#EBF1F6", "#9AB6D0", "#C9A227"];
+      stars.forEach(([px, py, size], idx) => {
+        const fill = fills[idx % fills.length];
+        const inner = idx % 3 !== 2
+          ? `<path d="${STAR_PATH_D}" fill="${fill}"/>`
+          : `<circle cx="12" cy="12" r="3.8" fill="${fill}"/>`;
+        const x = Math.round((px / 100) * vw);
+        const y = Math.round((py / 100) * vh);
+        queueAnim(makeCurtainSvg("0 0 24 24", size, size, "curtain-star", inner), [
+          { opacity: 0, transform: `translate3d(${x}px, ${y}px, 0) scale(0.84)` },
+          { opacity: 0.95, transform: `translate3d(${x}px, ${y}px, 0) scale(1.12)`, offset: 0.22 },
+          { opacity: idx % 2 === 0 ? 0.3 : 0.92, transform: `translate3d(${x}px, ${y}px, 0) scale(0.88)`, offset: 0.44 },
+          { opacity: idx % 2 === 0 ? 1 : 0.34, transform: `translate3d(${x}px, ${y}px, 0) scale(1.15)`, offset: 0.66 },
+          { opacity: 0, transform: `translate3d(${x}px, ${y}px, 0) scale(0.82)` }
+        ], { duration: cortinaMs(1140), easing: "ease-in-out", fill: "forwards" });
+      });
+    } else {
+      const isDusk = light === "atardecer";
+      const colors = isDusk ? ["#56684C", "#6E7F5E", "#84525A", "#B98482", "#8FA382"] : DIA_PETAL_PALETTE;
+      const leafD = "M20 1C33 14 35 34 20 55C5 34 7 14 20 1ZM20 6V50";
+      const petalD = "M12 1C19 7 23 16 20 25C18 32 14 33 12 33C10 33 6 32 4 25C1 16 5 7 12 1Z";
+      for (let i = 0; i < 10; i += 1) {
+        const fill = colors[i % colors.length];
+        const isTwig = isDusk && i % 2 === 1;
+        const inner = !isDusk
+          ? `<path d="${petalD}" fill="${fill}"/>`
+          : isTwig
+            ? `<path d="M18 45C17 30 19 16 18 4" fill="none" stroke="${fill}" stroke-width="2.2" stroke-linecap="round"/><path d="M18 30C26 24 30 17 30 12C23 14 19 21 18 30Z" fill="${fill}"/><path d="M18 22C10 16 6 10 7 5C14 7 18 14 18 22Z" fill="${fill}"/>`
+            : `<path d="${leafD}" fill="${fill}" stroke="#35442E" stroke-width="0.9"/>`;
+        const svg = isDusk
+          ? makeCurtainSvg(isTwig ? "0 0 36 48" : "0 0 40 56", (isTwig ? 28 : 21) + (i % 3) * 5, (isTwig ? 38 : 29) + (i % 3) * 6, "curtain-leaf", inner)
+          : makeCurtainSvg("0 0 24 34", 16 + (i % 3) * 6, 22 + (i % 3) * 7, "curtain-petal", inner);
+        const sx = Math.round(((isDusk ? 7 + i * 9.2 : 8 + i * 9) / 100) * vw);
+        const sy = Math.round(((isDusk ? 66 + (i % 3) * 9 : 65 + (i % 3) * 10) / 100) * vh);
+        const dx = (i % 2 === 0 ? 1 : -1) * (isDusk ? 22 + i * 4 : 24 + i * 5);
+        const [r0, r1, r2, r3, r4] = isDusk ? [-10, i * 14, i * 26, i * 40, i * 52] : [0, i * 16, i * 34, i * 52, i * 65];
+        const [o1, o2, o3] = isDusk ? [0.92, 0.98, 0.65] : [0.78, 0.92, 0.54];
+        const [y0, y2, y3, y4] = isDusk ? [36, -235, -380, -510] : [40, -240, -390, -520];
+        const [f1, f2, f3] = isDusk ? [0.6, 0.3, 1.1] : [0.65, 0.35, 1.15];
+        queueAnim(svg, [
+          { opacity: 0, transform: `translate3d(${sx}px, ${sy + y0}px, 0) rotate(${r0}deg) scale(0.9)` },
+          { opacity: o1, transform: `translate3d(${sx + dx * f1}px, ${sy - 90}px, 0) rotate(${r1}deg) scale(1.04)`, offset: 0.25 },
+          { opacity: o2, transform: `translate3d(${sx + dx * f2}px, ${sy + y2}px, 0) rotate(${r2}deg) scale(1)`, offset: 0.52 },
+          { opacity: o3, transform: `translate3d(${sx + dx * f3}px, ${sy + y3}px, 0) rotate(${r3}deg) scale(0.92)`, offset: 0.78 },
+          { opacity: 0, transform: `translate3d(${sx + dx}px, ${sy + y4}px, 0) rotate(${r4}deg) scale(0.84)` }
+        ], { duration: cortinaMs(1120), easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" });
       }
     }
+    curtainPetals.replaceChildren(frag);
+    for (const [el, keyframes, options] of pendingAnims) el.animate(keyframes, options);
   }
 
   function syncNavButtons(targetView) {
@@ -2528,9 +2848,9 @@
     const lidPetals = rangeEase(progress, 0.55, 0.67) * (1 - rangeEase(progress, 0.72, 0.89));
     const wind = rangeEase(progress, 0.16, 0.43) * (1 - rangeEase(progress, 0.77, 1));
 
-    parts.cue.style.opacity = (1 - fadeCue).toFixed(3);
+    if (parts.cue) parts.cue.style.opacity = (1 - fadeCue).toFixed(3);
     [parts.title, parts.lead, parts.actions].forEach((el) => {
-      el.style.opacity = (1 - fadeCopy).toFixed(3);
+      if (el) el.style.opacity = (1 - fadeCopy).toFixed(3);
     });
     setCpInteractive(parts.actions, opacity > 0.5 && fadeCopy < 0.55);
     cpCache.studioLight.style.opacity = (0.45 + 0.55 * center).toFixed(3);
@@ -2573,7 +2893,19 @@
     const step = Math.min(3, Math.floor(progress * 4));
     if (cpCache.lastStep !== step + 1) {
       cpCache.lastStep = step + 1;
-      parts.label.textContent = `Paso ${step + 1} de 4`;
+      // Z5 (tanda 2): «Paso N de 4» se funde en 280 ms (140 sale, 140 entra), como el nombre del arco, sin golpe.
+      const z5Lab = parts.label; const z5Txt = `Paso ${step + 1} de 4`;
+      z5Lab.__z5?.cancel();
+      if (!z5Lab.textContent || typeof z5Lab.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        z5Lab.textContent = z5Txt;
+      } else {
+        const z5Sale = z5Lab.animate([{ opacity: 1, transform: "translateY(0)" }, { opacity: 0, transform: "translateY(-2px)" }], { duration: 140, easing: "ease", fill: "forwards" });
+        z5Lab.__z5 = z5Sale;
+        z5Sale.onfinish = () => {
+          z5Lab.textContent = z5Txt; z5Sale.cancel();
+          z5Lab.__z5 = z5Lab.animate([{ opacity: 0, transform: "translateY(2px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 140, easing: "ease" });
+        };
+      }
       parts.indexBtns.forEach((btn, idx) => {
         btn.classList.toggle("is-active", idx === step);
         if (idx === step) btn.setAttribute("aria-current", "step");
@@ -2662,6 +2994,18 @@
       const roll = rangeEase(progress, 0.365, 0.441);
       parts.odoTrack.style.transform = `translate3d(0,${(-50 * roll).toFixed(2)}%,0)`;
     }
+    if (moment === 3) {
+      // Errores de la tanda 2 (Ignacio, 8 dic): sin la foto (K-05 C) «Dónde y cuándo» entraba de golpe. Ahora tiene su
+      // secuencia como los otros tres momentos: la dirección sube como las palabras de «Paga como prefieras», y luego
+      // llegan el horario y «Cómo llegar», escalonados con el scroll.
+      const tramos = [[0.77, 0.83], [0.8, 0.86], [0.83, 0.89]];
+      parts.storeSteps.forEach((el, idx) => {
+        const [a, b] = tramos[Math.min(idx, tramos.length - 1)];
+        const enter = rangeEase(progress, a, b);
+        el.style.opacity = enter.toFixed(3);
+        el.style.transform = `translate3d(0,${(22 * (1 - enter)).toFixed(1)}px,0)`;
+      });
+    }
     if (moment !== 2) return;
     const changes = [0.593, 0.674];
     const word = progress < changes[0] ? 0 : progress < changes[1] ? 1 : 2;
@@ -2675,13 +3019,14 @@
     parts.goldLine.style.opacity = rangeEase(progress, 0.698, 0.735).toFixed(3);
   }
 
-  function paintCpPolicies(parts, progress, released) {
+  function paintCpPolicies(parts, progress, released, faqGap = Infinity, vh = 800) {
     const shrink = Math.max(rangeEase(progress, 0.63, 0.98), released ? 1 : 0);
     parts.inner.style.transform = `translate3d(0,${(-14 * shrink).toFixed(2)}dvh,0) scale(${(1 - 0.13 * shrink).toFixed(3)})`;
+    // Tanda 2 (10 dic): el bloque se va junto cuando «Preguntas frecuentes» se acerca, sin apagar tarjetas en cascada.
+    parts.inner.style.opacity = clamp01((faqGap - 12) / Math.max(1, vh * 0.16)).toFixed(3);
     parts.cards.forEach((card, idx) => {
       const entry = rangeEase(progress, idx * 0.047, 0.17 + idx * 0.047);
-      const leave = rangeEase(progress, 0.79 + (5 - idx) * 0.013, 0.97 + (5 - idx) * 0.005);
-      card.style.opacity = (entry * (1 - leave)).toFixed(3);
+      card.style.opacity = entry.toFixed(3);
       card.style.transform = `translate3d(0,${(12 * (1 - entry)).toFixed(1)}px,0)`;
     });
   }
@@ -2751,7 +3096,7 @@
       s4Parts.inner.style.visibility = active === "s3" && policies > 0 ? "hidden" : "";
       s2Parts.top.style.visibility = active === "s2" ? "visible" : "hidden";
       s3Parts.title.style.visibility = active === "s2" && delivery > 0 ? "hidden" : "";
-      if (policies > 0.001 && !released) paintCpPolicies(s4Parts, p4, released);
+      if (policies > 0.001 && !released) paintCpPolicies(s4Parts, p4, released, geometry.faqTop - y - geometry.fondoSeisTiempos, vh);
     }
     s4Parts.faqGroups.forEach((group, idx) => {
       group.classList.toggle("is-in-view", y > faqStarts[idx] || group.contains(document.activeElement));
@@ -2784,20 +3129,36 @@
     }
   }
 
-  function paintWorkshopPanel(workshopPhotos, progress) {
-    const strength = window.innerWidth < 680 ? 0.55 : 1;
-    workshopPhotos.forEach(({ el, distance }) => {
+  function paintWorkshopPanel(workshopPhotos, progress, vw) {
+    const strength = vw < 680 ? 0.55 : 1;
+    for (const { el, distance } of workshopPhotos) {
       const offset = (progress - 0.5) * 2 * distance * strength;
       el.style.transform = `translate3d(0,${offset.toFixed(2)}px,0)`;
-    });
+    }
+  }
+
+  function getFounderGeometry() {
+    if (!founderStory.geometry) {
+      const vh = window.innerHeight;
+      const vw = window.innerWidth;
+      const rect = founderStory.track.getBoundingClientRect();
+      founderStory.geometry = {
+        top: rect.top + window.scrollY,
+        span: Math.max(1, founderStory.track.offsetHeight - vh),
+        vh,
+        vw
+      };
+    }
+    return founderStory.geometry;
   }
 
   function founderScrollY(progress) {
-    return window.scrollY + founderStory.track.getBoundingClientRect().top
-      + (founderStory.track.offsetHeight - window.innerHeight) * progress;
+    const { top, span } = getFounderGeometry();
+    return top + span * progress;
   }
 
   function cacheFounderStory(container) {
+    founderStory?.observer?.disconnect();
     const panels = Array.from(container.querySelectorAll("[data-founder-panel]"), (el) => ({
       el,
       heading: document.getElementById(el.getAttribute("aria-labelledby")),
@@ -2807,13 +3168,24 @@
     const workshopPhotos = Array.from(container.querySelectorAll(".founder-workshop [data-drift]"), (el) => ({
       el, distance: Number(el.dataset.drift)
     }));
+    const track = container.querySelector(".founder-track");
     founderStory = {
-      container, panels, links, workshopPhotos, track: container.querySelector(".founder-track"),
+      container, panels, links, workshopPhotos, track,
       paper: container.querySelector(".founder-tone-paper"), sage: container.querySelector(".founder-tone-sage"),
       petals: container.querySelector(".founder-petals"),
       portraits: Array.from(container.querySelectorAll(".founder-photo-crop img")),
-      drawn: null, armed: false, active: -1, snapTimer: 0, touches: 0
+      drawn: null, armed: false, active: -1, snapTimer: 0, touches: 0,
+      geometry: null, introSettled: false, observer: null
     };
+    if (track) {
+      const ro = new ResizeObserver(() => {
+        if (!founderStory) return;
+        founderStory.geometry = null;
+        if (activeView === "nosotras") requestScrubTick();
+      });
+      ro.observe(track);
+      founderStory.observer = ro;
+    }
     founderStory.portraits.forEach((img) => {
       img.addEventListener("load", () => fitFounderPortrait(img));
       fitFounderPortrait(img);
@@ -2842,15 +3214,17 @@
     img.closest(".founder-portrait").style.setProperty("--portrait-limit", `${Math.floor(pixels / devicePixelRatio)}px`);
   }
 
-  function paintFounderStory() {
+  function paintFounderStory(now = performance.now()) {
     const story = founderStory;
-    const vh = window.innerHeight;
+    const { top, span, vh, vw } = getFounderGeometry();
     const motion = !appApi().prefersReducedMotion() && vh > 670;
     if (story.container.classList.contains("has-founder-motion") !== motion) {
       story.container.classList.toggle("has-founder-motion", motion);
       story.drawn = null;
+      story.lastTs = now;
       story.active = -1;
       story.armed = false;
+      story.introSettled = false;
       clearTimeout(story.snapTimer);
       if (!motion) {
         story.panels.forEach(({ el }) => {
@@ -2866,12 +3240,23 @@
     }
     if (!motion) return false;
 
-    const target = clamp01(-story.track.getBoundingClientRect().top / (story.track.offsetHeight - vh));
+    const dt = clamp((now - (story.lastTs ?? now)) / 1000, 0.008, 0.05);
+    story.lastTs = now;
+    const target = clamp01((window.scrollY - top) / span);
     const previous = story.drawn ?? target;
     const settling = Math.abs(target - previous) > 0.0006;
-    const progress = settling ? previous + (target - previous) * 0.12 : target;
-    if (story.drawn === progress) return false;
+    const progress = settling ? previous + (target - previous) * (1 - Math.exp(-dt * 14)) : target;
+    const intro = story.introAt == null ? 1 : clamp01((performance.now() - story.introAt) / FOUNDER_INTRO_MS);
+    if (intro >= 1) story.introAt = null;
+    if (story.drawn === progress && story.introDrawn === intro && story.introAt == null) return false;
     story.drawn = progress;
+    story.introDrawn = intro;
+
+    if (!story.introSettled) {
+      story.container.style.setProperty("--intro-head", introStep(intro, 0, 0.32).toFixed(3));
+      story.container.style.setProperty("--intro-name", introStep(intro, 0.14, 0.46).toFixed(3));
+      story.container.style.setProperty("--intro-photo", introStep(intro, 0.08, 0.58).toFixed(3));
+    }
     story.paper.style.opacity = (rangeEase(progress, 0.16, 0.36) * (1 - rangeEase(progress, 0.54, 0.70))).toFixed(3);
     story.sage.style.opacity = (rangeEase(progress, 0.53, 0.68) * (1 - rangeEase(progress, 0.77, 0.92))).toFixed(3);
     story.petals.style.transform = `translate3d(0,${(14 * (0.5 - progress)).toFixed(2)}%,0)`;
@@ -2896,18 +3281,21 @@
       const alpha = selected ? Math.max(0.78, opacity) : opacity * 0.26;
       el.style.opacity = alpha.toFixed(3);
       el.style.visibility = alpha > 0.002 ? "visible" : "hidden";
-      if (idx === 2 && alpha > 0.002) paintWorkshopPanel(story.workshopPhotos, local);
+      if (idx === 2 && alpha > 0.002) paintWorkshopPanel(story.workshopPhotos, local, vw);
       if (idx === last && selected) el.style.setProperty("--ink-in", rangeEase(local, 0.09, 0.48).toFixed(3));
       if (!selected || !notes.length) return;
-      el.style.setProperty("--inset-ink", (0.68 * (1 - rangeEase(local, 0.08, 0.48))).toFixed(3));
-      el.style.setProperty("--inset-shift", `${(19 * local - 5).toFixed(1)}px`);
       notes.forEach((note, noteIdx) => {
         const offset = noteIdx * 0.083;
         const reveal = noteIdx === 0 ? 1 : rangeEase(local, offset - 0.145, offset + 0.15);
-        note.style.setProperty("--ink-in", reveal.toFixed(3));
+        const enterNote = introStep(intro, 0.36 + noteIdx * 0.09, 0.62 + noteIdx * 0.09);
+        if (!story.introSettled) note.style.setProperty("--note-in", enterNote.toFixed(3));
+        note.style.setProperty("--ink-in", Math.min(reveal, enterNote).toFixed(3));
       });
       el.style.setProperty("--quote-in", rangeEase(local, 0.32, 0.60).toFixed(3));
     });
+    // Bug 2 (9 dic): al terminar la entrada, ninguna nota se queda a medias aunque su retrato se haya visto durante ella.
+    if (intro >= 1 && !story.introSettled) story.panels.forEach(({ notes }) => notes.forEach((n) => n.style.removeProperty("--note-in")));
+    if (intro >= 1) story.introSettled = true;
 
     if (story.active !== active) {
       story.active = active;
@@ -2916,12 +3304,12 @@
         else link.removeAttribute("aria-current");
       });
     }
-    return settling;
+    return settling || intro < 1;
   }
 
   function armFounderSnap(event) {
     if (activeView !== "nosotras" || !founderStory.container.classList.contains("has-founder-motion")) return;
-    if (event.type === "keydown" && !["ArrowUp", "ArrowDown", "PageUp", "PageDown", " "].includes(event.key)) return;
+    if (event.type === "keydown" && !FOUNDER_SNAP_KEYS.has(event.key)) return;
     if (event.type.startsWith("touch")) {
       founderStory.touches = event.touches.length;
       if (event.type !== "touchmove" && !founderStory.armed) return;
@@ -2939,15 +3327,14 @@
     if (activeView !== "nosotras" || !founderStory.armed) return;
     founderStory.armed = false;
     founderStory.snapTimer = 0;
-    const start = founderScrollY(0);
-    const end = founderScrollY(1);
-    const progress = (window.scrollY - start) / (end - start);
+    const { top: start, span } = getFounderGeometry();
+    const progress = (window.scrollY - start) / span;
     const stops = [0, ...FOUNDER_HOLDS, 1];
     const next = stops.findIndex((stop) => stop > progress);
     if (next < 1 || progress <= 0) return;
     const local = (progress - stops[next - 1]) / (stops[next] - stops[next - 1]);
     if (local >= 0.30 && local <= 0.70) return;
-    const destination = founderScrollY(local > 0.70 ? stops[next] : stops[next - 1]);
+    const destination = start + span * (local > 0.70 ? stops[next] : stops[next - 1]);
     if (Math.abs(destination - window.scrollY) > 6) window.scrollTo({ top: destination, behavior: "smooth" });
   }
 
@@ -2990,7 +3377,7 @@
     scrollSoundFrame = null;
     reducedScrollBeats = null;
     pencilNextGrainAt = 0;
-    founderNoteReveals.clear();
+    founderNoteReveals.fill(-1);
     appApi().stopScrollBreeze?.();
   }
 
@@ -3006,10 +3393,10 @@
     const start = FOUNDER_WINDOWS[panelIdx];
     const end = FOUNDER_WINDOWS[panelIdx + 1];
     const local = clamp01((progress - start) / (end - start));
+    const baseSlot = panelIdx * 5;
 
     let activeDrawingDelta = 0;
     for (let noteIdx = 0; noteIdx < 5; noteIdx += 1) {
-      const key = `${panelIdx}-${noteIdx}`;
       let reveal = 0;
       if (noteIdx === 0) {
         reveal = rangeEase(local, 0.01, 0.16);
@@ -3017,8 +3404,9 @@
         const offset = noteIdx * 0.083;
         reveal = rangeEase(local, offset - 0.145, offset + 0.15);
       }
-      const prevReveal = founderNoteReveals.get(key) ?? reveal;
-      founderNoteReveals.set(key, reveal);
+      const slot = baseSlot + noteIdx;
+      const prevReveal = founderNoteReveals[slot] < 0 ? reveal : founderNoteReveals[slot];
+      founderNoteReveals[slot] = reveal;
       const delta = Math.abs(reveal - prevReveal);
       if (reveal > 0.02 && reveal < 0.98 && delta > 0.002) {
         activeDrawingDelta = Math.max(activeDrawingDelta, delta);
@@ -3074,9 +3462,38 @@
     if (index >= 0) audio.playScrollCue(beats[index][1], `${activeView}-${isStatic ? "estatico" : "escena"}-${index}`);
   }
 
+  let feedCardCache = [];
+
+  function refreshFeedCardCache(container) {
+    if (!container) {
+      feedCardCache = [];
+      return;
+    }
+    feedCardCache = Array.from(container.querySelectorAll('.ig-embed-card[data-scrub="feed-card"]'), (el) => ({
+      el,
+      col: Number(el.getAttribute("data-scrub-col")) || 0,
+      vis: null,
+      shift: null,
+      paintedVis: null,
+      paintedShift: null,
+      paintedPe: ""
+    }));
+  }
+
+  function resetFeedCardCacheState() {
+    for (const item of feedCardCache) {
+      item.vis = null;
+      item.shift = null;
+      item.paintedVis = null;
+      item.paintedShift = null;
+      item.paintedPe = "";
+    }
+  }
+
   function stepScrollScrub(now = performance.now()) {
     if (scrubRafId) cancelAnimationFrame(scrubRafId);
     scrubRafId = 0;
+    if (document.hidden) return;
 
     const activeContainer = document.getElementById(`view-${activeView}`);
     if (!activeContainer) return;
@@ -3093,98 +3510,90 @@
       return;
     }
 
-    let needsAnotherFrame = false;
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+    const vh = window.innerHeight || 800;
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh);
     if (scrollProgressEl) {
+      const ratio = clamp01(window.scrollY / maxScroll);
       scrollProgressEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
     }
 
-    if (activeView === "home") {
-      if (needsAnotherFrame) requestScrubTick();
-      return;
-    }
+    if (activeView === "home") return;
 
+    let needsAnotherFrame = false;
     if (activeView === "nosotras") {
-      if (paintFounderStory()) needsAnotherFrame = true;
+      if (paintFounderStory(now)) needsAnotherFrame = true;
       paintScrollSound(now);
     }
 
-    if (appApi().prefersReducedMotion()) {
-      activeContainer.querySelectorAll('.ig-embed-card[data-scrub="feed-card"]').forEach((card) => {
-        card.style.opacity = "";
-        card.style.translate = "";
-        card.style.scale = "";
-        card.style.pointerEvents = "";
-      });
-      return;
-    }
-
-    const vh = window.innerHeight || 800;
-    const scrubEls = activeContainer.querySelectorAll("[data-scrub]");
-
-    scrubEls.forEach((el) => {
-      if (el.hidden) return;
-      const rect = el.getBoundingClientRect();
-
-      if (el.getAttribute("data-scrub") === "feed-card") {
-        const col = Number(el.getAttribute("data-scrub-col")) || 0;
-        const colStagger = window.innerWidth >= 1080 ? col * 38 : 0;
-        const startEnterY = vh * 0.98 - colStagger;
-        const endEnterY = vh * 0.48 - colStagger;
-        let enterRaw = Math.max(0, Math.min(1, (startEnterY - rect.top) / Math.max(1, startEnterY - endEnterY)));
-        if (maxScroll > 40 && window.scrollY >= maxScroll - 80 && rect.top < vh * 0.96) {
-          enterRaw = 1;
+    if (activeView === "redes") {
+      if (appApi().prefersReducedMotion()) {
+        for (const { el } of feedCardCache) {
+          el.style.opacity = "";
+          el.style.translate = "";
+          el.style.scale = "";
+          el.style.pointerEvents = "";
         }
-        const enterTarget = 1 - Math.pow(1 - enterRaw, 2.2);
-
-        const startExitY = vh * 0.42;
-        const endExitY = vh * 0.04;
-        const exitRaw = window.scrollY <= 12
-          ? 1
-          : Math.max(0, Math.min(1, (rect.bottom - endExitY) / Math.max(1, startExitY - endExitY)));
-        const exitTarget = 1 - Math.pow(1 - exitRaw, 2.0);
-
-        const targetVis = enterTarget * exitTarget;
-        const targetShift = (1 - enterTarget) * 34 - (1 - exitTarget) * 26;
-
-        const prevState = scrubValues.get(el);
-        const prevVis = prevState && typeof prevState === "object" ? prevState.vis : targetVis;
-        const prevShift = prevState && typeof prevState === "object" ? prevState.shift : targetShift;
-        const nextVis = prevVis + (targetVis - prevVis) * 0.13;
-        const nextShift = prevShift + (targetShift - prevShift) * 0.13;
-        const settledVis = Math.abs(targetVis - nextVis) <= 0.002 ? targetVis : nextVis;
-        const settledShift = Math.abs(targetShift - nextShift) <= 0.15 ? targetShift : nextShift;
-
-        if (settledVis !== targetVis || settledShift !== targetShift) {
-          needsAnotherFrame = true;
-        }
-        scrubValues.set(el, { vis: settledVis, shift: settledShift });
-        el.style.opacity = settledVis.toFixed(3);
-        el.style.translate = `0 ${settledShift.toFixed(1)}px`;
-        el.style.scale = (0.965 + settledVis * 0.035).toFixed(4);
-        el.style.pointerEvents = settledVis < 0.18 ? "none" : "";
         return;
       }
 
-      // Progreso 0..1 continuo de entrada inferior a salida superior (reversible al subir)
-      const totalSpan = vh + rect.height;
-      const target = totalSpan > 0 ? Math.max(0, Math.min(1, (vh - rect.top) / totalSpan)) : 0.5;
-      const prev = scrubValues.has(el) ? scrubValues.get(el) : target;
-      const next = prev + (target - prev) * 0.18;
-      if (Math.abs(target - next) > 0.002) {
-        needsAnotherFrame = true;
+      const scrollY = window.scrollY;
+      const useStagger = window.innerWidth >= 1080;
+
+      // FASE 1 (READ): lecturas de layout agrupadas
+      const rects = feedCardCache.map((item) => (item.el.hidden ? null : item.el.getBoundingClientRect()));
+
+      // FASE 2 (WRITE): solo muta las propiedades que realmente cambiaron
+      for (let i = 0; i < feedCardCache.length; i += 1) {
+        const rect = rects[i];
+        if (!rect) continue;
+        const item = feedCardCache[i];
+        const colStagger = useStagger ? item.col * 38 : 0;
+        const startEnterY = vh * 0.98 - colStagger;
+        const endEnterY = vh * 0.48 - colStagger;
+        let enterRaw = clamp01((startEnterY - rect.top) / Math.max(1, startEnterY - endEnterY));
+        if (maxScroll > 40 && scrollY >= maxScroll - 80 && rect.top < vh * 0.96) enterRaw = 1;
+        const enterTarget = 1 - (1 - enterRaw) ** 2.2;
+
+        const startExitY = vh * 0.42;
+        const endExitY = vh * 0.04;
+        const exitRaw = scrollY <= 12 ? 1 : clamp01((rect.bottom - endExitY) / Math.max(1, startExitY - endExitY));
+        const exitTarget = 1 - (1 - exitRaw) ** 2;
+
+        const targetVis = enterTarget * exitTarget;
+        const targetShift = (1 - enterTarget) * 34 - (1 - exitTarget) * 26;
+        const nextVis = lerp(item.vis ?? targetVis, targetVis, 0.13);
+        const nextShift = lerp(item.shift ?? targetShift, targetShift, 0.13);
+        const settledVis = Math.abs(targetVis - nextVis) <= 0.002 ? targetVis : nextVis;
+        const settledShift = Math.abs(targetShift - nextShift) <= 0.15 ? targetShift : nextShift;
+
+        if (settledVis !== targetVis || settledShift !== targetShift) needsAnotherFrame = true;
+        item.vis = settledVis;
+        item.shift = settledShift;
+
+        const visKey = settledVis.toFixed(3);
+        const shiftKey = settledShift.toFixed(1);
+        const peKey = settledVis < 0.18 ? "none" : "";
+        if (visKey !== item.paintedVis) {
+          item.paintedVis = visKey;
+          item.el.style.opacity = visKey;
+          item.el.style.scale = (0.965 + settledVis * 0.035).toFixed(4);
+        }
+        if (shiftKey !== item.paintedShift) {
+          item.paintedShift = shiftKey;
+          item.el.style.translate = `0 ${shiftKey}px`;
+        }
+        if (peKey !== item.paintedPe) {
+          item.paintedPe = peKey;
+          item.el.style.pointerEvents = peKey;
+        }
       }
-      const settled = Math.abs(target - next) <= 0.002 ? target : next;
-      scrubValues.set(el, settled);
-      el.style.setProperty("--p", settled.toFixed(4));
-    });
+    }
 
     if (needsAnotherFrame) requestScrubTick();
   }
 
   function requestScrubTick() {
-    if (!scrubRafId) {
+    if (!scrubRafId && !document.hidden) {
       scrubRafId = requestAnimationFrame((now) => {
         scrubRafId = 0;
         stepScrollScrub(now);
@@ -3192,32 +3601,38 @@
     }
   }
 
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (scrubRafId) {
+        cancelAnimationFrame(scrubRafId);
+        scrubRafId = 0;
+      }
+      cancelComoPedirSnap();
+      if (founderStory) clearTimeout(founderStory.snapTimer);
+    } else {
+      requestScrubTick();
+    }
+  });
+
   window.addEventListener("scroll", () => {
     if (activeView === "como-pedir" && userScrollArmed && !activeTouchCount) scheduleComoPedirSnap();
-    if (activeView === "nosotras" && founderStory.armed && !founderStory.touches) scheduleFounderSnap();
+    if (activeView === "nosotras" && founderStory?.armed && !founderStory.touches) scheduleFounderSnap();
     requestScrubTick();
   }, { passive: true });
   window.addEventListener("resize", () => {
     if (cpCache) cpCache.geometry = null;
+    if (founderStory) founderStory.geometry = null;
     founderStory?.portraits.forEach(fitFounderPortrait);
     reducedScrollBeats = null;
     requestScrubTick();
   }, { passive: true });
-  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => {
+  FALLBACK_REDUCED_MQL.addEventListener("change", () => {
     resetScrollSound();
     requestScrubTick();
   });
-  ["wheel", "touchmove", "keydown"].forEach((type) => {
-    window.addEventListener(type, armScrollSound, { passive: true });
-  });
-  window.addEventListener("wheel", armFounderSnap, { passive: true });
-  window.addEventListener("touchmove", armFounderSnap, { passive: true });
-  window.addEventListener("touchend", armFounderSnap, { passive: true });
-  window.addEventListener("touchcancel", armFounderSnap, { passive: true });
-  window.addEventListener("keydown", armFounderSnap, { passive: true });
 
   function activateViewDOM(targetView, focusSelector = "", opts = {}) {
-    const { animateEntry = false, fastEntry = false } = opts;
+    const { animateEntry = false } = opts;
     ensureViewBuilt(targetView);
 
     const dialogEl = document.getElementById("ramo-dialog");
@@ -3226,8 +3641,8 @@
       document.body.classList.remove("is-dialog-open");
     }
     if (proofDialog && proofDialog.open) {
+      cancelProofClosing();
       proofDialog.close();
-      document.body.classList.remove("is-dialog-open");
     }
 
     if (targetView !== "home") {
@@ -3244,11 +3659,12 @@
     });
 
     if (animateEntry && matchedViewEl) {
-      runEnteringAnimation(matchedViewEl, fastEntry);
+      runEnteringAnimation(matchedViewEl);
     }
 
     if (activeView !== targetView) resetScrollSound();
     activeView = targetView;
+    syncViewGlobalListeners(targetView);
     const meta = VIEW_META[targetView] || VIEW_META.home;
     document.body.setAttribute("data-active-view", targetView);
     document.body.setAttribute("data-section", meta.story);
@@ -3264,11 +3680,17 @@
       viewAnnounce.textContent = `Mostrando apartado: ${meta.title}.`;
     }
 
+    if (targetView === "nosotras" && founderStory) {
+      // Con cortina, la vista cambia a los 440 ms y la cortina se va hacia los 1000 ms.
+      founderStory.introAt = appApi().prefersReducedMotion() ? null : performance.now() + (animateEntry ? 0 : 560);
+      founderStory.introDrawn = null;
+      founderStory.introSettled = false;
+    }
+
     resetComoPedirScroll();
     if (targetView === "como-pedir") {
       cpCache.initialized = false;
       cpCache.geometry = null;
-      bindCpScrollListeners();
     }
 
     if (focusSelector) {
@@ -3286,9 +3708,7 @@
 
     stepScrollScrub();
     if (targetView === "redes" && matchedViewEl) {
-      matchedViewEl.querySelectorAll('.ig-embed-card[data-scrub="feed-card"]').forEach((card) => {
-        scrubValues.delete(card);
-      });
+      resetFeedCardCacheState();
       requestScrubTick();
     }
     if (targetView === "home") {
@@ -3352,6 +3772,7 @@
     curtainEl.classList.remove("is-running");
     void curtainEl.offsetWidth;
     curtainEl.classList.add("is-running");
+    startCurtainSkySync();
     spawnCurtainPetals();
 
     curtainTimers.push(
@@ -3359,23 +3780,24 @@
         if (!pendingTransition) return;
         activateViewDOM(pendingTransition.targetView, pendingTransition.focusTarget, { animateEntry: false });
         pendingTransition = null;
-      }, 440)
+      }, cortinaMs(440))
     );
 
     curtainTimers.push(
       window.setTimeout(() => {
         const targetEl = document.getElementById(`view-${targetView}`);
         runEnteringAnimation(targetEl);
-      }, 1000)
+      }, cortinaMs(1000))
     );
 
     curtainTimers.push(
       window.setTimeout(() => {
         curtainEl.classList.remove("is-running");
-        if (curtainPetals) curtainPetals.innerHTML = "";
+        stopCurtainSkySync();
+        if (curtainPetals) curtainPetals.replaceChildren();
         isTransitioning = false;
         stepScrollScrub();
-      }, 1230)
+      }, cortinaMs(1230))
     );
   }
 
@@ -3394,47 +3816,49 @@
       stiffnessPx = 105
     } = opts;
 
-    const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
     const rubberDamp = (over) => {
       const s = over < 0 ? -1 : 1;
       return s * maxPull * (1 - 1 / (1 + Math.abs(over) / stiffnessPx));
     };
 
-    let rubberX = 0;
-    let rubberV = 0;
-    let scrollPos = 0;
-    let scrollVel = 0;
-    let scrollTarget = null;
-    let tiltDeg = 0;
-    let tiltV = 0;
-    let isPointerDown = false;
-    let activePointerId = null;
-    let axisLock = null;
-    let startX = 0;
-    let startY = 0;
-    let startScrollLeft = 0;
-    let movedPx = 0;
-    let suppressClick = false;
-    let samples = [];
-    let rafId = 0;
-    let lastTs = 0;
+    let rubberX = 0, rubberV = 0, scrollPos = 0, scrollVel = 0, scrollTarget = null;
+    let tiltDeg = 0, tiltV = 0, isPointerDown = false, activePointerId = null;
+    let axisLock = null, startX = 0, startY = 0, startScrollLeft = 0, movedPx = 0;
+    let suppressClick = false, rafId = 0, dragRafId = 0, lastTs = 0;
+    let pendingScrollLeft = null;
 
-    function getMaxScroll() {
-      return Math.max(0, railEl.scrollWidth - railEl.clientWidth);
-    }
+    const SAMPLE_CAP = 8;
+    const sampleT = new Float64Array(SAMPLE_CAP);
+    const sampleX = new Float64Array(SAMPLE_CAP);
+    let sampleHead = 0, sampleCount = 0;
+    const resetSamples = () => { sampleHead = 0; sampleCount = 0; };
+    const pushSample = (t, x) => {
+      sampleT[sampleHead] = t;
+      sampleX[sampleHead] = x;
+      sampleHead = (sampleHead + 1) % SAMPLE_CAP;
+      if (sampleCount < SAMPLE_CAP) sampleCount += 1;
+    };
 
-    function getCardLefts() {
-      const cards = Array.from(railEl.children);
-      if (cards.length === 0) return { cards: [], lefts: [] };
-      const maxScroll = getMaxScroll();
-      const padLeft = parseFloat(window.getComputedStyle(railEl).paddingLeft) || 0;
-      const railRect = railEl.getBoundingClientRect();
-      const lefts = cards.map((card) => {
-        const cRect = card.getBoundingClientRect();
-        return clamp(Math.round(railEl.scrollLeft + (cRect.left - railRect.left) - padLeft), 0, maxScroll);
-      });
-      return { cards, lefts };
-    }
+    let metrics = null;
+    const readMetrics = () => {
+      if (!metrics) {
+        const maxScroll = Math.max(0, railEl.scrollWidth - railEl.clientWidth);
+        // K-11 (tanda 2): los destinos usan la misma regla que el snap del CSS (borde de la tarjeta contra el borde del
+        // riel más scroll-padding). Se mide el centro, que la inclinación de las tarjetas no mueve.
+        const padSnap = parseFloat(window.getComputedStyle(railEl).scrollPaddingLeft) || 0;
+        const railBox = railEl.getBoundingClientRect();
+        const cards = Array.from(railEl.children);
+        const lefts = cards.map((card) => {
+          const r = card.getBoundingClientRect();
+          const left = r.left + r.width / 2 - card.offsetWidth / 2 - railBox.left - railEl.clientLeft + railEl.scrollLeft;
+          return clamp(Math.round(left - padSnap), 0, maxScroll);
+        });
+        metrics = { maxScroll, clientWidth: railEl.clientWidth, cards, lefts };
+      }
+      return metrics;
+    };
+    const ro = new ResizeObserver(() => { metrics = null; });
+    ro.observe(railEl);
 
     function applyVisuals() {
       railEl.style.transform = Math.abs(rubberX) > 0.05 ? `translate3d(${rubberX.toFixed(2)}px, 0, 0)` : "";
@@ -3443,113 +3867,89 @@
       }
     }
 
-    function stopSpringLoop() {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
+    function flushDragFrame() {
+      dragRafId = 0;
+      if (pendingScrollLeft !== null) {
+        railEl.scrollLeft = pendingScrollLeft;
+        pendingScrollLeft = null;
       }
+      applyVisuals();
+    }
+
+    function stopSpringLoop() {
+      if (rafId) { window.cancelAnimationFrame(rafId); rafId = 0; }
+      if (dragRafId) { window.cancelAnimationFrame(dragRafId); dragRafId = 0; }
       lastTs = 0;
       railEl.classList.remove("is-springing");
     }
 
     function startSpringLoop() {
-      if (rafId || appApi().prefersReducedMotion()) return;
+      if (rafId) return;
+      if (document.hidden || appApi().prefersReducedMotion()) { railEl.classList.remove("is-springing"); return; }
       lastTs = 0;
       rafId = window.requestAnimationFrame(tickSpring);
     }
 
+    function bounceBoundary(bound, isTargetMode) {
+      if (Math.abs(scrollVel) > 60) rubberV += clamp(-scrollVel * 0.28, -520, 520);
+      scrollPos = bound;
+      scrollVel = 0;
+      if (isTargetMode) scrollTarget = bound;
+    }
+
     function tickSpring(now) {
       rafId = 0;
-      if (appApi().prefersReducedMotion()) {
-        rubberX = 0;
-        rubberV = 0;
-        scrollVel = 0;
+      if (document.hidden || appApi().prefersReducedMotion()) {
+        rubberX = rubberV = scrollVel = tiltDeg = tiltV = 0;
         scrollTarget = null;
-        tiltDeg = 0;
-        tiltV = 0;
         applyVisuals();
         stopSpringLoop();
         return;
       }
       if (!lastTs) lastTs = now;
-      const totalDt = Math.min(0.12, Math.max(0.001, (now - lastTs) / 1000));
+      const totalDt = clamp((now - lastTs) / 1000, 0.001, 0.12);
       const subSteps = Math.max(1, Math.ceil(totalDt / 0.016));
       const dt = totalDt / subSteps;
       lastTs = now;
 
-      const maxScroll = getMaxScroll();
+      const { maxScroll } = readMetrics();
       let scrolledDuringFrame = false;
 
       for (let s = 0; s < subSteps; s += 1) {
-        // 1) Resorte de goma elástica (rubberX -> 0)
         if (Math.abs(rubberX) > 0.01 || Math.abs(rubberV) > 0.1) {
-          const accelR = -260 * rubberX - 28 * rubberV;
-          rubberV += accelR * dt;
-          rubberX += rubberV * dt;
-          rubberX = clamp(rubberX, -maxPull * 1.15, maxPull * 1.15);
+          rubberV += (-260 * rubberX - 28 * rubberV) * dt;
+          rubberX = clamp(rubberX + rubberV * dt, -maxPull * 1.15, maxPull * 1.15);
         } else {
-          rubberX = 0;
-          rubberV = 0;
+          rubberX = rubberV = 0;
         }
 
-        // 2) Desplazamiento con inercia heredada o ajuste a tarjeta
-        const hasSpringScroll = scrollTarget !== null || Math.abs(scrollVel) > 6;
-        if (hasSpringScroll) {
+        if (scrollTarget !== null || Math.abs(scrollVel) > 6) {
           scrolledDuringFrame = true;
           if (scrollTarget !== null) {
-            const accelS = 135 * (scrollTarget - scrollPos) - 23.2 * scrollVel;
-            scrollVel += accelS * dt;
+            scrollVel += (135 * (scrollTarget - scrollPos) - 23.2 * scrollVel) * dt;
             scrollPos += scrollVel * dt;
-            if (scrollPos < 0 && scrollVel < -60) {
-              const impact = -scrollVel * 0.28;
-              scrollPos = 0;
-              scrollVel = 0;
-              scrollTarget = 0;
-              rubberV += clamp(impact, -520, 520);
-            } else if (scrollPos > maxScroll && scrollVel > 60) {
-              const impact = -scrollVel * 0.28;
-              scrollPos = maxScroll;
-              scrollVel = 0;
-              scrollTarget = maxScroll;
-              rubberV += clamp(impact, -520, 520);
-            } else {
-              scrollPos = clamp(scrollPos, 0, maxScroll);
-            }
+            if (scrollPos < 0 && scrollVel < -60) bounceBoundary(0, true);
+            else if (scrollPos > maxScroll && scrollVel > 60) bounceBoundary(maxScroll, true);
+            else scrollPos = clamp(scrollPos, 0, maxScroll);
           } else {
             scrollVel *= Math.exp(-5.0 * dt);
             scrollPos += scrollVel * dt;
-            if (scrollPos < 0) {
-              if (Math.abs(scrollVel) > 60) {
-                rubberV += clamp(-scrollVel * 0.28, -520, 520);
-              }
-              scrollPos = 0;
-              scrollVel = 0;
-            } else if (scrollPos > maxScroll) {
-              if (Math.abs(scrollVel) > 60) {
-                rubberV += clamp(-scrollVel * 0.28, -520, 520);
-              }
-              scrollPos = maxScroll;
-              scrollVel = 0;
-            }
+            if (scrollPos < 0) bounceBoundary(0, false);
+            else if (scrollPos > maxScroll) bounceBoundary(maxScroll, false);
           }
           if (Math.abs(scrollVel) <= 6 && (scrollTarget === null || Math.abs(scrollPos - scrollTarget) < 0.5)) {
-            if (scrollTarget !== null) {
-              scrollPos = clamp(scrollTarget, 0, maxScroll);
-            }
+            if (scrollTarget !== null) scrollPos = clamp(scrollTarget, 0, maxScroll);
             scrollVel = 0;
             scrollTarget = null;
           }
         }
 
-        // 3) Resorte de inclinación de tarjetas
         if (tiltCards) {
           if (Math.abs(tiltDeg) > 0.01 || Math.abs(tiltV) > 0.05) {
-            const accelT = -180 * tiltDeg - 20 * tiltV;
-            tiltV += accelT * dt;
+            tiltV += (-180 * tiltDeg - 20 * tiltV) * dt;
             tiltDeg += tiltV * dt;
           } else {
-            tiltDeg = 0;
-            tiltV = 0;
+            tiltDeg = tiltV = 0;
           }
         }
       }
@@ -3573,27 +3973,27 @@
       if (!settled) {
         rafId = window.requestAnimationFrame(tickSpring);
       } else {
-        rubberX = 0;
-        rubberV = 0;
-        scrollVel = 0;
+        rubberX = rubberV = scrollVel = tiltDeg = tiltV = 0;
         scrollTarget = null;
-        tiltDeg = 0;
-        tiltV = 0;
         applyVisuals();
         stopSpringLoop();
       }
     }
 
     function computeGestureVelocity() {
+      if (sampleCount < 2) return 0;
       const now = performance.now();
-      const recent = samples.filter((s) => now - s.t <= 140);
-      if (recent.length < 2) return 0;
-      const newest = recent[recent.length - 1];
-      if (now - newest.t > 135) return 0;
-      const oldest = recent[0];
-      const dt = (newest.t - oldest.t) / 1000;
-      if (dt < 0.003) return 0;
-      return clamp((newest.x - oldest.x) / dt, -2600, 2600);
+      const newestIdx = (sampleHead - 1 + SAMPLE_CAP) % SAMPLE_CAP;
+      const newestT = sampleT[newestIdx];
+      if (now - newestT > 135) return 0;
+      let oldestIdx = newestIdx;
+      for (let i = 1; i < sampleCount; i += 1) {
+        const idx = (sampleHead - 1 - i + SAMPLE_CAP) % SAMPLE_CAP;
+        if (now - sampleT[idx] <= 140) oldestIdx = idx;
+        else break;
+      }
+      const dt = (newestT - sampleT[oldestIdx]) / 1000;
+      return dt < 0.003 ? 0 : clamp((sampleX[newestIdx] - sampleX[oldestIdx]) / dt, -2600, 2600);
     }
 
     function releasePointerGesture(cancelled = false) {
@@ -3601,7 +4001,14 @@
       isPointerDown = false;
       const wasX = axisLock === "x";
       axisLock = null;
+      // K-11 (tanda 2): el snap del CSS no vuelve en el cuadro de soltar; el muelle lo quita al asentarse.
+      if (wasX) railEl.classList.add("is-springing");
       railEl.classList.remove("is-dragging");
+      if (dragRafId) {
+        window.cancelAnimationFrame(dragRafId);
+        dragRafId = 0;
+        flushDragFrame();
+      }
       if (activePointerId !== null) {
         try {
           if (railEl.hasPointerCapture && railEl.hasPointerCapture(activePointerId)) {
@@ -3612,7 +4019,7 @@
       activePointerId = null;
 
       if (!wasX) {
-        samples = [];
+        resetSamples();
         return;
       }
 
@@ -3624,8 +4031,8 @@
       }
 
       const vx = cancelled ? 0 : computeGestureVelocity();
-      samples = [];
-      const maxScroll = getMaxScroll();
+      resetSamples();
+      const { maxScroll, lefts } = readMetrics();
 
       if (Math.abs(rubberX) > 0.5) {
         rubberV = clamp(vx * 0.25, -620, 620);
@@ -3639,7 +4046,6 @@
         scrollPos = railEl.scrollLeft;
         scrollVel = -vx;
         const projected = scrollPos + scrollVel / 4.5;
-        const { lefts } = getCardLefts();
         let nearest = scrollPos;
         let bestDist = Infinity;
         for (let i = 0; i < lefts.length; i += 1) {
@@ -3650,9 +4056,7 @@
           }
         }
         scrollTarget = clamp(nearest, 0, maxScroll);
-        if (tiltCards) {
-          tiltV = clamp(-vx * 0.006, -12, 12);
-        }
+        if (tiltCards) tiltV = clamp(-vx * 0.006, -12, 12);
         startSpringLoop();
         return;
       }
@@ -3664,12 +4068,15 @@
         startSpringLoop();
       } else if (tiltCards && (Math.abs(tiltDeg) > 0.05 || Math.abs(tiltV) > 0.5)) {
         startSpringLoop();
+      } else {
+        railEl.classList.remove("is-springing");
       }
     }
 
     railEl.addEventListener("pointerdown", (e) => {
       if (appApi().prefersReducedMotion() || e.button > 0) return;
       stopSpringLoop();
+      readMetrics();
       isPointerDown = true;
       activePointerId = e.pointerId;
       axisLock = null;
@@ -3678,8 +4085,10 @@
       startScrollLeft = railEl.scrollLeft;
       movedPx = 0;
       suppressClick = false;
-      samples = [{ t: performance.now(), x: e.clientX }];
-    });
+      pendingScrollLeft = null;
+      resetSamples();
+      pushSample(performance.now(), e.clientX);
+    }, { passive: true });
 
     railEl.addEventListener("pointermove", (e) => {
       if (!isPointerDown || e.pointerId !== activePointerId) return;
@@ -3690,9 +4099,7 @@
         if (Math.abs(dx) > Math.abs(dy) * 1.15) {
           axisLock = "x";
           railEl.classList.add("is-dragging");
-          try {
-            railEl.setPointerCapture(e.pointerId);
-          } catch (_err) {}
+          try { railEl.setPointerCapture(e.pointerId); } catch (_err) {}
         } else {
           axisLock = "y";
           return;
@@ -3702,40 +4109,34 @@
 
       movedPx = Math.max(movedPx, Math.abs(dx));
       const now = performance.now();
-      const prevSample = samples[samples.length - 1];
-      const dtInst = prevSample ? Math.max(0.004, (now - prevSample.t) / 1000) : 0.016;
-      const instVx = prevSample ? (e.clientX - prevSample.x) / dtInst : 0;
+      const newestIdx = (sampleHead - 1 + SAMPLE_CAP) % SAMPLE_CAP;
+      const dtInst = sampleCount > 0 ? Math.max(0.004, (now - sampleT[newestIdx]) / 1000) : 0.016;
+      const instVx = sampleCount > 0 ? (e.clientX - sampleX[newestIdx]) / dtInst : 0;
+      pushSample(now, e.clientX);
 
-      samples.push({ t: now, x: e.clientX });
-      while (samples.length > 2 && now - samples[0].t > 95) {
-        samples.shift();
-      }
-
-      const maxScroll = getMaxScroll();
+      const { maxScroll } = readMetrics();
       const rawScroll = startScrollLeft - dx;
       if (rawScroll < 0) {
-        railEl.scrollLeft = 0;
+        pendingScrollLeft = 0;
         rubberX = rubberDamp(-rawScroll);
       } else if (rawScroll > maxScroll) {
-        railEl.scrollLeft = maxScroll;
+        pendingScrollLeft = maxScroll;
         rubberX = rubberDamp(maxScroll - rawScroll);
       } else {
-        railEl.scrollLeft = rawScroll;
+        pendingScrollLeft = rawScroll;
         rubberX = 0;
       }
 
-      if (tiltCards) {
-        tiltDeg = clamp(-instVx * 0.0022, -3.5, 3.5);
-      }
-      applyVisuals();
-    });
+      if (tiltCards) tiltDeg = clamp(-instVx * 0.0022, -3.5, 3.5);
+      if (!dragRafId) dragRafId = window.requestAnimationFrame(flushDragFrame);
+    }, { passive: true });
 
     railEl.addEventListener("pointerup", (e) => {
       if (e.pointerId === activePointerId) releasePointerGesture(false);
-    });
+    }, { passive: true });
     railEl.addEventListener("pointercancel", (e) => {
       if (e.pointerId === activePointerId) releasePointerGesture(true);
-    });
+    }, { passive: true });
 
     railEl.addEventListener("dragstart", (e) => {
       e.preventDefault();
@@ -3758,7 +4159,7 @@
       (e) => {
         if (appApi().prefersReducedMotion()) return;
         if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) || Math.abs(e.deltaX) <= 2) return;
-        const maxScroll = getMaxScroll();
+        const { maxScroll } = readMetrics();
         if (railEl.scrollLeft <= 1 && e.deltaX < 0) {
           rubberX = clamp(rubberDamp(Math.abs(rubberX) + Math.abs(e.deltaX) * 0.35), -maxPull, maxPull);
           rubberV = clamp(rubberV + 180, -520, 520);
@@ -3785,14 +4186,13 @@
 
     function stepBy(dir) {
       const d = dir < 0 ? -1 : 1;
-      const maxScroll = getMaxScroll();
+      const { maxScroll, clientWidth, cards, lefts } = readMetrics();
       if ((d < 0 && railEl.scrollLeft <= 2) || (d > 0 && railEl.scrollLeft >= maxScroll - 2)) {
         nudgeBoundary(d);
         return false;
       }
 
-      const { cards, lefts } = getCardLefts();
-      let targetLeft = clamp(railEl.scrollLeft + d * Math.max(260, Math.round(railEl.clientWidth * 0.78)), 0, maxScroll);
+      let targetLeft = clamp(railEl.scrollLeft + d * Math.max(260, Math.round(clientWidth * 0.78)), 0, maxScroll);
       let targetCard = null;
 
       if (cards.length > 0 && lefts.length > 0) {
@@ -3822,9 +4222,7 @@
       scrollPos = railEl.scrollLeft;
       scrollTarget = targetLeft;
       scrollVel = d * 560;
-      if (tiltCards) {
-        tiltV = d * -11;
-      }
+      if (tiltCards) tiltV = d * -11;
       startSpringLoop();
 
       if (targetCard) {
@@ -3853,7 +4251,7 @@
           scrollTarget,
           tiltDeg,
           scrollLeft: railEl.scrollLeft,
-          maxScroll: getMaxScroll()
+          maxScroll: readMetrics().maxScroll
         };
       }
     };
@@ -3862,29 +4260,58 @@
   }
 
   function bindLookbookTiles(rootEl) {
-    rootEl.querySelectorAll(".ig-embed-card a").forEach((link) => {
-      if (link.dataset.feedBound === "1") return;
-      link.dataset.feedBound = "1";
-      link.addEventListener("pointerdown", () => appApi().playSound("petalo"));
-      link.addEventListener("click", (event) => {
-        appApi().playSound("liston");
-        appApi().launchWhatsAppPetal(event.currentTarget);
-      });
+    const grid = rootEl.querySelector("#feed-grid");
+    if (!grid || grid.dataset.feedGridBound === "1") return;
+    grid.dataset.feedGridBound = "1";
+
+    let activeCard = null;
+    let cardRect = null;
+    let cardScrollY = 0;
+    let glowRaf = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    grid.addEventListener("pointerdown", (event) => {
+      if (event.target instanceof Element && event.target.closest(".ig-embed-card a")) {
+        appApi().playSound("petalo");
+      }
+    }, { passive: true });
+
+    grid.addEventListener("click", (event) => {
+      const link = event.target instanceof Element ? event.target.closest(".ig-embed-card a") : null;
+      if (!link) return;
+      appApi().playSound("liston");
+      appApi().launchWhatsAppPetal(link);
     });
 
-    rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
-      if (card.dataset.glowBound === "1") return;
-      card.dataset.glowBound = "1";
-      card.addEventListener("pointermove", (event) => {
-        if (!appApi().hasFinePointer() || appApi().prefersReducedMotion() || event.pointerType !== "mouse") return;
-        const rect = card.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        const gx = ((event.clientX - rect.left) / rect.width) * 100;
-        const gy = ((event.clientY - rect.top) / rect.height) * 100;
-        card.style.setProperty("--gx", `${gx.toFixed(1)}%`);
-        card.style.setProperty("--gy", `${gy.toFixed(1)}%`);
-      });
-    });
+    grid.addEventListener("pointermove", (event) => {
+      if (!appApi().hasFinePointer() || appApi().prefersReducedMotion() || event.pointerType !== "mouse") return;
+      const card = event.target instanceof Element ? event.target.closest(".ig-embed-card") : null;
+      if (!card) { activeCard = null; cardRect = null; return; }
+      if (card !== activeCard || !cardRect || cardScrollY !== window.scrollY) {
+        activeCard = card;
+        cardRect = card.getBoundingClientRect();
+        cardScrollY = window.scrollY;
+      }
+      lastX = event.clientX;
+      lastY = event.clientY;
+      if (!glowRaf) {
+        glowRaf = window.requestAnimationFrame(() => {
+          glowRaf = 0;
+          if (!activeCard || !cardRect || cardRect.width <= 0 || cardRect.height <= 0) return;
+          const gx = ((lastX - cardRect.left) / cardRect.width) * 100;
+          const gy = ((lastY - cardRect.top) / cardRect.height) * 100;
+          activeCard.style.setProperty("--gx", `${gx.toFixed(1)}%`);
+          activeCard.style.setProperty("--gy", `${gy.toFixed(1)}%`);
+        });
+      }
+    }, { passive: true });
+
+    grid.addEventListener("pointerleave", () => {
+      if (glowRaf) { window.cancelAnimationFrame(glowRaf); glowRaf = 0; }
+      activeCard = null;
+      cardRect = null;
+    }, { passive: true });
   }
 
   function bindComoPedirKeyboard(root) {
@@ -3997,6 +4424,8 @@
 
     rootEl.querySelectorAll(".toc-link[href^='#']").forEach((link) => {
       link.addEventListener("click", (event) => {
+        // Revisión adversarial C-09: Ctrl/Cmd/Mayús/Alt+clic o botón no primario quedan en manos del navegador.
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
         const href = link.getAttribute("href");
         const toPolicies = isOrderGuide && href === "#politicas-oficiales";
         if (toPolicies && !appApi().prefersReducedMotion()) {
@@ -4006,29 +4435,30 @@
           if (event.detail === 0) rootEl.querySelector("#politicas-titulo").focus({ preventScroll: true });
           return;
         }
+        // «Ver los cuatro pasos»: recorre la escena completa hasta el primer paso, así el ramo se envuelve en el camino.
+        const toSteps = isOrderGuide && href === "#pasos-reserva";
+        if (toSteps && !appApi().prefersReducedMotion()) {
+          event.preventDefault();
+          appApi().playSound("roce");
+          scrollToGlobalG(CP_FOCUS_POINTS["#pasos-reserva"], event.detail === 0);
+          if (event.detail === 0) rootEl.querySelector("#guia-pasos-titulo")?.focus({ preventScroll: true });
+          return;
+        }
         const dest = rootEl.querySelector(href) || document.querySelector(href);
         if (dest) {
           event.preventDefault();
           appApi().playSound(toPolicies ? "politicas-folio" : "roce");
           dest.scrollIntoView({ behavior: appApi().prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+          // Revisión adversarial C-02: con teclado el foco también llega al destino en movimiento reducido.
+          if (event.detail === 0) {
+            const titulo = toSteps ? "#guia-pasos-titulo" : toPolicies ? "#politicas-titulo" : "";
+            if (titulo) rootEl.querySelector(titulo)?.focus({ preventScroll: true });
+          }
         }
       });
     });
 
     if (isOrderGuide) bindComoPedirKeyboard(rootEl);
-
-    const tabBtns = Array.from(rootEl.querySelectorAll("[data-settlement]"));
-    tabBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const mode = btn.getAttribute("data-settlement");
-        appApi().playSound(isOrderGuide ? "entrega-pago" : "roce");
-        tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
-        const domPanel = rootEl.querySelector("#settlement-panel-domicilio");
-        const tiendaPanel = rootEl.querySelector("#settlement-panel-tienda");
-        if (domPanel) domPanel.hidden = mode !== "domicilio";
-        if (tiendaPanel) tiendaPanel.hidden = mode !== "tienda";
-      });
-    });
 
     // Acordeones de Políticas (FAQ + política completa)
     const supportsDetailsHeight =
@@ -4131,6 +4561,9 @@
     if (toggleAllRevBtn && allGalleryEl) {
       toggleAllRevBtn.addEventListener("click", () => {
         const willOpen = allGalleryEl.hidden;
+        if (willOpen && !allGalleryEl.childElementCount) {
+          allGalleryEl.innerHTML = buildAllReviewThumbsHtml();
+        }
         appApi().playSound("roce");
         allGalleryEl.hidden = !willOpen;
         toggleAllRevBtn.setAttribute("aria-expanded", String(willOpen));
@@ -4138,17 +4571,15 @@
       });
     }
 
-    rootEl.querySelectorAll("[data-open-proof]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        openProofDialog(btn.getAttribute("data-open-proof"), btn);
-      });
+    rootEl.addEventListener("click", (event) => {
+      const btn = event.target instanceof Element ? event.target.closest("[data-open-proof]") : null;
+      if (btn) openProofDialog(btn.getAttribute("data-open-proof"), btn);
     });
 
     // Feed social (#redes)
     bindLookbookTiles(rootEl);
 
     const feedFilterBtns = Array.from(rootEl.querySelectorAll("[data-feed-filter]"));
-    const feedStatusEl = rootEl.querySelector("#feed-status");
     feedFilterBtns.forEach((btn) => {
       btn.addEventListener("click", () => {
         const cat = btn.getAttribute("data-feed-filter") || "todas";
@@ -4158,26 +4589,9 @@
           b.classList.toggle("is-active", active);
           b.setAttribute("aria-pressed", String(active));
         });
-        let shown = 0;
-        rootEl.querySelectorAll(".ig-embed-card").forEach((card) => {
-          const cardNet = card.getAttribute("data-feed-network") || "instagram";
-          const cardCat = card.getAttribute("data-feed-cat") || "ramos";
-          const match =
-            cat === "todas" ||
-            ((cat === "instagram" || cat === "facebook") && cardNet === cat) ||
-            (cat === "reels" && cardCat === "reels");
-          card.hidden = !match;
-          if (match) {
-            scrubValues.delete(card);
-            card.style.opacity = "";
-            card.style.translate = "";
-            card.style.scale = "";
-            card.style.pointerEvents = "";
-            shown += 1;
-          }
-        });
+        applyRedesFilter(rootEl, cat);
+        resetFeedCardCacheState();
         requestScrubTick();
-        if (feedStatusEl) feedStatusEl.textContent = `Mostrando ${shown} publicaciones.`;
       });
     });
 
@@ -4199,7 +4613,9 @@
   const homeShowcaseThumbs = document.getElementById("showcase-thumbs");
   if (homeShowcaseThumbs) {
     attachElasticCarousel(homeShowcaseThumbs, {
-      snapToCard: false,
+      // K-11 (tanda 2): la vitrina termina con el muelle en un chip, en la misma posición que su snap del CSS. Con la
+      // inercia libre se detenía entre dos chips y el snap la jalaba de golpe (26–59 px) al asentarse.
+      snapToCard: true,
       tiltCards: false,
       maxPull: 38
     });
@@ -4220,7 +4636,7 @@
     clearCurtainTimers();
     pendingTransition = null;
     if (curtainEl) curtainEl.classList.remove("is-running");
-    if (curtainPetals) curtainPetals.innerHTML = "";
+    if (curtainPetals) curtainPetals.replaceChildren();
     isTransitioning = false;
     const route = resolveInitialRoute();
     activateViewDOM(route.view, route.focus, { animateEntry: false });
@@ -4232,6 +4648,212 @@
   } else {
     stepScrollScrub();
   }
+
+  (() => {
+    const mountMotivo = (back) => {
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const wrap = document.createElement("div");
+      wrap.className = "motivo-cp-l";
+      wrap.style.display = "none";
+      wrap.innerHTML = '<svg class="motivo-vines" aria-hidden="true"></svg>'
+        + '<div class="motivo-drift" aria-hidden="true"></div>';
+      back.appendChild(wrap);
+
+      const vines = wrap.querySelector(".motivo-vines");
+      const drift = wrap.querySelector(".motivo-drift");
+      const footer = document.querySelector(".site-footer");
+      const leafD = "M 0 0 C 8 -10 22 -11 32 -2 C 21 8 8 8 0 0 Z";
+      const paints = ["#EBB9B9", "#D98E98", "#F7EDE0", "#F2C9A8", "#CDBBDD", "#F4D9A6"];
+      const flower = (r) => {
+        const petals = [[0, -1.5], [1.4, -0.5], [0.9, 1.15], [-0.9, 1.15], [-1.4, -0.5]];
+        return petals.map(([x, y]) => `<circle class="pf" cx="${(x * r).toFixed(1)}" cy="${(y * r).toFixed(1)}" r="${r}"/>`).join("")
+          + `<circle class="pt" r="${(r * 0.75).toFixed(1)}"/><circle class="pc" r="${(r * 0.36).toFixed(1)}"/>`;
+      };
+      const smoothPath = (points) => {
+        let d = `M ${points[0][0].toFixed(1)} ${points[0][1].toFixed(1)}`;
+        for (let i = 0; i < points.length - 1; i += 1) {
+          const p0 = points[i - 1] || points[i], p1 = points[i], p2 = points[i + 1], p3 = points[i + 2] || p2;
+          d += ` C ${(p1[0] + (p2[0] - p0[0]) / 6).toFixed(1)} ${(p1[1] + (p2[1] - p0[1]) / 6).toFixed(1)}, `
+            + `${(p2[0] - (p3[0] - p1[0]) / 6).toFixed(1)} ${(p2[1] - (p3[1] - p1[1]) / 6).toFixed(1)}, `
+            + `${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+        }
+        return d;
+      };
+
+      const driftFrag = document.createDocumentFragment();
+      const driftItems = Array.from({ length: 11 }, (_, i) => {
+        const rest = document.createElement("div");
+        rest.className = "motivo-rest";
+        const threshold = 0.42 + (0.55 * i) / 11;
+        const values = {
+          "--x": `${((i * 0.618034) % 1) * 96 + 1}vw`,
+          "--w": `${13 + (i * 7) % 9}px`,
+          "--b": `${5 + (i * 5) % 12}px`,
+          "--r": `${((i * 53) % 150) - 75}deg`,
+          "--fr": `${((i * 97) % 300) - 150}deg`,
+          "--fx": `${((i * 37) % 30) - 15}vw`,
+          "--op": `${0.62 + ((i * 3) % 4) * 0.08}`,
+          "--th": `${threshold}`
+        };
+        for (const [k, v] of Object.entries(values)) rest.style.setProperty(k, v);
+        const svg = document.createElementNS(SVG_NS, "svg");
+        svg.setAttribute("viewBox", "0 0 40 56");
+        svg.innerHTML = `<path d="M20 2C30 10 36 22 34 36C32 48 24 54 20 54C16 54 8 48 6 36C4 22 10 10 20 2Z" fill="${paints[i % paints.length]}"/>`;
+        rest.appendChild(svg);
+        driftFrag.appendChild(rest);
+        return { el: rest, threshold, isOn: false };
+      });
+      drift.replaceChildren(driftFrag);
+
+      let model = [], lastKey = "", raf = 0, activeCtrl = null, vinesVisible = false;
+
+      const buildVinesIfVisible = () => {
+        if (!vinesVisible) return;
+        const width = innerWidth, height = innerHeight, mobile = width < 680;
+        const key = `${width}x${height}`;
+        if (key === lastKey) return;
+        lastKey = key;
+        vines.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        vines.replaceChildren();
+        model = [];
+
+        for (const side of ["l", "r"]) {
+          const direction = side === "l" ? 1 : -1;
+          const startX = side === "l" ? 16 : width - 16;
+          const bottom = height - (mobile ? 70 : 40);
+          const group = document.createElementNS(SVG_NS, "g");
+          group.setAttribute("class", `motivo-side motivo-side-${side}`);
+          const points = [[startX - direction * 10, -12]];
+          for (let i = 1; i <= 7; i += 1) {
+            points.push([startX + direction * 18 * Math.sin(i * 1.25 + (side === "l" ? 0 : 1.1)), (bottom * i) / 7]);
+          }
+          const stem = document.createElementNS(SVG_NS, "path");
+          stem.setAttribute("class", "motivo-stem");
+          stem.setAttribute("d", smoothPath(points));
+          group.appendChild(stem);
+          vines.appendChild(group);
+
+          const length = stem.getTotalLength();
+          const leafSamples = [];
+          for (let at = 40, n = 0; at < length - 20; at += mobile ? 46 : 58, n += 1) {
+            leafSamples.push({ pt: stem.getPointAtLength(at), at: at / length, scale: 0.7 + (n % 3) * 0.12 });
+          }
+          const flowerSamples = [[0.32, 1], [0.46, 3], [0.6, 4]].map(([fraction, step]) => ({
+            pt: stem.getPointAtLength(length * fraction), at: fraction, step
+          }));
+
+          stem.style.strokeDasharray = `${length} ${length}`;
+          stem.style.strokeDashoffset = length;
+          stem.style.setProperty("--branch-length", `${length}px`);
+
+          const items = [];
+          const subFrag = document.createDocumentFragment();
+          for (const { pt, at, scale } of leafSamples) {
+            const leaf = document.createElementNS(SVG_NS, "path");
+            leaf.setAttribute("class", "motivo-leaf");
+            leaf.setAttribute("d", leafD);
+            const pos = document.createElementNS(SVG_NS, "g");
+            pos.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)}) scale(${scale})`);
+            pos.appendChild(leaf);
+            subFrag.appendChild(pos);
+            items.push({ el: leaf, at, isOn: false });
+          }
+          for (const { pt, at, step } of flowerSamples) {
+            const blossom = document.createElementNS(SVG_NS, "g");
+            blossom.setAttribute("class", "motivo-flower");
+            blossom.innerHTML = flower(mobile ? 4.4 : 7);
+            const pos = document.createElementNS(SVG_NS, "g");
+            pos.setAttribute("transform", `translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`);
+            pos.appendChild(blossom);
+            subFrag.appendChild(pos);
+            items.push({ el: blossom, at, step, isOn: false });
+          }
+          group.appendChild(subFrag);
+          model.push({ stem, length, items });
+        }
+      };
+
+      const paint = () => {
+        raf = 0;
+        if (document.hidden || document.body.dataset.activeView !== "como-pedir") return;
+        const dusk = document.body.dataset.atmosphere === "atardecer";
+        buildVinesIfVisible();
+
+        const vh = innerHeight;
+        const vw = innerWidth;
+        const progress = cpCache?.drawnG ?? clamp01(scrollY / Math.max(1, document.documentElement.scrollHeight - vh));
+        const footerTop = footer?.getBoundingClientRect().top ?? vh * 2;
+
+        if (vinesVisible) {
+          const growth = 0.14 + 0.86 * Math.min(1, progress);
+          const curStep = Math.ceil(progress * 4);
+          for (const branch of model) {
+            branch.stem.style.strokeDashoffset = branch.length * (1 - growth);
+            for (const item of branch.items) {
+              const onStep = item.step ? item.step <= curStep : item.at <= growth;
+              if (item.isOn !== onStep) {
+                item.isOn = onStep;
+                item.el.classList.toggle("is-on", onStep);
+              }
+            }
+          }
+        }
+        const yOff = Math.min(vw < 680 ? -66 : 0, footerTop - vh);
+        drift.style.transform = `translate3d(0,${yOff.toFixed(1)}px,0)`;
+        for (const item of driftItems) {
+          const on = !dusk && progress >= item.threshold;
+          if (item.isOn !== on) {
+            item.isOn = on;
+            item.el.classList.toggle("is-on", on);
+          }
+        }
+      };
+
+      const schedule = () => {
+        if (!raf && !document.hidden) raf = requestAnimationFrame(paint);
+      };
+
+      const syncActiveState = () => {
+        const on = document.body.dataset.activeView === "como-pedir";
+        wrap.style.display = on ? "block" : "none";
+        if (on) {
+          vinesVisible = getComputedStyle(vines).visibility !== "hidden";
+          if (!activeCtrl) {
+            activeCtrl = new AbortController();
+            const { signal } = activeCtrl;
+            window.addEventListener("scroll", schedule, { passive: true, signal });
+            window.addEventListener("resize", () => { lastKey = ""; schedule(); }, { passive: true, signal });
+            document.addEventListener("visibilitychange", () => {
+              if (document.hidden && raf) { cancelAnimationFrame(raf); raf = 0; }
+              else if (!document.hidden) schedule();
+            }, { signal });
+          }
+          schedule();
+        } else {
+          if (raf) { cancelAnimationFrame(raf); raf = 0; }
+          activeCtrl?.abort();
+          activeCtrl = null;
+        }
+      };
+
+      new MutationObserver(syncActiveState).observe(document.body, {
+        attributes: true,
+        attributeFilter: ["data-active-view", "data-atmosphere"]
+      });
+      syncActiveState();
+    };
+
+    const existing = document.querySelector(".maca-atmosphere-back");
+    if (existing) {
+      mountMotivo(existing);
+    } else {
+      const obs = new MutationObserver(() => {
+        const back = document.querySelector(".maca-atmosphere-back");
+        if (back) { obs.disconnect(); mountMotivo(back); }
+      });
+      obs.observe(document.body, { childList: true });
+    }
+  })();
 
   window.MacaLandingsDebug = {
     getComoPedirProgress() {

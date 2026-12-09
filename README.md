@@ -23,7 +23,7 @@ Todo el proyecto vive en una sola carpeta, `MACA`, y los agentes empiezan siempr
 | Carpeta | Qué contiene | ¿En Git? |
 | --- | --- | --- |
 | [product/](product) | La app cotizadora: `app` (Expo web y Android), `server` (Worker) y `shared` | Sí |
-| [landing/](landing) | La landing de MACA, un sitio estático que todavía no se publica (#142) | El código sí; el material de MACA no ([landing/README.md](landing/README.md)) |
+| [landing/](landing) | La landing de MACA, un sitio estático optimizado para el celular; se publica cuando MACA lo autorice (#142, #195) | El código sí; el material de MACA no ([landing/README.md](landing/README.md)) |
 | [docs/](docs) | La residencia, la tesis, las decisiones, la evidencia y la ingeniería | Sí |
 | [openspec/](openspec) | Los changes SDD y las especificaciones vigentes | Sí |
 | `.worktrees/` | Los worktrees de los agentes, uno por rama (`MACA/.worktrees/<nombre>`) | No |

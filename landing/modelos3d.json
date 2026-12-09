@@ -144,7 +144,7 @@
   }
  },
  "gerberas-redondo": {
-  "glb": "assets/3d-web-v2/gerberas-redondo.glb",
+  "glb": "assets/3d-web-v2/gerberas-redondo.glb?v=20261207",
   "encuadre": {
    "orbit": "0deg 90deg 8.328m",
    "target": "0.005m 0.526m 0m",
@@ -152,7 +152,7 @@
   }
  },
  "gerbera-corazn": {
-  "glb": "assets/3d-web-v2/gerbera-corazn.glb",
+  "glb": "assets/3d-web-v2/gerbera-corazn.glb?v=20261207",
   "encuadre": {
    "orbit": "0deg 90deg 8.328m",
    "target": "0.002m 0.526m 0m",

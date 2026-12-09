@@ -1,77 +1,1189 @@
-/* #195 · El cielo de la landing. Un astro en arco con Resplandor, un cielo que viaja por el espectro y sombras,
-   arco y superficies que lo siguen. Portado del prototipo que eligió Ignacio (rondas 4 a 7, 5 y 6 dic 2026).
-   La luz y la fase las decide luz-de-tarde.js; luz-cielo.js solo viaja y las aplica en cada límite. */
+/* #195 · Cielo de espectro sincronizado, estilo Actual animado, Bolita lunar,
+   Pie de 4 luces, Política FAQ limpia, Ramas ascendentes, Cosmos Aventurina y Toques Ráfaga. */
 
-/* El astro reemplaza al sol del catálogo y a las coreografías entre luces de la casa. */
-:is(.atmo-sun-pool, .atmo-top-sheen, .atmo-sun-rays, .atmo-transition-fx) { display: none !important; }
+/* ==================== 0. Base nativa táctil + compatibilidad con QA ==================== */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
 
-/* ---------- El astro (ronda 5, arco B; luz B, Resplandor) ---------- */
-.cielo-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+button,
+[role="button"],
+.view-nav,
+.mobile-view-dock,
+.filter-pill,
+.showcase-thumb,
+.atmo-sky-toggle,
+.atmo-sky-toggle-panel {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:is(.atmo-sun-pool, .atmo-top-sheen, .atmo-sun-rays, .atmo-transition-fx) {
+  display: none !important;
+}
+
+:is(.atmo-dusk-vignette, .atmo-edge-shade) {
+  display: none !important;
+}
+
+/* ==================== 1. Astro en arco B y sombreado de horizonte ==================== */
+.cielo-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
 .cielo-sky i { position: absolute; display: block; }
 .cielo-astro { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
 .cielo-ch { left: 0; top: 0; width: 0; height: 0; opacity: 0; }
-.cielo-glow { left: -64vmin; top: -64vmin; width: 128vmin; height: 128vmin; border-radius: 50%; animation: cielo-glow 6.5s ease-in-out infinite; }
+.cielo-glow {
+  left: -64vmin;
+  top: -64vmin;
+  width: 128vmin;
+  height: 128vmin;
+  border-radius: 50%;
+  animation: cielo-glow 6.5s ease-in-out infinite;
+}
+body[data-atmosphere="noche"] .cielo-glow { animation-play-state: paused; }
 @keyframes cielo-glow { 0%, 100% { scale: 1; } 50% { scale: 1.07; } }
-.cielo-glow-dia { scale: .92; background: radial-gradient(closest-side, rgba(255, 246, 214, .82) 0%, rgba(255, 236, 184, .44) 26%, rgba(255, 230, 170, .14) 58%, rgba(255, 230, 170, 0) 100%); }
-.cielo-glow-tarde { background: radial-gradient(closest-side, rgba(255, 226, 170, .95) 0%, rgba(250, 186, 116, .62) 20%, rgba(240, 150, 100, .24) 52%, rgba(240, 152, 102, 0) 100%); }
-/* Amanecer: al volver de la noche, el sol sube por la izquierda con una luz durazno que se vuelve la de Día. */
-.cielo-glow-alba { scale: 1.08; background: radial-gradient(closest-side, rgba(255, 214, 170, .95) 0%, rgba(252, 178, 138, .7) 22%, rgba(246, 156, 132, .32) 50%, rgba(244, 160, 140, 0) 100%); }
+.cielo-glow-dia {
+  scale: .92;
+  background: radial-gradient(closest-side, rgba(255, 246, 214, .82) 0%, rgba(255, 236, 184, .44) 26%, rgba(255, 230, 170, .14) 58%, rgba(255, 230, 170, 0) 100%);
+}
+.cielo-glow-tarde {
+  background: radial-gradient(closest-side, rgba(255, 226, 170, .95) 0%, rgba(250, 186, 116, .62) 20%, rgba(240, 150, 100, .24) 52%, rgba(240, 152, 102, 0) 100%);
+}
+.cielo-glow-alba {
+  scale: 1.08;
+  background: radial-gradient(closest-side, rgba(255, 214, 170, .95) 0%, rgba(252, 178, 138, .7) 22%, rgba(246, 156, 132, .32) 50%, rgba(244, 160, 140, 0) 100%);
+}
 .cielo-core { left: -9vmin; top: -9vmin; width: 18vmin; height: 18vmin; border-radius: 50%; opacity: .55; }
 .cielo-core-dia { background: radial-gradient(closest-side, rgba(255, 253, 246, .95) 0%, rgba(255, 246, 222, .7) 62%, rgba(255, 240, 200, 0) 100%); }
 .cielo-core-tarde { background: radial-gradient(closest-side, rgba(255, 236, 200, .95) 0%, rgba(252, 206, 150, .7) 62%, rgba(248, 190, 130, 0) 100%); }
-/* La luna es el mismo resplandor, en frío: un halo grande y un centro suave, sin haces. */
-.cielo-mglow { left: -50vmin; top: -50vmin; width: 100vmin; height: 100vmin; border-radius: 50%; animation: cielo-glow 9s ease-in-out infinite;
-  background: radial-gradient(closest-side, rgba(246, 249, 255, .56) 0%, rgba(230, 238, 252, .34) 10%, rgba(210, 224, 246, .14) 30%, rgba(190, 208, 238, .05) 58%, rgba(190, 208, 238, 0) 100%); }
-.cielo-mcore { left: -5vmin; top: -5vmin; width: 10vmin; height: 10vmin; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 255, 255, .95) 0%, rgba(246, 248, 255, .82) 55%, rgba(236, 242, 255, 0) 100%); }
-/* Madrugada: la luna brilla más y la rodea el halo de las noches frías (el anillo de 22°), con el borde de adentro cálido. */
-.cielo-halo { left: -24vmin; top: -24vmin; width: 48vmin; height: 48vmin; border-radius: 50%; opacity: 0;
-  background: radial-gradient(closest-side, transparent 0 74%, rgba(255, 222, 200, .13) 80%, rgba(232, 240, 255, .2) 86%, rgba(220, 232, 255, .07) 92%, transparent 100%); }
-html[data-fase="madrugada"] .cielo-halo { opacity: 1; animation: cielo-halo 10s ease-in-out infinite; }
-html[data-fase="madrugada"] .cielo-mglow { background: radial-gradient(closest-side, rgba(250, 252, 255, .72) 0%, rgba(236, 243, 255, .46) 10%, rgba(216, 229, 250, .2) 30%, rgba(196, 212, 240, .08) 58%, rgba(196, 212, 240, 0) 100%); }
+.cielo-mglow {
+  left: -50vmin;
+  top: -50vmin;
+  width: 100vmin;
+  height: 100vmin;
+  border-radius: 50%;
+  animation: cielo-glow 9s ease-in-out infinite;
+  background: radial-gradient(closest-side, rgba(246, 249, 255, .6) 0%, rgba(230, 238, 252, .4) 14%, rgba(210, 224, 246, .2) 36%, rgba(190, 208, 238, .08) 66%, rgba(190, 208, 238, 0) 100%);
+}
+body:not([data-atmosphere="noche"]) .cielo-mglow { animation-play-state: paused; }
+.cielo-mcore {
+  left: -5vmin;
+  top: -5vmin;
+  width: 10vmin;
+  height: 10vmin;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, .95) 0%, rgba(246, 248, 255, .82) 55%, rgba(236, 242, 255, 0) 100%);
+}
+.cielo-halo {
+  left: -24vmin;
+  top: -24vmin;
+  width: 48vmin;
+  height: 48vmin;
+  border-radius: 50%;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 1600ms cubic-bezier(.37, 0, .63, 1), visibility 0s linear 1600ms;
+  background: radial-gradient(closest-side, transparent 0 74%, rgba(255, 222, 200, .13) 80%, rgba(232, 240, 255, .2) 86%, rgba(220, 232, 255, .07) 92%, transparent 100%);
+}
+html[data-fase="madrugada"] .cielo-halo {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+  animation: cielo-halo 10s ease-in-out infinite;
+}
+html[data-fase="madrugada"] .cielo-mglow {
+  background: radial-gradient(closest-side, rgba(250, 252, 255, .72) 0%, rgba(236, 243, 255, .46) 10%, rgba(216, 229, 250, .2) 30%, rgba(196, 212, 240, .08) 58%, rgba(196, 212, 240, 0) 100%);
+}
 html[data-fase="madrugada"] .cielo-mcore { scale: 1.12; }
 @keyframes cielo-halo { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
 
-/* ---------- El cielo (ronda 6, B en reposo) ---------- */
-/* Tres colores registrados para que el navegador los mezcle cuadro por cuadro (los cuadros ya vienen en Oklab). */
-@property --cielo-c1 { syntax: "<color>"; inherits: false; initial-value: transparent; }
-@property --cielo-c2 { syntax: "<color>"; inherits: false; initial-value: transparent; }
-@property --cielo-c3 { syntax: "<color>"; inherits: false; initial-value: transparent; }
-.cielo-cielo { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: linear-gradient(180deg, var(--cielo-c1) 0%, var(--cielo-c2) 55%, var(--cielo-c3) 100%); }
-/* Modo ligero: un solo color (pintarlo cuesta poco) y nada en movimiento continuo. Los motivos quietos van con el grupo 3. */
-html[data-ligero] .cielo-cielo { background: var(--cielo-c2); }
-html[data-ligero] :is(.cielo-glow, .cielo-mglow, .cielo-halo) { animation: none !important; }
-html[data-ligero] .night-star { animation-play-state: paused !important; }
+/* Crestas y horizonte de Madrugada */
+.motivo-fase {
+  z-index: 4;
+}
+.motivo-fase,
+.motivo-fm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.motivo-fm {
+  opacity: 0;
+  transition: none !important;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .motivo-madrugada { opacity: 1; }
+.motivo-dawn {
+  position: absolute;
+  inset: auto 0 0;
+  height: 36vh;
+  opacity: calc(.5 + var(--page-t, 0) * .5);
+  background: linear-gradient(0deg, rgba(232, 160, 132, .42) 0, rgba(185, 132, 130, .2) 42%, rgba(140, 110, 149, 0) 100%);
+}
+.motivo-ridges { position: absolute; left: 0; bottom: 0; width: 100%; height: 18vh; }
+.motivo-r1 { fill: #4A3B63; translate: 0 calc(var(--page-t, 0) * -10px); }
+.motivo-r2 { fill: #392E52; translate: 0 calc(var(--page-t, 0) * -5px); }
+.motivo-r3 { fill: #2A2442; }
+@media (max-width: 679px) { .motivo-ridges { height: 12vh; bottom: 64px; } }
+@media (prefers-reduced-motion: reduce) {
+  .motivo-r1, .motivo-r2 { animation: none; translate: none; }
+}
 
-/* ---------- Sombras, arco y superficies (ronda 7) ---------- */
-/* Las sombras de Atardecer y de Noche son las de la casa, pero crecen y se van con el cielo (el JS mueve su opacidad). */
-:is(.atmo-dusk-vignette, .atmo-edge-shade) { display: none !important; }
+/* Capas de espectro GPU */
+:root {
+  --sync-ms: 520ms;
+  --light-ms: 520ms;
+  --light-ease: cubic-bezier(.37, 0, .63, 1);
+}
+
+.maca-atmosphere-back,
+.r9-espectro-canvas,
+.r9-noche-veil,
+.r9-madrugada-veil,
+.r9-cosmos-layer {
+  contain: layout style paint;
+}
+
+.r9-espectro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.r9-noche-veil,
+.r9-madrugada-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+  z-index: 1;
+}
+
+.r9-noche-veil {
+  background:
+    radial-gradient(ellipse 72% 54% at 88% 8%, rgba(214, 230, 252, 0.18) 0%, rgba(124, 158, 202, 0.08) 42%, transparent 74%),
+    radial-gradient(ellipse 90% 60% at 18% 92%, rgba(36, 62, 94, 0.34) 0%, transparent 72%);
+}
+
+.r9-madrugada-veil {
+  background:
+    radial-gradient(ellipse 68% 46% at 50% 100%, rgba(232, 160, 132, 0.24) 0%, rgba(140, 110, 149, 0.12) 48%, transparent 80%);
+}
+
+.atmo-night-stars,
+.cielo-cielo {
+  display: none !important;
+}
+
 .cielo-sombra { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
-.cielo-vt { background: radial-gradient(ellipse 62% 54% at 50% 41%, transparent 42%, rgba(28, 34, 42, .24) 74%, rgba(22, 29, 38, .48) 100%); }
-.cielo-vn { background: radial-gradient(ellipse 68% 60% at 62% 32%, transparent 40%, rgba(8, 15, 24, .34) 76%, rgba(6, 11, 18, .62) 100%); }
-body[data-chroma="blush"] .cielo-vn { background: radial-gradient(ellipse 68% 60% at 50% 32%, transparent 40%, rgba(8, 15, 24, .34) 76%, rgba(6, 11, 18, .62) 100%); }
-.cielo-et { background: linear-gradient(90deg, rgba(24, 31, 39, .18) 0%, transparent 12%, transparent 88%, rgba(24, 31, 39, .18) 100%), linear-gradient(0deg, rgba(24, 31, 39, .22) 0%, transparent 14%); }
-.cielo-en { background: linear-gradient(90deg, rgba(6, 11, 18, .34) 0%, transparent 13%, transparent 89%, rgba(6, 11, 18, .22) 100%), linear-gradient(0deg, rgba(6, 11, 18, .38) 0%, transparent 16%); }
+.cielo-vt {
+  background: radial-gradient(ellipse 66% 62% at 50% 44%, transparent 46%, rgba(74, 44, 40, .14) 76%, rgba(66, 38, 36, .3) 100%);
+}
+.cielo-vn {
+  background: radial-gradient(ellipse 75% 66% at 84% 10%, transparent 40%, rgba(6, 11, 20, 0.30) 76%, rgba(4, 8, 16, 0.56) 100%);
+}
+.cielo-et {
+  background: linear-gradient(90deg, rgba(66, 38, 36, .12) 0%, transparent 12%, transparent 88%, rgba(66, 38, 36, .12) 100%),
+    linear-gradient(0deg, rgba(66, 38, 36, .12) 0%, transparent 14%);
+}
+.cielo-en {
+  background: linear-gradient(90deg, rgba(6, 11, 18, .34) 0%, transparent 13%, transparent 89%, rgba(6, 11, 18, .22) 100%),
+    linear-gradient(0deg, rgba(6, 11, 18, .38) 0%, transparent 16%);
+}
 
-/* Los marcos de los ramos, el arco de la portada y las franjas del catálogo cambian despacio: no llevan texto encima. */
-:root { --cielo-surf: 1400ms; }
-body[data-atmosphere] .bouquet-frame {
-  transition: background-color var(--cielo-surf) cubic-bezier(.42, 0, .25, 1), border-color var(--cielo-surf) ease; }
-/* El arco de la portada lo mueve el JS al paso del cielo; sin transición propia para que nada se le adelante. */
-body[data-atmosphere] .hero-backdrop { transition: none; }
-@property --cielo-band-c { syntax: "<color>"; inherits: true; initial-value: rgba(237, 242, 233, .55); }
-@property --cielo-band-z { syntax: "<color>"; inherits: true; initial-value: rgba(234, 242, 247, .7); }
-body[data-atmosphere="atardecer"]:is(:not([data-chroma]), [data-chroma=""]) { --cielo-band-c: rgba(183, 198, 172, .58); --cielo-band-z: rgba(183, 200, 202, .56); }
-body[data-atmosphere="noche"]:is(:not([data-chroma]), [data-chroma=""]) { --cielo-band-c: rgba(24, 39, 53, .54); --cielo-band-z: rgba(20, 34, 48, .54); }
-html[data-fase="madrugada"] body[data-atmosphere="noche"] { --cielo-band-c: rgba(45, 40, 72, .54); --cielo-band-z: rgba(45, 40, 72, .54); }
-body[data-atmosphere] .story-section[data-story="catalogo"]::before {
-  background: linear-gradient(180deg, transparent 0%, var(--cielo-band-c) 18%, var(--cielo-band-c) 82%, transparent 100%) !important;
-  transition: --cielo-band-c var(--cielo-surf) cubic-bezier(.42, 0, .25, 1); }
+.mobile-view-dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Bloquear reglas globales lentas de estilos previos */
+html[data-ink-shift] {
+  animation: none !important;
+}
+
+:where(html[data-ink-shift] body[data-atmosphere]) :where(*) {
+  transition: none;
+  text-shadow: none !important;
+}
+
+body[data-atmosphere] .story-section::before,
+body[data-atmosphere] .story-section[data-story="catalogo"]::before,
 body[data-atmosphere] .story-section[data-story="zonas"]::before {
-  background: linear-gradient(180deg, transparent 0%, var(--cielo-band-z) 25%, var(--cielo-band-z) 100%) !important;
-  transition: --cielo-band-z var(--cielo-surf) cubic-bezier(.42, 0, .25, 1); }
+  transition: none !important;
+}
+
+body[data-atmosphere] .hero-backdrop {
+  transition: border-color 420ms var(--light-ease) !important;
+}
+
+/* ==================== 2. Sincronización cromática en el cruce (skyCrossing) ==================== */
+html[data-sky-crossing="1"] body[data-atmosphere],
+html[data-sky-crossing="1"] body[data-atmosphere] .landing-view.is-active :is(
+  h1, h2, h3, .hero-lead, .btn-primary, .btn-secondary, .portal-pill, .filter-pill,
+  .showcase-thumb, .viewer-ctrl-btn, .dialog-3d-toggle, .drag-hint, .dialog-3d-status,
+  .bouquet-name, .bouquet-desc, .bouquet-card, .step-card, .zones-panel,
+  .review-quote, .review-proof-btn, .all-proof-thumb, .marquee-item,
+  .ig-embed-card, .ig-card-summary, .founder-card, .founder-index a,
+  .policy-faq-summary, .full-policy-drawer, .full-policy-summary,
+  .cp-kpi-card, #politicas-preguntas, .chapter-next, .cp-eyebrow-h2, .cp-s3-display,
+  .cp-s1-cue, .chroma-display, .chroma-lead
+),
+html[data-sky-crossing="1"] body[data-atmosphere] :is(
+  .site-header, .footer-brand, .footer-notice, .footer-links a, .footer-view-link,
+  .view-nav, .view-nav-pill, .dock-btn, .glass-lens,
+  .wa-fab, .sound-controls .sound-toggle, .sound-controls .sound-toggle::before,
+  #audio-settings
+) {
+  transition:
+    color var(--sync-ms) var(--light-ease),
+    background-color var(--sync-ms) var(--light-ease),
+    border-color var(--sync-ms) var(--light-ease) !important;
+}
+
+/* Revisión adversarial C-04: durante el cruce el botón de WhatsApp conserva su gesto de apartarse y volver.
+   El id supera la especificidad de la lista de arriba. */
+html[data-sky-crossing="1"] body[data-atmosphere] #wa-fab {
+  transition:
+    color var(--sync-ms) var(--light-ease),
+    background-color var(--sync-ms) var(--light-ease),
+    border-color var(--sync-ms) var(--light-ease),
+    opacity 110ms ease-out,
+    transform 95ms var(--ease-press) !important;
+}
+
+/* Wordmark MACA unificado y sincronizado en las 4 luces */
+body[data-atmosphere] .brand-link picture {
+  display: block !important;
+  -webkit-mask: url("assets/maca-wordmark-440.webp") center / contain no-repeat !important;
+  mask: url("assets/maca-wordmark-440.webp") center / contain no-repeat !important;
+}
+
+html[data-sky-crossing="1"] body[data-atmosphere] .brand-link picture {
+  transition: background-color var(--sync-ms) var(--light-ease) !important;
+}
+
+html[data-sky-crossing="1"] body[data-atmosphere] .brand-wordmark {
+  transition: opacity var(--sync-ms) var(--light-ease) !important;
+}
+
+body[data-atmosphere="dia"] .brand-link picture { background-color: #4F6C8A; }
+body[data-atmosphere="atardecer"] .brand-link picture { background-color: var(--tarde-act, #84525A); }
+body[data-atmosphere="noche"] .brand-link picture { background-color: #E2BE58; }
+body[data-atmosphere="noche"] .brand-wordmark { opacity: 0 !important; }
+
+body[data-atmosphere="noche"] {
+  --surface-bg: #122133;
+  --surface-frame: #1E3247;
+  --color-paper: #162739;
+  --cielo-surf-bg: #122133;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --surface-bg: #221E38;
+  --surface-frame: #2D2848;
+  --color-paper: #221E38;
+  --cielo-surf-bg: #221E38;
+  --f-act: #5B4366;
+  --f-act-ink: #FFFDF9;
+  --pill-active-bg: #5B4366;
+  --pill-active-ink: #FFFDF9;
+}
+
+/* Bug A: Paleta de Madrugada para «Cómo pedir» y las 6 tarjetas «Seis tiempos clave» */
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next) {
+  --cp-paper: #262040;
+  --cp-cream: #1F1936;
+  --cp-ink: #FFF6EC;
+  --cp-navy: #FFF6EC;
+  --cp-gold: #E8A084;
+  --cp-gold-text: #F6D98B;
+  --chroma-ink: #FFF6EC;
+  --chroma-muted: #E6D9D2;
+  --chroma-accent: #F6D98B;
+  --chroma-rule: rgba(232, 160, 132, 0.28);
+  --color-paper: #262040;
+  --color-ink: #FFF6EC;
+  --color-text: #E6D9D2;
+  --color-line: rgba(232, 160, 132, 0.24);
+  --color-line-strong: rgba(232, 160, 132, 0.44);
+  --color-gold-text: #F6D98B;
+  color: #FFF6EC;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .cp-kpi-card {
+  background: rgba(38, 32, 64, 0.90);
+  border-color: rgba(232, 160, 132, 0.28);
+  border-top-color: #E8A084;
+}
+
+/* Bug B: Opciones «Luz» (Día · Atardecer · Noche) legibles en Noche y Madrugada dentro de #audio-settings */
+body[data-atmosphere="noche"] #audio-settings .atmosphere-option {
+  color: #CBD9E8;
+}
+body[data-atmosphere="noche"] #audio-settings .atmosphere-dot {
+  border-color: rgba(235, 241, 246, 0.68);
+}
+body[data-atmosphere="noche"] #audio-settings .atmosphere-option[aria-checked="true"] {
+  color: #FFFDF9;
+}
+body[data-atmosphere="noche"] #audio-settings .atmosphere-option[aria-checked="true"] .atmosphere-dot {
+  border-color: #FFFDF9;
+  background: #FFFDF9;
+}
+body[data-atmosphere="noche"] #audio-settings .atmosphere-option:focus-visible {
+  outline-color: #EBF1F6;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings .atmosphere-option {
+  color: #E6D9D2;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings .atmosphere-dot {
+  border-color: rgba(232, 160, 132, 0.72);
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings .atmosphere-option[aria-checked="true"] {
+  color: #FFF6EC;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings .atmosphere-option[aria-checked="true"] .atmosphere-dot {
+  border-color: #E8A084;
+  background: #E8A084;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings .atmosphere-option:focus-visible {
+  outline-color: #E8A084;
+}
+
+/* Bug C: Barra de scroll transparente en «Gíralo en 3D» (.showcase-thumbs), igual que mazo de polaroids */
+.showcase-thumbs,
+body[data-atmosphere] .showcase-thumbs {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--cielo-card-ink, #2E4A63) 48%, transparent) transparent;
+}
+.showcase-thumbs::-webkit-scrollbar,
+body[data-atmosphere] .showcase-thumbs::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.showcase-thumbs::-webkit-scrollbar-track,
+.showcase-thumbs::-webkit-scrollbar-corner,
+body[data-atmosphere] .showcase-thumbs::-webkit-scrollbar-track,
+body[data-atmosphere] .showcase-thumbs::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.showcase-thumbs::-webkit-scrollbar-thumb,
+body[data-atmosphere] .showcase-thumbs::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--cielo-card-ink, #2E4A63) 48%, transparent);
+  border-radius: 999px;
+}
+.showcase-thumbs::-webkit-scrollbar-thumb:hover,
+body[data-atmosphere] .showcase-thumbs::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--cielo-card-ink, #2E4A63) 74%, transparent);
+}
+
+/* Bug D: Reposos cromáticos de .mobile-view-dock para acompañar WAAPI Oklab sin salto */
+body[data-atmosphere="dia"] .mobile-view-dock {
+  background-color: #EEF2F6;
+  border-color: rgba(46, 74, 99, 0.22);
+}
+body[data-atmosphere="atardecer"] .mobile-view-dock {
+  background-color: #EFE1D9;
+  border-color: rgba(132, 82, 90, 0.24);
+}
+body[data-atmosphere="noche"] .mobile-view-dock {
+  background-color: #162739;
+  border-color: rgba(255, 255, 255, 0.24);
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .mobile-view-dock {
+  background-color: #221E38;
+  border-color: rgba(232, 160, 132, 0.28);
+}
+
+/* Bug F: .chapter-next (líneas superior/inferior y flechas →) sincronizado por luz en TODAS las vistas, incl. #view-redes */
+body[data-atmosphere="dia"] { --cn-rule: rgba(46, 74, 99, 0.22); --cn-accent: #6E520A; }
+body[data-atmosphere="atardecer"] { --cn-rule: rgba(132, 82, 90, 0.28); --cn-accent: #5C4300; }
+body[data-atmosphere="noche"] { --cn-rule: rgba(255, 255, 255, 0.22); --cn-accent: #F3D27A; }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] { --cn-rule: rgba(232, 160, 132, 0.26); --cn-accent: #F6D98B; }
+
+body[data-atmosphere] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) .chapter-next {
+  --chroma-rule: var(--cn-rule);
+  --chroma-accent: var(--cn-accent);
+  border-top-color: var(--cn-rule);
+}
+body[data-atmosphere] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) .chapter-next-link {
+  border-bottom-color: var(--cn-rule);
+}
+body[data-atmosphere] :is(#view-como-pedir, #view-resenas, #view-redes, #view-nosotras) .chapter-next-arrow {
+  color: var(--cn-accent);
+}
+
+/* ==================== 3. Píldoras 3D (Panel C según luz) + Pie de página 4 luces ==================== */
+body[data-atmosphere="dia"] {
+  --surface-bg: #F2EEE7;
+  --cielo-surf-bg: #F2EEE7;
+  --thumb-bg: #FFFDF9;
+  --thumb-ink: #2E4A63;
+  --thumb-photo: #E5DCD0;
+  --thumb-border: rgba(46, 74, 99, 0.48);
+  --thumb-sheen: radial-gradient(ellipse 90% 42% at 50% 0%, rgba(255, 248, 224, 0.55) 0%, transparent 100%);
+  --thumb-active-bg: #3F5A75;
+  --thumb-active-ink: #FFFDF9;
+  --thumb-active-border: #3F5A75;
+}
+
+body[data-atmosphere="atardecer"] {
+  --surface-bg: #F1DDD4;
+  --cielo-surf-bg: #F1DDD4;
+  --thumb-bg: #FAF0EB;
+  --thumb-ink: #253E54;
+  --thumb-photo: #E5CFC7;
+  --thumb-border: rgba(132, 82, 90, 0.50);
+  --thumb-sheen: radial-gradient(ellipse 95% 44% at 50% 0%, rgba(247, 187, 145, 0.42) 0%, transparent 100%);
+  --thumb-active-bg: #84525A;
+  --thumb-active-ink: #FFFDF9;
+  --thumb-active-border: #84525A;
+}
+
+body[data-atmosphere="noche"] {
+  --thumb-bg: #1C2D3E;
+  --thumb-ink: #F8F3E8;
+  --thumb-photo: #364B60;
+  --thumb-border: rgba(235, 241, 246, 0.48);
+  --thumb-sheen: radial-gradient(ellipse 75% 42% at 92% 0%, rgba(235, 241, 246, 0.18) 0%, transparent 100%);
+  --thumb-active-bg: #EBF1F6;
+  --thumb-active-ink: #162636;
+  --thumb-active-border: #EBF1F6;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --thumb-bg: #2A2444;
+  --thumb-ink: #FFF6EC;
+  --thumb-photo: #4C426D;
+  --thumb-border: rgba(232, 160, 132, 0.54);
+  --thumb-sheen: radial-gradient(ellipse 95% 42% at 50% 100%, rgba(232, 160, 132, 0.22) 0%, transparent 100%);
+  --thumb-active-bg: #E8A084;
+  --thumb-active-ink: #221E38;
+  --thumb-active-border: #E8A084;
+}
+
+body[data-atmosphere] .showcase-thumb {
+  background-color: var(--thumb-bg) !important;
+  background-image: var(--thumb-sheen) !important;
+  color: var(--thumb-ink) !important;
+  border-color: var(--thumb-border) !important;
+  box-shadow: 0 2px 8px rgba(18, 28, 38, 0.08);
+}
+
+body[data-atmosphere] .showcase-thumb img {
+  background-color: var(--thumb-photo) !important;
+}
+
+body[data-atmosphere] .showcase-thumb.is-active {
+  background-color: var(--thumb-active-bg) !important;
+  background-image: none !important;
+  color: var(--thumb-active-ink) !important;
+  border-color: var(--thumb-active-border) !important;
+}
+
+/* Pie de página (.site-footer) con paleta propia por luz */
+body[data-atmosphere="dia"] {
+  --ft-bg: #E6EEF5; --ft-border: rgba(46, 74, 99, 0.22); --ft-ink: #2E4A63;
+  --ft-rule: rgba(46, 74, 99, 0.36); --ft-notice: #3B556E;
+}
+body[data-atmosphere="atardecer"] {
+  --ft-bg: #EBD4CC; --ft-border: rgba(132, 82, 90, 0.28); --ft-ink: #253E54;
+  --ft-rule: rgba(132, 82, 90, 0.42); --ft-notice: #3B4450;
+}
+body[data-atmosphere="noche"] {
+  --ft-bg: #101E30; --ft-border: rgba(255, 255, 255, 0.20); --ft-ink: #FFFDF9;
+  --ft-rule: rgba(255, 255, 255, 0.36); --ft-notice: #D7E1EA;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --ft-bg: #211B38; --ft-border: rgba(232, 160, 132, 0.28); --ft-ink: #FFF6EC;
+  --ft-rule: rgba(232, 160, 132, 0.44); --ft-notice: #E6D9D2;
+}
+
+body[data-atmosphere] .site-footer,
+body[data-atmosphere][data-active-view] .site-footer {
+  background-color: var(--ft-bg);
+  border-top-color: var(--ft-border);
+  color: var(--ft-ink);
+}
+body[data-atmosphere] .site-footer :is(.footer-brand, .footer-links a, .footer-view-link) {
+  color: var(--ft-ink) !important;
+  text-decoration-color: var(--ft-rule);
+}
+body[data-atmosphere] .site-footer .footer-notice {
+  color: var(--ft-notice) !important;
+}
+
+/* ==================== 4. Cosmos (Aventurina + Cometas + Ráfaga Madrugada) ==================== */
+.r9-cosmos-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  contain: layout style paint;
+  will-change: opacity, transform;
+  transition: none !important;
+  transform: translate3d(0, var(--stars-y, 0px), 0);
+  z-index: 3;
+}
+
+.r9-cosmos-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* ==================== 5. Ramas de Atardecer (Alt A) ==================== */
+body[data-atmosphere] .atmo-botanical {
+  position: absolute;
+  top: 10vh;
+  bottom: 0;
+  width: clamp(112px, 14.5vw, 228px);
+  height: 84vh;
+  opacity: 0;
+  visibility: visible !important;
+  transition: none !important;
+  contain: layout style paint;
+  pointer-events: none;
+}
+
+html[data-sky-crossing="1"] body[data-atmosphere] .atmo-botanical {
+  will-change: transform, opacity, clip-path;
+}
+
+body[data-atmosphere] .atmo-botanical-left {
+  left: -6px;
+  transform-origin: 0% 96%;
+}
+
+body[data-atmosphere] .atmo-botanical-right {
+  right: -6px;
+  transform-origin: 100% 96%;
+}
+
+@media (max-width: 679px) {
+  body[data-atmosphere] .atmo-botanical {
+    width: 88px;
+    top: 13vh;
+    height: 78vh;
+  }
+  body[data-atmosphere] .atmo-botanical-left { left: -18px; }
+  body[data-atmosphere] .atmo-botanical-right { right: -18px; }
+}
+
+body[data-atmosphere] .atmo-botanical :is(.atmo-stem, .atmo-twig) {
+  stroke-dashoffset: 0 !important;
+  stroke-dasharray: none !important;
+  transition: none !important;
+}
+
+body[data-atmosphere] .atmo-botanical :is(.atmo-leaf, .atmo-blossom) {
+  transition: none !important;
+  transform-box: fill-box;
+}
+
+body[data-atmosphere] .atmo-botanical .atmo-leaf {
+  transform-origin: 0% 50%;
+}
+
+body[data-atmosphere] .atmo-botanical .atmo-blossom {
+  transform-origin: center;
+}
+
+/* ==================== 6. Viento Escena 1 (#como-pedir) + Toques pasivos ==================== */
+body[data-atmosphere="noche"] .cp-s1-wind .cp-wind-gusts,
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .cp-s1-wind .cp-wind-gusts,
+body[data-atmosphere="atardecer"] .cp-s1-wind .cp-wind-gusts {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+.r9-tap-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+  overflow: hidden;
+  contain: layout style paint;
+}
+
+.r9-tap-motif {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ==================== 7. Cápsula deslizante Actual animado (.glass-lens) ==================== */
+.view-nav,
+.mobile-view-dock,
+.filter-bar {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.mobile-view-dock {
+  position: fixed;
+}
+
+body[data-atmosphere="dia"] {
+  --pill-active-bg: var(--dia-act, #3F5A75);
+  --pill-active-ink: #FFF8F2;
+}
+body[data-atmosphere="atardecer"] {
+  --pill-active-bg: var(--tarde-act, #84525A);
+  --pill-active-ink: var(--tarde-act-ink, #FFF8F2);
+}
+body[data-atmosphere="noche"] {
+  --pill-active-bg: #FFFDF9;
+  --pill-active-ink: #13212E;
+}
+
+.glass-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 44px;
+  width: 76px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background-color: var(--pill-active-bg, #3F5A75);
+  box-shadow: 0 2px 6px rgba(15, 27, 38, 0.14);
+  will-change: transform;
+  transition: opacity 150ms ease;
+  overflow: hidden;
+}
+
+.glass-lens.is-ready {
+  opacity: 1;
+}
+
+body[data-atmosphere] :is(
+  .view-nav.has-lens .view-nav-pill,
+  .view-nav.has-lens .view-nav-pill.is-active,
+  .mobile-view-dock.has-lens .dock-btn,
+  .mobile-view-dock.has-lens .dock-btn.is-active,
+  .filter-bar.has-lens .filter-pill.is-active
+) {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  transition: transform 95ms cubic-bezier(0.23, 1, 0.32, 1), color 140ms ease !important;
+}
+
+body[data-atmosphere] :is(
+  .view-nav.has-lens .view-nav-pill,
+  .mobile-view-dock.has-lens .dock-btn,
+  .filter-bar.has-lens .filter-pill
+) {
+  position: relative;
+  z-index: 1;
+}
+
+body[data-atmosphere] :is(
+  .view-nav-pill.is-lens-over,
+  .dock-btn.is-lens-over,
+  .filter-pill.is-lens-over,
+  .view-nav:not(.is-dragging) .view-nav-pill.is-active,
+  .mobile-view-dock:not(.is-dragging) .dock-btn.is-active,
+  .filter-bar:not(.is-dragging) .filter-pill.is-active
+) {
+  color: var(--pill-active-ink, #FFF8F2) !important;
+}
+
+/* ==================== 8. Píldora de luz, hold 600 ms y bolita lunar de Madrugada ==================== */
+.atmo-sky-toggle,
+.atmo-sky-toggle-panel {
+  touch-action: pan-y;
+}
+
+@media (min-width: 960px) and (max-width: 1120px) {
+  .header-inner { gap: 4px; }
+  .site-header .brand-wordmark { width: 158px; }
+  .view-nav-pill { padding: 0 9px; font-size: 0.875rem; }
+}
+#view-curtain { overflow: hidden; }
+
+@media (min-width: 960px) and (max-width: 1359px) {
+  .header-inner .sound-control-wrap { width: auto; }
+}
+
+@media (min-width: 1360px) {
+  .atmo-sky-toggle {
+    right: calc(min(84px, max(58px, (100vw - 1120px) / 5)) - (100vw - 1120px) / 2);
+  }
+}
+
+.atmosphere-row-head {
+  padding-right: 46px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .view-nav,
+  .view-nav .view-nav-pill,
+  .mobile-view-dock,
+  .mobile-view-dock .dock-btn,
+  .atmo-sky-toggle,
+  .atmo-sky-toggle-panel {
+    cursor: grab;
+  }
+
+  .is-dragging,
+  .is-dragging * {
+    cursor: grabbing !important;
+  }
+}
+
+.atmo-sky-toggle.is-dragging .sky-pill-track,
+.atmo-sky-toggle.is-holding-madrugada .sky-pill-track,
+.atmo-sky-toggle.is-settling .sky-pill-track,
+.atmo-sky-toggle[data-madrugada-pop="out"] .sky-pill-track,
+.atmo-sky-toggle-panel.is-dragging .sky-pill-track,
+.atmo-sky-toggle-panel.is-holding-madrugada .sky-pill-track,
+.atmo-sky-toggle-panel.is-settling .sky-pill-track,
+.atmo-sky-toggle-panel[data-madrugada-pop="out"] .sky-pill-track {
+  transform: none !important;
+}
+
+.sky-pill-stage {
+  position: relative;
+  display: block;
+  width: 92px;
+  height: 36px;
+  overflow: visible;
+  transform: translate3d(var(--pill-rubber, 0px), 0, 0);
+  will-change: transform;
+}
+
+.atmo-sky-toggle-panel .sky-pill-stage {
+  width: 76px;
+  height: 30px;
+}
+
+.atmo-sky-toggle .sky-pill-track {
+  width: 92px;
+  height: 36px;
+}
+
+.atmo-sky-toggle-panel .sky-pill-track {
+  width: 76px;
+  height: 30px;
+}
+
+.sky-bg-madrugada {
+  background: linear-gradient(180deg, #161830 0%, #2B244B 56%, #7C5C78 100%);
+}
+html[data-fase="madrugada"] [data-state="noche"] .sky-bg-madrugada {
+  opacity: 1;
+}
+
+.sky-detents {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.sky-detent {
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.44);
+}
+.sky-detent-1 { left: 16px; }
+.sky-detent-2 { left: 44px; }
+.sky-detent-3 { left: 72px; }
+.atmo-sky-toggle-panel .sky-detent-1 { left: 14px; }
+.atmo-sky-toggle-panel .sky-detent-2 { left: 37px; }
+.atmo-sky-toggle-panel .sky-detent-3 { left: 60px; }
+
+.sky-is-scrubbing .sky-bg,
+.sky-is-scrubbing .sky-clouds,
+.sky-is-scrubbing .sky-stars,
+.sky-is-scrubbing .sky-moon-craters,
+.sky-is-scrubbing .sky-orb,
+.is-settling .sky-orb,
+.is-droplet-anim .sky-orb {
+  transition: none !important;
+}
+
+.sky-moon-nest {
+  position: absolute;
+  top: 0;
+  left: 104px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #161830 0%, #2B244B 56%, #7C5C78 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.56);
+  box-shadow:
+    inset 0 1px 4px rgba(10, 8, 24, 0.34),
+    0 3px 12px rgba(14, 10, 28, 0.34);
+  z-index: 2;
+  opacity: 0;
+  transform: scale(0.45);
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 220ms ease, transform 320ms cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.atmo-sky-toggle:not(.is-dragging):not(.is-settling):not([data-madrugada-pop="out"]) .sky-moon-nest {
+  left: 60px;
+}
+
+.atmo-sky-toggle-panel .sky-moon-nest {
+  left: 85px;
+  width: 30px;
+  height: 30px;
+}
+
+.atmo-sky-toggle-panel:not(.is-dragging):not(.is-settling):not([data-madrugada-pop="out"]) .sky-moon-nest {
+  left: 50px;
+}
+
+.sky-moon-nest::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+}
+
+.sky-moon-nest-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.atmo-sky-toggle[data-state="noche"][data-madrugada-pop="out"] .sky-moon-nest,
+.atmo-sky-toggle-panel[data-state="noche"][data-madrugada-pop="out"] .sky-moon-nest {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  cursor: grab;
+}
+
+/* Auditoría de craft (CR-08): en tablet la píldora llega al borde; cuando la luna se separa, la píldora le abre
+   lugar con un deslizamiento de 560 ms para que la página no se desborde ni la luna quede cortada. */
+@media (min-width: 640px) and (max-width: 1279px) {
+  .header-inner .atmo-sky-toggle { transition: margin-inline-end 560ms cubic-bezier(.65, 0, .35, 1); }
+  .header-inner .atmo-sky-toggle[data-madrugada-pop="out"] { margin-inline-end: 36px; }
+}
+
+@media (min-width: 640px) and (max-width: 1279px) and (prefers-reduced-motion: reduce) {
+  .header-inner .atmo-sky-toggle { transition: none; }
+}
+
+.sky-goo-layer {
+  position: absolute;
+  inset: -12px -64px -12px -8px;
+  pointer-events: none;
+  z-index: 4;
+  filter: url(#maca-moon-goo);
+  opacity: 0;
+  will-change: opacity;
+}
+.atmo-sky-toggle:not(.is-dragging):not(.is-holding-madrugada):not(.is-droplet-anim) .sky-goo-layer,
+.atmo-sky-toggle-panel:not(.is-dragging):not(.is-holding-madrugada):not(.is-droplet-anim) .sky-goo-layer {
+  inset: 0;
+  overflow: hidden;
+}
+
+.sky-goo-anchor,
+.sky-goo-orb {
+  position: absolute;
+  top: 16px;
+  left: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #FFFFFF 0%, #E7EFFA 62%, #C9D8EC 100%);
+  will-change: transform, opacity;
+}
+
+.atmo-sky-toggle-panel .sky-goo-anchor,
+.atmo-sky-toggle-panel .sky-goo-orb {
+  width: 22px;
+  height: 22px;
+}
+
+.sky-goo-anchor {
+  width: 24px;
+  height: 24px;
+  top: 18px;
+  transform: translate3d(62px, 0, 0) scale(0.84);
+}
+.atmo-sky-toggle-panel .sky-goo-anchor {
+  width: 18px;
+  height: 18px;
+  top: 18px;
+  transform: translate3d(52px, 0, 0) scale(0.84);
+}
+
+.sky-hold-ring {
+  position: absolute;
+  top: 0;
+  left: 56px;
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.atmo-sky-toggle-panel .sky-hold-ring {
+  top: 0;
+  left: 46px;
+  width: 30px;
+  height: 30px;
+}
+
+.sky-hold-progress {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.sky-hold-track {
+  fill: none;
+  stroke: rgba(255, 240, 224, 0.25);
+  stroke-width: 2.2;
+}
+
+.sky-hold-arc {
+  fill: none;
+  stroke: #F6D98B;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+
+.sky-pill-stage > .sky-orb {
+  z-index: 5;
+  top: 4px;
+  left: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.atmo-sky-toggle-panel .sky-pill-stage > .sky-orb {
+  top: 4px;
+  left: 0;
+  width: 22px;
+  height: 22px;
+}
+
+.atmo-sky-toggle[data-state="dia"] .sky-orb { transform: translate3d(4px, 0, 0); }
+.atmo-sky-toggle[data-state="atardecer"] .sky-orb { transform: translate3d(32px, 0, 0); }
+.atmo-sky-toggle[data-state="noche"] .sky-orb { transform: translate3d(60px, 0, 0); }
+.atmo-sky-toggle[data-state="noche"][data-madrugada-pop="out"] .sky-orb {
+  transform: translate3d(108px, 0, 0);
+  pointer-events: auto;
+  cursor: grab;
+  box-shadow:
+    0 0 12px rgba(255, 242, 224, 0.88),
+    0 2px 8px rgba(14, 10, 28, 0.42);
+}
+
+.atmo-sky-toggle-panel[data-state="dia"] .sky-orb { transform: translate3d(4px, 0, 0); }
+.atmo-sky-toggle-panel[data-state="atardecer"] .sky-orb { transform: translate3d(27px, 0, 0); }
+.atmo-sky-toggle-panel[data-state="noche"] .sky-orb { transform: translate3d(50px, 0, 0); }
+.atmo-sky-toggle-panel[data-state="noche"][data-madrugada-pop="out"] .sky-orb {
+  transform: translate3d(89px, 0, 0);
+  pointer-events: auto;
+  cursor: grab;
+  box-shadow:
+    0 0 10px rgba(255, 242, 224, 0.86),
+    0 2px 6px rgba(14, 10, 28, 0.40);
+}
+
+/* ==================== 9. Saludo de Madrugada (Susurro en el cielo) + Aviso 3D sin píldora ==================== */
+.motivo-egg {
+  position: fixed;
+  left: var(--egg-left, 16px);
+  top: var(--egg-top, 86px);
+  z-index: 94;
+  width: min(calc(100vw - 32px), 300px);
+  margin: 0;
+  padding: 12px 16px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  isolation: isolate;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 0;
+  transform: translate3d(0, 10px, 0);
+  transition: opacity 360ms cubic-bezier(.22, 1, .36, 1), transform 420ms cubic-bezier(.22, 1, .36, 1), visibility 0s linear 420ms !important;
+}
+.motivo-egg > * {
+  position: relative;
+  z-index: 1;
+}
+.motivo-egg::before {
+  content: "";
+  position: absolute;
+  inset: -16px -28px;
+  z-index: 0;
+  pointer-events: none;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: radial-gradient(ellipse 74% 70% at 50% 50%, rgba(16, 13, 34, 0.95) 0%, rgba(16, 13, 34, 0.86) 56%, rgba(16, 13, 34, 0) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 78% 74% at 50% 50%, #000 46%, transparent 100%);
+  mask-image: radial-gradient(ellipse 78% 74% at 50% 50%, #000 46%, transparent 100%);
+}
+.motivo-egg.is-on {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0);
+  transition-delay: 0s !important;
+}
+.motivo-egg.is-leaving {
+  opacity: 0;
+  transform: translate3d(0, -10px, 0);
+}
+.motivo-egg-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "MACA Madrugada", var(--font-serif), Georgia, serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: clamp(1.35rem, 4vw, 1.7rem);
+  line-height: 1.15;
+  color: #FFEBB0;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 14px rgba(10, 8, 24, 0.88);
+}
+.motivo-egg-star {
+  width: 15px;
+  height: 15px;
+  color: #FFEBB0;
+  flex-shrink: 0;
+}
+.motivo-egg-line {
+  display: block;
+  margin-top: 4px;
+  font-family: "MACA Madrugada", var(--font-serif), Georgia, serif;
+  font-style: normal;
+  font-weight: 400;
+  font-size: clamp(1.06rem, 2.8vw, 1.28rem);
+  line-height: 1.35;
+  color: #FFF6EC;
+  text-shadow: 0 2px 14px rgba(10, 8, 24, 0.88);
+}
+
+/* Aviso 3D sin píldora: órbita sutil y texto claro */
+.hint-orbit-icon {
+  display: inline-block;
+  width: 22px;
+  height: 16px;
+  flex-shrink: 0;
+  animation: macaOrbitSwipe 2.6s ease-in-out infinite;
+}
+.drag-hint.is-dismissed .hint-orbit-icon {
+  animation-play-state: paused;
+}
+
+@keyframes macaOrbitSwipe {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(2.5px); }
+}
+
+body[data-atmosphere] :is(.drag-hint, .dialog-3d-status) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  bottom: 10px;
+  padding: 6px 14px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+body[data-atmosphere]:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) :is(.drag-hint, .dialog-3d-status) {
+  background: radial-gradient(ellipse 85% 78% at 50% 50%, rgba(255, 253, 249, 0.86) 0%, rgba(255, 253, 249, 0) 100%) !important;
+  color: var(--cielo-card-ink, #2E4A63) !important;
+}
+body[data-atmosphere="noche"] :is(.drag-hint, .dialog-3d-status) {
+  background: radial-gradient(ellipse 85% 78% at 50% 50%, rgba(16, 30, 48, 0.82) 0%, rgba(16, 30, 48, 0) 100%) !important;
+  color: #FFFDF9 !important;
+}
+
+.drag-hint[hidden],
+.dialog-3d-status[hidden] {
+  display: none !important;
+}
+
+/* WhatsApp conserva su identidad; el color de acción de cada luz no lo convierte en otro botón. */
+body[data-atmosphere] #wa-fab {
+  background-color: #0F6B36;
+  color: #FFFDF9;
+  border-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  body[data-atmosphere] #wa-fab:hover { background-color: #0C592D; }
+}
+
+/* ==================== 10. Movimiento reducido y modo ligero ==================== */
+html[data-ligero] :is(.cielo-glow, .cielo-mglow, .cielo-halo) { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cielo-glow, .cielo-mglow, html[data-fase="madrugada"] .cielo-halo { animation: none; }
-  body[data-atmosphere] .bouquet-frame, .story-section::before { transition: none !important; }
+  .cielo-glow,
+  .cielo-mglow,
+  html[data-fase="madrugada"] .cielo-halo,
+  .hint-orbit-icon {
+    animation: none !important;
+  }
+  .glass-lens,
+  .sky-pill-stage,
+  .sky-orb,
+  .sky-moon-nest,
+  .motivo-egg,
+  body[data-atmosphere],
+  body[data-atmosphere] *,
+  body[data-atmosphere] .brand-link picture,
+  body[data-atmosphere] .brand-wordmark {
+    transition: opacity 140ms ease !important;
+  }
+  body[data-atmosphere] .atmo-botanical {
+    transition: opacity 260ms ease !important;
+  }
+  .sky-goo-layer,
+  .sky-hold-ring {
+    display: none !important;
+  }
 }

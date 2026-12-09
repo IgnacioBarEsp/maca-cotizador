@@ -109,6 +109,7 @@ body[data-mood="salvia"] {
 
 html {
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
   background-color: var(--color-logo);
   scroll-behavior: smooth;
 }
@@ -204,17 +205,9 @@ button {
   overflow: hidden;
 }
 
-.petal {
-  position: absolute;
-  opacity: 0.34;
-  will-change: transform;
-}
-
-.petal-1 { top: 18%; left: 3%; transform: rotate(24deg); --petal-rot: 24deg; --petal-end-op: 0.34; --petal-dx: -10px; }
-.petal-2 { top: 34%; right: 4%; transform: rotate(-36deg); opacity: 0.28; --petal-rot: -36deg; --petal-end-op: 0.28; --petal-dx: 12px; }
-.petal-3 { top: 58%; left: 5%; transform: rotate(42deg); opacity: 0.22; --petal-rot: 42deg; --petal-end-op: 0.22; --petal-dx: -8px; }
-.petal-4 { top: 74%; right: 6%; transform: rotate(-18deg); --petal-rot: -18deg; --petal-end-op: 0.34; --petal-dx: 10px; }
-.petal-5 { top: 88%; left: 10%; transform: rotate(15deg); opacity: 0.2; --petal-rot: 15deg; --petal-end-op: 0.2; --petal-dx: -6px; }
+/* #195 R8b: la brisa reemplaza a los pétalos antiguos en todas las luces. */
+html[data-p2="b2"] .petals-layer .petal,
+html .petals-layer .petal { display: none !important; }
 
 main,
 .site-header,
@@ -266,13 +259,8 @@ main,
   padding-bottom: 16px;
 }
 
-.header-bg {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  background-color: inherit;
-  pointer-events: none;
+:is(.header-bg, .header-botanical) {
+  display: none;
 }
 
 .header-inner {
@@ -289,10 +277,7 @@ main,
   z-index: 4;
 }
 
-.brand-scan-line {
-  display: none;
-}
-
+.brand-scan-line,
 .intro-veil {
   display: none;
 }
@@ -302,21 +287,6 @@ main,
   height: auto;
   aspect-ratio: 1200 / 520;
 }
-
-.header-botanical {
-  position: absolute;
-  right: max(-28px, env(safe-area-inset-right));
-  bottom: -18px;
-  width: 136px;
-  height: auto;
-  opacity: 0.42;
-  pointer-events: none;
-  user-select: none;
-  z-index: 1;
-}
-
-/* Auditoría de la landing (#142): en Noche las flores del encabezado quedan en plata tenue. */
-body[data-atmosphere="noche"] .header-botanical { opacity: 0.14; }
 
 /* Hero con composición uniforme y parallax de 2 capas */
 .hero {
@@ -376,8 +346,9 @@ body[data-atmosphere="noche"] .header-botanical { opacity: 0.14; }
   line-height: 1.25;
   text-align: center;
   text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 95ms var(--ease-press), background-color 160ms ease, border-color 160ms ease, box-shadow 140ms ease-out;
+  transition: transform 95ms var(--ease-press), background-color 800ms cubic-bezier(.37, 0, .63, 1),
+    border-color 800ms cubic-bezier(.37, 0, .63, 1), color 800ms cubic-bezier(.37, 0, .63, 1),
+    box-shadow 800ms cubic-bezier(.37, 0, .63, 1);
 }
 
 .btn-primary {
@@ -450,8 +421,9 @@ body[data-atmosphere="noche"] .header-botanical { opacity: 0.14; }
   font-weight: 700;
   text-decoration: none;
   box-shadow: 0 4px 10px rgba(15, 107, 54, 0.24), 0 12px 24px rgba(20, 35, 48, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.26);
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 95ms var(--ease-press), opacity 110ms ease-out, box-shadow 140ms ease-out;
+  transition: transform 95ms var(--ease-press), opacity 110ms ease-out,
+    background-color 800ms cubic-bezier(.37, 0, .63, 1), border-color 800ms cubic-bezier(.37, 0, .63, 1),
+    color 800ms cubic-bezier(.37, 0, .63, 1), box-shadow 800ms cubic-bezier(.37, 0, .63, 1);
 }
 
 .wa-fab::after {
@@ -478,10 +450,19 @@ body[data-atmosphere="noche"] .header-botanical { opacity: 0.14; }
   box-shadow: 0 2px 6px rgba(15, 107, 54, 0.28);
 }
 
-body.is-dialog-open .wa-fab {
+body.is-dialog-open .wa-fab,
+body.has-wa-cta-visible .wa-fab {
   opacity: 0;
   transform: translate3d(0, 8px, 0);
   pointer-events: none;
+}
+
+/* Revisión adversarial C-03: la entrada del dock y el adelanto de la intro no deben volver a mostrar el botón
+   apartado mientras otro WhatsApp ya está a la vista. */
+html[data-intro] body.has-wa-cta-visible .wa-fab {
+  animation: none !important;
+  opacity: 0 !important;
+  transform: translate3d(0, 8px, 0) !important;
 }
 
 @media (min-width: 960px) {
@@ -569,8 +550,6 @@ body.is-dialog-open .wa-fab {
   pointer-events: auto;
   min-width: 48px;
   min-height: 48px;
-  -webkit-tap-highlight-color: transparent;
-  will-change: transform, opacity;
 }
 
 .hero-cutout img {
@@ -660,13 +639,6 @@ body.is-dialog-open .wa-fab {
   margin-bottom: 16px;
 }
 
-.catalog-hint,
-.showcase-hint {
-  margin: 6px 0 0;
-  font-size: 1rem;
-  color: var(--color-text);
-}
-
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
@@ -688,7 +660,6 @@ body.is-dialog-open .wa-fab {
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   transition: transform 90ms ease-out, border-color 110ms ease;
 }
 
@@ -705,6 +676,15 @@ body.is-dialog-open .wa-fab {
 .filter-count {
   font-weight: 500;
   opacity: 0.94;
+}
+.filter-label-corta { display: none; }
+
+/* K-01 (tanda 2, Ignacio): en el teléfono los filtros dicen Todos · Redondo · Abierto, sin conteo, en una sola fila. */
+@media (max-width: 639px) {
+  .filter-bar { flex-wrap: nowrap; }
+  .filter-label-larga,
+  .filter-count { display: none; }
+  .filter-label-corta { display: inline; }
 }
 
 /* Cuadrícula del catálogo: 1:1 normalizado + inclinación 3D sutil en puntero fino */
@@ -726,13 +706,11 @@ body.is-dialog-open .wa-fab {
   padding: 0;
   text-align: left;
   overflow: hidden;
-  background-color: var(--color-paper);
+  background-color: transparent;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
+  box-shadow: 0 2px 8px var(--cielo-card-shadow, rgba(46, 74, 99, .14));
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transform: perspective(800px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
   transition: transform 95ms var(--ease-press), border-color 180ms ease, box-shadow 140ms ease-out;
 }
 
@@ -831,19 +809,6 @@ body.is-dialog-open .wa-fab {
   overflow: hidden;
 }
 
-.bouquet-jumbo {
-  display: inline-block;
-  align-self: flex-start;
-  margin-top: auto;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background-color: var(--color-soft-gold);
-  color: var(--color-gold-text);
-  font-size: 1rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
 /* Aparición progresiva puesta solo por JS (.js-reveal), máx. 260ms */
 .js-reveal {
   opacity: 0;
@@ -886,7 +851,6 @@ body.is-dialog-open .wa-fab {
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   transition: transform 120ms var(--ease-press), background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
@@ -940,6 +904,13 @@ body.is-dialog-open .wa-fab {
   border: 1px solid var(--color-line);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-card);
+}
+
+/* #195 R8d: la tarjeta del visor acompaña la superficie de la luz. */
+body[data-atmosphere] .showcase-card {
+  background-color: transparent !important;
+  border-color: var(--cielo-card-line) !important;
+  box-shadow: 0 2px 8px var(--cielo-card-shadow) !important;
 }
 
 .showcase-stage-col {
@@ -1180,7 +1151,6 @@ body.is-dialog-open .wa-fab {
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
   transition: transform 120ms var(--ease-press), background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 
@@ -1343,7 +1313,14 @@ body.is-dialog-open .wa-fab {
 
 .maca-team-photo { transform: scaleX(-1); }
 
-/* Avance de Nosotras */
+/* Avance de Nosotras y secciones bajo el pliegue */
+#home-nosotras,
+.steps,
+#zonas {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 500px;
+}
+
 .home-nosotras {
   padding-block: clamp(24px, 4.5vw, 68px);
 }
@@ -1370,12 +1347,15 @@ body.is-dialog-open .wa-fab {
   object-position: 50% 53%;
 }
 
+/* Auditoría de craft (CR-09): en móvil este h2 medía 34 px y superaba al h1 de la portada (28 px); ahora mide lo
+   mismo que los h2 de sección (24 px) y crece hasta 28 px. Se suaviza el tracking y se balancea el corte. */
 .home-nosotras-copy h2 {
   max-width: 15ch;
   margin: 4px 0 12px;
-  font-size: clamp(2.15rem, 4.7vw, 4.4rem);
-  line-height: 1.04;
-  letter-spacing: -0.065em;
+  font-size: clamp(1.5rem, 4.7vw, 1.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .home-nosotras-copy p {
@@ -1459,7 +1439,6 @@ body.is-dialog-open .wa-fab {
   text-underline-offset: 4px;
   text-decoration-color: var(--color-line-strong);
   border-radius: var(--radius-md);
-  -webkit-tap-highlight-color: transparent;
 }
 
 .footer-links a::after {
@@ -1472,6 +1451,11 @@ body.is-dialog-open .wa-fab {
   margin: 0;
   font-size: 1rem;
   color: var(--color-text);
+}
+
+/* Auditoría de craft (CR-14): un dato del pie (dirección, teléfono, horario) no se parte entre dos líneas. */
+.footer-notice .dato {
+  white-space: nowrap;
 }
 
 /* Modal / detalle de ramo + visor 3D (columna llena todo el alto) */
@@ -1546,7 +1530,6 @@ body.is-dialog-open .wa-fab {
   color: var(--color-ink);
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(46, 74, 99, 0.14);
-  -webkit-tap-highlight-color: transparent;
   transition: transform 120ms var(--ease-press), background-color 150ms ease;
 }
 
@@ -1696,7 +1679,6 @@ body.is-dialog-open .wa-fab {
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(46, 74, 99, 0.1);
-  -webkit-tap-highlight-color: transparent;
   transition: transform 120ms var(--ease-press), background-color 150ms ease, color 150ms ease;
 }
 
@@ -1767,6 +1749,33 @@ body.is-dialog-open .wa-fab {
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* K-22 B (tanda 2): al cerrar el modal la foto vuela en 320 ms, después de que la tarjeta y el texto se fueron. */
+html.is-ramo-regresando::view-transition-group(ramo-photo),
+html.is-ramo-regresando::view-transition-old(ramo-photo),
+html.is-ramo-regresando::view-transition-new(ramo-photo) {
+  animation-duration: 320ms;
+}
+/* Errores de la tanda 2 (8 dic): en la salida también se van el fondo de la tarjeta, su sombra y el velo (120 ms),
+   y lo que queda de la tarjeta (el resplandor del estudio, un degradado) se funde en 120 ms sobre la página ya
+   lista; la página nueva no hace fundido cruzado. Así solo vuela la foto. */
+html body .ramo-dialog.is-saliendo[open] {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  transition: background-color 120ms cubic-bezier(0.4, 0, 1, 1), box-shadow 120ms cubic-bezier(0.4, 0, 1, 1),
+    border-color 120ms cubic-bezier(0.4, 0, 1, 1) !important;
+}
+html body .ramo-dialog.is-saliendo[open]::backdrop {
+  opacity: 0 !important;
+  transition: opacity 120ms cubic-bezier(0.4, 0, 1, 1) !important;
+}
+html.is-ramo-regresando::view-transition-old(root),
+html.is-ramo-regresando::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+html.is-ramo-regresando::view-transition-new(root) { animation: none; }
+html.is-ramo-regresando::view-transition-old(root) { animation-duration: 120ms; }
+
 /* Hover e inclinación 3D solo en dispositivos con puntero fino */
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover {
@@ -1803,6 +1812,8 @@ body.is-dialog-open .wa-fab {
   .bouquet-card:hover {
     border-color: var(--color-line-strong);
     box-shadow: var(--shadow-card-hover);
+    transform: perspective(800px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+    will-change: transform;
   }
 
   .bouquet-card:hover::before {
@@ -1921,6 +1932,37 @@ body.is-dialog-open .wa-fab {
   .dialog-3d-toggle:active {
     transform: none;
   }
+}
+
+/* Puntero grueso: el modelo se manipula directamente; los botones no compiten con el pedido. */
+@media (pointer: coarse) {
+  [data-viewer-action="front"],
+  [data-viewer-action="top"],
+  #dialog-3d-caption {
+    display: none !important;
+  }
+
+  .viewer-controls { flex-wrap: nowrap; }
+
+  .showcase-thumbs {
+    margin-inline: -16px;
+    padding: 8px 16px 12px;
+    touch-action: pan-y;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+
+  .showcase-thumb { scroll-snap-align: start; }
+
+  .dialog-media {
+    min-height: 0;
+    padding: 20px 16px 14px;
+    gap: 8px;
+  }
+
+  .dialog-media-stage { max-width: min(300px, 38dvh); }
+  .dialog-body { padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px)); gap: 8px; }
+  .dialog-actions { margin-top: 4px; }
 }
 
 /* Tableta */
@@ -2237,29 +2279,6 @@ body.is-dialog-open .wa-fab {
   }
 }
 
-@keyframes introPetalSettle {
-  0% {
-    opacity: 0;
-    transform: translate3d(var(--petal-dx, -8px), -96px, 0) rotate(calc(var(--petal-rot, 0deg) - 22deg));
-  }
-  28% {
-    opacity: calc(var(--petal-end-op, 0.3) * 1.15);
-    transform: translate3d(calc(var(--petal-dx, -8px) * -0.55), -58px, 0) rotate(calc(var(--petal-rot, 0deg) + 8deg));
-  }
-  62% {
-    opacity: calc(var(--petal-end-op, 0.3) * 1.08);
-    transform: translate3d(calc(var(--petal-dx, -8px) * 0.45), -22px, 0) rotate(calc(var(--petal-rot, 0deg) - 9deg));
-  }
-  85% {
-    opacity: var(--petal-end-op, 0.3);
-    transform: translate3d(calc(var(--petal-dx, -8px) * -0.14), -5px, 0) rotate(calc(var(--petal-rot, 0deg) + 3deg));
-  }
-  100% {
-    opacity: var(--petal-end-op, 0.3);
-    transform: translate3d(0, 0, 0) rotate(var(--petal-rot, 0deg));
-  }
-}
-
 html[data-intro] .intro-veil {
   display: block;
   position: fixed;
@@ -2405,12 +2424,6 @@ html[data-intro="full"] .catalog {
   animation: introRise10 340ms var(--ease-enter) 860ms both;
 }
 
-html[data-intro="full"] .petal-1 { animation: introPetalSettle 420ms var(--ease-enter) 660ms both; }
-html[data-intro="full"] .petal-2 { animation: introPetalSettle 420ms var(--ease-enter) 705ms both; }
-html[data-intro="full"] .petal-3 { animation: introPetalSettle 420ms var(--ease-enter) 750ms both; }
-html[data-intro="full"] .petal-4 { animation: introPetalSettle 420ms var(--ease-enter) 795ms both; }
-html[data-intro="full"] .petal-5 { animation: introPetalSettle 420ms var(--ease-enter) 840ms both; }
-
 /* Modo corto en la misma pestaña (500 ms) */
 html[data-intro="short"] .intro-veil {
   animation: introVeilOut 200ms var(--ease-enter) 120ms both;
@@ -2462,39 +2475,18 @@ html[data-intro="short"] .catalog {
   animation: introRise10 190ms var(--ease-enter) 330ms both;
 }
 
-html[data-intro="short"] .petal-1 { animation: introPetalSettle 200ms var(--ease-enter) 220ms both; }
-html[data-intro="short"] .petal-2 { animation: introPetalSettle 200ms var(--ease-enter) 240ms both; }
-html[data-intro="short"] .petal-3 { animation: introPetalSettle 200ms var(--ease-enter) 260ms both; }
-html[data-intro="short"] .petal-4 { animation: introPetalSettle 200ms var(--ease-enter) 280ms both; }
-html[data-intro="short"] .petal-5 { animation: introPetalSettle 200ms var(--ease-enter) 300ms both; }
-
 /* Reducir movimiento: solo fundido suave de 200 ms */
 html[data-intro="reduced"] .intro-veil {
   animation: introVeilOut 200ms ease-out 0ms both;
 }
 
 /* Adelanto inmediato ante toque o scroll */
-html[data-intro-skip="true"] .intro-veil,
-html[data-intro-skip="true"] .header-bg,
-html[data-intro-skip="true"] .brand-link,
-html[data-intro-skip="true"] .brand-wordmark,
-html[data-intro-skip="true"] .brand-scan-line,
-html[data-intro-skip="true"] .view-nav,
-html[data-intro-skip="true"] .sound-control-wrap,
-html[data-intro-skip="true"] .mobile-view-dock,
-html[data-intro-skip="true"] .wa-fab,
-html[data-intro-skip="true"] .hero h1,
-html[data-intro-skip="true"] .hero-lead,
-html[data-intro-skip="true"] .hero-actions,
-html[data-intro-skip="true"] .hero-stage,
-html[data-intro-skip="true"] .catalog,
-html[data-intro-skip="true"] .petal {
+html[data-intro-skip="true"] :is(.intro-veil, .header-bg, .brand-link, .brand-wordmark, .brand-scan-line, .view-nav, .sound-control-wrap, .mobile-view-dock, .wa-fab, .hero h1, .hero-lead, .hero-actions, .hero-stage, .catalog) {
   animation: none !important;
   transition: transform 110ms ease-out, opacity 110ms ease-out, filter 110ms ease-out !important;
 }
 
-html[data-intro-skip="true"] .intro-veil,
-html[data-intro-skip="true"] .brand-scan-line {
+html[data-intro-skip="true"] :is(.intro-veil, .brand-scan-line) {
   opacity: 0 !important;
 }
 
@@ -2502,16 +2494,7 @@ html[data-intro-skip="true"] .header-bg {
   transform: scaleY(1) !important;
 }
 
-html[data-intro-skip="true"] .brand-link,
-html[data-intro-skip="true"] .view-nav,
-html[data-intro-skip="true"] .sound-control-wrap,
-html[data-intro-skip="true"] .mobile-view-dock,
-html[data-intro-skip="true"] .wa-fab,
-html[data-intro-skip="true"] .hero h1,
-html[data-intro-skip="true"] .hero-lead,
-html[data-intro-skip="true"] .hero-actions,
-html[data-intro-skip="true"] .hero-stage,
-html[data-intro-skip="true"] .catalog {
+html[data-intro-skip="true"] :is(.brand-link, .view-nav, .sound-control-wrap, .mobile-view-dock, .wa-fab, .hero h1, .hero-lead, .hero-actions, .hero-stage, .catalog) {
   opacity: 1 !important;
   transform: translate3d(0, 0, 0) scale(1) !important;
 }
@@ -2520,13 +2503,8 @@ html[data-intro-skip="true"] .brand-wordmark {
   filter: none !important;
 }
 
-html[data-intro-skip="true"] .petal {
-  opacity: var(--petal-end-op, 0.3) !important;
-  transform: translate3d(0, 0, 0) rotate(var(--petal-rot, 0deg)) !important;
-}
-
 /* Primer vistazo en celular y tableta (#142, decisión D2 de Ignacio): la foto de los ramos va antes de
-   los botones y «Guía, políticas y reseñas» se queda en la barra inferior, que solo existe bajo 960 px.
+   los botones. El inicio tiene solo dos botones (#195, 6 dic); «Cómo pedir» queda en la navegación.
    El orden del DOM no cambia: en el teclado, los botones siguen antes que las fotos. */
 @media (max-width: 959px) {
   .hero-layout { row-gap: 0; }
@@ -2535,5 +2513,4 @@ html[data-intro-skip="true"] .petal {
   .hero-lead { order: 1; max-width: 560px; }
   .hero-stage { order: 2; margin-top: 14px; }
   .hero-actions { order: 3; }
-  .hero-actions [data-switch-view="como-pedir"] { display: none; }
 }
