@@ -20,4 +20,4 @@ Corte de partida: `dfc5751` (`main`, tras fusionar #64 en el PR #207). Pre-propo
 - **Taller de sonido de la app (9 de diciembre de 2026):** dos rondas en `docs/residencia/private/diseno/alma-app/taller-sonido/`, una carpeta privada sin versionar. Cada toma está igualada en volumen al kit para su momento.
   - Ronda 1: listón, firma, pago, agua y pétalo.
   - Ronda 2: la clienta de casa.
-- **Fila «Sonidos» en Preferencias:** está en la ronda 1 de #127/#116, con su autoauditoría de 7 elementos y su prueba en frío.
+- **Fila «Sonidos» en Preferencias:** nació en la ronda 1 de #127/#116, con su autoauditoría de 7 elementos y su prueba en frío. Sigue en la Preferencias de la ronda 2 del alma, que Ignacio aprobó en la ronda 3, con la ayuda «Pétalos, papel y listón, bajito».

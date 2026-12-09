@@ -6,17 +6,17 @@ Issue de origen [#116](https://github.com/IgnacioBarEsp/maca-cotizador/issues/11
 
 ## What Changes
 
-- **Módulo de sonido** en `platform/`, con `expo-audio`, que carga el audio solo al primer sonido. En la web no suena.
+- **Módulo de sonido** en `platform/`, con `expo-audio`, que carga el audio solo al primer sonido y solo si el módulo nativo existe. En la web no suena.
 - **Cinco momentos**, cada uno junto a la vibración que ya tiene:
   - pedido nuevo guardado: canasta;
-  - cotización enviada: punteo;
-  - pago registrado: moneda, o monedas si el pago deja el pedido liquidado;
+  - cotización enviada: punteo, cuando se cierra la hoja de compartir;
+  - pago registrado en Pagos del pedido: moneda, o monedas si el pago deja el pedido liquidado;
   - pedido entregado: ola pequeña;
   - tocar un ramo en Catálogo, «Desde un ramo» y «Venta en tienda»: hoja satinada, sin vibración.
-- **«Sonidos» en Preferencias**, entre «Vibración» y «Avisos de pedidos», encendido de fábrica y guardado solo en el teléfono. En la web queda apagado con «Solo en la app del teléfono».
+- **«Sonidos» en Preferencias**, entre «Vibración» y «Avisos de pedidos», con la ayuda «Ramos, envíos, pagos y entregas», encendido de fábrica y guardado solo en el teléfono. En la web queda apagado con «Solo en la app del teléfono».
 - **Modo silencio:** con el teléfono en silencio o en vibración no suena.
 - **Tomas** en `product/app/assets/sounds/` con su `LICENCIAS.md`: siete archivos AAC mono de 0.6 s o menos, unos 47 KB en total. La cajita de la clienta de casa queda lista, pero sin momento, hasta la ola 3 de #127.
-- **Sin permisos nuevos:** el plugin de `expo-audio` se configura sin micrófono y sin reproducción en segundo plano.
+- **Sin permisos que se pidan en pantalla:** el plugin de `expo-audio` se configura sin micrófono y sin reproducción en segundo plano. Solo agrega `MODIFY_AUDIO_SETTINGS`, un permiso normal de Android.
 
 ## Capabilities
 

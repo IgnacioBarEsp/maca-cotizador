@@ -4,14 +4,14 @@
 
 The phone app SHALL play one short real foley sound at each of these moments, with the vibration each one already has. Ignacio chose the sounds by ear on 9 Dec 2026:
 - a quote becomes an order: the basket;
-- a quote is marked as sent: the pluck;
-- a payment is registered: the coin, or the coins when that payment covers the remaining balance;
+- a quote is marked as sent: the pluck, once the share sheet closes;
+- a payment is registered in the order's payments: the coin, or the coins when that payment covers the remaining balance. The deposit saved while converting a quote into an order is part of that order's basket;
 - an order is delivered: the small wave;
 - the florist taps a bouquet card in «Catálogo», «Desde un ramo» or «Venta en tienda»: the glossy page, with no vibration.
 
-«Preferencias» SHALL offer «Sonidos», on by default and stored only on this phone like the other preferences. The app SHALL play no sound when «Sonidos» is off or the phone is in silent or vibrate mode. It SHALL also play none while typing, when changing tabs, on notices or errors, or when a payment is cancelled.
+«Preferencias» SHALL offer «Sonidos», on by default and stored only on this phone like the other preferences, with the hint «Ramos, envíos, pagos y entregas». The app SHALL play no sound when «Sonidos» is off or the phone is in silent or vibrate mode. It SHALL also play none while typing, when changing tabs, on notices or errors, or when a payment is cancelled.
 
-The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «Solo en la app del teléfono». Each sound SHALL last 0.6 s or less, and all of them together SHALL weigh under 100 KB. Sounds SHALL NOT need microphone access or background playback. If audio cannot load, the app SHALL keep working in silence.
+The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «Solo en la app del teléfono». Each sound SHALL last 0.6 s or less, and all of them together SHALL weigh under 100 KB. Sounds SHALL NOT need microphone access or background playback. If the audio module is missing or cannot load, the app SHALL keep working in silence.
 
 #### Scenario: Registering the payment that settles an order
 - **WHEN** the florist saves a payment equal to the remaining balance with «Sonidos» on

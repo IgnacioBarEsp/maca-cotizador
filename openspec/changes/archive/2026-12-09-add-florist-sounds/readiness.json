@@ -59,7 +59,7 @@
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Capturas de Edge comparadas con la Preferencias aprobada en la ronda 3 del alma; prueba en frío y primer vistazo PASA.",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · Capturas de Edge del estado del teléfono comparadas con la Preferencias aprobada en la ronda 3 del alma; prueba en frío y primer vistazo PASA.",
       "justification": null,
       "profileCondition": null
     },
@@ -73,7 +73,7 @@
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · expo-audio 57.0.5 y expo-asset 57.0.18 (MIT, SDK 57) fijados de forma exacta; el bloqueo solo agrega esos dos y quita la copia anidada de expo-asset. Permisos revisados con expo config --type introspect.",
+      "evidence": "docs/residencia/evidence/E-040-florist-sounds.md · expo-audio 57.0.5 y expo-asset 57.0.18 (MIT, SDK 57) fijados de forma exacta; el bloqueo, regenerado desde main, solo agrega esos dos y quita la copia anidada de expo-asset. Permisos revisados con expo config --type introspect: solo MODIFY_AUDIO_SETTINGS.",
       "justification": null,
       "profileCondition": null
     },
@@ -123,7 +123,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
-      "justification": "PENDIENTE",
+      "justification": "Revisión de Claude en contexto limpio el 9 dic 2026, a pedido de Ignacio, con las dos mitades: cero Blockers; dos Majors corregidos (APK sin ExpoAudio se cerraba en lugar de callar; ayuda de «Sonidos» cambiada sin su elección, que ahora es «Ramos, envíos, pagos y entregas»); cinco Minors corregidos o resueltos en la spec; preguntas llevadas al lote del S21.",
       "profileCondition": null
     },
     {
@@ -139,7 +139,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
-      "justification": "E-040 y el diseño registran: variante de monedas al liquidar, sin sonido al anular ni al aceptar, «Sonidos» independiente de «Animaciones», resumen de Ajustes sin cambio, ayuda nueva de la fila y la corrección del bloque de readiness de #116 (comentario del 9 dic 2026 en la issue).",
+      "justification": "E-040 y el diseño registran: variante de monedas al liquidar, sin sonido al anular ni al aceptar, el anticipo del asistente cubierto por la canasta, el punteo al cerrarse la hoja de compartir, la excepción del pétalo, «Sonidos» independiente de «Animaciones», resumen de Ajustes sin cambio, la ayuda que eligió Ignacio y la corrección del bloque de readiness de #116 (comentario del 9 dic 2026 en la issue).",
       "profileCondition": null
     },
     {
@@ -147,7 +147,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
-      "justification": "Sin módulo nativo o sin modo de audio la app sigue en silencio (pruebas); el sonido no depende de la red.",
+      "justification": "Sin módulo nativo (se revisa antes de importar expo-audio) o sin modo de audio, la app sigue en silencio (pruebas); el sonido no depende de la red.",
       "profileCondition": null
     }
   ],
@@ -158,7 +158,7 @@
     "justification": "Las pruebas de preferencias leen valores anteriores y nuevos; quitar expo-audio solo exige un APK nuevo, y la app ya sigue en silencio sin el módulo."
   },
   "adversarialReview": {
-    "status": "pending",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-040-florist-sounds.md",
     "blockers": 0,
     "majors": 0

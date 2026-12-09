@@ -15,6 +15,7 @@ describe('momentos con sonido (#116)', () => {
       'OrderPayments.tsx: cue',
       "OrderWizard.tsx: 'liston'",
       "QuoteShareScreen.tsx: 'firma'",
+      "QuoteShareScreen.tsx: 'firma'",
       "RamoCard.tsx: 'petalo'",
     ]);
   });
@@ -23,8 +24,11 @@ describe('momentos con sonido (#116)', () => {
     expect(source('.', 'OrderWizard.tsx')).toMatch(/successHaptic\(\);\n\s+playSound\('liston'\);/);
     expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
-    expect(source('.', 'QuoteShareScreen.tsx')).toMatch(
-      /if \(status === 'enviada' \|\| status === 'aceptada'\) successHaptic\(\);\n\s+if \(status === 'enviada'\) playSound\('firma'\);/);
+    const share = source('.', 'QuoteShareScreen.tsx');
+    expect(share).toMatch(/if \(status === 'enviada' \|\| status === 'aceptada'\) successHaptic\(\);\n\s+setClosing/);
+    // The pluck waits for the share sheet to close, or sounds right away when she only marks it as sent.
+    expect(share).toMatch(/if \(manual\) \{\n\s+if \(draft\) playSound\('firma'\);/);
+    expect(share).toMatch(/if \(draft && \(result === 'shared' \|\| result === 'cancelled'\)\) playSound\('firma'\);/);
   });
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {

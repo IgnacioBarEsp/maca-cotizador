@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   sounds: true,
+  native: true as boolean,
   setAudioModeAsync: vi.fn(async (_mode: object) => {}),
   players: [] as Array<{ source: unknown; play: ReturnType<typeof vi.fn>; seekTo: ReturnType<typeof vi.fn> }>,
 }));
+vi.mock('expo', () => ({ requireOptionalNativeModule: (name: string) => (mocks.native && name === 'ExpoAudio' ? {} : null) }));
 vi.mock('./preferences', () => ({ phonePreferences: { getSnapshot: () => ({ sounds: mocks.sounds }) } }));
 vi.mock('./sound-files', () => ({
   SOUND_FILES: { liston: 1, firma: 2, pago: 3, pagoCompleto: 4, agua: 5, petalo: 6, clienta: 7 },
@@ -23,6 +25,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   mocks.sounds = true;
+  mocks.native = true;
   mocks.players.length = 0;
   mocks.setAudioModeAsync.mockReset().mockResolvedValue(undefined);
 });
@@ -67,12 +70,17 @@ describe('sonidos del teléfono', () => {
   });
 
   it('sigue en silencio, sin fallar, si falta el módulo nativo o no se puede fijar el modo', async () => {
-    vi.doMock('expo-audio', () => { throw new Error('Cannot find native module ExpoAudio'); });
+    // An older APK: the native module is missing, so expo-audio is never imported (Metro would report it as fatal).
+    mocks.native = false;
+    let imported = false;
+    vi.doMock('expo-audio', () => { imported = true; return workingAudio(); });
     const missing = await import('./sounds.native');
     expect(() => missing.playSound('pago')).not.toThrow();
     await settle();
+    expect(imported).toBe(false);
     expect(mocks.players).toHaveLength(0);
     vi.resetModules();
+    mocks.native = true;
     vi.doMock('expo-audio', () => workingAudio());
     mocks.setAudioModeAsync.mockRejectedValue(new Error('sin sesión de audio'));
     const unset = await import('./sounds.native');

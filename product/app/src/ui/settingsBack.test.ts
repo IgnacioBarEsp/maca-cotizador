@@ -106,7 +106,7 @@ describe('listeners de Atrás en Android', () => {
     const labels = elements(view).filter((element) => element.type === 'qa-switch').map((element) => element.props.label);
     expect(labels).toEqual(['Vibración', 'Sonidos', 'Avisos de pedidos', 'Reducir movimiento']);
     const toggle = elements(view).find((element) => element.props.label === 'Sonidos');
-    expect(toggle?.props).toMatchObject({ disabled: false, value: true, hint: 'Suaves, al terminar cada paso' });
+    expect(toggle?.props).toMatchObject({ disabled: false, value: true, hint: 'Ramos, envíos, pagos y entregas' });
     (toggle?.props.onChange as (value: boolean) => void)(false);
     await Promise.resolve();
     expect(savePhonePreferences).toHaveBeenCalledExactlyOnceWith({ sounds: false });

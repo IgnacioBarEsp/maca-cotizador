@@ -41,7 +41,7 @@ export function PreferencesScreen({ api, onDone }: { api: SessionApi; onDone: ()
         <View style={styles.rows}>
           <Toggle label="Vibración" hint="Respuesta suave al tocar botones" value={vibration} disabled={saving}
             onChange={(value) => void save({ vibration: value })} />
-          <Toggle label="Sonidos" hint={soundsSupported ? 'Suaves, al terminar cada paso' : 'Solo en la app del teléfono'}
+          <Toggle label="Sonidos" hint={soundsSupported ? 'Ramos, envíos, pagos y entregas' : 'Solo en la app del teléfono'}
             value={soundsSupported && sounds} disabled={saving || !soundsSupported}
             onChange={(value) => void save({ sounds: value })} />
           <Toggle label="Avisos de pedidos" hint={reminderHint} value={api.remindersAvailable && reminders} disabled={saving || !api.remindersAvailable}

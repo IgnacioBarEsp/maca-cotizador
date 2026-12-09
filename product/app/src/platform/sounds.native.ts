@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import type { AudioPlayer } from 'expo-audio';
 import { phonePreferences } from './preferences';
 import type { SoundCue } from './sound-cues';
@@ -15,15 +16,13 @@ const players = new Map<SoundCue, AudioPlayer>();
 /**
  * Loads expo-audio on the first sound. An older APK without the native module, or an audio mode that cannot be set,
  * leaves the app silent instead of failing. The mode never plays in silent or vibrate mode and never pauses other apps.
+ * The native check comes first: on native, Metro reports a module that throws while loading as a fatal error instead of
+ * rejecting the import, so a missing ExpoAudio would crash the app (#116 review C1).
  */
 function loadAudio(): Promise<Audio | null> {
   ready ??= (async () => {
-    let audio: Audio;
-    try {
-      audio = await import('expo-audio');
-    } catch {
-      return null;
-    }
+    if (!requireOptionalNativeModule('ExpoAudio')) return null;
+    const audio: Audio = await import('expo-audio');
     await audio.setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false });
     return audio;
   })().catch(() => null);

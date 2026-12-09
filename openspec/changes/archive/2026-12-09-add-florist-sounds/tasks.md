@@ -7,5 +7,5 @@
 - [x] 5. Agregar «Sonidos» a Preferencias y conectar los cinco momentos: pedido, envío, pago, entrega y ramo.
 - [x] 6. Pruebas de Vitest del módulo, de la preferencia, de la fila y de cada momento. Ejecutar Vitest y `tsc`.
 - [x] 7. Recorrido de Edge de Preferencias en 360 × 800 y 320 × 560, con la captura en `E-040/`, y prueba en frío y primer vistazo.
-- [ ] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
-- [ ] 9. Redactar E-040 con la autoauditoría del paso 5 y pasar `sdd:ready:archive --run-local` y los checks del constructor.
+- [x] 8. Revisión adversarial de las dos mitades, código y diseño, y corrección de los Blockers y Majors.
+- [x] 9. Redactar E-040 con la autoauditoría del paso 5 y pasar `sdd:ready:archive --run-local` y los checks del constructor.

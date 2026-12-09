@@ -21,6 +21,58 @@ async function customizeNotifications(project) {
     "  (globalThis as typeof globalThis & Record<string, unknown>).openFixtureReminder = _onOpen;\n  return () => {};"));
 
 }
+// The phone app: sounds and order reminders exist there, so the fixture's reminders match their real hint (#116 review D2).
+async function customizePhone(project) {
+  await customizeNotifications(project);
+  const patch = async (file, from, to) => {
+    const path = join(project, file);
+    const source = await readFile(path, 'utf8');
+    if (!source.includes(from)) throw new Error('No encontré el texto a cambiar en ' + file);
+    await writeFile(path, source.replace(from, to));
+  };
+  await patch('src/platform/sounds.ts', 'export const soundsSupported = false;', 'export const soundsSupported = true;');
+  await patch('scripts/fixtures/settings-routes.tsx', "preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },",
+    "preferences: { vibration: true, sounds: true, reminders: true, motion: 'sistema' }, remindersSupported: true,");
+}
+
+test('Preferencias del teléfono con «Sonidos» en Edge (#116)', { timeout: 120_000 }, async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'maca-settings-phone-'));
+  let server;
+  let browser;
+  try {
+    server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', photo, customize: customizePhone }));
+    browser = await chromium.launch({ executablePath: edge, headless: true });
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const url = 'http://127.0.0.1:' + server.address().port;
+    for (const [width, height] of [[360, 800], [320, 560]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(url);
+      await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+      await page.getByRole('button', { name: /^Preferencias/ }).click();
+      const sounds = page.getByRole('switch', { name: 'Sonidos' });
+      await sounds.waitFor();
+      assert.equal(await sounds.getAttribute('aria-checked'), 'true');
+      assert.notEqual(await sounds.getAttribute('aria-disabled'), 'true');
+      // The hint says when it sounds, in one line even at 320 px.
+      const hint = sounds.getByText('Ramos, envíos, pagos y entregas', { exact: true });
+      const lines = await hint.evaluate((node) => node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight));
+      assert.ok(lines < 1.5, 'la ayuda de «Sonidos» ocupa ' + lines.toFixed(2) + ' líneas a ' + width + ' px');
+      assert.equal(await page.getByRole('switch', { name: 'Avisos de pedidos' }).getByText('Antes del próximo turno', { exact: true }).count(), 1);
+      assert.ok((await sounds.boundingBox()).height >= 48);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (captures) await page.screenshot({ path: join(resolve(captures), `edge-116-preferencias-telefono-${width}.png`), animations: 'disabled' });
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    server?.close();
+    // mkdtemp owns this single child of the system's temporary directory.
+    if (dirname(folder) === resolve(tmpdir())) await rm(folder, { recursive: true, force: true });
+  }
+});
+
 test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-settings-routes-'));
   let server;
@@ -567,7 +619,6 @@ test('Rutas y edición de Ajustes en Edge', { timeout: 120_000 }, async (suite) 
         assert.equal(await sounds.getByText('Solo en la app del teléfono', { exact: true }).count(), 1);
         assert.ok((await sounds.boundingBox()).height >= 48);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        if (captures) await page.screenshot({ path: join(resolve(captures), `edge-116-preferencias-${width}.png`), animations: 'disabled' });
       }
       await page.setViewportSize({ width: 360, height: 800 });
     });
