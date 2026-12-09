@@ -8,6 +8,7 @@ import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { moveOrder, NEXT_ACTION } from '../order/state';
 import { successHaptic } from '../platform/haptics';
+import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
 import { BackBar, Body, Button, Card, Heading, Notice, Photo, RecipeRow, Screen, Tap, Title, styles as kit, useBack } from './kit';
@@ -73,7 +74,10 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     setSaving(true);
     try {
       if (await action()) {
-        if (mode === 'delivery') successHaptic();
+        if (mode === 'delivery') {
+          successHaptic();
+          playSound('agua');
+        }
         closePanel();
       }
     } finally {

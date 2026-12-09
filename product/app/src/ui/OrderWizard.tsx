@@ -7,6 +7,7 @@ import { shiftHours } from '../order/agenda';
 import { PAYMENT_NAMES, suggestedAdvance } from '../order/payments';
 import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
+import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
 import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
@@ -220,6 +221,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
       const result = await api.change((deps) => convertOrder(deps, orderId, source, cleanInput));
       if (result) {
         successHaptic();
+        playSound('liston');
         onSaved(result);
       }
     } finally {

@@ -9,4 +9,4 @@
 - [x] 7. Agregar las pruebas del Worker en workerd: fronteras de cada plazo, actividad por ficha fusionada, pedido abierto, imágenes y foto del catálogo, dispositivo que recibe el cambio, rechazo `anonymized`, segunda corrida sin cambios, falla aislada y copia mensual. Ejecutar Vitest y `tsc` de shared, del Worker y de la app, y `node --test` del script.
 - [x] 8. Actualizar el runbook 06 con la retención, la copia mensual y el paso tras restaurar.
 - [x] 9. Revisión adversarial de código y de privacidad, y corrección de los Blockers y Majors.
-- [x] 10. Redactar E-040, capturar el assessment de deuda y pasar `debt:check`, la readiness de archivo y los checks del constructor.
+- [x] 10. Redactar E-041, capturar el assessment de deuda y pasar `debt:check`, la readiness de archivo y los checks del constructor.

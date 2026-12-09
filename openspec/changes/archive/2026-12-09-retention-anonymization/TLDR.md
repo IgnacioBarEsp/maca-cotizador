@@ -7,4 +7,4 @@ Implementa #97 (`retention-anonymization`). Cada día, antes del respaldo, el Wo
 
 Cada registro anonimizado lleva `anonymizedAt` y conserva folio, fechas, montos, receta, origen y estado. El Worker rechaza que un teléfono vuelva a escribir un dato personal en un registro anonimizado. En la app, una clienta anonimizada se trata como una borrada.
 
-La primera corrida de cada mes escribe además una copia cifrada sin datos personales; se conservan 12. El gate de D-019 sigue: no hay datos personales reales hasta que MACA confirme los plazos. La evidencia va en E-040.
+La primera corrida de cada mes escribe además una copia cifrada sin datos personales; se conservan 12. El gate de D-019 sigue: no hay datos personales reales hasta que MACA confirme los plazos. La evidencia va en E-041.

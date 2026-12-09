@@ -1,6 +1,6 @@
 # 06 Respaldo y restauración
 
-Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-architecture-decision.md)) y de los accesos que se entregan a MACA. Lo escribió el change `encrypted-backup-and-restore-drill` (#64); la evidencia del ensayo está en [E-038](../evidence/E-038-encrypted-backup-and-restore-drill.md). La retención de datos personales y las copias mensuales llegaron con `retention-anonymization` (#97, [E-040](../evidence/E-040-retention-anonymization.md)).
+Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-architecture-decision.md)) y de los accesos que se entregan a MACA. Lo escribió el change `encrypted-backup-and-restore-drill` (#64); la evidencia del ensayo está en [E-038](../evidence/E-038-encrypted-backup-and-restore-drill.md). La retención de datos personales y las copias mensuales llegaron con `retention-anonymization` (#97, [E-041](../evidence/E-041-retention-anonymization.md)).
 
 ## Qué se respalda
 

@@ -49,4 +49,4 @@ Superficies:
 - backend: el Worker y el Workflow;
 - datos: los registros de D1 y las imágenes de KV.
 
-No cambian las dependencias ni la configuración de wrangler. La evidencia va en E-040. Para retroceder, se revierte el commit; lo ya anonimizado no se recupera, que es el objetivo.
+No cambian las dependencias ni la configuración de wrangler. La evidencia va en E-041. Para retroceder, se revierte el commit; lo ya anonimizado no se recupera, que es el objetivo.

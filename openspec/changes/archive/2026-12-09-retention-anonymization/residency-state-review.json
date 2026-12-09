@@ -3,7 +3,7 @@
   "change": "retention-anonymization",
   "issue": 97,
   "reviewedOn": "2026-12-09",
-  "evidenceRef": "docs/residencia/evidence/E-040-retention-anonymization.md",
+  "evidenceRef": "docs/residencia/evidence/E-041-retention-anonymization.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
@@ -40,7 +40,7 @@
     {
       "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
       "status": "reviewed-no-change",
-      "rationale": "El avance queda en #97 y en E-040; la versión del Worker se registra al desplegar.",
+      "rationale": "El avance queda en #97 y en E-041; la versión del Worker se registra al desplegar.",
       "canonicalSources": [
         "docs/residencia/04-history.md"
       ]

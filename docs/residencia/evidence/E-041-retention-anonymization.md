@@ -1,4 +1,4 @@
-# E-040 — Retención y anonimización de datos personales (#97)
+# E-041 — Retención y anonimización de datos personales (#97)
 
 - Fecha: 9 de diciembre de 2026.
 - Issue: [#97](https://github.com/IgnacioBarEsp/maca-cotizador/issues/97).
@@ -68,7 +68,7 @@ Este change no agrega componentes, pantallas, textos ni cambios de diseño.
 ## Advertencias clasificadas
 
 - **«The Workers runtime canceled this request because it detected that your Worker's code had hung»**. Aparece una vez por corrida del Worker, igual que en [E-038](E-038-encrypted-backup-and-restore-drill.md): es ruido del motor local de Workflows. Vitest sale con código 0.
-- **`designContract.test.ts` falló una vez en la corrida completa de la app.** Fue la regla de cajas blancas de #201. Pasó sola (95 de 95) y en la segunda corrida completa (538 de 538). Este change no toca ese archivo ni ninguna pantalla, así que se clasifica como intermitente por carga. Queda anotado por si se repite.
+- **`designContract.test.ts` falló en la corrida completa de la app de esta PC.** Fue la regla de cajas blancas de #201, por tiempo: `Test timed out in 5000ms`, sin aserción fallida. Pasó una vez, y otra tras fusionar main con #116 (550 de 551). Sola pasa siempre (95 de 95, y 145 de 145 junto con `repository.test.ts`). Este change no toca ese archivo ni ninguna pantalla, así que se clasifica como intermitente por carga de la PC; en CI la suite queda en verde.
 
 ## Riesgos y límites
 

@@ -3,6 +3,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { formatMoney } from '../catalog/format';
 import type { ModelRecord } from '../catalog/repository';
+import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
 import { Photo, Tag, Tap, useGridWidth } from './kit';
@@ -14,7 +15,7 @@ export function RamoCard({ api, model, price, detail, onPress }: { api: SessionA
   // A bouquet stands taller than it is wide: the photo keeps a 5:4 portrait at any column width.
   const width = useGridWidth();
   return (
-    <Tap onPress={onPress} accessibilityLabel={`${model.name}${price !== null ? `, ${formatMoney(price)}` : ''}`} style={styles.card}>
+    <Tap onPress={() => { playSound('petalo'); onPress(); }} accessibilityLabel={`${model.name}${price !== null ? `, ${formatMoney(price)}` : ''}`} style={styles.card}>
       <Photo uri={uri} fallback={bouquetFor(model.id)} height={width > 0 ? Math.round(width * 1.1) : 150} style={styles.cardPhoto} />
       <View style={styles.cardText}>
         <Text style={styles.cardName} numberOfLines={2}>{model.name}</Text>
