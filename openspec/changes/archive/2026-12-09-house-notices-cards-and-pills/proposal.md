@@ -38,4 +38,4 @@ Superficies de documentación e interfaz:
 
 No cambian `product/shared`, el Worker, D1 ni las dependencias.
 
-La evidencia se registra en [E-037](../../../docs/residencia/evidence/E-037-house-notices-cards-and-pills.md). Para retroceder, se revierten los commits de la interfaz: no hay datos ni contratos que migrar.
+La evidencia se registra en [E-037](../../../../docs/residencia/evidence/E-037-house-notices-cards-and-pills.md). Para retroceder, se revierten los commits de la interfaz: no hay datos ni contratos que migrar.

@@ -2,7 +2,7 @@
 
 - **Fecha:** 8 de diciembre de 2026.
 - **Issue:** [#204](https://github.com/IgnacioBarEsp/maca-cotizador/issues/204).
-- **Change OpenSpec:** [house-notices-cards-and-pills](../../../openspec/changes/house-notices-cards-and-pills/proposal.md).
+- **Change OpenSpec:** [2026-12-09-house-notices-cards-and-pills](../../../openspec/changes/archive/2026-12-09-house-notices-cards-and-pills/proposal.md).
 - **Diseño aprobado:** «2 A · 3 A · 4 B», que Ignacio eligió en la ronda 1 el 8 de diciembre de 2026 ([comentario de la ronda en #204](https://github.com/IgnacioBarEsp/maca-cotizador/issues/204#issuecomment-7536068523)).
 - **Ventanas:** las pidió Ignacio con «continua con todas» al fusionar #201, con el patrón C que eligió en #201.
 - **Pie del pedido:** C, que Ignacio eligió el 9 de diciembre de 2026 en una ronda corta del pie de la receta (Hoy, A, B y C). La crítica externa la hizo un revisor de Claude con contexto limpio, porque Codex, kimi y big-pickle no tenían cuota ese día.
