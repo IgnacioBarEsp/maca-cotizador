@@ -214,7 +214,8 @@ function houseActionViolations(read: (name: string) => string): string[] {
   const variants = kit.split('type ButtonVariant =')[1]?.split(';')[0] ?? '';
   if (/'danger'/.test(variants) || /^\s*danger:\s*\{\s*bg:/m.test(kit)) violations.push('variante danger');
   const line = /^\s*noticeLine:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
-  if (!/warn:\s*\{\s*backgroundColor: undefined, text: color\.goldText\s*\}/.test(kit) || !line || /background|border|padding/i.test(line)) {
+  const tones = kit.split('const NOTICE_TONES = {')[1]?.split('} as const;')[0] ?? '';
+  if (!/warn:\s*\{\s*text: color\.goldText\s*\}/.test(tones) || /background|border|padding/i.test(tones) || !line || /background|border|padding/i.test(line)) {
     violations.push('aviso con fondo');
   }
   const row = /^\s*actionRow:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
@@ -239,6 +240,59 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!/<View style=\{styles\.account\}>\s*<Heading>Tu cuenta<\/Heading>/.test(device)) violations.push('cuenta sin tarjeta');
   if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
     || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
+  // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.
+  const insumo = read('InsumoScreen.tsx');
+  if ((insumo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !insumo.includes("{ label: 'Descartar cambios', danger: true")
+    || !insumo.includes('label: `Sí, borrar «${material.name}»`, danger: true')) violations.push('confirmaciones del insumo en la ventana');
+  const wizard = read('OrderWizard.tsx');
+  if (!wizard.includes('<ConfirmWindow open={confirmLeave}') || !wizard.includes("{ label: 'Descartar el pedido', danger: true")) {
+    violations.push('salida de la conversión en la ventana');
+  }
+  return violations;
+}
+
+// #204, «2 A · 3 A · 4 B» chosen by Ignacio on 8 Dec 2026: every notice is a line with no background, the sections sit on
+// the cream with no paper card, and a state is one more word of its line, never a pill.
+function houseNoticeViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  const kit = read('kit.tsx');
+  const tones = kit.split('const NOTICE_TONES = {')[1]?.split('} as const;')[0] ?? '';
+  const expected = ['info: { text: color.ink }', 'ok: { text: color.sageText }', 'warn: { text: color.goldText }', 'error: { text: color.danger }'];
+  if (!expected.every((tone) => tones.includes(tone)) || /background|border|padding/i.test(tones)) violations.push('avisos en línea');
+  const notice = kit.split('export function Notice(')[1]?.split('\nexport ')[0] ?? '';
+  if (/styles\.notice\b|backgroundColor/.test(notice) || /^\s*notice:\s*\{/m.test(kit)) violations.push('avisos en línea');
+  // Review m1: whatever the style is called, the notice is one bare View around one line of text with no box of its own.
+  const noticeLine = /^\s*noticeLine:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if ((notice.match(/<View\b/g) ?? []).length !== 1 || !notice.includes('<View accessibilityLiveRegion="polite" accessibilityRole=')
+    || !notice.includes('<Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>') || !noticeLine
+    || /background|border|padding|shadow|elevation/i.test(noticeLine)) violations.push('avisos en línea');
+  if (!notice.includes("accessibilityRole={tone === 'error' ? 'alert' : undefined}")) violations.push('alerta del error');
+  if (/export function (?:Card|Tag)\b/.test(kit) || /^\s*(?:card|tag|recipeCard):\s*\{/m.test(kit)) violations.push('tarjeta o píldora en el kit');
+  const state = /^\s*stateText:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  const stateBody = kit.split('export function StateText(')[1]?.split('\n}\n')[0] ?? '';
+  if (!kit.includes('export function StateText') || !state || /background|border|padding/i.test(state)
+    || !stateBody.includes('return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;')) violations.push('estado como palabra');
+  for (const file of SCREENS) {
+    if (/<(?:Card|Tag)\b/.test(read(file))) violations.push(`tarjeta o píldora en ${file}`);
+  }
+  for (const [file, name] of [['DeviceScreen.tsx', 'section'], ['OrderPayments.tsx', 'section'], ['../shell/Root.tsx', 'forget']] as const) {
+    const style = new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(read(file))?.[1] ?? '';
+    if (!style || /background|border|shadow|elevation|padding/i.test(style)) violations.push(`sección sobre el crema en ${file}`);
+  }
+  const detail = read('OrderDetail.tsx');
+  if (!detail.includes('<RecipeRow key={index} plain')
+    || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
+  // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
+  if (!detail.includes(`const receiptRow = <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;`)
+    || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
+    || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
+    || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');
+  if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrdersScreen.tsx').includes('if (order.practice) return null;')) {
+    violations.push('Práctica en la línea');
+  }
+  const lists = read('QuoteLists.tsx');
+  if (!lists.includes('<PickerCard key={model.id}') || !lists.includes('<CatalogRamoCard {...props} width={useGridWidth()} />')
+    || !read('CatalogScreen.tsx').includes('export function CatalogRamoCard')) violations.push('tarjeta de Catálogo B en «Desde un ramo»');
   return violations;
 }
 
@@ -601,7 +655,9 @@ describe('contrato visual', () => {
 
   it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
     const text = source('QuoteLists.tsx');
-    expect(text).toContain('<BouquetGrid>');
+    // #204, review m7: the picker takes Catálogo B's columns, so large text gives one card per row on a phone.
+    expect(text).toContain('<BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>');
+    expect(text).toContain('const fontScale = useTextScale();');
     expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
   });
 
@@ -733,7 +789,7 @@ describe('contrato visual', () => {
       ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
       ['QuoteShareScreen.tsx', "borderColor: color.ink, backgroundColor: 'transparent' }", 'borderColor: color.ink, backgroundColor: color.paper }', 'contorno de la vista previa'],
       ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'outline';", 'variante danger'],
-      ['kit.tsx', 'warn: { backgroundColor: undefined, text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
+      ['kit.tsx', 'warn: { text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
       ['kit.tsx', 'noticeLine: { ...type.small,', 'noticeLine: { borderRadius: radius.md, paddingHorizontal: 14, ...type.small,', 'aviso con fondo'],
       ['kit.tsx', 'actionRow: { minHeight: TARGET,', 'actionRow: { backgroundColor: color.paper, borderRadius: radius.md, minHeight: TARGET,', 'fila de la casa'],
       ['kit.tsx', 'actionRows: { borderBottomWidth: 1, borderBottomColor: color.line }', 'actionRows: { gap: space.sm }', 'fila de la casa'],
@@ -748,8 +804,40 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
       ['DeviceScreen.tsx', '<Button variant="outline" label={api.busy', '<Button label={api.busy', 'contorno en Tu cuenta'],
       ['kit.tsx', "outline: { bg: 'transparent', fg: color.ink, border: color.ink },", 'outline: { bg: color.ink, fg: color.paper },', 'contorno en Tu cuenta'],
+      ['InsumoScreen.tsx', '<ConfirmWindow open={leaving}', '<LeaveBar open={leaving}', 'confirmaciones del insumo en la ventana'],
+      ['InsumoScreen.tsx', '<ConfirmWindow open={confirmDelete}', '<DeleteBar open={confirmDelete}', 'confirmaciones del insumo en la ventana'],
+      ['OrderWizard.tsx', '<ConfirmWindow open={confirmLeave}', '<LeaveBar open={confirmLeave}', 'salida de la conversión en la ventana'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
+    }
+  });
+
+  it('avisos en línea, secciones sobre el crema y estados en el renglón, sin tarjetas ni píldoras (#204)', () => {
+    expect(houseNoticeViolations(source)).toEqual([]);
+    for (const [file, before, after, rule] of [
+      ['kit.tsx', 'info: { text: color.ink }', 'info: { backgroundColor: color.softBlue, text: color.ink }', 'avisos en línea'],
+      ['kit.tsx', 'error: { text: color.danger }', 'error: { backgroundColor: color.softDanger, text: color.danger }', 'avisos en línea'],
+      ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.notice} accessibilityLiveRegion="polite"', 'avisos en línea'],
+      ['kit.tsx', "accessibilityRole={tone === 'error' ? 'alert' : undefined}", 'accessibilityRole={undefined}', 'alerta del error'],
+      ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.noticeBox} accessibilityLiveRegion="polite"', 'avisos en línea'],
+      ['kit.tsx', '<Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>', '<View style={styles.noticeBox}><Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text></View>', 'avisos en línea'],
+      ['kit.tsx', 'noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },', 'noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold, backgroundColor: color.softDanger, padding: 12 },', 'avisos en línea'],
+      ['kit.tsx', 'return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;', 'return <View style={styles.statePill}><Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text></View>;', 'estado como palabra'],
+      ['kit.tsx', 'export function StateText', 'export function Tag({ children }: { children: ReactNode }) { return <View>{children}</View>; }\n\nexport function StateText', 'tarjeta o píldora en el kit'],
+      ['kit.tsx', 'stateText: { ...type.small, fontFamily: fontAssets.sansSemibold }', 'stateText: { ...type.small, fontFamily: fontAssets.sansSemibold, backgroundColor: color.softGold, borderRadius: radius.sm }', 'estado como palabra'],
+      ['DeviceScreen.tsx', '<View style={styles.section}>', '<Card>', 'tarjeta o píldora en DeviceScreen.tsx'],
+      ['DeviceScreen.tsx', 'section: { gap: space.md },', 'section: { gap: space.md, backgroundColor: color.paper, padding: space.lg },', 'sección sobre el crema en DeviceScreen.tsx'],
+      ['OrderPayments.tsx', 'return <View style={styles.section}>', 'return <Card>', 'tarjeta o píldora en OrderPayments.tsx'],
+      ['OrderDetail.tsx', '<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>', '<View>{receiptRow}{correctionRow}{cancelRow}</View>', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', '<ActionRow label="Cancelar pedido" tone="danger"', '<ActionRow label="Cancelar pedido"', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', `const receiptRow = <ActionRow label="Comprobante del pedido"`, `const receiptRow = <Button variant="quiet" label="Comprobante del pedido"`, 'pie del pedido en filas'],
+      ['OrderDetail.tsx', '<RecipeRow key={index} plain', '<RecipeRow key={index}', 'receta del pedido en renglones'],
+      ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
+      ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],
+      ['QuoteLists.tsx', '<PickerCard key={model.id}', '<RamoCard key={model.id}', 'tarjeta de Catálogo B en «Desde un ramo»'],
+      ['QuoteLists.tsx', 'state={stateOf(displayQuoteState(quote, now))}', 'state={stateOf(displayQuoteState(quote, now))} /><Tag tone="neutral">Vencida</Tag><View', 'tarjeta o píldora en QuoteLists.tsx'],
+    ] as const) {
+      withMutatedCopy(file, before, after, (read) => expect(houseNoticeViolations(read)).toContain(rule));
     }
   });
 
@@ -820,8 +908,8 @@ describe('contrato visual', () => {
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {
-    expect(source('OrderDetail.tsx')).toContain('style={kit.recipeCard}');
-    expect(source('OrderDetail.tsx')).toContain('<RecipeRow');
+    expect(source('OrderDetail.tsx')).toContain('<RecipeRow key={index} plain');
+    expect(source('OrderDetail.tsx')).toContain('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>');
   });
 
   it('el PNG del comprobante se genera desde la tarjeta de la proyección pública', () => {

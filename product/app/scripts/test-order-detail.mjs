@@ -81,6 +81,26 @@ try {
   assert((await button('Marcar entregado').boundingBox())?.height >= 48);
   assert((await button('Anotar pago').boundingBox())?.height >= 48);
   await capture('reposo');
+  // #204, alternativa A: la receta del pedido abre en renglones sobre el crema, sin tarjeta.
+  const recipe = button('Receta del ramo');
+  await recipe.scrollIntoViewIfNeeded();
+  await recipe.click();
+  assert.equal(await recipe.getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
+  await recipe.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  // #204, ronda del pie (C): filas de la casa a la izquierda, en tinta, y «Cancelar pedido» en rojo; la primera fila cierra la receta.
+  const footRow = async (name) => {
+    const label = text(name);
+    return label.evaluate((node) => {
+      let row = node;
+      while (row && getComputedStyle(row).borderTopWidth !== '1px') row = row.parentElement;
+      return { line: row ? '1px' : '0px', color: getComputedStyle(node).color, left: Math.round(node.getBoundingClientRect().left) };
+    });
+  };
+  assert.deepEqual(await footRow('Comprobante del pedido'), { line: '1px', color: 'rgb(46, 74, 99)', left: 20 });
+  assert.deepEqual(await footRow('Cancelar pedido'), { line: '1px', color: 'rgb(155, 44, 44)', left: 20 });
+  await capture('receta');
+  await recipe.click();
   assert.equal(await text('Pedido guardado').count(), 0);
   await button('Ver los 5 movimientos').click();
   await text('Pedido guardado').waitFor();
@@ -106,10 +126,29 @@ try {
   assert.equal(await box('Importe del pago').inputValue(), '25');
   await page.evaluate(() => globalThis.releaseFixtureWrite());
   await text('No pude anotar ese pago.').waitFor();
+  // #204, alternativa A: cada aviso es una línea seminegrita sin fondo; el error se sigue anunciando como alerta.
+  const noticeLine = (label) => text(label).evaluate((node) => {
+    const box = getComputedStyle(node.parentElement);
+    const line = getComputedStyle(node);
+    return { background: box.backgroundColor, padding: box.paddingTop, radius: box.borderTopLeftRadius, color: line.color,
+      weight: line.fontFamily.includes('SemiBold') || Number(line.fontWeight) >= 600, role: node.parentElement.getAttribute('role') };
+  });
+  assert.deepEqual(await noticeLine('No pude anotar ese pago.'),
+    { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(155, 44, 44)', weight: true, role: 'alert' });
+  // #204, revisión M1: sin recuadro, el error va pegado a «Guardar pago», no junto a los datos de la entrega.
+  const saveBox = await button('Guardar pago').boundingBox();
+  const errorBox = await text('No pude anotar ese pago.').boundingBox();
+  assert(errorBox.y >= saveBox.y + saveBox.height && errorBox.y - (saveBox.y + saveBox.height) <= 16, 'el error queda bajo «Guardar pago»');
+  await text('No pude anotar ese pago.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await capture('aviso-error');
   assert.equal(await box('Importe del pago').inputValue(), '25');
   await page.evaluate(() => { globalThis.succeedFixtureWrite = true; });
   await button('Guardar pago').click();
   await text('Pago anotado.').waitFor();
+  assert.deepEqual(await noticeLine('Pago anotado.'),
+    { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(79, 94, 69)', weight: true, role: null });
+  await text('Pago anotado.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await capture('aviso-ok');
   await button('Historial de pagos').click();
   await page.getByRole('button', { name: 'Anular pago', exact: true }).first().click();
   await text('Se agrega una anulación y se conserva el pago original en el historial.').waitFor();

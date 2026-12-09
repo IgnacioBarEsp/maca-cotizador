@@ -13,7 +13,7 @@ import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
-import { BackBar, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack } from './kit';
+import { BackBar, BackCopy, ConfirmWindow, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { rememberImage, useImage } from './useImage';
@@ -299,10 +299,21 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     else setPanel(next);
   };
 
+  /** «Dejar de ofrecer» in the delete window: with unsaved changes it only turns the switch off, as the bouquet sheet does. */
+  const stopOffering = () => {
+    if (dirty) {
+      setActiveState(false);
+      focus('delete');
+      return;
+    }
+    void stopUsing();
+  };
+
   const goBack = () => {
     if (saving) return;
     if (leaving) {
       setLeaving(false);
+      focus('back');
       return;
     }
     if (confirmDelete) {
@@ -317,7 +328,6 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
     if (dirty) {
       setPanel(null);
       setLeaving(true);
-      focus('leave');
       return;
     }
     onDone('');
@@ -337,16 +347,15 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={goBack} />
-      {leaving && (
-        <View ref={control('leave')} tabIndex={-1} style={styles.leave}>
-          <Text style={styles.leaveText}>¿Salir sin guardar los cambios?</Text>
-          <View style={styles.actions}>
-            <TextAction label="Descartar cambios" tone="danger" onPress={() => onDone('')} />
-            <TextAction label="Seguir editando" tone="ink" onPress={() => setLeaving(false)} />
-          </View>
-        </View>
-      )}
+      <BackBar label="Catálogo" onPress={goBack} controlRef={control('back')} />
+      {/* #204: the house window of the bouquet sheet (#201), grown from «‹ Catálogo». */}
+      <ConfirmWindow open={leaving} anchor={() => controls.get('back') as View | undefined} label="¿Salir sin guardar los cambios?"
+        raised={<BackCopy label="Catálogo" />}
+        choices={[
+          { label: 'Descartar cambios', danger: true, onPress: () => onDone('') },
+          { label: 'Seguir editando', onPress: () => undefined },
+        ]}
+        onClose={() => { setLeaving(false); focus('back'); }} />
       <Screen
         contentStyle={styles.content}
         footer={<View style={styles.footer}>
@@ -543,26 +552,27 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
                 placeholder="Agregar nota" placeholderTextColor={color.muted} style={[styles.inlineNote, styles.multilineNote]} />
             </View>
             {material && <Toggle label="Disponible para ramos nuevos" value={active} disabled={saving} onChange={setActiveState} />}
-            {material && !confirmDelete && !inUse && (
+            {material && !inUse && (
               <View style={styles.actions}>
                 <TextAction label="Borrar" tone="danger" disabled={saving} controlRef={control('delete')}
-                  onPress={() => { setConfirmDelete(true); focus('confirmDelete'); }} />
+                  onPress={() => { setPanel(null); setConfirmDelete(true); }} />
               </View>
             )}
-            {material && confirmDelete && !inUse && (
-              <View ref={control('confirmDelete')} tabIndex={-1} style={styles.confirm}>
-                <Text style={type.body}>¿Borrar «{material.name}»?</Text>
-                <View style={styles.actions}>
-                  <TextAction label="Sí, borrar" tone="danger" disabled={saving} onPress={() => void remove()} />
-                  <TextAction label="No" tone="ink" disabled={saving} onPress={() => { setConfirmDelete(false); focus('delete'); }} />
-                </View>
-              </View>
+            {material && !inUse && (
+              <ConfirmWindow open={confirmDelete} anchor={() => controls.get('delete') as View | undefined} side="above"
+                label={`¿Borrar «${material.name}»?`} disabled={saving}
+                raised={<View style={kit.textAction}><Text style={[kit.textActionText, kit.textActionDanger]}>Borrar</Text></View>}
+                choices={[
+                  { label: `Sí, borrar «${material.name}»`, danger: true, onPress: () => void remove() },
+                  ...(active ? [{ label: 'Dejar de ofrecer', onPress: stopOffering }] : []),
+                ]}
+                onClose={() => { setConfirmDelete(false); focus('delete'); }} />
             )}
             {inUse && (
               <View style={styles.confirm}>
                 <Text style={type.body}>No se puede borrar porque lo llevan estos ramos: {inUse.join(', ')}.</Text>
                 <View style={styles.actions}>
-                  <TextAction label="Dejar de ofrecer" disabled={saving} onPress={() => void stopUsing()} />
+                  <TextAction label="Dejar de ofrecer" disabled={saving} onPress={stopOffering} />
                 </View>
               </View>
             )}
@@ -581,8 +591,6 @@ const styles = StyleSheet.create({
   content: { gap: space.md },
   gapXs: { gap: space.xs },
   footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
-  leave: { paddingHorizontal: space.xl, paddingBottom: space.sm, gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line },
-  leaveText: { ...type.strong },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },

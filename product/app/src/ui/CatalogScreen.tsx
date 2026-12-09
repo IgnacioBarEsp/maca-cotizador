@@ -21,9 +21,6 @@ import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
 import { TARGET, color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
 
-// The «Desde un ramo» picker of Cotizar keeps its own card, unchanged by Catálogo B (review R-11).
-export { RamoCard } from './RamoCard';
-
 export type CatalogTab = 'ramos' | 'insumos';
 const HIDDEN_SIDE_DELAY_MS = 400;
 type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
@@ -479,7 +476,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   );
 }
 
-function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
+/** The Catálogo B bouquet card; the «Desde un ramo» picker of Cotizar uses it too (#204, alternative B). */
+export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void; width: number;
 }) {
   const uri = useImage(api, model.photoKey);

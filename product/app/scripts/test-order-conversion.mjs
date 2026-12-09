@@ -213,10 +213,25 @@ try {
   assert((await button('Guardar venta').boundingBox())?.height >= 48);
   await capture('conversion-mostrador');
 
-  await button('Regresar a Pedidos').click();
-  await text('¿Salir sin guardar este pedido?').waitFor();
+  // #204: leaving with changes opens the house window from the way back; «Seguir aquí» keeps the sale.
+  const backToOrders = button('Regresar a Pedidos');
+  const backToOrdersBox = await backToOrders.boundingBox();
+  await backToOrders.click();
+  const leaveSale = page.getByRole('dialog', { name: '¿Salir sin guardar este pedido?' });
+  await leaveSale.waitFor();
+  const leaveSaleBox = await leaveSale.boundingBox();
+  assert(leaveSaleBox.y >= backToOrdersBox.y + backToOrdersBox.height - 1, 'la ventana abre bajo «‹ Pedidos»');
+  for (const row of await leaveSale.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
+  await button('Descartar el pedido').waitFor();
+  await page.waitForTimeout(300);
+  await capture('conversion-salir');
+  await page.keyboard.press('Escape');
+  await leaveSale.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Regresar a Pedidos');
+  await backToOrders.click();
   await button('Seguir aquí').click();
-  assert.equal(await page.getByText('¿Salir sin guardar este pedido?', { exact: true }).count(), 0);
+  await leaveSale.waitFor({ state: 'detached' });
+  await button('Guardar venta').waitFor();
 
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);

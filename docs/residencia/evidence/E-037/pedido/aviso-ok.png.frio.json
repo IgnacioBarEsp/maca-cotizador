@@ -1,0 +1,42 @@
+{
+  "captura": "aviso-ok.png",
+  "sha256": "34512d7fa0bfee4b1b2a0b4117fc4f3e296f6ea76548674596359128911cbac8",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T01:13:59.330Z",
+  "esperado": {
+    "proposito": "Detalle del pedido: anotar un pago y ver que quedó anotado",
+    "accion_principal": "Escribir el importe y elegir la forma de pago para anotar otro pago"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para registrar el pago final y marcar como entregado un pedido que ya está en camino.",
+    "accion_principal": "Si toco 'Anotar pago', creo que se registra cuánto dinero me dio el cliente para descontarlo del saldo pendiente.",
+    "dudas": [
+      "¿Por qué 'Efectivo' ya aparece marcado con el check?",
+      "¿Qué significa exactamente 'Anticipo sugerido' en este paso?",
+      "¿Si pongo un monto en 'Importe del pago', se actualiza automáticamente el saldo de arriba?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que la pantalla sirve para registrar pagos y descontarlos del saldo pendiente.",
+  "primer_vistazo": {
+    "esperado": [
+      "Pago anotado",
+      "el saldo",
+      "el importe del pago"
+    ],
+    "miro": [
+      "la imagen rectangular grande de color marrón en la parte superior central",
+      "los números grandes y oscuros en el centro a la izquierda",
+      "el texto grande de color azul oscuro en la parte superior"
+    ],
+    "zonas": [
+      0,
+      2,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "captura": "insumo-salir-360.png",
+  "sha256": "3dd1aa399be1838325b5afc52ad39b03287c73db5139c4b48ef889586953cd2c",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T00:37:55.597Z",
+  "esperado": {
+    "proposito": "Ficha del insumo: al salir con cambios sin guardar, decidir si descartas los cambios o sigues editando",
+    "accion_principal": "Descartar cambios: sales del insumo sin guardar lo que cambiaste"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para editar o agregar los detalles de un insumo (como el follaje) que tengo en mi catálogo.",
+    "accion_principal": "Si toco 'Seguir editando', se cierra el aviso y me deja continuar con los cambios que estoy haciendo en la información del producto.",
+    "dudas": [
+      "¿Qué significa exactamente el interruptor de 'Se cobra con ganancia'?",
+      "¿Por qué me sale este aviso si apenas estoy viendo la pantalla?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario no identificó que la pantalla es un aviso de confirmación para descartar cambios, sino que cree que es la ficha de edición del insumo.",
+  "primer_vistazo": {
+    "esperado": [
+      "la pregunta de descartar o seguir editando",
+      "el resto de la ficha",
+      "Guardar insumo"
+    ],
+    "miro": [
+      "un rectángulo blanco grande en la parte superior central",
+      "el texto rojo pequeño dentro del rectángulo blanco",
+      "los interruptores azules pequeños en el margen derecho"
+    ],
+    "zonas": [
+      0,
+      1,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
