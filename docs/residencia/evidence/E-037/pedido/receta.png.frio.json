@@ -1,0 +1,42 @@
+{
+  "captura": "receta.png",
+  "sha256": "fda86a95ef4fbd136cc04dbeba237fc5890aad00eb1bd51f8ed68212caf06814",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T10:31:58.135Z",
+  "esperado": {
+    "proposito": "Detalle del pedido: ver qué flores lleva el ramo de este pedido",
+    "accion_principal": "Abrir la receta del ramo para ver sus flores"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver el detalle, el historial de pagos y la receta de un pedido específico.",
+    "accion_principal": "Ver el historial completo de los movimientos de pago del pedido.",
+    "dudas": [
+      "¿Qué hace exactamente la opción de 'Volver a un estado anterior'?",
+      "¿Dónde aparece el precio total del pedido?",
+      "¿Cómo se abre o descarga el comprobante del pedido?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "La acción principal entendida se centra en el historial de pagos, mientras que la esperada es ver la receta de las flores.",
+  "primer_vistazo": {
+    "esperado": [
+      "la receta y sus flores",
+      "Comprobante del pedido",
+      "Cancelar pedido"
+    ],
+    "miro": [
+      "la línea de texto roja pequeña en la parte inferior izquierda",
+      "el texto azul oscuro horizontal en el centro",
+      "el bloque rectangular de texto negro denso en la parte superior central"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
