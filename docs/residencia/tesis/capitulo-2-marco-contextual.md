@@ -325,7 +325,7 @@ La delimitación completa está en la sección 1.1.5. Los pedidos de la platafor
 |---|---|
 | Proyecto | «Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos». **Pendiente de confirmación del asesor interno:** si este título registrado se conserva con el alcance multiplataforma |
 | Institución | Instituto Tecnológico de Estudios Superiores de Zamora (ITESZ), del Tecnológico Nacional de México |
-| Carrera | Ingeniería en Tecnologías de la Información y Comunicaciones |
+| Carrera | Ingeniería en Tecnologías de la Información y las Comunicaciones |
 | Empresa | MACA D'tallitos, Zamora, Michoacán |
 | Periodo y horas | Del 14 de julio al 18 de diciembre de 2026, con 500 horas |
 | Modalidad | Desarrollo remoto. Con la empresa se realizan una sesión de prueba de usabilidad y de línea base (2 o 3 de diciembre de 2026), un piloto de alrededor de una semana y la capacitación |

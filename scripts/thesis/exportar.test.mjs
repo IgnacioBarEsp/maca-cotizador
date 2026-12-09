@@ -17,6 +17,9 @@ test("la portada predeterminada muestra marcadores y escapa datos explícitos", 
   }
   assert.match(renderCover(template, { alumno: "Persona *Ficticia*" }), /Persona \\\*Ficticia\\\*/);
   assert.match(renderCover(template, { periodo: "Agosto–diciembre de 2026" }), /Agosto–diciembre de 2026/);
+  assert.match(document, /Asesor interno: \S/);
+  assert.match(document, /Asesor externo: \S/);
+  assert.match(renderCover(template, { etiquetaAsesorExterno: "Asesora externa" }), /Asesora externa: \S/);
   assert.throws(() => renderCover(template, { alumno: "Línea\n# título" }), /inválido/);
   assert.throws(() => renderCover(template, { unknown: "dato" }), /inválido/);
 });

@@ -1,0 +1,32 @@
+Originating issue: [#205](https://github.com/IgnacioBarEsp/maca-cotizador/issues/205).
+
+Dependencias: capítulos I a V, conclusiones y resumen archivados; evidencias E-020 a E-036; D-050 y #23.
+
+## Why
+
+El asesor interno pidió revisar el avance de la tesis. El capítulo V se quedó en el corte del 30 de noviembre y presenta como pendientes bloques ya integrados, y el capítulo VI solo tiene un apartado. Sin actualizar, el asesor revisaría un estado que ya no es real.
+
+## What Changes
+
+- Capítulo V con corte al 8 de diciembre: Tabla 5.6 actualizada y apartados nuevos para precios y clientes, acciones en el lugar, Catálogo B, texto al 200 % y confirmaciones de la casa, y los pendientes para el cierre.
+- Capítulo VI con la verificación técnica (suites actuales), la comparación con la hoja, accesibilidad, la línea base parcial de tiempo y los resultados pendientes con MACA.
+- Resumen, sección 4.8.1, conclusiones de los objetivos 3, 5 y 6, introducción general e índice de la tesis al mismo corte.
+- Nombre de la carrera como en la carta de presentación del ITESZ.
+
+## Capabilities
+
+### New Capabilities
+
+Ninguna.
+
+### Modified Capabilities
+
+- `residency-thesis`: estado del capítulo V y contenido del capítulo VI.
+
+## Impact
+
+- **Documentación:** capítulos IV, V y VI, introducción, conclusiones, resumen e índice de la tesis.
+- **Fuentes:** evidencias E-012 a E-036, D-050, #23 y la carta de presentación del ITESZ.
+- **Riesgos:** presentar trabajo técnico como impacto, o exponer datos privados.
+- **Rollback:** revertir el PR; no toca código, datos ni servicios.
+- **No objetivos:** resultados con MACA, agradecimientos, anexos, entrega en Classroom (#71) y producto.

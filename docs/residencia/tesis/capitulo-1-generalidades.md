@@ -134,7 +134,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 
 **Social.** El proyecto atiende a una microempresa dirigida por mujeres. Entre los establecimientos mipymes con régimen de persona física que nacieron o sobrevivieron hasta 2023, el 47.35 % tenía a una mujer como propietaria (INEGI, 2024). Una herramienta adecuada a su forma de trabajar contribuye a que una microempresa local sostenga su crecimiento sin depender de la memoria de sus dueñas.
 
-**Tecnológica y académica.** El proyecto integra competencias de Ingeniería en Tecnologías de la Información y Comunicaciones:
+**Tecnológica y académica.** El proyecto integra competencias de Ingeniería en Tecnologías de la Información y las Comunicaciones:
 - análisis de procesos y diseño centrado en el usuario (International Organization for Standardization [ISO], 2019);
 - bases de datos y desarrollo multiplataforma;
 - sincronización sin conexión, cifrado y protección de datos personales;

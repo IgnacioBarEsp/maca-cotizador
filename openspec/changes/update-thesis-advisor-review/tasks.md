@@ -1,0 +1,24 @@
+Originating issue: #205.
+
+Cada tarea se marca solo cuando su evidencia existe.
+
+## Preparación
+
+- [x] Revisar el estado de la tesis, las evidencias E-020 a E-036, D-050 y #23. Evidencia: `brownfield-baseline.md`.
+- [x] Pasar el gate de propuesta. Evidencia: `npm run sdd:ready:propose -- --issue 205`, 13 PASS y 0 FAIL (8 dic 2026).
+- [x] Preparar la portada fuera de Git. Evidencia: `docs/residencia/private/tesis/portada.json`, ignorado por `.gitignore` (`git check-ignore`).
+
+## Redacción
+
+- [x] Capítulo V al corte del 8 de diciembre: Tablas 5.2 y 5.6, §5.5.8 a §5.5.11 y conclusiones. Evidencia: `capitulo-5-desarrollo.md`, Tabla 5.7 nueva.
+- [x] Capítulo VI con §6.1 a §6.5 y Tablas 6.1 a 6.3. Evidencia: `capitulo-6-resultados.md`; suites ejecutadas sobre `e22c405`: Shared 11 archivos y 111 pruebas, Worker 15 y 128, App 51 y 537 de Vitest más 9 de Node, todas PASS.
+- [x] Resumen, introducción, §4.8.1, conclusiones, referencias e índice de la tesis al mismo corte. Evidencia: resumen de 250 palabras sin la línea de palabras clave.
+- [x] Nombre de la carrera como en la carta de presentación. Evidencia: capítulos I y II y portada.
+- [x] Etiquetas de asesores configurables y anclas del capítulo VI y de las conclusiones en el exportador. Evidencia: `node --test scripts/thesis/exportar.test.mjs`, 6 PASS y 0 FAIL.
+
+## Calidad y cierre
+
+- [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
+- [ ] Ejecutar `npm run openspec:validate` y los comprobadores de documentación.
+- [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
+- [ ] Archivar el change y cerrar #205 mediante PR.

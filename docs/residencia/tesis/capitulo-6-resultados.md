@@ -1,10 +1,45 @@
-# Capítulo VI. Resultados
+# CAPÍTULO VI. RESULTADOS
 
-## Comparación del cálculo con la hoja del taller
+> **Corte del 8 de diciembre de 2026, hora de Ciudad de México.** Las cifras de este capítulo proceden de evidencias del repositorio y de ejecuciones registradas. Los resultados que dependen de la medición con MACA se señalan como `[PENDIENTE: medición con MACA]` y no se estiman.
+
+## Introducción
+
+En este capítulo se presentan los resultados de la residencia que corresponden a los rubros 12 y 13 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I.
+
+## 6.1 Verificación técnica del sistema
+
+Cada bloque del sistema se cerró con pruebas automatizadas en sus tres paquetes: el código compartido, que contiene el dominio y el cálculo; el Worker, que atiende la sincronización; y la aplicación. La Tabla 6.1 muestra el crecimiento de esas suites desde la base del producto hasta el corte.
+
+**Tabla 6.1**
+
+*Pruebas automatizadas por paquete y por bloque*
+
+| Bloque | Evidencia | Compartido | Worker | Aplicación |
+|---|---|---:|---:|---:|
+| Base del producto y catálogo | E-012 | 47 | 82 | 55 |
+| Cotizador, después de su revisión adversarial | E-015 | 74 | 100 | 163 |
+| Pedidos, pagos y comprobante | E-017 | 93 | 115 | 267 + 9 |
+| Clientes, al iniciar 134-A | E-021 | 103 | — | 397 + 9 |
+| Corte del 8 de diciembre (`main`, `e22c405`) | Ejecución de este capítulo | 111 | 128 | 537 + 9 |
+
+*Nota.* Elaboración propia. En la aplicación, el primer número corresponde a pruebas de Vitest y el segundo a pruebas de Node. E-021 no registró el Worker en su línea base. La última fila se obtuvo al ejecutar `npm test` en los tres paquetes el 8 de diciembre de 2026: 11 archivos en el código compartido, 15 en el Worker y 51 en la aplicación, todos aprobados.
+
+Al corte, las tres suites suman 785 pruebas aprobadas y ninguna fallida. Además, cada solicitud de integración ejecuta en integración continua la comprobación de tipos, las pruebas y la exportación web del producto, y valida las especificaciones y la paridad de las instrucciones del proyecto en Ubuntu, Windows y macOS con dos versiones de Node.js. Las pruebas cubren los riesgos que el capítulo I asignó al sistema:
+
+- **Exactitud del cálculo.** El motor reprodujo al centavo cinco casos privados y un caso diagnóstico (E-013). El editor en el lugar conservó el precio y la ganancia al centavo en siete casos de ajuste (E-022).
+- **Privacidad de lo que se comparte.** La tarjeta de la cotización y el comprobante del pedido se generan desde una proyección pública; las pruebas con valores centinela comprobaron que no salieran costos, notas, teléfonos ni imágenes de referencia (E-015 y E-017).
+- **Trabajo sin conexión.** Dos pedidos creados en modo avión en el Galaxy S21 conservaron sus folios al sincronizar con QA, y los borradores se recuperaron en Edge y Chrome después de cerrar y reabrir sin conexión (E-017 y E-018).
+- **Integridad de los pedidos.** Con fallos inyectados, la conversión de una cotización en pedido no dejó filas parciales y el reintento devolvió el mismo resultado (E-017).
+
+Estos resultados acreditan el comportamiento probado en los entornos indicados. No acreditan el funcionamiento con los datos y los dispositivos definitivos de MACA, que se comprobará en el piloto.
+
+## 6.2 Comparación del cálculo con la hoja del taller
 
 Se cotizó un ramo ficticio de dos tallos. Un paquete de tres unidades tenía un costo de $300.00. La app se ejecutó en «Porcentajes de antes (como en tu Excel)» y se recalculó una copia temporal del libro con LibreOffice Calc en modo local. Se compararon el costo y tres precios de referencia por caso, al centavo. La tercera prueba calculó el precio completo con una fórmula equivalente de costo más margen en una celda de prueba. [E-020](../evidence/E-020-prices-and-discounts.md#comparación-con-excel).
 
-**Tabla 6.1. Costo y precios de referencia del ramo ficticio, en pesos mexicanos**
+**Tabla 6.2**
+
+*Costo y precios de referencia del ramo ficticio, en pesos mexicanos*
 
 | Configuración | Multiplicadores | Costo | Precios de la hoja | Precios de la app | Diferencia hoja − app (costo / referencias) |
 |---|---|---:|---|---|---|
@@ -12,6 +47,48 @@ Se cotizó un ramo ficticio de dos tallos. Un paquete de tres unidades tenía un
 | Niveles 100/90/60 | ×2.6 · ×2.34 · ×1.56 | $200.00 | $520.00 · $468.00 · $312.00 | $520.00 · $468.00 · $312.00 | $0.00 / $0.00 · $0.00 · $0.00 |
 | Completo con costo más margen | ×2.5 · ×2.34 · ×1.56 | $200.00 | $500.00 · $468.00 · $312.00 | $500.00 · $468.00 · $312.00 | $0.00 / $0.00 · $0.00 · $0.00 |
 
-*Fuente. Elaboración propia con un ramo ficticio y la copia recalculada, documentada en E-020.*
+*Nota.* Elaboración propia con un ramo ficticio y la copia recalculada, documentada en [E-020](../evidence/E-020-prices-and-discounts.md#comparación-con-excel).
 
 La pestaña principal acopla sus tres columnas de precio. Se fijó un factor a la vez en la fórmula de referencia de la hoja para comparar los factores independientes de la app. Para ilustrar esa diferencia, una lectura simultánea del caso ficticio con el completo fijado en ×2.6 y una referencia en ×1.8 produce $160.00 en la columna acoplada, frente a $350.00 al configurar ×1.75 como referencia independiente. El resultado valida el cálculo por referencia bajo entradas equivalentes. La disposición original de las columnas requiere esa distinción al interpretar los resultados.
+
+## 6.3 Accesibilidad y revisión del diseño
+
+La accesibilidad se verificó con mediciones en el navegador y en el teléfono de prueba, no con usuarias. En Edge a 360 × 800 se revisaron 166 observaciones de controles en 21 vistas de Pedidos, todas con un objetivo táctil de al menos 48 × 48 px (E-017); el Catálogo B mantuvo esa medida en sus pestañas, su buscador y sus controles, y en el Galaxy S21 las opciones de foto del insumo midieron 48 dp (E-034). El subrayado que marca la opción elegida en Precios y descuentos alcanzó un contraste de 4.16:1 (E-020). Con el texto al 200 %, ninguna palabra se parte en las pantallas revisadas a 320 y 360 px, y una prueba del contrato de diseño impide reintroducir el problema (E-035).
+
+Cada pantalla nueva pasó por el protocolo de diseño descrito en el capítulo V: alternativas, una crítica externa y pruebas en frío con un modelo local que solo ve la captura. Esas pruebas se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño que Ignacio eligió, la falla quedó registrada como aceptada por él (E-035 y E-036). El recorrido completo con TalkBack y la prueba de usabilidad con las floristas permanecen pendientes: `[PENDIENTE: medición con MACA]`.
+
+## 6.4 Línea base del tiempo de cotización
+
+La hipótesis del capítulo I compara el tiempo activo de cotizar con la hoja de cálculo y con el sistema (sección 1.4; D-050). Cada florista cronometra cinco casos con cada método, en dos tandas registradas en un formulario, y la mediana de cada método se calcula sobre los pares completos. El 6 de diciembre de 2026 una florista envió los dos primeros tiempos con la hoja de cálculo (Tabla 6.3).
+
+**Tabla 6.3**
+
+*Primeros tiempos de la línea base con la hoja de cálculo*
+
+| Caso | Encargo | Tiempo activo |
+|---|---|---:|
+| A | Unas tres variedades de flor, con la receta conocida | 1:00 (60 s) |
+| B | Más de tres variedades de flor | 1:27 (87 s) |
+
+*Nota.* Elaboración propia con los tiempos que una florista reportó el 6 de diciembre de 2026 (#23). Ambos se detuvieron con el mensaje para el cliente listo, como el quinto caso del protocolo.
+
+Los dos tiempos son 2 de los 10 casos previstos con la hoja de cálculo. Por eso no se reporta una mediana ni se fija todavía el umbral de la hipótesis, que será la mitad de la mediana con la hoja cuando la línea base esté completa (D-050). Como ambos tiempos terminan con el mensaje listo, solo entran en la mediana si en el formulario corresponden al quinto caso o si se repiten hasta el precio final.
+
+La misma florista estimó que, en la práctica, la florería tarda de 30 minutos a una hora y media en contestar, porque posponen la cotización (florista de MACA, comunicación personal, 6 de diciembre de 2026). Esa cifra es una estimación autoinformada del tiempo de respuesta, no un tiempo cronometrado, y se reporta aparte como indicador complementario. La diferencia entre los dos indicadores sugiere que el costo principal de cotizar está en la espera antes de empezar y no en el cálculo mismo; esta lectura se contrastará con la estimación posterior al piloto.
+
+**Resultado de la hipótesis:** `[PENDIENTE: medición con MACA]`.
+
+## 6.5 Resultados pendientes con MACA
+
+Los siguientes resultados dependen de actividades que no se habían realizado al corte. Se reportarán solo a partir de sus registros (CA-SES, CA-CAP y CA-ENT):
+
+- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de #23, después de la entrega y una demostración breve.
+- **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda.
+- **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4.
+- **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones.
+
+`[PENDIENTE: medición con MACA]`
+
+## Conclusiones del capítulo
+
+Al 8 de diciembre de 2026, los resultados verificados son técnicos: 785 pruebas automatizadas aprobadas, la exactitud del cálculo al centavo frente a la hoja del taller en tres configuraciones, la privacidad de lo que se comparte y el trabajo sin conexión en los entornos de prueba. La línea base del tiempo de cotización empezó con dos tiempos de una florista, insuficientes para calcular una mediana. La hipótesis, la usabilidad, el piloto y el impacto se evaluarán con los registros de MACA, sin sustituirlos por las pruebas técnicas.

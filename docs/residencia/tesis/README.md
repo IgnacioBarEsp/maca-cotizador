@@ -6,6 +6,8 @@ El capítulo V quedó archivado el 30 de noviembre de 2026 tras la revisión adv
 
 La introducción general, las competencias y el glosario quedaron archivados el 30 de noviembre de 2026 tras la revisión adversarial (#143). La introducción y el capítulo I declaran provisional el diseño de medición, cuyas decisiones se confirmarán con MACA.
 
+El 8 de diciembre de 2026 la tesis se puso al día para la revisión de avance del asesor interno (#205). El capítulo V describe el sistema a esa fecha. El [capítulo VI](capitulo-6-resultados.md) reúne la verificación técnica, la comparación con la hoja del taller y la línea base parcial del tiempo; los resultados con MACA siguen marcados como pendientes.
+
 ## Qué se entrega
 
 El reporte final de residencia del TecNM (Anexo XXVIII), redactado como tesis profesional. Se entrega en PDF por Classroom a más tardar el 18 de diciembre de 2026. Lo califican los asesores interno y externo con el Anexo XXX.
@@ -23,7 +25,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | III. Marco teórico | Fundamentos y herramientas, cada una con su historia, su justificación y sus fuentes | 10 | 10 |
 | IV. Metodología | Desarrollo guiado por especificaciones (SDD), diseño centrado en el usuario y procedimiento de las actividades | 11 | 5 |
 | [V. Desarrollo del sistema](capitulo-5-desarrollo.md) | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
-| VI. Resultados | Pruebas, métricas contra la línea base, usabilidad, impacto económico y social | 12 y 13 | (con V) |
+| [VI. Resultados](capitulo-6-resultados.md) | Pruebas, métricas contra la línea base, usabilidad, impacto económico y social | 12 y 13 | (con V) |
 | [Conclusiones](conclusiones.md) | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
 | [Competencias](competencias.md) | Competencias desarrolladas o aplicadas | 15 | 3 |
 | Fuentes de información | Referencias en APA 7 | 16 | 2 |
@@ -31,7 +33,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 
 Los capítulos V y VI pesan 45 de 100 puntos. Por eso se alimentan durante todo el desarrollo con las evidencias E-0xx y las capturas de antes y después.
 
-El [apartado de comparación de precios del capítulo VI](capitulo-6-resultados.md#comparación-del-cálculo-con-la-hoja-del-taller) incorpora los resultados ficticios de #121. La redacción y aprobación del resto del capítulo sigue su ciclo.
+El [apartado de comparación de precios del capítulo VI](capitulo-6-resultados.md#62-comparación-del-cálculo-con-la-hoja-del-taller) incorpora los resultados ficticios de #121. La redacción y aprobación del resto del capítulo sigue su ciclo.
 
 ## Cómo se escribe cada capítulo
 
@@ -84,7 +86,7 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 
 ### Portada y prueba del exportador
 
-La portada usa marcadores por omisión. Para un ensayo con datos autorizados, usar `node scripts/thesis/exportar.mjs --cover ruta/al/archivo-privado.json`. El JSON admite las claves `documento`, `institucion`, `programa`, `titulo`, `alumno`, `control`, `asesorInterno`, `asesorExterno`, `empresa`, `lugarFecha` y `periodo`. Las claves omitidas conservan sus marcadores. El archivo de portada se mantiene fuera de Git.
+La portada usa marcadores por omisión. Para un ensayo con datos autorizados, usar `node scripts/thesis/exportar.mjs --cover ruta/al/archivo-privado.json`. El JSON admite las claves `documento`, `institucion`, `programa`, `titulo`, `alumno`, `control`, `etiquetaAsesorInterno`, `asesorInterno`, `etiquetaAsesorExterno`, `asesorExterno`, `empresa`, `lugarFecha` y `periodo`. Las claves omitidas conservan sus marcadores. El archivo de portada se mantiene fuera de Git.
 
 Ejecutar `node --test scripts/thesis/exportar.test.mjs` para comprobar marcadores, bibliografía, ensamblado, enlaces internos, detección de herramientas y publicación atómica. El exportador usa los capítulos I a V, incorpora las secciones complementarias que existan en el mismo worktree y consolida las entradas verificadas de `referencias.md`. Los enlaces a secciones del propio documento se convierten en anclas internas del PDF; los enlaces externos conservan su URL y los enlaces al repositorio privado se retiran. Las URL de la bibliografía se reconocen aunque estén escritas sin sintaxis de enlace.
 
@@ -97,5 +99,5 @@ LibreOffice 26.8.2.2 no escribe etiquetas de página en el PDF; se verifican los
 - **Asesor interno asignado:** Ricardo García Cruz (#12, resuelto en noviembre de 2026).
 - **Título registrado («sistema web»):** Ignacio propuso conservarlo el 18 de noviembre de 2026; queda pendiente de confirmación del asesor interno, porque el sistema es web y además se instala en Android desde el mismo código (D-032).
 - Confirmar el formato de citas que prefiere la academia. Se usa APA 7 mientras tanto.
-- Confirmar con el ITESZ el encabezado, el periodo y los logotipos de la portada antes de la entrega; la plantilla conserva marcadores neutros.
+- Confirmar con el ITESZ el encabezado, el periodo y los logotipos de la portada antes de la entrega; la plantilla conserva marcadores neutros. La versión de avance del 8 de diciembre toma el número de control y los nombres de los asesores de un archivo privado mediante `--cover`, y escribe la carrera como en la carta de presentación del ITESZ.
 - Confirmar la ruta de Titulación Integral (#13).
