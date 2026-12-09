@@ -1,0 +1,42 @@
+{
+  "captura": "conversion-salir.png",
+  "sha256": "20795d808a62456c575660531ea37bf95f66d9961b96af2c904e529caaa9b6e4",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T00:41:55.380Z",
+  "esperado": {
+    "proposito": "Venta en tienda: al salir sin guardar, decidir si descartas el pedido o sigues aquí",
+    "accion_principal": "Descartar el pedido: sales sin guardar la venta"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para confirmar y justificar una venta que se va a realizar sin que el cliente haya dado ningún anticipo.",
+    "accion_principal": "Guardar la venta en el sistema con las condiciones actuales de pago.",
+    "dudas": [
+      "¿Qué significa exactamente 'Pago contra entrega ficticio'?",
+      "¿Por qué esto aparece como una 'excepción'?",
+      "¿Si guardo así, el sistema me avisará después que no se ha cobrado nada?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario entendió que la acción es guardar la venta, cuando el propósito es descartarla al salir sin guardar.",
+  "primer_vistazo": {
+    "esperado": [
+      "la pregunta de descartar o seguir aquí",
+      "la venta y su entrega",
+      "Guardar venta"
+    ],
+    "miro": [
+      "el recuadro blanco grande con borde rojo en la parte superior central",
+      "la forma ovalada de color rojizo a la derecha",
+      "el texto azul en la parte inferior"
+    ],
+    "zonas": [
+      1,
+      3,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

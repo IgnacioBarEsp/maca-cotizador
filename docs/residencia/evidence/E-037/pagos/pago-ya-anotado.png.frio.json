@@ -1,0 +1,42 @@
+{
+  "captura": "pago-ya-anotado.png",
+  "sha256": "294af90ac7fca266346b7c669bf7db8402f1061d8b818d2f9b9f3fb229c180db",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T00:59:18.478Z",
+  "esperado": {
+    "proposito": "Pedidos de hoy: revisar los pagos que quedaron en duda antes de ver la agenda",
+    "accion_principal": "Ver el pedido donde quedó anotado el pago"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para revisar y conciliar los pagos que han entrado pero que aún no están asignados a un pedido específico.",
+    "accion_principal": "Si toco 'Revisar pago', creo que me llevará a una pantalla para elegir a qué pedido debo asignar ese dinero o marcarlo como recibido.",
+    "dudas": [
+      "¿Por qué las fechas dicen 2026? ¿Es un error del sistema o estamos programando pagos muy adelantados?",
+      "¿Qué significa 'Venta en tienda' al final, si no aparece en la lista de pagos por revisar?",
+      "Si esta pantalla no es ninguna de las pestañas de abajo, ¿cómo se llama esta sección o cómo regreso a mi menú principal?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de revisar pagos pendientes y la acción de asignarlos a un pedido.",
+  "primer_vistazo": {
+    "esperado": [
+      "Pagos por revisar y su importe",
+      "Ver el pedido",
+      "la agenda de hoy"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la esquina superior izquierda",
+      "la barra blanca horizontal alargada en la parte superior",
+      "el bloque de texto negro negrita en el centro"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

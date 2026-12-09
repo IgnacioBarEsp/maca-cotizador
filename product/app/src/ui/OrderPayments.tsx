@@ -8,7 +8,7 @@ import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
+import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { space, type } from './theme';
 
@@ -51,6 +51,8 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       setBusy(false);
     }
   };
+  // #204: without its box, the error is a note right under what failed: «Guardar pago» or «Confirmar anulación».
+  const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
     <Heading>{advance ? 'Anotar anticipo' : 'Anotar pago'}</Heading>
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
@@ -75,6 +77,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
           if (!cents) return;
           void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note })), paymentCue(balance, cents));
         }} />
+      {error}
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </View>}
     {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}
@@ -86,13 +89,14 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       {reversing === payment.id ? <View>
         <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
         <Button compact variant="quiet" label="Confirmar anulación" disabled={busy || !api.ordersEnabled} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
+        {error}
         <Button compact variant="quiet" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
       </View> : payment.amountCents > 0 && (reversed.has(payment.id)
         ? <Body muted>Ya se anuló este pago.</Body>
         : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
     </View>)}
     </OrderDisclosure>}
-    {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+    {reversing !== null && !payments.some((payment) => payment.id === reversing) && error}
   </>;
 }
 
@@ -192,7 +196,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
     if (await dismissNotice(opId, trace)) onOpen(orderId);
   };
 
-  return <Card>
+  // #204, alternative A: on the cream without paper; the gold drawing stays as the section's gold moment.
+  return <View style={styles.section}>
     <GoldDrawing kind="message" size={43} />
     <Heading>Pagos por revisar</Heading>
     {entries.map((entry) => {
@@ -297,10 +302,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
       );
     })}
     {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
-  </Card>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  section: { gap: space.md },
   reviewItem: { gap: space.xs },
   recovered: { gap: space.xs },
   amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },

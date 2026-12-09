@@ -16,7 +16,6 @@ describe('momentos con sonido (#116)', () => {
       "OrderWizard.tsx: 'liston'",
       "QuoteShareScreen.tsx: 'firma'",
       "QuoteShareScreen.tsx: 'firma'",
-      "RamoCard.tsx: 'petalo'",
     ]);
   });
 
@@ -38,8 +37,8 @@ describe('momentos con sonido (#116)', () => {
   });
 
   it('tocar un ramo suena antes de abrirlo, sin vibrar', () => {
-    for (const file of ['CatalogScreen.tsx', 'RamoCard.tsx']) {
-      expect(source('.', file)).toMatch(/<Tap onPress=\{\(\) => \{ playSound\('petalo'\); onPress\(\); \}\}/);
-    }
+    expect(source('.', 'CatalogScreen.tsx')).toMatch(/<Tap onPress=\{\(\) => \{ playSound\('petalo'\); onPress\(\); \}\}/);
+    // «Desde un ramo» monta la misma tarjeta de Catálogo B (#204), así que también suena.
+    expect(source('.', 'QuoteLists.tsx')).toMatch(/<CatalogRamoCard \{\.\.\.props\}/);
   });
 });

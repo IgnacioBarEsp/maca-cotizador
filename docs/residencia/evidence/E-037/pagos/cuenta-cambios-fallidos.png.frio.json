@@ -1,0 +1,42 @@
+{
+  "captura": "cuenta-cambios-fallidos.png",
+  "sha256": "31f16f1410b257ebb17dbcab72d59e0f35870bad4a3087e9ee89f1d377440b2d",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T00:55:36.694Z",
+  "esperado": {
+    "proposito": "Tu cuenta y este teléfono: saber si lo guardado llega a tu cuenta y revisar los cambios que no se pudieron guardar",
+    "accion_principal": "Guardar todo ahora: enviar a tu cuenta lo que quedó pendiente"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para ver si la información que estoy metiendo se está guardando bien en mi cuenta o si hubo errores de conexión.",
+    "accion_principal": "Creo que intentará guardar automáticamente todos los datos que quedaron pendientes por sincronizarse con mi cuenta.",
+    "dudas": [
+      "¿Por qué fallaron esos pagos específicamente?",
+      "¿Si no le doy a 'Guardar todo ahora', se va a borrar lo que hice?",
+      "¿Qué significa que un pago ya quedó anotado pero el otro no?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de verificar la sincronización y la acción de guardar los datos pendientes.",
+  "primer_vistazo": {
+    "esperado": [
+      "Tu cuenta y lo que guardas",
+      "los cambios que no se pudieron guardar",
+      "Guardar todo ahora"
+    ],
+    "miro": [
+      "el encabezado grande y oscuro en la parte superior",
+      "la barra de navegación con iconos en la base",
+      "el bloque de texto denso en el centro"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

@@ -13,18 +13,19 @@ import { useQuoteClock } from '../quote/useQuoteClock';
 import type { SessionApi } from '../shell/useSession';
 import { useBack } from './back';
 import { PaymentReview } from './OrderPayments';
-import { ActionRow, ActionRows, AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, Tag, Tap } from './kit';
+import { ActionRow, ActionRows, AmountPanel, Body, Button, Heading, Notice, Row, Screen, SearchBox, StateText, Tap } from './kit';
 import { OrderDisclosure, TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
 
 export function OrderStatus({ order }: { order: OrderRecord }) {
-  return <Tag tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
+  return <StateText tone={order.state === 'cancelado' ? 'danger' : order.state === 'pendiente_anticipo' ? 'gold' : 'sage'}>
     {orderLabel(order.state, order.modality)}
-  </Tag>;
+  </StateText>;
 }
 
 export function PendingOrder({ order, onRetry }: { order: OrderRecord; onRetry: () => void }) {
-  if (order.practice) return <Tag tone="neutral">Práctica</Tag>;
+  // A practice order says so in the client and folio line of OrderDetail (#204), so nothing is left to retry here.
+  if (order.practice) return null;
   if (!order.pending) return null;
   return <View>
     <Notice tone="warn">Por guardar en tu cuenta</Notice>
