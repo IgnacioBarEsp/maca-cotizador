@@ -284,6 +284,8 @@ Barboza Espinoza, I. (2026v). *Readiness gates* [Documento interno del proyecto]
 
 Barboza Espinoza, I. (2026w). *Project Engineering OS* (Versión 1.0.0) [Software]. GitHub. https://github.com/IgnacioBarEsp/project-engineering-os
 
+Barboza Espinoza, I. (2026x, 24 de septiembre). *Project Engineering OS: base de trabajo libre para que equipos y semilleros usen inteligencia artificial sin alucinaciones, con orden verificable y bajo costo* [Ponencia]. 6.º Congreso Nacional y 3.º Congreso Internacional de Semilleros de Investigación y Emprendimiento (CONASIE 2026), Universidad de Córdoba, Colombia. https://github.com/IgnacioBarEsp/project-engineering-os/blob/main/docs/presentations/2026-09-24-congreso.pdf
+
 Bradner, S. (1997). *Key words for use in RFCs to indicate requirement levels* (RFC 2119). RFC Editor. https://www.rfc-editor.org/rfc/rfc2119
 
 Cucumber Open. (s. f.-a). *Behaviour-driven development*. Recuperado el 27 de noviembre de 2026, de https://cucumber.io/docs/bdd/
@@ -344,6 +346,7 @@ Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27
 | Barboza Espinoza (2026h–2026t) | Flujo SDD, fuentes de verdad, Plan de experiencia, sistema de evidencia, backlog/horas, criterios `CA-*`, evidencias `E-006`, `E-009`, `E-010`, `E-012`, `E-014` y `E-015`, y plan aprobado de la tesis | Archivos directos en `docs/engineering/` y `docs/residencia/` de `main` | 28 nov 2026 |
 | Barboza Espinoza (2026u) | Conteo en la compuerta de archivo, alcance de las tres pruebas de Node y remediación | `readiness.json` y tarea 8.2 del cambio archivado del cotizador | 28 nov 2026 |
 | Barboza Espinoza (2026v) | Compuerta previa a la propuesta y resultados `PASS`, `FAIL` y `EXCEPTION` | `docs/engineering/READINESS_GATES.md` | 28 nov 2026 |
+| Barboza Espinoza (2026x) | Nombre del congreso, título de la ponencia, fecha y modalidad a distancia | Invitación del comité organizador de la Universidad de Córdoba (17 sep 2026) y diapositivas publicadas en el repositorio | 8 dic 2026 |
 | Barboza Espinoza (2026w) | Proyecto de código abierto, licencia MIT, fecha de creación y paquete de npm | Repositorio público (creado el 23 jul 2026, licencia MIT) y registro de npm de `create-project-engineering-os` (0.0.0 del 23 jul 2026) | 8 dic 2026 |
 
 ### Letras de las referencias del capítulo IV

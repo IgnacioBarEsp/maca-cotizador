@@ -24,7 +24,7 @@ Durante el cierre del cotizador, la revisión automática de deuda técnica detu
 
 ### 4.2.2 Project Engineering OS: la base del repositorio
 
-Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026w). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010; Barboza Espinoza, 2026r). El autor presentó el proyecto en una conferencia en Colombia [PENDIENTE: nombre y fecha del evento].
+Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026w). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010; Barboza Espinoza, 2026r). El autor lo presentó como ponencia a distancia el 24 de septiembre de 2026 en el 6.º Congreso Nacional y 3.º Congreso Internacional de Semilleros de Investigación y Emprendimiento (CONASIE 2026), organizado por la Universidad de Córdoba, en Colombia (Barboza Espinoza, 2026x).
 
 La herramienta instala en un repositorio nuevo las reglas de trabajo que describe este capítulo:
 
