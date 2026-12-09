@@ -85,8 +85,9 @@ const anchors = new Map([
   ["capitulo-6-resultados.md", "capítulo-vi.-resultados"],
   ["conclusiones.md", "conclusiones"],
   ["referencias.md", "fuentes-de-información"],
-  ["competencias.md", "competencias"],
-  ["glosario.md", "glosario"],
+  ["competencias.md", "competencias-desarrolladas-o-aplicadas"],
+  ["glosario.md", "anexo-a.-glosario"],
+  ["anexos.md", "anexos"],
 ]);
 const privateRepository = /^https?:\/\/(?:www\.)?github\.com\/IgnacioBarEsp\/maca-cotizador(?:\/|$)/i;
 
@@ -141,7 +142,17 @@ export function assemble(sourceDir, template, cover = {}) {
   const bibliography = references(text(path.join(sourceDir, "referencias.md"))).map(normalizeLinks);
   if (!bibliography.length) throw new Error("La bibliografía no contiene entradas.");
   sections.push("# Fuentes de información\n\n" + style("Thesis Reference", bibliography.join("\n\n")));
-  optional("glosario.md");
+  const annexFile = path.join(sourceDir, "anexos.md");
+  if (existsSync(annexFile)) {
+    // The glossary becomes Anexo A inside the Anexos chapter of the Anexo XXVIII.
+    const glossaryFile = path.join(sourceDir, "glosario.md");
+    const glossary = existsSync(glossaryFile)
+      ? text(glossaryFile).replace(/^# Glosario[ \t]*\r?\n/, "## Anexo A. Glosario\n").replace(/^(#{2,5}) (?!Anexo A\.)/gm, "#$1 ")
+      : "";
+    sections.push(chapter(text(annexFile).replace("<!-- THESIS-GLOSARIO -->", glossary.trim()), sourceDir));
+  } else {
+    optional("glosario.md");
+  }
   return sections.join("\n\n");
 }
 
@@ -280,6 +291,25 @@ function inputCover(file) {
   return data;
 }
 
+const logoSlots = ["arribaIzquierda", "arribaDerecha", "abajoIzquierda", "abajoDerecha"];
+
+// The cover logos are institutional images kept outside Git; the private JSON names their paths.
+export function coverLogos(data = {}) {
+  const { logos, ...fields } = data;
+  if (logos === undefined) return { fields, logos: {} };
+  if (!logos || typeof logos !== "object" || Array.isArray(logos)) throw new Error("Los logotipos deben ser un objeto.");
+  const result = {};
+  for (const [slot, file] of Object.entries(logos)) {
+    if (!logoSlots.includes(slot) || typeof file !== "string" || !/\.(png|jpe?g)$/i.test(file)) {
+      throw new Error("Logotipo de portada inválido.");
+    }
+    const resolved = path.resolve(file);
+    if (!existsSync(resolved) || !statSync(resolved).isFile()) throw new Error("No existe el logotipo de portada: " + slot);
+    result[slot] = resolved;
+  }
+  return { fields, logos: result };
+}
+
 function tool(binary, args, label) {
   const result = spawnSync(binary, args, { cwd: thesis, encoding: "utf8", windowsHide: true, timeout: 240000 });
   if (result.error || result.status !== 0) {
@@ -292,7 +322,8 @@ export async function run(args) {
     throw new Error("Uso: node scripts/thesis/exportar.mjs [--cover archivo-privado.json]");
   }
   const { pandoc, office, uno } = resolveTools();
-  const content = assemble(thesis, text(path.join(here, "preliminares.md")), inputCover(args[1]));
+  const { fields, logos } = coverLogos(inputCover(args[1]));
+  const content = assemble(thesis, text(path.join(here, "preliminares.md")), fields);
   const dist = path.join(thesis, "dist");
   mkdirSync(dist, { recursive: true });
   if (path.dirname(realpathSync(dist)) !== realpathSync(thesis)) throw new Error("La ruta de salida debe estar dentro de la tesis.");
@@ -307,7 +338,7 @@ export async function run(args) {
     const pdf = path.join(temporary, "tesis.pdf");
     writeFileSync(source, content, "utf8");
     tool(pandoc, [
-      source, "--from=markdown+autolink_bare_uris", "--to=docx", "--metadata=lang:es-MX",
+      source, "--from=markdown+autolink_bare_uris+lists_without_preceding_blankline", "--to=docx", "--metadata=lang:es-MX",
       "--resource-path=" + thesis, "--reference-doc=" + path.join(here, "reference.docx"), "--output=" + raw,
     ], "Pandoc");
     const profile = pathToFileURL(profileDir).href;
@@ -316,7 +347,9 @@ export async function run(args) {
       "--accept=pipe,name=" + pipe + ";urp;StarOffice.ServiceManager",
     ], { windowsHide: true, stdio: "ignore" });
     processOffice.on("error", () => {});
-    tool(uno, [path.join(here, "maquetar.py"), pipe, raw, docx, pdf], "LibreOffice");
+    const logoFile = path.join(temporary, "logos.json");
+    writeFileSync(logoFile, JSON.stringify(logos), "utf8");
+    tool(uno, [path.join(here, "maquetar.py"), pipe, raw, docx, pdf, logoFile], "LibreOffice");
     for (const filename of ["tesis.docx", "tesis.pdf"]) {
       if (!statSync(path.join(temporary, filename)).size) throw new Error("Artefacto vacío: " + filename);
     }

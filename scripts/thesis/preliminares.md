@@ -6,26 +6,60 @@
 
 ::: {custom-style="Thesis Cover Title"}
 {{documento}}
+:::
 
-{{titulo}}
+::: {custom-style="Thesis Cover Label"}
+Nombre del proyecto:
+:::
+
+::: {custom-style="Thesis Cover Project"}
+«{{titulo}}»
+:::
+
+::: {custom-style="Thesis Cover Label"}
+Periodo:
 :::
 
 ::: {custom-style="Thesis Cover Text"}
-Presenta
+{{periodo}}
+:::
 
+::: {custom-style="Thesis Cover Label"}
+Presenta:
+:::
+
+::: {custom-style="Thesis Cover Text"}
 {{alumno}}
 
 {{control}}
+:::
 
-{{etiquetaAsesorInterno}}: {{asesorInterno}}
+::: {custom-style="Thesis Cover Label"}
+{{etiquetaAsesorInterno}}:
+:::
 
-{{etiquetaAsesorExterno}}: {{asesorExterno}}
+::: {custom-style="Thesis Cover Text"}
+{{asesorInterno}}
+:::
 
-Empresa: {{empresa}}
+::: {custom-style="Thesis Cover Label"}
+{{etiquetaAsesorExterno}}:
+:::
 
+::: {custom-style="Thesis Cover Text"}
+{{asesorExterno}}
+:::
+
+::: {custom-style="Thesis Cover Label"}
+Empresa:
+:::
+
+::: {custom-style="Thesis Cover Text"}
+{{empresa}}
+:::
+
+::: {custom-style="Thesis Cover Label"}
 {{lugarFecha}}
-
-Periodo: {{periodo}}
 :::
 
 THESISFRONTSTART

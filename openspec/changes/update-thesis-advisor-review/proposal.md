@@ -12,6 +12,7 @@ El asesor interno pidió revisar el avance de la tesis. El capítulo V se quedó
 - Capítulo VI con la verificación técnica (suites actuales), la comparación con la hoja, accesibilidad, la línea base parcial de tiempo y los resultados pendientes con MACA.
 - Resumen, sección 4.8.1, conclusiones de los objetivos 3, 5 y 6, introducción general e índice de la tesis al mismo corte.
 - Nombre de la carrera como en la carta de presentación del ITESZ.
+- Formato de la tesis de ejemplo del ITESZ en el exportador: portada con etiquetas y logotipos privados, página propia por capítulo, sangría y pies en 10 puntos; Anexos con el glosario y los rubros 13, 17 y 18 marcados como pendientes.
 
 ## Capabilities
 
@@ -21,12 +22,13 @@ Ninguna.
 
 ### Modified Capabilities
 
-- `residency-thesis`: estado del capítulo V y contenido del capítulo VI.
+- `residency-thesis`: estado del capítulo V, contenido del capítulo VI y formato del exportador.
 
 ## Impact
 
-- **Documentación:** capítulos IV, V y VI, introducción, conclusiones, resumen e índice de la tesis.
+- **Documentación:** capítulos IV, V y VI, introducción, conclusiones, competencias, anexos, resumen e índice de la tesis.
+- **Exportador:** `scripts/thesis/` (plantilla, portada, maquetación y pruebas).
 - **Fuentes:** evidencias E-012 a E-036, D-050, #23 y la carta de presentación del ITESZ.
 - **Riesgos:** presentar trabajo técnico como impacto, o exponer datos privados.
-- **Rollback:** revertir el PR; no toca código, datos ni servicios.
-- **No objetivos:** resultados con MACA, agradecimientos, anexos, entrega en Classroom (#71) y producto.
+- **Rollback:** revertir el PR; no toca el producto, datos ni servicios.
+- **No objetivos:** resultados con MACA, agradecimientos, contenido de los anexos B a D, portada al estilo de las clases, entrega en Classroom (#71) y producto.

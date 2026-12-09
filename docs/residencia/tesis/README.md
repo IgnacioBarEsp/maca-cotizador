@@ -25,11 +25,11 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | III. Marco teórico | Fundamentos y herramientas, cada una con su historia, su justificación y sus fuentes | 10 | 10 |
 | IV. Metodología | Desarrollo guiado por especificaciones (SDD), diseño centrado en el usuario y procedimiento de las actividades | 11 | 5 |
 | [V. Desarrollo del sistema](capitulo-5-desarrollo.md) | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
-| [VI. Resultados](capitulo-6-resultados.md) | Pruebas, métricas contra la línea base, usabilidad, impacto económico y social | 12 y 13 | (con V) |
+| [VI. Resultados](capitulo-6-resultados.md) | Pruebas, métricas contra la línea base, usabilidad, impacto económico y actividades sociales | 12 y 13 | (con V) |
 | [Conclusiones](conclusiones.md) | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
 | [Competencias](competencias.md) | Competencias desarrolladas o aplicadas | 15 | 3 |
 | Fuentes de información | Referencias en APA 7 | 16 | 2 |
-| Anexos | Manual de usuario, carta de autorización, [glosario](glosario.md) y evidencias | 17 y 18 | — |
+| [Anexos](anexos.md) | A. [Glosario](glosario.md); B. manual de usuario, C. carta de autorización y D. registros de productos, pendientes | 17 y 18 | — |
 
 Los capítulos V y VI pesan 45 de 100 puntos. Por eso se alimentan durante todo el desarrollo con las evidencias E-0xx y las capturas de antes y después.
 
@@ -86,13 +86,13 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 
 ### Portada y prueba del exportador
 
-La portada usa marcadores por omisión. Para un ensayo con datos autorizados, usar `node scripts/thesis/exportar.mjs --cover ruta/al/archivo-privado.json`. El JSON admite las claves `documento`, `institucion`, `programa`, `titulo`, `alumno`, `control`, `etiquetaAsesorInterno`, `asesorInterno`, `etiquetaAsesorExterno`, `asesorExterno`, `empresa`, `lugarFecha` y `periodo`. Las claves omitidas conservan sus marcadores. El archivo de portada se mantiene fuera de Git.
+La portada usa marcadores por omisión. Para un ensayo con datos autorizados, usar `node scripts/thesis/exportar.mjs --cover ruta/al/archivo-privado.json`. El JSON admite las claves `documento`, `institucion`, `programa`, `titulo`, `alumno`, `control`, `etiquetaAsesorInterno`, `asesorInterno`, `etiquetaAsesorExterno`, `asesorExterno`, `empresa`, `lugarFecha` y `periodo`. Las claves omitidas conservan sus marcadores. La clave opcional `logos` asigna una imagen PNG o JPG a `arribaIzquierda`, `arribaDerecha`, `abajoIzquierda` o `abajoDerecha`; los logotipos institucionales tampoco se versionan. El archivo de portada se mantiene fuera de Git.
 
 Ejecutar `node --test scripts/thesis/exportar.test.mjs` para comprobar marcadores, bibliografía, ensamblado, enlaces internos, detección de herramientas y publicación atómica. El exportador usa los capítulos I a V, incorpora las secciones complementarias que existan en el mismo worktree y consolida las entradas verificadas de `referencias.md`. Los enlaces a secciones del propio documento se convierten en anclas internas del PDF; los enlaces externos conservan su URL y los enlaces al repositorio privado se retiran. Las URL de la bibliografía se reconocen aunque estén escritas sin sintaxis de enlace.
 
-El Anexo XXVIII fija la estructura. La plantilla toma del ejemplo del ITESZ el papel carta, Arial de 12 puntos y el interlineado de 1.5 en el cuerpo. La portada de prueba prescinde de logotipos y mantiene los campos por completar. Los preliminares usan numeración romana (i, ii, …) y 3.0 cm de margen izquierdo; el cuerpo reinicia en 1 con 2.5 cm. El índice general incluye los índices de Figuras y de Tablas, que aparecen en ese orden y enlazan a su página. El resumen y los agradecimientos llevan marcadores mientras se completa el informe.
+El Anexo XXVIII fija la estructura. La plantilla toma del ejemplo del ITESZ el papel carta, Arial de 12 puntos, el interlineado de 1.5 y la sangría de primera línea en el cuerpo, la portada con etiquetas en negritas y logotipos en las esquinas, la página propia de cada capítulo con su título centrado en 36 puntos y los pies de tabla y figura en 10 puntos. Las citas y la lista de fuentes siguen APA 7 en lugar de la bibliografía numerada del ejemplo; ningún formato del ITESZ consultado fija el estilo de citas. Sin archivo de portada, los campos conservan sus marcadores. Los preliminares usan numeración romana (i, ii, …) y 3.0 cm de margen izquierdo; el cuerpo reinicia en 1 con 2.5 cm. El índice general incluye los índices de Figuras y de Tablas, que aparecen en ese orden y enlazan a su página. El resumen y los agradecimientos llevan marcadores mientras se completa el informe.
 
-LibreOffice 26.8.2.2 no escribe etiquetas de página en el PDF; se verifican los números visibles y los destinos de los índices. El encabezado institucional, el periodo y los logotipos de la portada siguen pendientes de confirmación con el ITESZ y no se inventan en la plantilla.
+LibreOffice 26.8.2.2 no escribe etiquetas de página en el PDF; se verifican los números visibles y los destinos de los índices. La portada alternativa con el estilo de las portadas de clase de Ignacio (Times New Roman, líneas y logotipos del TecNM y de ITIC) queda para después, a decisión suya del 8 de diciembre de 2026.
 
 ## Pendientes con el ITESZ
 

@@ -14,11 +14,13 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Capítulo VI con §6.1 a §6.5 y Tablas 6.1 a 6.3. Evidencia: `capitulo-6-resultados.md`; suites ejecutadas sobre `e22c405`: Shared 11 archivos y 111 pruebas, Worker 15 y 128, App 51 y 537 de Vitest más 9 de Node, todas PASS.
 - [x] Resumen, introducción, §4.8.1, conclusiones, referencias e índice de la tesis al mismo corte. Evidencia: resumen de 250 palabras sin la línea de palabras clave.
 - [x] Nombre de la carrera como en la carta de presentación. Evidencia: capítulos I y II y portada.
-- [x] Etiquetas de asesores configurables y anclas del capítulo VI y de las conclusiones en el exportador. Evidencia: `node --test scripts/thesis/exportar.test.mjs`, 6 PASS y 0 FAIL.
+- [x] Etiquetas de asesores configurables y anclas del capítulo VI y de las conclusiones en el exportador. Evidencia: `node --test scripts/thesis/exportar.test.mjs`, 6 PASS y 0 FAIL en ese momento.
+
+- [x] Formato de la tesis de ejemplo del ITESZ y Anexos (D5, D6). Evidencia: `reference.docx`, `maquetar.py`, `preliminares.md`, `exportar.mjs`, `anexos.md` y §6.6; `node --test scripts/thesis/exportar.test.mjs`, 7 PASS y 0 FAIL; portada, página de capítulo, cuerpo y Anexos revisados en imagen.
 
 ## Calidad y cierre
 
-- [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
+- [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas y, tras el formato, de 150; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
 - [ ] Ejecutar `npm run openspec:validate` y los comprobadores de documentación.
 - [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
 - [ ] Archivar el change y cerrar #205 mediante PR.

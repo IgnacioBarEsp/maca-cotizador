@@ -89,6 +89,10 @@ Los siguientes resultados dependen de actividades que no se habían realizado al
 
 `[PENDIENTE: medición con MACA]`
 
+## 6.6 Actividades sociales realizadas en la empresa
+
+El rubro 13 del Anexo XXVIII pide las actividades sociales realizadas en la empresa, si es el caso (Tecnológico Nacional de México, 2015, p. 217). [PENDIENTE: confirmar si durante la residencia se realizaron actividades sociales en MACA D'tallitos Florales.]
+
 ## Conclusiones del capítulo
 
 Al 8 de diciembre de 2026, los resultados verificados son técnicos: 785 pruebas automatizadas aprobadas, la exactitud del cálculo al centavo frente a la hoja del taller en tres configuraciones, la privacidad de lo que se comparte y el trabajo sin conexión en los entornos de prueba. La línea base del tiempo de cotización empezó con dos tiempos de una florista, insuficientes para calcular una mediana. La hipótesis, la usabilidad, el piloto y el impacto se evaluarán con los registros de MACA, sin sustituirlos por las pruebas técnicas.

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 205,
+  "change": "update-thesis-advisor-review",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate (validate --all --strict --no-interactive): 19 passed y 0 failed; update-thesis-advisor-review válido en modo estricto (8 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/tesis/README.md, capitulo-5-desarrollo.md, capitulo-6-resultados.md, conclusiones.md, introduccion-general.md, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 6 pass y 0 fail; node scripts/thesis/exportar.mjs --cover <archivo privado> generó dist/tesis.docx y dist/tesis.pdf de 139 páginas, ignorados por Git (8 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los archivos Markdown cambiados o nuevos respecto de origin/main: 222 enlaces relativos y anclas, 0 rotos (8 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que enlaza los capítulos V y VI y las conclusiones. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "PENDIENTE de la revisión adversarial.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
+      "justification": "Issue con historia original, enriquecida y bloque pre-propose; npm run sdd:ready:propose -- --issue 205: PASS 13, FAIL 0 antes de crear el change (8 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
+      "justification": "PENDIENTE.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-advisor-review/proposal.md",
+      "justification": "Change de documentación: solo la superficie documentation y el exportador de la tesis; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-advisor-review/residency-state-review.json",
+      "justification": "Seis guías revisadas el 8 de diciembre de 2026; se actualizó la guía 04 con el hito de #205.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/update-thesis-advisor-review/brownfield-baseline.md",
+      "justification": "Dos derivas registradas: el capítulo V presentaba como pendientes #121 y 134-A, ya integrados el 1 de diciembre; y la carrera se escribía «y Comunicaciones», distinto de la carta de presentación del ITESZ («y las Comunicaciones»).",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; solo hay documentación y el exportador de la tesis.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura los capítulos IV a VI, el resumen, la introducción, las conclusiones, el índice, la historia, la guía 04 y el exportador a su texto previo; la portada privada no está en Git y no se ve afectada.",
+    "justification": "Change de documentación."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

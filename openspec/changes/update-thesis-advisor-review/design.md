@@ -16,6 +16,14 @@ Los datos de la portada (número de control y nombres de los asesores) se pasan 
 
 Se usa el de la carta de presentación del ITESZ y del reporte preliminar: «Ingeniería en Tecnologías de la Información y las Comunicaciones».
 
+## D5. Formato de la tesis de ejemplo del ITESZ
+
+Ignacio pidió el 8 de diciembre de 2026 cotejar fuente, tamaño, APA y estructura con el formato del ITESZ y la tesis de ejemplo. Se adoptan del ejemplo la sangría de primera línea, la página propia de cada capítulo con su título en Arial negrita de 36 puntos, los pies de tabla y figura en 10 puntos y la portada con etiquetas en negritas. Ignacio eligió la portada del ejemplo con logotipos y dejó para después la de sus portadas de clase. Los logotipos se leen de rutas del JSON privado y no se versionan. Se conserva APA 7: ningún formato del ITESZ consultado fija el estilo de citas y la bibliografía numerada del ejemplo no se adopta. Los títulos internos conservan la negrita, que el ejemplo no usa, porque distinguen los niveles del índice.
+
+## D6. Anexos y rubros pendientes del Anexo XXVIII
+
+El glosario pasa a ser el Anexo A dentro de un capítulo de Anexos. El manual de usuario, la carta de autorización de la empresa (rubro 17) y los registros de productos (rubro 18) quedan como Anexos B a D con `[PENDIENTE: …]`. Las actividades sociales (rubro 13) quedan en §6.6 con su marcador. Nada de eso se redacta sin el dato de Ignacio o de MACA.
+
 ## Riesgos
 
 - Convertir evidencia técnica en impacto: cada apartado distingue verificado, parcial y pendiente.

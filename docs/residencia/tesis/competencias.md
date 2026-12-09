@@ -1,4 +1,4 @@
-# Competencias desarrolladas o aplicadas
+# COMPETENCIAS DESARROLLADAS O APLICADAS
 
 Las competencias se presentan mediante hechos documentados durante la residencia. El entorno indicado delimita la evidencia. Las competencias asociadas a la capacitación y a la medición con las usuarias se completarán cuando existan sus registros.
 

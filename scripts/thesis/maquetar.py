@@ -1,3 +1,4 @@
+import json
 import math
 import re
 import shutil
@@ -31,6 +32,7 @@ def connect(pipe):
     for _ in range(100):
         try:
             remote = resolver.resolve(f"uno:pipe,name={pipe};urp;StarOffice.ComponentContext")
+            connect.context = remote
             return remote.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", remote)
         except NoConnectException:
             time.sleep(0.2)
@@ -121,6 +123,49 @@ def _strip_page_break_on(xml, text, last=False):
     return xml[:start] + _without_page_break(xml[start:end]) + xml[end:]
 
 
+# Chapters of the Anexo XXVIII open on their own page, as in the ITESZ example:
+# the title alone, centered, in Arial bold 36 pt; the text starts on the next page.
+DIVIDER = re.compile(r"^(CAPÍTULO [IVXLC]+\.|CONCLUSIONES$|COMPETENCIAS |ANEXOS$)")
+HEADING1 = re.compile(r'<w:p><w:pPr><w:pStyle w:val="Heading1"\s*/>(.*?)</w:pPr>(.*?)</w:p>', re.S)
+
+
+def _break_before_next_paragraph(xml, position):
+    start = xml.find("<w:p>", position)
+    if start < 0:
+        return xml
+    if xml.startswith("<w:p><w:pPr>", start):
+        insert = start + len("<w:p><w:pPr>")
+        style = re.match(r"<w:pStyle [^>]*/>", xml[insert:])
+        if style:
+            insert += style.end()
+        return xml[:insert] + "<w:pageBreakBefore/>" + xml[insert:]
+    insert = start + len("<w:p>")
+    return xml[:insert] + "<w:pPr><w:pageBreakBefore/></w:pPr>" + xml[insert:]
+
+
+def chapter_dividers(xml):
+    position = 0
+    while True:
+        match = HEADING1.search(xml, position)
+        if match is None:
+            return xml
+        text = "".join(re.findall(r"<w:t[^>]*>([^<]*)</w:t>", match.group(2)))
+        if not DIVIDER.match(text):
+            position = match.end()
+            continue
+        ppr = (
+            '<w:pPr><w:pStyle w:val="Heading1"/>' + match.group(1)
+            + '<w:spacing w:before="4800" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/></w:pPr>'
+        )
+        runs = re.sub(r"<w:r>(?:<w:rPr>(.*?)</w:rPr>)?",
+                      lambda r: '<w:r><w:rPr>' + (r.group(1) or "") + '<w:sz w:val="72"/><w:szCs w:val="72"/></w:rPr>',
+                      match.group(2))
+        paragraph = "<w:p>" + ppr + runs + "</w:p>"
+        xml = xml[:match.start()] + paragraph + xml[match.end():]
+        xml = _break_before_next_paragraph(xml, match.start() + len(paragraph))
+        position = match.start() + len(paragraph)
+
+
 def apply_section_layout(source):
     """Insert cover/front/body section breaks in a copy of the DOCX. Returns temp path."""
     temp = Path(tempfile.mkdtemp(prefix="thesis-layout-")) / "layout.docx"
@@ -130,6 +175,8 @@ def apply_section_layout(source):
     if base is None:
         raise ValueError("El DOCX no contiene una sección base.")
     base = base.group(0)
+
+    document = chapter_dividers(document)
 
     # Chapter I must start on the body section's first page, not after an extra blank page.
     document = _strip_page_break_on(document, "CAPÍTULO I. GENERALIDADES DEL PROYECTO", last=True)
@@ -194,7 +241,51 @@ def format_tables(doc):
             cursor.ParaAdjust = uno.Enum("com.sun.star.style.ParagraphAdjust", "LEFT")
 
 
-def export(pipe, source, docx, pdf):
+# Cover logos as in the ITESZ example: school and career on top, institutions at the bottom.
+# Slot: (side, edge, height in 1/100 mm). Positions are measured on the Letter page.
+LOGO_SLOTS = {
+    "arribaIzquierda": ("left", "top", 2600),
+    "arribaDerecha": ("right", "top", 2100),
+    "abajoIzquierda": ("left", "bottom", 1700),
+    "abajoDerecha": ("right", "bottom", 1700),
+}
+PAGE_WIDTH, PAGE_HEIGHT = 21590, 27940
+LOGO_SIDE, LOGO_TOP, LOGO_BOTTOM = 2000, 1100, 1500
+
+
+def add_cover_logos(doc, context, logos):
+    if not logos:
+        return
+    provider = context.ServiceManager.createInstanceWithContext("com.sun.star.graphic.GraphicProvider", context)
+    text = doc.Text
+    cursor = text.createTextCursor()
+    cursor.gotoStart(False)
+    for slot, file in logos.items():
+        side, edge, height = LOGO_SLOTS[slot]
+        graphic = provider.queryGraphic((property_value("URL", Path(file).as_uri()),))
+        if graphic is None:
+            raise RuntimeError(f"LibreOffice no pudo abrir el logotipo {slot}.")
+        pixels = graphic.SizePixel
+        width = round(height * pixels.Width / pixels.Height)
+        shape = doc.createInstance("com.sun.star.text.TextGraphicObject")
+        shape.Graphic = graphic
+        # Anchored to the cover's first paragraph but positioned against the whole page.
+        shape.AnchorType = uno.Enum("com.sun.star.text.TextContentAnchorType", "AT_PARAGRAPH")
+        text.insertTextContent(cursor, shape, False)
+        size = uno.createUnoStruct("com.sun.star.awt.Size")
+        size.Width, size.Height = width, height
+        shape.Size = size
+        shape.HoriOrient = 0  # NONE: use the position below
+        shape.HoriOrientRelation = 7  # PAGE_FRAME
+        shape.HoriOrientPosition = LOGO_SIDE if side == "left" else PAGE_WIDTH - LOGO_SIDE - width
+        shape.VertOrient = 0
+        shape.VertOrientRelation = 7
+        shape.VertOrientPosition = LOGO_TOP if edge == "top" else PAGE_HEIGHT - LOGO_BOTTOM - height
+        shape.TextWrap = uno.Enum("com.sun.star.text.WrapTextMode", "NONE")
+        shape.Description = "Logotipo institucional"
+
+
+def export(pipe, source, docx, pdf, logos_file=None):
     desktop = connect(pipe)
     doc = None
     layout = None
@@ -208,6 +299,8 @@ def export(pipe, source, docx, pdf):
         if doc is None:
             raise RuntimeError("LibreOffice no pudo abrir el DOCX.")
         format_tables(doc)
+        logos = json.loads(Path(logos_file).read_text(encoding="utf-8")) if logos_file else {}
+        add_cover_logos(doc, connect.context, logos)
         # The auxiliary indexes must also appear in the general index, as in the ITESZ example.
         for heading in ("ÍNDICE DE FIGURAS", "ÍNDICE DE TABLAS"):
             add_outline_entry(doc, heading)

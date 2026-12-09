@@ -2,6 +2,13 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 8 de diciembre de 2026: tesis para la revisión del asesor interno
+
+- **Tesis al día (#205).** El capítulo V describe el sistema al 8 de diciembre y el [capítulo VI](../tesis/capitulo-6-resultados.md) reúne la verificación técnica, la comparación con la hoja y la línea base parcial. Los resultados con MACA siguen pendientes.
+- La portada de la versión de avance toma el número de control, los nombres de los asesores y los logotipos de un archivo privado, fuera de Git.
+- **Formato del ITESZ.** El PDF sigue la tesis de ejemplo: portada con etiquetas y logotipos, cada capítulo en su propia página, sangría de primera línea y pies de tabla en 10 puntos. Las citas siguen en APA 7. La portada al estilo de las portadas de clase queda para después.
+- **Por completar con Ignacio o MACA:** agradecimientos, actividades sociales (§6.6), manual de usuario, carta de autorización de la empresa y registros de productos (Anexos B a D).
+
 ## 7 de diciembre de 2026: extremos de la medición de la hipótesis
 
 - **Tiempo activo en la hipótesis (#196).**
