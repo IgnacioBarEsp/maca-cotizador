@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "app-soul-foundations",
+  "issue": 208,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La ola 1 del alma ajusta textos, fechas, margen, subrayado y el moño de pantallas existentes; el arranque del producto y del piloto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "#208 es la ola 1 del paraguas #127 dentro del plan de la app; entregables y plazos se mantienen.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Los nombres y el diseño los eligió Ignacio el 9 de diciembre; no añade preguntas al guion con MACA.",
+      "canonicalSources": [
+        "docs/residencia/02-requirements.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "No altera la cola del piloto ni la entrega; la prueba en el S21 va en el siguiente lote de APK.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El registro de actualizaciones no cambia: la ola queda en E-039 y en el PR de #208.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance y la titulación no cambian; la ola corrige detalles de pantallas que ya estaban en el alcance.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}

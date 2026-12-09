@@ -1,0 +1,42 @@
+{
+  "captura": "03-calcular-porcentaje.png",
+  "sha256": "552cd3af59c4d230903501a87b0676d4ef05a549e8c3f189a70a8fc98a90db80",
+  "modelo": "alma-v2-frio",
+  "fecha": "2026-12-09T13:02:51.518Z",
+  "esperado": {
+    "proposito": "Calcular el porcentaje que se suma al costo de un ramo y guardarlo",
+    "accion_principal": "Agregar «Al 80 %»"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para calcular cuánto cobraría por un ramo si le aplico un descuento o un porcentaje específico sobre el precio total.",
+    "accion_principal": "Agregar ese descuento del 80% (con su nuevo multiplicador de 2.08) a la cotización que estoy haciendo.",
+    "dudas": [
+      "¿Por qué dice 'Al 80%' y no cuánto descuento es?",
+      "¿De dónde sale el multiplicador x 2.08 si mi factor normal es x 2.60?",
+      "¿Si muevo la barrita hacia la izquierda, la ganancia baja automáticamente?"
+    ]
+  },
+  "veredicto": "FALLA",
+  "motivo": "El usuario interpreta la función como un descuento en lugar de una suma al costo, lo cual cambia totalmente el resultado del cálculo.",
+  "primer_vistazo": {
+    "esperado": [
+      "el precio de venta y la ganancia",
+      "el porcentaje",
+      "Agregar «Al 80 %»"
+    ],
+    "miro": [
+      "el número muy grande y oscuro a la izquierda del centro",
+      "el texto grande y oscuro en la parte superior",
+      "la barra horizontal gris con un marcador vertical en el centro"
+    ],
+    "zonas": [
+      1,
+      0,
+      2
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
