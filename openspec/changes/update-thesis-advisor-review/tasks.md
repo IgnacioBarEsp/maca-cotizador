@@ -16,7 +16,7 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Nombre de la carrera como en la carta de presentación. Evidencia: capítulos I y II y portada.
 - [x] Etiquetas de asesores configurables y anclas del capítulo VI y de las conclusiones en el exportador. Evidencia: `node --test scripts/thesis/exportar.test.mjs`, 6 PASS y 0 FAIL en ese momento.
 
-- [x] Formato de la tesis de ejemplo del ITESZ y Anexos (D5, D6). Evidencia: `reference.docx`, `maquetar.py`, `preliminares.md`, `exportar.mjs`, `anexos.md` y §6.6 (hoy §6.7); `node --test scripts/thesis/exportar.test.mjs`, 7 PASS y 0 FAIL; portada, página de capítulo, cuerpo y Anexos revisados en imagen.
+- [x] Formato de la tesis de ejemplo del ITESZ y Anexos (D5, D6). Evidencia: `reference.docx`, `maquetar.py`, `preliminares.md`, `exportar.mjs`, `anexos.md` y §6.6 (luego §6.7, retirada el 8 de diciembre porque no hubo actividades sociales); `node --test scripts/thesis/exportar.test.mjs`, 7 PASS y 0 FAIL; portada, página de capítulo, cuerpo y Anexos revisados en imagen.
 - [x] Lenguaje llano, figuras y fuentes de MACA (D7). Evidencia: cero tramos con formato de código en los capítulos; Figuras 2.1, 2.2 y 4.1 en `figuras/`; §4.2.2, §4.5.3, §5.6, §6.5, Tabla 6.4 y Figura 5.9 nuevas; pasada editorial sin menciones vencidas de la sesión del 2 o 3 de diciembre; `node --test scripts/thesis/exportar.test.mjs`, 8 PASS y 0 FAIL; 134 enlaces y 0 rotos.
 
 ## Calidad y cierre

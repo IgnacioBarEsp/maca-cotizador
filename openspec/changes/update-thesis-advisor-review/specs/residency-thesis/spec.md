@@ -28,8 +28,9 @@ The thesis export SHALL follow the layout of the ITESZ example thesis: Letter pa
 - **AND** no logo image or personal field is added to the repository.
 
 #### Scenario: A reviewer checks the structure against Anexo XXVIII
-- **WHEN** the reviewer looks for items 13, 17 and 18
-- **THEN** each appears in the thesis either with its content or with a one-line description marked `(por revisar)`.
+- **WHEN** the reviewer looks for items 17 and 18
+- **THEN** each appears in the thesis either with its content or with a one-line description marked `(por revisar)`
+- **AND** item 13 appears only if social activities took place in the company.
 
 ### Requirement: The printed thesis reads without unexplained repository jargon
 

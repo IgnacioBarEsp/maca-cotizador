@@ -22,7 +22,7 @@ Ignacio pidió el 8 de diciembre de 2026 cotejar fuente, tamaño, APA y estructu
 
 ## D6. Anexos y rubros pendientes del Anexo XXVIII
 
-El glosario pasa a ser el Anexo A dentro de un capítulo de Anexos. El manual de usuario, la carta de autorización de la empresa (rubro 17) y los registros de productos (rubro 18) quedan como Anexos B a D con `[PENDIENTE: …]`. Las actividades sociales (rubro 13) quedan en §6.7 con su marcador. Nada de eso se redacta sin el dato de Ignacio o de MACA.
+El glosario pasa a ser el Anexo A dentro de un capítulo de Anexos. El manual de usuario, la carta de autorización de la empresa (rubro 17) y los registros de productos (rubro 18) quedan como Anexos B a D con `[PENDIENTE: …]`. Las actividades sociales (rubro 13) quedaron en §6.7 con su marcador hasta que el autor confirmó, el 8 de diciembre, que no hubo ninguna; la sección se retiró porque el rubro solo aplica «si es el caso». Nada de eso se redacta sin el dato de Ignacio o de MACA.
 
 ## D7. Lenguaje llano, figuras reales y fuentes de MACA
 

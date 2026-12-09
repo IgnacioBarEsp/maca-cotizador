@@ -25,7 +25,7 @@ La estructura combina tres fuentes: el Anexo XXVIII, la rúbrica del Anexo XXX y
 | III. Marco teórico | Fundamentos y herramientas, cada una con su historia, su justificación y sus fuentes | 10 | 10 |
 | IV. Metodología | Desarrollo guiado por especificaciones (SDD), diseño centrado en el usuario y procedimiento de las actividades | 11 | 5 |
 | [V. Desarrollo del sistema](capitulo-5-desarrollo.md) | Requisitos, arquitectura, datos, diseño de experiencia e implementación por bloques | 12 | 45 (con VI) |
-| [VI. Resultados](capitulo-6-resultados.md) | Pruebas, métricas contra la línea base, usabilidad, impacto económico y actividades sociales | 12 y 13 | (con V) |
+| [VI. Resultados](capitulo-6-resultados.md) | Pruebas, métricas contra la línea base, usabilidad e impacto económico | 12 (el 13 no aplica: no hubo actividades sociales) | (con V) |
 | [Conclusiones](conclusiones.md) | Conclusiones, recomendaciones y experiencia profesional | 14 | 15 |
 | [Competencias](competencias.md) | Competencias desarrolladas o aplicadas | 15 | 3 |
 | Fuentes de información | Referencias en APA 7 | 16 | 2 |

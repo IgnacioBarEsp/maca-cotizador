@@ -4,7 +4,7 @@
 
 ## Introducción
 
-En este capítulo se presentan los resultados de la residencia que corresponden a los rubros 12 y 13 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I. La sección 6.5 añade las opiniones que expresaron las floristas, que no son resultados medidos.
+En este capítulo se presentan los resultados de la residencia que corresponden al rubro 12 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I. La sección 6.5 añade las opiniones que expresaron las floristas, que no son resultados medidos.
 
 ## 6.1 Verificación técnica del sistema
 
@@ -105,10 +105,6 @@ Los siguientes resultados dependen de actividades que no se habían realizado al
 - **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda.
 - **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4.
 - **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones.
-
-## 6.7 Actividades sociales realizadas en la empresa
-
-El rubro 13 del Anexo XXVIII pide las actividades sociales realizadas en la empresa, si es el caso (Tecnológico Nacional de México, 2015, p. 217). Esta sección se completará con las que se hayan realizado en MACA D'tallitos Florales (por revisar).
 
 ## Conclusiones del capítulo
 
