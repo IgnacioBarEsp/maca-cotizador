@@ -24,7 +24,7 @@ Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfa
 | Precio de referencia | Importe que el sistema calcula para orientar la decisión de las usuarias. |
 | Precio final | Importe que las usuarias deciden presentar al cliente. |
 | Precio de temporada | Valor aplicable en un periodo definido cuando se configura esa opción. |
-| Ramo especial | Propuesta de arreglo a medida. El capítulo V identifica este recorrido como pendiente. |
+| Ramo especial | Propuesta de arreglo a medida. En esta versión se muestra como «Muy pronto». |
 | Receta | Conjunto de flores e insumos y sus cantidades para un modelo o una cotización, con las variantes previstas. |
 | Reversa | Registro que corrige el efecto de un pago conservando la anotación original. |
 | Saldo | Diferencia entre el total del pedido y los pagos registrados. |

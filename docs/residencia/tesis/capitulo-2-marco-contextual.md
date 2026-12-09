@@ -283,7 +283,7 @@ La delimitación completa está en la sección 1.1.5. Los pedidos de la platafor
 | Carrera | Ingeniería en Tecnologías de la Información y las Comunicaciones |
 | Empresa | MACA D'tallitos, Zamora, Michoacán |
 | Periodo y horas | Del 14 de julio al 18 de diciembre de 2026, con 500 horas |
-| Modalidad | Desarrollo remoto. Con la empresa se previeron confirmaciones a distancia (D-049), la medición de tiempos por formulario (#23), la prueba de usabilidad, un piloto de alrededor de una semana y la capacitación |
+| Modalidad | Desarrollo remoto. Con la empresa se previeron confirmaciones a distancia (D-049), la medición de tiempos por formulario, la prueba de usabilidad, un piloto de alrededor de una semana y la capacitación |
 | Puesto | Residente a cargo del análisis, el diseño y la implementación del sistema |
 | Asesoría externa | La persona que designó la empresa en los formatos de la residencia; su nombre y su cargo figuran en la versión que se entrega al ITESZ |
 | Asesoría interna | Ricardo García Cruz, del ITESZ, asignado por la institución |

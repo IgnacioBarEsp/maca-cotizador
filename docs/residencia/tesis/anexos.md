@@ -6,12 +6,12 @@ Los anexos reúnen los rubros 17 y 18 del Anexo XXVIII (Tecnológico Nacional de
 
 ## Anexo B. Manual de usuario
 
-[PENDIENTE: el manual de usuario se integra con la capacitación de las usuarias.]
+El manual de usuario se entrega junto con la capacitación de las usuarias (por revisar).
 
 ## Anexo C. Carta de autorización de la empresa
 
-[PENDIENTE: carta de MACA D'tallitos Florales que autoriza el uso del proyecto para la titulación.]
+Carta de MACA D'tallitos Florales que autoriza el uso del proyecto para la titulación (por revisar).
 
 ## Anexo D. Registros de productos
 
-[PENDIENTE: confirmar si existe algún registro del sistema, como patente, derecho de autor o compraventa.]
+Registros del sistema, como patente, derecho de autor o compraventa, si los hay (por revisar).

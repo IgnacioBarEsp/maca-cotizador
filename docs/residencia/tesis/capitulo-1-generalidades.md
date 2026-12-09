@@ -171,7 +171,7 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 | 5 | P1, P5 | Los criterios de aceptación del cotizador y de la cotización compartible se cumplen | Criterios del cotizador |
 | 6 | P2, P4, P5, P7 | Los criterios de aceptación de pedidos, pagos y agenda se cumplen, y los olvidos durante el piloto se registran (definidos en 1.4) | Criterios de pedidos y registro del piloto |
 | 7 | P2, P4 | Las pruebas automatizadas de sincronización y cifrado pasan, y la prueba con dos dispositivos reales se completa | Evidencia del bloque de calidad |
-| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de #23 | Criterios CA-SES-01 y CA-CAP-01 |
+| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de medición por formulario | Criterios CA-SES-01 y CA-CAP-01 |
 | 9 | Todos | El sistema está desplegado, la capacitación se realizó y los manuales se entregaron | Acta de entrega y manuales |
 
 Fuente: elaboración propia.
@@ -182,7 +182,7 @@ Fuente: elaboración propia.
 
 **Variable dependiente:** el tiempo mediano de elaboración de una cotización.
 
-**Medición:** se usa el protocolo de #23 (D-050). Se cronometra el tiempo activo de cada cotización:
+**Medición:** se usa el protocolo de medición por formulario (D-050). Se cronometra el tiempo activo de cada cotización:
 - parte con la hoja de cálculo o la app abierta;
 - empieza al terminar de leer el encargo;
 - en los primeros cuatro casos, se detiene al obtener el precio final;

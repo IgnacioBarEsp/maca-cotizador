@@ -1,6 +1,6 @@
 # CAPÍTULO VI. RESULTADOS
 
-> **Corte del 8 de diciembre de 2026, hora de Ciudad de México.** Las cifras de este capítulo proceden de evidencias del repositorio y de ejecuciones registradas. Los resultados que dependen de la medición con MACA se señalan como [PENDIENTE: medición con MACA] y no se estiman.
+> **Nota de lectura.** Las cifras de este capítulo corresponden al avance al 8 de diciembre de 2026 y proceden de evidencias y ejecuciones registradas. Los resultados que dependen de la medición con MACA no se estiman.
 
 ## Introducción
 
@@ -55,7 +55,7 @@ La pestaña principal acopla sus tres columnas de precio. Se fijó un factor a l
 
 La accesibilidad se verificó con mediciones en el navegador y en el teléfono de prueba, no con usuarias. En Edge a 360 × 800 se revisaron 166 observaciones de controles en 21 vistas del recorrido de Pedidos, cotizaciones y clientes, todas con un objetivo táctil de al menos 48 × 48 px (E-017); el catálogo con pestañas mantuvo esa medida en sus pestañas, su buscador y sus controles, y en el Galaxy S21 las opciones de foto del insumo midieron 48 dp (E-034). El subrayado que marca la opción elegida en Precios y descuentos alcanzó un contraste de 4.16:1 (E-020). Con el texto del navegador al 200 % en Edge, ninguna palabra se parte en las pantallas revisadas a 320 y 360 px, y una prueba del contrato de diseño impide reintroducir el problema. Queda una advertencia abierta: con el texto al 130 % a 320 px, la palabra «presupuesto» todavía se parte en la fila «Muy pronto» de Cotizar, porque el apilado empieza al 150 % (E-035).
 
-El protocolo de diseño descrito en el capítulo V se aplicó con registros desiguales. Las evidencias de la ficha del ramo (E-027), la vista previa y el comprobante (E-030 y E-031), el inicio de Cotizar (E-032), las fechas especiales (E-033), el catálogo con pestañas (E-034), el texto grande (E-035) y las confirmaciones junto al control (E-036) registran la alternativa elegida por el autor, mientras que E-028 y E-029 no registran alternativas. La crítica externa consta como omitida en E-036 y no consta en E-027 ni en E-035. Las pruebas en frío con un modelo local que solo ve la captura se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño elegido por el autor, la falla quedó registrada como aceptada (E-030 y E-034 a E-036). El recorrido completo con TalkBack y la prueba de usabilidad con las floristas permanecen pendientes: [PENDIENTE: medición con MACA].
+El protocolo de diseño descrito en el capítulo V se aplicó con registros desiguales. Las evidencias de la ficha del ramo (E-027), la vista previa y el comprobante (E-030 y E-031), el inicio de Cotizar (E-032), las fechas especiales (E-033), el catálogo con pestañas (E-034), el texto grande (E-035) y las confirmaciones junto al control (E-036) registran la alternativa elegida, mientras que E-028 y E-029 no registran alternativas. La crítica externa consta como omitida en E-036 y no consta en E-027 ni en E-035. Las pruebas en frío con un modelo local que solo ve la captura se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño ya elegido, la falla quedó registrada como aceptada (E-030 y E-034 a E-036). El recorrido completo con TalkBack y la prueba de usabilidad con las floristas completarán esta evaluación.
 
 ## 6.4 Línea base del tiempo de cotización
 
@@ -76,7 +76,7 @@ Los dos tiempos son 2 de los 10 casos previstos con la hoja de cálculo. Por eso
 
 La misma florista estimó que, en la práctica, la florería tarda de 30 minutos a una hora y media en contestar, porque posponen la cotización (florista de MACA, comunicación personal, 6 de diciembre de 2026). Esa cifra es una estimación autoinformada del tiempo de respuesta, no un tiempo cronometrado, y se reporta aparte como indicador complementario. La diferencia entre los dos indicadores sugiere que el costo principal de cotizar está en la espera antes de empezar y no en el cálculo mismo; esta lectura se contrastará con la estimación posterior al piloto.
 
-**Resultado de la hipótesis:** [PENDIENTE: medición con MACA].
+**Resultado de la hipótesis:** se reportará al completar la segunda tanda de la medición (por revisar).
 
 ## 6.5 Opiniones de las floristas sobre la propuesta y las demostraciones
 
@@ -97,20 +97,18 @@ Las floristas todavía no usan el sistema en su trabajo, por lo que esta secció
 
 Las opiniones coinciden en valorar el aspecto y la facilidad aparente del sistema, pero ninguna proviene de una tarea real. La línea base de la sección 6.4 muestra el riesgo que el sistema debe atender: la florería pospone las cotizaciones porque le resultan poco atractivas. Si una herramienta que les parece sencilla reduce esa espera es algo que solo la segunda tanda de la medición podrá mostrar.
 
-## 6.6 Resultados pendientes con MACA
+## 6.6 Resultados por obtener con MACA
 
-Los siguientes resultados dependen de actividades que no se habían realizado al corte. Se reportarán solo a partir de sus registros (CA-SES, CA-CAP y CA-ENT):
+Los siguientes resultados dependen de actividades que no se habían realizado al corte. Se reportarán solo a partir de sus registros:
 
-- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de #23, después de la entrega y una demostración breve.
+- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de medición, después de la entrega y una demostración breve.
 - **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda.
 - **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4.
 - **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones.
 
-[PENDIENTE: medición con MACA]
-
 ## 6.7 Actividades sociales realizadas en la empresa
 
-El rubro 13 del Anexo XXVIII pide las actividades sociales realizadas en la empresa, si es el caso (Tecnológico Nacional de México, 2015, p. 217). [PENDIENTE: confirmar si durante la residencia se realizaron actividades sociales en MACA D'tallitos Florales.]
+El rubro 13 del Anexo XXVIII pide las actividades sociales realizadas en la empresa, si es el caso (Tecnológico Nacional de México, 2015, p. 217). Esta sección se completará con las que se hayan realizado en MACA D'tallitos Florales (por revisar).
 
 ## Conclusiones del capítulo
 

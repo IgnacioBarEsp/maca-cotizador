@@ -36,3 +36,5 @@ También pidió considerar el proceso de diseño, los mensajes de WhatsApp con M
 - Datos privados: revisión adversarial con prohibición de abrir imágenes y carpetas privadas.
 
 El 8 de diciembre se quitaron del texto exportado las notas dirigidas al autor o al asesor: la leyenda de «versión de avance» de la portada, el «pendiente de confirmación del asesor interno» del título (la tesis lo da por conservado y la confirmación se pide de palabra), la mención de los capítulos aprobados por PR y las frases que atribuían elecciones al residente, que pasan a impersonal.
+
+También el 8 de diciembre, a pedido del autor, la tesis dejó de leerse como lista de faltantes: el resumen describe el proyecto (problema, objetivo, método, lo construido y el avance) sin cifras de pruebas ni claves internas, y las marcas `[PENDIENTE: …]` se sustituyen por redacción de avance con `(por revisar)` solo en los lugares clave (resumen, introducción, hipótesis, alcance por completar, actividades sociales, conclusiones 3 y 8, agradecimientos y anexos). Las reglas del resumen, del capítulo VI, de los anexos y del título se ajustan en la especificación delta.
