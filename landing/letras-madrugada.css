@@ -1,0 +1,150 @@
+/* Letras de Madrugada: se inyecta cuando entra la voz, nunca en la carga inicial. */
+.madrugada-lyrics-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 720ms ease;
+}
+
+.madrugada-lyrics-stage.is-active { opacity: 1; }
+.madrugada-lyrics-stage.is-leaving { opacity: 0; transition: opacity 1200ms cubic-bezier(.37, 0, .63, 1); }
+
+.madrugada-lyrics-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.madrugada-phrase,
+.madrugada-echo {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  font-family: "MACA Madrugada", var(--font-serif), Georgia, serif;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.18;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* El busca-huecos mide cada frase en una línea y la achica con --madrugada-size si el hueco es angosto. */
+.madrugada-phrase {
+  --madrugada-size: 1.28rem;
+  width: max-content;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-ink) 74%, transparent);
+  font-size: var(--madrugada-size);
+  letter-spacing: 0.01em;
+}
+
+/* Letra H (Ignacio, 10 dic: «H sin el coro y ya aplícala así»): la letra del tamaño del renglón de hoy (1.28 rem; 1.6 rem
+   desde 900 px), con halo para leerse sobre las fotos; cada palabra se llena cuando empieza a cantarse. */
+@media (min-width: 900px) { .madrugada-phrase { --madrugada-size: 1.6rem; } }
+.madrugada-phrase { filter: drop-shadow(0 1px 2px rgba(10, 8, 24, .9)) drop-shadow(0 0 12px rgba(10, 8, 24, .7)); }
+.madrugada-phrase .madrugada-word,
+.madrugada-phrase .madrugada-word.is-clave .madrugada-keyword-base {
+  background: linear-gradient(90deg, var(--lleno, #FFF1E6) calc(var(--p, 0) * 112% - 12%),
+    color-mix(in srgb, var(--lleno, #FFF1E6) 42%, transparent) calc(var(--p, 0) * 112%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.madrugada-phrase .madrugada-word.is-clave {
+  --lleno: #FFE7A8;
+  filter: drop-shadow(0 0 calc(var(--p, 0) * 7px) rgba(255, 214, 140, calc(var(--p, 0) * .55)));
+}
+
+.madrugada-echo {
+  --madrugada-size: clamp(2rem, 7vw, 5rem);
+  display: none;
+  width: max-content;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-gold) 20%, transparent);
+  font-size: var(--madrugada-size);
+  line-height: 1.04;
+  text-align: left;
+}
+
+@media (min-width: 600px) { .madrugada-echo { display: block; } }
+
+.madrugada-measure {
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  will-change: auto;
+}
+
+.madrugada-keyword-wrap {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.madrugada-keyword-base { position: relative; z-index: 1; }
+.madrugada-keyword-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  color: rgba(255, 196, 90, .8);
+  -webkit-text-stroke: 8px rgba(255, 200, 96, .8);
+  filter: blur(12px);
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.madrugada-keyword-gold {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  color: #C9A227;
+  text-shadow: 0 0 1px rgba(255, 248, 228, .95), 0 0 5px rgba(255, 220, 130, .95), 0 0 12px rgba(245, 184, 64, .7);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.madrugada-keyword-star {
+  position: absolute;
+  top: -8px;
+  right: -14px;
+  z-index: 3;
+  width: 15px;
+  height: 15px;
+  color: #FFEBB0;
+  filter: drop-shadow(0 0 3px rgba(255, 230, 155, .95)) drop-shadow(0 0 9px rgba(232, 182, 60, .7));
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.madrugada-keyword-reduced { color: #C9A227; }
+
+@media (color-gamut: p3) {
+  .madrugada-keyword-bloom {
+    color: color(display-p3 1 .78 .38 / .8);
+    -webkit-text-stroke-color: color(display-p3 1 .78 .38 / .8);
+  }
+  .madrugada-keyword-gold {
+    text-shadow: 0 0 1px color(display-p3 1 .97 .88 / .95), 0 0 5px color(display-p3 1 .88 .52 / .95),
+      0 0 12px color(display-p3 .93 .72 .24 / .7);
+  }
+  .madrugada-keyword-star { color: color(display-p3 1 .93 .7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .madrugada-lyrics-stage,
+  .madrugada-lyrics-stage.is-leaving { transition-duration: 150ms; }
+  .madrugada-echo { display: none; }
+  .madrugada-phrase { transform: none !important; }
+  .madrugada-phrase,
+  .madrugada-keyword-bloom,
+  .madrugada-keyword-gold,
+  .madrugada-keyword-star { will-change: auto; }
+  .madrugada-keyword-bloom,
+  .madrugada-keyword-gold,
+  .madrugada-keyword-star { opacity: 1 !important; transform: none !important; }
+}

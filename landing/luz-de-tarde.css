@@ -9,7 +9,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background-color: rgba(255, 253, 249, 0.78);
+  background-color: var(--welcome-veil-bg, rgba(255, 253, 249, 0.78));
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   mask-image: radial-gradient(circle 28px at var(--note-x, 90%) var(--note-y, 44px), transparent 58%, #000 100%);
@@ -30,7 +30,7 @@
   font-style: normal;
   font-size: clamp(1.55rem, 3.5vw, 2.3rem);
   line-height: 1.2;
-  color: #2E4A63;
+  color: var(--welcome-ink, #2E4A63);
   max-width: 24ch;
 }
 
@@ -48,7 +48,7 @@
 
 .music-welcome-guide.is-visible { opacity: 1; }
 .music-welcome-guide.is-leaving { opacity: 0; transition: opacity var(--welcome-out-ms, 360ms) ease-out; }
-.music-welcome-guide path { fill: none; stroke: #4A6D8C; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.music-welcome-guide path { fill: none; stroke: var(--welcome-guide, #4A6D8C); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .music-welcome-guide .guide-stem { transition: stroke-dashoffset 420ms var(--ease-enter) 80ms; }
 .music-welcome-guide .guide-head { opacity: 0; transition: opacity 160ms ease-out 420ms; }
 .music-welcome-guide.is-visible .guide-head { opacity: 1; }
@@ -57,7 +57,7 @@
   .music-welcome-veil {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background-color: rgba(255, 253, 249, 0.86);
+    background-color: var(--welcome-veil-bg-rm, rgba(255, 253, 249, 0.86));
     mask-image: none;
     -webkit-mask-image: none;
     transition: opacity 150ms ease-out;
@@ -69,6 +69,26 @@
   .music-welcome-guide .guide-head { transition: none; opacity: 1; }
   .music-welcome-guide { opacity: 0; transition: opacity 150ms ease-out; }
   .music-welcome-guide.is-visible { opacity: 1; }
+}
+
+/* Auditoría de craft (CR-02): el velo y su frase siguen a la luz; una primera visita nocturna no pasa por blanco. */
+body[data-atmosphere="atardecer"] {
+  --welcome-veil-bg: rgba(241, 221, 212, 0.78);
+  --welcome-veil-bg-rm: rgba(241, 221, 212, 0.88);
+  --welcome-ink: #253E54;
+}
+
+body[data-atmosphere="noche"] {
+  --welcome-veil-bg: rgba(18, 33, 51, 0.78);
+  --welcome-veil-bg-rm: rgba(18, 33, 51, 0.88);
+  --welcome-ink: #FFFDF9;
+  --welcome-guide: #C9D8E6;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --welcome-veil-bg: rgba(34, 30, 56, 0.78);
+  --welcome-veil-bg-rm: rgba(34, 30, 56, 0.88);
+  --welcome-guide: #D9CFEA;
 }
 
 /* ---------- 2. Escenario atmosférico multicapa y pétalos base ---------- */
@@ -270,10 +290,6 @@ body[data-atmosphere="noche"]:is(:not([data-chroma]), [data-chroma=""]) .atmo-ra
   width: clamp(110px, 14vw, 225px);
   height: 84vh;
   opacity: 0;
-  transform: translate3d(var(--branch-exit-x, -18px), var(--branch-y, 0px), 0) rotate(var(--branch-sway, 0deg));
-  transition:
-    opacity 620ms ease 320ms,
-    transform 680ms cubic-bezier(0.4, 0, 0.2, 1) 240ms;
 }
 
 .atmo-botanical-left {
@@ -572,9 +588,12 @@ body[data-atmosphere] .full-policy-drawer,
 body[data-atmosphere] .review-proof-btn,
 body[data-atmosphere] .all-proof-thumb {
   transition:
-    background-color var(--atmo-ms, 1800ms) cubic-bezier(0.42, 0, 0.25, 1),
-    color var(--atmo-ms, 1800ms) ease,
-    border-color var(--atmo-ms, 1800ms) ease;
+    background-color var(--light-ms, 800ms) var(--light-ease),
+    color var(--light-ms, 800ms) var(--light-ease),
+    border-color var(--light-ms, 800ms) var(--light-ease),
+    box-shadow var(--light-ms, 800ms) var(--light-ease),
+    opacity var(--light-ms, 800ms) var(--light-ease),
+    filter var(--light-ms, 800ms) var(--light-ease);
 }
 
 /* Atardecer cálido (pseudo-modo noche acogedor con contraste AA+) */
@@ -817,14 +836,13 @@ body[data-atmosphere="noche"][data-active-view="nosotras"] .brand-link picture {
 
 body[data-atmosphere="noche"][data-active-view="nosotras"] .brand-wordmark { opacity: 1; }
 
-/* Paneles de Nosotras: en Noche no vuelven a marfil a mitad del recorrido. */
-body[data-atmosphere="noche"] .founder-tone-paper { background: #203345; }
-body[data-atmosphere="noche"] .founder-tone-sage { background: #1F2F29; }
+/* Nosotras sigue la luz (#195, Ignacio, 6 dic): sin sus fondos marfil y salvia ni los pétalos fijos de antes;
+   el cielo de cada luz es el fondo. */
+body[data-atmosphere] #view-nosotras :is(.founder-tone, .founder-petals) { display: none; }
 
 /* Cómo pedir sigue la luz (#142, decisión D1 de Ignacio): sus bandas claras usan --cp-paper y --cp-cream,
    que no dependen de --chroma-bg. Noche las pasa a azul noche con texto marfil; Atardecer las pone en penumbra. */
-body[data-atmosphere="noche"] #view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next),
-body[data-atmosphere="noche"][data-active-view="como-pedir"] .site-footer {
+body[data-atmosphere="noche"] #view-como-pedir :is(#pasos-reserva, .cp-s3-m4, #politicas-oficiales, #politicas-preguntas, .chapter-next) {
   --cp-paper: #1B2A39;
   --cp-cream: #162330;
   --cp-ink: #F8F3E8;
@@ -844,7 +862,7 @@ body[data-atmosphere="noche"][data-active-view="como-pedir"] .site-footer {
   color: var(--cp-ink);
 }
 
-body[data-atmosphere="noche"][data-active-view="como-pedir"] .site-footer { background-color: #111C27; }
+/* Pie de página ahora gobernado por paleta unificada de 4 luces en luz-cielo.css */
 
 /* «Vista 3D ilustrativa» era verde oscuro sobre el panel nocturno del ramo abierto. */
 body[data-atmosphere="noche"] .dialog-3d-caption { color: #D5E0EA; }
@@ -886,8 +904,7 @@ body[data-atmosphere="noche"][data-chroma="blush"] .site-header {
   background-color: #161B27;
 }
 
-body[data-atmosphere="noche"] .pay-icon-disc,
-body[data-atmosphere="noche"] .full-policy-drawer {
+body[data-atmosphere="noche"] .pay-icon-disc {
   background-color: #203244;
   border-color: rgba(255, 255, 255, 0.22);
   color: #F8F3E8;
@@ -1104,7 +1121,7 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 460ms cubic-bezier(0.42, 0, 0.25, 1);
+  transition: opacity 800ms var(--light-ease);
 }
 
 .sky-bg-dia {
@@ -1137,10 +1154,11 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
   opacity: 0;
   transform: translate3d(0, 6px, 0);
   transition:
-    opacity 420ms ease,
+    opacity 800ms var(--light-ease),
     transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    fill 420ms ease;
+    fill 800ms var(--light-ease);
 }
+.sky-clouds path { transition: fill 800ms var(--light-ease); }
 
 [data-state="dia"] .sky-clouds {
   opacity: 0.96;
@@ -1165,7 +1183,7 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
   opacity: 0;
   transform: scale(0.92);
   transform-origin: center;
-  transition: opacity 440ms ease, transform 460ms ease;
+  transition: opacity 800ms var(--light-ease), transform 460ms ease;
 }
 
 [data-state="atardecer"] .sky-stars {
@@ -1178,6 +1196,9 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
   transform: scale(1);
 }
 
+@property --sky-orb-c1 { syntax: "<color>"; inherits: false; initial-value: #FFFFFF; }
+@property --sky-orb-c2 { syntax: "<color>"; inherits: false; initial-value: #FFFBE6; }
+@property --sky-orb-c3 { syntax: "<color>"; inherits: false; initial-value: #F7E7A8; }
 .sky-orb {
   position: absolute;
   top: 4px;
@@ -1187,12 +1208,12 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
   border-radius: 50%;
   display: block;
   transform: translate3d(4px, 0, 0);
-  background: radial-gradient(circle at 36% 34%, #FFFFFF 0%, #FFFBE6 58%, #F7E7A8 100%);
+  background: radial-gradient(circle at 36% 34%, var(--sky-orb-c1) 0%, var(--sky-orb-c2) 58%, var(--sky-orb-c3) 100%);
   box-shadow: 0 0 8px rgba(255, 250, 224, 0.72), 0 1px 4px rgba(15, 27, 38, 0.22);
   transition:
     transform 520ms cubic-bezier(0.34, 1.24, 0.64, 1),
-    background 420ms ease,
-    box-shadow 420ms ease;
+    --sky-orb-c1 800ms var(--light-ease), --sky-orb-c2 800ms var(--light-ease),
+    --sky-orb-c3 800ms var(--light-ease), box-shadow 800ms var(--light-ease);
   pointer-events: none;
 }
 
@@ -1205,19 +1226,19 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
 
 [data-state="dia"] .sky-orb {
   transform: translate3d(4px, 0, 0);
-  background: radial-gradient(circle at 36% 34%, #FFFFFF 0%, #FFFBE6 58%, #F7E7A8 100%);
+  --sky-orb-c1: #FFFFFF; --sky-orb-c2: #FFFBE6; --sky-orb-c3: #F7E7A8;
   box-shadow: 0 0 8px rgba(255, 250, 224, 0.76), 0 1px 4px rgba(15, 27, 38, 0.22);
 }
 
 [data-state="atardecer"] .sky-orb {
   transform: translate3d(29px, 0, 0);
-  background: radial-gradient(circle at 36% 34%, #FFF9DF 0%, #F6CC63 62%, #E2A23B 100%);
+  --sky-orb-c1: #FFF9DF; --sky-orb-c2: #F6CC63; --sky-orb-c3: #E2A23B;
   box-shadow: 0 0 10px rgba(246, 204, 99, 0.85), 0 1px 4px rgba(15, 27, 38, 0.24);
 }
 
 [data-state="noche"] .sky-orb {
   transform: translate3d(54px, 0, 0);
-  background: radial-gradient(circle at 35% 32%, #FFFFFF 0%, #F4F7FB 64%, #DFE7F0 100%);
+  --sky-orb-c1: #FFFFFF; --sky-orb-c2: #F4F7FB; --sky-orb-c3: #DFE7F0;
   box-shadow: 0 0 10px rgba(255, 255, 255, 0.84), 0 1px 5px rgba(8, 15, 24, 0.36);
 }
 
@@ -1241,19 +1262,20 @@ body[data-atmosphere="noche"] .dialog-spotlight::after {
   opacity: 1;
 }
 
-/* Responsivo: ocultar del encabezado en móvil estrecho (<520px), en flujo (520–1359px), en ala derecha (>=1360px) */
-@media (max-width: 519px) {
+/* Responsivo: ocultar del encabezado en móvil estrecho (<560px), en flujo (560–1359px), en ala derecha (>=1360px).
+   Errores de la tanda 2 (8 dic): el corte pasó de 520 a 560 px; con el arco de G y el Zzz la cabecera no cabe antes. */
+@media (max-width: 559px) {
   .atmo-sky-toggle { display: none; }
   /* Decisión D5 de Ignacio: en el celular, la píldora del engrane basta; anuncia la luz actual en su nombre. */
   #audio-settings .atmosphere-options { display: none; }
 }
 
-@media (min-width: 520px) {
+@media (min-width: 560px) {
   .atmo-sky-toggle-panel { display: none; }
   .atmo-sky-toggle { margin-left: 4px; }
 }
 
-@media (min-width: 520px) and (max-width: 959px) {
+@media (min-width: 560px) and (max-width: 959px) {
   .header-inner { gap: 8px; }
   .header-inner .sound-control-wrap { margin-left: auto; }
 }
@@ -1399,4 +1421,576 @@ html[data-intro-skip="true"] .atmo-sky-toggle {
   text-decoration: underline;
   text-underline-offset: 4px;
   text-decoration-thickness: 1.5px;
+}
+
+/* Fila «Pista» (#195, 6 dic): Panel C, la flor nombra la pista y sus tres gestos la controlan. */
+.track-row { padding-bottom: 4px; }
+.track-row .player-btn-play { transition: background-color 800ms ease, color 800ms ease, transform 95ms var(--ease-press); }
+
+/* #195 · motivos y paletas */
+body[data-atmosphere="atardecer"][data-chroma]:not([data-chroma=""]) .atmo-botanical {
+  opacity: .5 !important; visibility: visible;
+  transform: translate3d(0, var(--branch-y, 0px), 0) rotate(var(--branch-sway, 0deg));
+}
+body[data-atmosphere="atardecer"][data-chroma]:not([data-chroma=""])
+  .atmo-botanical :is(.atmo-stem, .atmo-twig) { stroke-dashoffset: 0 !important; }
+body[data-atmosphere="atardecer"][data-chroma]:not([data-chroma=""])
+  .atmo-botanical :is(.atmo-leaf, .atmo-blossom) { opacity: .9; transform: scale(1) rotate(0deg); }
+@media (max-width: 679px) {
+  body[data-atmosphere="atardecer"][data-chroma]:not([data-chroma=""]) .atmo-botanical {
+    opacity: .32 !important;
+  }
+}
+body[data-active-view="nosotras"] .petals-layer { display: none !important; }
+body[data-active-view="nosotras"] .motivo-breeze { opacity: 0; visibility: hidden; }
+body[data-active-view="nosotras"] :is(.petals-layer, .motivo-breeze, .motivo-fall) {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+.atmo-botanical {
+  transform: translate3d(0, var(--branch-y, 0px), 0)
+    rotate(var(--branch-sway-l, 0deg));
+}
+.atmo-botanical-right {
+  transform: translate3d(0, var(--branch-y, 0px), 0)
+    rotate(var(--branch-sway-r, 0deg));
+}
+body[data-atmosphere="atardecer"] .atmo-botanical {
+  visibility: visible;
+  opacity: .64;
+  transition: opacity 620ms ease 320ms,
+    visibility 0s linear 1200ms,
+    transform 1200ms cubic-bezier(.42, 0, .25, 1);
+}
+body:not([data-atmosphere="atardecer"]) .atmo-botanical {
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0s linear 1200ms,
+    visibility 0s linear 1200ms,
+    transform 1200ms cubic-bezier(.42, 0, .25, 1);
+}
+body:not([data-atmosphere="atardecer"]) .atmo-botanical :is(.atmo-stem, .atmo-twig) {
+  stroke-dashoffset: var(--branch-length, 9999px) !important;
+  transition: stroke-dashoffset 1200ms cubic-bezier(.42, 0, .25, 1);
+}
+body:not([data-atmosphere="atardecer"]) .atmo-botanical :is(.atmo-leaf, .atmo-blossom) {
+  opacity: 0;
+  transform: scale(0) rotate(-18deg);
+  transition: opacity 1200ms cubic-bezier(.42, 0, .25, 1),
+    transform 1200ms cubic-bezier(.42, 0, .25, 1);
+}
+.motivo-breeze {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity .7s ease, visibility 0s linear .7s;
+}
+body[data-atmosphere="dia"] .motivo-breeze { opacity: 1; visibility: visible; transition: opacity .7s ease .25s, visibility 0s; }
+.motivo-fall { position: absolute; top: -8vh; left: var(--x); will-change: transform; }
+.motivo-fall svg { display: block; width: var(--w); height: auto; opacity: var(--op, .7); }
+@media (prefers-reduced-motion: no-preference) {
+  .motivo-fall { animation: motivo-drop var(--dur) linear var(--delay) infinite; }
+  .motivo-fall svg { animation: motivo-spin var(--spin) ease-in-out infinite alternate; }
+  body:not([data-atmosphere="dia"]) .motivo-fall,
+  body:not([data-atmosphere="dia"]) .motivo-fall svg { animation-play-state: paused; }
+}
+@keyframes motivo-drop { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--dx), 118vh, 0); } }
+@keyframes motivo-spin { from { transform: rotate(-30deg) rotateY(0deg); } to { transform: rotate(40deg) rotateY(160deg); } }
+html[data-ligero] .motivo-fall { display: none !important; }
+html[data-ligero] .motivo-vines .motivo-side { animation-play-state: paused !important; }
+
+body[data-atmosphere="atardecer"] {
+  --tarde-head: color-mix(in oklab, #9A6268, #A55D43 calc(var(--tarde-mix, 0) * 100%));
+  --tarde-act: color-mix(in oklab, #84525A, #8C4A33 calc(var(--tarde-mix, 0) * 100%));
+  --tarde-act-ink: #FFF8F2;
+  --tarde-dock: color-mix(in oklab, #F8ECE8, #FBEDE2 calc(var(--tarde-mix, 0) * 100%));
+  --tarde-bg: color-mix(in oklab, #F2E2DD, #F4E1D0 calc(var(--tarde-mix, 0) * 100%));
+  --tarde-frame: color-mix(in oklab, #E8D0C9, #EACBB2 calc(var(--tarde-mix, 0) * 100%));
+}
+body[data-atmosphere="atardecer"] .site-header { background: var(--tarde-head) !important; }
+body[data-atmosphere="atardecer"], body[data-atmosphere="atardecer"][data-section] {
+  --surface-bg: var(--tarde-bg) !important; --surface-frame: var(--tarde-frame) !important;
+  --color-paper: #FFF9F4;
+}
+body[data-atmosphere="atardecer"]:is([data-chroma="cream"], [data-chroma="sand"],
+  [data-chroma="ivory"], [data-chroma="blush"]) {
+  --chroma-bg: var(--tarde-bg) !important;
+}
+body[data-atmosphere="atardecer"] :is(.filter-pill.is-active, .view-nav-pill.is-active,
+  .dock-btn.is-active) {
+  background-color: var(--tarde-act) !important; color: var(--tarde-act-ink) !important;
+  border-color: var(--tarde-act) !important;
+}
+body[data-atmosphere="atardecer"] .view-nav {
+  background-color: transparent !important;
+  border: 1px solid color-mix(in srgb, var(--tarde-act) 22%, transparent);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--tarde-act) 14%, transparent);
+}
+body[data-atmosphere="atardecer"] .mobile-view-dock { background-color: var(--tarde-dock); }
+body[data-atmosphere="atardecer"] .sound-controls .sound-toggle { --music-face: var(--tarde-dock); color: var(--tarde-act); }
+body[data-atmosphere="atardecer"] .portal-pill {
+  background-color: var(--tarde-dock); color: var(--tarde-act); border-color: var(--tarde-act);
+}
+:root {
+  /* Día azul de la ronda 4: antes solo con ?p4d=azul del prototipo. */
+  --dia-head: #4F6C8A; --dia-act: #3F5A75; --dia-act-ink: #FFF8F2;
+  --dia-dock: #EEF2F6; --dia-line: transparent;
+}
+body[data-atmosphere="dia"]:not([data-active-view="nosotras"]):not([data-active-view="como-pedir"]) .site-header {
+  background: var(--dia-head) !important; box-shadow: inset 0 -1px 0 var(--dia-line);
+}
+body[data-atmosphere="dia"] :is(.filter-pill.is-active, .view-nav-pill.is-active,
+  .dock-btn.is-active) {
+  background-color: var(--dia-act) !important; color: var(--dia-act-ink) !important;
+  border-color: var(--dia-act) !important;
+}
+body[data-atmosphere="dia"] .view-nav {
+  background: transparent !important; border: 1px solid rgba(46, 74, 99, .22);
+  box-shadow: 0 2px 8px rgba(46, 74, 99, .14);
+}
+body[data-atmosphere="dia"] .mobile-view-dock { background-color: var(--dia-dock); }
+body[data-atmosphere="noche"] .view-nav {
+  background: transparent !important; border: 1px solid rgba(255, 255, 255, .24);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+body[data-atmosphere="noche"] .mobile-view-dock {
+  background-color: var(--color-paper);
+  border: 1px solid rgba(255, 255, 255, .24);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
+}
+body[data-atmosphere="noche"] .view-nav-pill,
+body[data-atmosphere="noche"] .dock-btn { color: #FFFDF9; }
+body[data-atmosphere="madrugada"] .view-nav { background: transparent; }
+
+/* La luz manda en todas las sublandings; se neutralizan los fondos cromáticos heredados. */
+body[data-atmosphere="dia"], body[data-atmosphere="dia"] [data-bg-theme],
+body[data-atmosphere="dia"] .chroma-act,
+body[data-atmosphere="atardecer"], body[data-atmosphere="atardecer"] [data-bg-theme],
+body[data-atmosphere="atardecer"] .chroma-act,
+body[data-atmosphere="noche"], body[data-atmosphere="noche"] [data-bg-theme] {
+  --chroma-bg: var(--cielo-surf-bg);
+  --chroma-ink: var(--color-ink);
+  background-color: var(--cielo-surf-bg) !important;
+}
+body[data-atmosphere="noche"] { --color-ink: #FFFDF9; --color-paper: #13212E; }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --cielo-surf-bg: #221E38;
+  --color-paper: #221E38;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] {
+  --f-act: #8C6E95;
+  --f-act-ink: #FFF8F4;
+  --cielo-card-line: rgba(255, 255, 255, .24);
+  --cielo-card-shadow: rgba(0, 0, 0, .18);
+  --cielo-card-ink: #FFFDF9;
+  --color-ink: #FFFDF9;
+  --color-paper: #221E38;
+  --surface-bg: #221E38 !important;
+  --surface-frame: #2D2848 !important;
+}
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .site-header { background: transparent !important; }
+body[data-atmosphere] :is(#view-como-pedir .cp-scene, #view-como-pedir .cp-step,
+  #view-como-pedir .cp-surface, #view-como-pedir .cp-header, #view-como-pedir .cp-section) {
+  background-color: transparent !important;
+}
+body:not(#motivo-r4a):not(#motivo-r4b) .site-header {
+  background: transparent !important; box-shadow: none !important; border-bottom: 0 !important;
+}
+:is(.header-bg, .header-botanical) { display: none !important; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  :not([data-chroma="navy"]):not([data-active-view="nosotras"]) .brand-link picture {
+  display: block; background: #4F6C8A;
+}
+body[data-atmosphere="atardecer"]:not([data-chroma="navy"])
+  :not([data-active-view="nosotras"]) .brand-link picture { background: var(--tarde-act, #84525A); }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  :not([data-chroma="navy"]):not([data-active-view="nosotras"]) .brand-wordmark { opacity: 0; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])[data-active-view="como-pedir"] .brand-link picture {
+  background: var(--cielo-card-ink, #2E4A63) !important;
+}
+
+/* #195 R8b: superficies de interfaz transparentes; las acciones elegidas siguen rellenas. */
+body[data-atmosphere="dia"] {
+  --cielo-card-line: rgba(46, 74, 99, .22);
+  --cielo-card-shadow: rgba(46, 74, 99, .14);
+  --cielo-card-ink: #2E4A63;
+}
+body[data-atmosphere="atardecer"] {
+  --cielo-card-line: color-mix(in srgb, var(--tarde-act) 22%, transparent);
+  --cielo-card-shadow: color-mix(in srgb, var(--tarde-act) 14%, transparent);
+  --cielo-card-ink: #253E54;
+}
+body[data-atmosphere="noche"] {
+  --cielo-card-line: rgba(255, 255, 255, .24);
+  --cielo-card-shadow: rgba(0, 0, 0, .18);
+  --cielo-card-ink: #FFFDF9;
+}
+body[data-atmosphere] :is(.bouquet-card, .filter-pill, .step-card, .review-card,
+  .zones-panel, .how-to-card, .home-nosotras-card, .review-proof-btn,
+  .all-proof-thumb, .btn-secondary, .dialog-close, .dialog-3d-toggle) {
+  background-color: transparent;
+  border: 1px solid var(--cielo-card-line);
+  box-shadow: 0 2px 8px var(--cielo-card-shadow);
+  color: var(--cielo-card-ink);
+}
+/* Sin Zzz (Ignacio, 9 dic): se fueron sus estilos y el logo que cedía ancho a su cuarto círculo (CR-07). */
+@keyframes motivo-in { from { opacity: 0; scale: .86; } }
+.motivo-egg { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 142px); z-index: 90; translate: -50% -8px;
+  width: max-content; max-width: min(calc(100vw - 32px), 470px); box-sizing: border-box; margin: 0; padding: 10px 18px;
+  border-radius: 22px; background: rgba(34, 30, 56, .94); color: #F7EEF5; border: 1px solid rgba(185, 132, 130, .6);
+  font: 500 14px/1.4 var(--font-sans); text-align: center; box-shadow: 0 10px 30px rgba(10, 8, 24, .35);
+  opacity: 0; pointer-events: none; transition: opacity .6s ease, translate .6s ease; }
+/* K-16 (tanda 2): sin el translate de la píldora vieja, que corría el susurro 150 px a la izquierda. */
+.motivo-egg.is-on { opacity: 1; }
+body[data-atmosphere] :is(.bouquet-card, .step-card, .review-card, .zones-panel,
+  .how-to-card, .home-nosotras-card, .review-proof-btn, .all-proof-thumb) {
+  background-color: transparent !important;
+}
+body[data-atmosphere="noche"] :is(.bouquet-card, .filter-pill, .step-card,
+  .review-card, .zones-panel, .how-to-card, .home-nosotras-card,
+  .review-proof-btn, .all-proof-thumb, .btn-secondary, .dialog-close,
+  .dialog-3d-toggle) { color: #FFFDF9; }
+body[data-atmosphere] :is(.filter-pill.is-active, .view-nav-pill.is-active,
+  .dock-btn.is-active, [data-whatsapp-cta], .btn-primary) {
+  background-color: var(--cielo-action, var(--color-ink));
+  color: var(--cielo-action-ink, var(--color-paper));
+  border-color: var(--cielo-action, var(--color-ink));
+  box-shadow: none;
+}
+body[data-atmosphere="atardecer"] { --cielo-action: var(--tarde-act); --cielo-action-ink: var(--tarde-act-ink); }
+body[data-atmosphere="dia"] { --cielo-action: var(--dia-act, #3F5A75); --cielo-action-ink: #FFF8F2; }
+body[data-atmosphere="noche"] { --cielo-action: #FFFDF9; --cielo-action-ink: #13212E; }
+
+/* #195 R8e: la tinta de la luz gobierna todas las secciones. */
+body[data-atmosphere="dia"] {
+  --r8e-ink: #2E4A63;
+  --r8e-muted: #2E4A63;
+  --r8e-accent: #3F5A75;
+}
+body[data-atmosphere="atardecer"] {
+  --r8e-ink: #253E54;
+  --r8e-muted: #253E54;
+  --r8e-accent: var(--tarde-act);
+}
+body[data-atmosphere="noche"],
+body[data-atmosphere="madrugada"] {
+  --r8e-ink: #FFFDF9;
+  --r8e-muted: #F8F3E8;
+  --r8e-accent: #F3D27A;
+}
+
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  #view-como-pedir :is(.cp-eyebrow-h2, .cp-s3-display, .cp-s3-kicker-serif,
+  .cp-s3-mini, .cp-odometer-digits, .cp-odometer-label, .cp-mask-inner,
+  .cp-text-link, .policy-faq-summary h3, .policy-faq-summary h4) {
+  color: var(--r8e-ink) !important;
+}
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  #view-como-pedir :is(.cp-eyebrow-h2, .cp-s3-kicker-serif, .cp-step-num-fill,
+  .cp-step-num-outline, .cp-step-art, .cp-s1-cue) {
+  color: var(--r8e-accent) !important;
+  -webkit-text-stroke-color: var(--r8e-accent) !important;
+}
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  #view-como-pedir svg text { fill: var(--r8e-ink) !important; }
+
+body[data-atmosphere="dia"] :is(.chroma-kicker, .ig-bar-link, .ig-embed-date,
+  .ig-card-summary .ig-post-kicker, .chapter-next-kicker, .tab-underline),
+body[data-atmosphere="atardecer"] :is(.ig-card-summary .ig-post-kicker, .chapter-next-kicker,
+  .tab-underline) { color: var(--r8e-accent) !important; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  :is(.ig-card-summary h3, .ig-card-summary p, .ig-card-summary span,
+  .tab-underline[aria-pressed="false"], .ig-fallback-kicker,
+  .chapter-next-title, .story-label, .story-title) { color: var(--r8e-ink) !important; }
+body[data-atmosphere="noche"] .footer-notice,
+body[data-atmosphere="noche"] .ig-stage-underlay p,
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .footer-notice,
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .ig-stage-underlay p {
+  color: var(--r8e-muted) !important;
+}
+body[data-atmosphere] .ig-stage-underlay {
+  background: transparent !important;
+  border: 1px solid var(--cielo-card-line) !important;
+  box-shadow: 0 2px 8px var(--cielo-card-shadow) !important;
+}
+
+body[data-atmosphere] :is(.marquee-item, .marquee-item.is-gold,
+  .spotlight-meta, .review-context, .review-quote) {
+  color: var(--r8e-ink) !important;
+}
+body[data-atmosphere="atardecer"] :is(.bouquet-name, .bouquet-desc,
+  .review-quote, .btn-secondary, .filter-pill:not(.is-active),
+  .home-nosotras-copy a) { color: var(--r8e-ink) !important; }
+body[data-atmosphere="atardecer"] .home-nosotras-copy a { color: #4E3A00 !important; }
+body[data-atmosphere="noche"] #view-como-pedir .policy-faq-summary {
+  background: transparent !important;
+}
+
+/* #195 R8f (Ignacio, 6 dic): lo que la medición encontró después de R8e. */
+/* Los enlaces de texto a WhatsApp («Asesoría sin costo», «Cotizar mi envío») son enlaces, no la acción rellena. */
+body[data-atmosphere] [data-whatsapp-cta].cp-text-link {
+  background-color: transparent !important;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--r8e-ink, currentColor);
+}
+body[data-atmosphere="noche"] .cp-s3-actions [data-whatsapp-cta].cp-text-link { color: var(--cp-gold-text, #F3D27A); }
+/* El número del paso conserva el contorno que se va llenando: contorno y relleno con el acento de la luz. */
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) #view-como-pedir .cp-step-num-outline {
+  color: transparent !important;
+  -webkit-text-stroke: 1px var(--r8e-accent) !important;
+}
+/* Redes: el encabezado de perfiles, las etiquetas de origen y los círculos destacados. */
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) .dark-profile-meta h2 { color: var(--r8e-ink) !important; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) .dark-profile-meta p { color: var(--r8e-muted) !important; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) .origin-inline.is-dark { color: var(--r8e-accent) !important; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) .highlight-story { color: var(--r8e-ink); }
+body[data-atmosphere] .highlight-ring {
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--cielo-card-line);
+  box-shadow: 0 2px 8px var(--cielo-card-shadow);
+}
+body[data-atmosphere] .highlight-inner { background-color: transparent; border-color: transparent; }
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"]) .highlight-inner { color: var(--r8e-accent); }
+/* Atardecer: los pasos de la portada y las reseñas también llevan el velo mínimo sobre la sombra. */
+body[data-atmosphere="atardecer"] .step-card {
+  background: color-mix(in oklab, var(--tarde-bg) 70%, transparent) !important;
+}
+body[data-atmosphere="atardecer"] .origin-inline { color: var(--tarde-act); }
+html[data-fase="madrugada"] body[data-atmosphere="noche"] .origin-inline { color: #F8F3E8; }
+/* Atardecer: las etiquetas chicas sobre la sombra (origen, fecha, «Abrir») toman la tinta; los kickers, la acción más honda. */
+body[data-atmosphere="atardecer"] :is(.origin-inline, .ig-bar-link, .ig-embed-date,
+  .ig-fallback-kicker, .founder-index a) { color: var(--r8e-ink) !important; }
+body[data-atmosphere="atardecer"] .chroma-kicker { color: var(--r8e-ink) !important; }
+
+/* #195 R8g: auditoría completa de legibilidad en las 4 luces (390 y 1280). */
+body[data-atmosphere="atardecer"] {
+  --color-ink: #253E54;
+  --color-text: #253E54;
+  --color-gold-text: #5C4300;
+}
+
+body[data-atmosphere="atardecer"] #view-resenas :is(.marquee-item, .marquee-item.is-gold,
+  .marquee-sep, .spotlight-meta, .review-context, .review-quote) {
+  color: #13212E !important;
+}
+
+body[data-atmosphere="atardecer"] :is(.origin-inline.is-dark, .chapter-next-kicker,
+  .ig-card-summary .ig-post-kicker, .tab-underline, .highlight-inner,
+  #view-como-pedir :is(.cp-eyebrow-h2, .cp-s3-kicker-serif, .cp-s1-cue)) {
+  color: var(--r8e-ink) !important;
+}
+
+body[data-atmosphere="atardecer"] #view-nosotras {
+  --founder-ink: #253E54;
+  --founder-gold: #253E54;
+}
+
+body[data-atmosphere="dia"] #view-nosotras {
+  --founder-ink: #2E4A63;
+  --founder-gold: #3F5A75;
+}
+
+body[data-atmosphere="dia"] .origin-inline { color: var(--r8e-accent); }
+
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  #view-como-pedir .cp-s3-gold-line { color: var(--r8e-ink) !important; }
+
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  #view-como-pedir #cp-sig-route-path { stroke: var(--r8e-accent) !important; }
+
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  #view-como-pedir :is(.cp-sig-place-zamora, .cp-sig-place-jacona) circle {
+  fill: var(--r8e-accent) !important;
+}
+
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  .marquee-sep { color: var(--r8e-ink) !important; }
+
+body[data-atmosphere="noche"] {
+  --color-text: #D7E1EA;
+  --color-gold-text: #F3D27A;
+  --color-sage-text: #CFE0C8;
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"]
+  #view-nosotras .founder-index a[aria-current] {
+  color: #FFFDF9;
+}
+
+body[data-atmosphere] .footer-links a[data-whatsapp-cta] {
+  background-color: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none;
+  color: var(--color-ink) !important;
+}
+
+body[data-atmosphere] :is(#proof-dialog, #ramo-dialog) .dialog-close {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+}
+
+body[data-atmosphere] .ig-embed-stage { background-color: transparent; }
+
+body:is([data-atmosphere="dia"], [data-atmosphere="atardecer"])
+  :is(.ig-stage-underlay p, .ig-blockquote-fallback a) {
+  color: var(--r8e-ink) !important;
+}
+
+/* #195, 6 dic (Ignacio eligió la opción A): los marcos de los ramos y el arco del inicio son transparentes, también en
+   Atardecer, y la caja de la foto de las dueñas no lleva borde ni sombra. El ramo y la foto flotan sobre el cielo. */
+body[data-atmosphere] :is(.bouquet-frame, .hero-backdrop) { background-color: transparent !important; }
+body[data-atmosphere="atardecer"] .bouquet-card { background: transparent !important; }
+body[data-atmosphere] .home-nosotras-card { border-color: transparent !important; box-shadow: none !important; }
+
+/* #195, 6 dic: los avisos del 3D («Cargando vista 3D…», «Arrastra para girar») llevan el estilo de los demás botones
+   de la luz (transparente, línea fina y tinta de la luz), sin la píldora blanca. */
+body[data-atmosphere] :is(.drag-hint, .dialog-3d-status) {
+  background-color: transparent;
+  border: 1px solid var(--cielo-card-line);
+  box-shadow: 0 2px 8px var(--cielo-card-shadow);
+  color: var(--cielo-card-ink);
+  transition: opacity 280ms ease, color var(--light-ms, 800ms) var(--light-ease, ease),
+    border-color var(--light-ms, 800ms) var(--light-ease, ease), box-shadow var(--light-ms, 800ms) var(--light-ease, ease);
+}
+
+/* #195 R8, 6 dic: el panel «Sonido y ambiente» como el Panel C que eligió Ignacio en el prototipo. Cada luz tiene su
+   papel, su tinta y su acento (los valores de reproductor/reproductor.css). La carátula y el nombre van en una fila, y
+   abajo, centrados, los tres gestos: volver al inicio, reproducir y siguiente. El único dorado es el aro del botón de
+   reproducir mientras suena. */
+body[data-atmosphere] #audio-settings {
+  --panel-sheen: radial-gradient(ellipse 90% 42% at 50% 0%, rgba(255, 248, 224, .55) 0%, transparent 100%);
+  --panel-accent: #3F5A75;
+  --panel-btn-border: rgba(46, 74, 99, .48);
+  --panel-btn-active: rgba(63, 90, 117, .10);
+  --color-ink: #2E4A63;
+  --color-paper: #FFFDF9;
+  --color-photo: #E5DCD0;
+  --color-gold-text: var(--panel-accent);
+  --color-line: rgba(46, 74, 99, .15);
+  --color-line-strong: rgba(46, 74, 99, .30);
+  border-color: var(--color-line-strong);
+  background: var(--panel-sheen), var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 8px 28px rgba(46, 74, 99, .16), 0 1px 3px rgba(46, 74, 99, .08);
+}
+
+body[data-atmosphere="atardecer"] #audio-settings {
+  --panel-sheen: radial-gradient(ellipse 95% 44% at 50% 0%, rgba(247, 187, 145, .42) 0%, transparent 100%);
+  --panel-accent: #84525A;
+  --panel-btn-border: rgba(132, 82, 90, .50);
+  --panel-btn-active: rgba(132, 82, 90, .11);
+  --color-ink: #253E54;
+  --color-paper: #FAF0EB;
+  --color-photo: #E5CFC7;
+  --color-line: rgba(132, 82, 90, .17);
+  --color-line-strong: rgba(132, 82, 90, .34);
+  box-shadow: 0 10px 30px rgba(132, 82, 90, .18), 0 2px 6px rgba(132, 82, 90, .08);
+}
+
+body[data-atmosphere="noche"] #audio-settings {
+  --panel-sheen: radial-gradient(ellipse 75% 42% at 92% 0%, rgba(235, 241, 246, .18) 0%, transparent 100%);
+  --panel-accent: #EBF1F6;
+  --panel-btn-border: rgba(235, 241, 246, .48);
+  --panel-btn-active: rgba(235, 241, 246, .14);
+  --color-ink: #F8F3E8;
+  --color-paper: #1C2D3E;
+  --color-photo: #364B60;
+  --color-line: rgba(255, 255, 255, .16);
+  --color-line-strong: rgba(255, 255, 255, .28);
+  box-shadow: 0 14px 36px rgba(6, 11, 18, .52);
+}
+
+html[data-fase="madrugada"] body[data-atmosphere="noche"] #audio-settings {
+  --panel-sheen: radial-gradient(ellipse 95% 42% at 50% 100%, rgba(232, 160, 132, .22) 0%, transparent 100%);
+  --panel-accent: #E8A084;
+  --panel-btn-border: rgba(232, 160, 132, .54);
+  --panel-btn-active: rgba(232, 160, 132, .16);
+  --color-ink: #FFF6EC;
+  --color-paper: #2A2444;
+  --color-photo: #4C426D;
+  --color-line: rgba(255, 246, 236, .16);
+  --color-line-strong: rgba(232, 160, 132, .38);
+  box-shadow: 0 14px 38px rgba(14, 10, 28, .56);
+}
+
+body[data-atmosphere] #audio-settings :is(h2, label, .audio-readout, .atmosphere-label) { color: var(--color-ink); }
+body[data-atmosphere] #audio-settings .audio-range::-webkit-slider-thumb {
+  border: 1.5px solid var(--color-ink);
+  background: var(--panel-accent);
+}
+body[data-atmosphere] #audio-settings .audio-range::-moz-range-thumb {
+  border: 1.5px solid var(--color-ink);
+  background: var(--panel-accent);
+}
+
+/* La fila de la pista: sin rótulo visible (lo conserva el lector de pantalla), carátula y nombre arriba, gestos abajo. */
+#audio-settings #track-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#audio-settings .player-alt-c { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
+#audio-settings .player-flower-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+#audio-settings .player-track-name {
+  min-width: 0;
+  font: 400 1.0625rem/1.25 var(--font-serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#audio-settings .player-actions { display: flex; justify-content: center; gap: 14px; width: 100%; }
+body[data-atmosphere] #audio-settings .player-btn,
+body[data-atmosphere] #audio-settings .player-btn-play {
+  position: relative;
+  min-width: 48px;
+  min-height: 48px;
+  border: 1px solid var(--panel-btn-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  body[data-atmosphere] #audio-settings .player-btn:hover { background: var(--panel-btn-active); }
+}
+body[data-atmosphere] #audio-settings .player-btn-play[aria-pressed="true"] {
+  border-color: var(--panel-accent);
+  background: var(--panel-btn-active);
+}
+#audio-settings .player-btn-play::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1.5px solid #C9A227;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 320ms ease;
+  pointer-events: none;
+}
+#audio-settings .player-btn-play[aria-pressed="true"]::after { opacity: .92; }
+/* Nervaduras caladas con el papel del panel sobre la tinta de la luz. */
+#audio-settings .cv-fill { fill: var(--color-ink); stroke: none; }
+#audio-settings :is(.cv-ink, .cv-soft, .cv-cut) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#audio-settings .cv-ink { stroke: var(--color-ink); }
+#audio-settings .cv-soft { stroke: var(--panel-btn-border); }
+#audio-settings .cv-cut { stroke: var(--color-paper); }
+#audio-settings .cv-cut-fill { fill: var(--color-paper); stroke: var(--color-ink); stroke-width: 1.35; }
+
+/* Producción (idea de Ignacio, 10 dic): en el celular el cambio de luz es una sola transición (luz-de-tarde.js, voltearLuz).
+   En el cuadro del cambio nada lleva transición propia; la luz anterior y la nueva se funden enteras en --sync-ms.
+   :not(#luz#luz#luz#luz) solo sube la prioridad por encima de las reglas de luz con !important. */
+html[data-luz-corte]:not(#luz#luz#luz#luz) body:not(#luz#luz#luz#luz),
+html[data-luz-corte]:not(#luz#luz#luz#luz) body:not(#luz#luz#luz#luz) *,
+html[data-luz-corte]:not(#luz#luz#luz#luz) body:not(#luz#luz#luz#luz) *::before,
+html[data-luz-corte]:not(#luz#luz#luz#luz) body:not(#luz#luz#luz#luz) *::after { transition: none !important; }
+html[data-luz-vt]::view-transition { pointer-events: none; }
+html[data-luz-vt]::view-transition-group(root) { animation-duration: var(--sync-ms, 520ms); }
+html[data-luz-vt]::view-transition-old(root),
+html[data-luz-vt]::view-transition-new(root) {
+  animation-duration: var(--sync-ms, 520ms);
+  animation-timing-function: var(--light-ease, ease);
 }

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "extend-landing-lights-whole-page",
+  "issue": 195,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La landing sigue enlazada desde el README; el arranque del producto y del piloto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Las luces en toda la landing y la pasada de rendimiento caben en el pase de la landing (#142, #195); entregables y plazos se mantienen.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA: la autorización para publicar fotos, reseñas y vistas 3D ya está en «Pendientes para publicar».",
+      "canonicalSources": [
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La cola del piloto y la entrega no cambian; quedan la revisión de dos mitades y la prueba en el S21 de este change.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se registró el hito del 9 de diciembre de 2026: las luces en toda la landing y la pasada de rendimiento para el celular (#195).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La landing no altera el alcance de cotizaciones, pedidos ni titulación.",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    }
+  ]
+}

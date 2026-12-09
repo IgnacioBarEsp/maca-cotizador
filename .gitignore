@@ -55,6 +55,8 @@ landing/assets/3d-web-v3/
 landing/assets/sonidos/*.wav
 !landing/assets/sonidos/transicion-*.wav
 landing/assets/sonidos/descartados/
+# Copias ligeras para el celular: se regeneran con landing/3d-fuente/versiones_movil.py
+landing/assets/sonidos/movil/
 landing/capturas/
 landing/3d-fuente/*
 !landing/3d-fuente/*.py

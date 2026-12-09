@@ -2,6 +2,12 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 9 de diciembre de 2026: la landing, lista para producción
+
+- **Luces en toda la landing y pasada de rendimiento (#195).**
+  - Día, Atardecer, Noche y Madrugada llegan a todas las secciones con el viaje del cielo, la hora solar de Zamora, el control en arco y las ramas de Atardecer.
+  - En el celular la luz cambia con una sola transición, la cortina dura 1 075 ms y se cargan copias ligeras de los ramos 3D y de la música; la versión cantada de Madrugada queda solo en computadora. Medido a 360 × 800 con CPU 4×: el cambio Día → Noche pasa de 32 a 78 fps y la carga bloquea 73 % menos ([landing/README.md](../../../landing/README.md)).
+  - Ignacio la probó en el S21, aceptó los FALLA de las pruebas en frío y una revisión de Claude reemplazó a la de Codex. Lo que falta para publicarla está en «Pendientes para publicar». [Evidencia](../../../openspec/changes/archive/2026-12-09-extend-landing-lights-whole-page/evidence.md)
 ## 8 de diciembre de 2026: tesis para la revisión del asesor interno
 
 - **Tesis al día (#205).** El capítulo V describe el sistema al 8 de diciembre y el [capítulo VI](../tesis/capitulo-6-resultados.md) reúne la verificación técnica, la comparación con la hoja y la línea base parcial. Los resultados con MACA siguen pendientes.
