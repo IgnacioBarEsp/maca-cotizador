@@ -15,7 +15,7 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, ConfirmWindow, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
+  BackBar, Body, Button, ConfirmWindow, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
   useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
@@ -588,8 +588,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
             ) : (
               <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre del ramo, ${name}`}
                 onPress={() => setPanel('name')} style={styles.nameRow}>
-                <Text style={styles.nameText}>{name}</Text>
-                <Icon name="pencil" size={14} />
+                <EditableUnderline style={styles.nameText}>{name}</EditableUnderline>
               </Tap>
             )}
           </View>
@@ -906,10 +905,10 @@ const styles = StyleSheet.create({
   gapSm: { gap: space.sm },
   deleteRow: { paddingTop: space.xs, alignItems: 'flex-start' },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
-  nameColumn: { flexGrow: 1, flexShrink: 1, minWidth: 160 },
+  nameColumn: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
-  nameInput: { ...type.display, ...textInputTarget, flex: 1, padding: 0, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable },
+  nameText: { ...type.display },
+  nameInput: { ...type.display, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
   titlePrice: { ...type.display, flexShrink: 0, fontVariant: ['tabular-nums'] },
   recipe: { borderTopWidth: 1, borderColor: color.line },
   linePanel: { paddingVertical: space.sm, gap: space.sm },
@@ -926,7 +925,7 @@ const styles = StyleSheet.create({
   sizeLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs },
   sizeRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   sizeLabel: { ...type.heading },
-  sizeInput: { ...textInputTarget, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink, paddingHorizontal: 2, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable },
+  sizeInput: { ...textInputTarget, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink, paddingHorizontal: 2, ...editableInputLine },
   sizeNameInput: { minWidth: 74, flexShrink: 1 },
   sizeMultInput: { width: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
   invalidInput: { borderBottomColor: color.danger },

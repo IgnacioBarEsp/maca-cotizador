@@ -13,7 +13,7 @@ import { deactivateMaterial, materialInputOf, removeMaterial, saveMaterial, type
 import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { Icon } from './art';
-import { BackBar, BackCopy, ConfirmWindow, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
+import { BackBar, BackCopy, ConfirmWindow, EditableUnderline, editableInputLine, Notice, PhotoPicker, Screen, Tap, TextAction, Toggle, useBack, styles as kit } from './kit';
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { rememberImage, useImage } from './useImage';
@@ -413,8 +413,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
           ) : (
             <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre, ${name}`}
               onPress={() => setPanel('name')} style={styles.nameRow}>
-              <Text style={styles.nameText}>{name}</Text>
-              <Icon name="pencil" size={14} />
+              <EditableUnderline style={styles.nameText}>{name}</EditableUnderline>
             </Tap>
           )}
           {nameError && <Text style={styles.error}>{nameError}</Text>}
@@ -593,12 +592,12 @@ const styles = StyleSheet.create({
   footer: { paddingHorizontal: space.xl, paddingVertical: space.sm, alignItems: 'flex-end', backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
+  nameText: { ...type.display },
   sized: { flexShrink: 1, minWidth: 0, overflow: 'hidden' },
   measureBox: { position: 'absolute', left: 0, top: 0, width: 2000, flexDirection: 'row', opacity: 0 },
   measure: { flexShrink: 0 },
   bareInput: { borderBottomWidth: 0 },
-  sizedInput: { ...textInputTarget, maxWidth: '100%', minWidth: 24, padding: 0, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable },
+  sizedInput: { ...textInputTarget, maxWidth: '100%', minWidth: 24, padding: 0, ...editableInputLine },
   heroMain: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.sm },
   priceRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   priceEntry: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, borderBottomWidth: 1.5, borderBottomColor: color.priceEditable },

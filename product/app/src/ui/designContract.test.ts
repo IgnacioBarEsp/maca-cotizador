@@ -367,10 +367,11 @@ function clientRelationshipViolations(text: string): string[] {
   }
   if (!['listName', 'profileName', 'note', 'historyName'].every((style) =>
     new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
-  if (!/editable:\s*\{[^}]*borderBottomColor: color\.clientEditable[^}]*borderBottomWidth: 1\.5/.test(text)
-    || !text.includes('style={[typography, styles.editable, styles.inlineInput,')
-    || !text.includes('style={[typography, styles.editable]}')
-    || !profile.includes('style={[styles.detail, styles.editable]}')) {
+  // One underline for what is edited in place (A-07, #208): the kit's line while reading and while writing, never 1.5 px.
+  if (/borderBottomWidth: 1\.5|textDecorationLine/.test(text)
+    || !text.includes('style={[typography, editableInputLine, styles.inlineInput,')
+    || !/<EditableUnderline accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
+    || !profile.includes('<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>')) {
     violations.push('subrayado de edición');
   }
   if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
@@ -395,6 +396,27 @@ function clientRelationshipViolations(text: string): string[] {
   return violations;
 }
 
+/** One underline for every value edited in place (A-07, #208): the kit owns it and no screen draws its own. */
+function editableLineViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  const kit = read('kit.tsx');
+  if (!/export const editableLine = \{\s*textDecorationLine: 'underline', textDecorationColor: color\.clientEditable,\s*\.\.\.\(Platform\.OS === 'web' \? \{ textUnderlineOffset: '3px', textDecorationThickness: '1px' \}/.test(kit)) {
+    violations.push('línea de lectura');
+  }
+  if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
+    violations.push('línea de escritura');
+  }
+  for (const file of ['ClientRelationships.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
+    if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
+      violations.push(`subrayado propio en ${file}`);
+    }
+  }
+  for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) {
+    if (!read(file).includes('<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>')) violations.push(`nombre sin subrayado en ${file}`);
+  }
+  return violations;
+}
+
 function clientFormViolations(text: string) {
   return /\bClientForm\b|<(?:Field|Chips|Card)\b|(?:Editar|Nueva|Guardar) ficha|kind:\s*['"]edit['"]/.test(text);
 }
@@ -413,7 +435,9 @@ describe('contrato visual', () => {
   it.each([
     ['serif', 'listName: { fontFamily: fontAssets.serif', 'listName: { fontFamily: fontAssets.sans'],
     ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
-    ['subrayado de edición', 'typography, styles.editable, styles.inlineInput', 'typography, styles.inlineInput'],
+    ['subrayado de edición', 'typography, editableInputLine, styles.inlineInput', 'typography, styles.inlineInput'],
+    ['subrayado de edición', 'paddingTop: 0, paddingBottom: 3,', 'paddingTop: 0, paddingBottom: 3, borderBottomWidth: 1.5,'],
+    ['subrayado de edición', '<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
     ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
     ['acciones retiradas de la ficha', '{client && history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{client && history.map'],
@@ -424,9 +448,9 @@ describe('contrato visual', () => {
     ['datos o controles fuera de Clientes', '<RelationshipBow />', '<Card><RelationshipBow /></Card>'],
     ['píldora', '{atHome && <RelationshipBow />}', '{atHome && <Badge />}'],
     ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
-    ['color no sólido', 'borderBottomColor: color.clientEditable', "borderBottomColor: 'rgba(46,74,99,0.5)'"],
+    ['color no sólido', 'divider: { borderBottomWidth: 1, borderBottomColor: color.line }', "divider: { borderBottomWidth: 1, borderBottomColor: 'rgba(46,74,99,0.5)' }"],
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
-    ['título con punto', '{value || example}</Text>', '<Title>Clientes.</Title></Text>'],
+    ['título con punto', '{value || example}</EditableUnderline>', '<Title>Clientes.</Title></EditableUnderline>'],
     ['texto cortado', '<Text style={styles.listName}', '<Text numberOfLines={1} style={styles.listName}'],
     ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
     ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
@@ -618,11 +642,25 @@ describe('contrato visual', () => {
   });
 
 
+  it('lo editable lleva un solo subrayado de 1 px en lectura y en escritura (A-07)', () => {
+    expect(editableLineViolations(source)).toEqual([]);
+  });
+
+  it.each([
+    ['línea de lectura', 'kit.tsx', "textUnderlineOffset: '3px'", "textUnderlineOffset: '6px'"],
+    ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
+    ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...type.display },', "nameText: { ...type.display, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
+    ['subrayado propio en OrderWizard.tsx', 'OrderWizard.tsx', 'borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },', 'borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },'],
+    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
+  ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
+    withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
+  });
+
   it('el editor usa el stepper de la casa, los nombres subrayados y una acción de texto', () => {
     const editor = source('QuoteFlow.tsx');
     expect(editor).toContain('<Title>Ajustar la cotización</Title>');
     expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
-    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*textDecorationLine: 'underline'/);
+    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
     expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver tarjeta'/);
     expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor|border/);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);

@@ -5,7 +5,7 @@ import { CLIENT_CHANNELS, type ClientChannel } from '../../../shared/src/domain/
 import { clientContactLine, clientHistoryDate, possiblyIncompleteFigures, type ClientRelationship } from '../quote/clientRelationship';
 import { searchClients, type ClientInput, type ClientRecord } from '../quote/repository';
 import { Icon } from './art';
-import { Empty, SearchBox, Tap } from './kit';
+import { EditableUnderline, editableInputLine, Empty, SearchBox, Tap } from './kit';
 import { GoldDrawing, webWriteStyle } from './OrderKit';
 import { phoneForDisplay } from './labels';
 import { color, fontAssets, radius, shadow, space, TARGET } from './theme';
@@ -113,13 +113,13 @@ function InlineClientValue({ field, value, editing, saving, disabled, focusValue
   }, [field, focusValue]);
   if (editing?.field === field) {
     const multiline = field !== 'phone';
-    const measured = textHeight || (StyleSheet.flatten(typography)?.lineHeight ?? 19) + 4.5;
-    const rowHeight = Math.max(TARGET, measured);
-    const height = Math.max(rowHeight, growingHeight);
+    const measured = textHeight || (StyleSheet.flatten(typography)?.lineHeight ?? 19);
+    // The line sits 3 px under the text, as it does while reading (A-07).
+    const height = Math.max(measured, growingHeight) + 4;
     return (
       <View style={styles.inputRow}>
         <TextInput autoFocus accessibilityLabel={example} placeholder={example} placeholderTextColor={color.muted}
-          style={[typography, styles.editable, styles.inlineInput, { height, paddingTop: (rowHeight - measured) / 2 },
+          style={[typography, editableInputLine, styles.inlineInput, { height },
             Platform.OS === 'web' && webWriteStyle]} value={editing.value}
           autoCapitalize={field === 'name' ? 'words' : field === 'notes' ? 'sentences' : 'none'} autoCorrect={false}
           multiline={multiline} editable={!saving} inputMode={field === 'phone' ? 'tel' : 'text'} enterKeyHint="done"
@@ -138,9 +138,8 @@ function InlineClientValue({ field, value, editing, saving, disabled, focusValue
   const label = field === 'notes' && !value ? 'Agregar nota' : `Editar ${example.toLocaleLowerCase('es-MX')}${value ? `, ${value}` : ''}`;
   return (
     <Tap ref={control} disabled={disabled} accessibilityLabel={label} onPress={() => { setGrowingHeight(0); onEdit(field); }} style={styles.editTarget}>
-      <Text accessibilityRole={field === 'name' ? 'header' : undefined} style={[typography, styles.editable]}
-        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</Text>
-      <EditPencil />
+      <EditableUnderline accessibilityRole={field === 'name' ? 'header' : undefined} style={typography}
+        onLayout={({ nativeEvent }) => setTextHeight(nativeEvent.layout.height)}>{value || example}</EditableUnderline>
     </Tap>
   );
 }
@@ -189,10 +188,7 @@ export function ClientProfile({ client, relationship, editing, saving, channelOp
       </View>}
       <Tap ref={channelControl} disabled={!client} accessibilityLabel={client ? `Editar canal, ${channelLabel}` : channelLabel}
         onPress={onToggleChannel} expanded={channelOpen} style={styles.channelTarget}>
-        <View style={styles.channelValue}>
-          <Text style={[styles.detail, styles.editable]}>{channelLabel}</Text>
-          <EditPencil />
-        </View>
+        <EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>
         {line?.since && <Text style={styles.detail}>{` · ${line.since}`}</Text>}
       </Tap>
       <InlineClientValue field="phone" disabled={!client} value={client?.phone && phoneForDisplay(client.phone)} typography={styles.detail} {...inline} />
@@ -277,15 +273,13 @@ const styles = StyleSheet.create({
   datum: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   divider: { borderBottomWidth: 1, borderBottomColor: color.line },
   editTarget: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  editable: { borderBottomColor: color.clientEditable, borderBottomWidth: 1.5, paddingBottom: 3, flexShrink: 1 },
-  inlineInput: { flex: 1, minWidth: 0, minHeight: TARGET, paddingHorizontal: 0, textAlignVertical: 'top', borderBottomColor: color.ink },
+  inputRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  inlineInput: { flex: 1, minWidth: 0, paddingHorizontal: 0, paddingTop: 0, paddingBottom: 3, textAlignVertical: 'top' },
   profileName: { fontFamily: fontAssets.serif, fontSize: 32, lineHeight: 37, color: color.ink },
   level: { flexDirection: 'row', alignItems: 'center', gap: space.xs, marginVertical: space.xs },
   goldText: { fontFamily: fontAssets.sansSemibold, color: color.goldText },
   detail: { fontFamily: fontAssets.sans, fontSize: 13.5, lineHeight: 19, color: color.muted },
     channelTarget: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-  channelValue: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: space.xs },
   channelOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: space.xl },
   channelBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'black', opacity: 0.22 },
   channelWindow: { width: '100%', maxWidth: 264, maxHeight: '90%', backgroundColor: color.paper, borderRadius: radius.md, ...shadow },

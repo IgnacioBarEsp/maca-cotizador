@@ -15,7 +15,7 @@ import {
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { ClientPicker } from './ClientsScreen';
-import { BackBar, Button, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, Title, useBack, styles as kit } from './kit';
+import { BackBar, Button, editableInputLine, editableLine, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, Title, useBack, styles as kit } from './kit';
 import { referenceName, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
@@ -713,10 +713,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   name: {
-    ...type.strong, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable,
+    ...type.strong, ...editableLine, flexShrink: 1,
   },
   titleInput: {
-    ...type.strong, ...textInputTarget, flex: 1, padding: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable,
+    ...type.strong, ...textInputTarget, ...editableInputLine, flex: 1, padding: 0,
   },
   option: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm,
