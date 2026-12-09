@@ -284,7 +284,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   ) : null);
 
   const subScreen = open?.kind === 'ramo'
-    ? <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
+    ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
     : open?.kind === 'insumo'
       ? <InsumoScreen api={api} material={open.material} onDone={finish} />
       : open?.kind === 'importar'
@@ -518,7 +518,7 @@ function InsumoCard({ api, material, onPress, width }: {
         {hasPrice ? (
           <>
             <Text style={styles.cardPrice}>{formatMoney(material.packagePriceCents)}</Text>
-            {` · ${detail}`}
+            {keepTogether(` · ${detail}`)}
           </>
         ) : (
           <Text style={styles.cardWarning}>Falta precio</Text>

@@ -263,7 +263,6 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     : null;
 
   const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());
-  const [priceWidth, setPriceWidth] = useState(0);
   const look = bouquetFor(bouquetId);
   const snapshot = JSON.stringify({
     name, description, photoKey, active, sizes,
@@ -594,16 +593,12 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
               </Tap>
             )}
           </View>
-          <View style={styles.priceSlot}>
-            <Text aria-hidden importantForAccessibility="no-hide-descendants" style={[styles.titlePrice, styles.priceGhost]}
-              onLayout={({ nativeEvent }) => setPriceWidth(Math.ceil(nativeEvent.layout.width))}>{formatMoney(999_999)}</Text>
-            <Text
-              accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
-              style={[styles.titlePrice, { minWidth: priceWidth }]}
-            >
-              {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
-            </Text>
-          </View>
+          <Text
+            accessibilityLabel={basePriceCents !== null ? `Precio de venta base, ${formatMoney(basePriceCents)}` : 'Sin precio calculado'}
+            style={styles.titlePrice}
+          >
+            {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
+          </Text>
         </View>
 
         {model !== null && !liveModel && (
@@ -773,13 +768,15 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         </View>
 
         <View style={styles.sizes}>
-          <View style={styles.sizeRow}>
-            <View style={styles.sizeLeft}>
-              <Text style={styles.sizeLabel}>Normal</Text>
-              <Text style={type.small}>base</Text>
+          {sizes.length > 0 && (
+            <View style={styles.sizeRow}>
+              <View style={styles.sizeLeft}>
+                <Text style={styles.sizeLabel}>Normal</Text>
+                <Text style={type.small}>base</Text>
+              </View>
+              <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
             </View>
-            <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
-          </View>
+          )}
           {sizes.map((size, index) => {
             const mult = parseMultiplier(size.multiplier);
             const sizeResult = linesValid && mult !== null
@@ -910,14 +907,12 @@ const styles = StyleSheet.create({
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
   deleteRow: { paddingTop: space.xs, alignItems: 'flex-start' },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
-  nameColumn: { flexGrow: 1, flexShrink: 1, flexBasis: 160, minWidth: 0 },
+  titleRow: { gap: space.xs },
+  nameColumn: { minWidth: 0 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
   nameText: { ...type.display },
   nameInput: { ...type.display, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
-  titlePrice: { ...type.display, flexShrink: 0, fontVariant: ['tabular-nums'], textAlign: 'right' },
-  priceSlot: { flexShrink: 0 },
-  priceGhost: { position: 'absolute', opacity: 0 },
+  titlePrice: { ...type.display, fontVariant: ['tabular-nums'] },
   recipe: { borderTopWidth: 1, borderColor: color.line },
   linePanel: { paddingVertical: space.sm, gap: space.sm },
   search: { gap: space.xs },

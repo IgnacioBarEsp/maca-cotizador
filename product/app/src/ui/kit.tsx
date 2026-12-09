@@ -12,6 +12,7 @@ import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
+import { underlineLines, type UnderlineLine } from './underline';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 
@@ -863,9 +864,17 @@ export function EditableUnderline({ children, style, accessibilityRole, onLayout
   onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
 }) {
   const lineHeight = StyleSheet.flatten(style)?.lineHeight ?? 19;
+  const native = Platform.OS !== 'web';
+  const [lines, setLines] = useState<readonly UnderlineLine[]>([]);
   return (
     <View style={styles.editable}>
-      <Text accessibilityRole={accessibilityRole} onLayout={onLayout} style={[style, editableLine, styles.editableText]}>{children}</Text>
+      <View style={styles.editableText}>
+        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} style={[style, native ? null : editableLine]}
+          onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}>{children}</Text>
+        {lines.map((line, index) => (
+          <View key={index} pointerEvents="none" style={[styles.editableNativeLine, { left: line.x, top: line.top, width: line.width }]} />
+        ))}
+      </View>
       <View style={{ marginBottom: Math.max(0, (lineHeight - 14) / 2) }}>
         <Icon name="pencil" size={14} />
       </View>
@@ -1160,6 +1169,7 @@ export const styles = StyleSheet.create({
   recipeUnderlined: { flexShrink: 1, ...editableLine },
   editable: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, flexShrink: 1, minWidth: 0 },
   editableText: { flexShrink: 1, minWidth: 0 },
+  editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },

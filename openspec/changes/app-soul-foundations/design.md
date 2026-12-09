@@ -33,6 +33,8 @@ Ignacio eligió el 9 de diciembre de 2026 «Armando» y «Empezar a armar», «�
   - el lápiz fino pegado al final;
   - el mismo trazo en lectura y en edición.
 
+  En la web la línea es `text-decoration`. Android e iOS ignoran `textDecorationColor`, así que en nativo `EditableUnderline` dibuja su propia línea de 1 px por renglón, medida con `onTextLayout` (`ui/underline.ts`, M1 de la revisión).
+
   Lo usan la ficha de la clienta (nombre, canal, teléfono y nota) y la ficha del ramo.
 - **D6. Sin mayúsculas.** «Total» y «Tu clave secreta» pasan a `type.small` con mayúscula inicial. `type.label` se borra del tema para que nadie lo vuelva a usar.
 - **D7. Nombres.**
@@ -46,7 +48,7 @@ Ignacio eligió el 9 de diciembre de 2026 «Armando» y «Empezar a armar», «�
   |---|---|
   | A-14 | La Bienvenida dice «Tu clave protege tus precios. Si la olvidas, este navegador se borra.» |
   | A-15 | `minWidth: 0` en `nameInput` y `nameColumn` |
-  | A-16 | La línea del precio se reserva con «—» |
+  | A-16 | La línea del precio se reserva con «—»: el precio vive siempre en su propia línea bajo el nombre, así no salta con el primer insumo ni le quita ancho al nombre. Con un solo tamaño, la fila «Normal base» no aparece y la cifra no se repite |
   | A-17 | El relleno se elige por el id del ramo |
   | A-19 | «Anticipo para reservar: $175.50» |
   | A-21 | «Apartar el pedido», con los nombres debajo en `type.small` |
@@ -56,7 +58,7 @@ Ignacio eligió el 9 de diciembre de 2026 «Armando» y «Empezar a armar», «�
   | A-26 | «Tus datos están en este teléfono, protegidos y cifrados.», «Android» con mayúscula y sin la línea de propósito |
 - **D9. El moño.** El trazo de `BOWS.nuevo` del prototipo (`alma-app/prototipos/prototipo-alma-mono.html`) reemplaza `GOLD_DRAWINGS.bow`. Tiene nudo al centro, lazos con su doblez y colas con corte en V, en el mismo `viewBox` de 64.
   - Se conservan el trazo de 1.45, el dorado `goldText` y los cuatro tamaños.
-  - `RibbonStitch` mide el largo real del trazo en lugar del 170 fijo, para que el moño se dibuje completo al amarrarse.
+  - `RibbonStitch` mide el largo real del trazo en lugar del 170 fijo, para que el moño se dibuje completo al amarrarse. Es el largo total, el mismo que el prototipo toma de `getTotalLength()`: los siete subtrazos se dibujan a la vez, como en el prototipo elegido.
 
 ## Risks / Trade-offs
 

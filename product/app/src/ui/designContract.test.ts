@@ -1,8 +1,8 @@
 // Visual contract of the MACA screens (docs/residencia/ux/07-contrato-visual.md). The card the client receives is the
 // reference: paper, the serif for names and amounts, the cream-gold panel for the price. These checks fail when a
 // screen rebuilds a recipe, a price or a bouquet list from generic pieces instead of the shared ones.
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -166,7 +166,8 @@ function solidColorViolations(read: (file: string) => string): string[] {
 
 function withMutatedCopy(file: string, before: string, after: string, check: (read: (name: string) => string) => void) {
   const folder = mkdtempSync(join(tmpdir(), 'maca-visual-'));
-  const target = join(folder, file);
+  const target = join(folder, 'ui', file);
+  mkdirSync(dirname(target), { recursive: true });
   copyFileSync(join(__dirname, file), target);
   try {
     const original = readFileSync(target, 'utf8');
@@ -174,8 +175,7 @@ function withMutatedCopy(file: string, before: string, after: string, check: (re
     writeFileSync(target, original.replace(before, after));
     check((name) => name === file ? readFileSync(target, 'utf8') : source(name));
   } finally {
-    unlinkSync(target);
-    rmdirSync(folder);
+    rmSync(folder, { recursive: true, force: true });
   }
 }
 
@@ -406,6 +406,11 @@ function editableLineViolations(read: (name: string) => string): string[] {
   if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
     violations.push('línea de escritura');
   }
+  if (!kit.includes('onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}')
+    || !kit.includes("editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }")
+    || !kit.includes('style={[style, native ? null : editableLine]}')) {
+    violations.push('línea nativa');
+  }
   for (const file of ['ClientRelationships.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
     if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
       violations.push(`subrayado propio en ${file}`);
@@ -430,9 +435,17 @@ function waveOneViolations(read: (name: string) => string): string[] {
     if (!read(file).includes("keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))")) violations.push(`cifra sola en ${file}`);
   }
   if (!read('HomeScreen.tsx').includes("<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>")) violations.push('título partido en Cotizar');
+  if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
     || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")) violations.push('margen de 20');
+  if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
+  const ramo = read('RamoScreen.tsx');
+  if (!ramo.includes('nameColumn: { minWidth: 0 }') || !/nameInput: \{[^}]*minWidth: 0/.test(ramo)) violations.push('A-15 nombre que no empuja');
+  if (!ramo.includes('titleRow: { gap: space.xs }') || !ramo.includes('{sizes.length > 0 && (')) violations.push('A-16 línea del precio');
+  if (!ramo.includes('const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());')
+    || !ramo.includes('saveModel(model ? deps : { ...deps, newId: () => bouquetId }')) violations.push('A-17 ramo nuevo con su id');
+  if (!read('HelpScreen.tsx').includes('<Body>{storageLine}</Body>')) violations.push('A-26 dónde viven los datos');
   return violations;
 }
 
@@ -672,6 +685,13 @@ describe('contrato visual', () => {
     ['título partido en Cotizar', 'HomeScreen.tsx', "<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>", '<Title>¿Qué cotizamos hoy?</Title>'],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
     ['margen de 20', 'OrderWizard.tsx', "<TextAction label={'Usar anticipo de '", "<Button compact variant=\"quiet\" label={'Usar anticipo de '"],
+    ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
+    ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
+    ['A-15 nombre que no empuja', 'RamoScreen.tsx', 'nameColumn: { minWidth: 0 }', 'nameColumn: { minWidth: 160 }'],
+    ['A-16 línea del precio', 'RamoScreen.tsx', 'titleRow: { gap: space.xs }', "titleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }"],
+    ['A-16 línea del precio', 'RamoScreen.tsx', '{sizes.length > 0 && (', '{true && ('],
+    ['A-17 ramo nuevo con su id', 'RamoScreen.tsx', '{ ...deps, newId: () => bouquetId }', '{ ...deps }'],
+    ['A-26 dónde viven los datos', 'HelpScreen.tsx', '<Body>{storageLine}</Body>', '<Body>{storageLabel}</Body>'],
   ])('la ola 1 detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(waveOneViolations(read)).toContain(rule));
   });
@@ -683,6 +703,8 @@ describe('contrato visual', () => {
   it.each([
     ['línea de lectura', 'kit.tsx', "textUnderlineOffset: '3px'", "textUnderlineOffset: '6px'"],
     ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
+    ['línea nativa', 'kit.tsx', "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }", "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.muted }"],
+    ['línea nativa', 'kit.tsx', 'style={[style, native ? null : editableLine]}', 'style={[style, editableLine]}'],
     ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...type.display },', "nameText: { ...type.display, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
     ['subrayado propio en OrderWizard.tsx', 'OrderWizard.tsx', 'borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },', 'borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },'],
     ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],

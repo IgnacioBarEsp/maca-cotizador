@@ -14,6 +14,11 @@ describe('largo del trazo de los dibujos de la casa (#208, D9)', () => {
     expect(pathLength('M 0,0 C 0,10 10,10 10,0 S 20,-10 20,0')).toBeCloseTo(2 * pathLength('M 0,0 C 0,10 10,10 10,0'), 3);
   });
 
+  it('mide una curva de verdad: el cuarto de círculo de radio 100 mide π·100/2', () => {
+    const c = 0.5522847498 * 100;
+    expect(pathLength(`M 100,0 C 100,${c} ${c},100 0,100`)).toBeCloseTo(Math.PI * 50, 1);
+  });
+
   it('rechaza un comando que la casa no usa', () => {
     expect(() => pathLength('M 0,0 A 5,5 0 0 1 10,0')).toThrow(/comando/);
   });
@@ -23,7 +28,8 @@ describe('largo del trazo de los dibujos de la casa (#208, D9)', () => {
     expect(bow.startsWith('M 29.6,24.2 Q 32,22.8 34.4,24.2')).toBe(true);
     expect(bow.match(/M /g)).toHaveLength(7);
     const length = pathLength(bow);
-    expect(length).toBeGreaterThan(170);
+    // The same total the chosen prototype gets from getTotalLength(), so drawing it in ends with the bow complete.
+    expect(length).toBeCloseTo(282.56, 1);
     expect(orderKit).not.toMatch(/\b170\b/);
     expect(orderKit).toContain('strokeDasharray={[length, length]}');
     expect(orderKit).toContain('Math.ceil(pathLength(d))');
