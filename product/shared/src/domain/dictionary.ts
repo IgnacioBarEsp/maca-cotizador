@@ -33,6 +33,47 @@ export const SERVER_ONLY_FIELDS: Partial<Record<EntityName, readonly string[]>> 
   order: ['folioReview', 'anonymizedAt'],
 };
 
+/**
+ * Personal fields that the retention clears (10-data-model §6, D-019, D-029). A required one stops being required once
+ * the record has `anonymizedAt`. The receiver inside `deliveryHistory` is cleared with them (anonymizeFields).
+ */
+export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
+  client: ['name', 'phone', 'notes'],
+  quote: ['imageKeys'],
+  order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys'],
+};
+
+/** True when a patch writes a personal field with a value: refused on an anonymized record. */
+export function writesPersonalField(entity: EntityName, patch: Fields): boolean {
+  return (PERSONAL_FIELDS[entity] ?? []).some((key) => patch[key] !== undefined && patch[key] !== null);
+}
+
+/**
+ * The record without its personal fields and with `anonymizedAt`, the only way the product anonymizes: the daily
+ * retention and the monthly backup both use it. An already anonymized record keeps its first instant.
+ */
+export function anonymizeFields(entity: EntityName, fields: Fields, at: string): Fields {
+  const personal = PERSONAL_FIELDS[entity];
+  if (!personal) return fields;
+  const result: Fields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (!personal.includes(key)) result[key] = value;
+  }
+  if (entity === 'order' && typeof fields.deliveryHistory === 'string') {
+    try {
+      const events = JSON.parse(fields.deliveryHistory) as unknown[];
+      if (Array.isArray(events)) {
+        result.deliveryHistory = JSON.stringify(events.map((event) =>
+          event && typeof event === 'object' ? { ...event, receiverName: null, receiverRelation: null } : event));
+      }
+    } catch {
+      // An unreadable history stays as it was: the dictionary already refuses it.
+    }
+  }
+  result.anonymizedAt = typeof fields.anonymizedAt === 'string' ? fields.anonymizedAt : at;
+  return result;
+}
+
 type Check = (value: FieldValue, fields: Fields) => string | null;
 
 interface FieldRule {
@@ -427,7 +468,7 @@ export function validateRecord(entity: EntityName, fields: Fields): string | nul
   for (const [key, rule] of Object.entries(rules)) {
     const value = fields[key];
     if (value === undefined || value === null) {
-      if (rule.required) return `bad_fields:${key}:obligatorio`;
+      if (rule.required && !(fields.anonymizedAt && PERSONAL_FIELDS[entity]?.includes(key))) return `bad_fields:${key}:obligatorio`;
       continue;
     }
     const problem = rule.check(value, fields);

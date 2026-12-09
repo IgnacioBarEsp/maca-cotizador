@@ -1,12 +1,14 @@
 // Daily encrypted backup of D1 into KV (D-036, ADR section 5.5). A cron starts one Workflow instance per day; each
 // step reads one page of one table through the binding, encrypts it with MACA's public key and writes it to KV.
-// Only metadata goes through the Workflow state, which the Cloudflare dashboard shows.
+// Only metadata goes through the Workflow state, which the Cloudflare dashboard shows. The daily retention runs first
+// (#97), and the first run of each month also writes a monthly backup without personal data.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import {
   BACKUP_FORMAT,
   BACKUP_PREFIX,
   BACKUP_TABLES,
   KEEP_BACKUPS,
+  KEEP_MONTHLY_BACKUPS,
   PAGE_SIZE,
   STATUS_KEY,
   backupIdOf,
@@ -14,8 +16,10 @@ import {
   encodePayload,
   encryptChunk,
   importPublicKey,
+  isMonthlyId,
   keyThumbprint,
   manifestKey,
+  monthlyIdOf,
   sha256Hex,
   type BackupManifest,
   type BackupStatus,
@@ -24,8 +28,20 @@ import {
   type Row,
   type TableEntry,
 } from './backup-format';
+import { anonymizeFields, PERSONAL_FIELDS } from '../../shared/src/domain/dictionary';
+import type { EntityName, Fields } from '../../shared/src/protocol/types';
 import { currentEpoch } from './auth';
 import type { Env } from './env';
+import {
+  RETENTION_KINDS,
+  RETENTION_MAX_PAGES,
+  readPeriods,
+  retentionCutoffs,
+  retentionPage,
+  writeRetentionStatus,
+  type RetentionCutoffs,
+  type RetentionKind,
+} from './retention';
 
 export interface BackupParams {
   id: string;
@@ -43,9 +59,61 @@ interface Page {
   lastRowid: number;
 }
 
-/** The steps of one backup; the Workflow passes its own step, the tests a direct one. */
+/** The steps of one daily run: retention, the daily backup and, once a month, the monthly one. */
 export async function runBackup(env: Env, step: WorkflowStep, id: string): Promise<'ok' | 'sin_llave'> {
-  const start = await step.do('inicio', async (): Promise<Start | null> => {
+  await runRetention(env, step);
+  if ((await writeBackup(env, step, id, '')) === 'sin_llave') return 'sin_llave';
+  await step.do('limpieza', () => pruneBackups(env, id));
+  const monthly = monthlyIdOf(id);
+  const pending = await step.do('mensual-pendiente', async () => (await env.KV.get(manifestKey(monthly))) === null);
+  if (pending) {
+    await writeBackup(env, step, monthly, 'mensual-');
+    await step.do('mensual-limpieza', () => pruneBackups(env, monthly));
+  }
+  return 'ok';
+}
+
+/**
+ * Applies the retention periods before the backup, so the copy of the day no longer holds what expired. A failure
+ * leaves a status without content and never stops the backup.
+ */
+export async function runRetention(env: Env, step: WorkflowStep): Promise<void> {
+  try {
+    const plan = await step.do('retencion-inicio', async (): Promise<{ at: string; cut: RetentionCutoffs } | null> => {
+      const at = new Date().toISOString();
+      const periods = await readPeriods(env);
+      if (!periods) {
+        await writeRetentionStatus(env, { estado: 'sin_plazos', en: at });
+        return null;
+      }
+      return { at, cut: retentionCutoffs(periods, new Date(at)) };
+    });
+    if (!plan) return;
+    const totals: Record<RetentionKind, number> = { order: 0, quote: 0, client: 0 };
+    // Orders first: an accepted quote loses its images once its order is anonymized in this same run.
+    for (const kind of RETENTION_KINDS) {
+      for (let index = 0, after = 0; index < RETENTION_MAX_PAGES; index += 1) {
+        const page = await step.do(`retencion-${kind}-${index}`, () => retentionPage(env, kind, plan.cut, after, plan.at));
+        totals[kind] += page.anonymized;
+        if (!page.full) break;
+        after = page.lastRowid;
+      }
+    }
+    await step.do('retencion-estado', async () => {
+      await writeRetentionStatus(env, { estado: 'ok', en: new Date().toISOString(), clientas: totals.client, pedidos: totals.order, cotizaciones: totals.quote });
+      return true;
+    });
+  } catch {
+    await step.do('retencion-error', async () => {
+      await writeRetentionStatus(env, { estado: 'error', en: new Date().toISOString() });
+      return true;
+    });
+  }
+}
+
+/** One backup under an id; a monthly one («mensual-») removes the personal fields of every record. */
+async function writeBackup(env: Env, step: WorkflowStep, id: string, prefix: '' | 'mensual-'): Promise<'ok' | 'sin_llave'> {
+  const start = await step.do(`${prefix}inicio`, async (): Promise<Start | null> => {
     const createdAt = new Date().toISOString();
     const publicJwk = await usablePublicKey(env);
     if (!publicJwk) {
@@ -57,12 +125,13 @@ export async function runBackup(env: Env, step: WorkflowStep, id: string): Promi
     return { cutSeq: cut?.cut ?? 0, epoch, keyThumbprint: await keyThumbprint(publicJwk), createdAt };
   });
   if (!start) return 'sin_llave';
+  const anonymizeAt = isMonthlyId(id) ? start.createdAt : undefined;
 
   const tables: TableEntry[] = [];
   for (const table of BACKUP_TABLES) {
     const entry: TableEntry = { name: table, rows: 0, chunks: [] };
     for (let index = 0, after = 0; ; index += 1) {
-      const page = await step.do(`${table}-${index}`, () => backupPage(env, id, table, index, after));
+      const page = await step.do(`${prefix}${table}-${index}`, () => backupPage(env, id, table, index, after, anonymizeAt));
       if (!page.chunk) break;
       entry.chunks.push(page.chunk);
       entry.rows += page.chunk.rows;
@@ -72,7 +141,7 @@ export async function runBackup(env: Env, step: WorkflowStep, id: string): Promi
     tables.push(entry);
   }
 
-  await step.do('manifiesto', async () => {
+  await step.do(`${prefix}manifiesto`, async () => {
     const manifest: BackupManifest = {
       format: BACKUP_FORMAT,
       id,
@@ -83,15 +152,22 @@ export async function runBackup(env: Env, step: WorkflowStep, id: string): Promi
       tables,
     };
     await env.KV.put(manifestKey(id), JSON.stringify(manifest));
-    await writeStatus(env, { estado: 'ok', id, en: new Date().toISOString(), filas: tables.reduce((sum, table) => sum + table.rows, 0) });
+    // The status follows the daily backup; a monthly one only adds its manifest.
+    if (!prefix) await writeStatus(env, { estado: 'ok', id, en: new Date().toISOString(), filas: tables.reduce((sum, table) => sum + table.rows, 0) });
     return true;
   });
-  await step.do('limpieza', () => pruneBackups(env, id));
   return 'ok';
 }
 
+/** A records row of a monthly backup: the same row with its personal fields removed and `anonymizedAt` set. */
+export function withoutPersonalData(row: Row, at: string): Row {
+  const entity = row.entity as EntityName;
+  if (row.deleted_at !== null || typeof row.fields !== 'string' || !PERSONAL_FIELDS[entity]) return row;
+  return { ...row, fields: JSON.stringify(anonymizeFields(entity, JSON.parse(row.fields) as Fields, at)) };
+}
+
 /** Reads one page of a table by rowid, encrypts it and writes it; returns metadata only. */
-export async function backupPage(env: Env, id: string, table: BackupTable, index: number, afterRowid: number): Promise<Page> {
+export async function backupPage(env: Env, id: string, table: BackupTable, index: number, afterRowid: number, anonymizeAt?: string): Promise<Page> {
   const publicJwk = await usablePublicKey(env);
   if (!publicJwk) throw new Error('sin_llave');
   const { results } = await env.DB.prepare(`SELECT rowid AS rowid__, * FROM ${table} WHERE rowid > ? ORDER BY rowid LIMIT ?`)
@@ -99,14 +175,17 @@ export async function backupPage(env: Env, id: string, table: BackupTable, index
     .all<Row & { rowid__: number }>();
   if (results.length === 0) return { chunk: null, lastRowid: afterRowid };
   const lastRowid = results[results.length - 1]?.rowid__ ?? afterRowid;
-  const rows = results.map(({ rowid__: _rowid, ...row }) => row);
+  const rows = results.map(({ rowid__: _rowid, ...row }) => (anonymizeAt && table === 'records' ? withoutPersonalData(row, anonymizeAt) : row));
   const key = chunkKey(id, table, index);
   const envelope = await encryptChunk(await importPublicKey(publicJwk), key, encodePayload({ table, rows }));
   await env.KV.put(key, envelope);
   return { chunk: { key, rows: rows.length, sha256: await sha256Hex(envelope) }, lastRowid };
 }
 
-/** Keeps the KEEP_BACKUPS most recent complete backups and the current one; deletes the rest, incomplete ones included. */
+/**
+ * Keeps the KEEP_BACKUPS most recent complete daily backups, the KEEP_MONTHLY_BACKUPS most recent complete monthly ones
+ * and the current one; deletes the rest, incomplete ones included.
+ */
 export async function pruneBackups(env: Env, currentId: string): Promise<number> {
   const keysById = new Map<string, string[]>();
   const complete = new Set<string>();
@@ -121,7 +200,12 @@ export async function pruneBackups(env: Env, currentId: string): Promise<number>
     }
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  const keep = new Set([currentId, ...[...complete].sort().reverse().slice(0, KEEP_BACKUPS)]);
+  const newest = (ids: string[], count: number) => ids.sort().reverse().slice(0, count);
+  const keep = new Set([
+    currentId,
+    ...newest([...complete].filter((id) => !isMonthlyId(id)), KEEP_BACKUPS),
+    ...newest([...complete].filter(isMonthlyId), KEEP_MONTHLY_BACKUPS),
+  ]);
   let deleted = 0;
   for (const [id, keys] of keysById) {
     if (keep.has(id)) continue;

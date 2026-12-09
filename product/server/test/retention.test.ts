@@ -1,0 +1,217 @@
+import { env } from 'cloudflare:test';
+import type { WorkflowStep } from 'cloudflare:workers';
+import { describe, expect, it } from 'vitest';
+import { PERSONAL_FIELDS, validateRecord } from '../../shared/src/domain/dictionary';
+import type { Fields, Operation } from '../../shared/src/protocol/types';
+import { decodePayload, decryptChunk, importPrivateKey, manifestKey, parseManifest, STATUS_KEY } from '../src/backup-format';
+import { runBackup, runRetention } from '../src/backup';
+import { countingDb, D1_QUERY_LIMIT, QueryBudget } from '../src/db-budget';
+import type { Env } from '../src/env';
+import { RETENTION_PAGE, RETENTION_STATUS_KEY, retentionCutoffs, retentionPage } from '../src/retention';
+import { push } from '../src/sync';
+import { deviceOf, newClient, serverRecord } from './helpers';
+
+// Runs each step directly, as the Workflow would, without its persistence.
+const step = { do: async (_name: string, callback: () => Promise<unknown>) => callback() } as unknown as WorkflowStep;
+
+const DAY = 24 * 60 * 60 * 1000;
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+const imageKey = () => crypto.randomUUID().replaceAll('-', '');
+const author = { createdBy: 'staff-test' };
+
+async function put(entity: string, id: string, fields: Fields): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, 'create', 'prueba', ?)").bind(entity, id, new Date().toISOString()),
+    env.DB.prepare(
+      "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES (?, ?, 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
+    ).bind(entity, id, JSON.stringify(fields)),
+  ]);
+}
+
+async function fieldsOf(entity: string, id: string): Promise<Fields> {
+  return JSON.parse((await serverRecord(entity, id))?.fields ?? '{}') as Fields;
+}
+
+async function retentionChanges(): Promise<number> {
+  return (await env.DB.prepare("SELECT COUNT(*) AS n FROM change_log WHERE actor = 'retencion'").first<{ n: number }>())?.n ?? 0;
+}
+
+function deliveredOrder(days: number, patch: Fields = {}): Fields {
+  const event = { deliveredAt: ago(days), deliveryCapturedAt: ago(days), deliveryCapturedBy: 'staff-test', receiverName: 'Receptora Ficticia', receiverRelation: 'Hermana' };
+  return {
+    ...author, createdAt: ago(days + 5), quoteId: `q-${crypto.randomUUID()}`, folio: 'D3-0120', origin: 'propio', description: 'Ramo de prueba',
+    lines: '[{"type":"ajuste","label":"Envolver","applyFactor":false,"amountCents":100}]',
+    state: 'entregado', stateHistory: '[]', modality: 'envio', deliveryDate: ago(days).slice(0, 10), shiftId: 't1',
+    itemsCents: 100, shippingCents: 25, totalCents: 125,
+    address: 'Calle Ficticia 1', addressRefs: 'Portón verde', recipientName: 'Destinataria Ficticia', recipientPhone: '+523510000000',
+    cardMessage: 'Feliz día ficticio', imageKeys: JSON.stringify([imageKey()]), notes: 'Sin espinas',
+    ...event, deliveryHistory: JSON.stringify([event]),
+    ...patch,
+  };
+}
+
+const clientRecord = (days: number, name = 'Clienta Ficticia'): Fields =>
+  ({ ...author, createdAt: ago(days), name, phone: '+523510000001', channel: 'whatsapp', notes: 'Le gustan los tulipanes' });
+
+const operation = (device: Awaited<ReturnType<typeof newClient>>, entity: Operation['entity'], entityId: string, fields: Fields, baseRevision: number): Operation =>
+  ({ opId: crypto.randomUUID(), deviceId: device.link.deviceId, entity, entityId, kind: 'update', fields, protocolVersion: 1, baseRevision });
+
+describe('retención y anonimización (#97)', () => {
+  it('anonimiza el pedido entregado vencido, purga sus imágenes y el dispositivo no puede devolver el dato', async () => {
+    const old = deliveredOrder(31);
+    const recent = deliveredOrder(29);
+    const cancelled = deliveredOrder(40, { state: 'cancelado', cancelledAt: ago(40), cancelOutcome: 'ninguno' });
+    const [oldId, recentId, cancelledId] = ['p-vencido', 'p-reciente', 'p-cancelado'];
+    for (const [id, fields] of [[oldId, old], [recentId, recent], [cancelledId, cancelled]] as const) {
+      await put('order', id, fields);
+      for (const key of JSON.parse(String(fields.imageKeys)) as string[]) await env.KV.put(`img:${key}`, 'imagen');
+    }
+    const device = await newClient();
+    await device.engine.sync();
+
+    await runRetention(env, step);
+
+    for (const id of [oldId, cancelledId]) {
+      const fields = await fieldsOf('order', id);
+      for (const key of PERSONAL_FIELDS.order ?? []) expect(fields).not.toHaveProperty(key);
+      expect(fields).toMatchObject({ folio: 'D3-0120', totalCents: 125, notes: 'Sin espinas', anonymizedAt: expect.any(String) });
+      expect(validateRecord('order', fields)).toBeNull();
+      expect(JSON.stringify(fields)).not.toMatch(/Ficticia|Portón|Feliz|Hermana|\+5235/);
+    }
+    expect((await fieldsOf('order', recentId)).recipientName).toBe('Destinataria Ficticia');
+    expect(await env.KV.get(`img:${(JSON.parse(String(old.imageKeys)) as string[])[0]}`)).toBeNull();
+    expect(await env.KV.get(`img:${(JSON.parse(String(recent.imageKeys)) as string[])[0]}`)).toBe('imagen');
+    expect(JSON.parse((await env.KV.get(RETENTION_STATUS_KEY)) ?? '{}')).toMatchObject({ estado: 'ok', pedidos: 2 });
+
+    // The device receives the change on its next pull, like any other.
+    await device.engine.sync();
+    const local = await device.store.getRecord('order', oldId);
+    expect(local?.fields.anonymizedAt).toEqual(expect.any(String));
+    expect(local?.fields).not.toHaveProperty('recipientName');
+
+    const revision = (await serverRecord('order', oldId))?.revision ?? 0;
+    const budget = new QueryBudget();
+    const send = (fields: Fields) => push({ ...env, DB: countingDb(env.DB, budget) } as Env, deviceOf(device), [operation(device, 'order', oldId, fields, revision)], budget, Date.now());
+    expect((await send({ recipientName: 'Otra Vez' })).results[0]).toMatchObject({ status: 'invalid', reason: 'anonymized' });
+    expect((await send({ notes: 'Nota de producción' })).results[0]).toMatchObject({ status: 'applied' });
+
+    // A second run the same day changes nothing.
+    const before = await retentionChanges();
+    await runRetention(env, step);
+    expect(await retentionChanges()).toBe(before);
+  });
+
+  it('purga las imágenes de cotizaciones vencidas sin tocar una foto del catálogo', async () => {
+    const [shared, rejected, sentOld, sentRecent, draft, accepted] = Array.from({ length: 6 }, imageKey) as [string, string, string, string, string, string];
+    await put('model', 'ramo-catalogo', { ...author, createdAt: ago(400), name: 'Ramo del catálogo', recipe: '[]', active: true, photoKey: shared });
+    const quotes: [string, Fields][] = [
+      ['c-rechazada', { status: 'rechazada', closedAt: ago(31), createdAt: ago(60), imageKeys: JSON.stringify([rejected, shared]) }],
+      ['c-enviada-vieja', { status: 'enviada', sentAt: ago(91), createdAt: ago(95), imageKeys: JSON.stringify([sentOld]) }],
+      ['c-enviada-reciente', { status: 'enviada', sentAt: ago(89), createdAt: ago(95), imageKeys: JSON.stringify([sentRecent]) }],
+      ['c-borrador', { status: 'borrador', createdAt: ago(91), imageKeys: JSON.stringify([draft]) }],
+      ['c-aceptada', { status: 'aceptada', sentAt: ago(70), createdAt: ago(70), imageKeys: JSON.stringify([accepted]) }],
+    ];
+    for (const [id, fields] of quotes) await put('quote', id, { ...author, title: 'Ramo ficticio', ...fields });
+    for (const key of [shared, rejected, sentOld, sentRecent, draft, accepted]) await env.KV.put(`img:${key}`, 'imagen');
+    await put('order', 'p-de-aceptada', deliveredOrder(45, { quoteId: 'c-aceptada' }));
+
+    await runRetention(env, step);
+
+    for (const id of ['c-rechazada', 'c-enviada-vieja', 'c-borrador', 'c-aceptada']) {
+      expect(await fieldsOf('quote', id)).toMatchObject({ anonymizedAt: expect.any(String), title: 'Ramo ficticio' });
+      expect(await fieldsOf('quote', id)).not.toHaveProperty('imageKeys');
+    }
+    expect((await fieldsOf('quote', 'c-enviada-reciente')).imageKeys).toBe(JSON.stringify([sentRecent]));
+    for (const key of [rejected, sentOld, draft, accepted]) expect(await env.KV.get(`img:${key}`)).toBeNull();
+    expect(await env.KV.get(`img:${sentRecent}`)).toBe('imagen');
+    expect(await env.KV.get(`img:${shared}`)).toBe('imagen');
+  });
+
+  it('cuenta la actividad de las fichas fusionadas y respeta un pedido abierto', async () => {
+    await put('client', 'cl-principal', clientRecord(800));
+    await put('client', 'cl-fusionada', { ...clientRecord(800, 'Clienta Duplicada'), mergedInto: 'cl-principal' });
+    await env.DB.prepare("INSERT INTO client_alias (alias_id, target_id) VALUES ('cl-fusionada', 'cl-principal')").run();
+    await put('quote', 'c-de-fusionada', { ...author, status: 'borrador', createdAt: ago(20), clientId: 'cl-fusionada', title: 'Ramo ficticio' });
+    await put('client', 'cl-abierta', clientRecord(800, 'Clienta Abierta'));
+    await put('order', 'p-abierto', { ...deliveredOrder(700), state: 'confirmado', clientId: 'cl-abierta' });
+    await put('client', 'cl-nueva', clientRecord(700, 'Clienta Nueva'));
+    await put('client', 'cl-inactiva', clientRecord(760, 'Clienta Inactiva'));
+
+    await runRetention(env, step);
+
+    expect((await fieldsOf('client', 'cl-principal')).name).toBe('Clienta Ficticia');
+    expect((await fieldsOf('client', 'cl-fusionada')).name).toBe('Clienta Duplicada');
+    expect((await fieldsOf('client', 'cl-abierta')).name).toBe('Clienta Abierta');
+    expect((await fieldsOf('client', 'cl-nueva')).name).toBe('Clienta Nueva');
+    const idle = await fieldsOf('client', 'cl-inactiva');
+    expect(idle).toEqual({ ...author, createdAt: expect.any(String), channel: 'whatsapp', anonymizedAt: expect.any(String) });
+    expect(validateRecord('client', idle)).toBeNull();
+
+    // Once the merged client's quote is older than the period, the whole group is cleared.
+    await env.DB.prepare("UPDATE records SET fields = json_set(fields, '$.createdAt', ?) WHERE entity = 'quote' AND id = 'c-de-fusionada'").bind(ago(760)).run();
+    await runRetention(env, step);
+    for (const id of ['cl-principal', 'cl-fusionada']) {
+      const fields = await fieldsOf('client', id);
+      expect(fields).not.toHaveProperty('name');
+      expect(fields).not.toHaveProperty('phone');
+    }
+    expect((await fieldsOf('client', 'cl-abierta')).name).toBe('Clienta Abierta');
+  });
+
+  it('cada página cabe en las 50 consultas del plan Free', async () => {
+    for (let index = 0; index < RETENTION_PAGE + 2; index += 1) await put('order', `p-lote-${index}`, deliveredOrder(50));
+    const budget = new QueryBudget();
+    const cut = retentionCutoffs({ clientMonths: 24, recipientDays: 30, openQuoteDays: 90 }, new Date());
+    const page = await retentionPage({ ...env, DB: countingDb(env.DB, budget) } as Env, 'order', cut, 0, new Date().toISOString());
+    expect(page).toMatchObject({ anonymized: RETENTION_PAGE, full: true });
+    expect(budget.used).toBeLessThanOrEqual(D1_QUERY_LIMIT);
+  });
+
+  it('una falla de la retención no detiene el respaldo', async () => {
+    const failing = {
+      do: async (name: string, callback: () => Promise<unknown>) => {
+        if (name.startsWith('retencion-order')) throw new Error('falla_simulada');
+        return callback();
+      },
+    } as unknown as WorkflowStep;
+    expect(await runBackup(env, failing, '2026-12-01')).toBe('ok');
+    expect(JSON.parse((await env.KV.get(RETENTION_STATUS_KEY)) ?? '{}')).toEqual({ estado: 'error', en: expect.any(String) });
+    expect(JSON.parse((await env.KV.get(STATUS_KEY)) ?? '{}')).toMatchObject({ estado: 'ok', id: '2026-12-01' });
+  });
+
+  it('la primera corrida del mes deja una copia mensual sin datos personales y se conservan 12', async () => {
+    await put('client', 'cl-mensual', clientRecord(10, 'Clienta Mensual Ficticia'));
+    for (let month = 1; month <= 12; month += 1) await env.KV.put(manifestKey(`mensual-2025-${String(month).padStart(2, '0')}`), '{}');
+
+    expect(await runBackup(env, step, '2026-11-02')).toBe('ok');
+    const text = await env.KV.get(manifestKey('mensual-2026-11'));
+    const manifest = parseManifest(text ?? '');
+    const key = await importPrivateKey(env.TEST_BACKUP_PRIVATE_JWK);
+    const records = [];
+    for (const table of manifest.tables) {
+      for (const chunk of table.chunks) {
+        const payload = decodePayload(await decryptChunk(key, chunk.key, new Uint8Array((await env.KV.get(chunk.key, 'arrayBuffer')) ?? new ArrayBuffer(0))));
+        if (payload.table === 'records') records.push(...payload.rows);
+      }
+    }
+    const personal = records.filter((row) => row.deleted_at === null && ['client', 'quote', 'order'].includes(String(row.entity)));
+    expect(personal.length).toBeGreaterThan(0);
+    for (const row of personal) {
+      const fields = JSON.parse(String(row.fields)) as Fields;
+      for (const field of PERSONAL_FIELDS[row.entity as 'client'] ?? []) expect(fields).not.toHaveProperty(field);
+      expect(fields.anonymizedAt).toEqual(expect.any(String));
+    }
+    expect(JSON.stringify(records)).not.toContain('Clienta Mensual Ficticia');
+
+    // A second run in the same month does not write it again; only the 12 most recent monthly backups stay.
+    expect(await runBackup(env, step, '2026-11-03')).toBe('ok');
+    expect(await env.KV.get(manifestKey('mensual-2026-11'))).toBe(text);
+    const { keys } = await env.KV.list({ prefix: 'respaldo/mensual-' });
+    const monthly = new Set(keys.filter(({ name }) => name.endsWith('/manifiesto')).map(({ name }) => name.split('/')[1]));
+    expect(monthly.size).toBe(12);
+    expect(monthly.has('mensual-2025-01')).toBe(false);
+    expect(monthly.has('mensual-2026-11')).toBe(true);
+    // The daily copy keeps the client as she is.
+    expect((await fieldsOf('client', 'cl-mensual')).name).toBe('Clienta Mensual Ficticia');
+  });
+});

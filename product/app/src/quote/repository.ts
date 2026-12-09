@@ -125,8 +125,9 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
   };
 }
 
+/** An anonymized client (#97, retention) is treated like a merged or deleted one: never listed nor offered. */
 function readClient(record: LocalRecord): ClientRecord | null {
-  if (validateRecord('client', record.fields) || record.fields.mergedInto) return null;
+  if (validateRecord('client', record.fields) || record.fields.mergedInto || record.fields.anonymizedAt) return null;
   return {
     id: record.id,
     name: record.fields.name as string,

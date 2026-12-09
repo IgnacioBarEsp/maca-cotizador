@@ -34,7 +34,7 @@ La sección 6 de `docs/residencia/10-data-model.md` define qué se borra y cuán
     - siga abierto;
     - o se haya creado, enviado o entregado dentro del plazo.
 
-    Contar las cotizaciones recientes es más conservador que «sin compras»: no se borra a una clienta a la que se le está cotizando.
+    Contar las cotizaciones recientes es más conservador que «sin compras»: no se borra a una clienta a la que se le está cotizando. Una ficha fusionada se evalúa con su grupo (la principal y todas las fusionadas hacia ella) y se limpia con la misma regla; si no, el duplicado conservaría el nombre y el teléfono para siempre.
 - **D4. Solo lo que tiene algo que borrar.**
   - Un pedido se toca siempre: tiene, o pudo tener, datos del destinatario, y queda marcado.
   - Una cotización se toca solo si tiene imágenes.
@@ -50,8 +50,10 @@ La sección 6 de `docs/residencia/10-data-model.md` define qué se borra y cuán
 - **D6. Imágenes primero.** Antes del lote se borran de KV las `img:<llave>` del registro. Se excluye toda llave que sea `photoKey` de un ramo o `sharePhotoKey`, aunque el diseño ya las copia a una llave nueva (sección 4.3). Si el lote falla después, la imagen ya no está: el registro apunta a una imagen que no existe, que es el lado seguro.
 - **D7. Presupuesto.** Workers Free permite 50 consultas por invocación (`db-budget.ts`). Cada paso del Workflow procesa una página de 8 registros:
   - 1 consulta de candidatos;
-  - 1 de llaves protegidas;
+  - 1 de llaves protegidas, o 2 de fusiones y actividad para las clientas;
   - 4 por registro.
+
+  Son 34 o 35 consultas por página; una prueba lo mide con `countingDb`.
 
   Lo que no alcance en el día sigue en la corrida siguiente. Hay un tope de 40 páginas por entidad y día.
 - **D8. Aislada del respaldo.** La retención corre primero en el Workflow, para que la copia del día ya no tenga lo vencido. Va dentro de un `try`: si sus pasos fallan, escribe `retencion/estado` con `error` y sin contenido, y el respaldo sigue. Sin llave de respaldo, la retención corre igual.
