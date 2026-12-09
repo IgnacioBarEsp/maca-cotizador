@@ -1,0 +1,43 @@
+{
+  "captura": "aviso-error.png",
+  "sha256": "4201a4621b2c9c67374f92adb9e384fa2f722e4bb70ac29d9c02fe75b4f73a45",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T01:12:37.903Z",
+  "esperado": {
+    "proposito": "Anotar un pago en el pedido: saber que el pago no se anotó para guardarlo otra vez",
+    "accion_principal": "Guardar pago otra vez"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para registrar el método de pago y los detalles de una venta específica.",
+    "accion_principal": "Se guardará el método de pago seleccionado, la fecha y las notas en el historial del pedido.",
+    "dudas": [
+      "¿Por qué aparece el mensaje de error 'No pude anotar ese pago'?",
+      "¿Cómo puedo cambiar el monto si no veo un espacio para escribir la cantidad?",
+      "¿Qué significa que 'lo anotó tu socia', tiene ella un usuario diferente o es una cuenta compartida?",
+      "¿Por qué solo se muestran 3 movimientos si abajo dice que hay 5?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que la pantalla sirve para registrar y guardar el pago del pedido.",
+  "primer_vistazo": {
+    "esperado": [
+      "No pude anotar ese pago",
+      "Guardar pago",
+      "el historial del pedido"
+    ],
+    "miro": [
+      "una línea horizontal de color rojo en la parte inferior central",
+      "un bloque de texto azul en negrita en el centro",
+      "una pequeña flecha gris en la esquina superior izquierda"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

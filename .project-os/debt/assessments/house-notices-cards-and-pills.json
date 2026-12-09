@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "house-notices-cards-and-pills",
+  "date": "2026-12-08",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "#204 aplica «2 A · 3 A · 4 B» de Ignacio (E-037): avisos en línea, secciones sobre el crema, estados en el renglón y la ventana de la casa en la ficha del insumo y la conversión. Card, Tag y RamoCard.tsx salen; no queda código nuevo sin usar. QuoteList, ListItem y OrderStatus ya no se montaban antes de este cambio: se convierten y no se borran (no se borra código muerto en automático), y quedan como pregunta para Ignacio en el PR. No se captura deuda nueva porque el plan product-roadmap está en 4/5. La excepción debt-a16598c0c5c8 sigue vigente por el defecto del constructor reportado en project-engineering-os#219."
+}

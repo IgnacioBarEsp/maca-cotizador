@@ -1,0 +1,42 @@
+{
+  "captura": "insumo-borrar-360.png",
+  "sha256": "327db0c600d33a40387120210a0d121c5a9a170f53a6f874cc0ebc3d3680430c",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T00:40:17.310Z",
+  "esperado": {
+    "proposito": "Ficha del insumo: decidir si borras el eucalipto del catálogo o solo dejas de ofrecerlo",
+    "accion_principal": "Sí, borrar «Eucalipto»: el insumo se borra del catálogo"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Sirve para confirmar si quiero eliminar el producto 'Eucalipto' de mi catálogo de materiales.",
+    "accion_principal": "Se borrará definitivamente el producto del catálogo y ya no aparecerá disponible para elegirlo en mis cotizaciones.",
+    "dudas": [
+      "¿Cuál es la diferencia entre 'Borrar' y 'Dejar de ofrecer'?",
+      "Si lo borro, ¿se borrarán también los precios de los pedidos que ya hice con ese producto?",
+      "¿Por qué aparece el botón de 'Guardar insumo' si estoy intentando borrar algo?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente el propósito de eliminar el insumo y la acción principal que esto conlleva.",
+  "primer_vistazo": {
+    "esperado": [
+      "la pregunta de borrar el eucalipto",
+      "el resto de la ficha",
+      "Guardar insumo"
+    ],
+    "miro": [
+      "un recuadro blanco grande y rectangular en el centro inferior",
+      "una línea de texto roja pequeña en la parte superior del recuadro blanco",
+      "un pequeño rectángulo rojo en la esquina inferior izquierda"
+    ],
+    "zonas": [
+      2,
+      1,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "captura": "desde-un-ramo.png",
+  "sha256": "f655012c7788b593d6ec20fc4423d40aedf0df8036424e888b0aff00b044ea93",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T01:08:54.446Z",
+  "esperado": {
+    "proposito": "Cotizar desde un ramo: elegir el ramo del catálogo que vas a cotizar",
+    "accion_principal": "Tocar la tarjeta del ramo para abrir su cotización"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para elegir un ramo preestablecido y empezar una cotización rápidamente.",
+    "accion_principal": "Abrir el detalle del ramo seleccionado para ver sus componentes o personalizarlo.",
+    "dudas": [
+      "¿El precio de $488.23 ya tiene aplicado mi factor de ganancia?",
+      "¿Puedo modificar las cantidades de rosas o eucalipto directamente aquí?",
+      "¿Qué significa que sea 'de muestra'?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprendió correctamente el propósito de seleccionar un ramo para iniciar la cotización.",
+  "primer_vistazo": {
+    "esperado": [
+      "el ramo con su foto y precio",
+      "la búsqueda",
+      "el título"
+    ],
+    "miro": [
+      "el ramo de flores rojas de tamaño mediano en el centro",
+      "la barra blanca rectangular larga arriba del centro",
+      "el texto grande y oscuro en la parte superior izquierda"
+    ],
+    "zonas": [
+      1,
+      2,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}
