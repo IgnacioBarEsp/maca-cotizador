@@ -95,7 +95,7 @@ Se prototiparon seis pantallas clave en tamaño 360 × 800 px bajo dos direccion
 | 2. Lenguaje de florería | Tuteo cálido y cero términos prohibidos | Prueba automática de vocabulario sobre 27 archivos, con un caso que debe fallar |
 | 3. Meta de toques | Tres toques o menos hasta el precio y dos más para compartir; botones − y + sin teclado | Conteo en recorridos capturados y en dispositivo |
 | 4. Accesibilidad | Contraste AA, controles ≥ 48 px y nombres accesibles | Revisión automática de la página y del árbol de accesibilidad en el Galaxy S21 |
-| 5. Prueba breve («prueba de pasillo») | Guion de 3 minutos anotando dudas sin ayuda | Programada para la sesión del 2 o 3 de diciembre (plan 10) |
+| 5. Prueba breve («prueba de pasillo») | Guion de 3 minutos anotando dudas sin ayuda | Programada para la sesión del 2 o 3 de diciembre (plan 10), que no se realizó (sección 4.7.3) |
 | 6. Revisión con mirada de florista | Refutar pasos sobrantes o palabras técnicas | Revisión independiente, sin modificar el código, antes de archivar el cambio |
 | 7. Evaluación heurística | 10 heurísticas de Nielsen y reglas internas del plan | Inspección independiente con severidades; el efecto de las pautas internas se observará en las tareas de la sesión |
 | 8. Movimiento | Botones − y + instantáneos, avisos de 200 ms o menos y movimiento reducido | Revisión estática, Edge y medición cuadro por cuadro en el Galaxy S21 (D-047). La prueba con red lenta del plan 9 no se ha ejecutado |
