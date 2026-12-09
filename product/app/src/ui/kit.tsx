@@ -399,7 +399,7 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
 export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus }: FieldProps) {
   return (
     <View style={styles.field}>
-      <Text style={plain ? type.strong : type.label}>{label}</Text>
+      <Text style={plain ? type.strong : type.small}>{label}</Text>
       <View
         {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
         style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, error ? styles.inputError : null]}
@@ -446,7 +446,7 @@ interface ChipsProps<T extends string> {
 export function Chips<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {label ? <Text style={type.label}>{label}</Text> : null}
+      {label ? <Text style={type.small}>{label}</Text> : null}
       <View style={styles.wrap}>
         {options.map((option) => {
           const selected = option === value;
@@ -474,7 +474,7 @@ export function Chips<T extends string>({ label, options, value, onChange, names
 export function Choice<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {label ? <Text style={type.label}>{label}</Text> : null}
+      {label ? <Text style={type.small}>{label}</Text> : null}
       <View style={styles.choice}>
         {options.map((option) => {
           const selected = option === value;

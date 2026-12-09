@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   validity: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   promoLabel: { ...type.small, color: color.goldText, textAlign: 'center' },
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
-  totalLabel: { ...type.label, fontSize: scalableSize(type.label.fontSize), color: color.goldText },
+  totalLabel: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight), color: color.goldText },
   prepError: { ...type.small, color: color.danger },
   outlinePrimary: { minHeight: TARGET, borderRadius: radius.lg, borderWidth: 1.5, borderColor: color.ink, backgroundColor: 'transparent' },
   actionList: { width: '100%' },

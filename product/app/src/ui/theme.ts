@@ -50,7 +50,6 @@ export const type = {
   bigPrice: { fontFamily: fontAssets.serif, fontSize: 32, lineHeight: 38, color: color.ink },
   body: { fontFamily: fontAssets.sans, fontSize: 15, lineHeight: 22, color: color.text },
   small: { fontFamily: fontAssets.sans, fontSize: 13, lineHeight: 19, color: color.muted },
-  label: { fontFamily: fontAssets.sansBold, fontSize: 11, letterSpacing: 1.4, color: color.muted, textTransform: 'uppercase' as const },
   eyebrow: { fontFamily: fontAssets.sansBold, fontSize: 11, letterSpacing: 1.8, color: color.goldText, textTransform: 'uppercase' as const },
   button: { fontFamily: fontAssets.sansBold, fontSize: 15.5 },
   strong: { fontFamily: fontAssets.sansSemibold, fontSize: 15, color: color.ink },

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { color } from './theme';
+import { color, type as typeStyles } from './theme';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
@@ -654,6 +654,12 @@ describe('contrato visual', () => {
     ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
   ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
     withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
+  });
+
+  it('los rótulos van en minúsculas con mayúscula inicial: type.label ya no existe (A-08)', () => {
+    expect(Object.keys(typeStyles)).not.toContain('label');
+    for (const file of ['kit.tsx', 'QuoteShareScreen.tsx', 'OrderKit.tsx', 'DeviceScreen.tsx']) expect(source(file)).not.toMatch(/type\.label/);
+    expect(styleOf('QuoteShareScreen.tsx', 'totalLabel')).toContain('...type.small');
   });
 
   it('el editor usa el stepper de la casa, los nombres subrayados y una acción de texto', () => {

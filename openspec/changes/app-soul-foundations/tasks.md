@@ -5,7 +5,7 @@
 - [x] 3. Agregar `keepTogether`, `formatShopDate` y `formatShopTime` en `catalog/format.ts`, con sus pruebas. Usarlas en cada texto de A-03 y A-04, y acortar los textos de D2.
 - [x] 4. Llevar al margen de 20 el texto de `OrderDisclosure`, `PaperRow` de Apartar, «Usar anticipo» y `ConfirmWindow` (A-05).
 - [x] 5. Agregar `EditableUnderline` en `kit.tsx` y usarlo en la ficha de la clienta y en la del ramo (A-07).
-- [ ] 6. Quitar `type.label`: «Total» y «Tu clave secreta» pasan a `type.small` (A-08).
+- [x] 6. Quitar `type.label`: «Total» y «Tu clave secreta» pasan a `type.small` (A-08).
 - [ ] 7. Cambiar los nombres de A-10: «Armando» y «Empezar a armar», el regreso con el título real, las comillas «» y el singular.
 - [ ] 8. Hacer los arreglos de pantalla de D8: A-14 a A-17, A-19, A-21, A-22 y A-24 a A-26.
 - [ ] 9. Reemplazar `GOLD_DRAWINGS.bow` por el moño rediseñado y medir el largo del trazo en `RibbonStitch`.
