@@ -438,7 +438,8 @@ function waveOneViolations(read: (name: string) => string): string[] {
   if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
-    || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")) violations.push('margen de 20');
+    || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")
+    || /actionRow:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
   if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
   const ramo = read('RamoScreen.tsx');
   if (!ramo.includes('nameColumn: { minWidth: 0 }') || !/nameInput: \{[^}]*minWidth: 0/.test(ramo)) violations.push('A-15 nombre que no empuja');
@@ -686,6 +687,7 @@ describe('contrato visual', () => {
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
     ['margen de 20', 'OrderWizard.tsx', "<TextAction label={'Usar anticipo de '", "<Button compact variant=\"quiet\" label={'Usar anticipo de '"],
     ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
+    ['margen de 20', 'OrderDetail.tsx', 'borderBottomWidth: 1, borderColor: color.line },', 'borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },'],
     ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
     ['A-15 nombre que no empuja', 'RamoScreen.tsx', 'nameColumn: { minWidth: 0 }', 'nameColumn: { minWidth: 160 }'],
     ['A-16 línea del precio', 'RamoScreen.tsx', 'titleRow: { gap: space.xs }', "titleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }"],

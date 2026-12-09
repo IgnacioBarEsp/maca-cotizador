@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   content: { gap: space.sm },
   group: { gap: space.xs },
   stateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
-  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },
+  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   actionSign: { ...type.heading, color: color.goldText },
   panel: { gap: space.sm },
   entry: { gap: space.xs },
