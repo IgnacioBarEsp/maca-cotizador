@@ -15,6 +15,7 @@ const tmpRoot = () => {
 test('recuerda el protocolo en un pedido de diseño, aunque sea pequeño', () => {
   assert.match(onPrompt({ prompt: 'mueve el botón un poco a la izquierda' }).hookSpecificOutput.additionalContext, /protocolo/);
   assert.match(onPrompt({ prompt: 'ahora la pantalla de clientes' }).hookSpecificOutput.additionalContext, /prueba en frío/);
+  assert.match(onPrompt({ prompt: 'ahora la pantalla de clientes' }).hookSpecificOutput.additionalContext, /design:noise/);
 });
 
 test('no interrumpe un pedido que no toca nada visible', () => {

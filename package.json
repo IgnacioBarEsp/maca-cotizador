@@ -38,7 +38,8 @@
     "sdd:ready:archive": "npm run residency:state:check && project-os readiness-check --target . --phase archive",
     "sdd:ready:propose": "project-os readiness-check --target . --phase propose",
     "design:cold-open": "node ./scripts/design/cold-open.mjs",
-    "design:test": "node --test ./scripts/design/cold-open.test.mjs ./scripts/design/hooks.test.mjs"
+    "design:noise": "node ./scripts/design/noise.mjs",
+    "design:test": "node --test ./scripts/design/cold-open.test.mjs ./scripts/design/hooks.test.mjs ./scripts/design/noise.test.mjs"
   },
   "version": "0.0.0"
 }

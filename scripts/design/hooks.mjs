@@ -17,6 +17,7 @@ export const GATE = [
   'Aunque sea pequeño o llegue a mitad del chat, antes de programar o de mostrarlo:',
   '0) ¿se arregla corrigiendo un dato o un nombre? Luego el modelo mental de las floristas, con su fuente;',
   '1) una tarea por pantalla, 12 elementos como máximo, 0 líneas de ayuda; el título dice para qué sirve;',
+'   la vara mide el ruido: `npm run design:noise -- <prototipo.html?solo=…|url>`; pasar su umbral en 2 medidas o más es FALLA (se corrige o la acepta Ignacio);',
   '2) prueba en frío y del primer vistazo, como señales y no compuertas: captura a 360 × 800 y `npm run design:cold-open -- <captura> "<propósito>" "<acción>" --orden "<lo importante>|<el control>|<la acción>"`;',
   '   la ve una florista del taller; en el primer vistazo la acción no va antes que lo importante; registra el veredicto real;',
   '   tamaños: los de la pantalla aprobada más parecida, sin inventar;',
@@ -54,8 +55,8 @@ export function onEdit(input, root, now = Date.now()) {
   fs.mkdirSync(path.dirname(sf), { recursive: true });
   fs.writeFileSync(sf, `${JSON.stringify(state, null, 2)}\n`);
   const tip = isPrototype
-    ? 'Tocaste un prototipo: antes de mostrarlo, captura a 360 × 800, corre la prueba en frío y llena la tabla del paso 5 (protocolo 08).'
-    : 'Tocaste interfaz del producto: debe venir de un diseño aprobado por Ignacio; la evidencia del change lleva la prueba en frío (protocolo 08).';
+    ? 'Tocaste un prototipo: antes de mostrarlo, captura a 360 × 800, corre la prueba en frío y la vara (`npm run design:noise`) y llena la tabla del paso 5 (protocolo 08).'
+    : 'Tocaste interfaz del producto: debe venir de un diseño aprobado por Ignacio; la evidencia del change lleva la prueba en frío y la vara (protocolo 08).';
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: tip } };
 }
 

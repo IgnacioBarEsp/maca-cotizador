@@ -120,3 +120,45 @@ Para comprobar el arnés, Claude diseñó sin ayuda la lista de Clientes de 134-
 - **El modelo varía entre corridas.** H1 pasó el primer vistazo esta vez porque el modelo vio primero el número. Por eso las pruebas son señales y quien decide es Ignacio.
 - **La persona del taller es más benévola que una desconocida.** El riesgo es aflojar de más. C y M1 siguen fallando, así que el arnés todavía distingue.
 - **La duda «¿qué son las coronitas doradas?» se repitió con los dos arneses.** Se confirma con MACA en la sesión planeada, no con texto en la pantalla.
+
+## Las piezas de la casa no hacen una pantalla de la casa (9 de diciembre de 2026)
+
+Ignacio comparó dos pantallas que usan las mismas piezas de la casa: filas, líneas finas y el precio en serif.
+- **Ejemplo, la ficha de la clienta:** clara, coherente y con una sola tipografía. Los botones no necesitan explicación: a primera vista se sabe qué es la pantalla y qué se puede hacer.
+- **Contraejemplo, el detalle del pedido:** tiene ruido, discrepancias visuales y varios tipos de letra. A primera vista no se sabe qué es ni qué hacer.
+
+Las dos habían pasado el contrato de diseño y la prueba en frío. La diferencia se ve al medir la primera pantalla a 360 × 800:
+
+| | Ficha de la clienta | Detalle del pedido |
+|---|---|---|
+| Estilos de letra, como los ve el ojo | 4 | **6** |
+| Líneas divisorias | 0 | **8** |
+| Acciones | 11 | 8 |
+| Bloques de texto | 21 | 19 |
+| Títulos de sección | 1 | **3** |
+| Contrato de diseño | Pasa | Pasa |
+| Prueba en frío | Pasa | Pasa |
+| Vara | PASA | **FALLA:** pasa el umbral en 3 medidas |
+
+### Por qué pasó el arnés
+
+1. **El contrato revisa vocabulario, no gramática.** Prohíbe cajas, píldoras y mayúsculas, y exige el margen de 20 y las filas de la casa. Una pantalla armada solo con piezas de la casa lo pasa aunque esté saturada.
+2. **El presupuesto de 12 elementos estaba escrito, pero nadie lo medía.** Contado a ojo, el detalle «cabía».
+3. **La prueba en frío da falsos positivos en las pantallas con datos.** El modelo lee el título y los datos y acierta el propósito aunque la pantalla sea ruido. El protocolo incluso decía que esas pantallas «suelen pasar solas».
+4. **La vara se citaba por nombre.** Nadie había sacado de las 6 capturas lo que tienen en común.
+
+### Lo que cambió en el arnés (#214)
+
+| Antes | Después |
+|---|---|
+| El presupuesto se contaba a ojo | `npm run design:noise` mide los estilos, las líneas, las acciones, los textos y los títulos de la primera pantalla |
+| «Una pantalla con datos propios suele pasar sola» la prueba en frío | En esas pantallas la prueba en frío no basta y manda la vara |
+| La vara se citaba por nombre | Sus 6 pantallas dan el umbral: estilos 5, líneas 4, acciones 11, textos 21 y títulos 1. Pasarlo en 2 medidas o más es FALLA |
+| El gate pedía la prueba en frío y el primer vistazo | Desde el 10 de diciembre de 2026 también pide la fila «Vara» en los changes `ui` |
+
+Con la vara, 57 de los 94 pasos del recorrido de la ola 1 (#208) salen ruidosos. Clientes sale con 0 de 8, y todo el flujo de pagos (F-07) y el de preparar y entregar (F-09) salen ruidosos. Esa lista guía el rediseño de flujos de la fase C de #127, que empieza por Pedidos.
+
+### Lo que la vara no hace
+
+- **No dice si una pantalla se entiende.** Mide ruido. La ficha de la clienta llega al umbral en acciones y textos y es la mejor de la app; una pantalla vacía de sentido pasaría. Por eso la pantalla se sigue juzgando por su composición contra las 6 capturas, y quien decide es Ignacio.
+- **Se calibró con una sola exportación de la app.** Si cambian las pantallas de la vara, el comando avisa, y recalibrar se anota como decisión.

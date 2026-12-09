@@ -6,11 +6,14 @@ import path from 'node:path';
 import test, { after } from 'node:test';
 
 import {
+  changeCreatedOn,
   PRIVATE_SOURCE_DIRS,
   REQUIRED_GUIDES,
+  requiresVara,
   validatePrivateSources,
   validateDesignAudit,
   validateResidencyState,
+  VARA_SINCE,
 } from './check-residency-state.mjs';
 
 function writeJson(filePath, value) {
@@ -305,4 +308,63 @@ test('rechaza un change ui con prueba en frío pero sin primer vistazo, o con el
   const failing = [];
   validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA: el botón ganó |', failing);
   assert.match(failing.join('\n'), /primer vistazo con FALLA sin «aceptado por Ignacio»/);
+});
+
+test('la vara se pide a los changes creados desde el 10 de diciembre de 2026 o sin fecha (#214)', () => {
+  assert.equal(VARA_SINCE, '2026-12-10');
+  assert.equal(requiresVara('2026-12-09'), false);
+  assert.equal(requiresVara('2026-12-10'), true);
+  assert.equal(requiresVara('2027-01-15'), true);
+  assert.equal(requiresVara(null), true);
+  assert.equal(requiresVara('ayer'), true);
+});
+
+test('con la vara, un change ui sin su fila o con FALLA sin aceptar no se archiva (#214)', () => {
+  const rows = '| Prueba en frío | PASA |\n| Primer vistazo | PASA |';
+  const missing = [];
+  validateDesignAudit(['documentation', 'ui'], rows, missing, { vara: true });
+  assert.match(missing.join('\n'), /debe registrar la vara \(ruido medido\)/);
+  const failing = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido) | FALLA: 6 estilos, 8 líneas y 3 títulos |`, failing, { vara: true });
+  assert.match(failing.join('\n'), /la vara \(ruido medido\) con FALLA sin «aceptado por Ignacio»/);
+  const vague = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido) | pendiente |`, vague, { vara: true });
+  assert.match(vague.join('\n'), /la vara \(ruido medido\), pero ninguna fila dice PASA/);
+  const passing = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido): 4 · 0 · 11 · 21 · 1 | PASA |`, passing, { vara: true });
+  assert.deepEqual(passing, []);
+  const accepted = [];
+  validateDesignAudit(['documentation', 'ui'], `${rows}\n| Vara (ruido medido) | FALLA, aceptado por Ignacio el 10 de diciembre: el detalle lleva la receta |`, accepted, { vara: true });
+  assert.deepEqual(accepted, []);
+  const before = [];
+  validateDesignAudit(['documentation', 'ui'], rows, before);
+  assert.deepEqual(before, [], 'sin la opción sigue la regla de #150 y #154');
+  const noUi = [];
+  validateDesignAudit(['documentation'], 'Sin interfaz.', noUi, { vara: true });
+  assert.deepEqual(noUi, []);
+});
+
+test('el gate lee la fecha del change: uno ui en curso desde antes no pide la vara; uno nuevo, sí (#214)', () => {
+  withFixture(({ root, artifact, readinessPath }) => {
+    writeJson(readinessPath, { surfaces: ['documentation', 'ui'] });
+    writeText(root, artifact.evidenceRef, '| Prueba en frío | PASA |\n| Primer vistazo | PASA |\n');
+    const yaml = path.join(root, 'openspec', 'changes', 'fixture-change', '.openspec.yaml');
+
+    writeText(root, 'openspec/changes/fixture-change/.openspec.yaml', 'schema: spec-driven\ncreated: 2026-12-09\n');
+    assert.equal(changeCreatedOn(root, 'fixture-change'), '2026-12-09');
+    assert.deepEqual(validateResidencyState({ root, change: 'fixture-change' }).errors, []);
+
+    fs.writeFileSync(yaml, 'schema: spec-driven\ncreated: 2026-12-10\n');
+    const fresh = validateResidencyState({ root, change: 'fixture-change' });
+    assert.equal(fresh.ok, false);
+    assert.match(fresh.errors.join('\n'), /debe registrar la vara/);
+
+    fs.rmSync(yaml);
+    assert.equal(changeCreatedOn(root, 'fixture-change'), null);
+    assert.match(validateResidencyState({ root, change: 'fixture-change' }).errors.join('\n'), /debe registrar la vara/);
+
+    fs.writeFileSync(yaml, 'schema: spec-driven\ncreated: 2026-12-10\n');
+    writeText(root, artifact.evidenceRef, '| Prueba en frío | PASA |\n| Primer vistazo | PASA |\n| Vara (ruido medido) | PASA |\n');
+    assert.deepEqual(validateResidencyState({ root, change: 'fixture-change' }).errors, []);
+  });
 });

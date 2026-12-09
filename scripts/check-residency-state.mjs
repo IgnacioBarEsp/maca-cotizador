@@ -161,10 +161,29 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 
 // #150, protocolo 08: un change con superficie ui no se archiva sin la prueba en frío registrada en su
 // evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
-export function validateDesignAudit(surfaces, evidenceText, errors) {
+// #214: un change creado desde el 10 de diciembre de 2026 también registra la vara, el ruido medido con
+// `npm run design:noise`. Los creados antes, archivados o en curso, siguen con la regla anterior.
+export const VARA_SINCE = '2026-12-10';
+
+// Sin una fecha legible no se sabe si el change es anterior: se le pide la vara.
+export function requiresVara(created) {
+  return !/^\d{4}-\d{2}-\d{2}$/.test(String(created ?? '')) || created >= VARA_SINCE;
+}
+
+// La fecha de creación que OpenSpec escribe en .openspec.yaml, o null si no hay.
+export function changeCreatedOn(repositoryRoot, change) {
+  const file = path.join(repositoryRoot, 'openspec', 'changes', change, '.openspec.yaml');
+  if (!fs.existsSync(file)) return null;
+  const match = /^created:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(fs.readFileSync(file, 'utf8'));
+  return match ? match[1] : null;
+}
+
+export function validateDesignAudit(surfaces, evidenceText, errors, { vara = false } = {}) {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
   const lines = String(evidenceText ?? '').split(/\r?\n/);
-  for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {
+  const checks = [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]];
+  if (vara) checks.push(['la vara (ruido medido)', /\bvara\b/i]);
+  for (const [label, pattern] of checks) {
     const rows = lines.filter((line) => pattern.test(line));
     // Las pruebas son señales (#154): un FALLA vale si Ignacio aceptó ese diseño, y lo dice la fila.
     const accepted = (line) => /\bFALLA\b/.test(line) && /aceptad[oa] por Ignacio/i.test(line);
@@ -312,7 +331,8 @@ export function validateResidencyState({ root = process.cwd(), change: requested
 
   const surfaces = validateDeclaredSurfaces(repositoryRoot, change, errors);
   const evidenceFile = evidencePath ? evidencePath.split('#')[0] : null;
-  validateDesignAudit(surfaces, evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '', errors);
+  validateDesignAudit(surfaces, evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '', errors,
+    { vara: requiresVara(changeCreatedOn(repositoryRoot, change)) });
 
   const rootReadme = path.join(repositoryRoot, 'README.md');
   const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');
