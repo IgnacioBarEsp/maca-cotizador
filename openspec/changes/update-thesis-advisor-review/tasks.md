@@ -18,10 +18,11 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 - [x] Formato de la tesis de ejemplo del ITESZ y Anexos (D5, D6). Evidencia: `reference.docx`, `maquetar.py`, `preliminares.md`, `exportar.mjs`, `anexos.md` y §6.6 (luego §6.7, retirada el 8 de diciembre porque no hubo actividades sociales); `node --test scripts/thesis/exportar.test.mjs`, 7 PASS y 0 FAIL; portada, página de capítulo, cuerpo y Anexos revisados en imagen.
 - [x] Lenguaje llano, figuras y fuentes de MACA (D7). Evidencia: cero tramos con formato de código en los capítulos; Figuras 2.1, 2.2 y 4.1 en `figuras/`; §4.2.2, §4.5.3, §5.6, §6.5, Tabla 6.4 y Figura 5.9 nuevas; pasada editorial sin menciones vencidas de la sesión del 2 o 3 de diciembre; `node --test scripts/thesis/exportar.test.mjs`, 8 PASS y 0 FAIL; 134 enlaces y 0 rotos.
+- [x] Ajustes del autor al PDF de avance (8 dic). Evidencia: §4.2.2 con la ponencia en CONASIE 2026 y la referencia Barboza Espinoza (2026x); portada sin leyenda de versión de avance; sin notas al autor o al asesor ni elecciones atribuidas al residente; resumen de 248 palabras sobre el proyecto; marcas `[PENDIENTE]` sustituidas por redacción de avance con «(por revisar)» en 9 lugares; Tabla 6.4 fechada el 7 de diciembre; §6.7 retirada porque no hubo actividades sociales; especificación delta ajustada.
 
 ## Calidad y cierre
 
-- [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas y, tras el formato, de 150; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
-- [ ] Ejecutar `npm run openspec:validate` y los comprobadores de documentación.
+- [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas, tras el formato de 150 y en la versión entregada de 155; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
+- [x] Ejecutar `npm run openspec:validate` y los comprobadores de documentación. Evidencia: 19 passed y 0 failed; 245 enlaces y 0 rotos en 24 archivos; `residency:state:check`, `debt:check` y `project-os:check` sin FAIL; `project-os:sync:check` estable (8 dic 2026, sobre 564e7b2).
 - [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
 - [ ] Archivar el change y cerrar #205 mediante PR.

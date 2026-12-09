@@ -9,21 +9,21 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate (validate --all --strict --no-interactive): 19 passed y 0 failed; update-thesis-advisor-review válido en modo estricto (8 dic 2026).",
+      "evidence": "npm run openspec:validate (validate --all --strict --no-interactive): 19 passed y 0 failed; update-thesis-advisor-review válido en modo estricto (8 dic 2026, sobre 564e7b2).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "docs/residencia/tesis/README.md, capitulo-5-desarrollo.md, capitulo-6-resultados.md, conclusiones.md, introduccion-general.md, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 6 pass y 0 fail; node scripts/thesis/exportar.mjs --cover <archivo privado> generó dist/tesis.docx y dist/tesis.pdf de 139 páginas, ignorados por Git (8 dic 2026).",
+      "evidence": "docs/residencia/tesis/README.md, los capítulos I a VI, el resumen, la introducción, las conclusiones, los anexos, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 8 pass y 0 fail; node scripts/thesis/exportar.mjs --cover <archivo privado> generó dist/tesis.docx y dist/tesis.pdf de 155 páginas, ignorados por Git. La versión entregada al asesor interno (SHA-256 aa42b6f142da01de43e709b10ac9df0f5844ee10096e4d5dd0d042f2474d4167) se guardó en la carpeta privada de la tesis (8 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "Comprobador Markdown de solo lectura sobre los archivos Markdown cambiados o nuevos respecto de origin/main: 222 enlaces relativos y anclas, 0 rotos (8 dic 2026).",
+      "evidence": "Comprobador Markdown de solo lectura sobre los 24 archivos Markdown cambiados respecto de origin/main (e22c405): 245 enlaces relativos y anclas, 0 rotos (8 dic 2026, sobre 564e7b2).",
       "justification": null,
       "profileCondition": null
     },
@@ -37,7 +37,7 @@
     {
       "id": "neutrality-check",
       "status": "passed",
-      "evidence": "PENDIENTE de la revisión adversarial.",
+      "evidence": "Pasada propia del 8 de diciembre de 2026 sobre el PDF: sin notas dirigidas al autor o al asesor, sin marcas [PENDIENTE] (cero en el PDF) y con «(por revisar)» en 9 lugares clave; personas de MACA por su rol. residency:state:check, debt:check y project-os:check sin FAIL; project-os:sync:check estable. La revisión adversarial independiente de la ronda desde e50cdeb sigue pendiente (Codex, 10 dic).",
       "justification": null,
       "profileCondition": null
     }
@@ -56,7 +56,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
-      "justification": "PENDIENTE.",
+      "justification": "Pendiente: la revisión independiente de la ronda desde e50cdeb se hará con Codex el 10 de diciembre de 2026; OpenCode agotó su cuota gratuita y Gemma 4 12B local no produjo una revisión útil.",
       "profileCondition": null
     },
     {
