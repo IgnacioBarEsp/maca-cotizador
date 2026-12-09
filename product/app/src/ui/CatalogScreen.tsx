@@ -9,6 +9,7 @@ import {
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { formatMoney } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
+import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { Icon, bouquetFor } from './art';
 import { ImportScreen } from './ImportScreen';
@@ -483,7 +484,7 @@ export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   const photoHeight = Math.round(width * 1.1);
   const spoken = `${model.name}${price !== null ? `, ${formatMoney(price)}` : ', Revisa la receta'}${!model.active ? ', No se ofrece' : ''}`;
   return (
-    <Tap onPress={onPress} accessibilityLabel={spoken} style={styles.card}>
+    <Tap onPress={() => { playSound('petalo'); onPress(); }} accessibilityLabel={spoken} style={styles.card}>
       <Photo uri={uri} fallback={bouquetFor(model.id)} height={photoHeight} style={styles.cardPhoto} />
       <Text style={styles.cardName}>{model.name}</Text>
       <Text style={styles.cardNote}>

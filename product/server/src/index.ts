@@ -1,5 +1,6 @@
 import { PROTOCOL_VERSION, PUSH_BATCH_LIMIT, type Operation, type PushRequest, type PushResponse } from '../../shared/src/protocol/types';
 import { authenticate, currentEpoch, link, revoke } from './auth';
+import { startDailyBackup } from './backup';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, errorResponse, json, readJson } from './http';
@@ -9,7 +10,13 @@ import { pullBody, push } from './sync';
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
 const IMAGE_PATH = /^\/api\/v1\/images\/([^/]+)$/;
 
+export { BackupWorkflow } from './backup';
+
 export default {
+  async scheduled(controller, env): Promise<void> {
+    await startDailyBackup(env, controller.scheduledTime);
+  },
+
   async fetch(request, rawEnv): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {

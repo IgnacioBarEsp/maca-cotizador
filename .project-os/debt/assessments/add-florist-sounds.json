@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "add-florist-sounds",
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Sonidos de florería en la app con expo-audio (#116): cinco momentos junto a su vibración, la fila «Sonidos» en Preferencias y la toma de la clienta de casa lista para la ola 3 de #127. Los dos Majors de la revisión adversarial se corrigieron y los Minors se corrigieron o se resolvieron en la spec. Las preguntas de audio real (llamada activa, volumen multimedia, retraso del primer sonido) son verificaciones del siguiente lote del S21, no deuda. RECORD_AUDIO y la descripción del micrófono vienen de expo-image-picker en main, antes de este cambio, y quedan como pendiente aparte."
+}

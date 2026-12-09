@@ -6,6 +6,7 @@ import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, suggestedAdvance, type Payment, type RecoveredPaymentInfo } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
+import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
@@ -28,7 +29,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
   const cents = parseMoney(amount);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
   const reversed = new Set(payments.map((payment) => payment.reverses));
-  const run = async (write: () => Promise<boolean | null>) => {
+  const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
     if (writing.current) return;
     writing.current = true;
     onSavingChange(true);
@@ -37,6 +38,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
     try {
       if (await write()) {
         successHaptic();
+        if (cue) playSound(cue);
         if (advance && !reversing) onPaymentSaved();
         setSaved(reversing ? 'Pago anulado.' : 'Pago anotado.');
         setAmount('');
@@ -69,7 +71,10 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
         <OrderWrite plainLabel label="Nota del pago" accessibilityHint="Opcional" editable={!busy} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
       <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
-        onPress={() => { if (cents) void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note }))); }} />
+        onPress={() => {
+          if (!cents) return;
+          void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note })), paymentCue(balance, cents));
+        }} />
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </View>}
     {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}

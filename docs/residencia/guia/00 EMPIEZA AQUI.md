@@ -70,6 +70,7 @@ A MACA solo le tocan sesiones que ya estaban planeadas:
 | Saber el orden inmediato | [03 PLAN DE ACCION](<03 PLAN DE ACCION.md>) |
 | Ver lo que cambió | [04 REGISTRO DE ACTUALIZACIONES](<04 REGISTRO DE ACTUALIZACIONES.md>) |
 | Revisar alcance y defensa académica | [05 AUDITORIA DE ALCANCE Y TITULACION](<05 AUDITORIA DE ALCANCE Y TITULACION.md>) |
+| Respaldar, restaurar y entregar accesos | [06 RESPALDO Y RESTAURACION](<06 RESPALDO Y RESTAURACION.md>) |
 | Entender a las usuarias y a los clientes | [Experiencia de usuario](../ux/README.md) |
 | Revisar cómo se ve y cómo habla la app | [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md) |
 | Escribir y revisar la tesis por capítulos | [Tesis de residencia](../tesis/README.md) |

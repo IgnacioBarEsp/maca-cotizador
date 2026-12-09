@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1520" height="1430" viewBox="0 0 1520 1430">
+<defs><marker id="a" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="18" refY="10" orient="auto"><path d="M0,0 L20,10 L0,20 z" fill="#5B6E85"/></marker>
+<marker id="b" markerUnits="userSpaceOnUse" markerWidth="20" markerHeight="20" refX="2" refY="10" orient="auto"><path d="M20,0 L0,10 L20,20 z" fill="#5B6E85"/></marker></defs>
+<rect width="100%" height="100%" fill="white"/>
+<rect x="90" y="12" width="470" height="1406" rx="10" fill="#F8FAFC" stroke="#D5DEE8" stroke-width="2"/>
+<text x="325.0" y="62" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" fill="#1F2D3D">Cliente</text>
+<rect x="565" y="12" width="470" height="1406" rx="10" fill="#F8FAFC" stroke="#D5DEE8" stroke-width="2"/>
+<text x="800.0" y="62" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" fill="#1F2D3D">La titular o la socia</text>
+<rect x="1040" y="12" width="470" height="1406" rx="10" fill="#F8FAFC" stroke="#D5DEE8" stroke-width="2"/>
+<text x="1275.0" y="62" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" font-weight="700" fill="#1F2D3D">Persona de tienda</text>
+<circle cx="45.0" cy="165.65" r="25" fill="#5B6E85"/><text x="45.0" y="175.65" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">1</text>
+<rect x="100" y="95" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="325.0" y="157.01000000000002" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Escribe por Instagram</text>
+<text x="325.0" y="192.11" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">y envía una imagen</text>
+<rect x="575" y="95" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="139.46" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Saludo automático con</text>
+<text x="800.0" y="174.56" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">el horario y la indicación</text>
+<text x="800.0" y="209.66" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">de agendar por WhatsApp</text>
+<line x1="550" y1="165.65" x2="573" y2="165.65" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+<circle cx="45.0" cy="307.40000000000003" r="25" fill="#5B6E85"/><text x="45.0" y="317.40000000000003" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">2</text>
+<rect x="575" y="254.3" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="298.76" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Identifica la receta:</text>
+<text x="800.0" y="333.86" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">la conoce o la estima</text>
+<circle cx="45.0" cy="449.15" r="25" fill="#5B6E85"/><text x="45.0" y="459.15" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">3</text>
+<rect x="575" y="378.5" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="422.96" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">La captura en la hoja (tablet):</text>
+<text x="800.0" y="458.06" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">costo y tres referencias;</text>
+<text x="800.0" y="493.15999999999997" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">decide el precio final</text>
+<circle cx="45.0" cy="590.9" r="25" fill="#5B6E85"/><text x="45.0" y="600.9" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">4</text>
+<rect x="100" y="537.8" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="325.0" y="582.26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Recibe el precio con</text>
+<text x="325.0" y="617.36" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">una descripción breve</text>
+<rect x="575" y="537.8" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="582.26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Responde con una</text>
+<text x="800.0" y="617.36" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">o dos opciones</text>
+<line x1="575" y1="590.9" x2="552" y2="590.9" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+<circle cx="45.0" cy="715.1" r="25" fill="#5B6E85"/><text x="45.0" y="725.1" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">5</text>
+<rect x="100" y="662.0" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="325.0" y="724.01" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Pide apartar una fecha</text>
+<rect x="575" y="662.0" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="706.46" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Envía la publicación</text>
+<text x="800.0" y="741.5600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">«¿Cómo comprar?»</text>
+<line x1="550" y1="715.1" x2="573" y2="715.1" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+<circle cx="45.0" cy="856.85" r="25" fill="#5B6E85"/><text x="45.0" y="866.85" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">6</text>
+<rect x="100" y="786.2" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="325.0" y="830.6600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Paga el anticipo:</text>
+<text x="325.0" y="865.7600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">transferencia, depósito</text>
+<text x="325.0" y="900.8600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">o efectivo en la tienda</text>
+<rect x="575" y="786.2" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="830.6600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Verifica el pago en el banco,</text>
+<text x="800.0" y="865.7600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">confirma y pregunta si será</text>
+<text x="800.0" y="900.8600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">recolección o envío</text>
+<rect x="1050" y="786.2" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="1275.0" y="848.21" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Recibe el efectivo</text>
+<text x="1275.0" y="883.3100000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">y les avisa</text>
+<line x1="550" y1="856.85" x2="573" y2="856.85" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+<line x1="1050" y1="856.85" x2="1027" y2="856.85" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+<circle cx="45.0" cy="1033.7" r="25" fill="#5B6E85"/><text x="45.0" y="1043.7" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">7</text>
+<rect x="575" y="945.5" width="450" height="176.4" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="989.96" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">A veces escribe la nota a mano,</text>
+<text x="800.0" y="1025.06" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">envía una foto al cliente y la</text>
+<text x="800.0" y="1060.16" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">pega en el pizarrón; lo demás</text>
+<text x="800.0" y="1095.26" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">queda en la memoria</text>
+<circle cx="45.0" cy="1193.0" r="25" fill="#5B6E85"/><text x="45.0" y="1203.0" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">8</text>
+<rect x="100" y="1139.9" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="325.0" y="1201.91" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Acuerda la hora</text>
+<rect x="575" y="1139.9" width="450" height="106.2" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="1184.3600000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">El día previo:</text>
+<text x="800.0" y="1219.46" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">hora de recolección</text>
+<line x1="553" y1="1193.0" x2="572" y2="1193.0" stroke="#5B6E85" stroke-width="3" marker-start="url(#b)" marker-end="url(#a)"/>
+<circle cx="45.0" cy="1334.7500000000002" r="25" fill="#5B6E85"/><text x="45.0" y="1344.7500000000002" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" fill="white">9</text>
+<rect x="100" y="1264.1000000000001" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="325.0" y="1326.1100000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Liquida el saldo al recoger</text>
+<text x="325.0" y="1361.21" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">o antes del envío</text>
+<rect x="575" y="1264.1000000000001" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="800.0" y="1308.5600000000002" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Envía con repartidor o taxi;</text>
+<text x="800.0" y="1343.66" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">el saldo se cobra antes</text>
+<text x="800.0" y="1378.7600000000002" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">de que salga</text>
+<rect x="1050" y="1264.1000000000001" width="450" height="141.3" rx="14" fill="#EEF3F8" stroke="#5B6E85" stroke-width="2.5"/>
+<text x="1275.0" y="1326.1100000000001" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">Entrega en la tienda</text>
+<text x="1275.0" y="1361.21" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="27" fill="#1F2D3D">si el cliente recoge</text>
+<line x1="550" y1="1334.7500000000002" x2="573" y2="1334.7500000000002" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+<line x1="1025" y1="1334.7500000000002" x2="1048" y2="1334.7500000000002" stroke="#5B6E85" stroke-width="3" marker-end="url(#a)"/>
+</svg>
