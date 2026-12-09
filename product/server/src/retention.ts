@@ -65,8 +65,12 @@ export async function readPeriods(env: Env): Promise<RetentionPeriods | null> {
 }
 
 export function retentionCutoffs(periods: RetentionPeriods, now: Date): RetentionCutoffs {
+  // Calendar months back, clamped to the last day: 31 March minus one month is 28 February, never 3 March.
   const client = new Date(now.getTime());
+  const day = client.getUTCDate();
+  client.setUTCDate(1);
   client.setUTCMonth(client.getUTCMonth() - periods.clientMonths);
+  client.setUTCDate(Math.min(day, new Date(Date.UTC(client.getUTCFullYear(), client.getUTCMonth() + 1, 0)).getUTCDate()));
   return {
     recipient: new Date(now.getTime() - periods.recipientDays * DAY_MS).toISOString(),
     openQuote: new Date(now.getTime() - periods.openQuoteDays * DAY_MS).toISOString(),

@@ -158,6 +158,13 @@ describe('retención y anonimización (#97)', () => {
     expect((await fieldsOf('client', 'cl-abierta')).name).toBe('Clienta Abierta');
   });
 
+  it('resta meses de calendario sin desbordarse al final del mes', () => {
+    const periods = { clientMonths: 1, recipientDays: 30, openQuoteDays: 90 };
+    expect(retentionCutoffs(periods, new Date('2027-03-31T09:00:00Z')).client).toBe('2027-02-28T09:00:00.000Z');
+    expect(retentionCutoffs({ ...periods, clientMonths: 24 }, new Date('2028-02-29T09:00:00Z')).client).toBe('2026-02-28T09:00:00.000Z');
+    expect(retentionCutoffs(periods, new Date('2027-03-31T09:00:00Z')).recipient).toBe('2027-03-01T09:00:00.000Z');
+  });
+
   it('cada página cabe en las 50 consultas del plan Free', async () => {
     for (let index = 0; index < RETENTION_PAGE + 2; index += 1) await put('order', `p-lote-${index}`, deliveredOrder(50));
     const budget = new QueryBudget();

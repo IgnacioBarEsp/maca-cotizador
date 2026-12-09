@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "retention-anonymization",
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Retención diaria de datos personales y copias mensuales sin datos personales (#97). Los Minors aceptados de la revisión adversarial son compromisos de diseño con su razón en design.md, no deuda. La corrida con las cuentas de MACA y la medición de CPU van con #65; la confirmación de los plazos es un gate de MACA (D-019, D-039); la revisión independiente de Codex se hace antes de fusionar el PR. El plan sigue en 4/5."
+}

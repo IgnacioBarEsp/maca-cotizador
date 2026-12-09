@@ -1,0 +1,320 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 97,
+  "change": "retention-anonymization",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "auth-security",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · OpenSpec en modo estricto con el change abierto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, deltas de product-data-model y product-foundation, readiness, revisión del estado de la residencia, runbook 06 y E-040 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Enlaces relativos del runbook 06 y de E-040 al change, a las decisiones, al modelo de datos y al ADR verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · docs/residencia/README.md → guía 06; docs/residencia/evidence/README.md → E-040.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Separa PASS y SKIP; la corrida en las cuentas de MACA queda en SKIP y no se cuenta como verificada. Solo datos ficticios; la revisión independiente de Codex queda declarada como pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · App 51 archivos y 538 pruebas de Vitest y tsc; una prueba nueva en src/quote/repository.test.ts: la ficha anonimizada no se lista. La intermitencia de designContract.test.ts queda clasificada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Sin pantallas, textos ni controles nuevos; los nombres accesibles y los objetivos táctiles no cambian. La ausencia de la clienta se ve igual que una ficha borrada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Ninguna pantalla cambia: contrato de diseño (designContract.test.ts, 95 pruebas) en verde. QuoteFlow muestra «Para: Sin asignar», OrderDetail solo el folio y OrdersScreen omite «Recibe…», como con una clienta borrada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Sin cambio de maquetación: no hay textos nuevos ni más largos; quitar la línea del destinatario solo acorta las filas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "authorization-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · El Worker rechaza como anonymized el parche de un dispositivo que escribe un dato personal sobre un registro anonimizado; anonymizedAt sigue siendo campo solo del servidor. Una mutación que quita el rechazo hace fallar la prueba.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "session-negative-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · La sesión y el vínculo de dispositivos no cambian; sus pruebas siguen en verde (141 de Vitest del Worker).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Sin secretos versionados; las llaves de prueba se generan en vitest.config.ts. Sin archivos de docs/residencia/private/.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · El diff desde main no cambia dependencias, archivos de bloqueo ni configuración de wrangler.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · El diccionario compartido (PERSONAL_FIELDS, anonymizeFields) se prueba en shared y lo usan el Worker y la copia mensual; el protocolo de sincronización no cambia: el cambio del servidor llega por el pull normal.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Falla de la retención aislada del respaldo con estado error; guarda por revisión que aborta si el registro cambió; segunda corrida sin cambios; plazos ausentes dejan sin_plazos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Un dispositivo ya vinculado recibe el registro anonimizado por el pull normal y sigue editando campos no personales; el formato de la copia mensual es el mismo y respaldo.mjs la restaura.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · retencion/estado registra ok con conteos, sin_plazos o error, sin contenido; respaldo/estado sigue igual.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · No hay migración de esquema; la retención solo actualiza campos JSON por el camino de sincronización.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Sin migración; revertir el commit detiene la retención y las copias mensuales sin tocar el esquema.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Los registros anonimizados siguen validando con el diccionario; conservan folio, fechas, montos, receta, origen y estado; revisión, change_log y seq coherentes; las fotos del catálogo no se purgan.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md · Guarda por revisión contra ediciones concurrentes; segunda corrida idempotente; la copia mensual no se reescribe en el mismo mes; los pasos del Workflow repiten la misma página.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/proposal.md",
+      "justification": "Issue #97 (retención y anonimización, D-019 y D-029); la propuesta lo enlaza.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/proposal.md",
+      "justification": "Superficies de documentación, interfaz (solo la lectura de clientas), seguridad de datos personales, backend y datos; no cambian el protocolo ni las dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-retention-anonymization.md",
+      "justification": "Runbook 06, E-040, TLDR, diseño y spec revisados; el runbook dice qué revisar cada semana y qué hacer tras restaurar.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "La regla de clientas es más conservadora que «sin compras» de la sección 6 (D3) y cubre las fichas fusionadas; queda en el diseño.",
+      "profileCondition": null
+    },
+    {
+      "id": "threat-model",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Un dispositivo no puede devolver un dato personal (D9); las imágenes se purgan primero (D6); nada personal en el estado ni en la copia mensual.",
+      "profileCondition": null
+    },
+    {
+      "id": "privilege-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Solo el servidor escribe anonymizedAt; la retención actúa como 'retencion' en change_log y updated_by; los plazos los decide MACA en setting/global.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-path-verification",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/guia/06 RESPALDO Y RESTAURACION.md",
+      "justification": "Tras restaurar o tras Time Travel, la siguiente corrida diaria vuelve a anonimizar; la copia mensual se restaura con el mismo script.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Decisiones D1, D2, D5 y D11: un solo anonymizeFields para la retención y la copia mensual; cambios del servidor por el contrato de sincronización existente.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-retention-anonymization.md",
+      "justification": "Workflow con retención antes del respaldo, falla aislada y copia mensual probados en workerd; los 10 ms de CPU por paso se miden con #65.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Sin cambio de protocolo; un dispositivo con una edición pendiente recibe conflicto o rechazo y el dato personal no vuelve.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-019, D-029 y D-044 aprobadas; los plazos de fábrica son los propuestos y el gate de datos reales sigue hasta que MACA los confirme.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-retention-anonymization.md",
+      "justification": "Copia mensual descifrada sin datos personales en product/server/test/retention.test.ts; el ensayo de restauración de #64 sigue en verde.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Tabla de la sección 6 aplicada por entidad, con fronteras probadas; 12 copias mensuales sin datos personales; Minors de textos libres aceptados con su razón.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Plan Free de Cloudflare: páginas de 34 o 35 consultas dentro de 50, KV y Workflow existentes; sin dependencias ni licencias nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Sin pantalla nueva: la florista ve a la clienta anonimizada como una borrada, lo mismo que ya muestran QuoteFlow, OrderDetail y OrdersScreen sin clienta.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-retention-anonymization.md",
+      "justification": "Sin controles ni textos nuevos; TalkBack y el S21 quedan para el siguiente lote de APK y no se cuentan como verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-040-retention-anonymization.md",
+      "justification": "Lista de clientas vacía cuando todas están anonimizadas, rechazo anonymized con el aviso genérico de cambios fallidos y pull sin red sin cambios.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-anonymization/design.md",
+      "justification": "Revisión de Claude el 9 dic 2026 con las dos mitades, código y diseño, porque Codex, kimi y big-pickle estaban sin cupo: cero Blockers y cero Majors, dos Minors corregidos y el resto aceptado. La revisión independiente de Codex queda pendiente antes de fusionar el PR.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit: el Workflow deja de anonimizar y de escribir copias mensuales; las copias mensuales se borran por el prefijo respaldo/mensual-.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-040-retention-anonymization.md",
+    "justification": "Sin migración ni cambio de protocolo. Lo ya anonimizado no se recupera, que es el objetivo de la retención."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/retention-anonymization/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

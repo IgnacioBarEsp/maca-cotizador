@@ -1,6 +1,6 @@
 # 06 Respaldo y restauración
 
-Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-architecture-decision.md)) y de los accesos que se entregan a MACA. Lo escribió el change `encrypted-backup-and-restore-drill` (#64); la evidencia del ensayo está en [E-038](../evidence/E-038-encrypted-backup-and-restore-drill.md).
+Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-architecture-decision.md)) y de los accesos que se entregan a MACA. Lo escribió el change `encrypted-backup-and-restore-drill` (#64); la evidencia del ensayo está en [E-038](../evidence/E-038-encrypted-backup-and-restore-drill.md). La retención de datos personales y las copias mensuales llegaron con `retention-anonymization` (#97, [E-040](../evidence/E-040-retention-anonymization.md)).
 
 ## Qué se respalda
 
@@ -11,9 +11,22 @@ Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-archite
   - cada trozo usa una llave AES-256-GCM propia, envuelta con la llave pública RSA-OAEP de MACA;
   - el Worker solo tiene la llave pública, así que ni él ni quien entre a la cuenta de Cloudflare puede leer las copias;
   - la llave privada vive en el gestor de contraseñas de MACA.
-- **Cuántas:** se conservan las 30 copias completas más recientes. Las 12 mensuales sin datos personales llegan con #97.
+- **Cuántas:**
+  - se conservan las 30 copias diarias completas más recientes;
+  - la primera corrida de cada mes escribe además `respaldo/mensual-AAAA-MM/…`, sin nombres, teléfonos, notas, destinatarios, quien recibió ni imágenes de referencia, y con `anonymizedAt` en cada registro;
+  - se conservan las 12 mensuales más recientes, aparte de las diarias.
 - **Estado:** `respaldo/estado` dice `ok` (con el id y el total de filas), `sin_llave` o `error`, sin contenido.
 - **Registro de borrados:** cuando una florista borra a una clienta, el Worker escribe `erasure/<fecha>-<operación>` con la entidad, el id y la fecha. La restauración lo vuelve a aplicar, para que nada borrado reviva.
+
+## Retención de datos personales
+
+- **Qué hace:** cada día, en el mismo Workflow y antes del respaldo, el Worker aplica los plazos de Ajustes (D-029):
+  - borra el nombre, el teléfono y las notas de una clienta sin actividad en `retentionClientMonths` (24), contando las fichas fusionadas con ella y sin ningún pedido abierto;
+  - borra la dirección, el destinatario, la tarjeta, quien recibió y las imágenes de un pedido entregado o cancelado hace más de `retentionRecipientDays` (30);
+  - borra las imágenes de referencia de una cotización rechazada, cancelada, enviada sin respuesta (90 días) o en borrador (90 días).
+- **Qué conserva:** folio, fechas, montos, receta, origen y estado, con `anonymizedAt`. Los teléfonos reciben el cambio al sincronizar; una clienta anonimizada ya no aparece en la lista.
+- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó, `sin_plazos` o `error`, sin contenido. Si la retención falla, el respaldo del día sigue.
+- **Gate:** no se cargan datos personales reales hasta que MACA confirme los plazos (D-019). Los de fábrica son los propuestos.
 
 ## Preparar el respaldo (una vez, al desplegar en las cuentas de MACA, #65)
 
@@ -37,6 +50,7 @@ Sin `BACKUP_PUBLIC_JWK`, el Workflow no escribe ningún trozo y el estado dice `
 ## Revisar cada semana
 
 - `respaldo/estado` debe decir `ok` con la fecha de ayer o de hoy. Si tiene más de 48 horas o dice `error`, revisar el Workflow `maca-respaldo` en el panel de Cloudflare.
+- `retencion/estado` debe decir `ok` con la misma fecha. Si dice `error`, revisar los pasos `retencion-…` del mismo Workflow; lo que no se anonimizó se intenta otra vez al día siguiente.
 - Errores esperables del plan Free:
   - 10 ms de CPU por paso;
   - mil escrituras de KV al día;
@@ -87,6 +101,8 @@ Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma ba
    node scripts/respaldo.mjs restaurar --carpeta C:\ruta\copia --id AAAA-MM-DD --llave C:\ruta\privada.jwk --salida C:\ruta\restauracion.sql
    ```
 
+   `--id` también acepta una copia mensual, `mensual-AAAA-MM`: restaura sin datos personales, útil para las cuentas cuando ya no hay copia diaria.
+
    El script verifica la huella de la llave, el SHA-256 y la etiqueta GCM de cada trozo, y las filas de cada tabla. Con otra llave, un trozo alterado o uno faltante, se detiene sin escribir nada. Imprime solo conteos. Borra el archivo de la llave al terminar.
 3. Crear una base nueva y aplicarle las migraciones:
 
@@ -112,6 +128,8 @@ Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma ba
 5. Desplegar el Worker con la base nueva.
 
 **Qué ven las floristas.** Cada dispositivo recibe el cambio de época en su siguiente sincronización. Lo confirmado antes del corte vuelve del servidor. Lo confirmado después del corte queda en el teléfono como recuperado, para capturarlo otra vez. Lo que nunca se confirmó y las ediciones pendientes se reenvían. Un teléfono vinculado después del corte debe vincularse de nuevo. El ensayo automatizado de todo esto está en `product/server/test/backup.test.ts`.
+
+**Tras restaurar, la retención.** Una copia anterior, o un Time Travel, puede traer datos que la retención ya había borrado. La regla depende solo de las fechas y de los plazos, así que la siguiente corrida diaria los vuelve a anonimizar. Al día siguiente, revisar que `retencion/estado` diga `ok`.
 
 Si la llave privada se pierde, las copias no se pueden leer. Quedan Time Travel, de 7 días, y la exportación desde la app.
 

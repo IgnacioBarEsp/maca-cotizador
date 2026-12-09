@@ -72,3 +72,25 @@ La sección 6 de `docs/residencia/10-data-model.md` define qué se borra y cuán
 - **Conflictos en los teléfonos.** Una edición pendiente sobre un pedido anonimizado llega como conflicto por revisión, o como rechazo `anonymized`. El dato no vuelve, que es lo que se quiere.
 - **Una copia restaurada.** Entre la restauración y la siguiente corrida, los datos vencidos vuelven a estar hasta un día.
 - **CPU.** Anonimizar 500 filas en la copia mensual cuesta más CPU que copiarlas. Se mide en el primer despliegue con llave (#65), igual que la copia diaria.
+
+## Revisión adversarial
+
+**Revisores externos.** El 9 de diciembre de 2026 se intentó con tres revisores externos y los tres estaban sin cupo:
+- Codex, hasta el 10 de diciembre a la 01:57;
+- OpenCode Go (kimi), por el límite semanal;
+- el modelo gratuito big-pickle.
+
+El modelo local de LM Studio estaba ocupado por otro agente. La revisión la hizo Claude sobre el diff `dfc5751..HEAD`, con las dos mitades. La revisión independiente de Codex queda pendiente para antes de fusionar el PR.
+
+| Clase | Hallazgo | Resultado |
+|---|---|---|
+| Minor | Restar meses con `setUTCMonth` se desborda al final del mes: el 31 de marzo menos un mes daba el 3 de marzo, y una clienta quedaba lista hasta 3 días antes | Corregido: se recorta al último día del mes, con prueba |
+| Minor | El runbook no decía que un Time Travel también trae de vuelta lo anonimizado hasta la siguiente corrida | Corregido en el runbook 06 |
+| Minor (aceptado) | Algunos textos libres pueden mencionar a una persona: `title`, `description`, `notes` del pedido, motivos de `stateHistory` y `ruleOverrides`, nota de un pago | Aceptado. La sección 6 define la lista y esos campos son de producción. MACA confirma la lista junto con los plazos |
+| Minor (aceptado) | La imagen se borra antes del lote. Si la guarda lo aborta, el registro apunta a una imagen que ya no existe hasta la siguiente corrida | Aceptado: es el lado seguro para la privacidad (D6) |
+| Minor (aceptado) | Un dispositivo vinculado puede cambiar los plazos de `setting/global` por sincronización. Ninguna pantalla los escribe, y el diccionario los limita a 1–240 meses y 1–3650 días | Aceptado. Un cambio de plazos con pantalla pasa por el protocolo 08 y por MACA |
+| Minor (aceptado) | Una cotización `aceptada` sin pedido nunca pierde sus imágenes | Aceptado: no debería existir, porque aceptar crea el pedido |
+| Question (aceptada) | Las copias que el teléfono guardó antes de sincronizar (caché de imágenes, pendientes) | Fuera de alcance. El registro se reemplaza en el siguiente pull; la caché de imágenes del sistema expira sola |
+| Diseño | No hay pantallas, textos ni elementos nuevos. Una clienta anonimizada se ve como una borrada: «Para: Sin asignar» en la cotización, solo el folio en el pedido y ninguna línea «Recibe…» ni dirección vacía (`QuoteFlow`, `OrderDetail`, `OrdersScreen`) | PASS: el paso 0 del protocolo 08 se resuelve con el dato. La prueba de primer vistazo no aplica, porque no hay pantalla nueva |
+
+**Resultado:** cero Blockers y cero Majors.
