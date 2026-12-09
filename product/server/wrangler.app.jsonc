@@ -25,6 +25,18 @@
       "id": "local-only"
     }
   ],
+  // Daily encrypted backup (D-036): 09:00 UTC is early morning in Mexico. BACKUP_PUBLIC_JWK is MACA's public key,
+  // set only in the deploy copy; without it the Workflow writes the status sin_llave and nothing else.
+  "workflows": [
+    {
+      "name": "maca-respaldo",
+      "binding": "BACKUP_WORKFLOW",
+      "class_name": "BackupWorkflow"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 9 * * *"]
+  },
   "vars": {
     "FIREBASE_PROJECT_ID": "maca-producto-ficticio"
   }

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "encrypted-backup-and-restore-drill",
+  "issue": 64,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/evidence/E-038-encrypted-backup-and-restore-drill.md",
+  "reviews": [
+    {"guide": "docs/residencia/guia/00 EMPIEZA AQUI.md", "status": "updated", "rationale": "Enlaza la guía 06 de respaldo y restauración.", "canonicalSources": ["docs/residencia/README.md"]},
+    {"guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md", "status": "reviewed-no-change", "rationale": "Los respaldos ya estaban en el plan (#64); entregables y plazos se mantienen.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md", "status": "reviewed-no-change", "rationale": "La llave de MACA se prepara al desplegar, sin sesión con MACA (guía 06); no añade preguntas.", "canonicalSources": ["docs/residencia/ux/05-plan-de-experiencia-maca.md"]},
+    {"guide": "docs/residencia/guia/03 PLAN DE ACCION.md", "status": "reviewed-no-change", "rationale": "El ensayo con las cuentas de MACA queda en #65; la cola del piloto no cambia.", "canonicalSources": ["docs/residencia/05-backlog-and-hours.md"]},
+    {"guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md", "status": "reviewed-no-change", "rationale": "El avance queda en #64 y en E-038; la versión del Worker se registra al desplegar.", "canonicalSources": ["docs/residencia/04-history.md"]},
+    {"guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md", "status": "reviewed-no-change", "rationale": "Los respaldos cifrados ya estaban en el alcance de seguridad; no cambian cotizaciones, pedidos ni titulación.", "canonicalSources": ["docs/residencia/04-history.md"]}
+  ]
+}

@@ -1,0 +1,248 @@
+import { env } from 'cloudflare:test';
+import type { WorkflowStep } from 'cloudflare:workers';
+import { describe, expect, it } from 'vitest';
+import {
+  BACKUP_TABLES,
+  ERASURE_PREFIX,
+  STATUS_KEY,
+  decodePayload,
+  decryptChunk,
+  importPrivateKey,
+  manifestKey,
+  parseManifest,
+  restoreStatements,
+  sha256Hex,
+  timeTravelStatements,
+  type BackupManifest,
+  type ChunkPayload,
+  type ErasureEntry,
+} from '../src/backup-format';
+import { runBackup, startDailyBackup } from '../src/backup';
+import { clientFields, materialFields, newClient, serverRecord } from './helpers';
+
+// Runs each step directly, as the Workflow would, without its persistence.
+const step = { do: async (_name: string, callback: () => Promise<unknown>) => callback() } as unknown as WorkflowStep;
+
+const CLIENT_NAME = 'Clienta Respaldo Ficticia';
+const CLIENT_PHONE = '+525550000101';
+
+async function readBackup(id: string, privateJwk = env.TEST_BACKUP_PRIVATE_JWK): Promise<{ manifest: BackupManifest; payloads: ChunkPayload[] }> {
+  const text = await env.KV.get(manifestKey(id));
+  if (!text) throw new Error('sin_manifiesto');
+  const manifest = parseManifest(text);
+  const key = await importPrivateKey(privateJwk);
+  const payloads: ChunkPayload[] = [];
+  for (const table of manifest.tables) {
+    for (const chunk of table.chunks) {
+      const envelope = new Uint8Array((await env.KV.get(chunk.key, 'arrayBuffer')) ?? new ArrayBuffer(0));
+      if ((await sha256Hex(envelope)) !== chunk.sha256) throw new Error('huella_distinta');
+      payloads.push(decodePayload(await decryptChunk(key, chunk.key, envelope)));
+    }
+  }
+  return { manifest, payloads };
+}
+
+async function readErasures(): Promise<ErasureEntry[]> {
+  const { keys } = await env.KV.list({ prefix: ERASURE_PREFIX });
+  return Promise.all(keys.map(async ({ name }) => JSON.parse((await env.KV.get(name)) ?? '{}') as ErasureEntry));
+}
+
+async function allValues(prefix: string): Promise<string> {
+  const { keys } = await env.KV.list({ prefix });
+  const values = await Promise.all(keys.map(async ({ name }) => new TextDecoder('latin1').decode((await env.KV.get(name, 'arrayBuffer')) ?? new ArrayBuffer(0))));
+  return values.join('\n');
+}
+
+async function runSql(statements: string[]): Promise<void> {
+  await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)));
+}
+
+async function count(table: string): Promise<number> {
+  return (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0;
+}
+
+describe('respaldo cifrado y ensayo de restauración (#64)', () => {
+  it('restaura una base perdida con dos dispositivos sin revivir borrados ni perder ediciones en silencio', async () => {
+    const a = await newClient();
+    const b = await newClient();
+    const client = `cli-${crypto.randomUUID()}`;
+    const kept = `mat-${crypto.randomUUID()}`;
+    const edited = `mat-${crypto.randomUUID()}`;
+    await a.engine.create('client', client, clientFields(a, { name: CLIENT_NAME, phone: CLIENT_PHONE }));
+    await a.engine.create('material', kept, materialFields({ name: 'Rosa respaldo ficticia' }));
+    await b.engine.create('material', edited, materialFields({ name: 'Eucalipto respaldo ficticio', packagePriceCents: 900 }));
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+
+    expect(await runBackup(env, step, '2026-12-08')).toBe('ok');
+    const status = JSON.parse((await env.KV.get(STATUS_KEY)) ?? '{}') as { estado?: string; id?: string };
+    expect(status).toMatchObject({ estado: 'ok', id: '2026-12-08' });
+
+    // Nothing readable in KV: the chunks are encrypted and the manifest holds metadata only.
+    const stored = await allValues('respaldo/');
+    for (const secret of [CLIENT_NAME, CLIENT_PHONE, 'Rosa respaldo ficticia', 'Eucalipto respaldo ficticio']) {
+      expect(stored).not.toContain(secret);
+    }
+
+    // After the backup: a erases the client and confirms a new material; b edits and creates without syncing.
+    const confirmedAfter = `mat-${crypto.randomUUID()}`;
+    const neverConfirmed = `mat-${crypto.randomUUID()}`;
+    await a.engine.remove('client', client);
+    await a.engine.create('material', confirmedAfter, materialFields({ name: 'Material posterior ficticio' }));
+    await a.engine.sync();
+    await b.engine.update('material', edited, { packagePriceCents: 1250 });
+    await b.engine.create('material', neverConfirmed, materialFields({ name: 'Material sin confirmar ficticio' }));
+
+    const { manifest, payloads } = await readBackup('2026-12-08');
+    const erasures = await readErasures();
+    expect(erasures.some(({ id }) => id === client)).toBe(true);
+    const oldEpoch = manifest.epoch;
+    const newEpoch = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    const statements = restoreStatements(manifest, payloads, erasures, newEpoch, '2026-12-09T09:00:00.000Z');
+
+    // The guard refuses a live database and leaves it untouched.
+    const liveRecords = await count('records');
+    await expect(runSql(statements)).rejects.toThrow();
+    expect(await count('records')).toBe(liveRecords);
+
+    // The database is lost; the empty one plays the new database of the runbook.
+    for (const table of BACKUP_TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
+    await runSql(statements);
+
+    const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('epoch', 'restored_at_seq')").all<{ key: string; value: string }>();
+    const values = Object.fromEntries(meta.results.map(({ key, value }) => [key, value]));
+    expect(values.epoch).toBe(newEpoch);
+    expect(values.epoch).not.toBe(oldEpoch);
+    expect(values.restored_at_seq).toBe(String(manifest.cutSeq));
+    // The erasure log applies again: the client stays deleted, without fields.
+    const erased = await serverRecord('client', client);
+    expect(erased?.deleted_at).not.toBeNull();
+    expect(erased?.fields).toBe('{}');
+    expect(await serverRecord('material', confirmedAfter)).toBeNull();
+
+    const reportA = await a.engine.sync();
+    const reportB = await b.engine.sync();
+    expect(reportA.epochChanged).toBe(true);
+    expect(reportB.epochChanged).toBe(true);
+    await a.engine.sync();
+    await b.engine.sync();
+
+    // What a confirmed after the cut is kept on the device as recovered, never silently lost.
+    const recoveredA = JSON.parse((await a.store.getMeta('recovered')) ?? '[]') as Array<{ id: string }>;
+    expect(recoveredA.map(({ id }) => id)).toContain(confirmedAfter);
+    expect(JSON.stringify(recoveredA)).not.toContain(CLIENT_NAME);
+    // b's pending edit and its never confirmed record reach the restored server.
+    expect(JSON.parse((await serverRecord('material', edited))?.fields ?? '{}')).toMatchObject({ packagePriceCents: 1250 });
+    expect(await serverRecord('material', neverConfirmed)).not.toBeNull();
+    expect(await serverRecord('material', kept)).not.toBeNull();
+    // b had the client from before the backup: it comes back deleted, with no personal data.
+    const clientOnB = (await b.store.listRecords()).find(({ entity, id }) => entity === 'client' && id === client);
+    expect(clientOnB?.deleted).toBe(true);
+    expect(JSON.stringify(clientOnB?.fields ?? {})).not.toContain(CLIENT_NAME);
+  });
+
+  it('tras un Time Travel de D1 vuelve a borrar a la clienta y cambia la época', async () => {
+    const a = await newClient();
+    const client = `cli-${crypto.randomUUID()}`;
+    await a.engine.create('client', client, clientFields(a, { name: CLIENT_NAME, phone: CLIENT_PHONE }));
+    await a.engine.sync();
+    const before = await env.DB.prepare('SELECT revision, seq, fields FROM records WHERE entity = ? AND id = ?')
+      .bind('client', client)
+      .first<{ revision: number; seq: number; fields: string }>();
+    const cut = (await env.DB.prepare('SELECT MAX(seq) AS cut FROM change_log').first<{ cut: number }>())?.cut ?? 0;
+    await a.engine.remove('client', client);
+    await a.engine.sync();
+
+    // Time Travel goes back in place: the row as it was and no change_log after the cut, with the same epoch.
+    await env.DB.batch([
+      env.DB.prepare('UPDATE records SET deleted_at = NULL, fields = ?, revision = ?, seq = ? WHERE entity = ? AND id = ?')
+        .bind(before?.fields, before?.revision, before?.seq, 'client', client),
+      env.DB.prepare('DELETE FROM change_log WHERE seq > ?').bind(cut),
+    ]);
+    const newEpoch = 'b'.repeat(32);
+    await runSql(timeTravelStatements(await readErasures(), newEpoch, '2026-12-13T10:00:00.000Z'));
+
+    expect((await serverRecord('client', client))?.deleted_at).not.toBeNull();
+    const meta = await env.DB.prepare("SELECT key, value FROM meta WHERE key IN ('epoch', 'restored_at_seq')").all<{ key: string; value: string }>();
+    expect(Object.fromEntries(meta.results.map(({ key, value }) => [key, value]))).toEqual({ epoch: newEpoch, restored_at_seq: String(cut) });
+    expect((await a.engine.sync()).epochChanged).toBe(true);
+    await a.engine.sync();
+    expect((await a.store.getRecord('client', client))?.deleted).toBe(true);
+    expect(JSON.stringify(await a.store.getMeta('recovered'))).not.toContain(CLIENT_NAME);
+  });
+
+  it('el cron arranca una sola instancia del Workflow por día y la copia queda completa', async () => {
+    await (await newClient()).engine.create('material', `mat-${crypto.randomUUID()}`, materialFields());
+    const scheduled = Date.parse('2026-12-14T09:00:00.000Z');
+    await startDailyBackup(env, scheduled);
+    // A second start the same day is refused by the instance id and does not throw.
+    await startDailyBackup(env, scheduled);
+    const instance = await env.BACKUP_WORKFLOW.get('respaldo-2026-12-14');
+    let state = await instance.status();
+    for (let tries = 0; tries < 100 && !['complete', 'errored', 'terminated'].includes(state.status); tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = await instance.status();
+    }
+    expect(state.status).toBe('complete');
+    expect(state.output).toBe('ok');
+    const { manifest } = await readBackup('2026-12-14');
+    expect(manifest.tables.find(({ name }) => name === 'records')?.rows).toBeGreaterThan(0);
+  });
+
+  it('sin llave pública no escribe trozos y deja el estado sin_llave', async () => {
+    for (const key of [undefined, env.TEST_BACKUP_PRIVATE_JWK, '{"kty":"RSA","n":"corta","e":"AQAB"}']) {
+      expect(await runBackup({ ...env, BACKUP_PUBLIC_JWK: key }, step, '2026-12-10')).toBe('sin_llave');
+      expect((await env.KV.list({ prefix: 'respaldo/2026-12-10/' })).keys).toHaveLength(0);
+      expect(JSON.parse((await env.KV.get(STATUS_KEY)) ?? '{}')).toMatchObject({ estado: 'sin_llave' });
+    }
+  });
+
+  it('rechaza otra llave privada y un trozo alterado', async () => {
+    await (await newClient()).engine.create('material', `mat-${crypto.randomUUID()}`, materialFields());
+    expect(await runBackup(env, step, '2026-12-11')).toBe('ok');
+    const manifest = parseManifest((await env.KV.get(manifestKey('2026-12-11'))) ?? '');
+    const chunk = manifest.tables.find(({ name }) => name === 'meta')?.chunks[0];
+    if (!chunk) throw new Error('sin_trozo');
+    const envelope = new Uint8Array((await env.KV.get(chunk.key, 'arrayBuffer')) ?? new ArrayBuffer(0));
+
+    const other = (await crypto.subtle.generateKey(
+      { name: 'RSA-OAEP', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+      true,
+      ['wrapKey', 'unwrapKey'],
+    )) as CryptoKeyPair;
+    const otherJwk = JSON.stringify(await crypto.subtle.exportKey('jwk', other.privateKey));
+    await expect(decryptChunk(await importPrivateKey(otherJwk), chunk.key, envelope)).rejects.toThrow('trozo_invalido');
+
+    const key = await importPrivateKey(env.TEST_BACKUP_PRIVATE_JWK);
+    const altered = envelope.slice();
+    altered[altered.length - 1] = (altered[altered.length - 1] ?? 0) ^ 1;
+    await expect(decryptChunk(key, chunk.key, altered)).rejects.toThrow('trozo_invalido');
+    // A chunk moved to another key of the backup does not open either.
+    await expect(decryptChunk(key, `${chunk.key}x`, envelope)).rejects.toThrow('trozo_invalido');
+
+    // The rows of each table must match the manifest.
+    const { payloads } = await readBackup('2026-12-11');
+    expect(() => restoreStatements(manifest, payloads.slice(1), [], 'a'.repeat(32), '2026-12-11T00:00:00Z')).toThrow(/filas_distintas/);
+  });
+
+  it('conserva las 30 copias completas más recientes y borra las incompletas viejas', async () => {
+    const fakeIds = Array.from({ length: 31 }, (_, index) => `2025-10-${String(index + 1).padStart(2, '0')}`);
+    for (const id of fakeIds) {
+      await env.KV.put(manifestKey(id), '{}');
+      await env.KV.put(`respaldo/${id}/meta/0000`, 'x');
+    }
+    await env.KV.put('respaldo/2025-09-01/meta/0000', 'x');
+
+    expect(await runBackup(env, step, '2026-12-12')).toBe('ok');
+    const remaining = new Set((await env.KV.list({ prefix: 'respaldo/2025-' })).keys.map(({ name }) => name));
+    // Together with every backup newer than these, only the most recent complete ones stay.
+    const { keys } = await env.KV.list({ prefix: 'respaldo/' });
+    const complete = new Set(keys.filter(({ name }) => name.endsWith('/manifiesto')).map(({ name }) => name.split('/')[1]));
+    expect(complete.size).toBe(30);
+    expect(complete.has('2026-12-12')).toBe(true);
+    expect(remaining.has('respaldo/2025-09-01/meta/0000')).toBe(false);
+    expect(remaining.has(manifestKey('2025-10-01'))).toBe(false);
+    expect(remaining.has(manifestKey('2025-10-31'))).toBe(true);
+  });
+});

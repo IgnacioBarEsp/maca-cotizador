@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "encrypted-backup-and-restore-drill",
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Respaldo cifrado diario en KV con Workflow, script de restauración y ensayo con dos dispositivos (#64). Los Minors de la revisión adversarial son compromisos de diseño aceptados con su razón en design.md, no deuda. La medición de los 10 ms de CPU y el ensayo con las cuentas de MACA van con el despliegue (#65); el botón para revocar otro dispositivo es un cambio visible fuera de alcance; las fotos fuera del respaldo están en los no objetivos. El plan sigue en 4/5."
+}
