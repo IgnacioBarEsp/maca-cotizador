@@ -34,3 +34,5 @@ También pidió considerar el proceso de diseño, los mensajes de WhatsApp con M
 
 - Convertir evidencia técnica en impacto: cada apartado distingue verificado, parcial y pendiente.
 - Datos privados: revisión adversarial con prohibición de abrir imágenes y carpetas privadas.
+
+El 8 de diciembre se quitaron del texto exportado las notas dirigidas al autor o al asesor: la leyenda de «versión de avance» de la portada, el «pendiente de confirmación del asesor interno» del título (la tesis lo da por conservado y la confirmación se pide de palabra), la mención de los capítulos aprobados por PR y las frases que atribuían elecciones al residente, que pasan a impersonal.

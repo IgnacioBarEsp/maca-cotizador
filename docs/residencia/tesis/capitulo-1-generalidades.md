@@ -122,7 +122,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 - **Tecnológica:**
   - El reporte preliminar de agosto de 2026 planteó un sistema web y excluyó una aplicación móvil nativa.
   - En la etapa de arquitectura (ADR-001, aprobado el 3 de octubre de 2026) se decidió construir el sistema con un solo código que genera la aplicación web y, además, una aplicación instalable en Android (D-032). El motivo fue que las usuarias cotizan desde la tablet y el teléfono, que deben trabajar sin conexión y que sus datos deben quedar cifrados en el dispositivo.
-  - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se propone conservar el título registrado del proyecto, pendiente de confirmación del asesor interno (sección 2.8.2).
+  - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se conserva el título registrado del proyecto (sección 2.8.2).
 - **Fuera del alcance de la aplicación interna:** punto de venta, procesamiento o cobro de pagos, facturación electrónica, inventario, compras, proveedores, producción y mensajes automáticos a clientes.
 - **Catálogo para clientes:** se planteó como posibilidad condicionada y se implementó en un sitio web separado de la aplicación interna. La comprobación local verificó que se pueden explorar los ramos y preparar una solicitud por WhatsApp. El registro de alcance del proyecto documenta por separado la revisión final, el permiso escrito de MACA y la publicación.
 
