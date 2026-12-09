@@ -88,6 +88,17 @@ try {
   assert.equal(await recipe.getAttribute('aria-expanded'), 'true');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
   await recipe.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  // #204, ronda del pie (C): filas de la casa a la izquierda, en tinta, y «Cancelar pedido» en rojo; la primera fila cierra la receta.
+  const footRow = async (name) => {
+    const label = text(name);
+    return label.evaluate((node) => {
+      let row = node;
+      while (row && getComputedStyle(row).borderTopWidth !== '1px') row = row.parentElement;
+      return { line: row ? '1px' : '0px', color: getComputedStyle(node).color, left: Math.round(node.getBoundingClientRect().left) };
+    });
+  };
+  assert.deepEqual(await footRow('Comprobante del pedido'), { line: '1px', color: 'rgb(46, 74, 99)', left: 20 });
+  assert.deepEqual(await footRow('Cancelar pedido'), { line: '1px', color: 'rgb(155, 44, 44)', left: 20 });
   await capture('receta');
   await recipe.click();
   assert.equal(await text('Pedido guardado').count(), 0);

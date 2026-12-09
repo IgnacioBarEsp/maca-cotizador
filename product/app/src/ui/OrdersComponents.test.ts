@@ -70,7 +70,7 @@ vi.mock('./kit', () => {
     useBack: () => {},
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
-    RecipeRow: block, styles: { recipeRows: {} },
+    RecipeRow: block, styles: {},
     Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
       createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
   };

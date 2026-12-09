@@ -1125,7 +1125,6 @@ export const styles = StyleSheet.create({
   stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
   stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
   // The order recipe sits on the cream (#204): each line keeps its thin line above and the group closes with one below.
-  recipeRows: { borderBottomWidth: 1, borderBottomColor: color.line },
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },

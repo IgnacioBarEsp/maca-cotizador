@@ -280,9 +280,13 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
     if (!style || /background|border|shadow|elevation|padding/i.test(style)) violations.push(`sección sobre el crema en ${file}`);
   }
   const detail = read('OrderDetail.tsx');
-  if (!detail.includes('<View style={kit.recipeRows}>') || !detail.includes('<RecipeRow key={index} plain')
-    || !/^\s*recipeRows: \{ borderBottomWidth: 1, borderBottomColor: color\.line \},/m.test(kit)
+  if (!detail.includes('<RecipeRow key={index} plain')
     || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
+  // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
+  if (!detail.includes(`const receiptRow = <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;`)
+    || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
+    || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
+    || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');
   if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrdersScreen.tsx').includes('if (order.practice) return null;')) {
     violations.push('Práctica en la línea');
   }
@@ -824,7 +828,9 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', '<View style={styles.section}>', '<Card>', 'tarjeta o píldora en DeviceScreen.tsx'],
       ['DeviceScreen.tsx', 'section: { gap: space.md },', 'section: { gap: space.md, backgroundColor: color.paper, padding: space.lg },', 'sección sobre el crema en DeviceScreen.tsx'],
       ['OrderPayments.tsx', 'return <View style={styles.section}>', 'return <Card>', 'tarjeta o píldora en OrderPayments.tsx'],
-      ['OrderDetail.tsx', '<View style={kit.recipeRows}>', '<View style={kit.recipeLineBorder}>', 'receta del pedido en renglones'],
+      ['OrderDetail.tsx', '<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>', '<View>{receiptRow}{correctionRow}{cancelRow}</View>', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', '<ActionRow label="Cancelar pedido" tone="danger"', '<ActionRow label="Cancelar pedido"', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', `const receiptRow = <ActionRow label="Comprobante del pedido"`, `const receiptRow = <Button variant="quiet" label="Comprobante del pedido"`, 'pie del pedido en filas'],
       ['OrderDetail.tsx', '<RecipeRow key={index} plain', '<RecipeRow key={index}', 'receta del pedido en renglones'],
       ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
       ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],
@@ -902,8 +908,8 @@ describe('contrato visual', () => {
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {
-    expect(source('OrderDetail.tsx')).toContain('<View style={kit.recipeRows}>');
-    expect(source('OrderDetail.tsx')).toContain('<RecipeRow');
+    expect(source('OrderDetail.tsx')).toContain('<RecipeRow key={index} plain');
+    expect(source('OrderDetail.tsx')).toContain('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>');
   });
 
   it('el PNG del comprobante se genera desde la tarjeta de la proyección pública', () => {
