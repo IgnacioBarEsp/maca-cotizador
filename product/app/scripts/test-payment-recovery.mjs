@@ -214,6 +214,7 @@ try {
 
   // #204, alternativa A: en Tu cuenta, «Cambios que no se pudieron guardar» va sobre el crema.
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(url + '/?photo');
   await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
   await page.getByRole('button', { name: /^Tu cuenta y este teléfono/ }).click();
   await text('Cambios que no se pudieron guardar').waitFor();

@@ -115,10 +115,25 @@ try {
   assert.equal(await box('Importe del pago').inputValue(), '25');
   await page.evaluate(() => globalThis.releaseFixtureWrite());
   await text('No pude anotar ese pago.').waitFor();
+  // #204, alternativa A: cada aviso es una línea seminegrita sin fondo; el error se sigue anunciando como alerta.
+  const noticeLine = (label) => text(label).evaluate((node) => {
+    const box = getComputedStyle(node.parentElement);
+    const line = getComputedStyle(node);
+    return { background: box.backgroundColor, padding: box.paddingTop, radius: box.borderTopLeftRadius, color: line.color,
+      weight: line.fontFamily.includes('SemiBold') || Number(line.fontWeight) >= 600, role: node.parentElement.getAttribute('role') };
+  });
+  assert.deepEqual(await noticeLine('No pude anotar ese pago.'),
+    { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(155, 44, 44)', weight: true, role: 'alert' });
+  await text('No pude anotar ese pago.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await capture('aviso-error');
   assert.equal(await box('Importe del pago').inputValue(), '25');
   await page.evaluate(() => { globalThis.succeedFixtureWrite = true; });
   await button('Guardar pago').click();
   await text('Pago anotado.').waitFor();
+  assert.deepEqual(await noticeLine('Pago anotado.'),
+    { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(79, 94, 69)', weight: true, role: null });
+  await text('Pago anotado.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await capture('aviso-ok');
   await button('Historial de pagos').click();
   await page.getByRole('button', { name: 'Anular pago', exact: true }).first().click();
   await text('Se agrega una anulación y se conserva el pago original en el historial.').waitFor();
