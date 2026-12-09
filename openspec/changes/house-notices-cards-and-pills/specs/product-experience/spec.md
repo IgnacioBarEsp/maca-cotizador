@@ -1,0 +1,38 @@
+## ADDED Requirements
+
+### Requirement: Notices, sections, states and unsaved exits keep the house look
+
+Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
+- in the supply file, leaving with unsaved changes SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
+- every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, and an error SHALL still be announced as an alert;
+- the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo», «Pagos por revisar» and the «Olvidé mi clave» confirmation SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card;
+- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price, «Revisa la receta» and «No se ofrece» in its line.
+
+An automated contract test SHALL fail when a boxed notice, a paper card, a pill or the old exit bars come back.
+
+#### Scenario: Leaving the supply file with changes
+- **WHEN** the florist goes back with unsaved changes in a supply
+- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she presses Escape
+- **THEN** the window closes, the supply keeps its changes and the focus returns to «‹ Catálogo».
+
+#### Scenario: Leaving a counter sale without saving
+- **WHEN** the florist goes back from a counter sale with unsaved data
+- **THEN** the house window grows from «‹ Pedidos» with «Descartar el pedido» and «Seguir aquí».
+
+#### Scenario: A payment is saved
+- **WHEN** the florist saves a payment on an order
+- **THEN** «Pago anotado» shows as a sage green line with no background.
+
+#### Scenario: Picking a bouquet to quote
+- **WHEN** the florist opens «Desde un ramo»
+- **THEN** each bouquet shows the photo card of «Catálogo», without paper or shadow, with its price and recipe in one line, or «Revisa la receta» in red.
+
+#### Scenario: A practice order
+- **WHEN** the florist opens a practice order
+- **THEN** «Práctica» reads at the end of the client and folio line, without a pill.
+
+#### Scenario: A card or pill comes back
+- **WHEN** a screen mounts a card or a tag, or a notice gets a background again
+- **THEN** the design contract test fails.
