@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "acceptance-coverage-map",
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Mapa de cobertura de los 62 criterios con su comprobación en el CI de producto y la corrida consolidada E-042 (#62). Los cinco huecos que encuentra el mapa (exportación del negocio, opciones agrupadas, propuesta de fusión, aviso permanente en la web y el nombre «Al 80 %» de CA-COT-11) son decisiones de alcance frente a criterios de #36, registradas en 12-acceptance-coverage.md, no deuda del código de este change. El plan sigue en 4/5."
+}

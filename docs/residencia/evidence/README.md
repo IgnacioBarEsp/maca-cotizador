@@ -46,5 +46,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 
 - [E-033 — Fechas especiales y precio de promoción](E-033-special-dates-reminders.md) — #135: verificación local del aviso, la promoción preparada y la tarjeta del cliente.
 - [E-024 — Convertir en pedido en una sola pantalla](E-024-order-conversion-single-screen.md) — #166: alternativa A y P1–P6, plegado en anticipo, saneamiento y venta en tienda en Edge.
+- [E-042 — Mapa de cobertura y corrida consolidada](E-042-acceptance-coverage-run.md) — #62: los 62 criterios de aceptación con sus pruebas y lo que falta, la comprobación en el CI y la corrida de las tres suites sobre `main`.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

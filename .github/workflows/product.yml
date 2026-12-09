@@ -9,6 +9,10 @@ on:
     paths:
       - "product/**"
       - ".github/workflows/product.yml"
+      - "docs/residencia/11-acceptance-criteria.md"
+      - "docs/residencia/12-acceptance-coverage.md"
+      - "scripts/check-acceptance-map.mjs"
+      - "scripts/check-acceptance-map.test.mjs"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +40,10 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # #62: el mapa de cobertura cita pruebas por título; renombrar o borrar una citada falla aquí.
+      - name: Acceptance coverage map
+        working-directory: .
+        run: node --test scripts/check-acceptance-map.test.mjs && node scripts/check-acceptance-map.mjs
 
   server:
     name: Sync Worker with D1 and KV (Node 24.18.0)
