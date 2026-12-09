@@ -417,6 +417,25 @@ function editableLineViolations(read: (name: string) => string): string[] {
   return violations;
 }
 
+/** Wave 1 of the app's soul (#208): one date form, whole figures and text that starts at x = 20. */
+const DATE_SCREENS = ['OrderDetail.tsx', 'OrderWizard.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
+  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'HomeScreen.tsx', 'ClientRelationships.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
+  '../quote/clientRelationship.ts'];
+function waveOneViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  for (const file of DATE_SCREENS) {
+    if (/\.toLocale(?:Date|Time)?String\(|\b(?:dateStyle|timeStyle)\b/.test(read(file))) violations.push(`fecha suelta en ${file}`);
+  }
+  for (const file of ['PriceEditor.tsx', 'PriceCalculator.tsx']) {
+    if (!read(file).includes("keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))")) violations.push(`cifra sola en ${file}`);
+  }
+  if (!read('HomeScreen.tsx').includes("<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>")) violations.push('título partido en Cotizar');
+  const orderKit = read('OrderKit.tsx');
+  if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
+    || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")) violations.push('margen de 20');
+  return violations;
+}
+
 function clientFormViolations(text: string) {
   return /\bClientForm\b|<(?:Field|Chips|Card)\b|(?:Editar|Nueva|Guardar) ficha|kind:\s*['"]edit['"]/.test(text);
 }
@@ -641,6 +660,21 @@ describe('contrato visual', () => {
     }
   });
 
+
+  it('la ola 1 deja una sola forma de fecha, cifras enteras y el margen de 20 (A-03 a A-05)', () => {
+    expect(waveOneViolations(source)).toEqual([]);
+  });
+
+  it.each([
+    ['fecha suelta en OrderDetail.tsx', 'OrderDetail.tsx', 'export function OrderDetail(', "const legacy = new Date().toLocaleDateString('es-MX');\nexport function OrderDetail("],
+    ['fecha suelta en QuoteLists.tsx', 'QuoteLists.tsx', 'export function BouquetPicker(', "const legacy = { dateStyle: 'short' };\nexport function BouquetPicker("],
+    ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
+    ['título partido en Cotizar', 'HomeScreen.tsx', "<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>", '<Title>¿Qué cotizamos hoy?</Title>'],
+    ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
+    ['margen de 20', 'OrderWizard.tsx', "<TextAction label={'Usar anticipo de '", "<Button compact variant=\"quiet\" label={'Usar anticipo de '"],
+  ])('la ola 1 detecta %s en una copia modificada', (rule, file, before, after) => {
+    withMutatedCopy(file, before, after, (read) => expect(waveOneViolations(read)).toContain(rule));
+  });
 
   it('lo editable lleva un solo subrayado de 1 px en lectura y en escritura (A-07)', () => {
     expect(editableLineViolations(source)).toEqual([]);
