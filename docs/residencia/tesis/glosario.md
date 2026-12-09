@@ -1,6 +1,6 @@
 # Glosario
 
-Los términos aparecen en los capítulos I a V. Las equivalencias de la interfaz se apoyan en el [plan de experiencia](../ux/05-plan-de-experiencia-maca.md) y las definiciones técnicas en el [marco teórico](capitulo-3-marco-teorico.md), el [diccionario de datos](../10-data-model.md) y el [desarrollo del sistema](capitulo-5-desarrollo.md).
+Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfaz se apoyan en el [plan de experiencia](../ux/05-plan-de-experiencia-maca.md) y las definiciones técnicas en el [marco teórico](capitulo-3-marco-teorico.md), el [diccionario de datos](../10-data-model.md) y el [desarrollo del sistema](capitulo-5-desarrollo.md).
 
 ## Florería y operación
 

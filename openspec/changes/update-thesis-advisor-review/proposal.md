@@ -10,7 +10,7 @@ El asesor interno pidió revisar el avance de la tesis. El capítulo V se quedó
 
 - Capítulo V con corte al 8 de diciembre: Tabla 5.6 actualizada y apartados nuevos para precios y clientes, acciones en el lugar, Catálogo B, texto al 200 % y confirmaciones de la casa, y los pendientes para el cierre.
 - Capítulo VI con la verificación técnica (suites actuales), la comparación con la hoja, accesibilidad, la línea base parcial de tiempo y los resultados pendientes con MACA.
-- Resumen, sección 4.8.1, conclusiones de los objetivos 3, 5 y 6, introducción general e índice de la tesis al mismo corte.
+- Resumen, sección 4.8.1, conclusiones de los objetivos 3, 4, 5 y 8, introducción general e índice de la tesis al mismo corte.
 - Nombre de la carrera como en la carta de presentación del ITESZ.
 - Formato de la tesis de ejemplo del ITESZ en el exportador: portada con etiquetas y logotipos privados, página propia por capítulo, sangría y pies en 10 puntos; Anexos con el glosario y los rubros 13, 17 y 18 marcados como pendientes.
 

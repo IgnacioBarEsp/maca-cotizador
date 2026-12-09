@@ -142,16 +142,18 @@ export function assemble(sourceDir, template, cover = {}) {
   const bibliography = references(text(path.join(sourceDir, "referencias.md"))).map(normalizeLinks);
   if (!bibliography.length) throw new Error("La bibliografía no contiene entradas.");
   sections.push("# Fuentes de información\n\n" + style("Thesis Reference", bibliography.join("\n\n")));
+  // The glossary is Anexo A; its heading keeps that name so links to it find the same anchor.
   const annexFile = path.join(sourceDir, "anexos.md");
+  const glossaryFile = path.join(sourceDir, "glosario.md");
+  const glossary = existsSync(glossaryFile)
+    ? text(glossaryFile).replace(/^# Glosario[ \t]*\r?\n/, "# Anexo A. Glosario\n")
+    : "";
   if (existsSync(annexFile)) {
-    // The glossary becomes Anexo A inside the Anexos chapter of the Anexo XXVIII.
-    const glossaryFile = path.join(sourceDir, "glosario.md");
-    const glossary = existsSync(glossaryFile)
-      ? text(glossaryFile).replace(/^# Glosario[ \t]*\r?\n/, "## Anexo A. Glosario\n").replace(/^(#{2,5}) (?!Anexo A\.)/gm, "#$1 ")
-      : "";
-    sections.push(chapter(text(annexFile).replace("<!-- THESIS-GLOSARIO -->", glossary.trim()), sourceDir));
-  } else {
-    optional("glosario.md");
+    // Inside the Anexos chapter of the Anexo XXVIII every glossary heading drops one level.
+    const nested = glossary.replace(/^(#{1,5}) /gm, "#$1 ");
+    sections.push(chapter(text(annexFile).replace("<!-- THESIS-GLOSARIO -->", nested.trim()), sourceDir));
+  } else if (glossary) {
+    sections.push(chapter(glossary, sourceDir));
   }
   return sections.join("\n\n");
 }

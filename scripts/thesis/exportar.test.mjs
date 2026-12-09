@@ -87,6 +87,11 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     assert.match(annexed, /^### Florería$/m);
     assert.ok(annexed.indexOf("## Anexo A. Glosario") < annexed.indexOf("## Anexo B. Manual"));
     assert.ok(annexed.indexOf("# ANEXOS") > annexed.lastIndexOf("# Fuentes de información"));
+    rmSync(path.join(dir, "anexos.md"));
+    const plain = assemble(dir, template);
+    assert.match(plain, /^# Anexo A\. Glosario$/m);
+    assert.match(plain, /^## Florería$/m);
+    assert.doesNotMatch(plain, /^# Glosario$/m);
     rmSync(path.join(dir, "capitulo-4-metodologia.md"));
     assert.throws(() => assemble(dir, template), /Falta un capítulo requerido/);
   } finally {

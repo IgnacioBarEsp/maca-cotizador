@@ -361,7 +361,7 @@ Tecnológico Nacional de México. (2015). *Manual de lineamientos académico-adm
 |---|---|---|
 | Nielsen (1994) | Diez principios generales de inspección en §5.4 | Encabezado y «In This Article». La publicación es del 24 de abril de 1994. El 30 de enero de 2024 corresponde a la última revisión |
 | Moran y Gordon (2023) | Alcance de la evaluación heurística | «Choosing a Set of Heuristics» y «When to Conduct a Heuristic Evaluation» |
-| Tecnológico Nacional de México (2015) | Alcance del rubro 12 y distribución de los productos del proyecto | [Anexo XXVIII, p. 217](https://escarcega.tecnm.mx/tecNM/Manual_de_Lineamientos_TecNM.pdf#page=236) |
+| Tecnológico Nacional de México (2015) | Alcance de los rubros 12, 13, 17 y 18 y distribución de los productos del proyecto | [Anexo XXVIII, p. 217](https://escarcega.tecnm.mx/tecNM/Manual_de_Lineamientos_TecNM.pdf#page=236) |
 | ADR-001 y decisiones vigentes | Diseño, alcance, cronograma aprobado y límites de implantación | [ADR-001](../08-architecture-decision.md) y [decisiones](../03-decisions.md), en particular D-039, D-043, D-048, D-049 y D-050 |
 | Modelo, requisitos y criterios | Entidades y aceptación por módulo en las Tablas 5.1 a 5.3 | [Requisitos](../02-requirements.md), [modelo](../10-data-model.md) y [criterios de aceptación](../11-acceptance-criteria.md) |
 | Integración de bloques | Cronología de integración en la introducción | [#124](https://github.com/IgnacioBarEsp/maca-cotizador/pull/124), [#129](https://github.com/IgnacioBarEsp/maca-cotizador/pull/129), [#130](https://github.com/IgnacioBarEsp/maca-cotizador/pull/130), [#133](https://github.com/IgnacioBarEsp/maca-cotizador/pull/133) y [#139](https://github.com/IgnacioBarEsp/maca-cotizador/pull/139) |

@@ -2,7 +2,7 @@
 
 > **Aprobado por Ignacio el 27 de noviembre de 2026 (#113).** Las citas remiten a [referencias.md](referencias.md). Las personas de la empresa se mencionan por su rol.
 >
-> Los datos que solo la empresa puede confirmar (año de inicio, antecedentes, misión, estructura revisada y asesoría externa) se redactan sin esos datos. Se completan después de la sesión del 2 o 3 de diciembre de 2026, sin cambiar la estructura del capítulo.
+> Los datos que solo la empresa puede confirmar (año de inicio, antecedentes, misión, estructura revisada y asesoría externa) se redactan sin esos datos. Se completan con las confirmaciones a distancia acordadas con la empresa (D-049), sin cambiar la estructura del capítulo.
 
 ## Introducción
 
@@ -328,7 +328,7 @@ La delimitación completa está en la sección 1.1.5. Los pedidos de la platafor
 | Carrera | Ingeniería en Tecnologías de la Información y las Comunicaciones |
 | Empresa | MACA D'tallitos, Zamora, Michoacán |
 | Periodo y horas | Del 14 de julio al 18 de diciembre de 2026, con 500 horas |
-| Modalidad | Desarrollo remoto. Con la empresa se realizan una sesión de prueba de usabilidad y de línea base (2 o 3 de diciembre de 2026), un piloto de alrededor de una semana y la capacitación |
+| Modalidad | Desarrollo remoto. Con la empresa se previeron confirmaciones a distancia (D-049), la medición de tiempos por formulario (#23), la prueba de usabilidad, un piloto de alrededor de una semana y la capacitación |
 | Puesto | Residente a cargo del análisis, el diseño y la implementación del sistema |
 | Asesoría externa | La persona que designó la empresa en los formatos de la residencia; su nombre y su cargo figuran en la versión que se entrega al ITESZ |
 | Asesoría interna | Ricardo García Cruz, del ITESZ, asignado por la institución |
