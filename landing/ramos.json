@@ -3,11 +3,12 @@
  "ramos": [
   {
    "id": "lyla",
+   "vitrina": true,
    "nombre": "Lyla",
    "descripcion": "Ramo redondo con rosas lilas/moradas, malibu y leti/estatis mayormente morado/lila. Estilo bouquet.",
    "foto": "assets/ramos/lyla.webp",
    "tecnica": "Ramo redondo",
-   "tieneJumbo": true,
+   "tieneJumbo": false,
    "fotoNormalizada": "assets/ramos-norm/lyla.webp"
   },
   {
@@ -165,6 +166,7 @@
   },
   {
    "id": "gerberas-redondo",
+   "habilitado": false,
    "nombre": "Gerberas redondo",
    "descripcion": "Ramo redondo con gerberas tonos rosas surtidos, surtidos (anat, chabela, vikingos, etc.) y anojos de clavo. Estilo redondo de picos.",
    "foto": "assets/ramos/gerberas-redondo.webp",
@@ -174,6 +176,7 @@
   },
   {
    "id": "gerbera-corazn",
+   "habilitado": false,
    "nombre": "Gerbera corazón",
    "descripcion": "Ramo con base de cartón o unicel con gerberas rosas y blancas. Estilo con picos.",
    "foto": "assets/ramos/gerbera-corazn.webp",

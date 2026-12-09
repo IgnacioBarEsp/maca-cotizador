@@ -30,14 +30,16 @@
   min-height: 48px;
   min-width: 48px;
   padding: 0;
-  border: 0;
+  border: 1px solid var(--cielo-surf-line, rgba(46, 74, 99, .22));
   border-radius: var(--radius-pill);
   background: transparent;
-  box-shadow: none;
+  box-shadow: 0 2px 8px var(--cielo-surf-shadow, rgba(46, 74, 99, .14));
   color: var(--color-ink);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 90ms ease-out;
+  transition: transform 90ms ease-out, background-color 800ms cubic-bezier(.37, 0, .63, 1),
+    border-color 800ms cubic-bezier(.37, 0, .63, 1), color 800ms cubic-bezier(.37, 0, .63, 1),
+    box-shadow 800ms cubic-bezier(.37, 0, .63, 1);
 }
 
 .sound-controls .sound-toggle::before {
@@ -49,6 +51,15 @@
   border-radius: inherit;
   background: var(--music-face);
   box-shadow: 0 2px 6px rgba(46, 74, 99, 0.14);
+  transition: background-color 800ms cubic-bezier(.37, 0, .63, 1),
+    border-color 800ms cubic-bezier(.37, 0, .63, 1), box-shadow 800ms cubic-bezier(.37, 0, .63, 1);
+}
+
+/* #195 (Ignacio, 6 dic): apagados son transparentes de verdad; solo queda el aro fino de la píldora. */
+.sound-controls .sound-toggle:not([aria-pressed="true"]):not([aria-expanded="true"])::before {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .sound-controls .sound-toggle[aria-pressed="true"],
@@ -56,6 +67,22 @@
   --music-face: var(--color-ink);
   color: var(--color-paper);
   background: transparent;
+}
+
+body[data-atmosphere="atardecer"] .sound-controls .sound-toggle {
+  --cielo-surf-line: color-mix(in srgb, var(--tarde-act) 22%, transparent);
+  --cielo-surf-shadow: color-mix(in srgb, var(--tarde-act) 14%, transparent);
+}
+
+body[data-atmosphere="noche"] .sound-controls .sound-toggle {
+  --cielo-surf-line: rgba(255, 255, 255, .24);
+  --cielo-surf-shadow: rgba(0, 0, 0, .18);
+}
+
+/* Encendidos en Atardecer siguen la regla de Día (Ignacio, 6 dic): círculo relleno con la acción de la luz e icono claro. */
+body[data-atmosphere="atardecer"] .sound-controls .sound-toggle:is([aria-pressed="true"], [aria-expanded="true"]) {
+  --music-face: var(--tarde-act);
+  color: var(--tarde-act-ink);
 }
 
 .sound-controls .sound-toggle:active { transform: scale(.985); }
@@ -103,6 +130,89 @@
   border-top: 1px solid var(--color-line);
 }
 
+.track-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-line);
+}
+
+.player-alt-c,
+.player-flower-row,
+.player-actions {
+  display: flex;
+  align-items: center;
+}
+
+.player-alt-c { justify-content: space-between; gap: 8px; }
+.player-flower-row { min-width: 0; gap: 10px; }
+.player-track-name { margin: 0; font: 400 0.95rem/1.2 var(--font-serif); }
+
+.flower-emblem {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+
+.flower-progress-ring,
+.flower-cover-slot {
+  position: absolute;
+  inset: 0;
+}
+
+.flower-ring-bg { fill: none; stroke: var(--color-photo); stroke-width: 1.5; }
+.flower-ring-arc {
+  fill: none;
+  stroke: var(--color-gold-text);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+  transform-origin: 22px 22px;
+}
+
+.flower-cover-slot { transition: opacity 120ms ease-out; }
+.flower-cover-slot.is-fading { opacity: 0; }
+.flower-petals { display: block; }
+.flower-cover-layer {
+  transform-box: view-box;
+  transform-origin: 22px 22px;
+  animation: flower-cover-turn 20s linear infinite paused;
+}
+.player-alt-c.is-playing .flower-cover-layer { animation-play-state: running; }
+
+.player-actions { gap: 2px; }
+.player-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+/* Auditoría de craft (CR-06): el hover solo con puntero fino (en táctil se quedaba pegado) y presión como el resto de la casa. */
+@media (hover: hover) and (pointer: fine) {
+  .player-btn:hover { background: var(--color-photo); }
+  .player-btn-play:hover { background: var(--color-ink); }
+}
+.player-btn { transition: transform 95ms var(--ease-press); }
+.player-btn:active { transform: scale(0.97); }
+.player-btn:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+.player-btn-play { background: var(--color-ink); color: var(--color-paper); }
+.player-btn .icon-pause { display: none; }
+.player-btn[aria-pressed="true"] .icon-play { display: none; }
+.player-btn[aria-pressed="true"] .icon-pause { display: block; }
+
+@keyframes flower-cover-turn { to { transform: rotate(360deg); } }
+
 .audio-channel label {
   grid-area: label;
   font-weight: 600;
@@ -138,7 +248,7 @@
   display: block;
   width: 100%;
   min-height: 48px;
-  margin: -9px 0 0;
+  margin: 0;
   appearance: none;
   background: transparent;
   cursor: pointer;
@@ -175,5 +285,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sound-controls .sound-toggle:active { transform: none; }
+  .sound-controls .sound-toggle:active,
+  .player-btn:active { transform: none; }
+  .flower-cover-layer { animation: none !important; }
+  .flower-cover-slot { transition-duration: 150ms; }
 }

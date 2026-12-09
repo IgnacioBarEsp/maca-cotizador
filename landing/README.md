@@ -4,7 +4,7 @@ Sitio estático interactivo de **MACA D'tallitos florales** (Zamora y Jacona, Mi
 
 ## Qué está en Git y qué no
 
-La landing vive en `MACA/landing` y su código está en Git desde #148. **El material de MACA no se versiona** (D-007, D-019 y D-048) y existe solo en esta carpeta local: las fotos de los ramos (`assets/ramos/` y `assets/ramos-norm/`), los modelos 3D hechos con ellas (`assets/3d-web-v2/` y los intermedios), las capturas de reseñas (`assets/resenas/`), las fotos de las floristas (`assets/fotos/maca-ig/`) y las fotos originales de `3d-fuente/`. Tampoco se versionan las capturas de QA (`capturas/`) ni los sonidos descartados. Un clon nuevo del repositorio muestra la página sin esas imágenes; para verla completa hace falta esta carpeta. El guard `npm run residency:state:check` falla si alguna de esas carpetas llega a rastrearse.
+La landing vive en `MACA/landing` y su código está en Git desde #148. **El material de MACA no se versiona** (D-007, D-019 y D-048) y existe solo en esta carpeta local: las fotos de los ramos (`assets/ramos/` y `assets/ramos-norm/`), los modelos 3D hechos con ellas (`assets/3d-web-v2/` y los intermedios), las capturas de reseñas (`assets/resenas/`), las fotos de las floristas (`assets/fotos/maca-ig/`) y las fotos originales de `3d-fuente/`. Tampoco se versionan las capturas de QA (`capturas/`), los sonidos descartados ni las copias ligeras para el celular (`assets/3d-web-v2/movil/` y `assets/sonidos/movil/`), que se regeneran con `python 3d-fuente/versiones_movil.py`. Un clon nuevo del repositorio muestra la página sin esas imágenes; para verla completa hace falta esta carpeta. El guard `npm run residency:state:check` falla si alguna de esas carpetas llega a rastrearse.
 
 ## Qué incluye esta carpeta
 
@@ -14,14 +14,12 @@ La landing vive en `MACA/landing` y su código está en Git desde #148. **El mat
 - `modelos3d.json`: mapa `id → { glb, encuadre }` con la ruta de cada modelo (`assets/3d-web-v2/*.glb`) y su encuadre frontal calibrado (`orbit`, `target`, `fov: "8deg"`) para que la transición 2D→3D nazca alineada con la fotografía de la tarjeta (los 9 ramos `STANDING` usan en `assets/ramos-norm/` la vista de pie normalizada a `720×720` que proyectó cada `.glb`).
 - `assets/resenas/r*.webp`: 15 capturas reales de reseñas de clientes en Instagram y WhatsApp (mostradas como tarjetas Polaroid con modo «Álbum de capturas» y visor completo `#proof-dialog` en `#resenas`).
 - [Kit de sonido](assets/sonidos/kit/LICENCIAS.md): grabaciones editadas de Sonniss GDC 2026 en AAC mono de 48 kHz y motivos de síntesis propios para la cortina. El documento incluye las fuentes y la receta de las nuevas tomas.
-- `assets/3d-web/<id>.glb`: modelos 3D normalizados (1 unidad de alto, centrados y apoyados en el piso) cargados solo bajo demanda.
-- `capturas/`: capturas de verificación tomadas en navegador:
-  - Móvil `360x800`: `movil-360x800-inicio.png`, `movil-360x800-catalogo.png`, `movil-360x800-vitrina-3d.png`, `movil-360x800-detalle-3d.png` y los ángulos de estudio 3D (`movil-360x800-vitrina-frente.png`, `movil-360x800-vitrina-arriba.png`, `movil-360x800-vitrina-180.png`)
-  - Escritorio `1280x800`: `escritorio-1280x800-inicio.png`, `escritorio-1280x800-vitrina-3d.png`, `escritorio-1280x800-detalle-3d.png` y los ángulos de estudio 3D (`escritorio-1280x800-vitrina-frente.png`, `escritorio-1280x800-vitrina-arriba.png`, `escritorio-1280x800-vitrina-180.png`)
+- `assets/3d-web-v2/<id>.glb`: modelos 3D normalizados (1 unidad de alto, centrados y apoyados en el piso) cargados solo bajo demanda; el celular carga la copia ligera de `assets/3d-web-v2/movil/` (ver «Rendimiento para producción»).
+- `capturas/`: capturas de QA de cada script `qa-*.mjs` (no se versionan).
 
 ## Decisiones de diseño y técnicas (Fase 4)
 
-- **Dirección de marca B («Marca del logo»):** paleta exacta tomada de `BRIEF.md` y `referencia/theme-app.ts` (`#7998B5` encabezado, `#F5F1EA` crema, `#FFFDF9` tarjetas, `#EFE5D8` marcos de foto, `#2E4A63` tinta, `#C9A227` / `#2A2105` botón principal, `#755B00` / `#FBF2D3` acentos dorados y `#7A8B6F` / `#EDF2E9` salvia).
+- **Dirección de marca B («Marca del logo»):** paleta exacta tomada de [`BRIEF.md`](../docs/residencia/landing-archivo/BRIEF.md) y [`theme-app.ts`](../docs/residencia/landing-archivo/referencia/theme-app.ts) (archivados en `docs/residencia/landing-archivo/`) (`#7998B5` encabezado, `#F5F1EA` crema, `#FFFDF9` tarjetas, `#EFE5D8` marcos de foto, `#2E4A63` tinta, `#C9A227` / `#2A2105` botón principal, `#755B00` / `#FBF2D3` acentos dorados y `#7A8B6F` / `#EDF2E9` salvia).
 - **Correcciones aplicadas respecto a la Fase 3:**
   - **Aparición rápida y progresiva al hacer scroll:** la clase que oculta (`.js-reveal`) la agrega únicamente el JS y solo a elementos debajo del pliegue actual (si el JS falla, nada queda oculto). El `IntersectionObserver` dispara con `rootMargin: "0px 0px 220px 0px"`, dura como máximo `360 ms` y escalona `40 ms` por tarjeta con tope de 6 por lote.
   - **Visor 3D de alto completo en escritorio:** `.dialog-shell` y `.dialog-media` llenan el 100 % de la altura del diálogo sin muesca blanca inferior.
@@ -70,13 +68,70 @@ Las capturas de [Cómo pedir](capturas/como-pedir-codex/) incluyen el estado pre
 
 ## Luz de tarde
 
-[`luz-de-tarde.css`](luz-de-tarde.css) y [`luz-de-tarde.js`](luz-de-tarde.js) añaden tres luces ligadas a la música (#142, ronda 4 aprobada por Ignacio):
+[`luz-de-tarde.css`](luz-de-tarde.css) y [`luz-de-tarde.js`](luz-de-tarde.js) dan a toda la página sus luces (#142; en todas las vistas desde #195):
 
-- **Luces:** Día, Atardecer (ramas laterales y pétalos más vivos al hacer scroll) y Noche (luna blanca desde la esquina superior derecha, estrellas y paleta azul en Catálogo, Reseñas y Nosotras).
-- **Control:** píldora de tres estados a la derecha del encabezado, en línea en tabletas y dentro del engrane en celular. Cada cambio tiene su sonido de transición, que calla con Efectos apagado.
-- **Hora local:** la primera música lleva a Atardecer, o a Noche de 19:30 a 05:59. Lo que se elige a mano manda. Para revisar: `?ambiente=noche`, `?hora=21:00` y `?visita=nueva`.
+- **Luces:** Día (pétalos que caen; en Nosotras no), Atardecer (ramas en las orillas, [`ramas-tarde.js`](ramas-tarde.js)), Noche (luna y estrellas) y Madrugada dentro de Noche (montañas y estrellas). El cielo viaja por las horas intermedias ([`luz-cielo.js`](luz-cielo.js)).
+- **Control:** una línea con el sol o la luna y cuatro radios, Día, Atardecer, Noche y Madrugada ([`luz-arco.js`](luz-arco.js), Luz C). Va en el encabezado desde 560 px y, abajo de eso, en Ajustes. Tocar el orbe pasa a la luz siguiente; sostener la luna 1,5 s o jalarla al nido lleva a Madrugada; con teclado, las flechas. Cada cambio tiene su sonido de transición, que calla con Efectos apagado.
+- **Hora:** sin una luz elegida antes, la página abre en la luz de la hora de Zamora (`America/Mexico_City`), sin importar la zona del aparato; la música ya no cambia la luz. La luz elegida a mano se guarda en el navegador (`maca_landing_atmosphere_v1` y `maca_landing_phase_v1`) y manda al volver; esto es un desvío registrado de #195, porque antes solo se leía `?ambiente=`. Un enlace con `?ambiente=` manda sobre lo guardado, y `?ambiente=noche` no recupera una Madrugada guardada. Para revisar: `?ambiente=noche`, `?hora=21:00` y `?visita=nueva`.
 - **Puente:** `app.js` expone su grafo de audio en `window.__macaAudioBridge` y `luz-de-tarde.js` controla la música. `initMusicControl()` sigue definida sin llamarse, como respaldo.
-- **QA:** con el servidor en 8090, `node qa-luz-de-tarde.mjs` abre Chrome sin ventana en el puerto 9244 y deja capturas e informe en `capturas/luz-de-tarde/`.
+- **QA:** con el servidor en 8090, `node qa-luz-de-tarde.mjs` abre Chrome sin ventana en el puerto 9244 y deja capturas e informe en `capturas/luz-de-tarde/`. Incluye las 14 interrupciones a medio viaje (7 casos con el radio y con el toque a 1280, y con el radio a 390): al final, la luz pedida, un solo radio marcado por control y ningún viaje colgado.
+
+## Detalle fino de la tanda 2
+
+Lo que eligió Ignacio el 8 de diciembre de 2026 (#195, grupo 9) vive en tres archivos y unos parches marcados con
+«tanda 2» en `app.js`, `landings.js` y `luz-*.js`:
+
+- [`tanda-2.css`](tanda-2.css) va al final de las hojas de estilo. Reúne el acento único por luz, las sombras de Noche,
+  el dock con vidrio, la portada ligera, el resumen de «¿Cómo pedir?» y el catálogo sin cajas, el visor de reseñas en
+  polaroid y los ajustes de Redes y Nosotras.
+- [`luz-arco.js`](luz-arco.js) dibuja el control de luz en arco, en la cabecera y en Ajustes. El sol o la luna se toca,
+  se arrastra y se suelta. Para llegar a la Madrugada se sostiene la luna en Noche 1.5 s.
+- `tanda-2.css` y `luz-arco.js` salen del demo de la tanda 2 con un generador de la carpeta privada de diseño. Si se
+  editan a mano, se avisa en el informe de la tanda.
+- [`ramas-tarde.js`](ramas-tarde.js) dibuja las ramas de Atardecer: crecen desde abajo con gerberas y su sombra, se
+  mecen con el viento al hacer scroll y, al dejar Atardecer, las hojas caen. En el celular, arriba, la rama abraza el
+  arco de la portada y, cuando el arco ya no se ve, crecen las ramas de las orillas. Lo genera el mismo generador de la
+  tanda 2 y usa GSAP 3.15.1 de [`vendor/gsap/`](vendor/gsap/LICENCIA.md), con licencia estándar «no charge».
+
+**Catálogo: repisa o libre.** El catálogo trae una línea fina bajo cada ramo («repisa»). La alternativa sin línea
+(«libre») queda lista para que MACA la elija. Se cambia en la etiqueta `<html>` de `index.html`:
+
+```html
+<html lang="es-MX" data-catalogo="repisa">   <!-- con línea bajo cada ramo (elegida) -->
+<html lang="es-MX" data-catalogo="libre">    <!-- sin línea -->
+```
+
+**Estilos internos del visor y de la vitrina.** Ignacio eligió el 8 de diciembre la versión de la casa y dejó otras
+listas para que MACA juegue con el diseño. Se activan con otro atributo en la misma etiqueta `<html>`; sin el atributo
+queda la elegida:
+
+```html
+<html lang="es-MX" data-catalogo="repisa" data-visor="vidrio">     <!-- reseñas: polaroid de vidrio (C) -->
+<html lang="es-MX" data-catalogo="repisa" data-visor="fila">       <!-- reseñas: flechas bajo la foto, junto al contador (A) -->
+<html lang="es-MX" data-catalogo="repisa" data-vitrina="flechas">  <!-- «Gíralo en 3D»: el ramo de exhibición con flechas a los lados para pasar a otro ramo (K-38 A, sin «Pausar») -->
+<html lang="es-MX" data-catalogo="repisa" data-vitrina="lista">    <!-- «Gíralo en 3D»: la repisa de 20 fotos bajo la vitrina (K-37 B, la de antes del 10 dic) -->
+<html lang="es-MX" data-catalogo="repisa" data-vitrina="arco">     <!-- «Gíralo en 3D»: el ramo en el arco de la portada (B) -->
+<html lang="es-MX" data-catalogo="repisa" data-vitrina="repisa">   <!-- «Gíralo en 3D»: repisa de fotos (C) -->
+<html lang="es-MX" data-catalogo="repisa" data-redes="nueve">       <!-- Redes: los 9 accesos sin círculo, con TikTok y los datos (A) -->
+<html lang="es-MX" data-catalogo="repisa" data-redes="circulos">    <!-- Redes: los 9 accesos en círculo (los de antes) -->
+<html lang="es-MX" data-catalogo="repisa" data-luz-control="arco">  <!-- Luz: el arco del cielo en la web (antes de la línea recta); en el celular siempre la línea -->
+<html lang="es-MX" data-catalogo="repisa" data-letras="linea">      <!-- Letras de Madrugada: el renglón bajo la cabecera (Letras C, antes de la letra H del 10 dic) -->
+<html lang="es-MX" data-catalogo="repisa" data-letras="coro">       <!-- Letras de Madrugada: la letra H con el coro grande del busca-huecos -->
+```
+
+**Estilos internos de las ramas de Atardecer.** Ignacio eligió el 10 de diciembre cada parte de la rama y dejó una
+alternativa de cada una. Se pueden juntar varias en la misma etiqueta `<html>`:
+
+```html
+<html lang="es-MX" data-catalogo="repisa" data-ramas-flor="rosa">       <!-- rosas en lugar de gerberas (B) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas-color="tinta">     <!-- tallos y hojas en tinta ciruela (C) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas-lugar="centro">    <!-- una rama corta abajo a la izquierda y una alta a la derecha que se abre hacia el centro (C) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas-salida="regresa">  <!-- al salir de Atardecer la rama se recoge, sin viento al hacer scroll (B) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas-sombra="no">       <!-- la rama sola, sin sombra (A) -->
+<html lang="es-MX" data-catalogo="repisa" data-ramas="casa">            <!-- las ramas de antes (GSAP se carga pero no se usa) -->
+```
+
+Estas variantes son las que el sistema interno de MACA podrá cambiar (issue #118).
 
 ## Auditoría de calidad (QA final)
 
@@ -158,11 +213,41 @@ El encabezado conserva su composición y agrupa tres iconos. El altavoz controla
 
 «The Quiet Bloom» es la pista generada por Gemini que entregó y eligió Ignacio para esta revisión local. Se carga al activar Música, se funde al entrar y continúa en bucle al cambiar de sublanding. La primera reproducción muestra una caída de pétalos de unos dos segundos en pantallas que permiten movimiento. Con movimiento reducido, la invitación se muestra como un contorno fijo y se omite la caída. El archivo AAC conserva la pista en estéreo y dura 173,77 s. El render de FFmpeg recortó los silencios externos, cruzó los extremos durante 1,46 s y bajó la ganancia hasta −23 LUFS. El original se conserva fuera del repositorio.
 
+Desde el 6 de diciembre (#195) hay tres pistas para elegir en el panel «Sonido y ambiente», en la fila «Pista»: «The Quiet Bloom» (la de siempre, elegida por omisión), «The Florist’s Quiet Hour» y «Afternoon Bloom». Las dos nuevas las entregó Ignacio y llevan el mismo render: se recortó la cola bajo −50 dB, los extremos se cruzaron durante 1,46 s para el bucle y la ganancia bajó hasta −23 LUFS; quedan en AAC estéreo de 96 kbps, de 174,3 s y unos 2,1 MB cada una. La elección se guarda en el navegador (`maca_landing_music_track_v1`). Si la música suena, la pista se funde a la nueva; si está apagada, queda lista para la próxima vez. Los originales se conservan fuera del repositorio.
+
 «Cómo pedir» usa scroll nativo con una única interpolación visual. El ajuste asistido espera 180 ms de reposo y se interrumpe al volver a usar la rueda o el tacto. El fondo cruza dos capas fijas de color y las posiciones se actualizan cuando cambia el tamaño del contenido.
 
 El motor de efectos decodifica bajo demanda el kit de Web Audio (`assets/sonidos/kit/`). En la escena azul, la brisa en bucle con fundido cruzado sigue la velocidad del scroll (`0.15` a `0.25`), hace *ducking* de `-6 dB` durante `600 ms` debajo de la caja y el listón, y se apaga fuera de la escena. En «Nosotras», el lápiz suena de forma granular cada `120–180 ms` mientras se dibuja cada anotación y cierra con la `firma` en «Valió cada desvelo». Con movimiento reducido solo quedan los efectos puntuales (una toma de lápiz por anotación, sin brisa continua).
 
 Las capturas y las trayectorias de rueda se guardan en `capturas/rendimiento-nosotras-sonido-codex/`. Con el servidor local y Chrome abierto para depuración en el puerto `9230`, ejecuta `node qa-rendimiento-maca.mjs --cortina --medir despues --referencias --visual --snap --accesibilidad --sonido --3d`.
+
+## Rendimiento para producción (10 de diciembre de 2026, #195)
+
+Pasada de rendimiento sin cambiar el diseño ni las animaciones, con prioridad en el celular. Se midió con `_rendimiento.mjs` y `_perfil.mjs` (sondas privadas) en `360×800` con la CPU 4 veces más lenta, red de 1.6 Mbps y 150 ms de latencia. Las cifras son la mediana de dos rondas:
+
+| Momento (celular, `360×800`) | Antes | Después |
+|---|---:|---:|
+| Carga: tiempo bloqueado (TBT) | 2 086 ms | **563 ms** (−73 %) |
+| Carga: tareas largas / nodos | 9.5 / 3 709 | **3 / 2 717** |
+| Cambio Día → Noche: cuadros por segundo / tiempo bloqueado | 32 / 1 292 ms | **78 / 165 ms** (−87 %) |
+| Cambio Noche → Atardecer: cuadros por segundo / tiempo bloqueado | 35 / 1 248 ms | **102 / 15 ms** (−99 %) |
+| Cortina entre secciones: cuadros por segundo / tiempo bloqueado | 41 / 1 222 ms | **89 / 234 ms** (−81 %) |
+| Ramo 3D del celular / canciones del celular | 41.3 / 10.1 MB | **22.8 / 6.8 MB** |
+
+La primera pintura (3.4 s con esa red) y el peso inicial (1.6 MB) no cambian: dependen de la red y ya estaban optimizados. El scroll ya no tenía tiempo bloqueado antes ni después.
+
+Qué se cambió:
+
+- **Sin lecturas que obliguen a recalcular:** el motor de estrellas (`luz-interacciones.js`) leía `innerWidth` en cada cuadro y obligaba a recalcular el estilo de toda la página mientras cambiaba la luz; ahora guarda el tamaño y lo actualiza con `resize` (1.7 s → 0.1 s de trabajo en un cambio de luz).
+- **Una sola transición para el cambio de luz en el celular** (idea de Ignacio): antes cada texto, botón, borde y fondo llevaba su propia transición de color (118 a la vez). Ahora `voltearLuz()` en `luz-de-tarde.js` usa View Transitions: el navegador fotografía la luz anterior, cambia todo de golpe y funde las dos imágenes en la GPU durante el mismo `--sync-ms`. Tableta y computadora siguen igual.
+- **Ramas de Atardecer dormidas:** las 2 089 piezas SVG de las ramas se recalculaban en Día y Noche aunque no se vieran. `ramas-tarde.js` las pone en `display: none` cuando ya se apagaron y las despierta antes de crecer, y se construyen solo al abrir en Atardecer, al llegar a Atardecer o en un rato libre después de cargar.
+- **Celular sin lo que no se nota:** las ramas de las orillas no se mueven con el scroll ni llevan sombra; la que rodea el marco del héroe conserva su sombra.
+- **Panel de ajustes sin `:has()`:** el bloqueo de toques con el panel abierto usa `html[data-ajustes]`, que pone `luz-de-tarde.js`, en vez de un selector `body:has(...)` que se evaluaba en cada recálculo.
+- **Cortina más corta en el celular:** `1220 → 1075 ms` (12 % menos) en `landings.css` (`--cortina-ms`) y en los tiempos de `landings.js` (`cortinaMs()`).
+- **Versiones ligeras para el celular:** `3d-fuente/versiones_movil.py` (lo llama `lote_v2.py` al terminar) hace una copia de cada ramo 3D con texturas de color de 1024 px y normal y oclusión de 512 px en `assets/3d-web-v2/movil/` (41.3 → 22.8 MB los 22 ramos; a 330 px se ven igual) y de cada canción en AAC de 64 kbps en `assets/sonidos/movil/` (10.1 → 6.8 MB). `app.js` (`modeloParaPantalla`) y `luz-de-tarde.js` (`SONIDO_MOVIL`) eligen la copia en pantallas de hasta 679 px.
+- **Huevo de Madrugada solo en computadora** (Ignacio): en el celular nunca se descargan la versión cantada, las letras (`letras-madrugada.css` y `.js`) ni sus efectos; en Madrugada suena la instrumental de Afternoon Bloom.
+
+Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchpriority`, scripts con `defer`, imágenes con `srcset` y medidas, fuentes sin bloqueo, `<model-viewer>` y los embeds de Instagram cargados solo al usarse. Lo que sigue pesando: el crecimiento de las ramas con GSAP al llegar a Atardecer y el viaje del cielo; son parte del diseño y se dejaron igual.
 
 ## Pendientes para publicar
 
@@ -171,6 +256,8 @@ Antes de subir esta página a internet, falta completar con la florería:
 1. **Confirmar la autorización de MACA** para publicar fotos, reseñas y vistas 3D.
 2. **Dominio y hospedaje:** registrar o conectar el dominio oficial y publicar los archivos estáticos con HTTPS (por ejemplo, Cloudflare Pages o Netlify).
 3. **Revisión final:** validar descripciones de los 22 ramos, versión jumbo, modelos 3D y zonas de entrega en Zamora y Jacona.
+4. **Copias del celular en el paquete (red team del 10 dic, RT-C08):** `assets/sonidos/movil/` y `assets/3d-web-v2/movil/` no están en Git. Hasta 679 px la página pide esas copias sin volver al original si fallan, así que el paquete que se suba debe llevarlas, o el celular se queda sin música ni 3D.
+5. **El hospedaje atiende `Range` (RT-C10):** al salir del huevo cantado la música vuelve a su segundo con `currentTime`. `python -m http.server` no atiende `Range` y la regresa a 0; Cloudflare Pages y Netlify sí lo atienden. Probar una vez en el hospedaje final.
 
 ## Modelos 3D, versión 2 (28 de noviembre de 2026)
 
@@ -178,6 +265,14 @@ Antes de subir esta página a internet, falta completar con la florería:
 - **Cómo se hicieron** (`3d-fuente/`): TRELLIS desde la foto (o, para los 9 fotografiados desde arriba o acostados, desde una vista de pie generada con FLUX.2 klein a partir de la foto real, `regenerar_de_pie.py` y `trellis_de_pie.py`); la foto proyectada al frente para que el texto y los colores sean los reales (`proyectar_foto.py`); 70 % de la malla, color a 2048 px y Draco (`optimizar_glb_v2.py`, en lote con `lote_v2.py`).
 - **Descartado:** una envoltura modelada por detrás (`armar_envoltura.py`, versión 3) se veía postiza junto al frente fotográfico; no se usa.
 - **Limitación conocida:** en «Gerberas redondo» y «Gerbera corazón», TRELLIS repite las flores en la parte de atrás. Otras semillas dieron el mismo resultado; se conserva la versión actual.
+- **Huecos reparados (6 de diciembre):** esos dos ramos salieron como una lámina delgada. Al girarlos, el costado y la parte de atrás se veían como una cavidad oscura, por dos causas: el color vino o gris que inventa TRELLIS y su oclusión horneada, que fuera de la foto tenía una mediana de 0,49 a 0,60. `reparar_huecos.py` corre entre `proyectar_foto.py` y `optimizar_glb_v2.py` (`REPAIR_HOLES` en `lote_v2.py`). Fuera de la foto, sube lo oscuro al tono del papel y deja la oclusión en 0,84 a 0,88; el frente fotográfico, las flores y la malla no cambian. Las versiones anteriores quedan en `3d-fuente/v2-antes-de-huecos/`. El 10 de diciembre se sumó «Lyla»: por detrás, en lo alto del papel, se veía una mancha negra al girar; con la misma reparación el papel queda continuo.
+- **Ramo de exhibición (10 de diciembre):** «Gíralo en 3D» enseña un solo ramo, sin lista ni «Pausar» a la vista (K-38 D): el que lleva `"vitrina": true` en `ramos.json` (hoy, Lyla). Para cambiarlo se mueve ese dato a otro ramo y se sube el `?v=` de `ramos.json` en `app.js`; si ningún ramo lo trae, sale el primero. Al soltarlo después de arrastrarlo, el ramo sigue girando.
+- **3D sin avisos (10 de diciembre):** ni en «Gíralo en 3D» ni en el ramo abierto salen «Cargando vista 3D…», «Arrastra para girar» o «Pausar»; en el ramo abierto «Ver foto» queda solo y centrado. Mientras carga, el aviso queda para el lector de pantalla, y los errores sí se ven bajo el ramo. Con el teclado, «Pausar» aparece al llegarle con Tab.
+- **Apagados por ahora (10 de diciembre):** «Gerberas redondo» y «Gerbera corazón» no salen en el catálogo ni en «Gíralo en 3D» mientras se generan mejores modelos.
+  - Para apagar un ramo, agrégale `"habilitado": false` en `ramos.json`. Para volver a mostrarlo, quita ese dato y sube el `?v=` de `ramos.json` en `app.js` (parche «Ramos apagados» de `portar.mjs`).
+  - Sus fotos, sus modelos y sus entradas en `modelos3d.json` se quedan; `lote_v2.py` solo lee `ramos.json`.
+  - Si `ramos.json` no carga, la lista de respaldo de `app.js` muestra los 22.
+  - Por ahora esto no se controla desde la app interna de MACA: la landing no está conectada con su catálogo.
 
 ### Proceso predeterminado para un ramo nuevo
 

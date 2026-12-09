@@ -217,7 +217,7 @@
       "sourceHash": "cf4de34d46c3ef2b73bb0eb695636e0f21ab55dc2280bc725d7a3ce12436de0d"
     },
     ".gitignore": {
-      "hash": "420ad03fd1688528b90b76f82a922d591d888c57d3af026dc495a8631db4f874",
+      "hash": "f67af0993dfaf6c5591defb5a34b41dfd03c6596a80044ca375d8ee7dc6db663",
       "id": "gitignore",
       "owner": "project",
       "seeded": true,
@@ -665,7 +665,7 @@
       "sourceHash": "5041ff3b30175b36750beeb206bfb543cac2e4ed60bbd484ed15f623bdbf2ba1"
     },
     "README.md": {
-      "hash": "302e779d9d6b601353567a0dceb5729ff33a0d7011a78b3138a2e19f853edfe0",
+      "hash": "b43b514b3c3e7902fbbcd69f76d7c392809e2095af285d7beea4cac4eaa4287d",
       "id": "readme",
       "owner": "project",
       "seeded": true,
@@ -673,7 +673,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-12-08T15-51-01-196Z-2477001b",
+  "lastTransaction": "tx-2026-12-09T22-07-19-619Z-cdd3d92a",
   "packageHash": "0e2827bcb999f8b696af5e4fc0fe87440d0a316d0afbbdbbe8a059aea9fa3f09",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "extend-landing-lights-whole-page",
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cierre de #195. Revisión adversarial de dos mitades hecha por una sesión de Claude en contexto limpio (Codex sin cuota; decisión de Ignacio): 0 Blocker; los dos Major se resolvieron (la spec describe lo entregado; el cruce de contraste de 0,35 s lo aceptó Ignacio). Cinco Minor corregidos. RT-C03 (marquesina sin pausa táctil) es la decisión CR-06 aceptada por Ignacio; RT-C08 y RT-C10 son pasos de publicación anotados en «Pendientes para publicar» de landing/README.md; RT-D01 es la deuda previa D-02. Pasada de producción para el celular medida en evidence.md."
+}

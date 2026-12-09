@@ -28,6 +28,8 @@ INDEX = os.path.join(LANDING, 'modelos3d.json')
 # Median of the 22 calibrated frames (radius 8.03 to 8.36 m, target height 0.52 to 0.53 m).
 DEFAULT_FRAME = {'orbit': '0deg 90deg 8.206m', 'target': '0m 0.527m 0m', 'fov': '8deg'}
 STANDING = {'alexia', 'carla', 'roses-y-lilys', 'berenice', 'yudith', 'lyla', 'joyce', 'noche-estrellada', 'mary'}
+# TRELLIS left these as a thin sheet whose sides and back read as a dark hole; reparar_huecos.py lifts them (6 Dec 2026).
+REPAIR_HOLES = {'gerbera-corazn', 'gerberas-redondo', 'lyla'}
 
 
 def newest(prefix):
@@ -84,6 +86,14 @@ def main():
             log(f'{rid}: FALLO proyección {step.stdout[-300:]}')
             continue
         visible = next((l for l in step.stdout.splitlines() if l.startswith('VISIBLES')), '')
+        if rid in REPAIR_HOLES:
+            repaired = os.path.join(PROJECTED, f'{rid}-reparado.glb')
+            step = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'reparar_huecos.py'), projected, repaired],
+                                  capture_output=True, text=True, encoding='utf-8', errors='replace')
+            if step.returncode != 0:
+                log(f'{rid}: FALLO reparar huecos {step.stdout[-300:]}')
+                continue
+            projected = repaired
         step = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'optimizar_glb_v2.py'), projected, target],
                               capture_output=True, text=True, encoding='utf-8', errors='replace')
         if step.returncode != 0:
@@ -94,7 +104,10 @@ def main():
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
         register(rid)
         log(f'{rid}: listo ({size}; {visible}); revisa previas-v2/{rid}_0.png y ajusta su encuadre en la página')
-    log('Lote v2 terminado')
+    # The phone copy (lighter textures, assets/3d-web-v2/movil/) must exist for every model the page lists.
+    subprocess.run([sys.executable, '-I', os.path.join(HERE, 'versiones_movil.py'), '--solo', 'glb'],
+                   capture_output=True, text=True, encoding='utf-8', errors='replace')
+    log('Lote v2 terminado (con las copias del celular en assets/3d-web-v2/movil/)')
 
 
 if __name__ == '__main__':

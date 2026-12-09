@@ -1,0 +1,7 @@
+Fuente: Cormorant Garamond (Regular 400)
+Autor: Christian Thalmann (Catharsis Fonts)
+Licencia: SIL Open Font License 1.1 (OFL-1.1)
+Subconjunto exclusivo para las letras de Madrugada (reproductor/material/letra.lrc)
+Caracteres (38):  ,ABCELMPRTUabcdefghijlmnopqrstuvyzéñó
+Tamaño exacto del archivo woff2: 8608 bytes
+Origen del subconjunto: Google Fonts (fonts.gstatic.com)
