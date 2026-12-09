@@ -51,6 +51,8 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       setBusy(false);
     }
   };
+  // #204: without its box, the error is a note right under what failed: «Guardar pago» or «Confirmar anulación».
+  const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
     <Heading>{advance ? 'Anotar anticipo' : 'Anotar pago'}</Heading>
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
@@ -75,6 +77,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
           if (!cents) return;
           void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note })), paymentCue(balance, cents));
         }} />
+      {error}
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </View>}
     {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}
@@ -86,13 +89,14 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       {reversing === payment.id ? <View>
         <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
         <Button compact variant="quiet" label="Confirmar anulación" disabled={busy || !api.ordersEnabled} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
+        {error}
         <Button compact variant="quiet" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
       </View> : payment.amountCents > 0 && (reversed.has(payment.id)
         ? <Body muted>Ya se anuló este pago.</Body>
         : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
     </View>)}
     </OrderDisclosure>}
-    {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+    {reversing !== null && !payments.some((payment) => payment.id === reversing) && error}
   </>;
 }
 

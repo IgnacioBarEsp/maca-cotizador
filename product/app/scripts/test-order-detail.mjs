@@ -124,6 +124,10 @@ try {
   });
   assert.deepEqual(await noticeLine('No pude anotar ese pago.'),
     { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(155, 44, 44)', weight: true, role: 'alert' });
+  // #204, revisión M1: sin recuadro, el error va pegado a «Guardar pago», no junto a los datos de la entrega.
+  const saveBox = await button('Guardar pago').boundingBox();
+  const errorBox = await text('No pude anotar ese pago.').boundingBox();
+  assert(errorBox.y >= saveBox.y + saveBox.height && errorBox.y - (saveBox.y + saveBox.height) <= 16, 'el error queda bajo «Guardar pago»');
   await text('No pude anotar ese pago.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await capture('aviso-error');
   assert.equal(await box('Importe del pago').inputValue(), '25');

@@ -685,9 +685,9 @@ export function useGridWidth(): number {
  * Bouquet cards in even columns: two on a phone, three or four on a wide screen. Widths are measured, never guessed,
  * so a card can neither fall alone to the left nor stretch across the row.
  */
-export function BouquetGrid({ children }: { children: ReactNode }) {
+export function BouquetGrid({ children, columnsFor }: { children: ReactNode; columnsFor?: (width: number) => number }) {
   const [width, setWidth] = useState(0);
-  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const columns = columnsFor ? columnsFor(width) : width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const item = width > 0 ? Math.floor((width - space.md * (columns - 1)) / columns) : 0;
   return (
     <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>

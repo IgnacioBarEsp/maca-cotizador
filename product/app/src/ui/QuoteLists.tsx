@@ -8,11 +8,12 @@ import { displayQuoteState, filterQuotes, HISTORY_FILTERS, type HistoryFilter } 
 import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
-import { CatalogRamoCard } from './CatalogScreen';
+import { CatalogRamoCard, catalogColumns } from './CatalogScreen';
 import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
 import { BackBar, Body, BouquetGrid, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
 import { TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
+import { useTextScale } from './textScale';
 
 const FILTER_TITLES: Record<HistoryFilter, string> = {
   todas: 'Todas las cotizaciones',
@@ -53,6 +54,8 @@ export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', ba
   api: SessionApi; onPick: (model: ModelRecord) => void; onBack: () => void; title?: string; backLabel?: string;
 }) {
   const [query, setQuery] = useState('');
+  // Same columns as Catálogo B: with large text a phone shows one card per row (#204, review m7).
+  const fontScale = useTextScale();
   useBack(onBack, api.phase === 'lista');
   const catalog = api.catalog;
   if (!catalog) return null;
@@ -71,7 +74,7 @@ export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', ba
             <Body muted center>{search ? 'Prueba con otro nombre.' : 'Agrega un ramo con su receta en «Catálogo» para cotizarlo aquí.'}</Body>
           </Empty>
         ) : (
-          <BouquetGrid>
+          <BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>
             {ramos.map((model) => (
               <PickerCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} detail={recipeSummary(model, catalog.materials)} onPress={() => onPick(model)} />
             ))}

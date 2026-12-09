@@ -261,10 +261,17 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   if (!expected.every((tone) => tones.includes(tone)) || /background|border|padding/i.test(tones)) violations.push('avisos en línea');
   const notice = kit.split('export function Notice(')[1]?.split('\nexport ')[0] ?? '';
   if (/styles\.notice\b|backgroundColor/.test(notice) || /^\s*notice:\s*\{/m.test(kit)) violations.push('avisos en línea');
+  // Review m1: whatever the style is called, the notice is one bare View around one line of text with no box of its own.
+  const noticeLine = /^\s*noticeLine:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if ((notice.match(/<View\b/g) ?? []).length !== 1 || !notice.includes('<View accessibilityLiveRegion="polite" accessibilityRole=')
+    || !notice.includes('<Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>') || !noticeLine
+    || /background|border|padding|shadow|elevation/i.test(noticeLine)) violations.push('avisos en línea');
   if (!notice.includes("accessibilityRole={tone === 'error' ? 'alert' : undefined}")) violations.push('alerta del error');
   if (/export function (?:Card|Tag)\b/.test(kit) || /^\s*(?:card|tag|recipeCard):\s*\{/m.test(kit)) violations.push('tarjeta o píldora en el kit');
   const state = /^\s*stateText:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
-  if (!kit.includes('export function StateText') || !state || /background|border|padding/i.test(state)) violations.push('estado como palabra');
+  const stateBody = kit.split('export function StateText(')[1]?.split('\n}\n')[0] ?? '';
+  if (!kit.includes('export function StateText') || !state || /background|border|padding/i.test(state)
+    || !stateBody.includes('return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;')) violations.push('estado como palabra');
   for (const file of SCREENS) {
     if (/<(?:Card|Tag)\b/.test(read(file))) violations.push(`tarjeta o píldora en ${file}`);
   }
@@ -644,7 +651,9 @@ describe('contrato visual', () => {
 
   it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
     const text = source('QuoteLists.tsx');
-    expect(text).toContain('<BouquetGrid>');
+    // #204, review m7: the picker takes Catálogo B's columns, so large text gives one card per row on a phone.
+    expect(text).toContain('<BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>');
+    expect(text).toContain('const fontScale = useTextScale();');
     expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
   });
 
@@ -806,6 +815,10 @@ describe('contrato visual', () => {
       ['kit.tsx', 'error: { text: color.danger }', 'error: { backgroundColor: color.softDanger, text: color.danger }', 'avisos en línea'],
       ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.notice} accessibilityLiveRegion="polite"', 'avisos en línea'],
       ['kit.tsx', "accessibilityRole={tone === 'error' ? 'alert' : undefined}", 'accessibilityRole={undefined}', 'alerta del error'],
+      ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.noticeBox} accessibilityLiveRegion="polite"', 'avisos en línea'],
+      ['kit.tsx', '<Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>', '<View style={styles.noticeBox}><Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text></View>', 'avisos en línea'],
+      ['kit.tsx', 'noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },', 'noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold, backgroundColor: color.softDanger, padding: 12 },', 'avisos en línea'],
+      ['kit.tsx', 'return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;', 'return <View style={styles.statePill}><Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text></View>;', 'estado como palabra'],
       ['kit.tsx', 'export function StateText', 'export function Tag({ children }: { children: ReactNode }) { return <View>{children}</View>; }\n\nexport function StateText', 'tarjeta o píldora en el kit'],
       ['kit.tsx', 'stateText: { ...type.small, fontFamily: fontAssets.sansSemibold }', 'stateText: { ...type.small, fontFamily: fontAssets.sansSemibold, backgroundColor: color.softGold, borderRadius: radius.sm }', 'estado como palabra'],
       ['DeviceScreen.tsx', '<View style={styles.section}>', '<Card>', 'tarjeta o píldora en DeviceScreen.tsx'],

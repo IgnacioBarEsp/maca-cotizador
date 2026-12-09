@@ -272,7 +272,17 @@ try {
   await page.mouse.click(180, deleteSupplyWindowBox.y > 80 ? 12 : 788);
   await deleteSupplyWindow.waitFor({ state: 'detached' });
   await text('Eucalipto').waitFor();
-  await page.getByRole('switch', { name: 'Se cobra con ganancia', exact: true }).click();
+  const profit = page.getByRole('switch', { name: 'Se cobra con ganancia', exact: true });
+  await profit.click();
+  // D1 (#204, revisión m10): con cambios sin guardar, «Dejar de ofrecer» solo apaga el interruptor y no se pierde nada.
+  const profitEdited = await profit.getAttribute('aria-checked');
+  await deleteSupply.click();
+  await deleteSupplyWindow.waitFor();
+  await button('Dejar de ofrecer').click();
+  await deleteSupplyWindow.waitFor({ state: 'detached' });
+  assert.equal(await page.getByRole('switch', { name: 'Disponible para ramos nuevos', exact: true }).getAttribute('aria-checked'), 'false');
+  assert.equal(await profit.getAttribute('aria-checked'), profitEdited);
+  await text('Eucalipto').waitFor();
   const backToCatalog = button('Regresar a Catálogo');
   const backToCatalogBox = await backToCatalog.boundingBox();
   await backToCatalog.click();

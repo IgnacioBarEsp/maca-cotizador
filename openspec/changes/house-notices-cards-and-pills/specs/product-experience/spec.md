@@ -7,7 +7,7 @@ Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pill
 - in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
 - every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, and an error SHALL still be announced as an alert;
 - the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo», «Pagos por revisar» and the «Olvidé mi clave» confirmation SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card;
-- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price, «Revisa la receta» and «No se ofrece» in its line.
+- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price or «Revisa la receta» in its line; it lists only the bouquets that are offered.
 
 An automated contract test SHALL fail when a boxed notice, a paper card, a pill or the old exit bars come back.
 

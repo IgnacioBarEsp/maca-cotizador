@@ -38,7 +38,7 @@ vi.mock('react-native', () => ({
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./CatalogScreen', () => ({ RamoCard: () => null }));
+vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
@@ -59,7 +59,7 @@ vi.mock('./kit', () => {
     Body: block, Eyebrow: block, Heading: block, Title: block,
     scalableSize: (size: number) => size,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
-    Row: block, Tag: block,
+    Row: block, StateText: block,
     ActionRows: block,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
@@ -70,7 +70,7 @@ vi.mock('./kit', () => {
     useBack: () => {},
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
-    RecipeRow: block, styles: { recipeCard: {} },
+    RecipeRow: block, styles: { recipeRows: {} },
     Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
       createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
   };

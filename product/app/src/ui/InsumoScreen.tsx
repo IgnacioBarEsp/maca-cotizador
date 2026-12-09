@@ -572,7 +572,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
               <View style={styles.confirm}>
                 <Text style={type.body}>No se puede borrar porque lo llevan estos ramos: {inUse.join(', ')}.</Text>
                 <View style={styles.actions}>
-                  <TextAction label="Dejar de ofrecer" disabled={saving} onPress={() => void stopUsing()} />
+                  <TextAction label="Dejar de ofrecer" disabled={saving} onPress={stopOffering} />
                 </View>
               </View>
             )}
