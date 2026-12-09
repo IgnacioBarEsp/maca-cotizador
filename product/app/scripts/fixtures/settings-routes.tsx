@@ -142,7 +142,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   if (!fonts || !data) return null;
   const api = {
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
-    preferences: { vibration: false, reminders: true, motion: 'reducido' },
+    preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready',
     toggleSpecialDates: async (enabled: boolean) => setSpecialDates((current) => ({ ...current, enabled })),
     saveSpecialDate: async ({ id, ...input }: { id?: string; name: string; day: number; month: number }) => {

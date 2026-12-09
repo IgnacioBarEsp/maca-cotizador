@@ -26,8 +26,8 @@ describe('preferencias de este teléfono', () => {
     });
     const { phonePreferences } = await import('./preferences');
     await phonePreferences.load();
-    expect(phonePreferences.getSnapshot()).toEqual({ vibration: true, reminders: false, motion: 'sistema' });
-    const updated = { vibration: false, reminders: true, motion: 'reducido' } as const;
+    expect(phonePreferences.getSnapshot()).toEqual({ vibration: true, sounds: true, reminders: false, motion: 'sistema' });
+    const updated = { vibration: false, sounds: false, reminders: true, motion: 'reducido' } as const;
     const listener = vi.fn();
     const unsubscribe = phonePreferences.subscribe(listener);
     await phonePreferences.save(updated);
@@ -45,7 +45,7 @@ describe('preferencias de este teléfono', () => {
     const readLegacy = vi.fn(async () => true);
     await phonePreferences.load(readLegacy);
     expect(phonePreferences.getSnapshot()).toEqual({ ...DEFAULT_PREFERENCES, reminders: true });
-    const updated = { vibration: false, reminders: false, motion: 'reducido' } as const;
+    const updated = { vibration: false, sounds: false, reminders: false, motion: 'reducido' } as const;
     await phonePreferences.save(updated);
     expect(secureWrite).toHaveBeenLastCalledWith(PREFERENCES_KEY, JSON.stringify(updated), { keychainAccessible: 'local-unlocked' });
     vi.resetModules();
@@ -58,13 +58,19 @@ describe('preferencias de este teléfono', () => {
 
   it('repara valores inválidos al leer y conserva lo anterior si una escritura falla', async () => {
     const write = vi.fn(async () => {}).mockRejectedValueOnce(new Error('sin espacio'));
-    const local = createPreferenceStore({ read: async () => '{"vibration":"false","reminders":true,"motion":"otro"}', write });
+    const local = createPreferenceStore({ read: async () => '{"vibration":"false","sounds":"no","reminders":true,"motion":"otro"}', write });
     await local.load();
     expect(local.getSnapshot()).toEqual({ ...DEFAULT_PREFERENCES, reminders: true });
     await expect(local.save({ vibration: false })).rejects.toThrow('sin espacio');
     expect(local.getSnapshot().vibration).toBe(true);
     await Promise.all([local.save({ vibration: false }), local.save({ motion: 'reducido' })]);
-    expect(local.getSnapshot()).toEqual({ vibration: false, reminders: true, motion: 'reducido' });
+    expect(local.getSnapshot()).toEqual({ vibration: false, sounds: true, reminders: true, motion: 'reducido' });
+  });
+
+  it('enciende los sonidos al leer preferencias guardadas antes de que existieran', async () => {
+    const local = createPreferenceStore({ read: async () => '{"vibration":false,"reminders":false,"motion":"sistema"}', write: async () => {} });
+    await local.load();
+    expect(local.getSnapshot()).toEqual({ vibration: false, sounds: true, reminders: false, motion: 'sistema' });
   });
 
   it('el manejador de sesión guarda preferencias sin escribir registros, bandeja ni red', async () => {
@@ -80,7 +86,7 @@ describe('preferencias de este teléfono', () => {
     const local = createPreferenceStore({ read: async () => null, write });
     const session = { linkedCode: 'L0', store: data, engine };
     const refresh = vi.fn(async () => {});
-    await saveSessionPreferences({ vibration: false, reminders: true, motion: 'reducido' }, local, session, true, refresh);
+    await saveSessionPreferences({ vibration: false, sounds: false, reminders: true, motion: 'reducido' }, local, session, true, refresh);
     expect(refresh).toHaveBeenCalledWith(session, true);
     expect(write).toHaveBeenCalledOnce();
     expect(putMeta).not.toHaveBeenCalled();
