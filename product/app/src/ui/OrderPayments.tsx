@@ -7,7 +7,7 @@ import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, revers
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
+import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { space, type } from './theme';
 
@@ -187,7 +187,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
     if (await dismissNotice(opId, trace)) onOpen(orderId);
   };
 
-  return <Card>
+  // #204, alternative A: on the cream without paper; the gold drawing stays as the section's gold moment.
+  return <View style={styles.section}>
     <GoldDrawing kind="message" size={43} />
     <Heading>Pagos por revisar</Heading>
     {entries.map((entry) => {
@@ -292,10 +293,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
       );
     })}
     {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
-  </Card>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  section: { gap: space.md },
   reviewItem: { gap: space.xs },
   recovered: { gap: space.xs },
   amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },

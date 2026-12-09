@@ -81,6 +81,15 @@ try {
   assert((await button('Marcar entregado').boundingBox())?.height >= 48);
   assert((await button('Anotar pago').boundingBox())?.height >= 48);
   await capture('reposo');
+  // #204, alternativa A: la receta del pedido abre en renglones sobre el crema, sin tarjeta.
+  const recipe = button('Receta del ramo');
+  await recipe.scrollIntoViewIfNeeded();
+  await recipe.click();
+  assert.equal(await recipe.getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
+  await recipe.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await capture('receta');
+  await recipe.click();
   assert.equal(await text('Pedido guardado').count(), 0);
   await button('Ver los 5 movimientos').click();
   await text('Pedido guardado').waitFor();

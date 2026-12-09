@@ -10,7 +10,7 @@ import { moveOrder, NEXT_ACTION } from '../order/state';
 import { successHaptic } from '../platform/haptics';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { BackBar, Body, Button, Card, Heading, Notice, Photo, RecipeRow, Screen, Tap, Title, styles as kit, useBack } from './kit';
+import { BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, Tap, Title, styles as kit, useBack } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
@@ -108,7 +108,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       <Screen contentStyle={styles.content}>
         <View style={styles.group}>
           <Title>{order.description}</Title>
-          <Body muted>{[client?.name, order.folio].filter(Boolean).join(' · ')}</Body>
+          {/* #204, alternative B: «Práctica» is one more word of the line, with no pill. */}
+          <Body muted>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Body>
           <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={78} />
         </View>
         {recovered && <Notice tone="warn">Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
@@ -150,12 +151,13 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 
         <OrderMovements order={order} payments={payments} author={api.session?.author} />
         <OrderDisclosure label="Receta del ramo">
-          <Card style={kit.recipeCard}>
-            {order.lines.map((line, index) => <RecipeRow key={index} first={index === 0}
+          {/* #204, alternative A: rows on the cream with a thin line above each one, closed by a line below. */}
+          <View style={kit.recipeRows}>
+            {order.lines.map((line, index) => <RecipeRow key={index} plain
               name={line.type === 'material' ? line.name : line.label}
               detail={line.type === 'material' ? line.qty + ' · ' + (line.measure === 'paquete' ? 'paquete' : line.recipeUnit) : formatMoney(line.amountCents)}
               stepper={null} note={line.type === 'material' ? line.note : undefined} />)}
-          </Card>
+          </View>
         </OrderDisclosure>
 
         <Button variant="quiet" label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />

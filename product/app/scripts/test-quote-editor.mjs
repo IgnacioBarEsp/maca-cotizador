@@ -81,6 +81,20 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await page.screenshot({ path: join(captureDir, name + '.png'), animations: 'disabled' });
     };
 
+    // #204, alternativa B: «Desde un ramo» usa la tarjeta de foto de Catálogo B, sin papel, borde ni sombra.
+    await page.goto(url);
+    await page.getByRole('button', { name: /^Desde un ramo/ }).click();
+    const pickerCard = page.getByRole('button', { name: /Ramo de rosas de muestra/ });
+    await pickerCard.waitFor();
+    const paper = await pickerCard.evaluate((node) => [node, ...node.children].map((part) => {
+      const style = getComputedStyle(part);
+      return style.backgroundColor === 'rgba(0, 0, 0, 0)' && style.boxShadow === 'none' && style.borderTopWidth === '0px';
+    }));
+    assert.ok(paper.every(Boolean), JSON.stringify(paper));
+    await target(pickerCard);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
+    await capture('desde-un-ramo');
+
     await enter();
     const prices = await page.evaluate(() => globalThis.editorPrices);
     if (baseline) {

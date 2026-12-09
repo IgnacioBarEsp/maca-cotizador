@@ -150,6 +150,12 @@ try {
 
   await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
   await text('Pagos por revisar').waitFor();
+  // #204, alternativa A: las secciones van sobre el crema, sin el papel, el borde ni la sombra de la tarjeta.
+  const plainSection = async (label) => assert.deepEqual(await text(label).evaluate((node) => {
+    const style = getComputedStyle(node.parentElement);
+    return { background: style.backgroundColor, shadow: style.boxShadow, border: style.borderTopWidth, radius: style.borderTopLeftRadius };
+  }), { background: 'rgba(0, 0, 0, 0)', shadow: 'none', border: '0px', radius: '0px' });
+  await plainSection('Pagos por revisar');
   await text('Pago ya anotado').waitFor();
   await text('$350.00').waitFor();
   await text('2026-11-27').waitFor();
@@ -205,6 +211,16 @@ try {
   await button('Anotar pago').click();
   await text('Pagado $350.00 de $520.00').waitFor();
   await text('$170.00').first().waitFor();
+
+  // #204, alternativa A: en Tu cuenta, «Cambios que no se pudieron guardar» va sobre el crema.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
+  await page.getByRole('button', { name: /^Tu cuenta y este teléfono/ }).click();
+  await text('Cambios que no se pudieron guardar').waitFor();
+  await plainSection('Cambios que no se pudieron guardar');
+  await text('Cambios que no se pudieron guardar').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 360), true);
+  await capture('cuenta-cambios-fallidos');
 
   assert.deepEqual(errors, []);
   console.log('PASS Recuperación de pagos en Edge: id_in_use muestra «Pago ya anotado» con importe/fecha canónicos y pedido real A, PaperRow cambia sin conservar confirmación, todos los objetivos >= 48 px, 320 px sin desborde ni salto de fecha.');

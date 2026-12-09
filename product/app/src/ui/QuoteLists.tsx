@@ -8,9 +8,9 @@ import { displayQuoteState, filterQuotes, HISTORY_FILTERS, type HistoryFilter } 
 import type { QuoteRecord } from '../quote/repository';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { LOCAL_AUTHOR, type SessionApi } from '../shell/useSession';
-import { RamoCard } from './CatalogScreen';
+import { CatalogRamoCard } from './CatalogScreen';
 import { authorLabel, basePriceOf, recipeSummary, unreadableText } from './labels';
-import { BackBar, Body, BouquetGrid, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack } from './kit';
+import { BackBar, Body, BouquetGrid, Empty, ListItem, Notice, Screen, SearchBox, Tap, Title, useBack, useGridWidth } from './kit';
 import { TitleFilter } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
 
@@ -32,6 +32,16 @@ const STATUS_LABELS = {
   cancelada: 'Cancelada',
   vencida: 'Vencida',
 } as const;
+
+// #204, alternative B: the state opens the second line as one more word; only an expired quote is gold, as in the prototype.
+function stateOf(state: keyof typeof STATUS_LABELS) {
+  return { label: STATUS_LABELS[state], tone: state === 'vencida' ? 'gold' as const : 'neutral' as const };
+}
+
+/** «Desde un ramo» shows the Catálogo B photo card, sized by the grid column (#204, alternative B). */
+function PickerCard(props: { api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void }) {
+  return <CatalogRamoCard {...props} width={useGridWidth()} />;
+}
 
 function shortDay(createdAt: string): string {
   const iso = localDate(new Date(createdAt));
@@ -63,7 +73,7 @@ export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', ba
         ) : (
           <BouquetGrid>
             {ramos.map((model) => (
-              <RamoCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} detail={recipeSummary(model, catalog.materials)} onPress={() => onPick(model)} />
+              <PickerCard key={model.id} api={api} model={model} price={basePriceOf(model, catalog.materials, catalog.factors)} detail={recipeSummary(model, catalog.materials)} onPress={() => onPick(model)} />
             ))}
           </BouquetGrid>
         )}
@@ -88,7 +98,7 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
             key={quote.id}
             title={quote.title}
             detail={`${client} · ${price}\n${author} · ${date}`}
-            badge={STATUS_LABELS[displayQuoteState(quote, now)]}
+            state={stateOf(displayQuoteState(quote, now))}
             onPress={() => onOpen(quote)}
           />
         );

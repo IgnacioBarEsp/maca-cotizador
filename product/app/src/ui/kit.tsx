@@ -226,10 +226,6 @@ export function Body({ children, muted, center }: { children: ReactNode; muted?:
   return <Text style={[muted ? type.small : type.body, center && styles.center]}>{children}</Text>;
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
-}
-
 export function AmountPanel({ label, amount, children, stacked = false, plain = false }: {
   label: string; amount: string; children?: ReactNode; stacked?: boolean; plain?: boolean;
 }) {
@@ -260,12 +256,13 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
+// Every notice is a written note: a semibold line with no background or border, only its colour changes
+// (warn in #201; info, ok and error in #204, alternative A chosen by Ignacio on 8 Dec 2026).
 const NOTICE_TONES = {
-  info: { backgroundColor: color.softBlue, text: color.ink },
-  ok: { backgroundColor: color.softSage, text: color.sageText },
-  // A warning is a written note: dark gold text with no background or border (#201, chosen by Ignacio on 8 Dec 2026).
-  warn: { backgroundColor: undefined, text: color.goldText },
-  error: { backgroundColor: color.softDanger, text: color.danger },
+  info: { text: color.ink },
+  ok: { text: color.sageText },
+  warn: { text: color.goldText },
+  error: { text: color.danger },
 } as const;
 
 // Keep the same shared value when the text or tone changes. The wrapper stays in the layout flow.
@@ -297,11 +294,9 @@ function NoticeMotion({ children }: { children: ReactNode }) {
 
 export function Notice({ tone = 'info', children, animated = false }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode; animated?: boolean }) {
   const palette = NOTICE_TONES[tone];
-  const boxed = palette.backgroundColor !== undefined;
   const content = (
-    <View style={boxed ? [styles.notice, { backgroundColor: palette.backgroundColor }] : undefined} accessibilityLiveRegion="polite"
-      accessibilityRole={tone === 'error' ? 'alert' : undefined}>
-      <Text style={boxed ? [type.body, { color: palette.text, fontSize: 14 }] : [styles.noticeLine, { color: palette.text }]}>{children}</Text>
+    <View accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
+      <Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>
     </View>
   );
   return animated ? <NoticeMotion>{content}</NoticeMotion> : content;
@@ -547,34 +542,41 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
   );
 }
 
-export function ListItem({ title, detail, badge, onPress, accessibilityLabel, icon }: { title: string; detail?: string; badge?: string; onPress: () => void; accessibilityLabel?: string; icon?: IconName }) {
+export function ListItem({ title, detail, state, onPress, accessibilityLabel, icon }: {
+  title: string; detail?: string; state?: { label: string; tone?: StateTone }; onPress: () => void; accessibilityLabel?: string; icon?: IconName;
+}) {
   return (
-    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, detail, badge].filter(Boolean).join(', ')} style={styles.item}>
+    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, state?.label, detail].filter(Boolean).join(', ')} style={styles.item}>
       {icon ? <View style={styles.itemIcon}><Icon name={icon} size={22} /></View> : null}
       <View style={styles.flexText}>
         <Text style={type.strong}>{title}</Text>
-        {detail ? <Text style={type.small}>{detail}</Text> : null}
+        {state || detail ? (
+          <Text style={type.small}>
+            {state ? <StateText tone={state.tone}>{state.label}</StateText> : null}
+            {state && detail ? ' · ' : ''}
+            {detail}
+          </Text>
+        ) : null}
       </View>
-      {badge ? <Tag tone="neutral">{badge}</Tag> : <Icon name="chevron" size={18} tint={color.muted} />}
+      <Icon name="chevron" size={18} tint={color.muted} />
     </Tap>
   );
 }
 
-const TAG_TONES = {
-  blue: [color.softBlue, color.ink],
-  gold: [color.softGold, color.goldText],
-  sage: [color.softSage, color.sageText],
-  danger: [color.softDanger, color.danger],
-  neutral: ['rgba(46,74,99,0.07)', color.muted],
+const STATE_TONES = {
+  neutral: color.muted,
+  gold: color.goldText,
+  sage: color.sageText,
+  danger: color.danger,
 } as const;
+export type StateTone = keyof typeof STATE_TONES;
 
-export function Tag({ tone = 'blue', children }: { tone?: keyof typeof TAG_TONES; children: ReactNode }) {
-  const [bg, fg] = TAG_TONES[tone];
-  return (
-    <View style={[styles.tag, { backgroundColor: bg }]}>
-      <Text style={[styles.tagText, { color: fg }]}>{children}</Text>
-    </View>
-  );
+/**
+ * A state is one more word of its line, joined with « · », like «No se ofrece» on the Catálogo B card: no pill and
+ * no background, only semibold in its colour (#204, alternative B chosen by Ignacio on 8 Dec 2026).
+ */
+export function StateText({ tone = 'neutral', children }: { tone?: StateTone; children: ReactNode }) {
+  return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;
 }
 
 /**
@@ -627,8 +629,8 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
  * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
  * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
  */
-export function RecipeRow({ name, detail, note, action, stepper, below, first, inline }: {
-  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean;
+export function RecipeRow({ name, detail, note, action, stepper, below, first, inline, plain }: {
+  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean; plain?: boolean;
   action?: { label: string; accessibilityLabel: string; onPress: () => void; expanded?: boolean; disabled?: boolean; controlRef?: Ref<View> };
 }) {
   const text = (
@@ -648,7 +650,7 @@ export function RecipeRow({ name, detail, note, action, stepper, below, first, i
     </View>
   );
   return (
-    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, !first && styles.recipeLineBorder]}>
+    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, plain && styles.recipePlainLine, !first && styles.recipeLineBorder]}>
       <View style={styles.recipeRow}>
         <View style={styles.flex}>
           {action ? <Tap ref={action.controlRef} disabled={action.disabled} instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} expanded={action.expanded} style={styles.recipeTap}>{text}</Tap> : text}
@@ -1069,9 +1071,7 @@ export const styles = StyleSheet.create({
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
   backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
   backTap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, paddingRight: space.md },
-  card: { backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.md, ...shadow },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
-  notice: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
   noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },
   loadingMark: { width: 200, height: 87 },
@@ -1114,8 +1114,7 @@ export const styles = StyleSheet.create({
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
-  tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
-  tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
+  stateText: { ...type.small, fontFamily: fontAssets.sansSemibold },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepHit: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
@@ -1125,11 +1124,13 @@ export const styles = StyleSheet.create({
   stepInvalid: { color: color.danger },
   stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
   stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
-  recipeCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  // The order recipe sits on the cream (#204): each line keeps its thin line above and the group closes with one below.
+  recipeRows: { borderBottomWidth: 1, borderBottomColor: color.line },
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
+  recipePlainLine: { paddingLeft: 0, paddingRight: 0 },
   recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   recipeUnderlined: { flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },

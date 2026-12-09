@@ -56,7 +56,7 @@ vi.mock('./kit', () => {
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block,
+    Body: block, Eyebrow: block, Heading: block, Title: block,
     scalableSize: (size: number) => size,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block, Tag: block,
@@ -179,6 +179,12 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).toContain('$6.00');
     expect(detail).toContain('$10.00');
     expect(detail).toMatch(/data-uri=""[^>]*data-fallback="mix"/);
+  });
+
+  it('escribe «Práctica» en la línea de clienta y folio, sin píldora (#204)', () => {
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, practice: true }, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).toMatch(new RegExp(order.folio + ' · Práctica<'));
+    expect(detail.match(/Práctica/g)).toHaveLength(1);
   });
 
   it('confirma la cancelación en una fila roja y conserva el pedido en una fila azul (#201)', () => {
@@ -438,7 +444,7 @@ describe('Pedidos en el árbol renderizado', () => {
       const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
       return {
         AmountPanel: ({ label, amount }: { label: string; amount: string }) => createElement('section', null, label, amount),
-        Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
+        Body: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block,
         BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null,
         Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
         useBack: () => {},
