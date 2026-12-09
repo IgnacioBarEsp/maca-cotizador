@@ -91,7 +91,7 @@ Las floristas todavía no usan el sistema en su trabajo, por lo que esta secció
 | 23 de agosto de 2026 | Propuesta del sistema en 15 diapositivas | La titular escribió que se quedaron sin palabras al verla y que la idea estaba muy bien planteada, «con todas las alternativas para cotizar» |
 | 1 de octubre de 2026 | Informe de avance | La socia lo calificó como un gran avance |
 | 28 de noviembre de 2026 | Video de demostración del cotizador, de un minuto y medio | La titular lo encontró «súper intuitivo», pensó que no les costaría aprender a usarlo y que ayudaría a reducir el tiempo de cotizar. La socia dijo que, además de bonito, era «súper práctico» |
-| Principios de diciembre de 2026 | Avance de la página de catálogo para clientes, que la propuesta planteaba como posibilidad adicional | La socia la revisó en el celular y en la computadora, le pareció muy bonita, pidió agregar TikTok y señaló una foto de ramo invertida |
+| 7 de diciembre de 2026 | Avance de la página de catálogo para clientes, que la propuesta planteaba como posibilidad adicional | La socia la revisó en el celular y en la computadora, le pareció muy bonita, pidió agregar TikTok y señaló una foto de ramo invertida |
 
 *Nota.* Elaboración propia a partir de los mensajes del grupo de WhatsApp del proyecto (titular y socia de MACA, comunicaciones personales, 23 de agosto a diciembre de 2026). Se citan por rol y sin datos de contacto.
 
