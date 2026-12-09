@@ -37,7 +37,7 @@ Ninguna.
 
 ## Impact
 
-- [Issue #195](https://github.com/IgnacioBarEsp/maca-cotizador/issues/195) y el [plan de residencia](../../../docs/residencia/README.md).
+- [Issue #195](https://github.com/IgnacioBarEsp/maca-cotizador/issues/195) y el [plan de residencia](../../../../docs/residencia/README.md).
 - Superficies `ui` y `documentation`. Depende de #142, ya cerrado.
 - Archivos:
   - Cambian `landing/luz-de-tarde.js`, `landing/luz-de-tarde.css`, `landing/landings.js`, `landing/landings.css`, `landing/styles.css`, `landing/audio-controls.css`, `landing/index.html`, `landing/qa-luz-de-tarde.mjs` y `landing/README.md`.

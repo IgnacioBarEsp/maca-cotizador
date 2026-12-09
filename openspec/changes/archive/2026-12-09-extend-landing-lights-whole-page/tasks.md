@@ -53,8 +53,8 @@
 ## 7. Cierre
 
 - [x] 7.1 Actualizar `landing/README.md` y las guías de residencia que apliquen (`residency-state-review.json`). Registrar el desvío de la persistencia de la luz. Hecho (10 dic): la sección «Luz de tarde» del README describe el control, la hora de Zamora, la luz guardada (el desvío de #195) y el enlace que manda. «Pendientes para publicar» suma las copias del celular y `Range`. `residency-state-review.json` ya revisó las seis guías; la 04 recibe el hito al archivar.
-- [ ] 7.2 Completar `readiness.json`, correr `npm run sdd:ready:archive -- --change extend-landing-lights-whole-page --run-local` y resolver cada FAIL.
-- [ ] 7.3 Archivar con el OpenSpec local, ajustar los enlaces relativos a la nueva profundidad y abrir el PR. Ignacio aprueba la fusión.
+- [x] 7.2 Completar `readiness.json`, correr `npm run sdd:ready:archive -- --change extend-landing-lights-whole-page --run-local` y resolver cada FAIL.
+- [x] 7.3 Archivar con el OpenSpec local, ajustar los enlaces relativos a la nueva profundidad y abrir el PR. Ignacio aprueba la fusión.
 
 
 ## 8. Pulido de craft (auditoría del 8 dic 2026)

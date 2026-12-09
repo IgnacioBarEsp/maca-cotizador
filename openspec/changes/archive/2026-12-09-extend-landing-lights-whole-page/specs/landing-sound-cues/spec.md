@@ -10,7 +10,10 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dent
   - Noche desde 30 minutos después de la puesta hasta la salida, vista como Madrugada entre las 00:00 y la salida;
   - Atardecer desde 90 minutos antes de la puesta;
   - Día en el resto del día.
-- **AND** activar Música no cambia la luz.
+
+#### Scenario: Primera música según la hora
+- **WHEN** la persona activa Música por primera vez
+- **THEN** la luz no cambia: sigue la de la hora de Zamora, la del enlace o la que eligió a mano.
 
 #### Scenario: Hora solar en diciembre
 - **WHEN** la persona abre la página por primera vez el 5 de diciembre
@@ -34,8 +37,8 @@ La landing SHALL ofrecer tres luces, Día, Atardecer y Noche, con Madrugada dent
 - **THEN** las bandas claras de pasos, políticas, preguntas frecuentes y pie pasan a azul noche con texto marfil en Noche, y a un papel más cálido y oscuro en Atardecer.
 - **AND** el texto conserva un contraste de al menos 4,5:1.
 
-#### Scenario: Luz en Ajustes del celular
-- **WHEN** la pantalla mide menos de 560 px y la persona abre Ajustes
+#### Scenario: Luz en el engrane del celular
+- **WHEN** la pantalla mide menos de 560 px y la persona abre Ajustes (el engrane)
 - **THEN** la fila Luz muestra la línea de luz con sus cuatro radios y la luna como control, con las mismas funciones que el control del encabezado.
 
 #### Scenario: Movimiento reducido en Luz de tarde
