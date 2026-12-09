@@ -122,7 +122,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 - **Tecnológica:**
   - El reporte preliminar de agosto de 2026 planteó un sistema web y excluyó una aplicación móvil nativa.
   - En la etapa de arquitectura (ADR-001, aprobado el 3 de octubre de 2026) se decidió construir el sistema con un solo código que genera la aplicación web y, además, una aplicación instalable en Android (D-032). El motivo fue que las usuarias cotizan desde la tablet y el teléfono, que deben trabajar sin conexión y que sus datos deben quedar cifrados en el dispositivo.
-  - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se propone conservar el título registrado del proyecto, pendiente de confirmación del asesor interno (sección 2.8.2).
+  - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se conserva el título registrado del proyecto (sección 2.8.2).
 - **Fuera del alcance de la aplicación interna:** punto de venta, procesamiento o cobro de pagos, facturación electrónica, inventario, compras, proveedores, producción y mensajes automáticos a clientes.
 - **Catálogo para clientes:** se planteó como posibilidad condicionada y se implementó en un sitio web separado de la aplicación interna. La comprobación local verificó que se pueden explorar los ramos y preparar una solicitud por WhatsApp. El registro de alcance del proyecto documenta por separado la revisión final, el permiso escrito de MACA y la publicación.
 
@@ -134,7 +134,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 
 **Social.** El proyecto atiende a una microempresa dirigida por mujeres. Entre los establecimientos mipymes con régimen de persona física que nacieron o sobrevivieron hasta 2023, el 47.35 % tenía a una mujer como propietaria (INEGI, 2024). Una herramienta adecuada a su forma de trabajar contribuye a que una microempresa local sostenga su crecimiento sin depender de la memoria de sus dueñas.
 
-**Tecnológica y académica.** El proyecto integra competencias de Ingeniería en Tecnologías de la Información y Comunicaciones:
+**Tecnológica y académica.** El proyecto integra competencias de Ingeniería en Tecnologías de la Información y las Comunicaciones:
 - análisis de procesos y diseño centrado en el usuario (International Organization for Standardization [ISO], 2019);
 - bases de datos y desarrollo multiplataforma;
 - sincronización sin conexión, cifrado y protección de datos personales;
@@ -171,7 +171,7 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 | 5 | P1, P5 | Los criterios de aceptación del cotizador y de la cotización compartible se cumplen | Criterios del cotizador |
 | 6 | P2, P4, P5, P7 | Los criterios de aceptación de pedidos, pagos y agenda se cumplen, y los olvidos durante el piloto se registran (definidos en 1.4) | Criterios de pedidos y registro del piloto |
 | 7 | P2, P4 | Las pruebas automatizadas de sincronización y cifrado pasan, y la prueba con dos dispositivos reales se completa | Evidencia del bloque de calidad |
-| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de #23 | Criterios CA-SES-01 y CA-CAP-01 |
+| 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de medición por formulario | Criterios CA-SES-01 y CA-CAP-01 |
 | 9 | Todos | El sistema está desplegado, la capacitación se realizó y los manuales se entregaron | Acta de entrega y manuales |
 
 Fuente: elaboración propia.
@@ -182,7 +182,7 @@ Fuente: elaboración propia.
 
 **Variable dependiente:** el tiempo mediano de elaboración de una cotización.
 
-**Medición:** se usa el protocolo de #23 (D-050). Se cronometra el tiempo activo de cada cotización:
+**Medición:** se usa el protocolo de medición por formulario (D-050). Se cronometra el tiempo activo de cada cotización:
 - parte con la hoja de cálculo o la app abierta;
 - empieza al terminar de leer el encargo;
 - en los primeros cuatro casos, se detiene al obtener el precio final;

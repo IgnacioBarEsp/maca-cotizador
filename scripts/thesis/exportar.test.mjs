@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
-  assemble, findOnPath, normalizeLinks, publishPair, references, renderCover,
+  assemble, coverLogos, findOnPath, normalizeLinks, publishPair, references, renderCover,
   resolveExecutable, resolveTools,
 } from "./exportar.mjs";
 
@@ -17,6 +17,9 @@ test("la portada predeterminada muestra marcadores y escapa datos explícitos", 
   }
   assert.match(renderCover(template, { alumno: "Persona *Ficticia*" }), /Persona \\\*Ficticia\\\*/);
   assert.match(renderCover(template, { periodo: "Agosto–diciembre de 2026" }), /Agosto–diciembre de 2026/);
+  assert.match(document, /Asesor interno:\n/);
+  assert.match(document, /Asesor externo:\n/);
+  assert.match(renderCover(template, { etiquetaAsesorExterno: "Asesora externa" }), /Asesora externa:\n/);
   assert.throws(() => renderCover(template, { alumno: "Línea\n# título" }), /inválido/);
   assert.throws(() => renderCover(template, { unknown: "dato" }), /inválido/);
 });
@@ -33,6 +36,13 @@ test("la bibliografía preserva títulos, elimina duplicados y omite las notas d
     "Alpha, A. (2020). *Una fuente*. Editorial.",
     "Beta. (s. f.-a). *Manual*. https://example.org/manual/",
   ]);
+});
+
+test("la bibliografía imprime las rutas de archivo como texto normal", () => {
+  const input = "Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proyecto]. Repositorio maca-cotizador, `docs/residencia/03-decisions.md`.";
+  const [entry] = references(input);
+  assert.equal(entry, "Barboza Espinoza, I. (2026c). *Decisiones vigentes* [Documento interno del proyecto]. Repositorio maca-cotizador, docs/residencia/03-decisions.md.");
+  assert.doesNotMatch(entry, /`/);
 });
 
 test("los enlaces internos se convierten en anclas y los enlaces privados se retiran", () => {
@@ -77,8 +87,37 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     for (const index of ["CONTENTS", "FIGURES", "TABLES"]) assert.match(joined, new RegExp("THESISINDEX" + index));
     assert.ok(joined.indexOf("THESISINDEXFIGURES") < joined.indexOf("THESISINDEXTABLES"));
     assert.ok(joined.lastIndexOf("# Fuentes de información") > joined.indexOf("# CAPÍTULO V"));
+    writeFileSync(path.join(dir, "glosario.md"), "# Glosario\n\nIntro.\n\n## Florería\n\nTérminos.");
+    writeFileSync(path.join(dir, "anexos.md"), "# ANEXOS\n\n<!-- THESIS-GLOSARIO -->\n\n## Anexo B. Manual\n\nPendiente.");
+    const annexed = assemble(dir, template);
+    assert.match(annexed, /^## Anexo A\. Glosario$/m);
+    assert.match(annexed, /^### Florería$/m);
+    assert.ok(annexed.indexOf("## Anexo A. Glosario") < annexed.indexOf("## Anexo B. Manual"));
+    assert.ok(annexed.indexOf("# ANEXOS") > annexed.lastIndexOf("# Fuentes de información"));
+    rmSync(path.join(dir, "anexos.md"));
+    const plain = assemble(dir, template);
+    assert.match(plain, /^# Anexo A\. Glosario$/m);
+    assert.match(plain, /^## Florería$/m);
+    assert.doesNotMatch(plain, /^# Glosario$/m);
     rmSync(path.join(dir, "capitulo-4-metodologia.md"));
     assert.throws(() => assemble(dir, template), /Falta un capítulo requerido/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("los logotipos de portada se separan de los campos y se validan", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "thesis-logos-"));
+  try {
+    const logo = path.join(dir, "logo.png");
+    writeFileSync(logo, "png");
+    const { fields, logos } = coverLogos({ alumno: "Persona", logos: { arribaIzquierda: logo } });
+    assert.deepEqual(fields, { alumno: "Persona" });
+    assert.equal(logos.arribaIzquierda, path.resolve(logo));
+    assert.deepEqual(coverLogos({ alumno: "Persona" }).logos, {});
+    assert.throws(() => coverLogos({ logos: { centro: logo } }), /Logotipo de portada inválido/);
+    assert.throws(() => coverLogos({ logos: { arribaDerecha: path.join(dir, "logo.svg") } }), /Logotipo de portada inválido/);
+    assert.throws(() => coverLogos({ logos: { abajoDerecha: path.join(dir, "falta.png") } }), /No existe el logotipo/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,6 +1,6 @@
 # Glosario
 
-Los términos aparecen en los capítulos I a V. Las equivalencias de la interfaz se apoyan en el [plan de experiencia](../ux/05-plan-de-experiencia-maca.md) y las definiciones técnicas en el [marco teórico](capitulo-3-marco-teorico.md), el [diccionario de datos](../10-data-model.md) y el [desarrollo del sistema](capitulo-5-desarrollo.md).
+Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfaz se apoyan en el [plan de experiencia](../ux/05-plan-de-experiencia-maca.md) y las definiciones técnicas en el [marco teórico](capitulo-3-marco-teorico.md), el [diccionario de datos](../10-data-model.md) y el [desarrollo del sistema](capitulo-5-desarrollo.md).
 
 ## Florería y operación
 
@@ -24,7 +24,7 @@ Los términos aparecen en los capítulos I a V. Las equivalencias de la interfaz
 | Precio de referencia | Importe que el sistema calcula para orientar la decisión de las usuarias. |
 | Precio final | Importe que las usuarias deciden presentar al cliente. |
 | Precio de temporada | Valor aplicable en un periodo definido cuando se configura esa opción. |
-| Ramo especial | Propuesta de arreglo a medida. El capítulo V identifica este recorrido como pendiente. |
+| Ramo especial | Propuesta de arreglo a medida. En esta versión se muestra como «Muy pronto». |
 | Receta | Conjunto de flores e insumos y sus cantidades para un modelo o una cotización, con las variantes previstas. |
 | Reversa | Registro que corrige el efecto de un pago conservando la anotación original. |
 | Saldo | Diferencia entre el total del pedido y los pagos registrados. |
@@ -45,6 +45,7 @@ Los términos aparecen en los capítulos I a V. Las equivalencias de la interfaz
 | Criterio de aceptación | Condición observable que permite comprobar un requisito. |
 | Cola de operaciones | Almacén de operaciones pendientes de enviar al servicio de sincronización. |
 | Convergencia | Llegada de las copias del sistema a un estado compatible después de intercambiar cambios. |
+| Credencial de acceso (*token*) | Dato temporal que demuestra ante el servidor la identidad de quien vincula o usa la aplicación. |
 | Deuda técnica | Trabajo diferido cuyo costo o riesgo se registra para su seguimiento. |
 | Diseño centrado en el usuario | Proceso de diseño guiado por las tareas, el contexto y la evaluación con las personas usuarias. |
 | Entrega continua | Automatización de la verificación y de la preparación de versiones para un entorno definido. |
@@ -58,12 +59,14 @@ Los términos aparecen en los capítulos I a V. Las equivalencias de la interfaz
 | IndexedDB | Almacén local del navegador utilizado por la aplicación web. |
 | Instantánea | Copia de los datos de una cotización que conserva las condiciones utilizadas al emitirla. |
 | Integración continua | Ejecución automática de comprobaciones al incorporar cambios al proyecto. |
+| *Issue* o solicitud de trabajo | Registro en GitHub de una tarea, un problema o una mejora, con su descripción, criterios y avance. |
 | Modelo de datos | Conjunto de entidades, atributos, relaciones y reglas de los registros. |
 | OpenSpec y SDD | OpenSpec organiza los artefactos del desarrollo guiado por especificaciones. SDD designa ese enfoque de trabajo. |
 | Piloto | Uso acotado, planificado para observar el sistema en tareas reales antes de completar su entrega. |
 | Primer vistazo | Evaluación de la jerarquía visual con una captura desenfocada, con foco en la relación entre la información y la acción principal. |
 | Proyección pública | Selección de campos de una cotización o un pedido que pueden incluirse en la salida compartida. |
 | Prototipo | Representación que permite explorar o evaluar un recorrido antes de completarlo. |
+| Prototipo de prueba (*spike*) | Construcción pequeña y desechable que comprueba una duda técnica antes de decidir la arquitectura. |
 | Prueba en frío | Observación de si una persona que conoce el taller puede entender el propósito y la acción a partir de una captura. |
 | QA | Entorno de aseguramiento de calidad utilizado para ensayar el sistema y sus versiones. |
 | Restauración o *rollback* | Recuperación de una versión o estado previo conforme al procedimiento de reversión aplicable. |
