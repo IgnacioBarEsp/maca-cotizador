@@ -18,9 +18,13 @@ El detalle conserva las acciones vigentes, los importes derivados, el historial 
 
 ### Revisión visual
 
-| Elección | Huecos y distancia | Patrones | Símbolos | Familia |
-|---|---|---|---|---|
-| Elegido por delegación, [P-01 F′](../../../docs/residencia/ux/11-galeria.md#pantallas). Gemini y Codex favorecieron F; gemma-26b favoreció E. | La hora y la persona quedan junto al estado. El pie fijo deja el contenido desplazable. | Excepciones locales para tarjeta, barra, saldo acentuado y botón principal. Una sola hoja a la vez. | Los tres rótulos indican avance sin ofrecer navegación. El saldo se indica con palabras y monto. | Crema, serif, tinta y contorno de la casa. |
+| Revisión visual | Respuesta |
+|---|---|
+| Elegido por delegación | [P-01 F′](../../../docs/residencia/ux/11-galeria.md#pantallas). Gemini y Codex favorecieron F; gemma-26b favoreció E. |
+| Huecos y distancia | La hora y la persona quedan junto al estado. El pie fijo deja el contenido desplazable. |
+| Alcance de los patrones | Excepciones locales para tarjeta, barra, saldo acentuado y botón principal. Una sola hoja a la vez. |
+| Símbolos | Los tres rótulos indican avance sin ofrecer navegación. El saldo se indica con palabras y monto. |
+| Familia | Crema, serif, tinta y contorno de la casa. |
 
 E reduce la lectura pero pliega el compromiso de entrega. D alarga el recorrido. F′ deja una sola acción principal en el pie y usa el componente de contorno para el cobro.
 
