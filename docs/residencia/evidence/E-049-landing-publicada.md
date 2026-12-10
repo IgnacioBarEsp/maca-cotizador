@@ -1,0 +1,23 @@
+# E-049 · Publicación de la landing (#230)
+
+10 de diciembre de 2026. Evidencia parcial; el change sigue abierto.
+
+## Publicación y pruebas
+
+- **PASS**: Pages `maca-floreria`, cuenta Cloudflare de Ignacio (la misma del Worker); despliegue de producción `9ffe4472-f5e6-48ca-b915-6e958aa4d115`, [sitio](https://maca-floreria.pages.dev/) y [versión inmutable](https://9ffe4472.maca-floreria.pages.dev/). Desde la raíz del paquete `landing-dist`, `npx wrangler pages deploy . --project-name maca-floreria --branch main` compiló el Worker y subió el bundle de Functions. Wrangler 4.173.1 subió 49 archivos y reutilizó 222.
+- **PASS parcial, paquete**: `node landing/qa-paquete.mjs <paquete>` verificó 60 referencias locales de HTML y siete CSS, incluidas las precargas y los tres recursos 480w; los tres respondieron 200 `image/webp` en producción. Un GLB móvil respondió 200 `model/gltf-binary`. No se inspeccionaron todas las rutas dinámicas del catálogo.
+- **PASS parcial, HTTP**: portada 200 HTML, robots 200 texto, sitemap 200 XML y ruta inexistente 404. En estas respuestas se observaron CSP, HSTS y `nosniff`. CSS 200 `text/css`.
+- **PASS parcial, audio**: las rutas `assets/sonidos/afternoon-bloom.m4a` y `assets/sonidos/movil/afternoon-bloom.m4a` respondieron 200 con `Accept-Ranges: bytes`, 206 con `Content-Range: bytes 0-99/2144827` y `bytes 0-99/1439012` respectivamente, y 416 con `bytes */tamaño` para rango fuera del archivo. Ambas devuelven `audio/mp4`, caché `immutable` y `nosniff`. La prueba local `node landing/qa-rango-audio.mjs` pasó; Node advirtió que reinterpretó el módulo ES por ausencia de `type: module`, sin afectar las aserciones. La prueba no demuestra reanudación real en navegador.
+- **PASS Lighthouse móvil**: Edge 158 headless, Lighthouse 12.8.2, perfil móvil predeterminado, simulación y caché fría, `/?ambiente=dia`: rendimiento 92, 95, 91 (mediana **92**); accesibilidad, buenas prácticas y SEO 100 en las tres. LCP 3.1, 2.9, 3.2 s; TBT 0 ms. Sin advertencias de ejecución de Lighthouse. Los tres JSON están en `docs/residencia/private/orquestacion/LOGS/qa-CX-L01c/` local, fuera de Git.
+- **PASS**: `npm run openspec:validate` 19 PASS, 0 FAIL; `npm run project-os:check` y `npm run debt:check` pasaron tras los cambios principales de evidencia.
+- **WARN recuperación**: `wrangler pages deployment list` muestra también el anterior `fb70689d-5b68-4a9c-a1b5-137b8b7edc03`, con [URL propia](https://fb70689d.maca-floreria.pages.dev/). Su presencia permite preparar una reversión; no se ejecutó ni ensayó la promoción. Restaurar ese despliegue reintroduciría el fallo de Range registrado en la línea base.
+
+## Límites, costo y pendientes
+
+**SKIP**: reanudación real de `<audio>` en Edge, recorrido con teclado y lector, foco, movimiento reducido, 320/360/412 px y texto 200 %, carga/error, 3G, consola y comparación visual del despliegue. El host de control de navegador no estuvo disponible. Lighthouse no sustituye esas pruebas. **SKIP**: medición física en iPhone/Safari; no hay dispositivo. Safari no ofrece las mismas señales `requestIdleCallback` y `saveData`, por lo que no se extrapola la medición.
+
+El GLB observado se sirve completo y `model-viewer` utiliza descarga completa; Range no es requisito demostrado para esa carga. No se ha ensayado reanudación de GLB. La verificación de Search Console queda para Ignacio, con guía en [landing/README.md](../../../landing/README.md).
+
+Las peticiones que invocan Pages Functions cuentan en la cuota compartida de Workers Free de 100 000 solicitudes al día; los recursos estáticos que no invoquen Functions son gratuitos. Sin analítica real, un supuesto de 1 000 visitas/día y 5 solicitudes de audio por visita serían 5 000 invocaciones/día (5 % de la cuota, antes de otros Workers); no es pronóstico ni consumo observado. Confirma las rutas de invocación generadas y el plan/uso efectivo de la cuenta antes de afirmar costo cero real. El nivel gratuito anunciado cuesta 0 dentro de sus límites, sin activar servicios de pago. [Precios de Functions](https://developers.cloudflare.com/pages/functions/pricing/) y [rutas de invocación](https://developers.cloudflare.com/pages/functions/routing/).
+
+**FAIL gate de archivo**: `npm run sdd:ready:archive -- --change publish-landing-pages --run-local` se detuvo porque falta `openspec/changes/publish-landing-pages/residency-state-review.json`; la comprobación de fuentes privadas pasó. Siguen pendientes la revisión adversarial independiente de código y diseño, evidencias declaradas de las superficies, ensayo de recuperación y cierre por PR/CI. La publicación no equivale al cierre del change.

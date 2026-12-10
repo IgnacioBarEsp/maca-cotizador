@@ -7,7 +7,7 @@
 
 ## 2. Calidad y operación
 
-- [ ] 2.1 Medir Lighthouse móvil en el despliegue final: rendimiento, accesibilidad, buenas prácticas y SEO ≥ 90; guardar informes y condiciones.
+- [x] 2.1 Medir Lighthouse móvil en el despliegue final: rendimiento, accesibilidad, buenas prácticas y SEO ≥ 90; guardar informes y condiciones.
 - [ ] 2.2 Auditar accesibilidad con teclado, lector, movimiento reducido y tamaños móviles; corregir hallazgos y guardar evidencia.
 - [ ] 2.3 Escribir guía de Search Console con verificación por archivo y comprobarla con el titular cuando corresponda.
 - [ ] 2.4 Verificar estados de carga y error, conectividad limitada, comparación visual con #195 y plataformas; registrar evidencia de ui.

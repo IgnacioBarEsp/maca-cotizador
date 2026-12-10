@@ -264,7 +264,7 @@ Antes de subir esta página a internet, falta completar con la florería:
 2. **Dominio y hospedaje:** registrar o conectar el dominio oficial y publicar los archivos estáticos con HTTPS (por ejemplo, Cloudflare Pages o Netlify).
 3. **Revisión final:** validar descripciones de los 22 ramos, versión jumbo, modelos 3D y zonas de entrega en Zamora y Jacona.
 4. **Copias del celular en el paquete (red team del 10 dic, RT-C08):** `assets/sonidos/movil/` y `assets/3d-web-v2/movil/` no están en Git. Hasta 679 px la página pide esas copias sin volver al original si fallan, así que el paquete que se suba debe llevarlas, o el celular se queda sin música ni 3D.
-5. **El hospedaje atiende `Range` (RT-C10):** al salir del huevo cantado la música vuelve a su segundo con `currentTime`. `python -m http.server` no atiende `Range` y la regresa a 0; la prueba informada de Pages fb70689d devolvió 200 completo para audio y GLB: falla pendiente de resolver y verificar en el hospedaje final (#230).
+5. **El hospedaje atiende `Range` para audio (RT-C10):** la función de Pages devuelve respuestas parciales; la reanudación real en navegador queda pendiente de verificación. `python -m http.server` no atiende `Range`. La evidencia y sus límites están en [E-049](../docs/residencia/evidence/E-049-landing-publicada.md).
 
 ## Modelos 3D, versión 2 (28 de noviembre de 2026)
 
@@ -323,4 +323,12 @@ Necesitas acceso del titular al registrador del dominio y al proyecto de Cloudfl
 1. En Cloudflare, abre el proyecto Pages de MACA y entra en **Custom domains**. Agrega el dominio elegido. Lee las instrucciones que aparezcan para ese nombre: el dominio raíz y un subdominio pueden requerir configuraciones distintas.
 2. En el proveedor DNS autorizado, agrega exactamente los registros que indique Pages. Para un subdominio suele indicarse un CNAME hacia el nombre de Pages; para el dominio raíz Cloudflare puede pedir que la zona use sus nameservers. No borres registros existentes de correo u otros servicios. Cambiar nameservers afecta a toda la zona y debe hacerlo el titular después de revisar sus registros.
 3. Espera a que Pages marque el dominio activo y emita el certificado. Abre la dirección con HTTPS y comprueba portada, enlaces, 404, robots y recursos móviles. Si no aparece activo, revisa los registros y espera la propagación; no desactives HTTPS para forzarlo.
-4. Conserva la dirección `maca-floreria.pages.dev` y anota el estado previo del DNS. Si falla, restaura los registros anteriores y verifica la dirección de Pages. La verificación de Search Console por archivo se documentará en la tarea pendiente de #230.
+4. Conserva la dirección `maca-floreria.pages.dev` y anota el estado previo del DNS. Si falla, restaura los registros anteriores y verifica la dirección de Pages.
+
+### Publicar en Pages
+
+Prepara el paquete completo con los recursos locales ignorados por Git y los archivos versionados de `landing/`, incluida `functions/` en la raíz. Ejecuta `node landing/qa-paquete.mjs <paquete>` desde la raíz del repositorio. Desde la raíz **del paquete** ejecuta `npx wrangler pages deploy . --project-name maca-floreria --branch main`: Wrangler descubre `./functions` desde el directorio actual. Comprueba que la salida indique `Compiled Worker successfully` y `Uploading Functions bundle`; anota el identificador con `npx wrangler pages deployment list --project-name maca-floreria`. Verifica audio móvil y de escritorio con Range en el sitio público después de cada publicación. No publiques carpetas de fuentes originales ni capturas de QA.
+
+### Search Console: verificación por archivo
+
+Pendiente para Ignacio: con la cuenta autorizada, abre [Search Console](https://search.google.com/search-console/), agrega la propiedad de **prefijo de URL** `https://maca-floreria.pages.dev/` y elige archivo HTML. Descarga el archivo que Google entregue sin modificarlo; incorpóralo a la raíz del paquete de publicación y consérvalo en futuras publicaciones. Publica el paquete, abre la URL exacta indicada por Google sin iniciar sesión y confirma que devuelve el archivo; después pulsa **Verificar**. Envía `https://maca-floreria.pages.dev/sitemap.xml` en Sitemaps. No se ha realizado la verificación ni otorgado consentimiento. Un dominio propio necesitará su propia propiedad; la propiedad de tipo dominio requiere DNS, no archivo. [Instrucciones de Google](https://support.google.com/webmasters/answer/9008080?hl=es).

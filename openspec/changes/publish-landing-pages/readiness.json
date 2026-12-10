@@ -11,7 +11,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 20 PASS, 0 FAIL (10 dic 2026).",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md: 19 PASS, 0 FAIL (10 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
@@ -148,8 +148,8 @@
       "id": "adversarial-review",
       "kind": "manual",
       "status": "pending",
-      "ref": "openspec/changes/publish-landing-pages/tasks.md",
-      "justification": "Pendiente de evidencia para cierre.",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Evidencia parcial; revisión independiente pendiente.",
       "profileCondition": null
     },
     {
