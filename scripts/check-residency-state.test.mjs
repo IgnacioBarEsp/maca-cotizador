@@ -329,10 +329,10 @@ test('un change ui nuevo sin «Revisión visual», sin la elección de Ignacio o
   assert.match(missing.join('\n'), /Revisión visual/);
   const notChosen = [];
   validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio', 'Pendiente'), notChosen, '2026-12-10');
-  assert.match(notChosen.join('\n'), /qué eligió Ignacio/);
+  assert.match(notChosen.join('\n'), /qué se eligió y quién/);
   const noQuestions = [];
   validateDesignAudit(['documentation', 'ui'], '| Revisión visual | Elegido por Ignacio |', noQuestions, '2026-12-10');
-  assert.match(noQuestions.join('\n'), /qué eligió Ignacio/);
+  assert.match(noQuestions.join('\n'), /qué se eligió y quién/);
   assert.match(noQuestions.join('\n'), /huecos, alcance, símbolo, familia/);
 });
 
@@ -367,13 +367,28 @@ test('la tabla de E-043 pasa con la elección de Ignacio y no pasa con «Pendien
   assert.deepEqual(chosen, []);
   const pending = [];
   validateDesignAudit(['documentation', 'ui'], E043_TABLE('Pendiente | Pendiente | Pendiente'), pending, '2026-12-10');
-  assert.match(pending.join('\n'), /qué eligió Ignacio/);
+  assert.match(pending.join('\n'), /qué se eligió y quién/);
+});
+
+test('una elección por delegación pasa con su número de galería y no pasa sin él (#227)', () => {
+  const withGallery = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio el 10 de diciembre: estructura B', 'Elegido por delegación: estructura B, galería P-05'), withGallery, '2026-12-10');
+  assert.deepEqual(withGallery, []);
+  const rowForm = [];
+  validateDesignAudit(['documentation', 'ui'], E043_TABLE('— | B, P-12 | —').replace('Elegido por Ignacio', 'Elegido por delegación'), rowForm, '2026-12-10');
+  assert.deepEqual(rowForm, []);
+  const noGallery = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio el 10 de diciembre: estructura B', 'Elegido por delegación: estructura B'), noGallery, '2026-12-10');
+  assert.match(noGallery.join('\n'), /número de galería/);
+  const pending = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio el 10 de diciembre: estructura B', 'Elegido por delegación: pendiente, P-05'), pending, '2026-12-10');
+  assert.match(pending.join('\n'), /qué se eligió y quién/);
 });
 
 test('el gate lee la tabla: rechaza «pendiente», prosa sin tabla y respuestas vacías (#216, M1)', () => {
   const pendingInline = [];
   validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio el 10 de diciembre: estructura B', 'Elegido por Ignacio: pendiente'), pendingInline, '2026-12-10');
-  assert.match(pendingInline.join('\n'), /qué eligió Ignacio/);
+  assert.match(pendingInline.join('\n'), /qué se eligió y quién/);
   const prose = [];
   validateDesignAudit(['documentation', 'ui'], 'Revisión visual: elegido por Ignacio. Sin huecos, nada fuera de alcance, ningún símbolo doble y misma familia.', prose, '2026-12-10');
   assert.match(prose.join('\n'), /tabla «Revisión visual»/);

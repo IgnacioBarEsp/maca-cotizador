@@ -17,8 +17,8 @@ export const UI_CODE = /(^|[\\/])(product[\\/]app[\\/]src[\\/](ui|shell)[\\/].+|
 export const GATE = [
   'SISTEMA DE DISEÑO (docs/residencia/ux/08-protocolo-de-diseno.md): este pedido toca algo visible de la app.',
   '0) ¿Se arregla con un dato o un nombre? Si no, el modelo mental de las floristas, con su fuente.',
-  '1) Diez reglas y patrones con alcance: un patrón solo donde su tabla dice «Sí».',
-  '2) Ronda 1 con 2 o 3 estructuras, capturas a 360 × 800 y las cuatro preguntas; Ignacio elige antes del código.',
+  '1) Las diez reglas son el punto de partida, no un techo: gana la mejor variante, con investigación y críticas externas; si rompe una regla, se anota cuál y por qué.',
+  '2) Ronda 1 con 2 o 3 estructuras, capturas a 360 × 800 y las cuatro preguntas; se elige antes del código (por delegación o Ignacio) y queda en la galería 11 con su P-NN.',
   '3) Toda revisión adversarial de algo visible lleva sus dos mitades.',
 ].join('\n');
 

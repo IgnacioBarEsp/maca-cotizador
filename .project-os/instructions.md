@@ -64,8 +64,11 @@ critical documents within two links of `README.md` and `AGENTS.md`.
 
 Anything visible in the app (screen, prototype, button, label, color or motion), however small, follows
 `docs/residencia/ux/08-protocolo-de-diseno.md`: ten rules, patterns used only where their scope says yes,
-and two rounds. Ignacio chooses before any code. An adversarial review of a visible change always has both
-halves, code and design.
+and two rounds. A variant is chosen before any code: by delegation after the four questions and an outside critique,
+or by Ignacio. Every choice is recorded in the gallery `docs/residencia/ux/11-galeria.md`, and Ignacio can swap it at
+any time. The rules are a floor, not a ceiling. Choose the best variant, weighing industry research and outside
+critiques (other AIs, experts) above house habit. A rule it breaks is recorded with its reason and, if it holds for
+the whole app, rewritten. An adversarial review of a visible change always has both halves, code and design.
 
 ## Research library
 

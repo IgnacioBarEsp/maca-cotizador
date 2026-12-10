@@ -30,6 +30,7 @@ Dueños:
 | `docs/residencia/README.md` | proyecto | 111 líneas | Primero, en cada sesión | «Empieza aquí»: estado, fuentes y qué sigue | Se queda, con «Empieza aquí» arriba y el resto como índice completo |
 | `docs/residencia/guia/` (6 guías de Ignacio) | proyecto | — | Cuando Ignacio o un agente revisan la residencia | Entrada práctica de Ignacio | Se quedan. La 00 y la 03 abren con un aviso hacia «Empieza aquí» (contradicción 10) |
 | `docs/residencia/ux/08-protocolo-de-diseno.md` | proyecto | 105 líneas | Antes de cualquier cambio visible | Única fuente de diseño | Se queda (#216) |
+| `docs/residencia/ux/11-galeria.md` | proyecto | Una fila por pantalla (P-NN) | Al elegir o cambiar una variante; el gate de archivo pide su P-NN | Galería de variantes: quién eligió y por qué | Nuevo (#227) |
 | `docs/residencia/ux/10-flujos.md` y `product/app/src/flows/` | proyecto | 19 flujos, 24 pantallas y 35 acciones | Antes de diseñar una pantalla de la app; la prueba, en la CI de producto | Mapa de tareas y contrato de flujo | Nuevos (#219) |
 | `docs/residencia/ux/07` y `09` | proyecto | 130 y 124 líneas | No se cargan | Historia del diseño | Historia (#216) |
 | `openspec/specs/` | OpenSpec y proyecto | 18 capacidades | Al proponer o revisar | Comportamiento esperado | Se quedan; ver sección 4 |

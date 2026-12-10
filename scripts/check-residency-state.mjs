@@ -162,12 +162,16 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 // #150, protocolo 08: un change con superficie ui no se archiva sin la prueba en frío registrada en su
 // evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
 // Desde #216 (9 dic 2026) un change ui nuevo registra la «Revisión visual» del sistema de diseño (08): una tabla
-// con las cuatro preguntas respondidas y la elección de Ignacio. Los changes creados antes conservan la regla de la
+// con las cuatro preguntas respondidas y la elección. Desde #227 la elección puede ser de Ignacio o por delegación; la
+// segunda lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md) para que Ignacio la vea y la cambie.
+// Los changes creados antes conservan la regla de la
 // prueba en frío y el primer vistazo (#150, #154), para no bloquear lo que ya estaba en curso.
 export const VISUAL_REVIEW_FROM = '2026-12-09';
 const FOUR_QUESTIONS = [['huecos', /huecos?/i], ['alcance', /alcance/i], ['símbolo', /s[ií]mbolos?/i], ['familia', /familia/i]];
 const VISUAL_REVIEW = /revisi[oó]n visual/i;
-const CHOSEN = /elegid[oa] por Ignacio/i;
+const CHOSEN = /elegid[oa] por (Ignacio|delegaci[oó]n)/i;
+const DELEGATED = /elegid[oa] por delegaci[oó]n/i;
+const GALLERY = /\bP-\d{2,}\b/;
 const PENDING = /pendiente|por elegir|sin elegir|por decidir/i;
 
 export function changeCreatedOn(root, change) {
@@ -210,17 +214,24 @@ function visualReviewProblems(evidenceText) {
   }
   const problems = [];
   const choices = [];
+  const delegated = [];
   for (const cells of table) {
-    if (CHOSEN.test(cells[0] ?? '')) choices.push(...cells.slice(1));
-    else if (VISUAL_REVIEW.test(cells[0] ?? '')) {
+    if (CHOSEN.test(cells[0] ?? '')) {
+      choices.push(...cells.slice(1));
+      if (DELEGATED.test(cells[0])) delegated.push(cells.slice(1).join(' '));
+    } else if (VISUAL_REVIEW.test(cells[0] ?? '')) {
       for (const cell of cells.slice(1).filter((value) => CHOSEN.test(value))) {
         choices.push(cell.replace(CHOSEN, '').replace(/^[\s:,.;—–-]+/, ''));
+        if (DELEGATED.test(cell)) delegated.push(cell);
       }
     }
   }
   const answered = choices.filter((cell) => cell !== '' && !/^(no|[—–-])$/i.test(cell));
   if (choices.length === 0 || answered.length === 0 || choices.some((cell) => PENDING.test(cell))) {
-    problems.push('La tabla «Revisión visual» debe decir qué eligió Ignacio, sin «pendiente» (sistema de diseño 08, #216).');
+    problems.push('La tabla «Revisión visual» debe decir qué se eligió y quién («Elegido por Ignacio» o «Elegido por delegación»), sin «pendiente» (sistema de diseño 08, #216, #227).');
+  }
+  if (delegated.some((text) => !GALLERY.test(text))) {
+    problems.push('Una elección por delegación lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md), para que Ignacio pueda cambiarla (#227).');
   }
   const missing = [];
   for (const [name, pattern] of FOUR_QUESTIONS) {

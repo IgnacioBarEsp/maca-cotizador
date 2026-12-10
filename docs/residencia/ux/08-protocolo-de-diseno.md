@@ -4,6 +4,16 @@ Es la única fuente para diseñar o cambiar algo visible de la app. El contrato 
 los aprendizajes de #121 ([09](09-aprendizajes-121.md)) y las reglas de calibración R1 a R28 son historia: explican
 cómo se llegó aquí y no se leen para diseñar. La landing está cerrada (#195) y sus notas viven en `landing/README.md`.
 
+**Gana la mejor variante, no la más obediente (#227).** Estas reglas son el punto de partida, no un techo. Se elige la
+variante que mejor resuelve la tarea según:
+- las cuatro preguntas;
+- cómo lo resuelven los mejores de la industria (Apple, Material y apps premiadas);
+- las críticas externas, que pesan más que la costumbre de la casa: otras IAs y expertos.
+
+Si la variante de la casa es la mejor, se elige esa. Si la mejor rompe una regla, se elige igual: la evidencia dice qué
+regla rompe y por qué, y si vale para toda la app la regla se reescribe (`[Global]`). Nada de este archivo, del arnés
+o de las capturas de ejemplo detiene el trabajo: todo se puede auditar y mejorar.
+
 ## 1. Tokens
 
 Viven en `product/app/src/ui/theme.ts`. Un prototipo usa solo tokens de ese archivo; esta tabla fija el papel de los que se usan al diseñar.
@@ -86,17 +96,17 @@ Un patrón se usa solo donde dice «Sí». Parecerse a otra pantalla no es razó
    - ¿Algún símbolo significa dos cosas?
    - ¿Se siente de la misma familia que Clientes y Precios y descuentos?
    Lo que falle se corrige y se captura de nuevo.
-3. **Ignacio elige.**
-4. **Ronda 2, pulido.** Solo lo que pidió, con cambios que se notan. Si no cierra, se muestran la más simple y la mejor, y él decide.
+3. **Se elige y queda a la vista.** Por defecto elige el agente, por delegación: la recomendada, después de las cuatro preguntas y de una crítica externa. La pantalla entra en la [galería](11-galeria.md) con su número fijo (P-NN), sus variantes y el porqué. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
+4. **Ronda 2, pulido.** Solo lo que pidió, con cambios que se notan. Si no cierra, se programa la más simple y la mejor queda en la galería.
 5. **Cada corrección lleva etiqueta.** `[Local]` se anota en el archivo de esa pantalla. `[Global]` reemplaza a una de las diez reglas. Ante la duda, es local.
-6. **Se programa solo lo elegido.** La revisión adversarial lleva sus dos mitades; la de diseño usa las cuatro preguntas y los mínimos. La evidencia de un change `ui` lleva una fila «Revisión visual» con las cuatro preguntas respondidas y «Elegido por Ignacio».
+6. **Se programa solo lo elegido.** La revisión adversarial lleva sus dos mitades; la de diseño usa las cuatro preguntas y los mínimos. La evidencia de un change `ui` lleva una fila «Revisión visual» con las cuatro preguntas respondidas y «Elegido por Ignacio» o «Elegido por delegación» con su número de galería (P-NN).
 
 `npm run design:cold-open` es un diagnóstico opcional. No bloquea un turno ni un archivo.
 
 ## Pantallas de referencia
 
 Ayuda, Preferencias, Calcular porcentaje, Precios y descuentos, Clientes, la ficha de la clienta y el detalle del pedido
-(pantalla 1). Son ejemplos del ambiente, no reglas: se pueden criticar.
+(pantalla 1). Son ejemplos del ambiente, no reglas: se pueden criticar y mejorar, igual que las 6 capturas de ejemplo de Ignacio.
 
 ## Notas locales
 
