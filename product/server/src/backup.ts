@@ -36,6 +36,7 @@ import {
   RETENTION_KINDS,
   RETENTION_MAX_PAGES,
   readPeriods,
+  RETENTION_MAX_IMAGE_DELETES,
   retentionCutoffs,
   retentionPage,
   writeRetentionStatus,
@@ -90,17 +91,28 @@ export async function runRetention(env: Env, step: WorkflowStep): Promise<void> 
     });
     if (!plan) return;
     const totals: Record<RetentionKind, number> = { order: 0, quote: 0, client: 0 };
+    let imageBudget = RETENTION_MAX_IMAGE_DELETES;
+    let incomplete = false;
     // Orders first: an accepted quote loses its images once its order is anonymized in this same run.
     for (const kind of RETENTION_KINDS) {
-      for (let index = 0, after = 0; index < RETENTION_MAX_PAGES; index += 1) {
-        const page = await step.do(`retencion-${kind}-${index}`, () => retentionPage(env, kind, plan.cut, after, plan.at));
+      for (let index = 0, after = 0; ; index += 1) {
+        if (index === RETENTION_MAX_PAGES) {
+          incomplete = true;
+          break;
+        }
+        const budget = imageBudget;
+        const page = await step.do(`retencion-${kind}-${index}`, () => retentionPage(env, kind, plan.cut, after, plan.at, budget));
         totals[kind] += page.anonymized;
+        imageBudget -= page.deleted;
+        if (page.outOfBudget) incomplete = true;
         if (!page.full) break;
         after = page.lastRowid;
       }
     }
     await step.do('retencion-estado', async () => {
-      await writeRetentionStatus(env, { estado: 'ok', en: new Date().toISOString(), clientas: totals.client, pedidos: totals.order, cotizaciones: totals.quote });
+      // «incompleto»: the page limit or the image budget left work for the next run.
+      const estado = incomplete ? 'incompleto' : 'ok';
+      await writeRetentionStatus(env, { estado, en: new Date().toISOString(), clientas: totals.client, pedidos: totals.order, cotizaciones: totals.quote });
       return true;
     });
   } catch {

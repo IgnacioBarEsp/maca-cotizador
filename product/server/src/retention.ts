@@ -11,6 +11,8 @@ export const RETENTION_STATUS_KEY = 'retencion/estado';
 export const RETENTION_PAGE = 8;
 /** Pages per kind and day; whatever is left waits for the next run. */
 export const RETENTION_MAX_PAGES = 40;
+/** Image deletions per run: KV Free allows 1,000 writes a day, shared with the backup chunks (#97 review). */
+export const RETENTION_MAX_IMAGE_DELETES = 300;
 export const RETENTION_ACTOR = 'retencion';
 
 export type RetentionKind = 'order' | 'quote' | 'client';
@@ -34,10 +36,14 @@ export interface RetentionPage {
   skipped: number;
   lastRowid: number;
   full: boolean;
+  /** Images deleted from KV in this page. */
+  deleted: number;
+  /** The page stopped early because the image budget of the run ran out; the rest waits for the next run. */
+  outOfBudget: boolean;
 }
 
 export type RetentionStatus =
-  | { estado: 'ok'; en: string; clientas: number; pedidos: number; cotizaciones: number }
+  | { estado: 'ok' | 'incompleto'; en: string; clientas: number; pedidos: number; cotizaciones: number }
   | { estado: 'sin_plazos'; en: string }
   | { estado: 'error'; en: string };
 
@@ -101,7 +107,13 @@ async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): 
          OR (json_extract(fields, '$.status') = 'borrador' AND julianday(json_extract(fields, '$.createdAt')) < julianday(?2))
          OR (json_extract(fields, '$.status') = 'aceptada' AND EXISTS (
            SELECT 1 FROM records AS ord WHERE ord.entity = 'order' AND json_extract(ord.fields, '$.quoteId') = quote.id
-             AND json_extract(ord.fields, '$.anonymizedAt') IS NOT NULL)))
+             AND json_extract(ord.fields, '$.anonymizedAt') IS NOT NULL))
+         -- Accepted without a live order (never converted, or the order was deleted): the recipient period runs from acceptance.
+         OR (json_extract(fields, '$.status') = 'aceptada'
+           AND julianday(COALESCE(json_extract(fields, '$.acceptedAt'), json_extract(fields, '$.createdAt'))) < julianday(?1)
+           AND NOT EXISTS (
+             SELECT 1 FROM records AS ord WHERE ord.entity = 'order' AND ord.deleted_at IS NULL
+               AND json_extract(ord.fields, '$.quoteId') = quote.id AND json_extract(ord.fields, '$.anonymizedAt') IS NULL)))
      ORDER BY rowid LIMIT ?4`,
   ).bind(cut.recipient, cut.openQuote, after, RETENTION_PAGE).all<Candidate>();
   return results;
@@ -110,44 +122,35 @@ async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): 
 /**
  * Clients created before the period whose merge group has no open order and no order or quote created, sent or
  * delivered within it. The group is the main client and every client merged into it, so a merged-away duplicate is
- * cleared under the same rule. Counting recent quotes is more conservative than «sin compras».
+ * cleared under the same rule. Counting recent quotes is more conservative than «sin compras». The group check runs in
+ * SQL, so a page holds only clients to clear: active ones never fill the pages and hide inactive ones behind them.
  */
-async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<{ page: Candidate[]; idle: Candidate[] }> {
-  const { results: page } = await env.DB.prepare(
-    `SELECT rowid AS rowid__, id, revision, fields FROM records
-     WHERE entity = 'client' AND ${NOT_ANONYMIZED} AND rowid > ?2
-       AND julianday(json_extract(fields, '$.createdAt')) < julianday(?1)
-     ORDER BY rowid LIMIT ?3`,
+async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<Candidate[]> {
+  const { results } = await env.DB.prepare(
+    `WITH RECURSIVE
+       hop(start, node, depth) AS (
+         SELECT alias_id, target_id, 1 FROM client_alias
+         UNION ALL
+         SELECT hop.start, link.target_id, hop.depth + 1 FROM hop JOIN client_alias AS link ON link.alias_id = hop.node WHERE hop.depth < 32
+       ),
+       group_root(member, root) AS (SELECT start, node FROM hop WHERE node NOT IN (SELECT alias_id FROM client_alias)),
+       busy(root) AS (
+         SELECT COALESCE(group_root.root, json_extract(work.fields, '$.clientId')) FROM records AS work
+         LEFT JOIN group_root ON group_root.member = json_extract(work.fields, '$.clientId')
+         WHERE work.entity IN ('order', 'quote') AND work.deleted_at IS NULL AND json_extract(work.fields, '$.clientId') IS NOT NULL
+           AND ((work.entity = 'order' AND json_extract(work.fields, '$.state') NOT IN ('entregado', 'cancelado'))
+             OR julianday(json_extract(work.fields, '$.createdAt')) >= julianday(?1)
+             OR julianday(json_extract(work.fields, '$.sentAt')) >= julianday(?1)
+             OR julianday(json_extract(work.fields, '$.deliveredAt')) >= julianday(?1))
+       )
+     SELECT client.rowid AS rowid__, client.id, client.revision, client.fields FROM records AS client
+     LEFT JOIN group_root ON group_root.member = client.id
+     WHERE client.entity = 'client' AND client.deleted_at IS NULL AND json_extract(client.fields, '$.anonymizedAt') IS NULL
+       AND client.rowid > ?2 AND julianday(json_extract(client.fields, '$.createdAt')) < julianday(?1)
+       AND COALESCE(group_root.root, client.id) NOT IN (SELECT root FROM busy)
+     ORDER BY client.rowid LIMIT ?3`,
   ).bind(cut.client, after, RETENTION_PAGE).all<Candidate>();
-  if (page.length === 0) return { page, idle: [] };
-  const { results: aliases } = await env.DB.prepare('SELECT alias_id, target_id FROM client_alias').all<{ alias_id: string; target_id: string }>();
-  const target = new Map(aliases.map(({ alias_id, target_id }) => [alias_id, target_id]));
-  const rootOf = (id: string): string => {
-    const seen = new Set<string>();
-    let current = id;
-    while (target.has(current) && !seen.has(current)) {
-      seen.add(current);
-      current = target.get(current) as string;
-    }
-    return current;
-  };
-  const roots = new Set(page.map(({ id }) => rootOf(id)));
-  const members = new Map<string, string>();
-  for (const id of new Set([...roots, ...target.keys()])) {
-    const root = rootOf(id);
-    if (roots.has(root)) members.set(id, root);
-  }
-  const { results: active } = await env.DB.prepare(
-    `SELECT DISTINCT json_extract(fields, '$.clientId') AS client FROM records
-     WHERE entity IN ('order', 'quote') AND deleted_at IS NULL
-       AND json_extract(fields, '$.clientId') IN (SELECT value FROM json_each(?1))
-       AND ((entity = 'order' AND json_extract(fields, '$.state') NOT IN ('entregado', 'cancelado'))
-         OR julianday(json_extract(fields, '$.createdAt')) >= julianday(?2)
-         OR julianday(json_extract(fields, '$.sentAt')) >= julianday(?2)
-         OR julianday(json_extract(fields, '$.deliveredAt')) >= julianday(?2))`,
-  ).bind(JSON.stringify([...members.keys()]), cut.client).all<{ client: string }>();
-  const busy = new Set(active.map(({ client }) => members.get(client)));
-  return { page, idle: page.filter(({ id }) => !busy.has(rootOf(id))) };
+  return results;
 }
 
 function imageKeysOf(fields: Fields): string[] {
@@ -186,33 +189,48 @@ async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candi
       env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, candidate.id),
     ]);
     return true;
-  } catch {
-    // Changed meanwhile, by a device or a restore: the next run reads it again.
-    return false;
+  } catch (error) {
+    // Changed meanwhile, by a device or a restore: the guard aborted the batch and the next run reads it again. Any
+    // other failure (a D1 limit, a transient error) stops the run, so the status says «error» instead of «ok».
+    if (String(error).includes('abort_guard')) return false;
+    throw error;
   }
 }
 
-/** One page of one kind: reads candidates after a rowid, purges their images, then anonymizes each one. */
-export async function retentionPage(env: Env, kind: RetentionKind, cut: RetentionCutoffs, after: number, at: string): Promise<RetentionPage> {
-  let page: Candidate[];
-  let chosen: Candidate[];
-  if (kind === 'client') {
-    ({ page, idle: chosen } = await clientCandidates(env, cut, after));
-  } else {
-    page = kind === 'order' ? await orderCandidates(env, cut, after) : await quoteCandidates(env, cut, after);
-    chosen = page;
+/**
+ * One page of one kind: reads candidates after a rowid, purges their images, then anonymizes each one. A record is
+ * anonymized only when all its images fit in the image budget of the run; the ones that do not wait for the next run.
+ */
+export async function retentionPage(
+  env: Env, kind: RetentionKind, cut: RetentionCutoffs, after: number, at: string, imageBudget = RETENTION_MAX_IMAGE_DELETES,
+): Promise<RetentionPage> {
+  const page = kind === 'client' ? await clientCandidates(env, cut, after)
+    : kind === 'order' ? await orderCandidates(env, cut, after) : await quoteCandidates(env, cut, after);
+  const imagesOf = new Map(page.map((candidate) => [candidate, imageKeysOf(JSON.parse(candidate.fields) as Fields)]));
+  const keep = await protectedKeys(env, [...imagesOf.values()].flat());
+  const purge = new Set<string>();
+  const chosen: Candidate[] = [];
+  let outOfBudget = false;
+  for (const candidate of page) {
+    const fresh = (imagesOf.get(candidate) ?? []).filter((key) => !keep.has(key) && !purge.has(key));
+    if (purge.size + new Set(fresh).size > imageBudget) {
+      outOfBudget = true;
+      break;
+    }
+    for (const key of fresh) purge.add(key);
+    chosen.push(candidate);
   }
-  const images = chosen.flatMap((candidate) => imageKeysOf(JSON.parse(candidate.fields) as Fields));
-  const keep = await protectedKeys(env, images);
   // Images first: if the record batch fails afterwards, the record points to a missing image, the safe side.
-  for (const key of new Set(images)) if (!keep.has(key)) await env.KV.delete(`img:${key}`);
+  for (const key of purge) await env.KV.delete(`img:${key}`);
   let anonymized = 0;
   for (const candidate of chosen) if (await anonymizeRecord(env, kind, candidate, at)) anonymized += 1;
   return {
     anonymized,
-    skipped: page.length - anonymized,
-    lastRowid: page.at(-1)?.rowid__ ?? after,
-    full: page.length === RETENTION_PAGE,
+    skipped: chosen.length - anonymized,
+    lastRowid: (outOfBudget ? chosen : page).at(-1)?.rowid__ ?? after,
+    full: !outOfBudget && page.length === RETENTION_PAGE,
+    deleted: purge.size,
+    outOfBudget,
   };
 }
 

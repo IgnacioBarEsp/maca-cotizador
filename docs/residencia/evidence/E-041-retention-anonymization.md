@@ -83,4 +83,21 @@ La hizo Claude el 9 de diciembre de 2026, con las dos mitades, código y diseño
 - dos Minors corregidos: el desborde de meses al final del mes y la nota de Time Travel en el runbook;
 - los demás, aceptados con su razón.
 
-La tabla completa está en el [diseño del change](../../../openspec/changes/archive/2026-12-09-retention-anonymization/design.md). La revisión independiente de Codex queda pendiente para antes de fusionar el PR.
+La tabla completa está en el [diseño del change](../../../openspec/changes/archive/2026-12-09-retention-anonymization/design.md).
+
+### Segunda revisión, independiente (9 de diciembre de 2026)
+
+La hizo un subagente de Claude en un contexto limpio, con pruebas de sondeo. Codex no tenía cupo. Encontró 1 Major, 5 Minors y 2 Questions.
+
+| Hallazgo | Clase | Resolución |
+|---|---|---|
+| Las páginas de clientas incluían a las activas: con unas 320 activas antes, una inactiva nunca se alcanzaba y el estado decía `ok` | Major | Corregido: el filtro del grupo inactivo va en el SQL, con la cadena de `client_alias` resuelta en una consulta recursiva. Prueba: 10 activas antes de una inactiva y la primera página la anonimiza |
+| La venta de mostrador sobre un borrador anonimizado devolvía los datos personales | Minor | Corregido: se rechaza como `anonymized`. Prueba en `orders.test.ts` |
+| Una cotización aceptada sin pedido vivo, porque nunca se convirtió o porque se borró el pedido, no perdía sus imágenes | Minor | Corregido: el plazo de destinatarios corre desde `acceptedAt`. Prueba con las dos y con una de pedido abierto que se respeta |
+| Cualquier error del lote contaba como «saltado» y el estado decía `ok` | Minor | Corregido: solo la guarda `abort_guard` se salta; otro error detiene la corrida y el estado dice `error`. Pruebas de los dos caminos |
+| Un rezago de imágenes podía gastar las 1000 escrituras diarias de KV del plan Free y frenar el respaldo | Minor | Corregido: 300 imágenes por corrida y estado `incompleto`; el registro cuyas imágenes no caben espera. Prueba con un presupuesto de 2 |
+| Los datos personales siguen en los teléfonos: imágenes en caché `img:` y ediciones rechazadas | Minor | Pendiente para la app en [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222): limpiar la caché al recibir `anonymizedAt` y cambiar el aviso «vuelve a guardar», que pasa por el protocolo 08 |
+| Restaurar una copia mensual anonimiza todo | Question | Resuelta en el runbook: la mensual sirve solo para las cuentas cuando no queda una diaria |
+| Notas de pedido, motivos y títulos de cotización sobreviven a la retención | Question | Para MACA, con los plazos: coincide con la especificación; se revisa si el ADR pide más |
+
+Corridas después de los arreglos: Worker 146 de 146 (antes 141), script de restauración 7 de 7 y `tsc` sin errores. El aviso «code had hung» de workerd también sale en `main` (134 de 134), así que ya existía.

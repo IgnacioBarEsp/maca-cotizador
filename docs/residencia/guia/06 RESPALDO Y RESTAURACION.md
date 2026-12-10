@@ -25,7 +25,7 @@ Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-archite
   - borra la dirección, el destinatario, la tarjeta, quien recibió y las imágenes de un pedido entregado o cancelado hace más de `retentionRecipientDays` (30);
   - borra las imágenes de referencia de una cotización rechazada, cancelada, enviada sin respuesta (90 días) o en borrador (90 días).
 - **Qué conserva:** folio, fechas, montos, receta, origen y estado, con `anonymizedAt`. Los teléfonos reciben el cambio al sincronizar; una clienta anonimizada ya no aparece en la lista.
-- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó, `sin_plazos` o `error`, sin contenido. Si la retención falla, el respaldo del día sigue.
+- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó; `incompleto`, con las mismas cuentas, si el límite de páginas o el de 300 imágenes borradas por día dejó trabajo para la siguiente corrida; `sin_plazos` o `error`, sin contenido. Si la retención falla, el respaldo del día sigue.
 - **Gate:** no se cargan datos personales reales hasta que MACA confirme los plazos (D-019). Los de fábrica son los propuestos.
 
 ## Preparar el respaldo (una vez, al desplegar en las cuentas de MACA, #65)
@@ -50,7 +50,7 @@ Sin `BACKUP_PUBLIC_JWK`, el Workflow no escribe ningún trozo y el estado dice `
 ## Revisar cada semana
 
 - `respaldo/estado` debe decir `ok` con la fecha de ayer o de hoy. Si tiene más de 48 horas o dice `error`, revisar el Workflow `maca-respaldo` en el panel de Cloudflare.
-- `retencion/estado` debe decir `ok` con la misma fecha. Si dice `error`, revisar los pasos `retencion-…` del mismo Workflow; lo que no se anonimizó se intenta otra vez al día siguiente.
+- `retencion/estado` debe decir `ok` con la misma fecha; `incompleto` es normal mientras haya un rezago y baja solo. Si dice `error`, revisar los pasos `retencion-…` del mismo Workflow; lo que no se anonimizó se intenta otra vez al día siguiente.
 - Errores esperables del plan Free:
   - 10 ms de CPU por paso;
   - mil escrituras de KV al día;
@@ -101,7 +101,7 @@ Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma ba
    node scripts/respaldo.mjs restaurar --carpeta C:\ruta\copia --id AAAA-MM-DD --llave C:\ruta\privada.jwk --salida C:\ruta\restauracion.sql
    ```
 
-   `--id` también acepta una copia mensual, `mensual-AAAA-MM`: restaura sin datos personales, útil para las cuentas cuando ya no hay copia diaria.
+   `--id` también acepta una copia mensual, `mensual-AAAA-MM`: restaura sin datos personales y con `anonymizedAt` en todo: las clientas activas desaparecen de la app y un pedido abierto con envío pierde su dirección. Sirve solo para recuperar las cuentas cuando ya no queda ninguna copia diaria, nunca para seguir trabajando.
 
    El script verifica la huella de la llave, el SHA-256 y la etiqueta GCM de cada trozo, y las filas de cada tabla. Con otra llave, un trozo alterado o uno faltante, se detiene sin escribir nada. Imprime solo conteos. Borra el archivo de la llave al terminar.
 3. Crear una base nueva y aplicarle las migraciones:

@@ -158,6 +158,84 @@ describe('retención y anonimización (#97)', () => {
     expect((await fieldsOf('client', 'cl-abierta')).name).toBe('Clienta Abierta');
   });
 
+  it('una página de clientas trae solo las inactivas, aunque haya muchas activas antes', async () => {
+    const cut = retentionCutoffs({ clientMonths: 24, recipientDays: 30, openQuoteDays: 90 }, new Date());
+    for (let index = 0; index < RETENTION_PAGE + 2; index += 1) {
+      await put('client', `cl-activa-${index}`, clientRecord(800, 'Clienta Activa'));
+      await put('quote', `c-activa-${index}`, { ...author, status: 'borrador', createdAt: ago(5), clientId: `cl-activa-${index}`, title: 'Ramo ficticio' });
+    }
+    await put('client', 'cl-detras', clientRecord(800, 'Clienta Detrás'));
+
+    const page = await retentionPage(env, 'client', cut, 0, new Date().toISOString());
+
+    expect(page).toMatchObject({ anonymized: 1, skipped: 0, full: false });
+    expect(await fieldsOf('client', 'cl-detras')).not.toHaveProperty('name');
+    expect((await fieldsOf('client', 'cl-activa-0')).name).toBe('Clienta Activa');
+  });
+
+  it('purga la cotización aceptada sin pedido vivo y respeta la que tiene un pedido abierto', async () => {
+    const [orphan, deletedOrder, live] = Array.from({ length: 3 }, imageKey) as [string, string, string];
+    const accepted = (key: string): Fields => ({ ...author, title: 'Ramo ficticio', status: 'aceptada', createdAt: ago(60), acceptedAt: ago(40), imageKeys: JSON.stringify([key]) });
+    await put('quote', 'c-sin-pedido', accepted(orphan));
+    await put('quote', 'c-pedido-borrado', accepted(deletedOrder));
+    await put('order', 'p-borrado', deliveredOrder(45, { quoteId: 'c-pedido-borrado' }));
+    await env.DB.prepare("UPDATE records SET deleted_at = ? WHERE entity = 'order' AND id = 'p-borrado'").bind(ago(44)).run();
+    await put('quote', 'c-con-pedido', accepted(live));
+    await put('order', 'p-abierto-viva', { ...deliveredOrder(45, { quoteId: 'c-con-pedido' }), state: 'confirmado' });
+    for (const key of [orphan, deletedOrder, live]) await env.KV.put(`img:${key}`, 'imagen');
+
+    await runRetention(env, step);
+
+    for (const id of ['c-sin-pedido', 'c-pedido-borrado']) expect(await fieldsOf('quote', id)).toMatchObject({ anonymizedAt: expect.any(String) });
+    for (const key of [orphan, deletedOrder]) expect(await env.KV.get(`img:${key}`)).toBeNull();
+    expect((await fieldsOf('quote', 'c-con-pedido')).imageKeys).toBe(JSON.stringify([live]));
+    expect(await env.KV.get(`img:${live}`)).toBe('imagen');
+  });
+
+  it('un registro cambiado entre la lectura y la escritura se salta; otra falla detiene la corrida', async () => {
+    const cut = retentionCutoffs({ clientMonths: 24, recipientDays: 30, openQuoteDays: 90 }, new Date());
+    await put('order', 'p-carrera', deliveredOrder(50, { imageKeys: '[]' }));
+    const withBatch = (batch: (statements: D1PreparedStatement[]) => Promise<D1Result[]>) => ({
+      ...env,
+      DB: new Proxy(env.DB, {
+        get(target, property) {
+          if (property === 'batch') return batch;
+          const value = Reflect.get(target, property, target) as unknown;
+          return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+        },
+      }),
+    }) as Env;
+    const raced = withBatch(async (statements) => {
+      await env.DB.prepare("UPDATE records SET revision = revision + 1 WHERE entity = 'order' AND id = 'p-carrera'").run();
+      return env.DB.batch(statements);
+    });
+    expect(await retentionPage(raced, 'order', cut, 0, new Date().toISOString())).toMatchObject({ anonymized: 0, skipped: 1 });
+    expect((await fieldsOf('order', 'p-carrera')).recipientName).toBe('Destinataria Ficticia');
+
+    const broken = withBatch(async () => { throw new Error('D1_ERROR: falla transitoria simulada'); });
+    await expect(retentionPage(broken, 'order', cut, 0, new Date().toISOString())).rejects.toThrow('falla transitoria');
+    await runRetention(broken, step);
+    expect(JSON.parse((await env.KV.get(RETENTION_STATUS_KEY)) ?? '{}')).toEqual({ estado: 'error', en: expect.any(String) });
+  });
+
+  it('el borrado de imágenes respeta el presupuesto de escrituras de KV y deja el resto para otra corrida', async () => {
+    const cut = retentionCutoffs({ clientMonths: 24, recipientDays: 30, openQuoteDays: 90 }, new Date());
+    const keys = Array.from({ length: 3 }, imageKey);
+    for (const [index, key] of keys.entries()) {
+      await put('order', `p-cupo-${index}`, deliveredOrder(50, { imageKeys: JSON.stringify([key]) }));
+      await env.KV.put(`img:${key}`, 'imagen');
+    }
+
+    const page = await retentionPage(env, 'order', cut, 0, new Date().toISOString(), 2);
+
+    expect(page).toMatchObject({ deleted: 2, outOfBudget: true, full: false });
+    for (const index of [0, 1]) expect(await fieldsOf('order', `p-cupo-${index}`)).not.toHaveProperty('recipientName');
+    expect(await env.KV.get(`img:${keys[2]}`)).toBe('imagen');
+    expect((await fieldsOf('order', 'p-cupo-2')).recipientName).toBe('Destinataria Ficticia');
+    expect(await retentionPage(env, 'order', cut, 0, new Date().toISOString(), 2)).toMatchObject({ anonymized: 1, outOfBudget: false });
+    expect(await env.KV.get(`img:${keys[2]}`)).toBeNull();
+  });
+
   it('resta meses de calendario sin desbordarse al final del mes', () => {
     const periods = { clientMonths: 1, recipientDays: 30, openQuoteDays: 90 };
     expect(retentionCutoffs(periods, new Date('2027-03-31T09:00:00Z')).client).toBe('2027-02-28T09:00:00.000Z');
