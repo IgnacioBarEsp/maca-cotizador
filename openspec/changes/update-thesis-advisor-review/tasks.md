@@ -20,6 +20,8 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Lenguaje llano, figuras y fuentes de MACA (D7). Evidencia: cero tramos con formato de código en los capítulos; Figuras 2.1, 2.2 y 4.1 en `figuras/`; §4.2.2, §4.5.3, §5.6, §6.5, Tabla 6.4 y Figura 5.9 nuevas; pasada editorial sin menciones vencidas de la sesión del 2 o 3 de diciembre; `node --test scripts/thesis/exportar.test.mjs`, 8 PASS y 0 FAIL; 134 enlaces y 0 rotos.
 - [x] Ajustes del autor al PDF de avance (8 dic). Evidencia: §4.2.2 con la ponencia en CONASIE 2026 y la referencia Barboza Espinoza (2026x); portada sin leyenda de versión de avance; sin notas al autor o al asesor ni elecciones atribuidas al residente; resumen de 248 palabras sobre el proyecto; marcas `[PENDIENTE]` sustituidas por redacción de avance con «(por revisar)» en 9 lugares; Tabla 6.4 fechada el 7 de diciembre; §6.7 retirada porque no hubo actividades sociales; especificación delta ajustada.
 - [x] Límites de la prueba en frío y del primer vistazo en §6.3 (9 dic). Evidencia: [E-042](../../../docs/residencia/evidence/E-042-design-test-limits.md), con las dos rondas de «Cómo llegar», la acción esperada mal escrita y la variación del modelo, sin imágenes; párrafo nuevo en `capitulo-6-resultados.md`.
+- [x] Aplicar correcciones parciales de la revisión CX-T01 a los capítulos y al diseño. Evidencia: cambios en los capítulos I, II, IV, V y VI, introducción, resumen, conclusiones y `design.md`; detalle y pendientes en el informe privado CX-T01b.
+- [ ] Completar la revisión CX-T01, en particular el orden y la reasignación de las referencias APA, y verificar todos los hallazgos antes de cerrar.
 
 ## Calidad y cierre
 
