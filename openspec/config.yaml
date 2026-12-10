@@ -4,8 +4,8 @@ context: |
   Environment bootstrap and technical discovery are closed. The production architecture is approved in
   docs/residencia/08-architecture-decision.md (ADR-001, 2026-10-03; decisions D-032 to D-041): Expo SDK 57,
   SQLCipher on mobile and passphrase-encrypted IndexedDB on the web, one Cloudflare Worker with D1 and KV,
-  Firebase Auth only at device link time, and the own sync protocol v1. No product code exists yet, and the
-  gates in ADR-001 section 12 are still open. The repository uses create-project-engineering-os 1.0.0 (Node
+  Firebase Auth only at device link time, and the own sync protocol v1. Product code lives in product/ and
+  enters only through complete SDD changes. The repository uses create-project-engineering-os 1.0.0 (Node
   ^22.22.0 || ^24.18.0). Per D-042 (which partly supersedes D-038), a product change adds or modifies product
   code, dependencies, configuration, schemas or migrations in code, server contracts, builds or deployments;
   design-only changes are not product changes. A product change lists in its readiness surfaces every ADR-001
@@ -19,14 +19,14 @@ context: |
   architecture is approved. The product data dictionary is docs/residencia/10-data-model.md (D-044) and the
   acceptance criteria per module are docs/residencia/11-acceptance-criteria.md; the closing plan is D-043.
 
-  Read AGENTS.md, docs/engineering/README.md, the active issue, the applicable master plan, and the bounded
-  change context before creating artifacts. Current code/runtime/tests describe real state; active specs
+  Start at docs/residencia/README.md («Empieza aquí») and docs/engineering/MAPA_DE_CONTEXTO.md, then read the
+  active issue, the plan it names and the bounded change context before creating artifacts. Visible changes follow
+  docs/residencia/ux/08-protocolo-de-diseno.md (#216). Current code/runtime/tests describe real state; active specs
   describe expected behavior; operating instructions describe process; Project and CI describe daily and
   automatic evidence. Archived changes are history, not automatic current policy.
 
-  Use NORMAL mode for decisions and CAVEMAN only for mechanical work after design/spec approval. Preserve
-  unrelated work, keep one large change active, never expose secrets, and keep external mutations,
-  authentication, cost, license, branch protection, merge, and release behind explicit human gates.
+  Preserve unrelated work, never expose secrets, and keep external mutations, authentication, cost, license,
+  branch protection, merge, and release behind explicit human gates.
 
 rules:
   proposal:
@@ -45,6 +45,6 @@ rules:
   tasks:
     - "Keep tasks small, ordered and independently reviewable."
     - "Mark a task complete only after its named evidence exists."
-    - "Include active-profile validations, negative cases, adversarial review, readiness and archive gates."
+    - "Include the validations of the declared surfaces, negative cases, adversarial review, readiness and archive gates."
     - "Before archive run `npm run sdd:ready:archive -- --change <kebab-case> --run-local` and resolve every FAIL."
     - "Do not interpret missing, skipped or cancelled checks as success."

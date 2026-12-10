@@ -4,21 +4,10 @@ Generated mirror from `.project-os/`. Do not edit directly.
 
 # Universal Engineering Operating System
 
-Environment bootstrap and technical discovery are closed, and the production architecture is approved in
-`docs/residencia/08-architecture-decision.md` (ADR-001). Product dependencies and product code enter only
-through complete SDD changes that declare their product surfaces (D-042); the residency context starts at
-`docs/residencia/README.md`. The constructor `stage` value stays `environment-bootstrap` only because the
-installed constructor supports no other stage.
-
-## Required sequence
-
-1. Bootstrap the universal core and run the read-only doctor.
-2. Complete manual repository, GitHub Project, permission, and secret gates.
-3. Verify harness parity with `sync --check`.
-4. Start product discovery only after the bootstrap evidence is accepted.
-5. Compare technical options only after discovery is approved.
-6. Record the selected technical profile as a versioned decision before installing product dependencies.
-7. Start product code through a complete SDD change.
+Bootstrap, technical discovery and the production architecture are closed: ADR-001 is in
+`docs/residencia/08-architecture-decision.md`. Start every session at `docs/residencia/README.md` («Empieza aquí»).
+Product code enters only through complete SDD changes that declare their surfaces (D-042). The constructor
+`stage` value stays `environment-bootstrap` only because the installed constructor supports no other stage.
 
 ## SDD flow
 
@@ -29,10 +18,8 @@ issue -> enrich -> DoR -> propose -> apply -> QA -> adversarial review
 -> DoD -> archive/sync -> PR/CI/merge -> issue close
 ```
 
-- Create or reuse the issue and Project item before proposing.
-- Preserve the original issue text and append an enriched section.
+- Create or reuse the issue and its Project item; preserve the original issue text and append an enriched section.
 - Run `npm run sdd:ready:propose -- --issue <number>` before creating change artifacts.
-- Keep one large change active at a time.
 - Use local, exactly pinned OpenSpec; never fall back to a global or floating CLI.
 - Requirements use SHALL and scenarios use WHEN/THEN.
 - Every versionable change includes a concise TLDR, a bounded brownfield baseline, tasks, readiness
@@ -43,6 +30,10 @@ issue -> enrich -> DoR -> propose -> apply -> QA -> adversarial review
 
 Manual interviews, OAuth consent, cost approvals, branch protection, and irreversible decisions are
 traceable gates. They are not fictitious OpenSpec changes unless they produce versioned repository output.
+
+Each change declares its product surfaces (`ui`, `backend-api`, `data-migration-sync` and others) in
+`readiness.json`, and the archive gate asks for their evidence (D-042). The constructor profiles below stay inactive
+repository-wide until a published constructor verifies their records; «inactive» never makes that evidence optional.
 
 ## Sources of truth
 
@@ -56,15 +47,9 @@ Use this precedence and report contradictions instead of resolving them silently
 6. Issues, pull requests, captures, reports, and approvals provide manual evidence.
 7. Archived changes provide history; they are not automatically current policy.
 
-See `docs/engineering/SOURCES_OF_TRUTH.md`.
-
-## Working modes
-
-- **NORMAL:** use for architecture, scope, product, risk, maintenance, evidence, and trade-off decisions.
-- **CAVEMAN:** use only after design/spec approval for mechanical file generation, imports, fixtures,
-  defined tests, lint/type corrections, validations, and checkbox updates.
-
-If a new decision appears during CAVEMAN, return to NORMAL and update the approved artifacts first.
+The context map, with every source an agent loads and its owner, is `docs/engineering/MAPA_DE_CONTEXTO.md`.
+Engineering rules start at `docs/engineering/README.md`. Prefer the smallest authoritative context and keep
+critical documents within two links of `README.md` and `AGENTS.md`.
 
 ## Safety and evidence
 
@@ -77,6 +62,7 @@ If a new decision appears during CAVEMAN, return to NORMAL and update the approv
 - Unexpected warnings and logs are test evidence and must be classified.
 - Keep rollback concrete and proportional to the change.
 - Use `PASS`, `FAIL`, `WARN`, and `SKIP` precisely. `SKIP` never means a check passed.
+- Never stage `docs/residencia/private/`; `npm run residency:state:check` fails if a private file is tracked.
 
 ## Design gate (every visible change)
 
@@ -85,31 +71,13 @@ Anything visible in the app (screen, prototype, button, label, color or motion),
 and two rounds. Ignacio chooses before any code. An adversarial review of a visible change always has both
 halves, code and design.
 
-## Context engineering
-
-Start from `docs/engineering/README.md`. Prefer the smallest authoritative
-context and keep critical documents within two links of `README.md` and `AGENTS.md`. Use structural code
-intelligence for architecture and impact when it is healthy, line-level tools only when needed, and direct
-reads for documentation and generated files.
-
 ## Research library
 
-Every piece of research (websites, libraries, articles, tools) is recorded in Ignacio's research library,
-`C:\Users\RitualDesktop\Documents\Projects\Investigaciones valiosas\README.md`, with what it contains, what
-it was used for (project, request and date), what was learned and what else it can serve, plus license and
-limits when known. Check the library before searching again. Record only URLs and learnings: never captures,
-photos, client data, prices or private links.
-
-The library exists only on Ignacio's PC; elsewhere, skip this step. The rule was found uncommitted in the main
-checkout on 9 Dec 2026 and versioned by #217.
-
-## Universal architecture guidance
-
-Use lightweight strategic domain modeling only when product discovery justifies it: glossary, bounded
-contexts, entity owners, invariants, and contracts between contexts. Do not infer distributed services,
-command/query separation, event streams, or any other implementation pattern from that modeling.
-
-Conditional profiles remain inactive until an approved technical decision enables them.
+On Ignacio's PC, every piece of research (websites, libraries, articles, tools) is recorded in
+`C:\Users\RitualDesktop\Documents\Projects\Investigaciones valiosas\README.md`: what it contains, what it was used
+for (project, request and date), what was learned, what else it can serve, and license and limits when known. Check
+it before searching again. Record only URLs and learnings: never captures, photos, client data, prices or private
+links. Elsewhere, skip this step.
 
 ### documentation
 
@@ -149,29 +117,29 @@ Globs: `**/*`
 
 - Preserve unrelated work and stop on overlapping changes.
 - Never expose secret values; document only environment variable names.
-- Use the active evidence profile and keep rollback proportional.
+- Use the evidence the change declares for its surfaces and keep rollback proportional.
 - Do not mark work complete without observable evidence.
 
 ### adversarial-review
 
 Attempt to refute the implementation and classify findings before closure.
 
-Estado: inactiva.
+Estado: activa.
 
 - Review from an independent or clean context.
 - Classify findings as Blocker, Major, Minor, or Question.
 - When the change touches anything visible, review both halves, code and design (docs/residencia/ux/08-protocolo-de-diseno.md), using its four questions and minimums.
 - Correct all Blockers and Majors before closure.
-- Use the adversarial checklist in AGENTS.md when the harness cannot invoke this skill.
+- When the harness cannot invoke this skill, apply these same instructions as AGENTS.md lists them.
 
 ### evidence-capture
 
-Collect automatic and manual evidence using the active profile.
+Collect the automatic and manual evidence that the change declares for its surfaces.
 
-Estado: inactiva.
+Estado: activa.
 
 - Read .project-os/profiles.json.
-- Run only validations from active profiles.
+- Run the validations of the active profiles and the evidence the change declares in readiness.json.
 - Attach evidence references to the issue or pull request.
 - Never convert missing, skipped, or cancelled evidence to PASS.
 
@@ -179,7 +147,7 @@ Estado: inactiva.
 
 Enrich an issue without replacing its original text.
 
-Estado: inactiva.
+Estado: activa.
 
 - Append context, observable criteria, dependencies, surfaces, risks, evidence, rollback, and non-goals.
 - Record owner, state, and manual gates.

@@ -1,10 +1,36 @@
 # Residencia MACA — contexto del producto
 
+## Empieza aquí
+
+Estado al 9 de diciembre de 2026:
+- la residencia termina el 18 de diciembre;
+- la landing está cerrada (#195);
+- el repositorio quedó limpio (#217);
+- el diseño tiene una sola fuente (#216);
+- las instrucciones de los agentes dicen la verdad (#218);
+- la app sigue en su rediseño por flujos.
+
+Lee primero, en este orden:
+
+1. Este archivo y el [tablero del proyecto](https://github.com/users/IgnacioBarEsp/projects/2), que dice qué está en curso.
+2. [El mapa de contexto](../engineering/MAPA_DE_CONTEXTO.md): qué carga un agente, quién es su dueño y qué gana ante una contradicción.
+3. [El sistema de diseño](ux/08-protocolo-de-diseno.md), antes de cualquier cambio visible.
+4. Las specs activas de `openspec/specs/` que toque tu change.
+
+Lo que sigue:
+- [#219](https://github.com/IgnacioBarEsp/maca-cotizador/issues/219) mapea los flujos de la app y su contrato;
+- [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) es el paraguas del rediseño de la app;
+- [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) reúne los flujos graves.
+
+El cuerpo de #144 es historia de arranque. El prompt maestro v2 de [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) («flujos primero») sigue siendo el plan del rediseño de la app. Si algo choca con este archivo, gana este.
+
+## Qué es este directorio
+
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **9 de diciembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
-## Lectura recomendada
+## Índice completo
 
 1. [Contexto y fuentes](00-context-and-sources.md): problema, alcance y cómo tratar los insumos de la florería.
 2. [Promesas del producto](01-promise-registry.md): qué se entregará y qué sigue siendo una posibilidad condicionada.

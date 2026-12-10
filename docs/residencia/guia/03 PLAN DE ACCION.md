@@ -2,6 +2,8 @@
 
 Actualizado: **27 de noviembre de 2026**. El tablero conserva tareas, estados y fechas objetivo. Esta guía explica el orden.
 
+> El plan de esta guía es del 27 de noviembre. El estado al día y el siguiente issue están en [«Empieza aquí»](../README.md#empieza-aquí) (#218). Desde #216 la única fuente de diseño es [08](../ux/08-protocolo-de-diseno.md).
+
 ## Ahora: plan de cierre (D-043)
 
 El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de diciembre. Se mantienen todas las promesas (D-024). El orden y las horas están en el [backlog](../05-backlog-and-hours.md).
@@ -19,7 +21,7 @@ El plan que se acordó el 13 de noviembre llega hasta la entrega del 18 de dicie
 
 - #112 tiene un recorrido local comprobado, un Worker desplegado en pruebas y un APK x86_64 que arrancó en el emulador. La API ya verificó la sincronización con dos cuentas ficticias y la CPU del Worker. Antes de la sesión queda completar el recorrido autenticado en navegador y Galaxy S21 y preparar los datos ficticios del guion. [E-015](../evidence/E-015-build-quoter.md).
 - Por presupuesto, ramo especial e imagen de referencia quedan en el siguiente incremento del cotizador (#48, #49, #92). [Plan de experiencia](../ux/05-plan-de-experiencia-maca.md).
-- Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas compara sus capturas con la referencia (D-045).
+- Cada bloque es un change de producto con sus superficies (D-042) y los criterios de su módulo ([11-acceptance-criteria](../11-acceptance-criteria.md)). Cada change con pantallas sigue [08](../ux/08-protocolo-de-diseno.md) y lleva su «Revisión visual» (#216, que sustituye a D-045).
 - Gobierno proporcional: una revisión adversarial por change y merge con el CI en verde.
 - El recorrido local de Pedidos está en [E-017](../evidence/E-017-build-orders.md). El Worker se verifica primero en QA. El S21 y el segundo teléfono pertenecen a la comprobación del piloto.
 

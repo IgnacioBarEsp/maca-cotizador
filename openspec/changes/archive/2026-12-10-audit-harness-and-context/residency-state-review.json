@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "audit-harness-and-context",
+  "issue": 218,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/04-history.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "Su estado es del 27 de noviembre y llamaba al deck «verdad visual»; abre con un aviso que apunta a «Empieza aquí» y a 08. El cuerpo es la entrada práctica de Ignacio y no se reescribe.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian; el change solo toca instrucciones de agentes.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "Su plan es del 27 de noviembre; abre con un aviso hacia «Empieza aquí» y 08, y la línea de D-045 nombra la «Revisión visual» de #216.",
+      "canonicalSources": [
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "La historia verificable registra el hito; el registro de la guía no cambia.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "updated",
+      "rationale": "La fila de riesgo de la interfaz decía que el deck es la verdad visual; ahora nombra 08 y la «Revisión visual» (#216).",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    }
+  ]
+}
