@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 217,
+  "change": "clean-repository-and-workspace",
+  "surfaces": ["documentation", "harness-tooling"],
+  "validations": [
+    {"id": "openspec-strict", "status": "passed", "evidence": "npm run openspec:validate (validate --all --strict --no-interactive): 20 passed y 0 failed, incluido clean-repository-and-workspace (9 dic 2026).", "justification": null, "profileCondition": null},
+    {"id": "critical-document-presence", "status": "passed", "evidence": "README.md (tabla de la raíz), docs/residencia/04-history.md (fila del 9 de diciembre), .gitignore y .project-os/instructions.md con sus espejos existen y se actualizaron. node scripts/check-residency-state.mjs --change clean-repository-and-workspace: PASS; private-sources: 15 carpetas privadas ignoradas y sin archivos rastreados.", "justification": null, "profileCondition": null},
+    {"id": "relative-link-check", "status": "passed", "evidence": "Comprobador Markdown de solo lectura sobre README.md, 04-history.md y los archivos del change: 51 enlaces relativos y anclas, 0 rotos (9 dic 2026).", "justification": null, "profileCondition": null},
+    {"id": "findability-two-hop-check", "status": "passed", "evidence": "La tabla de la raíz está en README.md (0 saltos) y la fila de la historia en docs/residencia/04-history.md (2 saltos por docs/residencia/README.md). AGENTS.md no llega: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.", "justification": null, "profileCondition": null},
+    {"id": "neutrality-check", "status": "passed", "evidence": "El README y la historia describen la carpeta y el hito sin nombres de clientas, precios ni rutas privadas fuera de la carpeta ignorada; el índice privado vive solo en docs/residencia/private/.", "justification": null, "profileCondition": null},
+    {"id": "constructor-tests", "status": "passed", "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS con el plan en 4/5 (9 dic 2026).", "justification": null, "profileCondition": null},
+    {"id": "sync-check", "status": "passed", "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos con la regla «Research library» y registrar el hash de .gitignore.", "justification": null, "profileCondition": null},
+    {"id": "capability-matrix-check", "status": "passed", "evidence": "La matriz de capacidades no cambia; los espejos solo suman la sección «Research library», generada desde .project-os/instructions.md; opsx-check sin FAIL.", "justification": null, "profileCondition": null},
+    {"id": "doctor-json-check", "status": "passed", "evidence": "npm run project-os:doctor: veredicto PASS (14 PASS, 0 FAIL, 2 WARN, 13 SKIP). Los WARN son el árbol con el change en curso y la sincronización de deuda con GitHub, que el doctor no hace.", "justification": null, "profileCondition": null},
+    {"id": "opsx-check", "status": "passed", "evidence": "npm run project-os:check: opsx-check sin FAIL; las skills y comandos de OpenSpec versionados no cambian y las copias locales de Codex quedan ignoradas por .gitignore.", "justification": null, "profileCondition": null},
+    {"id": "second-run-idempotence", "status": "passed", "evidence": "Una segunda corrida de project-os sync después de la primera no planea cambios: create=0, update=0, delete=0 y state estable.", "justification": null, "profileCondition": null}
+  ],
+  "evidence": [
+    {"id": "issue-link", "kind": "manual", "status": "verified", "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/217", "justification": "Issue con historia original, enriquecida y bloque pre-propose; npm run sdd:ready:propose -- --issue 217: 13 PASS y 0 FAIL (9 dic 2026). Inventario inicial en el comentario 7571606534.", "profileCondition": null},
+    {"id": "adversarial-review", "kind": "manual", "status": "verified", "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/217", "justification": "Revisión independiente en contexto limpio (subagente de Claude; Codex y OpenCode sin cupo el 9 dic): 0 Blockers, 2 Majors, 8 Minors y 1 Question. Corregidos: M1 (opsx-check, texto con signos de menor y mayor, evaluación de deuda) y M2 (dueños de scripts/ y de las carpetas de los arneses en el README), más los ocho Minors. La Question sobre los ignorados filtrados quedó en la línea base, deriva 4.", "profileCondition": null},
+    {"id": "product-surface-review", "kind": "manual", "status": "verified", "ref": "openspec/changes/clean-repository-and-workspace/proposal.md", "justification": "Change de documentación y arneses: no toca product/ ni landing/.", "profileCondition": null},
+    {"id": "qualitative-review-for-clarity-and-current-ownership", "kind": "manual", "status": "verified", "ref": "openspec/changes/clean-repository-and-workspace/residency-state-review.json", "justification": "Seis guías revisadas el 9 de diciembre de 2026, sin cambios: el hito queda en la historia verificable y la estructura en el README de la raíz.", "profileCondition": null},
+    {"id": "recorded-drift-decisions", "kind": "manual", "status": "verified", "ref": "openspec/changes/clean-repository-and-workspace/brownfield-baseline.md", "justification": "Tres derivas registradas: los espejos no estaban editados a mano sino regenerados; maca-tesis6 sí era worktree; y #121, #134 y #167 estaban fusionadas por squash o por otro commit (inventario en #217, comentario 7571606534).", "profileCondition": null},
+    {"id": "review-of-declared-degradations", "kind": "manual", "status": "verified", "ref": "openspec/changes/clean-repository-and-workspace/design.md", "justification": "Degradaciones declaradas: el worktree de #208 se queda por su sesión viva; C:/mqa-112 quedó en la cuarentena porque la protección de rutas impidió borrarlo; las copias de skills de Codex se ignoran hasta que #218 decida.", "profileCondition": null},
+    {"id": "recovery-rehearsal-for-one-transaction", "kind": "manual", "status": "verified", "ref": "openspec/changes/clean-repository-and-workspace/design.md", "justification": "Ensayo de recuperación: el parche completo del checkout quedó en la cuarentena y, al regenerar desde main, los espejos salieron idénticos a ese parche. Cualquier worktree se recrea con git worktree add, la ruta y la rama de origin o de rescate.", "profileCondition": null}
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; lo retirado fuera de Git sigue en origin, en las ramas rescate/* o en la cuarentena.",
+    "status": "verified",
+    "evidence": "Revertir el PR restaura instructions.md, los espejos, .gitignore, el README y la historia. Las ramas de rescate y la carpeta _MACA-cuarentena-2026-12-09 conservan todo lo que se quitó.",
+    "justification": "Change de documentación y arneses."
+  },
+  "adversarialReview": {"status": "passed", "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/217", "blockers": 0, "majors": 0},
+  "exceptions": []
+}

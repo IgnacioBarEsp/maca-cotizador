@@ -104,6 +104,17 @@ context and keep critical documents within two links of `README.md` and `AGENTS.
 intelligence for architecture and impact when it is healthy, line-level tools only when needed, and direct
 reads for documentation and generated files.
 
+## Research library
+
+Every piece of research (websites, libraries, articles, tools) is recorded in Ignacio's research library,
+`C:\Users\RitualDesktop\Documents\Projects\Investigaciones valiosas\README.md`, with what it contains, what
+it was used for (project, request and date), what was learned and what else it can serve, plus license and
+limits when known. Check the library before searching again. Record only URLs and learnings: never captures,
+photos, client data, prices or private links.
+
+The library exists only on Ignacio's PC; elsewhere, skip this step. The rule was found uncommitted in the main
+checkout on 9 Dec 2026 and versioned by #217.
+
 ## Universal architecture guidance
 
 Use lightweight strategic domain modeling only when product discovery justifies it: glossary, bounded
