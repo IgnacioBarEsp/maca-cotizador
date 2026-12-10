@@ -18,9 +18,11 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   settleBalance?: boolean; historyFirst?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
 }) {
   const { balance } = paymentSummary(order.totalCents, payments);
+  const reversed = new Set(payments.map((payment) => payment.reverses));
+  const suggestMethod = () => payments.reduce<Payment | undefined>((latest, item) =>
+    !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? 'efectivo';
   const [draft, setDraft] = useState<{ amount: string; balance: bigint } | null>(null);
-  const [selectedMethod, setMethod] = useState<PaymentMethod | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod | null>(() => historyFirst ? null : suggestMethod());
   const [today] = useState(() => new Date());
   const [date, setDate] = useState(() => localDate(today));
   const [note, setNote] = useState('');
@@ -32,11 +34,10 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
   const amount = draft?.amount ?? (settleBalance && balance > 0n ? moneyInput(Number(balance)) : '');
   const setAmount = (amount: string) => setDraft({ amount, balance: draft?.balance ?? balance });
   const balanceChanged = !!settleBalance && draft !== null && draft.balance !== balance;
+  const balanceMessage = balance < 0n ? 'Pagado de más: ' + formatMoney(-balance) + '.'
+    : balance === 0n ? 'El pedido ya está liquidado.' : 'El saldo cambió a ' + formatMoney(balance) + '.';
   const cents = parseMoney(amount);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
-  const reversed = new Set(payments.map((payment) => payment.reverses));
-  const method = selectedMethod ?? payments.reduce<Payment | undefined>((latest, item) =>
-    !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? 'efectivo';
   const locked = busy || !api.ordersEnabled;
   const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
     if (writing.current || !api.ordersEnabled) return;
@@ -67,8 +68,8 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
     <Heading>{advance ? 'Anotar anticipo' : historyFirst ? 'Ver pagos' : 'Anotar pago'}</Heading>
     {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
-    {historyFirst && !adding && !reversing && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setAdding(true)} />}
-    {!reversing && (!historyFirst || adding) && <View>
+    {historyFirst && method === null && !reversing && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
+    {!reversing && method !== null && <View>
       <OrderWrite plainLabel inkControl label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
         editable={!locked} value={amount} onChangeText={setAmount} />
       <Row>
@@ -78,11 +79,11 @@ export function OrderPayments({ api, order, payments, advance, settleBalance, hi
           onPress={() => settleBalance ? setDraft(null) : setAmount(moneyInput(Number(balance)))} />
       </Row>
       {balanceChanged && <>
-        <Notice>{balance > 0n ? 'El saldo cambió a ' + formatMoney(balance) + '.' : 'El pedido ya está liquidado.'} Revisa el importe antes de guardar.</Notice>
+        <Notice>{balanceMessage} Revisa el importe antes de guardar.</Notice>
         <Button compact variant="quiet" label="Ya revisé el importe" disabled={locked}
           onPress={() => setDraft((current) => current && { ...current, balance })} />
       </>}
-      {settleBalance && !balanceChanged && balance <= 0n && <Notice>El pedido ya está liquidado.</Notice>}
+      {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
       <Heading>Forma de pago</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
         {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}

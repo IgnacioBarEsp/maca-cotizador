@@ -66,14 +66,21 @@ async function customize(project) {
     await store.setMeta({ [META.ordersCapability]: enabled ? ORDERS_CAPABILITY : '' });
     setOrdersEnabled(enabled);
   };
-  browser.pullPaymentFixture = async (id: string, amountCents: number, reverses: string | null = null) => {
+  let paymentSequence = 49;
+  browser.pullPaymentFixture = async (id: string, amountCents: number, reverses: string | null = null, orderId = 'pickup-order') => {
     await store.applyPullPage([{
-      entity: 'payment', id, revision: 1, seq: reverses ? 51 : 50, lastOpId: null, updatedBy: null, deleted: false,
-      fields: { orderId: 'pickup-order', amountCents, method: 'tarjeta', effectiveDate: '2026-11-30',
+      entity: 'payment', id, revision: 1, seq: ++paymentSequence, lastOpId: null, updatedBy: null, deleted: false,
+      fields: { orderId, amountCents, method: 'tarjeta', effectiveDate: '2026-11-30',
         createdAt: reverses ? '2026-11-30T17:56:00Z' : '2026-11-30T17:55:00Z', createdBy: 'socia-ficticia', note: null, reverses },
     }], {});
     const orderData = readOrders(await store.listRecords());
     setData((current) => current && { ...current, orderData });
+  };
+  browser.savedPaymentsFixture = async (orderId: string) => {
+    const { payments } = readOrders(await store.listRecords());
+    return payments.filter((payment) => payment.orderId === orderId && payment.createdBy === deps.author)
+      .map(({ amountCents, method }) => ({ amountCents, method }))
+      .sort((left, right) => left.amountCents - right.amountCents);
   };`)
     .replace('pending, ordersEnabled: true,', 'pending, ordersEnabled,')
     .replace('        const result = await action(deps);', `
@@ -101,6 +108,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
   const button = (name) => page.getByRole('button', { name, exact: true });
+  const radio = (name) => page.getByRole('radio', { name, exact: true });
   const box = (name) => page.getByRole('textbox', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
   const heading = (name) => page.getByRole('heading', { name, exact: true });
@@ -324,17 +332,28 @@ try {
   await button('Cobrar ahora').click();
   await singleDialog('Anotar pago');
   assert.equal(await box('Importe del pago').inputValue(), '625.00');
+  assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
   await page.evaluate(() => globalThis.pullPaymentFixture('abono-de-socia', 12500));
   await page.waitForFunction(() => document.querySelector('[aria-label="Importe del pago"]').value === '500.00');
-  assert.equal(await page.getByRole('radio', { name: 'Tarjeta', exact: true }).getAttribute('aria-checked'), 'true');
+  assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
   await box('Importe del pago').fill('650.00');
   await page.evaluate(() => globalThis.pullPaymentFixture('anulacion-de-socia', -12500, 'abono-de-socia'));
   await text('El saldo cambió a $625.00. Revisa el importe antes de guardar.').waitFor();
   assert.equal(await box('Importe del pago').inputValue(), '650.00');
   assert(await button('Guardar pago').isDisabled());
-  assert.equal(await page.getByRole('radio', { name: 'Transferencia', exact: true }).getAttribute('aria-checked'), 'true');
+  assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
   await button('Ya revisé el importe').click();
   assert(await button('Guardar pago').isEnabled());
+  await page.evaluate(() => globalThis.pullPaymentFixture('sobrepago-de-socia', 70000));
+  await text('Pagado de más: $75.00. Revisa el importe antes de guardar.').waitFor();
+  assert.equal(await box('Importe del pago').inputValue(), '650.00');
+  assert(await button('Liquidar restante').isDisabled());
+  assert(await button('Guardar pago').isDisabled());
+  await button('Ya revisé el importe').click();
+  await text('Pagado de más: $75.00.').waitFor();
+  assert(await button('Guardar pago').isEnabled());
+  await page.evaluate(() => globalThis.pullPaymentFixture('anulacion-del-sobrepago', -70000, 'sobrepago-de-socia'));
+  await text('El saldo cambió a $625.00. Revisa el importe antes de guardar.').waitFor();
   await button('Liquidar restante').click();
   await button('Guardar pago').click();
   await singleDialog('Entrega del ramo');
@@ -354,6 +373,7 @@ try {
   assert.equal(await button('Historial de pagos').getAttribute('aria-expanded'), 'true');
   await button('Anotar pago adicional').click();
   assert.equal(await box('Importe del pago').inputValue(), '');
+  assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
   await box('Importe del pago').fill('25.00');
   await button('Guardar pago').click();
   await text('Pagado de más').waitFor();
@@ -417,8 +437,39 @@ try {
   await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
   await text('$520.00').waitFor();
 
+  await button('Anotar pago').click();
+  await singleDialog('Anotar pago');
+  assert.equal(await radio('Efectivo').getAttribute('aria-checked'), 'true');
+  await box('Importe del pago').fill('10');
+  await page.evaluate(() => globalThis.pullPaymentFixture('abono-ordinario-de-socia', 2000, null, 'pickup-debt'));
+  await button('Historial de pagos').click();
+  await text('Tarjeta · $20.00').waitFor();
+  assert.equal(await box('Importe del pago').inputValue(), '10');
+  assert.equal(await radio('Efectivo').getAttribute('aria-checked'), 'true');
+  await button('Guardar pago').click();
+  await text('$490.00').waitFor();
+  assert.deepEqual(await page.evaluate(() => globalThis.savedPaymentsFixture('pickup-debt')), [
+    { amountCents: 1000, method: 'efectivo' },
+  ]);
+
+  await button('Anotar pago').click();
+  await singleDialog('Anotar pago');
+  await radio('Depósito').click();
+  await box('Importe del pago').fill('15');
+  await page.evaluate(() => globalThis.pullPaymentFixture('segundo-abono-ordinario', 3000, null, 'pickup-debt'));
+  await button('Historial de pagos').click();
+  await text('Tarjeta · $30.00').waitFor();
+  assert.equal(await box('Importe del pago').inputValue(), '15');
+  assert.equal(await radio('Depósito').getAttribute('aria-checked'), 'true');
+  await button('Guardar pago').click();
+  await text('$445.00').waitFor();
+  assert.deepEqual(await page.evaluate(() => globalThis.savedPaymentsFixture('pickup-debt')), [
+    { amountCents: 1000, method: 'efectivo' },
+    { amountCents: 1500, method: 'deposito' },
+  ]);
+
   assert.deepEqual(errors, []);
-  console.log('PASS P-01 en Edge: 4 pedidos ficticios, pago y anulación por sync, sobrepago deliberado, pausa, Atrás durante guardado, corrección y cancelación persistentes, comprobante, agenda y hojas a 360 × 800 y 320 × 560.');
+  console.log('PASS P-01 en Edge: 4 pedidos ficticios, importe y método guardados tras sync, revisión de sobrepago, pausa, Atrás durante guardado, corrección y cancelación persistentes, comprobante, agenda y hojas a 360 × 800 y 320 × 560.');
 } finally {
   try {
     await browser?.close();
