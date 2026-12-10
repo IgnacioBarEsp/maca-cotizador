@@ -8,18 +8,17 @@ Estado al 9 de diciembre de 2026:
 - el repositorio quedó limpio (#217);
 - el diseño tiene una sola fuente (#216);
 - las instrucciones de los agentes dicen la verdad (#218);
-- la app sigue en su rediseño por flujos.
+- la app tiene sus flujos mapeados y vigilados por una prueba (#219), y sigue en su rediseño por flujos.
 
 Lee primero, en este orden:
 
 1. Este archivo y el [tablero del proyecto](https://github.com/users/IgnacioBarEsp/projects/2), que dice qué está en curso.
 2. [El mapa de contexto](../engineering/MAPA_DE_CONTEXTO.md): qué carga un agente, quién es su dueño y qué gana ante una contradicción.
-3. [El sistema de diseño](ux/08-protocolo-de-diseno.md), antes de cualquier cambio visible.
+3. [El sistema de diseño](ux/08-protocolo-de-diseno.md), antes de cualquier cambio visible, y [los flujos de la app](ux/10-flujos.md), antes de una pantalla.
 4. Las specs activas de `openspec/specs/` que toque tu change.
 
 Lo que sigue:
-- [#219](https://github.com/IgnacioBarEsp/maca-cotizador/issues/219) mapea los flujos de la app y su contrato;
-- [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) es el paraguas del rediseño de la app;
+- [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) es el paraguas del rediseño de la app, que empieza por el detalle del pedido ([10 Flujos](ux/10-flujos.md#los-5-flujos-que-más-cuestan));
 - [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) reúne los flujos graves.
 
 El cuerpo de #144 es historia de arranque. El prompt maestro v2 de [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) («flujos primero») sigue siendo el plan del rediseño de la app. Si algo choca con este archivo, gana este.

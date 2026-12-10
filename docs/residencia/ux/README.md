@@ -17,6 +17,7 @@ Actualizado: **9 de diciembre de 2026**. Desde #216, 08 es la única fuente de d
 | [07 Contrato visual](07-contrato-visual.md) | **Histórico.** La tarjeta del cliente como norma y las piezas compartidas de noviembre | D-046 |
 | [08 Sistema de diseño](08-protocolo-de-diseno.md) | **La única fuente para diseñar la app:** tokens, diez reglas, patrones con su alcance y cómo se diseña en dos rondas | #216 |
 | [09 Aprendizajes de #121](09-aprendizajes-121.md) | **Histórico.** Lo que se aprendió diseñando Precios y descuentos | #121, #154 |
+| [10 Flujos](10-flujos.md) | Las tareas de la app: pasos, toques, dónde ocurre cada acción y cómo se vuelve atrás de lo que borra o mueve dinero. Lo vigila `flowContract.test.ts` | #219 |
 
 El [guion de cinco encargos desde un ramo](05-plan-de-experiencia-maca.md#plan-10--validación-con-maca) compara la hoja y la app. [E-015](../evidence/E-015-build-quoter.md) registra las pruebas locales, la API de QA con dos cuentas y la CPU del Worker.
 

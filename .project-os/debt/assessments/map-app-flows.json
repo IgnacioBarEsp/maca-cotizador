@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Agrega el mapa de flujos de la app, un contrato de flujo como prueba de vitest sin dependencias nuevas y la skill flow-design. Tres acciones sin vuelta atrás («Quitar fecha», «Quitar aviso» y «Descartar cambios») quedan declaradas como pendientes de #141; no son deuda de este change porque cambiarlas es rediseño. La excepción previa debt-bf0200baa373 queda fuera del alcance.",
+  "flow": "map-app-flows",
+  "schemaVersion": 1
+}

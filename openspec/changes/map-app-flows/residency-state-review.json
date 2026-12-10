@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "map-app-flows",
+  "issue": 219,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/04-history.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Ya apunta a «Empieza aquí» y a 08 (#218); «Empieza aquí» enlaza ahora 10 Flujos, así que la guía no cambia.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian; el change describe flujos y agrega una prueba sin efecto visible.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No surge ninguna pregunta nueva para MACA: los flujos se leyeron del código y del recorrido.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "Su aviso ya remite al estado de «Empieza aquí»; el siguiente paso del rediseño queda en #127.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "La historia canónica gana su fila en 04-history.md; esta guía remite a ella.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El alcance del piloto no cambia; la auditoría de flujos es descriptiva.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    }
+  ]
+}
