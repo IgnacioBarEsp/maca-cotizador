@@ -30,3 +30,7 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Ejecutar `npm run openspec:validate` y los comprobadores de documentación. Evidencia: 19 passed y 0 failed; 245 enlaces y 0 rotos en 24 archivos; `residency:state:check`, `debt:check` y `project-os:check` sin FAIL; `project-os:sync:check` estable (8 dic 2026, sobre 564e7b2).
 - [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
 - [ ] Archivar el change y cerrar #205 mediante PR.
+
+## Seguimiento del 10 de diciembre
+
+La revisión CX-T01r2 identificó dos Majors bibliográficos y un Minor sobre CI. El cotejo CX-T01d confirma las correcciones puntuales en el estado actual; permanece pendiente el cotejo integral de citas por identidad de obra y el orden APA con fechas. La revisión adversarial y el archivo siguen abiertos.

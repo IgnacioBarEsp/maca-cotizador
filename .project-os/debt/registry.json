@@ -1222,6 +1222,38 @@
       "createdAt": "2026-12-08",
       "updatedAt": "2026-12-08",
       "resolution": null
+    },
+    {
+      "id": "debt-552e8b45b41d",
+      "title": "Orden APA y correspondencia integral de citas por obra",
+      "description": "Orden APA y correspondencia integral de citas por obra",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "scripts/thesis/exportar.mjs",
+      "consequence": "El orden impreso y los sufijos no reflejan las fechas específicas; una reasignación sin cotejo por obra puede desviar citas.",
+      "remediation": "Construir un inventario verificable de cada cita y título antes de reasignar sufijos por fecha y validar de nuevo todas las identidades.",
+      "evidence": [
+        {
+          "type": "file",
+          "ref": "docs/residencia/tesis/referencias.md",
+          "date": "2026-12-10"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "thesis-apa-review",
+          "date": "2026-12-10"
+        }
+      ],
+      "issue": null,
+      "status": "open",
+      "exception": null,
+      "createdAt": "2026-12-10",
+      "updatedAt": "2026-12-10",
+      "resolution": null
     }
   ],
   "schemaVersion": 1

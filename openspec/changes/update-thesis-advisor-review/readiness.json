@@ -16,7 +16,7 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "docs/residencia/tesis/README.md, los capítulos I a VI, el resumen, la introducción, las conclusiones, los anexos, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 8 pass y 0 fail; node scripts/thesis/exportar.mjs --cover <archivo privado> generó dist/tesis.docx y dist/tesis.pdf de 155 páginas, ignorados por Git. La versión entregada al asesor interno (SHA-256 aa42b6f142da01de43e709b10ac9df0f5844ee10096e4d5dd0d042f2474d4167) se guardó en la carpeta privada de la tesis (8 dic 2026).",
+      "evidence": "docs/residencia/tesis/README.md, los capítulos I a VI, el resumen, la introducción, las conclusiones, los anexos, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 8 pass y 0 fail; node scripts/thesis/exportar.mjs --cover con un archivo privado generó dist/tesis.docx y dist/tesis.pdf de 155 páginas, ignorados por Git. La versión entregada al asesor interno (SHA-256 aa42b6f142da01de43e709b10ac9df0f5844ee10096e4d5dd0d042f2474d4167) se guardó en la carpeta privada de la tesis (8 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
