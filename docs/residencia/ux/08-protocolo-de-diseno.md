@@ -78,6 +78,7 @@ Un patrón se usa solo donde dice «Sí». Parecerse a otra pantalla no es razó
 ## 4. Cómo se diseña
 
 0. **Antes de dibujar:** ¿se arregla con un dato o un nombre? Después, el modelo mental de las floristas en 3 líneas, con su fuente.
+   - La pantalla se ubica primero en su flujo de [10 Flujos](10-flujos.md); si el flujo no existe, se escribe antes (#219).
 1. **Ronda 1, estructura.** Dos o tres soluciones distintas para esta tarea: dónde vive cada dato y dónde pasa la acción. Sin clones de otra pantalla y sin versiones malas a propósito.
 2. **Mirar antes de mostrar.** Se captura a 360 × 800 y se mira la imagen junto a las pantallas de referencia. Cuatro preguntas:
    - ¿Hay huecos muertos o acciones lejos de lo que mueven?

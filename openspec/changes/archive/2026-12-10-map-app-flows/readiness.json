@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 219,
+  "change": "map-app-flows",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: sin fallas, incluido map-app-flows con el requisito nuevo «Every screen belongs to a declared flow» en product-experience (9 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/10-flujos.md, product/app/src/flows/ (registry.ts, contract.ts y flowContract.test.ts), la skill flow-design, la línea del paso 0 de 08, E-045 y la fila de la historia existen. node scripts/check-residency-state.mjs --change map-app-flows: PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre docs/residencia/README.md, el mapa de contexto, 10-flujos.md, el índice de ux/, 08, E-045, la historia, el índice de evidencias y los archivos del change: 174 enlaces y 0 rotos (9 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "10 Flujos está a un salto de docs/residencia/README.md («Empieza aquí») y del índice de ux/, y a dos de README.md. AGENTS.md no llega a dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "10-flujos.md y E-045 describen pantallas, toques y acciones con el catálogo y la clienta ficticios; no citan datos de clientas, precios ni rutas privadas más allá del nombre de la carpeta ignorada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 32 de 32; en product/app, npx vitest run 601 de 601 en 56 archivos (8 de flowContract), node --test 9 de 9 y npx tsc --noEmit sin errores (9 dic 2026, después de la revisión adversarial).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos con la skill flow-design; una segunda corrida planea create=0, update=0 y delete=0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "La matriz de capacidades no cambia; los espejos suman la sección de la skill flow-design desde skills.json.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:check: opsx-check sin FAIL; las skills y comandos de OpenSpec no cambian.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor: PASS 14, FAIL 0, WARN 2 y SKIP 13. Los WARN son el árbol con el change en curso y la sincronización de deuda con GitHub; los SKIP son los 7 perfiles inactivos, MCP sin servidores y code-intelligence (#224).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "Una segunda corrida de project-os sync no planea cambios: create=0, update=0, delete=0 y state estable.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/219",
+      "justification": "Issue con historia original y sección enriquecida; npm run sdd:ready:propose -- --issue 219: 13 PASS y 0 FAIL (9 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
+      "justification": "Revisión independiente en contexto limpio sobre 3a101df: 0 Blockers, 2 Majors, 8 minors y 1 pregunta. Los dos Majors (pantallas escritas como función flecha y dos acciones sin declarar) y los 8 minors se corrigieron en 58e33df y se volvieron a validar; la pregunta se respondió. Tabla en E-045, sección «Revisión adversarial».",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
+      "justification": "Toca product/app solo en src/flows/: un registro, funciones puras y una prueba que leen el código como texto, fuera de src/ui y src/shell y sin importarse desde la app. Nada visible cambia, así que el perfil ui no aplica (su condición: sin interfaz visible ni interactiva) y no hay «Revisión visual». La CI de producto (product.yml) corre la prueba.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/map-app-flows/residency-state-review.json",
+      "justification": "Seis guías revisadas el 9 de diciembre de 2026, sin cambios: 10 Flujos se enlaza desde «Empieza aquí», el índice de ux/ y 08. El mapa de contexto nombra su dueño.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/map-app-flows/brownfield-baseline.md",
+      "justification": "Dos derivas: las historias piden F-03, F-04 y el pedido de la plataforma, que en main dicen «Muy pronto» y no tienen pantalla, así que el mapa los nombra como ausentes; y las etiquetas cambiaron entre el recorrido de la mañana y el main de la noche (por ejemplo, «Empezar a armar»), con los mismos toques.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/map-app-flows/design.md",
+      "justification": "Sin degradaciones: no se quita nada. Tres acciones sin vuelta atrás quedan declaradas como pendientes de #141 en vez de corregirse aquí.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
+      "justification": "Ensayado en una worktree temporal: git revert --no-commit de 58e33df y 3a101df deja el árbol igual a main (5edde60), y project-os sync --check da IN_SYNC con create=0, update=0 y delete=0. Después, la worktree se retiró.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y correr project-os sync.",
+    "status": "verified",
+    "evidence": "Ensayo en una worktree temporal: el revert deja el árbol igual a main y los espejos IN_SYNC. La prueba y el registro no se importan desde la app; quitarlos no cambia ninguna pantalla.",
+    "justification": "Change de documentación, prueba y arneses, sin datos ni servicios."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

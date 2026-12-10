@@ -1,0 +1,178 @@
+# 10 · Flujos de la app
+
+Issue [#219](https://github.com/IgnacioBarEsp/maca-cotizador/issues/219), 9 de diciembre de 2026. Este archivo dice qué tareas hacen las floristas en la app, por qué pantallas pasa cada una, cuántos toques cuesta y dónde ocurre cada acción. Es la versión legible de [`product/app/src/flows/registry.ts`](../../../product/app/src/flows/registry.ts). La prueba [`flowContract.test.ts`](../../../product/app/src/flows/flowContract.test.ts) falla en tres casos:
+- una pantalla no pertenece a ningún flujo;
+- un paso apunta a una pantalla que ya no existe;
+- una acción que borra o mueve dinero no dice cómo se vuelve atrás.
+
+Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md), paso 0). Si su flujo no existe, se escribe primero.
+
+**Cómo se contó.** Se hizo un recorrido automatizado de la exportación web a 360 × 800, con el catálogo ficticio y una clienta ficticia, hecho en la mañana del 9 de diciembre y repetido esa noche sobre el `main` con #216 y #218. Cada toque, selección o campo llenado suma 1. «Usual» es el camino corto. «Largo» es el camino con todos sus pasos. F-14, F-16 y F-17 se contaron en el código: el recorrido no los provoca, y en F-14 se detuvo en el formulario. Los toques de cada flujo quedan en `product/app/src/flows/registry.ts`; las capturas y el guion del recorrido, en la carpeta privada ignorada.
+
+**Lugar** (regla 9 de 08):
+- **dato:** la acción ocurre sobre el dato, en su lugar;
+- **hoja:** ocurre en una hoja corta;
+- **pantalla:** lleva a otra pantalla.
+
+## Mapa
+
+| Flujo | Pestaña | Pantallas, en orden | Toques usual · largo | Termina en |
+|---|---|---|---|---|
+| F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 10 | Cotización aceptada |
+| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 10 | Precio final escrito |
+| F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 11 | Aceptada, rechazada, cancelada o versión nueva |
+| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 | Pedido confirmado |
+| F-06b Venta en tienda | Pedidos | Pedidos → Venta en tienda → Venta → Detalle | 7 · 11 | Pedido pagado que aún hay que entregar |
+| F-07 Cobrar | Pedidos | Detalle del pedido | 5 · 7 | Saldo al día |
+| F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
+| F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 5 | Entregado |
+| F-09b Cancelar un pedido | Pedidos | Detalle → Pedidos | 3 · 5 | Cancelado |
+| F-10 Clientas | Clientes | Clientes → Ficha | 4 · 15 | Ficha al día |
+| F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 8 · 21 | Ramo o insumo guardado |
+| F-11b Cotizar desde la ficha del ramo | Catálogo | Catálogo → Ficha del ramo → Ajustar la cotización | 3 | Borrador de cotización |
+| F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
+| F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar | 3 | Dentro de la app |
+| F-13b Volver a entrar y Tu cuenta | Arranque | Hola de nuevo → Tu cuenta | 1 · 5 | Dentro de la app |
+| F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 5 (código) | Fecha guardada |
+| F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
+| F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta, aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
+| F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 2 (código) | Ramo nuevo en el Catálogo |
+
+Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
+
+Una venta por WhatsApp completa cuesta **25 toques** y 1 dato escrito, sin contar la clienta nueva. Se suma así: cotizar (10), apartar (6), cobrar el resto (5) y armar y entregar (4). El caso largo de cobrar (7) incluye anular un pago y no entra en la venta.
+
+## Pasos por flujo
+
+Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de cada flujo van, en este orden:
+- lo que viaja de un paso al siguiente;
+- cómo se sale o se deshace;
+- el estado final.
+
+**F-01 Cotizar desde un ramo.** Empieza en Cotizar › «Desde un ramo». También empieza desde «Cotizar este ramo» en la ficha del ramo y desde «Cotizar» en la ficha de la clienta.
+
+| Pantalla | Acción | Lugar | Queda |
+|---|---|---|---|
+| Cotizar | Desde un ramo | pantalla | La lista de ramos |
+| Desde un ramo | Elegir el ramo | pantalla | El editor |
+| Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta |
+| Lista para enviar | «Compartir» o «Ya la envié», luego «Ya aceptó» | dato | Aceptada |
+
+- Viaja: el ramo y la clienta.
+- Salida: ‹ Atrás en cada paso; el borrador se guarda solo y «Descartar» pide confirmar.
+
+**F-02 Ajustar la receta y fijar el precio.** Todo ocurre en el editor, sobre el dato:
+- − y + por flor;
+- «Cambiar o quitar», con «Deshacer»;
+- «Precios de temporada», que guarda los precios de la regla;
+- el precio final y su motivo.
+
+**F-05 Enviar y dar seguimiento.** En la tarjeta, «Ya la envié» o «Compartir». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro. Cada cambio de estado se confirma en su lugar:
+- «Ya aceptó»;
+- «No le interesó»;
+- «Cancelar cotización»;
+- «Hacer otra versión».
+
+**F-06 Apartar el pedido.** Se llega desde «Convertir en pedido». En una pantalla se eligen:
+- fecha;
+- entrega;
+- quién recibe;
+- tarjeta;
+- anticipo.
+
+Termina con «Confirmar pedido», que abre el detalle. Al salir con ‹ Atrás, la app pregunta «Descartar el pedido» o «Seguir aquí».
+
+**F-06b Venta en tienda.** El camino es Pedidos › «Venta en tienda» › el ramo › «Pagó todo» › «Guardar venta». Usa el mismo asistente de Apartar. La venta queda confirmada y en la agenda de hoy; cerrarla cuesta 4 toques más.
+
+**F-07 Cobrar.** Ocurre dentro del detalle del pedido:
+1. «Anotar pago»;
+2. el importe, o «Liquidar restante»;
+3. «Guardar pago».
+
+Un pago se anula desde «Historial de pagos», con «Confirmar anulación».
+
+**F-08 Agenda y detalle.** En Pedidos, el título elige el día: Hoy, Mañana, Próximos días o Cancelados. También hay búsqueda. El detalle reúne:
+- el estado y su acción siguiente;
+- el saldo y los pagos;
+- la recolección;
+- la receta;
+- el historial;
+- el comprobante;
+- «Cancelar pedido».
+
+**F-09 Armar, entregar y comprobante.** La acción siguiente cambia con el estado:
+1. «Empezar a armar»;
+2. «Marcar listo para recoger»;
+3. «Marcar entregado», que se cierra con «Confirmar entrega».
+
+El comprobante se comparte desde su pantalla. «Volver a un estado anterior» regresa un paso.
+
+**F-09b Cancelar un pedido.** «Cancelar pedido» pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
+
+**F-10 Clientas.** En Clientes se busca, se abre o se usa «Agregar clienta». En la ficha, nombre, canal, teléfono y nota se editan en su lugar. Si el teléfono ya está en otra ficha, aparece «Usar esa ficha». «Cotizar» lleva a F-01.
+
+**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». La carga tiene tres pasos: elegir el archivo, revisar el plan y «Cargar ahora». La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo». Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
+
+**F-11b Cotizar desde la ficha del ramo.** «Cotizar este ramo» abre el editor y sigue como F-01.
+
+**F-12 Precios y Calcular porcentaje.** El camino es Ajustes › «Precios y descuentos». Ahí un precio se edita, se quita con «Deshacer» o se agrega con «Calcular porcentaje». Todo se guarda con «Guardar precios». «Descartar cambios» no pide confirmar.
+
+**F-13 y F-13b Clave y cuenta.** La primera vez se crea la clave. Después se entra con ella. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Tu cuenta» vincula la cuenta y muestra los avisos.
+
+**F-14 Fechas especiales.** Desde Ajustes se agrega o edita una fecha y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. Cuesta 5 toques: «Agregar fecha especial», nombre, día, mes y «Guardar fecha». «Quitar fecha» borra sin confirmar, y «Restaurar fechas de México» reemplaza las editadas, también sin confirmar.
+
+**F-15 Reglas, Preferencias y Ayuda.** Son filas de Ajustes que llevan a su pantalla y vuelven con ‹ Atrás.
+
+**F-16 Recuperar lo que no se guardó.** Lo que el servidor rechaza se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada aviso se revisa o se quita con «Quitar aviso», sin confirmar. Un pedido que ya no existe muestra un aviso y «Volver».
+
+**F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
+
+## Acciones que borran o mueven dinero
+
+Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
+
+El registro declara 35. Cada una tiene una vuelta atrás:
+
+| Vuelta atrás | Cuántas | Ejemplos |
+|---|---|---|
+| Confirmar en su lugar | 16 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
+| «Deshacer» | 3 | Quitar una flor de la cotización y quitar un precio |
+| Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
+| Inversa a la vista | 4 | − y +; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
+| **Sin vuelta atrás** | 4 | «Quitar fecha», «Restaurar fechas de México», «Quitar aviso» y «Descartar cambios» de Precios |
+
+Las cuatro sin vuelta atrás quedan para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141). Este change solo las describe.
+
+## Auditoría del estado actual
+
+Fuente: el recorrido de la fase A de alma v2 (#127), hecho en la mañana del 9 de diciembre. Repetido esa noche, dio los mismos toques.
+
+| Flujo | Toques | Pantallas | Callejón | Dos caminos | Acción lejos de su dato | Sin vuelta atrás |
+|---|---|---|---|---|---|---|
+| F-01 y F-05 | 10 · 11 | 4 | — | «Compartir» y «Ya la envié» llevan las dos a «enviada» | En la tarjeta, la acción principal es «Compartir» y no el siguiente paso; el Atrás de la tarjeta cambia de destino al enviar | — |
+| F-02 | 10 | 1 | — | — | Los precios de la florista viven dentro de «Precios de temporada · No»; para quitar una flor hay que bajar al final | — |
+| F-06 | 6 | 2 | — | — | La fecha llega con el día de hoy y se confirma en dos toques | — |
+| F-06b | 7 + 4 | 4 | La venta queda abierta y en la agenda | Usa el asistente de Apartar | — | — |
+| F-07 | 5 · 7 | 1 | — | — | Tras «Guardar pago», el aviso queda arriba, fuera de la vista, y el formulario sigue abierto | — |
+| F-08 y F-09 | 2 · 5 | 2 | — | — | Una pantalla hace cinco tareas; entregar es un formulario en medio del detalle | — |
+| F-09b | 3 · 5 | 2 | — | — | — | — |
+| F-10 | 4 · 15 | 2 | Una ficha a medias se queda como duplicada | — | — | — |
+| F-11 | 8 · 21 | 4 | — | — | Cargar el Excel son tres pasos para una decisión, y el resultado no se ve | — |
+| F-12 y F-14 | 3 · 5 | 3 | — | Fechas especiales rompe la familia de Ajustes | — | «Quitar fecha», «Restaurar fechas de México» y «Descartar cambios» |
+| F-13, F-13b, F-15, F-16, F-17 | 1 a 5 | 1 a 3 | — | — | — | «Quitar aviso» |
+
+Además, en toda la cadena de la cotización al pedido, el mismo ramo cambia de dibujo de una pantalla a otra y los nombres no coinciden.
+
+### Los 5 flujos que más cuestan
+
+Orden: primero los que dejan a la florista perdida o con un dato mal, y luego por toques.
+
+1. **F-08 y F-09, el detalle del pedido.** Una pantalla larga hace cinco tareas, y la acción principal cambia de lugar según qué esté abierto. Entregar es un formulario en medio. Lo cruzan F-06, F-06b, F-07, F-09 y F-09b.
+2. **F-07, cobrar.** Después de «Guardar pago» no se ve que se guardó, y el formulario sigue abierto con «Anticipo sugerido». Puede llevar a anotar el pago dos veces.
+3. **F-06b, venta en tienda.** Cuesta 7 toques más 4 para cerrar. La venta queda como pedido abierto en la agenda de hoy, aunque el ramo ya salió.
+4. **F-06, apartar.** La fecha llega con el día de hoy y el pedido se confirma en dos toques. Así, un pedido para el sábado queda para hoy.
+5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final.
+
+Los siguientes por toques son F-11 (21) y F-10 (15).
+
+**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa de 25 toques la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Rediseñarlo es decisión de Ignacio, en #127 y #141.
