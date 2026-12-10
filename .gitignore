@@ -34,6 +34,10 @@ GoogleService-Info.plist
 .claude/launch.json
 .claude/settings.local.json
 .claude/design-gate.json
+# Codex (#217): sus hooks locales y las copias que genera de las skills y comandos de OpenSpec versionados en .claude/.
+/.codex/hooks.json
+/.agents/skills/openspec-*/
+/.agents/skills/source-command-opsx-*/
 __pycache__/
 docs/residencia/guia/*.pdf
 

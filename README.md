@@ -26,10 +26,12 @@ Todo el proyecto vive en una sola carpeta, `MACA`, y los agentes empiezan siempr
 | [landing/](landing) | La landing de MACA, un sitio estático optimizado para el celular; se publica cuando MACA lo autorice (#142, #195) | El código sí; el material de MACA no ([landing/README.md](landing/README.md)) |
 | [docs/](docs) | La residencia, la tesis, las decisiones, la evidencia y la ingeniería | Sí |
 | [openspec/](openspec) | Los changes SDD y las especificaciones vigentes | Sí |
-| `.worktrees/` | Los worktrees de los agentes, uno por rama (`MACA/.worktrees/<nombre>`) | No |
-| `docs/residencia/private/` | Lo privado: prototipos de diseño, revisiones, traspasos y fuentes de MACA | No |
+| [spikes/](spikes) | Los spikes del ADR-001 (#88), evidencia de [E-009](docs/residencia/evidence/E-009-production-architecture-spikes.md); no se mantienen | Sí |
+| `onboarding-answers.json` | Las respuestas del arranque del constructor (project-os); no se edita a mano | Sí |
+| `.claude/worktrees/` | Los worktrees que abre la app de Claude, uno por sesión; se quitan al fusionar su rama | No |
+| `docs/residencia/private/` | Lo privado: prototipos de diseño, revisiones, traspasos y fuentes de MACA (su índice, `LEEME.md`, también es privado) | No |
 
-Fuera de la carpeta, por el límite de longitud de las rutas de Windows, quedan los checkouts cortos que compilan el APK (`C:\mqa-112`, `C:\mqa123r`, `C:\mg-112` y `AppData\Local\MacaAndroidQA`). Las pruebas de una rama en el teléfono usan un release de la CI, no un APK local.
+Para compilar un APK local hace falta una ruta corta por el límite de Windows. Se crea con `git worktree add C:\mqa-<n> <rama>` y se quita con `git worktree remove` al terminar. La caché de Gradle vive en `C:\mg-112` y el SDK en `AppData\Local\MacaAndroidQA`. Las pruebas de una rama en el teléfono usan un release de la CI, no un APK local.
 
 ## Desarrollo local
 
