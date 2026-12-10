@@ -1257,6 +1257,111 @@
         "flow": "thesis-apa-review",
         "evidence": "docs/residencia/evidence/E-047-thesis-adversarial-review.md (orden APA, 10 dic 2026): Barboza Espinoza 2026 con fecha específica pasa al final del grupo (2026x) e INEGI 2025 se ordena por fecha (a, b, c); 49 citas remapeadas por biyección en capítulos y referencias; cada sufijo citado tiene entrada; exportador 9/9."
       }
+    },
+    {
+      "id": "debt-307bda944f8e",
+      "title": "Recuperar el recorrido web de conversión a pedido (#235)",
+      "description": "Recuperar el recorrido web de conversión a pedido (#235)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/scripts/test-order-conversion.mjs",
+      "consequence": "La fixture requiere una foto ausente y la expectativa de título diverge del texto actual. Se pierde la señal integral de conversión.",
+      "remediation": "Usar un WebP sintético autónomo y reconciliar el encabezado de OrderWizard con la spec activa. Reejecutar el recorrido completo.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "openspec/changes/redesign-order-detail-flow/design.md#evidencia-local",
+          "date": "2026-12-10"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "redesign-order-detail-flow",
+          "date": "2026-12-10"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-10",
+      "updatedAt": "2026-12-10",
+      "resolution": {
+        "flow": "redesign-order-detail-flow-gate-remediation",
+        "evidence": "E-048: el recorrido completo de conversión vuelve a pasar en Edge con WebP sintético y expectativas de A-21; el delta reconcilia el encabezado aprobado en #208."
+      }
+    },
+    {
+      "id": "debt-1fafbd8aaa60",
+      "title": "Verificar el detalle y sus hojas con un lector de pantalla real (#235)",
+      "description": "Verificar el detalle y sus hojas con un lector de pantalla real (#235)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderDetail.tsx",
+      "consequence": "Falta confirmar qué se anuncia al abrir, cambiar y cerrar las hojas de cobro y entrega.",
+      "remediation": "Recorrer con un lector real la entrega con saldo, Cobrar ahora y el regreso a la entrega. Confirmar orden de lectura, nombres, foco y avisos de validación.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "openspec/changes/redesign-order-detail-flow/design.md#evidencia-local",
+          "date": "2026-12-10"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "redesign-order-detail-flow",
+          "date": "2026-12-10"
+        }
+      ],
+      "issue": null,
+      "status": "refuted",
+      "exception": null,
+      "createdAt": "2026-12-10",
+      "updatedAt": "2026-12-10",
+      "resolution": {
+        "flow": "redesign-order-detail-flow-gate-remediation",
+        "evidence": "E-048: se refuta la clasificación de la escucha con lector real como deuda del gate web de #235. Edge verificado; TalkBack y Galaxy S21 siguen en SKIP para el lote de APK."
+      }
+    },
+    {
+      "id": "debt-b1b8a736edc1",
+      "title": "Mostrar la fecha de entrega completa con texto al 200 % (#235)",
+      "description": "Mostrar la fecha de entrega completa con texto al 200 % (#235)",
+      "category": "technical-debt",
+      "severity": "minor",
+      "transversal": false,
+      "critical": false,
+      "planOwner": "product-roadmap",
+      "artifact": "product/app/src/ui/OrderOutcome.tsx",
+      "consequence": "El valor de la fecha queda parcialmente visible en reposo. Con foco, el campo conserva el valor íntegro y se puede leer desplazándolo.",
+      "remediation": "Revisar la presentación del valor en la hoja de entrega y repetir la prueba a 320 × 560 con texto al 200 %, con y sin foco.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "openspec/changes/redesign-order-detail-flow/design.md#evidencia-local",
+          "date": "2026-12-10"
+        }
+      ],
+      "occurrences": [
+        {
+          "flow": "redesign-order-detail-flow",
+          "date": "2026-12-10"
+        }
+      ],
+      "issue": null,
+      "status": "resolved",
+      "exception": null,
+      "createdAt": "2026-12-10",
+      "updatedAt": "2026-12-10",
+      "resolution": {
+        "flow": "redesign-order-detail-flow-gate-remediation",
+        "evidence": "E-048: a 320 × 560 y con texto al 200 %, la fecha larga se ve completa en reposo y con foco; Intro formatea y termina la edición."
+      }
     }
   ],
   "schemaVersion": 1

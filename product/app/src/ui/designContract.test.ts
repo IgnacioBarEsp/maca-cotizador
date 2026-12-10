@@ -283,7 +283,7 @@ function houseNoticeViolations(read: (name: string) => string): string[] {
   if (!detail.includes('<RecipeRow key={index} plain')
     || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
   // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
-  if (!detail.includes(`const receiptRow = <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;`)
+  if (!detail.includes(`<ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />`)
     || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
     || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
     || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');
@@ -439,7 +439,7 @@ function waveOneViolations(read: (name: string) => string): string[] {
   const orderKit = read('OrderKit.tsx');
   if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
     || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")
-    || /actionRow:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
+    || !/footer:\s*\{[^}]*paddingHorizontal:\s*space\.xl\b/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
   if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
   const ramo = read('RamoScreen.tsx');
   if (!ramo.includes('nameColumn: { minWidth: 0 }') || !/nameInput: \{[^}]*minWidth: 0/.test(ramo)) violations.push('A-15 nombre que no empuja');
@@ -687,7 +687,7 @@ describe('contrato visual', () => {
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
     ['margen de 20', 'OrderWizard.tsx', "<TextAction label={'Usar anticipo de '", "<Button compact variant=\"quiet\" label={'Usar anticipo de '"],
     ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
-    ['margen de 20', 'OrderDetail.tsx', 'borderBottomWidth: 1, borderColor: color.line },', 'borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },'],
+    ['margen de 20', 'OrderDetail.tsx', 'paddingHorizontal: space.xl, paddingVertical: space.sm', 'paddingHorizontal: space.xs, paddingVertical: space.sm'],
     ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
     ['A-15 nombre que no empuja', 'RamoScreen.tsx', 'nameColumn: { minWidth: 0 }', 'nameColumn: { minWidth: 160 }'],
     ['A-16 línea del precio', 'RamoScreen.tsx', 'titleRow: { gap: space.xs }', "titleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }"],
@@ -932,7 +932,7 @@ describe('contrato visual', () => {
       ['OrderPayments.tsx', 'return <View style={styles.section}>', 'return <Card>', 'tarjeta o píldora en OrderPayments.tsx'],
       ['OrderDetail.tsx', '<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>', '<View>{receiptRow}{correctionRow}{cancelRow}</View>', 'pie del pedido en filas'],
       ['OrderDetail.tsx', '<ActionRow label="Cancelar pedido" tone="danger"', '<ActionRow label="Cancelar pedido"', 'pie del pedido en filas'],
-      ['OrderDetail.tsx', `const receiptRow = <ActionRow label="Comprobante del pedido"`, `const receiptRow = <Button variant="quiet" label="Comprobante del pedido"`, 'pie del pedido en filas'],
+      ['OrderDetail.tsx', `<ActionRow label="Comprobante del pedido"`, `<Button variant="quiet" label="Comprobante del pedido"`, 'pie del pedido en filas'],
       ['OrderDetail.tsx', '<RecipeRow key={index} plain', '<RecipeRow key={index}', 'receta del pedido en renglones'],
       ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
       ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],
@@ -992,7 +992,7 @@ describe('contrato visual', () => {
     expect(screen).not.toMatch(/<Field label="(?:Total(?: del pedido)?|Saldo|Pagado de más)"/);
   });
 
-  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderWizard.tsx'])('%s conserva las acciones en el lugar sin segmentos ni recuadro de saldo', (file) => {
+  it.each(['OrderDetail.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderWizard.tsx'])('%s evita los controles segmentados y el recuadro de saldo', (file) => {
     const screen = source(file);
     expect(hasOrderDetailInPlaceContract(screen)).toBe(true);
     for (const forbidden of ['<AmountPanel', '<PaperSegments', '<Eyebrow', '<Tag', '<Chips']) {

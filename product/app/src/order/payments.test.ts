@@ -10,13 +10,23 @@ async function fixture() {
   const store = new MemoryRecordStore();
   const newId = () => crypto.randomUUID();
   const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: 'local', deviceCode: 'L0' }, newId);
-  await store.applyPullPage([{ id: 'order', entity: 'order', revision: 1, seq: 1, fields: {}, deleted: false, lastOpId: null, updatedBy: null }], {});
+  await store.applyPullPage([{ id: 'order', entity: 'order', revision: 1, seq: 1, fields: { totalCents: 100 }, deleted: false, lastOpId: null, updatedBy: null }], {});
   return { store, newId, now, engine, author: 'persona-ficticia' };
 }
 
 const payment = { amountCents: 100, method: 'efectivo', effectiveDate: '2026-11-28' } as const;
 
 describe('order payments', () => {
+  it('rechaza un saldo obsoleto antes de anexar y admite sobrepago después de revisarlo', async () => {
+    const deps = await fixture();
+    await savePayment(deps, 'order', { ...payment, amountCents: 60 }, 'primero');
+    await expect(savePayment(deps, 'order', payment, 'segundo', 100n)).rejects.toThrow('El saldo cambió');
+    expect(await deps.store.listPending()).toHaveLength(1);
+    expect(await deps.store.getRecord('payment', 'segundo')).toBeNull();
+    await savePayment(deps, 'order', payment, 'segundo', 40n);
+    expect(paymentSummary(100, readPayments(await deps.store.listRecords())).balance).toBe(-60n);
+  });
+
   it('rejects local removal of an append-only payment without a tombstone or another queued write', async () => {
     const deps = await fixture();
     await savePayment(deps, 'order', payment, 'realizado');

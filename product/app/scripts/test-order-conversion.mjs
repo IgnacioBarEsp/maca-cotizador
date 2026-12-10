@@ -9,11 +9,13 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_ORDER_CONVERSION_CAPTURE_DIR ?? process.env.MACA_ORDER_DETAIL_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-rojas.webp');
 const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-order-conversion-'));
 
 async function customize(project) {
+  // Synthetic 16 × 16 WebP, independent of the landing assets.
+  await writeFile(join(project, 'public/fixture-bouquet.webp'),
+    Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ9Y/+ByKi/wEA', 'base64'));
   const fixturePath = join(project, 'scripts/fixtures/settings-routes.tsx');
   const fixture = await readFile(fixturePath, 'utf8');
   assert(fixture.includes("import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';"));
@@ -63,10 +65,11 @@ let browser;
 let page;
 const errors = [];
 try {
-  server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', photo, customize }));
+  server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', customize }));
   const url = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: edge, headless: true });
   page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(9000);
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
   const button = (name) => page.getByRole('button', { name, exact: true });
@@ -91,7 +94,8 @@ try {
   await page.getByRole('button', { name: /Rosas rojas de muestra/ }).first().click();
   await button('Convertir en pedido').click();
 
-  await text('Apartar Rosas rojas de muestra · Florista ficticia').waitFor();
+  await page.getByRole('heading', { name: 'Apartar el pedido', exact: true }).waitFor();
+  await text('Rosas rojas de muestra · Florista ficticia').waitFor();
   assert.equal(await page.getByText('Continuar', { exact: true }).count(), 0);
   assert.equal(await page.getByText('Escribe lo que recibiste.', { exact: true }).count(), 0);
   assert.equal(await page.getByRole('button', { name: /^Dirección:/ }).count(), 0);
@@ -100,9 +104,9 @@ try {
 
   await page.getByRole('button', { name: /^Fecha y hora:/ }).click();
   await box('Fecha de entrega').fill('2026-02-31');
-  await text('Fecha fuera de calendario (AAAA-MM-DD).').waitFor();
+  await text('Escribe la fecha como 8 de diciembre.').waitFor();
   assert(await button('Confirmar pedido').isDisabled());
-  await box('Fecha de entrega').fill('2026-11-30');
+  await box('Fecha de entrega').fill('30 de noviembre');
   await page.getByRole('heading', { name: 'Fecha y hora', exact: true }).click();
 
   const deliveryTrigger = page.getByRole('button', { name: /^Entrega:/ });
@@ -147,7 +151,7 @@ try {
   await page.evaluate(() => { globalThis.delayFixtureWrite = true; });
   await button('Confirmar pedido').click();
   await page.waitForFunction(() => typeof globalThis.releaseFixtureWrite === 'function');
-  await button('Regresar a Cotización').click();
+  await button('Regresar a Cotización aceptada').click();
   assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
   assert(await button('Guardando…').isDisabled());
   assert.equal(await box('Importe recibido').isEditable(), false);
@@ -171,7 +175,8 @@ try {
   // The accepted quote opens its card (#164/#172); «Convertir en pedido» lives there.
   await page.getByRole('button', { name: /Ramo ficticio para recoger/ }).first().click();
   await button('Convertir en pedido').click();
-  await text('Apartar Ramo ficticio para recoger · Florista ficticia').waitFor();
+  await page.getByRole('heading', { name: 'Apartar el pedido', exact: true }).waitFor();
+  await text('Ramo ficticio para recoger · Florista ficticia').waitFor();
   await page.getByRole('button', { name: /^Entrega:/ }).click();
   await page.getByRole('radio', { name: 'A domicilio', exact: true }).click();
   await page.getByRole('button', { name: /^Dirección:/ }).click();

@@ -25,4 +25,6 @@ Las elecciones de diseño ya no esperan a Ignacio. Ahora se ven y se cambian en 
 
 | P | Pantalla y flujo | Variantes | Elegida | Quién y por qué | Críticas externas | Regla que rompe | Estado |
 |---|---|---|---|---|---|---|---|
-| — | Aún no hay pantallas registradas. La primera será el detalle del pedido (F-08 y F-09, [10 Flujos](10-flujos.md#los-5-flujos-que-más-cuestan)). | — | — | — | — | — | — |
+| P-01 | Detalle del pedido ([F-07, F-08, F-09 y F-09b](10-flujos.md)) | A casa · B barra fija · C línea de tiempo · D línea de tiempo con botón · E «Qué sigue» · F urgencia y tres pasos | F′ | Delegación (orquestador). La hora y quién recoge quedan arriba, con el siguiente paso siempre al alcance y el cobro disponible en cada etapa. | Gemini web (F), gemma-26b local (E), Codex ronda 2 (F). | [Local] 2 por la tarjeta y la barra segmentada, 4 por el botón lleno en el pie y el botón secundario de pago, 5 por el dorado del saldo pendiente acompañado de texto. | programada |
+
+**P-01 F′ · ronda 2.** El orquestador conserva la estructura elegida y, tras las críticas de Gemini y Codex, deja una sola cifra de deuda, distingue el paso actual por grosor y pone la miniatura junto al ramo. La hoja separa el cobro del registro de entrega. [Local] El cobro usa contorno y la entrega una acción de texto bajo sus campos. La excepción del botón lleno se limita al pie fijo.
