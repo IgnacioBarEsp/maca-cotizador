@@ -7,7 +7,7 @@ import {
   type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle,
 } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, keepTogether } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
@@ -20,9 +20,6 @@ import { RamoScreen } from './RamoScreen';
 import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
 import { TARGET, color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
-
-// The «Desde un ramo» picker of Cotizar keeps its own card, unchanged by Catálogo B (review R-11).
-export { RamoCard } from './RamoCard';
 
 export type CatalogTab = 'ramos' | 'insumos';
 const HIDDEN_SIDE_DELAY_MS = 400;
@@ -287,7 +284,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   ) : null);
 
   const subScreen = open?.kind === 'ramo'
-    ? <RamoScreen api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
+    ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
     : open?.kind === 'insumo'
       ? <InsumoScreen api={api} material={open.material} onDone={finish} />
       : open?.kind === 'importar'
@@ -479,7 +476,8 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   );
 }
 
-function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
+/** The Catálogo B bouquet card; the «Desde un ramo» picker of Cotizar uses it too (#204, alternative B). */
+export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   api: SessionApi; model: ModelRecord; price: number | null; detail: string; onPress: () => void; width: number;
 }) {
   const uri = useImage(api, model.photoKey);
@@ -488,7 +486,7 @@ function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   return (
     <Tap onPress={() => { playSound('petalo'); onPress(); }} accessibilityLabel={spoken} style={styles.card}>
       <Photo uri={uri} fallback={bouquetFor(model.id)} height={photoHeight} style={styles.cardPhoto} />
-      <Text style={styles.cardName}>{model.name}</Text>
+      <Text style={styles.cardName}>{keepTogether(model.name)}</Text>
       <Text style={styles.cardNote}>
         {price !== null ? (
           <>
@@ -520,7 +518,7 @@ function InsumoCard({ api, material, onPress, width }: {
         {hasPrice ? (
           <>
             <Text style={styles.cardPrice}>{formatMoney(material.packagePriceCents)}</Text>
-            {` · ${detail}`}
+            {keepTogether(` · ${detail}`)}
           </>
         ) : (
           <Text style={styles.cardWarning}>Falta precio</Text>

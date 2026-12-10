@@ -221,7 +221,7 @@ try {
   if (captureDir) await page.screenshot({ path: join(captureDir, 'insumo-alta-paquete-360.png') });
   // Leaving with changes asks first, and discarding goes back to Insumos (fin-A7).
   await button('Regresar a Catálogo').click();
-  await text('¿Salir sin guardar los cambios?').waitFor();
+  await page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?' }).waitFor();
   await button('Descartar cambios').click();
   await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
   // Past the pager's 100 ms settle: the hidden pager's reset to offset 0 must not have switched to Ramos.
@@ -247,6 +247,61 @@ try {
   await insumosTab.click();
   await text('Eucalipto').waitFor();
   await search.fill('');
+
+  // #204: the supply sheet confirms deleting and leaving with the house window of the bouquet sheet.
+  await page.getByRole('button', { name: /^Eucalipto,/ }).first().click();
+  await button('Más detalles').click();
+  const deleteSupply = button('Borrar');
+  await deleteSupply.waitFor();
+  const deleteSupplyBox = await deleteSupply.boundingBox();
+  await deleteSupply.click();
+  const deleteSupplyWindow = page.getByRole('dialog', { name: '¿Borrar «Eucalipto»?' });
+  await deleteSupplyWindow.waitFor();
+  await button('Sí, borrar «Eucalipto»').waitFor();
+  await button('Dejar de ofrecer').waitFor();
+  const deleteSupplyWindowBox = await deleteSupplyWindow.boundingBox();
+  assert(deleteSupplyWindowBox.y + deleteSupplyWindowBox.height <= deleteSupplyBox.y + 1, 'la ventana abre arriba de «Borrar»');
+  for (const row of await deleteSupplyWindow.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
+  await page.waitForTimeout(300);
+  await capture('insumo-borrar-360');
+  await page.keyboard.press('Escape');
+  await deleteSupplyWindow.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Borrar');
+  await deleteSupply.click();
+  await deleteSupplyWindow.waitFor();
+  await page.mouse.click(180, deleteSupplyWindowBox.y > 80 ? 12 : 788);
+  await deleteSupplyWindow.waitFor({ state: 'detached' });
+  await text('Eucalipto').waitFor();
+  const profit = page.getByRole('switch', { name: 'Se cobra con ganancia', exact: true });
+  await profit.click();
+  // D1 (#204, revisión m10): con cambios sin guardar, «Dejar de ofrecer» solo apaga el interruptor y no se pierde nada.
+  const profitEdited = await profit.getAttribute('aria-checked');
+  await deleteSupply.click();
+  await deleteSupplyWindow.waitFor();
+  await button('Dejar de ofrecer').click();
+  await deleteSupplyWindow.waitFor({ state: 'detached' });
+  assert.equal(await page.getByRole('switch', { name: 'Disponible para ramos nuevos', exact: true }).getAttribute('aria-checked'), 'false');
+  assert.equal(await profit.getAttribute('aria-checked'), profitEdited);
+  await text('Eucalipto').waitFor();
+  const backToCatalog = button('Regresar a Catálogo');
+  const backToCatalogBox = await backToCatalog.boundingBox();
+  await backToCatalog.click();
+  const leaveSupplyWindow = page.getByRole('dialog', { name: '¿Salir sin guardar los cambios?' });
+  await leaveSupplyWindow.waitFor();
+  const leaveSupplyBox = await leaveSupplyWindow.boundingBox();
+  assert(leaveSupplyBox.y >= backToCatalogBox.y + backToCatalogBox.height - 1, 'la ventana abre bajo «‹ Catálogo»');
+  assert(Math.abs(leaveSupplyBox.x - backToCatalogBox.x) <= 1, 'la ventana se alinea con «‹ Catálogo»');
+  await page.waitForTimeout(300);
+  await capture('insumo-salir-360');
+  await page.keyboard.press('Escape');
+  await leaveSupplyWindow.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Regresar a Catálogo');
+  await backToCatalog.click();
+  await button('Seguir editando').click();
+  await leaveSupplyWindow.waitFor({ state: 'detached' });
+  await backToCatalog.click();
+  await button('Descartar cambios').click();
+  await page.getByRole('heading', { name: 'Catálogo', exact: true }).waitFor();
 
   // Unavailable toggle reveals inactive supply ("Papel mate")
   await scrollList(page, 'catalog-panel-insumos', 9999);

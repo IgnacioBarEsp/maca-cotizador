@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
+import { formatMoney, formatShopDate, keepTogether, moneyInput, parseMoney } from '../catalog/format';
 import { shiftHours } from '../order/agenda';
 import { PAYMENT_NAMES, suggestedAdvance } from '../order/payments';
 import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
@@ -10,15 +10,15 @@ import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, Row, Screen, Tap, Title, Toggle, useBack } from './kit';
-import { OrderWrite, PaperRow } from './OrderKit';
+import { BackBar, BackCopy, Body, Button, ConfirmWindow, Heading, Notice, Photo, Row, Screen, Tap, TextAction, Title, Toggle, useBack } from './kit';
+import { OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
 import { useImage } from './useImage';
 import { LARGE_TEXT } from './textScale';
 
 const MODES = { envio: 'A domicilio', recoleccion: 'Recoger en tienda' } as const;
 type Section = 'when' | 'delivery' | 'shift' | 'address' | 'recipient' | 'card' | 'payment' | 'withoutAdvance';
-type FocusTarget = Section | 'confirmLeave';
+type FocusTarget = Section | 'back';
 
 export function isValidCalendarDate(date: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
@@ -62,11 +62,8 @@ function summarizeCard(message?: string): string {
   return clean.length > 60 ? clean.slice(0, 57) + '…' : clean;
 }
 
-function formatDeliveryDay(date: string): string {
-  if (!isValidCalendarDate(date)) return date;
-  return new Date(date + 'T12:00:00Z').toLocaleDateString('es-MX', {
-    weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
-  });
+function formatDeliveryDay(date: string, now: Date): string {
+  return isValidCalendarDate(date) ? formatShopDate(date, now) : date;
 }
 
 // From 150 % text (LARGE_TEXT) the label goes above its value, so no word breaks inside the 84 px label column.
@@ -98,9 +95,9 @@ export function OrderDepositFields({ deposit, onDeposit, total, advance, method,
       inputMode="decimal" keyboardType="decimal-pad" suffix="MXN" editable={!disabled} value={deposit} onChangeText={onDeposit} />
     <Body muted>de {formatMoney(total)}</Body>
     <Row>
-      {advance > 0 && <Button compact variant="quiet" label={'Usar anticipo de ' + formatMoney(advance)}
+      {advance > 0 && <TextAction label={'Usar anticipo de ' + formatMoney(advance)}
         disabled={disabled} onPress={() => onDeposit(moneyInput(advance))} />}
-      <Button compact variant="quiet" label="Pagó todo" disabled={disabled || total <= 0} onPress={() => onDeposit(moneyInput(total))} />
+      <TextAction label="Pagó todo" disabled={disabled || total <= 0} onPress={() => onDeposit(moneyInput(total))} />
     </Row>
     {(parseMoney(deposit) ?? 0) > 0 && <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
       {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
@@ -112,7 +109,8 @@ export function OrderDepositFields({ deposit, onDeposit, total, advance, method,
 export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   api: SessionApi; source: OrderSource; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
 }) {
-  const [initialInput] = useState(() => defaultDelivery(new Date()));
+  const [today] = useState(() => new Date());
+  const [initialInput] = useState(() => defaultDelivery(today));
   const stackedText = useWindowDimensions().fontScale >= LARGE_TEXT;
   const [input, setInput] = useState<DeliveryInput>(initialInput);
   const [openSection, setOpenSection] = useState<Section | null>(null);
@@ -191,11 +189,11 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
     if (saving.current) return;
     if (confirmLeave) {
       setConfirmLeave(false);
+      focusControl('back');
       return;
     }
     if (dirty) {
       setConfirmLeave(true);
-      focusControl('confirmLeave');
       return;
     }
     api.setMessage('');
@@ -232,15 +230,25 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 
   const zones = api.orderData?.zones ?? [];
   const visibleZones = zones.length > 4 && !showAllZones ? zones.slice(0, 3) : zones;
-  const headline = (source.kind === 'counter' ? 'Venta: ' : 'Apartar ') + title + (client?.name ? ' · ' + client.name : '');
-  const whenSummary = [validDate ? formatDeliveryDay(input.deliveryDate) : 'Fecha inválida', input.deliveryTime?.trim()].filter(Boolean).join(' · ');
-  const deliverySummary = [whenSummary, MODES[input.modality], shippingOrder ? selectedShift?.label : null, shippingOrder ? input.address?.trim() : null]
-    .filter(Boolean).join(' · ');
+  const headline = source.kind === 'counter' ? 'Venta: ' + title : 'Apartar el pedido';
+  const names = source.kind === 'counter' ? null : [title, client?.name].filter(Boolean).join(' · ');
+  const whenSummary = [validDate ? formatDeliveryDay(input.deliveryDate, today) : 'Fecha inválida', input.deliveryTime?.trim()].filter(Boolean).join(' · ');
+  const deliverySummary = keepTogether([whenSummary, MODES[input.modality], shippingOrder ? selectedShift?.label : null, shippingOrder ? input.address?.trim() : null]
+    .filter(Boolean).join(' · '));
+  const backLabel = source.kind === 'counter' ? 'Pedidos' : 'Cotización aceptada';
   const confirmLabel = busy ? 'Guardando…' : source.kind === 'counter' ? 'Guardar venta' : 'Confirmar pedido';
 
   return (
     <View style={styles.root}>
-      <BackBar label={source.kind === 'counter' ? 'Pedidos' : 'Cotización'} onPress={back} />
+      <BackBar label={backLabel} onPress={back} controlRef={refOf('back')} />
+      {/* #204: the house window of the bouquet sheet (#201), grown from the way back. */}
+      <ConfirmWindow open={confirmLeave} anchor={() => controls.get('back')} label="¿Salir sin guardar este pedido?" disabled={busy}
+        raised={<BackCopy label={backLabel} />}
+        choices={[
+          { label: 'Descartar el pedido', danger: true, onPress: () => { api.setMessage(''); onBack(); } },
+          { label: 'Seguir aquí', onPress: () => undefined },
+        ]}
+        onClose={() => { setConfirmLeave(false); focusControl('back'); }} />
       <Screen
         contentStyle={styles.content}
         footer={<View style={styles.footer}>
@@ -248,18 +256,10 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
           <Button variant="quiet" label={confirmLabel} disabled={busy || !api.ordersEnabled || !canConfirm} onPress={() => void save()} />
         </View>}
       >
-        {confirmLeave && (
-          <View style={styles.leaveBar}>
-            <Body>¿Salir sin guardar este pedido?</Body>
-            <ActionRows>
-              <ActionRow label="Descartar" tone="danger" disabled={busy} onPress={() => { api.setMessage(''); onBack(); }} />
-              <ActionRow ref={refOf('confirmLeave')} label="Seguir aquí" tone="blue" disabled={busy} onPress={() => setConfirmLeave(false)} />
-            </ActionRows>
-          </View>
-        )}
         <View style={styles.header}>
           <View style={styles.headerText}>
             <Title>{headline}</Title>
+            {names && <Text style={type.small}>{names}</Text>}
           </View>
           <Photo uri={photo} fallback={bouquetFor(quote?.modelId ?? title)} height={64} style={styles.headPhoto} />
         </View>
@@ -275,10 +275,9 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
                 <Tap wide instant expanded disabled={busy} style={styles.panelHeader} onPress={() => closeSection('when')}>
                   <Heading>Fecha y hora</Heading>
                 </Tap>
-                <OrderWrite plainLabel label="Fecha de entrega" emphasis="date" accessibilityHint="Año, mes y día" inputMode="text"
-                  editable={!busy} value={input.deliveryDate}
-                  onChangeText={(date) => { setConfirmLeave(false); setInput((old) => ({ ...old, deliveryDate: date, shiftId: undefined })); }} />
-                {!validDate && <Notice tone="error">Fecha fuera de calendario (AAAA-MM-DD).</Notice>}
+                <ShopDateWrite plainLabel label="Fecha de entrega" emphasis="date" now={today} editable={!busy} value={input.deliveryDate}
+                  onDate={(date) => { setConfirmLeave(false); setInput((old) => ({ ...old, deliveryDate: date, shiftId: undefined })); }} />
+                {!validDate && <Notice tone="error">Escribe la fecha como 8 de diciembre.</Notice>}
                 <OrderWrite plainLabel label="Hora acordada" accessibilityHint="24 horas, por ejemplo 15:30"
                   editable={!busy} value={input.deliveryTime ?? ''} onChangeText={(value) => set('deliveryTime', value)} />
               </View>
@@ -445,13 +444,12 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
   content: { gap: space.xs },
-  leaveBar: { gap: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderColor: color.line },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.xs },
   headerText: { flex: 1, minWidth: 0 },
   headPhoto: { width: 64, borderRadius: radius.md, flexShrink: 0 },
   inPlaceRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'baseline', gap: space.md, paddingVertical: space.xs },
   rowLabel: { width: 84, flexShrink: 0, fontFamily: fontAssets.sans, fontSize: 13, lineHeight: 19, color: color.muted },
-  rowValueWrap: { flex: 1, minWidth: 0, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },
+  rowValueWrap: { flex: 1, minWidth: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },
   rowValue: { fontFamily: fontAssets.sans, fontSize: 15, lineHeight: 22, color: color.ink },
   rowPlaceholder: { color: color.muted },
   amountRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'baseline', gap: space.md, paddingVertical: space.xs },
@@ -459,7 +457,7 @@ const styles = StyleSheet.create({
   stackedLabel: { width: 'auto' },
   stackedValue: { flex: 0 },
   amountSummary: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.sm },
-  amountValue: { fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },
+  amountValue: { fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },
   panel: { gap: space.sm, paddingVertical: space.xs, borderTopWidth: 1, borderColor: color.line },
   panelHeader: { minHeight: TARGET, justifyContent: 'center' },
   depositBlock: { gap: space.sm },

@@ -1,0 +1,42 @@
+{
+  "captura": "aviso-error.png",
+  "sha256": "f47bd35f302218cc2821633c59e5f51c6a16eb8a18c16b7015453b2d500619e5",
+  "modelo": "google/gemma-4-12b-qat",
+  "fecha": "2026-12-09T10:29:37.571Z",
+  "esperado": {
+    "proposito": "Anotar un pago en el pedido: saber que el pago no se anotó para guardarlo otra vez",
+    "accion_principal": "Guardar pago otra vez"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Registrar los pagos (anticipos o liquidaciones) de un pedido específico.",
+    "accion_principal": "Guardar el pago que acabo de registrar para que se descuente del total del pedido.",
+    "dudas": [
+      "¿Por qué sale el mensaje de error 'No pude anotar ese pago'?",
+      "¿Cómo sé cuál es el monto exacto a pagar si no aparece el total en esta pantalla?",
+      "¿El 'Anticipo sugerido' se calcula automáticamente con mi factor o tengo que ponerlo yo?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El propósito y la acción principal coinciden correctamente con lo esperado.",
+  "primer_vistazo": {
+    "esperado": [
+      "No pude anotar ese pago",
+      "Guardar pago",
+      "el historial del pedido"
+    ],
+    "miro": [
+      "el texto pequeño y alargado de color naranja en la parte media izquierda",
+      "el bloque grande y rectangular de texto negro en la parte inferior",
+      "las líneas horizontales finas y grises en la parte superior"
+    ],
+    "zonas": [
+      1,
+      3,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

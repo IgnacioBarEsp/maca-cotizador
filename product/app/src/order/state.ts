@@ -7,7 +7,7 @@ import type { OrderRecord } from './repository';
 
 export const NEXT_ACTION: Partial<Record<OrderState, string>> = {
   pendiente_anticipo: 'Confirmar pedido',
-  confirmado: 'Pasar a producción',
+  confirmado: 'Empezar a armar',
   en_produccion: 'Marcar listo para recoger',
   listo: 'Salió a envío',
   en_camino: 'Marcar entregado',

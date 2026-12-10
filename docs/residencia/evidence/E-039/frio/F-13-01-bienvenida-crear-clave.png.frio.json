@@ -1,0 +1,42 @@
+{
+  "captura": "01-bienvenida-crear-clave.png",
+  "sha256": "10793d18c2ea84079908405e24a6165be19e7e8566c7af47021b65688edd2b5a",
+  "modelo": "alma-v2-frio",
+  "fecha": "2026-12-09T12:55:48.039Z",
+  "esperado": {
+    "proposito": "Primer uso: crear la clave que protege los precios en este navegador",
+    "accion_principal": "Crear clave y entrar"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es la pantalla para crear una contraseña y proteger mis precios y datos del taller.",
+    "accion_principal": "Crear mi clave de acceso para poder entrar a ver mis cotizaciones y el catálogo.",
+    "dudas": [
+      "¿Por qué me pide esto ahora si ya uso la app?",
+      "¿Qué pasa exactamente si se borra el navegador?",
+      "¿Esta clave es la misma que usaré siempre o es solo para este dispositivo?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de creación de clave para protección de datos y la acción principal de acceso.",
+  "primer_vistazo": {
+    "esperado": [
+      "la clave secreta",
+      "Escríbela otra vez",
+      "Crear clave y entrar"
+    ],
+    "miro": [
+      "el rectángulo azul con letras amarillas en la parte superior",
+      "los dos rectángulos blancos alargados en el centro",
+      "el botón gris oscuro en la parte inferior"
+    ],
+    "zonas": [
+      0,
+      1,
+      3
+    ],
+    "veredicto": "PASA",
+    "motivo": "Lo importante se ve antes que la acción."
+  }
+}

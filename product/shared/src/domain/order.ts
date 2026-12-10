@@ -44,7 +44,7 @@ export function deliveriesOf(fields: Fields): DeliveryEvent[] {
 export const ORDER_LABELS: Record<OrderState, string> = {
   pendiente_anticipo: 'Falta anticipo',
   confirmado: 'Confirmado',
-  en_produccion: 'En preparación',
+  en_produccion: 'Armando',
   listo: 'Listo para recoger',
   en_camino: 'En camino',
   entregado: 'Entregado',

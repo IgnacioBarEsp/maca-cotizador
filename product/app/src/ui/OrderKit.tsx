@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type
 import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { formatShopDate, parseShopDate } from '../catalog/format';
 import { Icon } from './art';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
+import { pathLength } from './pathLength';
 import { color, fontAssets, motion, radius, space, TARGET, textInputTarget, type } from './theme';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -23,16 +25,21 @@ const GOLD_DRAWINGS = {
   calendar: 'M 9,19 H 53 V 45 L 44,55 H 9 Z M 9,29 H 53 M 20,13 V 23 M 42,13 V 23 M 19,39 H 27 M 33,39 H 42 M 19,47 H 27',
   message: 'M 13,15 H 51 Q 57,15 57,21 V 40 Q 57,46 51,46 H 28 L 15,54 V 46 H 13 Q 7,46 7,40 V 21 Q 7,15 13,15 Z M 17,27 H 47 M 17,35 H 39',
   gift: 'M 12,30 H 52 V 55 H 12 Z M 8,23 H 56 V 31 H 8 Z M 32,23 V 55 M 32,23 C 16,24 13,9 22,10 C 27,10 31,17 32,23 C 43,7 52,9 50,16 C 49,22 40,25 32,23 Z',
-  bow: 'M 32,30 C 19,12 7,16 10,27 C 12,33 21,36 32,30 C 43,14 56,17 54,27 C 52,34 40,36 32,30 Z M 31,33 C 30,42 24,48 18,52 M 33,33 C 35,40 40,46 48,49',
+  // The bow chosen by Ignacio on 9 Dec 2026 (#127): a knot in the centre, loops with their fold and V-cut tails.
+  bow: 'M 29.6,24.2 Q 32,22.8 34.4,24.2 Q 35.4,28 34.4,31.8 Q 32,33.2 29.6,31.8 Q 28.6,28 29.6,24.2 Z M 29,25.2 C 22.5,18.5 10.5,13.5 5.8,19.2 C 2.4,23.6 6.4,30.6 14.2,31.2 C 19.4,31.6 24.4,30.8 29,29.6 M 11.5,22.6 C 16.5,23.4 22,25.4 28.6,27.4 M 35,25.2 C 41.5,18.5 53.5,13.5 58.2,19.2 C 61.6,23.6 57.6,30.6 49.8,31.2 C 44.6,31.6 39.6,30.8 35,29.6 M 52.5,22.6 C 47.5,23.4 42,25.4 35.4,27.4 M 30.4,32.6 C 29.2,38.5 26.2,44.5 20.5,50.5 L 24.6,50.2 L 26.2,54.4 C 29.6,47.6 32,40.6 32.6,33.2 M 33.6,32.6 C 34.8,38.5 37.8,44.5 43.5,50.5 L 39.4,50.2 L 37.8,54.4 C 34.4,47.6 32,40.6 31.4,33.2',
   cut: 'M 7,38 C 15,25 20,25 28,28 M 40,31 C 47,33 51,31 56,24 M 31,20 L 35,26 M 35,39 L 39,45',
 } as const;
 
+/** Each drawing's real stroke length, so drawing it in ends exactly with the drawing complete (D9). */
+const GOLD_LENGTHS = Object.fromEntries(Object.entries(GOLD_DRAWINGS).map(([kind, d]) => [kind, Math.ceil(pathLength(d))])) as Record<keyof typeof GOLD_DRAWINGS, number>;
+
 export function GoldDrawing({ kind, size = 52, draw = false }: { kind: keyof typeof GOLD_DRAWINGS; size?: number; draw?: boolean }) {
-  const trace = useTrace(1, 170, draw);
+  const length = GOLD_LENGTHS[kind];
+  const trace = useTrace(1, length, draw);
   return <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
     <Svg width={size} height={size} viewBox="0 0 64 64">
       {draw ? <AnimatedPath d={GOLD_DRAWINGS[kind]} fill="none" stroke={color.goldText} strokeWidth={1.45}
-        strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[170, 170]} animatedProps={trace} />
+        strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[length, length]} animatedProps={trace} />
         : <Path d={GOLD_DRAWINGS[kind]} fill="none" stroke={color.goldText} strokeWidth={1.45} strokeLinecap="round" strokeLinejoin="round" />}
     </Svg>
   </View>;
@@ -111,7 +118,7 @@ export const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknow
 const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
 
 export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
-  label: string; emphasis?: 'amount' | 'date' | 'name'; suffix?: string; plainLabel?: boolean;
+  label: string; emphasis?: 'amount' | 'date' | 'name' | 'when'; suffix?: string; plainLabel?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
@@ -132,12 +139,30 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlu
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
         style={[styles.writeInput, web && webWriteStyle, emphasis && styles.editorialInput,
-          emphasis === 'amount' && styles.amountInput, longAmount && styles.longAmount,
+          emphasis === 'amount' && styles.amountInput, emphasis === 'when' && styles.whenInput, longAmount && styles.longAmount,
           multiline && styles.writeMultiline, multiline && emphasis === 'name' && styles.writeMultilineSerif,
           multiline && web && webMultilineStyle]} />
       {suffix && <Text style={styles.suffix}>{suffix}</Text>}
     </View>
   </View>;
+}
+
+/**
+ * A date the florist reads and writes as «8 de diciembre» (A-04). It hands back the ISO date, or what she wrote while it
+ * is not a date yet, so the caller's own check still says the date is missing.
+ */
+export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<ComponentProps<typeof OrderWrite>, 'value' | 'onChangeText'> & {
+  value: string; onDate: (value: string) => void; now: Date;
+}) {
+  const [text, setText] = useState(() => formatShopDate(value, now));
+  useEffect(() => {
+    if (parseShopDate(text, now) !== value && text !== value) setText(formatShopDate(value, now));
+    // Only an outside change of the value rewrites what she is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  return <OrderWrite {...props} accessibilityHint="Día y mes, como 8 de diciembre" inputMode="text" value={text}
+    onChangeText={(next) => { setText(next); onDate(parseShopDate(next, now) ?? next); }}
+    onBlur={(event) => { const iso = parseShopDate(text, now); if (iso) setText(formatShopDate(iso, now)); onBlur?.(event); }} />;
 }
 
 export function PaperRow({ label, detail, selected, onPress, plain, disabled, controlRef, tabIndex, onKeyDown }: {
@@ -264,6 +289,7 @@ const styles = StyleSheet.create({
   writeTop: { alignItems: 'flex-start' },
   writeInput: { ...textInputTarget, flex: 1, minWidth: 0, paddingVertical: space.sm, paddingHorizontal: space.xs, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
   editorialInput: { fontFamily: fontAssets.serif, fontSize: 27 },
+  whenInput: { fontSize: 22 },
   amountInput: { fontFamily: fontAssets.serif, fontSize: 37, lineHeight: 46 },
   longAmount: { fontSize: 21 },
   writeMultiline: { minHeight: 72, maxHeight: 4 * 22 + 2 * space.sm, lineHeight: 22, textAlignVertical: 'top' },
@@ -272,13 +298,13 @@ const styles = StyleSheet.create({
   paperRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm,
     paddingHorizontal: space.sm, borderBottomWidth: 1, borderBottomColor: color.line, backgroundColor: color.paper },
   paperRowSelected: { borderBottomColor: color.goldText, borderBottomWidth: 2 },
-  paperRowPlain: { backgroundColor: 'transparent' },
+  paperRowPlain: { backgroundColor: 'transparent', paddingHorizontal: 0 },
   paperRowInk: { color: color.ink },
   paperRowCopy: { flex: 1, minWidth: 0, gap: space.xs },
   filterTrigger: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
   filterMenu: { borderTopWidth: 1, borderColor: color.line },
   disclosure: { borderTopWidth: 1, borderTopColor: color.line },
-  disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },
+  disclosureTap: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: TARGET, gap: space.sm },
   disclosureLabel: { ...type.strong, flexShrink: 1, fontFamily: fontAssets.sansSemibold },
   disclosureSign: { ...type.heading, color: color.goldText },
   disclosureContent: { gap: space.md, paddingBottom: space.md },

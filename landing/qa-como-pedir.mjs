@@ -286,30 +286,39 @@ async function keyboardAndMotion() {
 }
 
 async function regression() {
+  // Los ramos se apagan desde ramos.json con "habilitado": false (Ignacio, 10 dic): la cuenta esperada sale de ahí y no
+  // de un número fijo. «Redondo» se cuenta por la técnica escrita, sin copiar la clasificación de app.js.
+  const todosLosRamos = (await fetch(`${origin}/ramos.json?qa=${Date.now()}`).then(response => response.json())).ramos;
+  const ramos = todosLosRamos.filter(r => r && r.habilitado !== false);
+  const apagados = todosLosRamos.filter(r => r && r.habilitado === false).map(r => String(r.id));
+  const total = ramos.length;
+  const redondos = ramos.filter(r => !/bouquet/i.test(r.tecnica || '') && /redondo/i.test(r.tecnica || '')).length;
+  assert(total >= 12 && redondos >= 1 && redondos < total, `ramos.json con una cuenta rara: ${total} habilitados, ${redondos} redondos`);
   await viewport(1280, 800);
   await route('');
   assert(await evaluate(`['full','short'].includes(MacaApp.getIntroState().mode)`));
   await until('!MacaApp.getIntroState().active');
-  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === 22`);
+  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === ${total}`);
   await evaluate(`['redondo','bouquet','todos'].forEach(filter => document.querySelector('[data-filter="' + filter + '"]').click()); true`);
-  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === 22 && document.querySelector('[data-filter="todos"]').getAttribute('aria-pressed') === 'true'`);
+  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === ${total} && document.querySelector('[data-filter="todos"]').getAttribute('aria-pressed') === 'true'`);
   await delay(500);
-  assert.equal(await evaluate(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length`), 22);
+  assert.equal(await evaluate(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length`), total);
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('#bouquet-grid [data-ramo-id]')].map(el => el.dataset.ramoId).filter(id => ${JSON.stringify(apagados)}.includes(id))`), [], 'Un ramo apagado no sale en el catálogo');
   await click('[data-filter="redondo"]');
-  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === 14`);
+  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === ${redondos}`);
   await click('#bouquet-grid [data-ramo-id]');
   await until(`document.querySelector('#ramo-dialog').open`);
   await key('Escape');
   await until(`!document.querySelector('#ramo-dialog').open`);
   await click('[data-filter="todos"]');
-  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === 22`);
+  await until(`document.querySelectorAll('#bouquet-grid [data-ramo-id]').length === ${total}`);
   await evaluate(`document.querySelector('#vitrina-3d').scrollIntoView({behavior:'instant',block:'start'}); true`);
   await until(`['scan-down','error'].includes(MacaApp.getShowcaseState().phase)`, 24000);
   assert.equal(await evaluate('MacaApp.getShowcaseState().phase'), 'scan-down');
   await until(`document.querySelector('#showcase-scan-beam').classList.contains('is-up')`);
   await until(`document.querySelector('#showcase-model-wrap').classList.contains('is-ready')`);
   assert(await evaluate(`!document.querySelector('#showcase-3d-controls').hidden`));
-  console.log('Inicio y catálogo · apertura, 22 ramos, filtro, diálogo y línea dorada 2D→3D en ambos sentidos');
+  console.log(`Inicio y catálogo · apertura, ${total} ramos habilitados (${redondos} redondos), filtro, diálogo y línea dorada 2D→3D en ambos sentidos`);
 
   await click('.view-nav [data-switch-view="resenas"]');
   await until(`document.body.dataset.activeView === 'resenas'`);
@@ -326,8 +335,8 @@ async function regression() {
 
   await click('.view-nav [data-switch-view="redes"]');
   await until(`document.body.dataset.activeView === 'redes' && document.querySelectorAll('.ig-embed-card').length === 9`);
-  await click('[data-feed-filter="instagram"]');
-  assert(await evaluate(`[...document.querySelectorAll('.ig-embed-card:not([hidden])')].every(el => el.dataset.feedNetwork === 'instagram')`));
+  await click('[data-feed-filter="videos"]');
+  assert(await evaluate(`[...document.querySelectorAll('.ig-embed-card:not([hidden])')].every(el => el.dataset.feedCat === 'reels')`));
   await click('[data-focus-target="#pagos-liquidacion"]');
   await until(`document.body.dataset.activeView === 'como-pedir' && MacaLandingsDebug.getComoPedirProgress().p3 > .70`);
   await evaluate('history.back(); true');

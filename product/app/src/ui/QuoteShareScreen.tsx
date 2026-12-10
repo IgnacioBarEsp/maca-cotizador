@@ -488,7 +488,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
               {stackedTotal && <Text style={styles.validity}>{`Válida hasta el ${shared.validity}`}</Text>}
             </View>
             {shared.promo && <Text style={styles.promoLabel}>{shared.promo.label}</Text>}
-            <Text style={styles.description}>{`Anticipo para reservar: ${shared.deposit}`}</Text>
+            {shared.deposit !== '' && <Text style={styles.description}>{`Anticipo para reservar: ${shared.deposit}`}</Text>}
           </View>
         ) : (
           <View style={styles.card}><Title size="title">{title}</Title></View>
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
   validity: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
   promoLabel: { ...type.small, color: color.goldText, textAlign: 'center' },
   amountLabel: { flexGrow: 1, flexShrink: 1, flexBasis: 140 },
-  totalLabel: { ...type.label, fontSize: scalableSize(type.label.fontSize), color: color.goldText },
+  totalLabel: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight), color: color.goldText },
   prepError: { ...type.small, color: color.danger },
   outlinePrimary: { minHeight: TARGET, borderRadius: radius.lg, borderWidth: 1.5, borderColor: color.ink, backgroundColor: 'transparent' },
   actionList: { width: '100%' },
@@ -542,8 +542,8 @@ const styles = StyleSheet.create({
   copyNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   copyInput: { ...type.heading, flex: 1, minHeight: TARGET, padding: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   copyInputFocused: { borderBottomWidth: 2, borderBottomColor: color.blue },
-  inlineButtons: { columnGap: space.lg, rowGap: 0 },
-  inlineBtn: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center', paddingHorizontal: space.xs },
+  inlineButtons: { columnGap: space.lg + space.sm, rowGap: 0 },
+  inlineBtn: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
   inlineBtnPrimary: { ...type.button, color: color.blue },
   inlineBtnStrong: { ...type.button, color: color.ink },
   inlineBtnMuted: { ...type.strong, color: color.muted },

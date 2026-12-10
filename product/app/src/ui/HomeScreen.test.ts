@@ -115,7 +115,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
       onOpenQuote() {},
       onHistory() {},
     }));
-    expect(markup).toContain('¿Qué vamos a cotizar hoy?');
+    expect(markup).toContain('¿Qué cotizamos hoy?');
     expect(markup).toContain('<img data-width="64" data-height="64"');
     expect(markup.match(/data-width="48" data-height="48"/g)).toHaveLength(2);
     expect(markup).toContain('Por presupuesto');
@@ -127,7 +127,7 @@ describe('Inicio de Cotizar A sin barra (#171)', () => {
     expect(markup).toContain('Cotización q3');
     expect(markup).not.toContain('Cotización q4');
     expect(markup).not.toContain('Cotización q5');
-    expect(markup).toContain('aria-label="Cotización q1. Sofía Mendoza, Por responder, 03/12, $520.00"');
+    expect(markup).toContain('aria-label="Cotización q1. Sofía Mendoza, Por responder, 3 de diciembre, $520.00"');
     expect(markup).toContain('aria-label="Ver todas las cotizaciones"');
     expect(markup).toContain('Ver todas');
     expect(markup).not.toContain('Tus cotizaciones');

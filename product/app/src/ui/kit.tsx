@@ -12,6 +12,7 @@ import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
+import { underlineLines, type UnderlineLine } from './underline';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 
@@ -197,6 +198,11 @@ export function BackBar({ label, onPress, right, controlRef }: { label: string; 
   );
 }
 
+/** The raised copy of «‹ label» that the house window keeps above its veil when it grows from the way back (#204). */
+export function BackCopy({ label }: { label: string }) {
+  return <View style={styles.backTap}><Icon name="back" size={22} /><Text style={type.strong}>{label}</Text></View>;
+}
+
 export function Eyebrow({ children }: { children: ReactNode }) {
   return <Text style={type.eyebrow}>{children}</Text>;
 }
@@ -219,10 +225,6 @@ export function Heading({ children }: { children: ReactNode }) {
 
 export function Body({ children, muted, center }: { children: ReactNode; muted?: boolean; center?: boolean }) {
   return <Text style={[muted ? type.small : type.body, center && styles.center]}>{children}</Text>;
-}
-
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function AmountPanel({ label, amount, children, stacked = false, plain = false }: {
@@ -255,12 +257,13 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
+// Every notice is a written note: a semibold line with no background or border, only its colour changes
+// (warn in #201; info, ok and error in #204, alternative A chosen by Ignacio on 8 Dec 2026).
 const NOTICE_TONES = {
-  info: { backgroundColor: color.softBlue, text: color.ink },
-  ok: { backgroundColor: color.softSage, text: color.sageText },
-  // A warning is a written note: dark gold text with no background or border (#201, chosen by Ignacio on 8 Dec 2026).
-  warn: { backgroundColor: undefined, text: color.goldText },
-  error: { backgroundColor: color.softDanger, text: color.danger },
+  info: { text: color.ink },
+  ok: { text: color.sageText },
+  warn: { text: color.goldText },
+  error: { text: color.danger },
 } as const;
 
 // Keep the same shared value when the text or tone changes. The wrapper stays in the layout flow.
@@ -292,11 +295,9 @@ function NoticeMotion({ children }: { children: ReactNode }) {
 
 export function Notice({ tone = 'info', children, animated = false }: { tone?: keyof typeof NOTICE_TONES; children: ReactNode; animated?: boolean }) {
   const palette = NOTICE_TONES[tone];
-  const boxed = palette.backgroundColor !== undefined;
   const content = (
-    <View style={boxed ? [styles.notice, { backgroundColor: palette.backgroundColor }] : undefined} accessibilityLiveRegion="polite"
-      accessibilityRole={tone === 'error' ? 'alert' : undefined}>
-      <Text style={boxed ? [type.body, { color: palette.text, fontSize: 14 }] : [styles.noticeLine, { color: palette.text }]}>{children}</Text>
+    <View accessibilityLiveRegion="polite" accessibilityRole={tone === 'error' ? 'alert' : undefined}>
+      <Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>
     </View>
   );
   return animated ? <NoticeMotion>{content}</NoticeMotion> : content;
@@ -399,7 +400,7 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
 export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus }: FieldProps) {
   return (
     <View style={styles.field}>
-      <Text style={plain ? type.strong : type.label}>{label}</Text>
+      <Text style={plain ? type.strong : type.small}>{label}</Text>
       <View
         {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
         style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, error ? styles.inputError : null]}
@@ -446,7 +447,7 @@ interface ChipsProps<T extends string> {
 export function Chips<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {label ? <Text style={type.label}>{label}</Text> : null}
+      {label ? <Text style={type.small}>{label}</Text> : null}
       <View style={styles.wrap}>
         {options.map((option) => {
           const selected = option === value;
@@ -474,7 +475,7 @@ export function Chips<T extends string>({ label, options, value, onChange, names
 export function Choice<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {label ? <Text style={type.label}>{label}</Text> : null}
+      {label ? <Text style={type.small}>{label}</Text> : null}
       <View style={styles.choice}>
         {options.map((option) => {
           const selected = option === value;
@@ -542,34 +543,41 @@ export function Toggle({ label, value, onChange, hint, disabled, accessibilityLa
   );
 }
 
-export function ListItem({ title, detail, badge, onPress, accessibilityLabel, icon }: { title: string; detail?: string; badge?: string; onPress: () => void; accessibilityLabel?: string; icon?: IconName }) {
+export function ListItem({ title, detail, state, onPress, accessibilityLabel, icon }: {
+  title: string; detail?: string; state?: { label: string; tone?: StateTone }; onPress: () => void; accessibilityLabel?: string; icon?: IconName;
+}) {
   return (
-    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, detail, badge].filter(Boolean).join(', ')} style={styles.item}>
+    <Tap wide onPress={onPress} accessibilityLabel={accessibilityLabel ?? [title, state?.label, detail].filter(Boolean).join(', ')} style={styles.item}>
       {icon ? <View style={styles.itemIcon}><Icon name={icon} size={22} /></View> : null}
       <View style={styles.flexText}>
         <Text style={type.strong}>{title}</Text>
-        {detail ? <Text style={type.small}>{detail}</Text> : null}
+        {state || detail ? (
+          <Text style={type.small}>
+            {state ? <StateText tone={state.tone}>{state.label}</StateText> : null}
+            {state && detail ? ' · ' : ''}
+            {detail}
+          </Text>
+        ) : null}
       </View>
-      {badge ? <Tag tone="neutral">{badge}</Tag> : <Icon name="chevron" size={18} tint={color.muted} />}
+      <Icon name="chevron" size={18} tint={color.muted} />
     </Tap>
   );
 }
 
-const TAG_TONES = {
-  blue: [color.softBlue, color.ink],
-  gold: [color.softGold, color.goldText],
-  sage: [color.softSage, color.sageText],
-  danger: [color.softDanger, color.danger],
-  neutral: ['rgba(46,74,99,0.07)', color.muted],
+const STATE_TONES = {
+  neutral: color.muted,
+  gold: color.goldText,
+  sage: color.sageText,
+  danger: color.danger,
 } as const;
+export type StateTone = keyof typeof STATE_TONES;
 
-export function Tag({ tone = 'blue', children }: { tone?: keyof typeof TAG_TONES; children: ReactNode }) {
-  const [bg, fg] = TAG_TONES[tone];
-  return (
-    <View style={[styles.tag, { backgroundColor: bg }]}>
-      <Text style={[styles.tagText, { color: fg }]}>{children}</Text>
-    </View>
-  );
+/**
+ * A state is one more word of its line, joined with « · », like «No se ofrece» on the Catálogo B card: no pill and
+ * no background, only semibold in its colour (#204, alternative B chosen by Ignacio on 8 Dec 2026).
+ */
+export function StateText({ tone = 'neutral', children }: { tone?: StateTone; children: ReactNode }) {
+  return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;
 }
 
 /**
@@ -622,8 +630,8 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
  * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
  * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
  */
-export function RecipeRow({ name, detail, note, action, stepper, below, first, inline }: {
-  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean;
+export function RecipeRow({ name, detail, note, action, stepper, below, first, inline, plain }: {
+  name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean; plain?: boolean;
   action?: { label: string; accessibilityLabel: string; onPress: () => void; expanded?: boolean; disabled?: boolean; controlRef?: Ref<View> };
 }) {
   const text = (
@@ -643,7 +651,7 @@ export function RecipeRow({ name, detail, note, action, stepper, below, first, i
     </View>
   );
   return (
-    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, !first && styles.recipeLineBorder]}>
+    <View style={[styles.recipeLine, inline && styles.recipeInlineLine, plain && styles.recipePlainLine, !first && styles.recipeLineBorder]}>
       <View style={styles.recipeRow}>
         <View style={styles.flex}>
           {action ? <Tap ref={action.controlRef} disabled={action.disabled} instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel} expanded={action.expanded} style={styles.recipeTap}>{text}</Tap> : text}
@@ -678,9 +686,9 @@ export function useGridWidth(): number {
  * Bouquet cards in even columns: two on a phone, three or four on a wide screen. Widths are measured, never guessed,
  * so a card can neither fall alone to the left nor stretch across the row.
  */
-export function BouquetGrid({ children }: { children: ReactNode }) {
+export function BouquetGrid({ children, columnsFor }: { children: ReactNode; columnsFor?: (width: number) => number }) {
   const [width, setWidth] = useState(0);
-  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
+  const columns = columnsFor ? columnsFor(width) : width >= 900 ? 4 : width >= 600 ? 3 : 2;
   const item = width > 0 ? Math.floor((width - space.md * (columns - 1)) / columns) : 0;
   return (
     <View style={styles.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -839,6 +847,40 @@ export const PhotoPicker = forwardRef<View, {
     </>
   );
 });
+
+/**
+ * The one line under a value edited in place (A-07, #208): 1 px `clientEditable`, 3 px under the text and on every line,
+ * the same while reading (`editableLine`) and while writing (`editableInputLine`).
+ */
+export const editableLine = {
+  textDecorationLine: 'underline', textDecorationColor: color.clientEditable,
+  ...(Platform.OS === 'web' ? { textUnderlineOffset: '3px', textDecorationThickness: '1px' } : null),
+} as TextStyle;
+export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };
+
+/** A value edited in place, read as text: the house underline and the fine pencil at the end of its last line. */
+export function EditableUnderline({ children, style, accessibilityRole, onLayout }: {
+  children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header';
+  onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
+}) {
+  const lineHeight = StyleSheet.flatten(style)?.lineHeight ?? 19;
+  const native = Platform.OS !== 'web';
+  const [lines, setLines] = useState<readonly UnderlineLine[]>([]);
+  return (
+    <View style={styles.editable}>
+      <View style={styles.editableText}>
+        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} style={[style, native ? null : editableLine]}
+          onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}>{children}</Text>
+        {lines.map((line, index) => (
+          <View key={index} pointerEvents="none" style={[styles.editableNativeLine, { left: line.x, top: line.top, width: line.width }]} />
+        ))}
+      </View>
+      <View style={{ marginBottom: Math.max(0, (lineHeight - 14) / 2) }}>
+        <Icon name="pencil" size={14} />
+      </View>
+    </View>
+  );
+}
 
 /** An action written in plain text, the house's way to act without boxes (#120, shared by both catalog files since #201). */
 export function TextAction({ label, tone = 'blue', disabled, onPress, controlRef, accessibilityLabel }: {
@@ -1064,9 +1106,7 @@ export const styles = StyleSheet.create({
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
   backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
   backTap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, paddingRight: space.md },
-  card: { backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.md, ...shadow },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
-  notice: { borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
   noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },
   loadingMark: { width: 200, height: 87 },
@@ -1109,8 +1149,7 @@ export const styles = StyleSheet.create({
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },
-  tag: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: 9, paddingVertical: 4 },
-  tagText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5 },
+  stateText: { ...type.small, fontFamily: fontAssets.sansSemibold },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepHit: { width: TARGET, height: TARGET, alignItems: 'center', justifyContent: 'center' },
   stepButton: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: 'rgba(74,109,140,0.4)', backgroundColor: color.paper, alignItems: 'center', justifyContent: 'center' },
@@ -1120,13 +1159,17 @@ export const styles = StyleSheet.create({
   stepInvalid: { color: color.danger },
   stepUnitWrap: { position: 'absolute', left: -6, right: -6, bottom: 4, alignItems: 'center' },
   stepUnit: { fontFamily: fontAssets.sans, fontSize: 10.5, lineHeight: 13, color: color.muted },
-  recipeCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  // The order recipe sits on the cream (#204): each line keeps its thin line above and the group closes with one below.
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
+  recipePlainLine: { paddingLeft: 0, paddingRight: 0 },
   recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  recipeUnderlined: { flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
+  recipeUnderlined: { flexShrink: 1, ...editableLine },
+  editable: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, flexShrink: 1, minWidth: 0 },
+  editableText: { flexShrink: 1, minWidth: 0 },
+  editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },

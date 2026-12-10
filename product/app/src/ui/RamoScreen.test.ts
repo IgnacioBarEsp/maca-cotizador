@@ -28,7 +28,7 @@ vi.mock('./kit', () => {
   const empty = () => null;
   return {
     BackBar: empty, Body: block, Button: ({ label }: { label: string }) => createElement('button', null, label),
-    Notice: block,
+    Notice: block, EditableUnderline: block, editableInputLine: {},
     PhotoPicker: ({ hasPhoto, rejected }: { hasPhoto: boolean; rejected: boolean }) =>
       createElement('button', { 'data-rejected': String(rejected) }, hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'),
     RecipeAddRow: ({ label }: { label: string }) => createElement('button', null, label),

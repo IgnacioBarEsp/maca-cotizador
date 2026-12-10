@@ -1,15 +1,113 @@
 (() => {
   "use strict";
 
+  const macaRuntime = window.__macaRuntime || (window.__macaRuntime = (() => {
+    const q = new URLSearchParams(window.location.search);
+    const lite = q.has("ligero")
+      ? q.get("ligero") !== "0"
+      : (navigator.hardwareConcurrency <= 4 || (navigator.deviceMemory || 8) <= 4 || !!navigator.connection?.saveData);
+    if (lite) document.documentElement.dataset.ligero = "1";
+
+    const mql = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let reduced = Boolean(mql?.matches);
+    const reducedListeners = new Set();
+    mql?.addEventListener?.("change", (e) => {
+      reduced = e.matches;
+      for (const fn of reducedListeners) fn(reduced);
+    });
+
+    const bus = new EventTarget();
+    const emit = (type, detail) => bus.dispatchEvent(new CustomEvent(type, { detail }));
+    const on = (type, fn, signal) => bus.addEventListener(type, (e) => fn(e.detail), { signal });
+
+    const observeAttrs = (target, attrs, type) => new MutationObserver((records) => {
+      const changed = new Set();
+      for (const r of records) changed.add(r.attributeName);
+      emit(type, { changed, target });
+    }).observe(target, { attributes: true, attributeFilter: attrs });
+
+    observeAttrs(document.body, ["data-atmosphere", "data-active-view", "data-chroma", "data-section"], "body:attr");
+    observeAttrs(document.documentElement, ["data-fase"], "root:attr");
+
+    let madrugadaFontPromise = null;
+    const loadMadrugadaFont = () => {
+      if (madrugadaFontPromise || typeof FontFace !== "function") return madrugadaFontPromise || Promise.resolve();
+      const loaded = [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "MACA Madrugada" && f.status === "loaded");
+      if (loaded) return (madrugadaFontPromise = Promise.resolve());
+      madrugadaFontPromise = new FontFace("MACA Madrugada", "url(assets/fuentes/cormorant-garamond-madrugada.woff2)", { weight: "400" })
+        .load()
+        .then((face) => { document.fonts.add(face); return face; })
+        .catch(() => { madrugadaFontPromise = null; });
+      return madrugadaFontPromise;
+    };
+
+    return {
+      isReduced: () => reduced,
+      onReducedChange: (fn) => { reducedListeners.add(fn); return () => reducedListeners.delete(fn); },
+      isLite: () => lite,
+      on,
+      emit,
+      loadMadrugadaFont
+    };
+  })());
+
   const WELCOME_STORAGE_KEY = "maca_landing_music_welcome_v1";
+  // Carátulas «C · Sello» (#195, Ignacio las eligió el 6 dic): una silueta botánica calada por canción, en la tinta de
+  // cada luz y sin dorado. Solo gira la capa de la carátula; el anillo de progreso queda quieto.
+  const coverPaths = (angles, d, cls = "", width = "") => angles.map((angle) => '<path'
+    + (cls ? ' class="' + cls + '"' : "") + (width ? ' stroke-width="' + width + '"' : "")
+    + ' transform="rotate(' + angle + ' 22 22)" d="' + d + '"/>').join("");
+  const SEAL_LEAF = "M22 8.6 C24.6 10.0 24.6 13.6 22 15.2 C19.4 13.6 19.4 10.0 22 8.6 Z";
+  const SEAL_COVERS = {
+    "the-quiet-bloom": () => '<g class="cv-fill">'
+      + coverPaths([0, 120, 240], "M22 7.4 C25.6 11.0 25.4 16.0 22 19.0 C18.6 16.0 18.4 11.0 22 7.4 Z") + "</g>"
+      + '<g class="cv-cut" stroke-width="1.15">' + coverPaths([0, 120, 240], "M22 11.6 V17.2") + "</g>"
+      + '<g class="cv-soft" stroke-width="1.25">' + coverPaths([60, 180, 300], "M18.6 10.6 Q22 8.2 25.4 10.6") + "</g>"
+      + '<circle class="cv-cut-fill" cx="22" cy="22" r="3.0"/>',
+    "the-florists-quiet-hour": () => '<circle class="cv-fill" cx="22" cy="6.8" r="1.2"/>'
+      + coverPaths([30, 150, 270], SEAL_LEAF, "cv-fill") + coverPaths([90, 210, 330], SEAL_LEAF, "cv-ink", "1.3")
+      + '<path class="cv-ink" stroke-width="1.35" d="M22 22 L17.8 18.8 M22 22 L27.6 17.8"/>'
+      + '<circle class="cv-cut-fill" cx="22" cy="22" r="2.6"/><circle class="cv-fill" cx="22" cy="22" r="1.0"/>',
+    "afternoon-bloom": () => '<g class="cv-fill">'
+      + coverPaths([0, 72, 144, 216, 288], "M22 6.6 C25.4 10.8 25.4 15.8 22 18.8 C18.6 15.8 18.6 10.8 22 6.6 Z") + "</g>"
+      + '<g class="cv-cut" stroke-width="1.15">' + coverPaths([0, 72, 144, 216, 288], "M22 11.2 V17.2") + "</g>"
+      + '<circle class="cv-cut-fill" cx="22" cy="22" r="3.3"/><circle class="cv-fill" cx="22" cy="22" r="1.2"/>',
+    "sunlight-on-petals": () => '<g class="cv-fill">'
+      + coverPaths([0, 90, 180, 270], "M22 6.6 C24.6 9.8 24.6 14.0 22 16.8 C19.4 14.0 19.4 9.8 22 6.6 Z") + "</g>"
+      + '<g class="cv-soft" stroke-width="1.25">'
+      + coverPaths([45, 135, 225, 315], "M22 7.8 C23.7 10.6 23.7 13.8 22 16.0 C20.3 13.8 20.3 10.6 22 7.8 Z") + "</g>"
+      + '<circle class="cv-cut-fill" cx="22" cy="22" r="4.0"/><circle class="cv-fill" cx="22" cy="22" r="1.5"/>',
+    "petals-on-glass": () => '<circle class="cv-soft" cx="22" cy="22" r="14.8" stroke-width="1.2"/><g class="cv-fill">'
+      + coverPaths([15, 135, 255], "M22 8.8 C24.9 11.6 24.9 15.2 22 17.4 C19.1 15.2 19.1 11.6 22 8.8 Z") + "</g>"
+      + '<g class="cv-cut" stroke-width="1.05">' + coverPaths([15, 135, 255], "M22 11.8 Q22.8 13.8 22 15.8") + "</g>"
+      + '<circle class="cv-soft" cx="22" cy="22" r="2.7" stroke-width="1.1"/>',
+  };
+  const sealCover = (id) => '<svg class="flower-petals" viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">'
+    + '<g class="flower-cover-layer">' + SEAL_COVERS[id]() + "</g></svg>";
+
+  // Pistas de música (#195, Ignacio, 6 dic): cinco para elegir en el panel; la elección se guarda en el navegador.
+  const MUSIC_TRACKS = [
+    { id: "the-quiet-bloom", name: "The Quiet Bloom", cover: () => sealCover("the-quiet-bloom") },
+    { id: "the-florists-quiet-hour", name: "The Florist’s Quiet Hour", cover: () => sealCover("the-florists-quiet-hour") },
+    { id: "afternoon-bloom", name: "Afternoon Bloom", cover: () => sealCover("afternoon-bloom") },
+    { id: "sunlight-on-petals", name: "Sunlight on Petals", cover: () => sealCover("sunlight-on-petals") },
+    { id: "petals-on-glass", name: "Petals on Glass", cover: () => sealCover("petals-on-glass") },
+  ];
+  const TRACK_STORAGE_KEY = "maca_landing_music_track_v1";
+  // Producción (10 dic): en el celular las canciones vienen de assets/sonidos/movil/ (AAC 64 kbps, un tercio menos).
+  // Ignacio (10 dic): la versión cantada de Madrugada y sus letras son solo de computadora; el celular nunca las
+  // carga y en Madrugada suena la instrumental de Afternoon Bloom.
+  const SONIDO_MOVIL = window.matchMedia("(max-width: 679px)").matches ? "movil/" : "";
+  const HUEVO_CANTADO = !SONIDO_MOVIL;
+  const trackSrc = (id) => `assets/sonidos/${SONIDO_MOVIL}${id}.m4a?v=20261207`;
   const FIRST_FADE_SECONDS = 3.2;
   const MANUAL_ATMO_MS = 1800;
   const MANUAL_FX_MS = 2100;
   const RESUME_FADE_SECONDS = 0.35;
   const WELCOME_DURATION_MS = 1500;
   const ATMOSPHERES = ["dia", "atardecer", "noche"];
-  const NIGHT_START_MINUTES = 19 * 60 + 30;
-  const NIGHT_END_MINUTES = 6 * 60;
+  const ATMOSPHERE_STORAGE_KEY = "maca_landing_atmosphere_v1";
+  const PHASE_STORAGE_KEY = "maca_landing_phase_v1";
 
   const params = new URLSearchParams(window.location.search);
   const visitOverride = params.get("visita");
@@ -17,7 +115,20 @@
   const hourOverride = params.get("hora");
   let documentWelcomeShown = false;
 
-  function resolveTargetForTime(rawTime, nowDate = new Date()) {
+  // RT-C04 (10 dic): la luz de la hora es la de Zamora (America/Mexico_City), no la de la zona del aparato. Devuelve
+  // un Date local con la fecha y la hora de reloj de Zamora; la cuenta solar ya trabaja en minutos de Zamora (UTC-6).
+  function horaDeZamora(fecha) {
+    try {
+      const partes = new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(fecha);
+      const v = (tipo) => Number(partes.find((p) => p.type === tipo).value);
+      return new Date(v("year"), v("month") - 1, v("day"), v("hour"), v("minute"));
+    } catch (_err) {
+      return new Date(fecha);
+    }
+  }
+
+  function resolveTargetForTime(rawTime, cuando = new Date()) {
+    const nowDate = horaDeZamora(cuando);
     let hours = nowDate.getHours();
     let minutes = nowDate.getMinutes();
     let source = "local";
@@ -35,9 +146,42 @@
       }
     }
 
+    const sample = new Date(nowDate);
+    sample.setHours(hours, minutes, 0, 0);
+    const solar = sunTimes(sample);
     const totalMinutes = hours * 60 + minutes;
-    const target = (totalMinutes >= NIGHT_START_MINUTES || totalMinutes < NIGHT_END_MINUTES) ? "noche" : "atardecer";
-    return { target, hours, minutes, source };
+    const sunrise = solar.sunrise.getHours() * 60 + solar.sunrise.getMinutes();
+    const sunset = solar.sunset.getHours() * 60 + solar.sunset.getMinutes();
+    let target = "dia";
+    let phase = "";
+    if (totalMinutes < sunrise) { target = "noche"; phase = "madrugada"; }
+    else if (totalMinutes >= sunset + 30 || totalMinutes < sunrise) target = "noche";
+    else if (totalMinutes >= sunset - 90) target = "atardecer";
+    return { target, phase, hours, minutes, source, sunrise, sunset };
+  }
+
+  // NOAA, Zamora (19.98 N, 102.28 W), UTC-6. Pure except for Date's timezone display.
+  function sunTimes(date) {
+    const n = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 864e5);
+    const g = (2 * Math.PI / 365) * (n - 1);
+    const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g);
+    const lat = 19.98 * Math.PI / 180;
+    const ha = Math.acos(Math.cos(90.833 * Math.PI / 180) / (Math.cos(lat) * Math.cos(decl)) - Math.tan(lat) * Math.tan(decl)) * 180 / Math.PI;
+    const noon = 720 + 4 * 102.28 - eqt - 360;
+    const atLocal = (mins) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, mins, 0, 0);
+    return { sunrise: atLocal(noon - 4 * ha), sunset: atLocal(noon + 4 * ha) };
+  }
+
+  function readAtmospherePreference() {
+    try { return window.localStorage.getItem(ATMOSPHERE_STORAGE_KEY); } catch (_err) { return null; }
+  }
+
+  function saveAtmospherePreference(atmosphere, phase) {
+    try {
+      window.localStorage.setItem(ATMOSPHERE_STORAGE_KEY, atmosphere);
+      window.localStorage.setItem(PHASE_STORAGE_KEY, phase || "");
+    } catch (_err) {}
   }
 
   function readWelcomeSeen() {
@@ -251,6 +395,20 @@
     return back;
   }
 
+  const motivoSvgNS = "http://www.w3.org/2000/svg";
+  const MOTIVO_PETAL = "M20 2C30 10 36 22 34 36C32 48 24 54 20 54C16 54 8 48 6 36C4 22 10 10 20 2Z";
+  const MOTIVO_LEAF = "M20 1C33 14 35 34 20 55C5 34 7 14 20 1ZM20 6V50";
+  const motivoSvg = (path, fill) => {
+    const el = document.createElementNS(motivoSvgNS, "svg");
+    el.setAttribute("viewBox", "0 0 40 56");
+    el.setAttribute("aria-hidden", "true");
+    const p = document.createElementNS(motivoSvgNS, "path");
+    p.setAttribute("d", path);
+    p.setAttribute("fill", fill);
+    el.appendChild(p);
+    return el;
+  };
+
   function createSkyToggle(className, id) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -296,6 +454,12 @@
     const toggle = document.getElementById("music-toggle");
     const settings = document.getElementById("audio-settings-toggle");
     const panel = document.getElementById("audio-settings");
+    // Producción (10 dic): <html data-ajustes> marca el panel abierto para tanda-2.css (antes body:has(), muy caro).
+    if (panel) {
+      const marcarAjustes = () => document.documentElement.toggleAttribute("data-ajustes", !panel.hidden);
+      new MutationObserver(marcarAjustes).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+      marcarAjustes();
+    }
     const heading = document.getElementById("audio-settings-title");
     const track = document.getElementById("music-track");
     const ring = document.getElementById("music-invite-ring");
@@ -304,6 +468,84 @@
     const { createAudioGraph, getAudioCtx, getMasterBus, getSoundEnabled, soundStatusEl, bindVolume, prefersReducedMotion } = bridge;
 
     const backLayer = createAtmosphereLayers();
+    if (!macaRuntime.isLite()) {
+      const motivoBreeze = document.createElement("div");
+      motivoBreeze.className = "motivo-breeze";
+      motivoBreeze.setAttribute("aria-hidden", "true");
+      document.body.appendChild(motivoBreeze);
+      const motivoColors = ["#EBB9B9", "#D98E98", "#F7EDE0", "#F2C9A8", "#CDBBDD", "#F4D9A6"];
+      const motivoFalls = [];
+      const count = innerWidth < 680 ? 5 : 8;
+      for (let i = 0; i < count; i += 1) {
+        const fall = document.createElement("div");
+        fall.className = "motivo-fall";
+        const leaf = i % 5 === 4;
+        const vars = {
+          "--x": `${Math.random() * 100}vw`,
+          "--w": `${14 + Math.random() * 16}px`,
+          "--dx": `${-10 + Math.random() * 22}vw`,
+          "--dur": `${16 + Math.random() * 14}s`,
+          "--delay": `${-Math.random() * 28}s`,
+          "--spin": `${3 + Math.random() * 4}s`,
+          "--op": (0.5 + Math.random() * 0.35).toFixed(2),
+        };
+        for (const [key, value] of Object.entries(vars)) fall.style.setProperty(key, value);
+        fall.appendChild(motivoSvg(leaf ? MOTIVO_LEAF : MOTIVO_PETAL, leaf ? "#A9BB9A" : motivoColors[i % motivoColors.length]));
+        if (leaf) fall.querySelector("path").setAttribute("stroke", "#8FA382");
+        motivoBreeze.appendChild(fall);
+        motivoFalls.push(fall);
+      }
+
+      let breezeTimer = 0;
+      let breezeRunning = false;
+      let breezeAnims = [];
+      const cancelBreezeGust = () => {
+        breezeAnims.forEach((anim) => { try { anim.cancel(); } catch (_err) {} });
+        breezeAnims = [];
+      };
+      const startBreezeGust = () => {
+        if (!breezeRunning) return;
+        // El vaivén vuelve solo a su sitio; sus referencias se cancelan al salir de Día.
+        motivoFalls.forEach((el, i) => {
+          const anim = el.animate([
+            { translate: "0 0" },
+            { translate: `${3 + (i % 4)}vw -.6vh`, offset: .5 },
+            { translate: "0 0" },
+          ], {
+            duration: 7600 + (i % 5) * 500,
+            delay: (i % 4) * 260,
+            easing: "cubic-bezier(.37, 0, .63, 1)",
+            composite: "add",
+          });
+          breezeAnims.push(anim);
+          anim.onfinish = () => { breezeAnims = breezeAnims.filter((item) => item !== anim); };
+          anim.oncancel = () => { breezeAnims = breezeAnims.filter((item) => item !== anim); };
+        });
+      };
+      const syncBreeze = (force = false) => {
+        const shouldRun = !prefersReducedMotion() && !document.hidden
+          && document.body.dataset.atmosphere === "dia" && document.body.dataset.activeView !== "nosotras";
+        if (!force && shouldRun === breezeRunning) return;
+        breezeRunning = shouldRun;
+        motivoFalls.forEach((el) => {
+          el.style.animationPlayState = shouldRun ? "running" : "paused";
+          if (el.firstElementChild) el.firstElementChild.style.animationPlayState = shouldRun ? "running" : "paused";
+        });
+        window.clearInterval(breezeTimer);
+        breezeTimer = 0;
+        cancelBreezeGust();
+        if (!shouldRun) return;
+        startBreezeGust();
+        breezeTimer = window.setInterval(startBreezeGust, 20000);
+      };
+      macaRuntime.on("body:attr", ({ changed }) => {
+        if (changed.has("data-atmosphere") || changed.has("data-active-view")) syncBreeze();
+      });
+      document.addEventListener("visibilitychange", () => syncBreeze(true));
+      window.addEventListener("pageshow", () => syncBreeze(true));
+      window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => syncBreeze(true));
+      syncBreeze(true);
+    }
     const offMark = toggle.querySelector(".music-off");
     document.body.appendChild(panel);
     document.body.dataset.afternoonMotion = "off";
@@ -343,14 +585,54 @@
     atmoRow.querySelector(".atmosphere-row-head").appendChild(panelSkyToggle);
     panel.appendChild(atmoRow);
 
+    let trackId = (() => {
+      try {
+        const saved = window.localStorage.getItem(TRACK_STORAGE_KEY);
+        return MUSIC_TRACKS.some((t) => t.id === saved) ? saved : MUSIC_TRACKS[0].id;
+      } catch (_err) { return MUSIC_TRACKS[0].id; }
+    })();
+    let trackSwap = 0;
+    const trackRow = panel.querySelector("#track-row");
+    const playerAltC = trackRow?.querySelector(".player-alt-c");
+    const trackNameEl = trackRow?.querySelector("#track-name-c");
+    const flowerCoverSlot = trackRow?.querySelector("#flower-cover-slot");
+    const flowerArc = trackRow?.querySelector("#flower-ring-arc");
+    const playerToggle = trackRow?.querySelector('[data-action="toggle"]');
+    const playerRestart = trackRow?.querySelector('[data-action="restart"]');
+    const playerNext = trackRow?.querySelector('[data-action="next"]');
+
     const radioButtons = Array.from(atmoRow.querySelectorAll("[data-atmosphere-option]"));
     const skyToggles = [headerSkyToggle, panelSkyToggle].filter(Boolean);
 
     let musicBus = null;
+    let instrumentBus = null;
+    let madrugadaVoiceGain = null;
+    let madrugadaVoiceSource = null;
+    let madrugadaVoiceBuffer = null;
+    let madrugadaVoiceLoad = null;
+    let madrugadaLyricsLoad = null;
+    let madrugadaEggTimer = 0;
+    let madrugadaEggGeneration = 0;
+    let madrugadaEggActive = false;
+    let madrugadaEggForced = false;
+    // La primera vez de la visita el egg se descubre: espera 6 s y la voz cruza en 8 s. Después (#195, Ignacio, 6 dic)
+    // vuelve al instante, como en el prototipo, y cruza en 2,5 s, lo mismo que tarda en irse.
+    let madrugadaEggFound = false;
+    let madrugadaVoiceLeaving = null;
+    let madrugadaVoiceStartedAt = 0;
+    let madrugadaVoiceStartedOffset = 0;
+    let madrugadaVirtualStartedAt = 0;
+    let madrugadaVoiceLoopDuration = 174.2;
+    let madrugadaVoiceSyncMs = null;
+    let madrugadaVoiceSyncTimer = 0;
     let musicVolume = 0.22;
     let requested = false;
     let hasActivatedMusicThisVisit = false;
     let currentAtmosphere = "dia";
+    // #195: la luz que se ve. Con el cielo (luz-cielo.js) cambia en cada límite del viaje, no al tocar.
+    let shownAtmosphere = "dia";
+    let currentPhase = "";
+    let lastTrip = null;
     let manualAtmosphere = null;
     let requestId = 0;
     let pauseTimer = 0;
@@ -364,6 +646,7 @@
     let welcomeSeenThisSession = readWelcomeSeen();
     let activeWelcome = null;
     let durationResetTimer = 0;
+    let inkShiftTimer = 0;
 
     let activeSoundSubBus = null;
     let activeSoundNodes = [];
@@ -395,6 +678,10 @@
 
     function requestSmoothDialogClose(event) {
       if (!dialogEl || !dialogEl.open || bypassDialogClose || prefersReducedMotion()) return;
+      // Errores de la tanda 2 (Ignacio, 8 dic): con transiciones de vista, el cierre con peso de K-22 B (app.js) ya hace
+      // la salida. Este fundido corría antes; al quitar is-closing la entrada del modal volvía a empezar y el ramo
+      // «regresaba» dos veces. Queda solo para navegadores sin transiciones de vista.
+      if (typeof document.startViewTransition === "function") return;
       event.preventDefault();
       event.stopImmediatePropagation();
       if (isClosingDialog) return;
@@ -425,8 +712,8 @@
     function stepScrollMotion() {
       scrollRaf = 0;
       if (prefersReducedMotion()) return;
-      curBranchY += (targetBranchY - curBranchY) * 0.14;
-      curSway += (targetSway - curSway) * 0.14;
+      curBranchY += (targetBranchY - curBranchY) * 0.18;
+      curSway += (targetSway - curSway) * 0.18;
       curStarsY += (targetStarsY - curStarsY) * 0.14;
 
       if (Math.abs(targetBranchY - curBranchY) < 0.05) curBranchY = targetBranchY;
@@ -448,6 +735,7 @@
       }
     }
 
+    const ramasQuietasMql = window.matchMedia("(max-width: 679px)");
     function updateScrollTargets() {
       if (prefersReducedMotion()) {
         targetBranchY = 0;
@@ -465,10 +753,27 @@
       }
 
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const activeView = document.body.dataset.activeView || "home";
+      const isStickyEditorial = activeView === "como-pedir" || activeView === "nosotras" || maxScroll > 4200;
       const progress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
-      targetBranchY = currentAtmosphere === "atardecer" ? (progress - 0.5) * 52 : 0;
-      targetSway = currentAtmosphere === "atardecer" ? Math.sin(progress * Math.PI * 2.5) * 2.4 : 0;
-      targetStarsY = currentAtmosphere === "noche" ? (progress - 0.5) * 40 : 0;
+      // Producción (Ignacio, 10 dic): en el celular las ramas de Atardecer no se mueven con el scroll.
+      if (shownAtmosphere === "atardecer" && !ramasQuietasMql.matches) {
+        if (isStickyEditorial) {
+          const vh = Math.max(520, window.innerHeight || 800);
+          // Ignacio, 7 dic: en Cómo pedir y Nosotras el movimiento de las ramas distraía; ahora es apenas perceptible.
+          const wave = window.scrollY / (vh * 3.2);
+          targetBranchY = Math.sin(wave * Math.PI) * 4;
+          targetSway = Math.cos(wave * Math.PI * 0.9) * 0.45;
+        } else {
+          targetBranchY = (progress - 0.5) * 52;
+          targetSway = Math.sin(progress * Math.PI * 2.5) * 2.4;
+        }
+      } else {
+        targetBranchY = 0;
+        targetSway = 0;
+      }
+      targetStarsY = shownAtmosphere === "noche" ? (progress - 0.5) * 40 : 0;
+      if (curBranchY === targetBranchY && curSway === targetSway && curStarsY === targetStarsY) return;
       if (!scrollRaf) {
         scrollRaf = window.requestAnimationFrame(stepScrollMotion);
       }
@@ -476,6 +781,9 @@
 
     window.addEventListener("scroll", updateScrollTargets, { passive: true });
     window.addEventListener("resize", updateScrollTargets, { passive: true });
+    macaRuntime.on("body:attr", ({ changed }) => {
+      if (changed.has("data-active-view")) updateScrollTargets();
+    });
 
     function announce(message) {
       if (soundStatusEl) soundStatusEl.textContent = message;
@@ -497,18 +805,21 @@
       radioButtons.forEach((btn) => {
         btn.setAttribute("aria-checked", String(btn.dataset.atmosphereOption === currentAtmosphere));
       });
-      const currentName = atmosphereDisplayName(currentAtmosphere);
+      // K-17 (tanda 2): en Madrugada el control se nombra «Madrugada».
+    const currentName = currentPhase === "madrugada" ? "Madrugada" : atmosphereDisplayName(currentAtmosphere);
       const nextName = atmosphereDisplayName(nextAtmosphere(currentAtmosphere, 1));
       const label = `Luz actual: ${currentName}. Cambiar a ${nextName}`;
       skyToggles.forEach((skyBtn) => {
-        skyBtn.dataset.state = currentAtmosphere;
+        // K-17/18 B (tanda 2): los colores de la píldora esperan a la página; el orbe va al instante.
+        if (!skyBtn.dataset.state) skyBtn.dataset.state = currentAtmosphere;
+        skyBtn.dataset.orbLuz = currentAtmosphere;
         skyBtn.setAttribute("aria-label", label);
         skyBtn.setAttribute("title", `Luz: ${currentName} (clic para cambiar a ${nextName})`);
       });
     }
 
     function syncMotionAttr() {
-      const shouldBoost = Boolean(requested && !track.paused && currentAtmosphere !== "dia" && !prefersReducedMotion());
+      const shouldBoost = Boolean(requested && !track.paused && shownAtmosphere !== "dia" && !prefersReducedMotion());
       document.body.dataset.afternoonMotion = shouldBoost ? "on" : "off";
     }
 
@@ -563,9 +874,12 @@
       }, immediate ? 25 : 105);
     }
 
-    function createNoiseBuffer(ctx, durationSec) {
-      const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
-      const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const noiseBufferCache = new WeakMap();
+    function getSharedNoiseBuffer(ctx) {
+      let buffer = noiseBufferCache.get(ctx);
+      if (buffer) return buffer;
+      const length = Math.max(1, Math.floor(ctx.sampleRate * 2.2));
+      buffer = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = buffer.getChannelData(0);
       let prev = 0;
       for (let i = 0; i < length; i += 1) {
@@ -573,12 +887,16 @@
         prev = prev * 0.68 + white * 0.32;
         data[i] = prev;
       }
+      noiseBufferCache.set(ctx, buffer);
       return buffer;
     }
 
     function scheduleNoiseBreeze(ctx, dest, startTime, dur, startFreq, endFreq, peakGain, q = 1.1) {
+      const buf = getSharedNoiseBuffer(ctx);
       const src = ctx.createBufferSource();
-      src.buffer = createNoiseBuffer(ctx, dur + 0.05);
+      src.buffer = buf;
+      src.loop = true;
+      const offset = Math.random() * Math.max(0.01, buf.duration - dur - 0.05);
 
       const filter = ctx.createBiquadFilter();
       filter.type = "bandpass";
@@ -594,7 +912,7 @@
       src.connect(filter);
       filter.connect(env);
       env.connect(dest);
-      src.start(startTime);
+      src.start(startTime, offset);
       src.stop(startTime + dur + 0.02);
       return [src, filter, env];
     }
@@ -1006,53 +1324,316 @@
     }
 
     // Auditoría (#142): la barra del navegador sigue el color del encabezado en cada luz.
-    const THEME_COLORS = { dia: "#7998B5", atardecer: "#7998B5", noche: "#13212E" };
+    const THEME_COLORS = { dia: "#F5F1EA", atardecer: "#F2E2DD", noche: "#13212E" };
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    let lastThemeColor = "";
     function syncThemeColor() {
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute("content", THEME_COLORS[currentAtmosphere] || THEME_COLORS.dia);
-    }
-
-    function applyAtmosphereAttr(next, durationMs) {
-      window.clearTimeout(durationResetTimer);
-      currentAtmosphere = ATMOSPHERES.includes(next) ? next : "dia";
-      const effectiveMs = prefersReducedMotion() ? 160 : durationMs;
-      document.body.style.setProperty("--atmo-ms", effectiveMs + "ms");
-      document.body.dataset.atmosphere = currentAtmosphere;
-      syncThemeColor();
-      syncRadios();
-      syncMotionAttr();
-      updateScrollTargets();
-      if (effectiveMs > 600) {
-        durationResetTimer = window.setTimeout(() => {
-          document.body.style.setProperty("--atmo-ms", "420ms");
-        }, effectiveMs + 80);
+      // Con el viaje activo, MacaCielo es el único dueño de theme-color; dos escritores causaban un flash claro.
+      if (!themeMeta || window.MacaCielo) return;
+      const style = getComputedStyle(document.body);
+      const chroma = document.body.dataset.chroma;
+      const value = (chroma ? style.getPropertyValue("--chroma-bg") : style.getPropertyValue("--surface-bg")).trim()
+        || THEME_COLORS[shownAtmosphere] || THEME_COLORS.dia;
+      if (value !== lastThemeColor) {
+        lastThemeColor = value;
+        themeMeta.setAttribute("content", value);
       }
     }
 
-    function setAtmosphere(next, durationMs = MANUAL_ATMO_MS) {
+    // Producción (idea de Ignacio, 10 dic): en el celular el cambio de luz es una sola transición para toda la página.
+    // Antes cada botón, texto, borde y fondo llevaba su propia transición de color (118 a la vez) y el teléfono recalculaba
+    // la página en cada cuadro. Ahora el navegador fotografía la luz anterior, cambia todo de golpe por debajo y funde las dos
+    // imágenes en la GPU durante el mismo tiempo (--sync-ms). En tableta y computadora sigue como estaba.
+    const luzUnaSola = window.matchMedia("(max-width: 679px)");
+    let luzVtSeq = 0;
+    function voltearLuz(cambiar) {
+      const root = document.documentElement;
+      if (!luzUnaSola.matches || typeof document.startViewTransition !== "function" || prefersReducedMotion()) {
+        cambiar();
+        return;
+      }
+      const seq = ++luzVtSeq;
+      const vt = document.startViewTransition(() => {
+        root.setAttribute("data-luz-vt", "");
+        root.setAttribute("data-luz-corte", "");
+        cambiar();
+      });
+      const quitarCorte = () => root.removeAttribute("data-luz-corte");
+      vt.updateCallbackDone.then(() => requestAnimationFrame(quitarCorte), quitarCorte);
+      vt.finished.catch(() => {}).finally(() => { if (seq === luzVtSeq) { quitarCorte(); root.removeAttribute("data-luz-vt"); } });
+      vt.ready.catch(() => {});
+    }
+
+    function applyAtmosphereAttr(next, durationMs, phase = "") {
+      window.clearTimeout(durationResetTimer);
+      const previous = currentAtmosphere;
+      const previousPhase = currentPhase;
+      currentAtmosphere = ATMOSPHERES.includes(next) ? next : "dia";
+      currentPhase = phase === "madrugada" && currentAtmosphere === "noche" ? "madrugada" : "";
+      const effectiveMs = prefersReducedMotion() ? 160 : durationMs;
+      const changed = previous !== currentAtmosphere || previousPhase !== currentPhase;
+      const lightMs = prefersReducedMotion() ? 0 : 160; // K-25 A (tanda 2): la tinta cruza en 160 ms y no se lava
+      // La elección se ve de inmediato en los radios y la píldora; la luz de la página la pone aplicar().
+      syncRadios();
+      const aplicar = (luz = currentAtmosphere, ms = effectiveMs) => {
+        window.clearTimeout(durationResetTimer);
+        shownAtmosphere = ATMOSPHERES.includes(luz) ? luz : "dia";
+        const windowMs = changed ? lightMs : ms;
+        document.body.style.setProperty("--atmo-ms", windowMs + "ms");
+        document.body.style.setProperty("--ink-ms", lightMs + "ms");
+        if (changed && !prefersReducedMotion() && !window.MacaCielo) {
+          window.clearTimeout(inkShiftTimer);
+          document.documentElement.setAttribute("data-ink-shift", "1");
+          inkShiftTimer = window.setTimeout(() => document.documentElement.removeAttribute("data-ink-shift"), lightMs + 80);
+        }
+        voltearLuz(() => {
+          document.body.dataset.atmosphere = shownAtmosphere;
+          skyToggles.forEach((b) => { b.dataset.state = shownAtmosphere; }); // K-17/18 B (tanda 2)
+          syncThemeColor();
+          syncMotionAttr();
+          updateScrollTargets();
+        });
+        if (ms > 600) {
+          durationResetTimer = window.setTimeout(() => {
+            document.body.style.setProperty("--atmo-ms", "420ms");
+          }, ms + 80);
+        }
+        scheduleMadrugadaEgg();
+      };
+      const cielo = window.MacaCielo;
+      if (changed) lastTrip = `${previous}${previousPhase ? "-" + previousPhase : ""}-to-${currentAtmosphere}${currentPhase ? "-" + currentPhase : ""}`;
+      // El cielo solo llama a aplicar() cuando cambia la luz; con la luna (Noche <-> Madrugada) cambia solo la fase, así que la
+      // voz y las letras se apagan o se vuelven a armar aquí, al decidirlo, y no al llegar.
+      scheduleMadrugadaEgg();
+      if (changed && effectiveMs > 600 && cielo && typeof cielo.viajar === "function" && !prefersReducedMotion()) {
+        // #195: el cielo viaja y aplica la luz en cada límite; también pone y quita html[data-fase].
+        cielo.viajar({ hacia: currentAtmosphere, fase: currentPhase }, aplicar);
+        return;
+      }
+      aplicar(currentAtmosphere, effectiveMs);
+      if (currentPhase) document.documentElement.dataset.fase = currentPhase;
+      else delete document.documentElement.dataset.fase;
+      if (cielo && typeof cielo.iniciar === "function") cielo.iniciar({ luz: currentAtmosphere, fase: currentPhase });
+      scheduleMadrugadaEgg();
+    }
+
+    function setAtmosphere(next, durationMs = MANUAL_ATMO_MS, phase = "") {
       if (!prefersReducedMotion() && durationMs >= 1000) {
         window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => applyAtmosphereAttr(next, durationMs));
+          window.requestAnimationFrame(() => applyAtmosphereAttr(next, durationMs, phase));
         });
       } else {
-        applyAtmosphereAttr(next, durationMs);
+        applyAtmosphereAttr(next, durationMs, phase);
       }
     }
 
-    const initialEnv = ATMOSPHERES.includes(envOverride) ? envOverride : "dia";
-    applyAtmosphereAttr(initialEnv, 0);
-    if (ATMOSPHERES.includes(envOverride)) manualAtmosphere = initialEnv;
+    const storedEnv = readAtmospherePreference();
+    // Ignacio (9 dic): sin una luz elegida antes, la página abre ya en la luz de la hora (Zamora); antes esperaba al
+    // primer toque de música para viajar a ella. El script del <body> de index.html hace la misma cuenta para no parpadear.
+    const horaInicial = resolveTargetForTime(hourOverride);
+    const luzElegidaAntes = ATMOSPHERES.includes(envOverride) || ATMOSPHERES.includes(storedEnv);
+    const initialEnv = ATMOSPHERES.includes(envOverride) ? envOverride : (ATMOSPHERES.includes(storedEnv) ? storedEnv : horaInicial.target);
+    const storedPhase = (() => { try { return window.localStorage.getItem(PHASE_STORAGE_KEY) || ""; } catch (_err) { return ""; } })();
+    // RT-C05 (10 dic): con ?ambiente= manda el enlace; la Madrugada guardada solo vuelve sin enlace.
+    const faseGuardada = initialEnv === "noche" && !ATMOSPHERES.includes(envOverride) ? storedPhase : "";
+    applyAtmosphereAttr(initialEnv, 0, luzElegidaAntes ? faseGuardada : horaInicial.phase);
+    let lastTardeMix = "";
+    let tardeRaf = 0;
+    const flushTardeMix = () => {
+      tardeRaf = 0;
+      if (shownAtmosphere !== "atardecer") {
+        if (lastTardeMix !== "0.00") {
+          lastTardeMix = "0.00";
+          document.documentElement.style.setProperty("--tarde-mix", "0.00");
+        }
+        return;
+      }
+      const max = document.documentElement.scrollHeight - innerHeight;
+      const mix = max > 0 ? Math.min(1, scrollY / max) * .55 : 0;
+      const formatted = (Math.round(mix * 20) / 20).toFixed(2);
+      if (formatted !== lastTardeMix) {
+        lastTardeMix = formatted;
+        document.documentElement.style.setProperty("--tarde-mix", formatted);
+        window.requestAnimationFrame(syncThemeColor);
+      }
+    };
+    const scheduleTardeMix = () => {
+      if (!tardeRaf) tardeRaf = window.requestAnimationFrame(flushTardeMix);
+    };
+    addEventListener("scroll", scheduleTardeMix, { passive: true });
+    macaRuntime.on("body:attr", ({ changed }) => {
+      if (changed.has("data-active-view") || changed.has("data-section") || changed.has("data-chroma")) {
+        flushTardeMix();
+        syncThemeColor();
+      }
+    });
+    flushTardeMix();
+    if (ATMOSPHERES.includes(envOverride) || ATMOSPHERES.includes(storedEnv)) manualAtmosphere = initialEnv;
 
     function selectAtmosphereManually(chosen) {
       if (!ATMOSPHERES.includes(chosen) || chosen === currentAtmosphere) return;
       const prev = currentAtmosphere;
       manualAtmosphere = chosen;
+      saveAtmospherePreference(chosen, "");
       setAtmosphere(chosen, MANUAL_ATMO_MS);
-      runAtmosphereTransition(prev, chosen, MANUAL_FX_MS);
+      if (!window.MacaCielo) runAtmosphereTransition(prev, chosen, MANUAL_FX_MS);
       playAtmosphereTransitionSound(prev, chosen);
       const label = chosen === "dia" ? "Luz de día original." : chosen === "atardecer" ? "Luz de tarde activada." : "Luz de noche activada.";
       announce(label);
     }
+
+    function setFase(next) {
+      const phase = next === "madrugada" && currentAtmosphere === "noche" ? "madrugada" : "";
+      if (phase === currentPhase) return;
+      manualAtmosphere = currentAtmosphere;
+      saveAtmospherePreference(currentAtmosphere, phase);
+      applyAtmosphereAttr(currentAtmosphere, MANUAL_ATMO_MS, phase); // sin Zzz (9 dic)
+    }
+
+    // Sin Zzz (Ignacio, 9 dic): casi no se usaba, quitaba lugar y repetía lo que ya hace la luna del control de Luz,
+    // que es la puerta a Madrugada (jalarla a la derecha, elegirla o con las flechas).
+    let motivoEgg = null;
+    let motivoEggVisto = false; // una vez por carga (10 dic)
+    let motivoEggHideTimer = 0;
+    let motivoEggRemoveTimer = 0;
+    let motivoEggAC = null;
+    const hideMotivoEgg = () => {
+      window.clearTimeout(motivoEggHideTimer);
+      motivoEggHideTimer = 0;
+      motivoEggAC?.abort();
+      motivoEggAC = null;
+      if (!motivoEgg) return;
+      window.clearTimeout(motivoEggRemoveTimer);
+      const leaving = motivoEgg;
+      motivoEgg = null;
+      leaving.classList.remove("is-on");
+      leaving.classList.add("is-leaving");
+      // Shhh sin cortes (Ignacio, 10 dic: «desaparece de golpe»): se quita cuando la frase ya terminó de irse (antes se
+      // cortaba a la mitad); las pestañas del dock vuelven cuando el texto ya casi no se ve.
+      const reducido = prefersReducedMotion();
+      window.setTimeout(() => { if (!motivoEgg) document.querySelectorAll(".mobile-view-dock.con-susurro").forEach((d) => d.classList.remove("con-susurro")); }, reducido ? 0 : 420); // Shhh B en el dock
+      motivoEggRemoveTimer = window.setTimeout(() => leaving.remove(), reducido ? 240 : 1000);
+    };
+    const layoutMotivoEgg = (el) => {
+      // Sin Zzz (9 dic): el susurro se ancla al control de Luz que se ve (en la cabecera o en Ajustes).
+      const anchor = ([...document.querySelectorAll(".arco-luz-g")].find((a) => a.getBoundingClientRect().width > 0)
+        || document.querySelector("#audio-settings-toggle") || document.body).getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const width = rect.width;
+      const left = Math.max(16, Math.min(innerWidth - width - 16, anchor.right - width));
+      const title = document.querySelector(".landing-view.is-active h1, #view-home h1");
+      const titleRect = title?.getBoundingClientRect();
+      let top = anchor.bottom + 10;
+      el.style.setProperty("--egg-left", `${left.toFixed(1)}px`);
+      el.style.setProperty("--egg-top", `${top.toFixed(1)}px`);
+      const placed = el.getBoundingClientRect();
+      const hitsTitle = titleRect && titleRect.bottom > 0 && titleRect.top < innerHeight
+        && placed.left < titleRect.right && placed.right > titleRect.left
+        && placed.top < titleRect.bottom && placed.bottom > titleRect.top;
+      if (hitsTitle) {
+        // Si el título empieza justo debajo del encabezado, el susurro se pega al borde superior del control de Luz.
+        top = Math.max(8, anchor.top - rect.height - 10);
+        el.style.setProperty("--egg-top", `${top.toFixed(1)}px`);
+      }
+      // K-16 C (tanda 2, Ignacio): donde hay dock, el susurro sale centrado sobre él; deja libres el logo y el título.
+      const dock = [...document.querySelectorAll(".mobile-view-dock")].find((d) => d.getBoundingClientRect().height > 0);
+      if (dock) {
+        const d = dock.getBoundingClientRect();
+        el.style.setProperty("--egg-left", `${((innerWidth - width) / 2).toFixed(1)}px`);
+        el.style.setProperty("--egg-top", `${(d.top - rect.height - 14).toFixed(1)}px`);
+      }
+      // Shhh B (Ignacio, 9 dic: «junto a la luna»): en la web, bajo la luna de la cabecera y alineado a la derecha, como si
+      // la luna respondiera. En el celular la luna está en Ajustes (se cierra al elegir Madrugada): queda sobre el dock.
+      const luna = [...document.querySelectorAll(".site-header .arco-luz-g .arco-orbe")].find((o) => o.getBoundingClientRect().width > 0);
+      if (luna && !dock) {
+        const r = luna.getBoundingClientRect();
+        el.dataset.donde = "luna";
+        el.style.setProperty("--egg-luna-top", `${(r.bottom + 22).toFixed(1)}px`);
+        el.style.setProperty("--egg-luna-right", `${Math.max(12, innerWidth - r.right - 8).toFixed(1)}px`);
+      } else delete el.dataset.donde;
+      // Shhh B en el dock (Ignacio, 10 dic: «B Shh dentro del dock»): en el celular el susurro ocupa el dock por 3 s en
+      // lugar de las pestañas; no tapa la portada ni sus botones.
+      if (dock && !el.dataset.donde) {
+        const q = dock.getBoundingClientRect();
+        el.dataset.sitio = "dock";
+        el.style.setProperty("--egg-dock-left", `${q.left.toFixed(1)}px`);
+        el.style.setProperty("--egg-dock-top", `${q.top.toFixed(1)}px`);
+        el.style.setProperty("--egg-dock-bottom", `${(innerHeight - q.bottom).toFixed(1)}px`); // S21 (10 dic): baja con el dock
+        el.style.setProperty("--egg-dock-w", `${q.width.toFixed(1)}px`);
+        el.style.setProperty("--egg-dock-h", `${q.height.toFixed(1)}px`);
+        if (motivoEgg === el || !motivoEgg) dock.classList.add("con-susurro");
+      } else delete el.dataset.sitio;
+    };
+    // Shhh B: cada palabra en su span para que entre de borrosa a nítida, una tras otra (--i es su orden).
+    const partirSusurro = (el) => {
+      let i = 0;
+      const recorrer = (nodo) => [...nodo.childNodes].forEach((c) => {
+        if (c.nodeType !== 3) { if (!c.matches?.("svg")) recorrer(c); return; }
+        const frag = document.createDocumentFragment();
+        c.textContent.split(/(\s+)/).forEach((w) => {
+          if (!w) return;
+          if (/^\s+$/.test(w)) { frag.append(w); return; }
+          const s = document.createElement("span"); s.className = "egg-w"; s.style.setProperty("--i", String(i++)); s.textContent = w; frag.append(s);
+        });
+        c.replaceWith(frag);
+      });
+      el.querySelectorAll(".motivo-egg-kicker > span, .motivo-egg-line").forEach(recorrer);
+    };
+    const showMotivoEgg = () => {
+      // Una vez en cada carga de la página (Ignacio, 10 dic: «que se active cada vez que reinicies la página»).
+      if (motivoEggVisto) return;
+      macaRuntime.loadMadrugadaFont();
+      window.clearTimeout(motivoEggHideTimer);
+      window.clearTimeout(motivoEggRemoveTimer);
+      motivoEggAC?.abort();
+      document.querySelectorAll(".motivo-egg").forEach((node) => node.remove());
+      const el = document.createElement("div");
+      el.className = "motivo-egg";
+      el.setAttribute("aria-hidden", "true");
+      el.innerHTML = `<span class="motivo-egg-kicker"><svg class="motivo-egg-star" viewBox="0 0 28 28" aria-hidden="true"><path d="M 14.0 2.0 Q 16.5 11.5 26.0 14.0 Q 16.5 16.5 14.0 26.0 Q 11.5 16.5 2.0 14.0 Q 11.5 11.5 14.0 2.0 Z" fill="currentColor"/></svg><span>Shhh…</span></span><span class="motivo-egg-line">las flores duermen hasta las 10:30. Elige con calma.</span>`;
+      partirSusurro(el); // Shhh B (9 dic)
+      motivoEgg = el;
+      document.body.append(el);
+      layoutMotivoEgg(el);
+      motivoEggAC = new AbortController();
+      const { signal } = motivoEggAC;
+      // K-16 (tanda 2): al cargar la letra de la Madrugada el susurro crece; se vuelve a acomodar sobre el dock.
+      try {
+        const eggRO = new ResizeObserver(() => { if (motivoEgg === el) layoutMotivoEgg(el); });
+        eggRO.observe(el);
+        signal.addEventListener("abort", () => eggRO.disconnect());
+      } catch (_err) { /* sin ResizeObserver */ }
+      // Ya no se quita con un toque, la rueda o una tecla (Ignacio, 10 dic: «que tenga su animación predilecta y ya»).
+      window.addEventListener("resize", () => { if (motivoEgg) layoutMotivoEgg(motivoEgg); }, { passive: true, signal });
+      window.requestAnimationFrame(() => { if (motivoEgg === el) el.classList.add("is-on"); });
+      motivoEggVisto = true;
+      motivoEggHideTimer = window.setTimeout(hideMotivoEgg, prefersReducedMotion() ? 2600 : 3200);
+    };
+    const attachEggHook = (cielo) => {
+      // S21 (9 dic): en el celular, si Madrugada se eligió con la luna de Ajustes, el panel sigue abierto y tapaba el
+      // «Shhh…» (solo asomaba la frase, sobre «Ver ramos»). Entonces sale al cerrar el panel, si sigue la Madrugada.
+      let esperaSusurro = null;
+      const panelTapaSusurro = () => {
+        const p = document.getElementById("audio-settings");
+        return Boolean(p && !p.hidden && [...document.querySelectorAll(".mobile-view-dock")].some((d) => d.getBoundingClientRect().height > 0));
+      };
+      const susurrarCuandoSePueda = () => {
+        if (!panelTapaSusurro()) { showMotivoEgg(); return; }
+        if (esperaSusurro) return;
+        esperaSusurro = new MutationObserver(() => {
+          if (panelTapaSusurro()) return;
+          esperaSusurro.disconnect(); esperaSusurro = null;
+          if (document.documentElement.dataset.fase === "madrugada") window.setTimeout(showMotivoEgg, 380);
+        });
+        esperaSusurro.observe(document.getElementById("audio-settings"), { attributes: true, attributeFilter: ["hidden"] });
+      };
+      if (cielo) cielo.alLlegar = (line) => { if (line === 3) susurrarCuandoSePueda(); };
+    };
+    if (window.MacaCielo) attachEggHook(window.MacaCielo);
+    else macaRuntime.on("cielo:ready", attachEggHook);
+    macaRuntime.on("root:attr", ({ changed }) => {
+      if (changed.has("data-fase") && document.documentElement.dataset.fase !== "madrugada") hideMotivoEgg();
+    });
 
     radioButtons.forEach((btn, index) => {
       btn.addEventListener("click", () => selectAtmosphereManually(btn.dataset.atmosphereOption));
@@ -1087,17 +1668,327 @@
     function setMusicGain(value, seconds) {
       const ctx = getAudioCtx();
       if (!musicBus || !ctx) return;
-      const now = ctx.currentTime;
-      const gain = musicBus.gain;
-      if (typeof gain.cancelAndHoldAtTime === "function") {
-        gain.cancelAndHoldAtTime(now);
-      } else {
-        const level = gain.value;
-        gain.cancelScheduledValues(now);
-        gain.setValueAtTime(level, now);
-      }
-      gain.linearRampToValueAtTime(value, now + seconds);
+      rampFromNow(musicBus.gain, value, seconds, ctx.currentTime);
     }
+
+    // Rampa desde el valor de este instante. cancelAndHoldAtTime no deja un punto en «ahora» si la rampa anterior ya
+    // terminó; la nueva rampa salía de ese punto viejo y el volumen caía de golpe (1 -> 0,52 en 60 ms, Edge, 6 dic).
+    function rampFromNow(param, value, seconds, now) {
+      const level = param.value;
+      param.cancelScheduledValues(now);
+      param.setValueAtTime(level, now);
+      param.linearRampToValueAtTime(value, now + seconds);
+    }
+
+    function currentTrack() {
+      return MUSIC_TRACKS.find((item) => item.id === trackId) || MUSIC_TRACKS[0];
+    }
+
+    // La carátula solo se redibuja al cambiar de pista: redibujarla al pausar reiniciaba el giro a 0° (salto).
+    let coverTrackId = "";
+    function syncTrackCover(animate = false) {
+      if (!flowerCoverSlot) return;
+      if (coverTrackId === trackId && flowerCoverSlot.firstElementChild) return;
+      coverTrackId = trackId;
+      const index = MUSIC_TRACKS.findIndex((item) => item.id === trackId);
+      const render = () => {
+        flowerCoverSlot.innerHTML = currentTrack().cover(index);
+        flowerCoverSlot.classList.remove("is-fading");
+      };
+      if (!animate) { render(); return; }
+      flowerCoverSlot.classList.add("is-fading");
+      window.setTimeout(render, 120);
+    }
+
+    function syncTrackUi(animateCover = false) {
+      const item = currentTrack();
+      if (trackNameEl) trackNameEl.textContent = item.name;
+      if (playerToggle) {
+        playerToggle.setAttribute("aria-pressed", String(requested && !track.paused));
+        playerToggle.setAttribute("aria-label", requested && !track.paused ? `Pausar ${item.name}` : `Reproducir ${item.name}`);
+      }
+      if (playerNext) playerNext.setAttribute("aria-label", `Siguiente pista después de ${item.name}`);
+      playerAltC?.classList.toggle("is-playing", requested && !track.paused);
+      syncTrackCover(animateCover);
+      syncTrackProgress();
+    }
+
+    function syncTrackProgress() {
+      if (!flowerArc) return;
+      const duration = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 174.2;
+      const position = Math.max(0, Math.min(duration, Number(track.currentTime) || 0));
+      flowerArc.style.strokeDashoffset = String((100 - (position / duration) * 100).toFixed(2));
+    }
+
+    function scheduleVoiceParam(param, value, seconds) {
+      if (!param) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      rampFromNow(param, value, seconds, ctx.currentTime);
+    }
+
+    function getMadrugadaVoicePosition() {
+      if (madrugadaEggForced && !madrugadaVoiceSource && madrugadaVirtualStartedAt) {
+        return ((performance.now() - madrugadaVirtualStartedAt) / 1000) % madrugadaVoiceLoopDuration;
+      }
+      if (!madrugadaVoiceSource || !getAudioCtx()) return Number(track.currentTime) || 0;
+      // Se descuenta el retraso de la salida de audio (Ignacio, 10 dic): sin él, la letra iba adelantada a lo que se oye.
+      const elapsed = Math.max(0, getAudioCtx().currentTime - madrugadaVoiceStartedAt - (Number(getAudioCtx().outputLatency) || 0));
+      return (madrugadaVoiceStartedOffset + elapsed) % madrugadaVoiceLoopDuration;
+    }
+
+    async function ensureMadrugadaLyricsLoaded() {
+      if (window.MacaMadrugadaLyrics) return true;
+      if (madrugadaLyricsLoad) return madrugadaLyricsLoad;
+      madrugadaLyricsLoad = Promise.all([
+        new Promise((resolve) => {
+          if (document.querySelector('link[href^="letras-madrugada.css"]')) { resolve(true); return; }
+          const css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = "letras-madrugada.css?v=20261210k";
+          css.onload = () => resolve(true);
+          css.onerror = () => { css.remove(); resolve(false); };
+          document.head.appendChild(css);
+        }),
+        new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "letras-madrugada.js?v=20261210m";
+          script.onload = () => resolve(Boolean(window.MacaMadrugadaLyrics));
+          script.onerror = reject;
+          document.head.appendChild(script);
+        })
+      ]).then(([cssOk, scriptOk]) => cssOk && scriptOk).catch(() => {
+        madrugadaLyricsLoad = null;
+        return false;
+      });
+      return madrugadaLyricsLoad;
+    }
+
+    async function loadMadrugadaVoice() {
+      if (madrugadaVoiceBuffer) return madrugadaVoiceBuffer;
+      if (madrugadaVoiceLoad) return madrugadaVoiceLoad;
+      const ctx = getAudioCtx();
+      madrugadaVoiceLoad = fetch("assets/sonidos/afternoon-bloom-cantada.m4a?v=20261207")
+        .then((response) => (response.ok ? response.arrayBuffer() : null))
+        .then((data) => (data && ctx ? ctx.decodeAudioData(data) : null))
+        .then((buffer) => {
+          if (!buffer) {
+            madrugadaVoiceLoad = null;
+            return null;
+          }
+          madrugadaVoiceBuffer = buffer;
+          madrugadaVoiceLoopDuration = buffer.duration || madrugadaVoiceLoopDuration;
+          return buffer;
+        })
+        .catch(() => {
+          madrugadaVoiceLoad = null;
+          return null;
+        });
+      return madrugadaVoiceLoad;
+    }
+
+    function madrugadaEggEligible() {
+      if (!HUEVO_CANTADO) return false;
+      return madrugadaEggForced || (requested && !track.paused && trackId === "afternoon-bloom"
+        && currentAtmosphere === "noche" && currentPhase === "madrugada");
+    }
+
+    async function beginMadrugadaEgg() {
+      if (madrugadaEggActive || !madrugadaEggEligible()) return;
+      const generation = ++madrugadaEggGeneration;
+      madrugadaEggActive = true;
+      const [buffer, lyricsReady] = await Promise.all([loadMadrugadaVoice(), ensureMadrugadaLyricsLoaded()]);
+      if (generation !== madrugadaEggGeneration || !madrugadaEggEligible()) {
+        if (generation === madrugadaEggGeneration) madrugadaEggActive = false;
+        return;
+      }
+      const ctx = getAudioCtx();
+      if (madrugadaEggForced && !buffer && lyricsReady) {
+        madrugadaVirtualStartedAt = performance.now() - 42000;
+        window.MacaMadrugadaVoice = { getPosition: getMadrugadaVoicePosition, getDuration: () => madrugadaVoiceLoopDuration };
+        window.MacaMadrugadaLyrics.start(window.MacaMadrugadaVoice);
+        return;
+      }
+      if (!buffer || !ctx || !musicBus || !instrumentBus || !lyricsReady) {
+        madrugadaEggActive = false;
+        return;
+      }
+      if (madrugadaVoiceSource) {
+        try { madrugadaVoiceSource.stop(); } catch (_err) {}
+        madrugadaVoiceSource.disconnect();
+      }
+      if (!madrugadaVoiceGain) {
+        madrugadaVoiceGain = ctx.createGain();
+        madrugadaVoiceGain.gain.value = 0;
+        madrugadaVoiceGain.connect(musicBus);
+      }
+      const lead = Math.max(0.05, Number(ctx.baseLatency) || 0.05);
+      const startAt = ctx.currentTime + lead;
+      // Si vuelves mientras la voz aún se iba, la nueva la releva en el mismo instante y la ganancia sigue desde donde iba.
+      if (madrugadaVoiceLeaving) { try { madrugadaVoiceLeaving.stop(startAt); } catch (_err) {} }
+      madrugadaVoiceLeaving = null;
+      const crossSeconds = madrugadaEggFound ? 2.5 : 8;
+      madrugadaEggFound = true;
+      const offset = ((Number(track.currentTime) || 0) + lead) % (buffer.duration || madrugadaVoiceLoopDuration);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopEnd = buffer.duration;
+      source.connect(madrugadaVoiceGain);
+      source.start(startAt, offset);
+      madrugadaVoiceSource = source;
+      madrugadaVoiceStartedAt = startAt;
+      madrugadaVoiceStartedOffset = offset;
+      madrugadaVoiceLoopDuration = buffer.duration || madrugadaVoiceLoopDuration;
+      scheduleVoiceParam(instrumentBus.gain, 0, crossSeconds);
+      scheduleVoiceParam(madrugadaVoiceGain.gain, 1, crossSeconds);
+      window.clearTimeout(madrugadaVoiceSyncTimer);
+      madrugadaVoiceSyncTimer = window.setTimeout(() => {
+        const voicePos = getMadrugadaVoicePosition();
+        const trackPos = Number(track.currentTime) || 0;
+        const raw = ((trackPos - voicePos + madrugadaVoiceLoopDuration / 2) % madrugadaVoiceLoopDuration)
+          - madrugadaVoiceLoopDuration / 2;
+        madrugadaVoiceSyncMs = Math.round(Math.abs(raw) * 1000 * 10) / 10;
+      }, crossSeconds * 1000 + 200);
+      window.MacaMadrugadaVoice = { getPosition: getMadrugadaVoicePosition, getDuration: () => madrugadaVoiceLoopDuration };
+      window.MacaMadrugadaLyrics.start(window.MacaMadrugadaVoice);
+    }
+
+    function stopMadrugadaEgg(reason = "exit") {
+      madrugadaEggGeneration += 1;
+      window.clearTimeout(madrugadaEggTimer);
+      madrugadaEggTimer = 0;
+      window.clearTimeout(madrugadaVoiceSyncTimer);
+      if (!madrugadaEggActive) {
+        if (reason !== "force") madrugadaEggForced = false;
+        window.MacaMadrugadaLyrics?.stop();
+        return;
+      }
+      const voicePos = getMadrugadaVoicePosition();
+      if (reason !== "track-change" && Number.isFinite(voicePos) && trackId === "afternoon-bloom") {
+        try { track.currentTime = voicePos; } catch (_err) {}
+      }
+      const source = madrugadaVoiceSource;
+      madrugadaVoiceSource = null;
+      madrugadaVoiceLeaving = source;
+      scheduleVoiceParam(instrumentBus?.gain, 1, 2.5);
+      scheduleVoiceParam(madrugadaVoiceGain?.gain, 0, 2.5);
+      window.setTimeout(() => {
+        if (madrugadaVoiceLeaving === source) madrugadaVoiceLeaving = null;
+        try { source?.stop(); } catch (_err) {}
+        try { source?.disconnect(); } catch (_err) {}
+      }, 2550);
+      madrugadaEggActive = false;
+      madrugadaEggForced = false;
+      madrugadaVirtualStartedAt = 0;
+      window.MacaMadrugadaLyrics?.stop();
+      window.MacaMadrugadaVoice = null;
+    }
+
+    function restartMadrugadaVoice() {
+      if (!madrugadaEggActive) return;
+      window.clearTimeout(madrugadaVoiceSyncTimer);
+      if (madrugadaEggForced && !madrugadaVoiceSource) {
+        madrugadaVirtualStartedAt = performance.now();
+        window.MacaMadrugadaLyrics?.reset?.();
+        return;
+      }
+      const ctx = getAudioCtx();
+      if (!madrugadaVoiceBuffer || !ctx || !madrugadaVoiceGain) return;
+      const prevSource = madrugadaVoiceSource;
+      const lead = Math.max(0.02, Number(ctx.baseLatency) || 0.02);
+      const startAt = ctx.currentTime + lead;
+      if (madrugadaVoiceLeaving) {
+        try { madrugadaVoiceLeaving.stop(startAt); } catch (_err) {}
+        madrugadaVoiceLeaving = null;
+      }
+      if (prevSource) {
+        try { prevSource.stop(startAt); } catch (_err) {}
+        window.setTimeout(() => { try { prevSource.disconnect(); } catch (_err) {} }, Math.round(lead * 1000) + 60);
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = madrugadaVoiceBuffer;
+      source.loop = true;
+      source.loopEnd = madrugadaVoiceBuffer.duration;
+      source.connect(madrugadaVoiceGain);
+      source.start(startAt, 0);
+      madrugadaVoiceSource = source;
+      madrugadaVoiceStartedAt = startAt;
+      madrugadaVoiceStartedOffset = 0;
+      madrugadaVoiceLoopDuration = madrugadaVoiceBuffer.duration || madrugadaVoiceLoopDuration;
+      window.MacaMadrugadaLyrics?.reset?.();
+      madrugadaVoiceSyncTimer = window.setTimeout(() => {
+        const voicePos = getMadrugadaVoicePosition();
+        const trackPos = Number(track.currentTime) || 0;
+        const raw = ((trackPos - voicePos + madrugadaVoiceLoopDuration / 2) % madrugadaVoiceLoopDuration)
+          - madrugadaVoiceLoopDuration / 2;
+        madrugadaVoiceSyncMs = Math.round(Math.abs(raw) * 1000 * 10) / 10;
+      }, 260);
+    }
+
+    function scheduleMadrugadaEgg() {
+      if (!madrugadaEggEligible()) {
+        stopMadrugadaEgg();
+        return;
+      }
+      if (madrugadaEggActive || madrugadaEggTimer) return;
+      if (madrugadaEggFound) { beginMadrugadaEgg(); return; }
+      madrugadaEggTimer = window.setTimeout(() => {
+        madrugadaEggTimer = 0;
+        beginMadrugadaEgg();
+      }, 6000);
+    }
+
+    function forceMadrugadaEgg() {
+      madrugadaEggForced = true;
+      window.clearTimeout(madrugadaEggTimer);
+      madrugadaEggTimer = 0;
+      beginMadrugadaEgg();
+    }
+
+    function selectTrack(id) {
+      if (id === trackId || !MUSIC_TRACKS.some((t) => t.id === id)) return;
+      stopMadrugadaEgg("track-change");
+      trackId = id;
+      try { window.localStorage.setItem(TRACK_STORAGE_KEY, id); } catch (_err) { /* sin almacenamiento */ }
+      const name = currentTrack().name;
+      syncTrackUi(true);
+      if (!requested || track.paused) {
+        announce(`Pista elegida: ${name}.`);
+        return;
+      }
+      const swap = ++trackSwap;
+      setMusicGain(0, 0.35);
+      window.setTimeout(async () => {
+        if (swap !== trackSwap || !requested) return;
+        track.src = trackSrc(id);
+        try {
+          await track.play();
+          if (swap !== trackSwap) return;
+          if (!requested) { track.pause(); return; }
+          if (!embedDucked) setMusicGain(musicVolume, RESUME_FADE_SECONDS * 2);
+          syncTrackUi();
+          scheduleMadrugadaEgg();
+          announce(`Pista: ${name}.`);
+        } catch (_err) {
+          if (swap === trackSwap && requested) failMusic();
+        }
+      }, 380);
+    }
+
+    const stepTrack = (step) => {
+      const index = MUSIC_TRACKS.findIndex((item) => item.id === trackId);
+      const next = MUSIC_TRACKS[(index + step + MUSIC_TRACKS.length) % MUSIC_TRACKS.length];
+      selectTrack(next.id);
+    };
+    playerToggle?.addEventListener("click", () => toggleMusic());
+    playerRestart?.addEventListener("click", () => {
+      track.currentTime = 0;
+      restartMadrugadaVoice();
+      syncTrackProgress();
+      announce(`${currentTrack().name} desde el inicio.`);
+    });
+    playerNext?.addEventListener("click", () => stepTrack(1));
 
     const musicRange = bindVolume("music-volume", 22, (value) => {
       musicVolume = value;
@@ -1126,23 +2017,66 @@
       panel.style.top = Math.max(margin, Math.min(top, viewport.clientHeight - panel.offsetHeight - margin)) + "px";
     }
 
-    function openSettings(open) {
-      panel.hidden = !open;
-      settings.setAttribute("aria-expanded", String(open));
-      if (open) {
-        positionSettings();
-        musicRange.focus({ preventScroll: true });
+    // Auditoría de craft (CR-03): el panel nace del engrane (escala .97 + opacidad, 180 ms con la curva de la casa) y
+    // se va más rápido (120 ms). Con movimiento reducido solo cambia la opacidad. El estado vive en settingsOpen porque
+    // el panel sigue visible durante la salida.
+    let settingsOpen = !panel.hidden;
+    let panelAnim = null;
+
+    function animatePanel(open) {
+      if (typeof panel.animate !== "function") return null;
+      const gear = settings.getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      panel.style.transformOrigin = `${(gear.left + gear.width / 2 - box.left).toFixed(1)}px ${(gear.top + gear.height / 2 - box.top).toFixed(1)}px`;
+      const reduce = prefersReducedMotion();
+      const shut = reduce ? { opacity: 0 } : { opacity: 0, transform: "scale(.97)" };
+      const shown = reduce ? { opacity: 1 } : { opacity: 1, transform: "none" };
+      // Revisión adversarial C-05: si se invierte a media animación, se parte de lo que se ve, sin salto.
+      let from = open ? shut : shown;
+      if (panelAnim) {
+        const now = getComputedStyle(panel);
+        from = reduce ? { opacity: now.opacity } : { opacity: now.opacity, transform: now.transform };
       }
+      panelAnim?.cancel();
+      panelAnim = panel.animate([from, open ? shown : shut], {
+        duration: open && !reduce ? 180 : 120,
+        easing: open ? "cubic-bezier(.22, 1, .36, 1)" : "ease-out",
+        fill: "both"
+      });
+      return panelAnim;
     }
 
-    settings.addEventListener("click", () => openSettings(panel.hidden));
+    function openSettings(open) {
+      settingsOpen = open;
+      settings.setAttribute("aria-expanded", String(open));
+      if (open) {
+        panel.hidden = false;
+        positionSettings();
+        const anim = animatePanel(true);
+        anim?.finished.then(() => { if (panelAnim === anim) { anim.cancel(); panelAnim = null; } }, () => {});
+        musicRange.focus({ preventScroll: true });
+        window.MacaMadrugadaLyrics?.refresh();
+        return;
+      }
+      const anim = animatePanel(false);
+      const hide = () => {
+        if (settingsOpen) return;
+        panel.hidden = true;
+        // El panel deja de ser obstáculo para las letras también al cerrarse.
+        window.MacaMadrugadaLyrics?.refresh();
+      };
+      if (!anim) { hide(); return; }
+      anim.finished.then(() => { if (panelAnim !== anim) return; hide(); anim.cancel(); panelAnim = null; }, () => {});
+    }
+
+    settings.addEventListener("click", () => openSettings(!settingsOpen));
     window.addEventListener("resize", positionSettings);
     window.addEventListener("scroll", positionSettings, { passive: true });
     document.addEventListener("click", (event) => {
-      if (!panel.hidden && !panel.contains(event.target) && !settings.contains(event.target)) openSettings(false);
+      if (settingsOpen && !panel.contains(event.target) && !settings.contains(event.target)) openSettings(false);
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !panel.hidden) {
+      if (event.key === "Escape" && settingsOpen) {
         openSettings(false);
         settings.focus({ preventScroll: true });
       }
@@ -1242,6 +2176,7 @@
       let closed = false;
       let autoCloseTimer = 0;
       let ringDelayTimer = 0;
+      const inviteAC = new AbortController();
 
       ringDelayTimer = window.setTimeout(() => {
         if (!closed) triggerInviteRing(1800);
@@ -1252,12 +2187,7 @@
         closed = true;
         window.clearTimeout(autoCloseTimer);
         window.clearTimeout(ringDelayTimer);
-        window.removeEventListener("pointerdown", onInterrupt, true);
-        window.removeEventListener("touchstart", onInterrupt, true);
-        window.removeEventListener("wheel", onInterrupt, true);
-        window.removeEventListener("keydown", onKeyInterrupt, true);
-        window.removeEventListener("scroll", onScrollInterrupt, true);
-        window.removeEventListener("resize", layoutGuide);
+        inviteAC.abort();
 
         const fadeMs = prefersReducedMotion() ? 150 : (fast ? 160 : 360);
         veil.style.setProperty("--welcome-out-ms", fadeMs + "ms");
@@ -1274,16 +2204,15 @@
         }, fadeMs + 30);
       }
 
-      function onInterrupt() { dismiss(true); }
-      function onKeyInterrupt() { dismiss(true); }
-      function onScrollInterrupt() { if (window.scrollY > 4) dismiss(true); }
-
-      window.addEventListener("pointerdown", onInterrupt, { capture: true, passive: true });
-      window.addEventListener("touchstart", onInterrupt, { capture: true, passive: true });
-      window.addEventListener("wheel", onInterrupt, { capture: true, passive: true });
-      window.addEventListener("keydown", onKeyInterrupt, { capture: true });
-      window.addEventListener("scroll", onScrollInterrupt, { capture: true, passive: true });
-      window.addEventListener("resize", layoutGuide);
+      const onInterrupt = () => dismiss(true);
+      const onScrollInterrupt = () => { if (window.scrollY > 4) dismiss(true); };
+      const { signal } = inviteAC;
+      window.addEventListener("pointerdown", onInterrupt, { capture: true, passive: true, signal });
+      window.addEventListener("touchstart", onInterrupt, { capture: true, passive: true, signal });
+      window.addEventListener("wheel", onInterrupt, { capture: true, passive: true, signal });
+      window.addEventListener("keydown", onInterrupt, { capture: true, signal });
+      window.addEventListener("scroll", onScrollInterrupt, { capture: true, passive: true, signal });
+      window.addEventListener("resize", layoutGuide, { passive: true, signal });
 
       autoCloseTimer = window.setTimeout(() => dismiss(false), WELCOME_DURATION_MS);
       activeWelcome = { veil, guide, dismiss };
@@ -1324,6 +2253,7 @@
     }
 
     function failMusic() {
+      stopMadrugadaEgg("pause");
       requested = false;
       syncMusicToggle();
       cleanupTransitionFX(true);
@@ -1340,17 +2270,23 @@
     track.addEventListener("error", () => {
       if (requested) failMusic();
     });
+    track.addEventListener("play", () => { syncTrackUi(); scheduleMadrugadaEgg(); });
+    track.addEventListener("pause", () => { syncTrackUi(); stopMadrugadaEgg("pause"); });
+    track.addEventListener("timeupdate", syncTrackProgress);
+    track.addEventListener("loadedmetadata", syncTrackProgress);
 
-    toggle.addEventListener("click", async (event) => {
-      if (!event.isTrusted && !navigator.userActivation?.hasBeenActive) return;
+    async function toggleMusic(event = null) {
+      if (event && !event.isTrusted && !navigator.userActivation?.hasBeenActive) return;
       stopInvite();
       const id = ++requestId;
       window.clearTimeout(pauseTimer);
       releaseEmbedDuck(false);
+      trackSwap++;
       requested = !requested;
       syncMusicToggle();
 
       if (!requested) {
+        stopMadrugadaEgg("pause");
         setMusicGain(0, 0.14);
         cleanupTransitionFX(false);
         stopTransitionSound(false);
@@ -1365,12 +2301,15 @@
         const ctx = getAudioCtx();
         if (!musicBus) {
           const source = ctx.createMediaElementSource(track);
+          instrumentBus = ctx.createGain();
+          instrumentBus.gain.value = 1;
           musicBus = ctx.createGain();
           musicBus.gain.value = 0;
-          source.connect(musicBus);
+          source.connect(instrumentBus);
+          instrumentBus.connect(musicBus);
           musicBus.connect(ctx.destination);
         }
-        if (!track.hasAttribute("src")) track.src = "assets/sonidos/the-quiet-bloom.m4a";
+        if (track.getAttribute("src") !== trackSrc(trackId)) track.src = trackSrc(trackId);
         await Promise.all([ctx.resume(), track.play()]);
         if (id !== requestId || !requested) return;
 
@@ -1380,20 +2319,17 @@
         setMusicGain(musicVolume, isFirst ? FIRST_FADE_SECONDS : RESUME_FADE_SECONDS);
         announce("Música activada.");
 
-        if (isFirst && manualAtmosphere === null) {
-          const targetAtmo = resolveTargetForTime(hourOverride).target;
-          if (currentAtmosphere !== targetAtmo) {
-            const prev = currentAtmosphere;
-            setAtmosphere(targetAtmo, FIRST_FADE_SECONDS * 1000);
-            runAtmosphereTransition(prev, targetAtmo, FIRST_FADE_SECONDS * 1000);
-            playAtmosphereTransitionSound(prev, targetAtmo);
-          }
-        }
+        // Ignacio (9 dic): la primera música ya no cambia la luz; la página abrió en la luz de la hora.
+        syncTrackUi();
+        scheduleMadrugadaEgg();
         syncMotionAttr();
       } catch (_err) {
         if (id === requestId && requested) failMusic();
       }
-    });
+    }
+
+    toggle.addEventListener("click", toggleMusic);
+    syncTrackUi();
 
     /* Redes (#142): al entrar a un Reel o a una publicación incrustada, la música baja a cero para no
        encimarse con el audio del video. El iframe es de otro origen y no avisa cuando reproduce; al tocarlo,
@@ -1438,18 +2374,27 @@
       }, 0);
     });
 
-    new MutationObserver(() => {
-      if (embedDucked && document.body.dataset.activeView !== "redes") releaseEmbedDuck(true);
-    }).observe(document.body, { attributes: true, attributeFilter: ["data-active-view"] });
+    macaRuntime.on("body:attr", ({ changed }) => {
+      if (changed.has("data-active-view") && embedDucked && document.body.dataset.activeView !== "redes") {
+        releaseEmbedDuck(true);
+      }
+    });
 
     window.MacaAtmosphere = {
+      __macaResolveSolar(date) {
+        return resolveTargetForTime(null, date);
+      },
       resolveTargetForTime(rawTime) {
         return resolveTargetForTime(rawTime);
       },
+      setFase,
       getState() {
         const resolved = resolveTargetForTime(hourOverride);
         return {
           atmosphere: currentAtmosphere,
+          phase: currentPhase,
+          shown: shownAtmosphere,
+          lastTrip,
           manualAtmosphere,
           skyToggleState: headerSkyToggle ? headerSkyToggle.dataset.state : null,
           scrollState,
@@ -1458,6 +2403,7 @@
           requested,
           paused: track.paused,
           hasSrc: track.hasAttribute("src"),
+          trackId,
           hasActivatedMusicThisVisit,
           afternoonMotion: document.body.dataset.afternoonMotion || "off",
           welcomeVisible: Boolean(document.getElementById("music-welcome-veil")),
@@ -1466,9 +2412,15 @@
           lastTransitionSound,
           activeSoundNodeCount: activeSoundNodes.length,
           ringVisible: !ring.hidden,
-          musicGain: musicBus ? musicBus.gain.value : null
+          musicGain: musicBus ? musicBus.gain.value : null,
+          madrugadaEggActive,
+          madrugadaVoiceSyncMs,
+          madrugadaVoiceGain: madrugadaVoiceGain ? madrugadaVoiceGain.gain.value : null,
+          instrumentGain: instrumentBus ? instrumentBus.gain.value : null,
+          madrugadaVoiceLoaded: Boolean(madrugadaVoiceBuffer)
         };
-      }
+      },
+      __macaForceMadrugadaEgg: forceMadrugadaEgg
     };
   }
 

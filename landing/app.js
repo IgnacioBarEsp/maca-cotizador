@@ -4,8 +4,8 @@
  * - Historia de fondo por sección + parallax 2 capas en hero + pétalos con velocidad de scroll
  * - Filtros con animación FLIP (View Transitions API + respaldo FLIP manual)
  * - Inclinación 3D sutil (máx. 6°) + brillo dorado en puntero fino
- * - Vitrina «Gíralo en 3D» con carga perezosa desde modelos3d.json y vaivén ±40°
- * - Sonidos orgánicos de florería (petalo-1..4, roce, papel, liston, gota, hojas)
+ * - Vitrina «Gíralo en 3D» con carga perezosa desde modelos3d.json y giro completo 360°
+ * - Sonidos orgánicos de florería (kit Web Audio en assets/sonidos/kit/)
  * - Pétalo volador al tocar WhatsApp (Web Animations API)
  */
 
@@ -109,14 +109,6 @@
       base: "assets/sonidos/",
       files: ["transicion-1.wav", "transicion-2.wav", "transicion-3.wav", "transicion-4.m4a", "transicion-5.m4a"]
     }
-  };
-
-  const SOUND_ALIASES = {
-    papel: "roce",
-    paso: "roce",
-    dorado: "roce",
-    pluma: "lapiz",
-    gota: "roce"
   };
 
   const MOOD_PETALS = {
@@ -244,7 +236,7 @@
 
   // Respaldo embebido por si se abre index.html directamente desde file:// sin servidor local
   const FALLBACK_RAMOS = [
-    { id: "lyla", nombre: "Lyla", fotoNormalizada: "assets/ramos-norm/lyla.webp", tecnica: "Ramo redondo", tieneJumbo: true },
+    { id: "lyla", nombre: "Lyla", fotoNormalizada: "assets/ramos-norm/lyla.webp", tecnica: "Ramo redondo", tieneJumbo: false },
     { id: "alexia", nombre: "Alexia", fotoNormalizada: "assets/ramos-norm/alexia.webp", tecnica: "Ramo redondo", tieneJumbo: false },
     { id: "yudith", nombre: "Yudith", fotoNormalizada: "assets/ramos-norm/yudith.webp", tecnica: "Bouquet abierto", tieneJumbo: false },
     { id: "favorito", nombre: "Favorito", fotoNormalizada: "assets/ramos-norm/favorito.webp", tecnica: "Ramo redondo", tieneJumbo: false },
@@ -312,6 +304,16 @@
   const dialog3dStatus = document.getElementById("dialog-3d-status");
   const dialog3dControls = document.getElementById("dialog-3d-controls");
   const dialog3dCaption = document.getElementById("dialog-3d-caption");
+  // Tanda 2 (10 dic): el letrero de carga, fuera del ramo.
+  if (dialog3dStatus) document.querySelector("#ramo-dialog .dialog-3d-fila")?.prepend(dialog3dStatus);
+  if (showcaseStatus) document.querySelector("#vitrina-3d .showcase-stage-col > .dialog-3d-caption")?.before(showcaseStatus);
+  // Tanda 2 (10 dic): «Cargando vista 3D…» solo para el lector de pantalla; los errores sí se ven.
+  [showcaseStatus, dialog3dStatus].forEach((el) => {
+    if (!el) return;
+    const marcar = () => el.classList.toggle("is-cargando", /^Cargando/.test(el.textContent.trim()));
+    new MutationObserver(marcar).observe(el, { childList: true, characterData: true, subtree: true });
+    marcar();
+  });
   const dialog3dToggle = document.getElementById("dialog-3d-toggle");
   const dialogStyle = document.getElementById("dialog-style");
   const dialogTitle = document.getElementById("dialog-title");
@@ -406,15 +408,11 @@
 
   function resolveMomentKey(rawKey) {
     const key = String(rawKey || "").trim();
-    if (KIT_MOMENTS[key]) return key;
-    if (SOUND_ALIASES[key] && KIT_MOMENTS[SOUND_ALIASES[key]]) return SOUND_ALIASES[key];
-    return "";
+    return KIT_MOMENTS[key] ? key : "";
   }
 
   function getUniqueMomentFiles(momentKey) {
-    const cfg = KIT_MOMENTS[momentKey];
-    if (!cfg) return [];
-    return Array.from(new Set(cfg.files));
+    return KIT_MOMENTS[momentKey]?.files || [];
   }
 
   function pickVariantFile(momentKey) {
@@ -476,16 +474,28 @@
   }
 
   function ensureWebAudioDecoded(fromToggle = false) {
-    if (!soundEnabled || document.hidden || (!fromToggle && !soundGestureSeen && !navigator.userActivation?.hasBeenActive)) return false;
+    if (!soundEnabled || document.hidden || (!fromToggle && !soundGestureSeen)) return false;
     if (!createAudioGraph()) return false;
 
     if (!soundsPreloaded) {
       soundsPreloaded = true;
+      const urls = [];
       Object.keys(KIT_MOMENTS).forEach((momentKey) => {
         getUniqueMomentFiles(momentKey).forEach((file) => {
-          decodeMomentFile(getAudioUrl(momentKey, file));
+          urls.push(getAudioUrl(momentKey, file));
         });
       });
+      const pump = () => {
+        if (!soundEnabled || !audioCtx || !urls.length) return;
+        const batch = urls.splice(0, 8);
+        batch.forEach((u) => decodeMomentFile(u));
+        if (urls.length) window.setTimeout(pump, 60);
+      };
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(pump, { timeout: 300 });
+      } else {
+        window.setTimeout(pump, 40);
+      }
     }
 
     if (audioCtx.state === "suspended" && (fromToggle || soundGestureSeen || navigator.userActivation?.isActive)) {
@@ -606,10 +616,6 @@
     return true;
   }
 
-  function prepareScrollAudio(fromToggle = false) {
-    return ensureWebAudioDecoded(fromToggle);
-  }
-
   function playScrollCue(rawKey, marker, opts = {}) {
     if (!soundEnabled || !ensureWebAudioDecoded()) return false;
     const momentKey = resolveMomentKey(rawKey);
@@ -663,6 +669,9 @@
         v.source.stop(now + 0.35);
       } catch (_err) {}
     });
+    window.setTimeout(() => {
+      try { state.envGain.disconnect(); } catch (_err) {}
+    }, 420);
   }
 
   function spawnBreezeCrossfadeVoice(state, buffer, fadeInSec = 1.1) {
@@ -804,7 +813,15 @@
     }
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) stopScrollBreeze();
+      if (document.hidden) {
+        stopScrollBreeze();
+        showcaseController?.pause();
+        dialogController?.pause();
+      } else if (dialogEl?.open && !dialog3dWrap.hidden) {
+        dialogController?.resume();
+      } else if (showcaseInView && !dialogEl?.open && !pendingShowcaseReveal && !showcaseScanCancel) {
+        showcaseController?.resume();
+      }
     });
     // Microdetalle WhatsApp: pétalo volador hacia arriba + sonido liston
     document.querySelectorAll("[data-whatsapp-cta]").forEach((link) => {
@@ -813,8 +830,7 @@
         launchWhatsAppPetal(event.currentTarget);
       });
     });
-    // Luz de tarde (#142): luz-de-tarde.js toma el control de la música con este puente;
-    // initMusicControl() queda definida como respaldo, sin llamarse.
+    // Luz de tarde (#142): luz-de-tarde.js toma el control de la música con este puente.
     window.__macaAudioBridge = {
       createAudioGraph,
       getAudioCtx: () => audioCtx,
@@ -860,208 +876,6 @@
     return range;
   }
 
-  function prepareMusicInvite(ring) {
-    let timer = 0;
-    let glow = null;
-    const root = document.documentElement;
-    const observer = new MutationObserver(() => {
-      if (!root.hasAttribute("data-intro")) queueInvite();
-    });
-
-    function stop() {
-      observer.disconnect();
-      window.clearTimeout(timer);
-      glow?.cancel();
-      ring.hidden = true;
-    }
-
-    function queueInvite() {
-      observer.disconnect();
-      timer = window.setTimeout(() => {
-        ring.hidden = false;
-        if (!prefersReducedMotion() && typeof ring.animate === "function") {
-          glow = ring.animate([
-            { opacity: 0, transform: "scale(.96)" },
-            { opacity: 1, transform: "scale(1.12)", offset: .42 },
-            { opacity: .18, transform: "scale(1.04)" }
-          ], { duration: 1050, iterations: 2, easing: "ease-in-out" });
-        }
-        timer = window.setTimeout(stop, 2150);
-      }, 130);
-    }
-
-    if (root.hasAttribute("data-intro")) observer.observe(root, { attributeFilter: ["data-intro"] });
-    else queueInvite();
-    return stop;
-  }
-
-  function celebrateFirstMusic() {
-    if (prefersReducedMotion() || typeof Element.prototype.animate !== "function") return;
-    const original = document.querySelector(".petals-layer .petal");
-    if (!original) return;
-    const layer = document.createElement("div");
-    layer.className = "music-petal-burst";
-    layer.setAttribute("aria-hidden", "true");
-    Object.assign(layer.style, { position: "fixed", inset: "0", zIndex: "109", overflow: "hidden", pointerEvents: "none" });
-    document.body.appendChild(layer);
-    const colors = ["#D88D9C", "#E7A8B2", "#C77E93", "#F3D27A", "#F2D3D3"];
-    const count = window.innerWidth >= 680 ? 23 : 15;
-    const fall = layer.clientHeight + 60;
-    for (let i = 0; i < count; i += 1) {
-      const petal = original.cloneNode(true);
-      petal.setAttribute("class", "music-petal");
-      petal.querySelector("path").setAttribute("fill", colors[i % colors.length]);
-      const drift = (i * 47) % 130 - 65;
-      Object.assign(petal.style, {
-        position: "absolute", top: "-44px", left: ((7 + i * 37) % 98) + "%",
-        width: (17 + (i * 7) % 15) + "px", height: "auto", opacity: "0",
-      });
-      layer.appendChild(petal);
-      petal.animate([
-        { opacity: 0, transform: "translate3d(0,0,0) rotate(-28deg)" },
-        { opacity: .9, offset: .16 },
-        { opacity: .76, offset: .78 },
-        { opacity: 0, transform: `translate3d(${drift}px,${fall}px,0) rotate(${drift > 0 ? 165 : -145}deg)` }
-      ], { duration: 1680, delay: (i * 53) % 325, easing: "cubic-bezier(.26,.44,.55,1)", fill: "both" });
-    }
-    window.setTimeout(() => layer.remove(), 2050);
-  }
-
-  function initMusicControl() {
-    const toggle = document.getElementById("music-toggle");
-    const settings = document.getElementById("audio-settings-toggle");
-    const panel = document.getElementById("audio-settings");
-    const track = document.getElementById("music-track");
-    const ring = document.getElementById("music-invite-ring");
-    if (!toggle || !settings || !panel || !track || !ring) return;
-    const offMark = toggle.querySelector(".music-off");
-    const stopInvite = prepareMusicInvite(ring);
-    document.body.appendChild(panel);
-
-    let musicBus = null;
-    let musicVolume = .22;
-    let requested = false;
-    let announcedFirstPlay = false;
-    let requestId = 0;
-    let pauseTimer = 0;
-
-    function announce(message) {
-      if (soundStatusEl) soundStatusEl.textContent = message;
-    }
-
-    function setMusicGain(value, seconds) {
-      if (!musicBus) return;
-      const now = audioCtx.currentTime;
-      const gain = musicBus.gain;
-      if (typeof gain.cancelAndHoldAtTime === "function") {
-        gain.cancelAndHoldAtTime(now);
-      } else {
-        const level = gain.value;
-        gain.cancelScheduledValues(now);
-        gain.setValueAtTime(level, now);
-      }
-      gain.linearRampToValueAtTime(value, now + seconds);
-    }
-
-    const musicRange = bindVolume("music-volume", 22, value => {
-      musicVolume = value;
-      if (requested && !track.paused) setMusicGain(value, .08);
-    });
-    bindVolume("effects-volume", 100, value => {
-      effectsVolume = value;
-      if (soundEnabled && masterBus) masterBus.gain.setTargetAtTime(value, audioCtx.currentTime, .025);
-    });
-
-    function positionSettings() {
-      if (panel.hidden) return;
-      const gear = settings.getBoundingClientRect();
-      const viewport = document.documentElement;
-      const margin = 12;
-      panel.style.maxWidth = viewport.clientWidth - 2 * margin + "px";
-      panel.style.maxHeight = viewport.clientHeight - 2 * margin + "px";
-      const onRight = gear.right + margin + panel.offsetWidth + margin <= viewport.clientWidth;
-      const left = onRight ? gear.right + margin : gear.right - panel.offsetWidth;
-      const top = onRight ? gear.top : gear.bottom + 8;
-      panel.style.left = Math.max(margin, Math.min(left, viewport.clientWidth - panel.offsetWidth - margin)) + "px";
-      panel.style.top = Math.max(margin, Math.min(top, viewport.clientHeight - panel.offsetHeight - margin)) + "px";
-    }
-
-    function openSettings(open) {
-      panel.hidden = !open;
-      settings.setAttribute("aria-expanded", String(open));
-      if (open) {
-        positionSettings();
-        musicRange.focus({ preventScroll: true });
-      }
-    }
-    settings.addEventListener("click", () => openSettings(panel.hidden));
-    window.addEventListener("resize", positionSettings);
-    window.addEventListener("scroll", positionSettings, { passive: true });
-    document.addEventListener("click", event => {
-      if (!panel.hidden && !panel.contains(event.target) && !settings.contains(event.target)) openSettings(false);
-    });
-    document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && !panel.hidden) {
-        openSettings(false);
-        settings.focus({ preventScroll: true });
-      }
-    });
-
-    function syncMusicToggle() {
-      toggle.setAttribute("aria-pressed", String(requested));
-      if (offMark) offMark.style.display = requested ? "none" : "";
-    }
-
-    function failMusic() {
-      requested = false;
-      syncMusicToggle();
-      track.pause();
-      if (track.hasAttribute("src")) {
-        track.removeAttribute("src");
-        track.load();
-      }
-      announce("La música no pudo iniciarse. Puedes volver a intentarlo.");
-    }
-    track.addEventListener("error", () => {
-      if (requested) failMusic();
-    });
-    toggle.addEventListener("click", async event => {
-      if (!event.isTrusted && !navigator.userActivation?.hasBeenActive) return;
-      stopInvite();
-      const id = ++requestId;
-      clearTimeout(pauseTimer);
-      requested = !requested;
-      syncMusicToggle();
-      if (!requested) {
-        setMusicGain(0, .14);
-        pauseTimer = window.setTimeout(() => track.pause(), 150);
-        announce("Música apagada.");
-        return;
-      }
-      try {
-        if (!createAudioGraph()) throw new Error("Audio no disponible");
-        if (!musicBus) {
-          const source = audioCtx.createMediaElementSource(track);
-          musicBus = audioCtx.createGain();
-          musicBus.gain.value = 0;
-          source.connect(musicBus);
-          musicBus.connect(audioCtx.destination);
-        }
-        if (!track.hasAttribute("src")) track.src = "assets/sonidos/the-quiet-bloom.m4a";
-        await Promise.all([audioCtx.resume(), track.play()]);
-        if (id !== requestId || !requested) return;
-        setMusicGain(musicVolume, announcedFirstPlay ? .35 : 1.8);
-        announce("Música activada.");
-        if (!announcedFirstPlay) {
-          announcedFirstPlay = true;
-          celebrateFirstMusic();
-        }
-      } catch (_err) {
-        if (id === requestId && requested) failMusic();
-      }
-    });
-  }
-
   function launchWhatsAppPetal(anchorEl) {
     if (prefersReducedMotion() || !anchorEl) return;
     const rect = anchorEl.getBoundingClientRect();
@@ -1104,6 +918,13 @@
     return "especial";
   }
 
+  // Producción (10 dic): en el celular el ramo 3D usa la copia con texturas más ligeras (3d-fuente/versiones_movil.py);
+  // a 330 px se ve igual y pesa casi la mitad. Tableta y computadora siguen con la original.
+  const MODELO_MOVIL = window.matchMedia("(max-width: 679px)").matches;
+  function modeloParaPantalla(url) {
+    return MODELO_MOVIL && url ? url.replace(/(^|\/)3d-web-v2\/(?!movil\/)/, "$13d-web-v2/movil/") : url;
+  }
+
   function enrichRamos(rawList, modelosMap) {
     return rawList.map((item) => {
       const polish = POLISHED_COPY[item.id] || {};
@@ -1129,102 +950,96 @@
         estiloLabel: polish.estilo || item.tecnica || "Ramo",
         descripcion: polish.descripcion || item.descripcion || "",
         tieneJumbo: Boolean(item.tieneJumbo),
-        modelo3d: rawModel,
+        modelo3d: modeloParaPantalla(rawModel),
         encuadre,
+        vitrina: item.vitrina === true, // RT-C07 (10 dic): la vitrina abre en este ramo aunque no sea el primero.
         mood: polish.mood || "cream"
       };
     });
   }
 
-  async function loadModelos3dMap() {
-    let map = {};
-    try {
-      const response = await fetch("modelos3d.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const data = await response.json();
-      if (data && typeof data === "object" && !Array.isArray(data)) {
-        map = data;
-      }
-    } catch (_err) {
-      // Continuar sin bloquear
-    }
+  const catalogById = new Map();
+  const showcaseById = new Map();
 
-    // Hook opcional para probar ?v2=lyla sin alterar modelos3d.json
+  async function loadModelos3dMap() {
     try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("v2") === "lyla") {
-        const existing = map.lyla;
-        map.lyla =
-          existing && typeof existing === "object"
-            ? { ...existing, glb: "assets/3d-web-v2/lyla.glb" }
-            : "assets/3d-web-v2/lyla.glb";
-      }
+      const response = await fetch("modelos3d.json?v=20261210rt");
+      if (!response.ok) return {};
+      const data = await response.json();
+      return data && typeof data === "object" && !Array.isArray(data) ? data : {};
     } catch (_err) {
-      // Ignorar
+      return {};
     }
-    return map;
+  }
+
+  async function loadRawRamos() {
+    try {
+      const response = await fetch("ramos.json?v=20261210k38");
+      if (!response.ok) return FALLBACK_RAMOS;
+      const data = await response.json();
+      // Un ramo con "habilitado": false no sale en el catálogo ni en «Gíralo en 3D» (Ignacio, 10 dic).
+      const visibles = data && Array.isArray(data.ramos) ? data.ramos.filter((r) => r && r.habilitado !== false) : [];
+      return visibles.length > 0 ? visibles : FALLBACK_RAMOS;
+    } catch (_err) {
+      return FALLBACK_RAMOS;
+    }
   }
 
   async function loadCatalog() {
-    modelos3dMap = await loadModelos3dMap();
-    try {
-      const response = await fetch("ramos.json");
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const data = await response.json();
-      if (data && Array.isArray(data.ramos) && data.ramos.length > 0) {
-        return enrichRamos(data.ramos, modelos3dMap);
-      }
-    } catch (_err) {
-      // Respaldo automático en file://
-    }
-    return enrichRamos(FALLBACK_RAMOS, modelos3dMap);
+    const [modelosMap, rawRamos] = await Promise.all([loadModelos3dMap(), loadRawRamos()]);
+    modelos3dMap = modelosMap;
+    const enriched = enrichRamos(rawRamos, modelos3dMap);
+    catalogById.clear();
+    for (const ramo of enriched) catalogById.set(ramo.id, ramo);
+    return enriched;
   }
 
   /* ---------------- Aparición al hacer scroll (rápida, progresiva) ---------------- */
   let revealObserver = null;
+  let revealPendingCount = 0;
 
   function setupRevealObserver(elements) {
-    if (!elements || elements.length === 0) return;
-
-    if (!("IntersectionObserver" in window)) {
-      return; // Sin ocultar nada si falta IntersectionObserver
-    }
+    if (!elements || elements.length === 0 || !("IntersectionObserver" in window)) return;
 
     if (!revealObserver) {
       revealObserver = new IntersectionObserver(
         (entries) => {
           let batchIdx = 0;
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
+          const reduce = prefersReducedMotion();
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
             const el = entry.target;
-            if (!prefersReducedMotion()) {
-              const delay = Math.min(batchIdx, 5) * 40; // 40ms por tarjeta, tope de 6
+            const delay = reduce ? 0 : Math.min(batchIdx++, 5) * 40;
+            if (delay > 0) {
               el.style.transitionDelay = `${delay}ms`;
-              batchIdx += 1;
+              window.setTimeout(() => { el.style.transitionDelay = ""; }, 460);
             }
             el.classList.add("is-visible");
             revealObserver.unobserve(el);
-            window.setTimeout(() => {
-              el.style.transitionDelay = "";
-            }, 460);
-          });
+            revealPendingCount = Math.max(0, revealPendingCount - 1);
+          }
+          if (revealPendingCount === 0 && revealObserver) {
+            revealObserver.disconnect();
+            revealObserver = null;
+          }
         },
         { rootMargin: "0px 0px 220px 0px", threshold: 0.01 }
       );
     }
 
     const viewportBottom = window.innerHeight + 180;
-    elements.forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      // Solo ocultar elementos que están claramente debajo del pliegue actual
-      if (rect.top > viewportBottom) {
-        el.classList.add("js-reveal");
-        revealObserver.observe(el);
-      }
-    });
+    const belowFold = [];
+    for (const el of elements) {
+      if (el.getBoundingClientRect().top > viewportBottom) belowFold.push(el);
+    }
+    for (const el of belowFold) {
+      el.classList.add("js-reveal");
+      revealObserver.observe(el);
+      revealPendingCount += 1;
+    }
   }
 
-  /* ---------------- Historia de color por sección + sonido hojas en zonas ---------------- */
+  /* ---------------- Historia de color por sección ---------------- */
   function setupStorySections() {
     const sections = Array.from(document.querySelectorAll(".story-section"));
     if (sections.length === 0 || !("IntersectionObserver" in window)) return;
@@ -1247,23 +1062,49 @@
 
   /* ---------------- Inclinación 3D sutil en tarjetas (solo puntero fino) ---------------- */
   function attachCardTilt(card) {
-    card.addEventListener("pointermove", (event) => {
-      if (!hasFinePointer() || prefersReducedMotion() || event.pointerType !== "mouse") return;
-      const rect = card.getBoundingClientRect();
-      const px = (event.clientX - rect.left) / rect.width;
-      const py = (event.clientY - rect.top) / rect.height;
-      const tiltY = ((px - 0.5) * 12).toFixed(2); // máx. ±6°
-      const tiltX = ((0.5 - py) * 12).toFixed(2); // máx. ±6°
-      card.style.setProperty("--tilt-x", `${tiltX}deg`);
-      card.style.setProperty("--tilt-y", `${tiltY}deg`);
+    let rect = null;
+    let rectScrollY = 0;
+    let rafId = 0;
+    let lastX = 0;
+    let lastY = 0;
+
+    const flushTilt = () => {
+      rafId = 0;
+      if (!rect || rectScrollY !== window.scrollY) {
+        rect = card.getBoundingClientRect();
+        rectScrollY = window.scrollY;
+      }
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const px = (lastX - rect.left) / rect.width;
+      const py = (lastY - rect.top) / rect.height;
+      card.style.setProperty("--tilt-x", `${((0.5 - py) * 12).toFixed(2)}deg`);
+      card.style.setProperty("--tilt-y", `${((px - 0.5) * 12).toFixed(2)}deg`);
       card.style.setProperty("--glint-x", `${(px * 100).toFixed(1)}%`);
       card.style.setProperty("--glint-y", `${(py * 100).toFixed(1)}%`);
-    });
+    };
+
+    card.addEventListener("pointerenter", (event) => {
+      if (!hasFinePointer() || prefersReducedMotion() || event.pointerType !== "mouse") return;
+      rect = card.getBoundingClientRect();
+      rectScrollY = window.scrollY;
+    }, { passive: true });
+
+    card.addEventListener("pointermove", (event) => {
+      if (!hasFinePointer() || prefersReducedMotion() || event.pointerType !== "mouse") return;
+      lastX = event.clientX;
+      lastY = event.clientY;
+      if (!rafId) rafId = window.requestAnimationFrame(flushTilt);
+    }, { passive: true });
 
     card.addEventListener("pointerleave", () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      rect = null;
       card.style.setProperty("--tilt-x", "0deg");
       card.style.setProperty("--tilt-y", "0deg");
-    });
+    }, { passive: true });
   }
 
   /* ---------------- Catálogo + filtros con FLIP (View Transitions + respaldo manual) ---------------- */
@@ -1287,21 +1128,16 @@
   }
 
   let imageObserver = null;
+  let pendingLazyImages = 0;
 
   function ensureImageObserver() {
     if (!("IntersectionObserver" in window)) return null;
     if (!imageObserver) {
       imageObserver = new IntersectionObserver(
         (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const img = entry.target;
-            if (img.dataset.src) {
-              img.src = img.dataset.src;
-              delete img.dataset.src;
-            }
-            imageObserver.unobserve(img);
-          });
+          for (const entry of entries) {
+            if (entry.isIntersecting) hydrateCardImage(entry.target);
+          }
         },
         { rootMargin: "450px 0px", threshold: 0.01 }
       );
@@ -1309,11 +1145,50 @@
     return imageObserver;
   }
 
+  function observeLazyImage(img) {
+    const obs = ensureImageObserver();
+    if (!obs) {
+      hydrateCardImage(img);
+      return;
+    }
+    if (!img.dataset.lazyObserved) {
+      img.dataset.lazyObserved = "1";
+      pendingLazyImages += 1;
+      obs.observe(img);
+    }
+  }
+
+  function bouquetThumbUrl(fotoUrl) {
+    return typeof fotoUrl === "string" ? fotoUrl.replace(/^(assets\/ramos-norm\/)([^/]+\.webp)$/i, "$1360/$2") : fotoUrl;
+  }
+
+  function bouquetSrcset(fotoUrl) {
+    const small = bouquetThumbUrl(fotoUrl);
+    if (!small || small === fotoUrl) return "";
+    return `${small} 360w, ${fotoUrl} 720w`;
+  }
+
   function hydrateCardImage(img) {
     if (!img || !img.dataset.src) return;
+    if (img.dataset.srcset) {
+      img.srcset = img.dataset.srcset;
+      delete img.dataset.srcset;
+    }
+    if (img.dataset.sizes) {
+      img.sizes = img.dataset.sizes;
+      delete img.dataset.sizes;
+    }
     img.src = img.dataset.src;
     delete img.dataset.src;
-    if (imageObserver) imageObserver.unobserve(img);
+    if (img.dataset.lazyObserved) {
+      delete img.dataset.lazyObserved;
+      imageObserver?.unobserve(img);
+      pendingLazyImages = Math.max(0, pendingLazyImages - 1);
+      if (pendingLazyImages === 0 && imageObserver) {
+        imageObserver.disconnect();
+        imageObserver = null;
+      }
+    }
   }
 
   function createBouquetCard(ramo, index) {
@@ -1330,15 +1205,24 @@
     img.width = 720;
     img.height = 720;
     img.decoding = "async";
-    if (index < 4 || !("IntersectionObserver" in window)) {
+    const srcset = bouquetSrcset(ramo.foto);
+    const sizes = "(max-width: 640px) 46vw, 280px";
+    if (index < 2 || !("IntersectionObserver" in window)) {
+      if (srcset) {
+        img.srcset = srcset;
+        img.sizes = sizes;
+      }
       img.src = ramo.foto;
       img.loading = index < 2 ? "eager" : "lazy";
     } else {
       img.src = TRANSPARENT_PIXEL;
       img.dataset.src = ramo.foto;
+      if (srcset) {
+        img.dataset.srcset = srcset;
+        img.dataset.sizes = sizes;
+      }
       img.loading = "lazy";
-      const obs = ensureImageObserver();
-      if (obs) obs.observe(img);
+      observeLazyImage(img);
     }
     frame.appendChild(img);
 
@@ -1356,27 +1240,30 @@
 
     body.append(title, desc);
 
-    if (ramo.tieneJumbo) {
-      const jumbo = document.createElement("span");
-      jumbo.className = "bouquet-jumbo";
-      jumbo.textContent = "También en versión jumbo";
-      body.appendChild(jumbo);
-    }
+    // #195 (Ignacio, 6 dic): sin el aviso de versión jumbo en la tarjeta; todas miden lo mismo.
+    // La ficha del ramo lo sigue diciendo (showcase-jumbo y dialog-jumbo).
 
     card.append(frame, body);
     attachCardTilt(card);
     // Opening the bouquet plays only the page-turn sound (roce-amplio in openRamo), like the review polaroids.
+    let hoverPrefetchTimer = 0;
     card.addEventListener("pointerdown", () => {
+      window.clearTimeout(hoverPrefetchTimer);
       prefetchRamoModel(ramo);
     });
-    card.addEventListener("pointerenter", () => prefetchRamoModel(ramo), { passive: true });
+    card.addEventListener("pointerenter", () => {
+      window.clearTimeout(hoverPrefetchTimer);
+      hoverPrefetchTimer = window.setTimeout(() => prefetchRamoModel(ramo), 140);
+    }, { passive: true });
+    card.addEventListener("pointerleave", () => {
+      window.clearTimeout(hoverPrefetchTimer);
+    }, { passive: true });
     card.addEventListener("focus", () => prefetchRamoModel(ramo), { passive: true });
     card.addEventListener("click", () => openRamoDetail(ramo, card));
     return card;
   }
 
   function buildInitialCatalog() {
-    gridEl.innerHTML = "";
     cardNodesById.clear();
     const fragment = document.createDocumentFragment();
     const created = [];
@@ -1388,7 +1275,8 @@
       created.push(card);
     });
 
-    gridEl.appendChild(fragment);
+    gridEl.replaceChildren(fragment);
+    document.querySelectorAll("#home-nosotras img[data-src]").forEach(observeLazyImage);
     if (statusEl) statusEl.textContent = `Mostrando ${catalog.length} ramos.`;
     setupRevealObserver(created);
   }
@@ -1405,15 +1293,13 @@
           if (idx < 6) {
             hydrateCardImage(img);
           } else {
-            const obs = ensureImageObserver();
-            if (obs) obs.observe(img);
+            observeLazyImage(img);
           }
         }
         fragment.appendChild(node);
       }
     });
-    gridEl.innerHTML = "";
-    gridEl.appendChild(fragment);
+    gridEl.replaceChildren(fragment);
     if (statusEl) statusEl.textContent = `Mostrando ${nextItems.length} ramos.`;
   }
 
@@ -1428,6 +1314,8 @@
     transition.updateCallbackDone.catch(reportViewTransitionError);
     transition.finished.finally(finish).catch(reportViewTransitionError);
   }
+
+  let filterTransitionSeq = 0;
 
   function applyFilterWithFLIP(nextFilter) {
     activeFilter = nextFilter;
@@ -1450,6 +1338,7 @@
 
     // View Transitions API con view-transition-name por tarjeta
     if (typeof document.startViewTransition === "function") {
+      const seq = ++filterTransitionSeq;
       const currentCards = Array.from(gridEl.children);
       const prevIds = new Set(currentCards.map((c) => c.dataset.ramoId));
       const allTouched = new Set([...currentCards, ...nextItems.map((r) => cardNodesById.get(r.id)).filter(Boolean)]);
@@ -1461,6 +1350,7 @@
       startMacaViewTransition(() => {
         applyFilterDOM(nextItems);
       }, () => {
+        if (seq !== filterTransitionSeq) return;
         allTouched.forEach((card) => {
           card.style.viewTransitionName = "";
         });
@@ -1483,7 +1373,7 @@
       return;
     }
 
-    // Respaldo FLIP manual
+    // Respaldo FLIP manual (lectura agrupada antes de animar)
     const firstRects = new Map();
     Array.from(gridEl.children).forEach((card) => {
       firstRects.set(card.dataset.ramoId, card.getBoundingClientRect());
@@ -1491,16 +1381,20 @@
 
     applyFilterDOM(nextItems);
 
-    nextItems.forEach((ramo) => {
+    const moves = nextItems.map((ramo) => {
       const card = cardNodesById.get(ramo.id);
-      if (!card || typeof card.animate !== "function") return;
+      if (!card || typeof card.animate !== "function") return null;
       const first = firstRects.get(ramo.id);
-      if (first) {
-        const last = card.getBoundingClientRect();
-        const dx = first.left - last.left;
-        const dy = first.top - last.top;
+      return { card, first, last: first ? card.getBoundingClientRect() : null };
+    });
+
+    for (const move of moves) {
+      if (!move) continue;
+      if (move.first && move.last) {
+        const dx = move.first.left - move.last.left;
+        const dy = move.first.top - move.last.top;
         if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-          card.animate(
+          move.card.animate(
             [
               { transform: `translate3d(${dx}px, ${dy}px, 0)` },
               { transform: "translate3d(0, 0, 0)" }
@@ -1509,7 +1403,7 @@
           );
         }
       } else {
-        card.animate(
+        move.card.animate(
           [
             { opacity: 0, transform: "translate3d(0, 8px, 0)" },
             { opacity: 1, transform: "translate3d(0, 0, 0)" }
@@ -1517,7 +1411,7 @@
           { duration: 280, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
         );
       }
-    });
+    }
   }
 
   filterButtons.forEach((btn) => {
@@ -1528,6 +1422,28 @@
       applyFilterWithFLIP(nextFilter);
     });
   });
+
+  // Sombras de Noche en el 3D (Ignacio, 9 dic: «B»): en Noche y Madrugada la sombra del visor se hace más honda, como el
+  // piso de los ramos del catálogo (0.55 → 0.95), y cambia en 900 ms con la luz. Un visor que arranca sin sombra (0) no se toca.
+  const SOMBRA_VISOR = { dia: 0.55, noche: 0.95 };
+  const sombraVisor = () => String(document.body.dataset.atmosphere === "noche" ? SOMBRA_VISOR.noche : SOMBRA_VISOR.dia);
+  new MutationObserver(() => {
+    const meta = +sombraVisor();
+    document.querySelectorAll("#showcase-model-slot model-viewer, #dialog-3d-slot model-viewer").forEach((v) => {
+      window.cancelAnimationFrame(v.__sombraRaf || 0);
+      const desde = +(v.getAttribute("shadow-intensity") || 0);
+      if (desde <= 0 || desde === meta) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { v.setAttribute("shadow-intensity", String(meta)); return; }
+      const t0 = performance.now();
+      const paso = (ahora) => {
+        const k = Math.min(1, (ahora - t0) / 900);
+        const e = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+        v.setAttribute("shadow-intensity", (desde + (meta - desde) * e).toFixed(3));
+        if (k < 1) v.__sombraRaf = window.requestAnimationFrame(paso);
+      };
+      v.__sombraRaf = window.requestAnimationFrame(paso);
+    });
+  }).observe(document.body, { attributes: true, attributeFilter: ["data-atmosphere"] });
 
   /* ---------------- Visor 3D de estudio (<model-viewer@4.0.0> + Draco jsDelivr) ---------------- */
   function loadModelViewerScript() {
@@ -1624,7 +1540,7 @@
       viewer.setAttribute("min-field-of-view", "20deg");
       viewer.setAttribute("max-field-of-view", "40deg");
       viewer.setAttribute("interpolation-decay", "100");
-      viewer.setAttribute("shadow-intensity", "0.55");
+      viewer.setAttribute("shadow-intensity", sombraVisor()); // Sombras de Noche (9 dic)
     }
     return viewer;
   }
@@ -1731,7 +1647,7 @@
     function tightenUserBounds() {
       viewer.setAttribute("min-field-of-view", "20deg");
       viewer.setAttribute("max-camera-orbit", "auto 175deg 4.2m");
-      viewer.setAttribute("shadow-intensity", "0.55");
+      viewer.setAttribute("shadow-intensity", sombraVisor()); // Sombras de Noche (9 dic), al terminar la entrada
     }
 
     function stopPoseAnim() {
@@ -1882,7 +1798,6 @@
 
       const hVisStart = 2 * fromPose.radius * Math.tan((fromPose.fovDeg * Math.PI) / 360);
       const hVisEnd = 2 * toPose.radius * Math.tan((toPose.fovDeg * Math.PI) / 360);
-      const shadowStart = options.fadeShadowFromZero ? 0 : 0.55;
       viewer.setAttribute("interpolation-decay", "0");
       let startTs = 0;
 
@@ -1934,6 +1849,14 @@
       };
     }
 
+    const lifecycleAC = new AbortController();
+    let dragAC = null;
+
+    function detachDragWindowListeners() {
+      dragAC?.abort();
+      dragAC = null;
+    }
+
     function onInteractStart(event) {
       isDragging = true;
       dragSamples = [];
@@ -1950,6 +1873,15 @@
             ? event.touches[0].clientX
             : null;
       recordDragSample(cx);
+
+      detachDragWindowListeners();
+      dragAC = new AbortController();
+      const opts = { passive: true, signal: dragAC.signal };
+      window.addEventListener("pointermove", onDragMove, opts);
+      window.addEventListener("touchmove", onDragMove, opts);
+      window.addEventListener("pointerup", onInteractEnd, opts);
+      window.addEventListener("pointercancel", onInteractEnd, opts);
+      window.addEventListener("touchend", onInteractEnd, opts);
     }
 
     function onDragMove(event) {
@@ -1970,18 +1902,19 @@
     }
 
     function onInteractEnd() {
+      detachDragWindowListeners();
       if (!isDragging || destroyed) return;
       const releaseVel = computeReleaseVelocity();
       isDragging = false;
       dragSamples = [];
       lastMoveTs = 0;
       const hasMomentum = Math.abs(releaseVel.omegaTheta) > 0.06 || Math.abs(releaseVel.omegaPhi) > 0.06;
-      if (isVisibleFn() && !prefersReducedMotion() && (stateObj.autoRotate || hasMomentum)) {
+      if (isVisibleFn() && !document.hidden && !prefersReducedMotion() && (stateObj.autoRotate || hasMomentum)) {
         startRotationRamp(null, releaseVel);
       }
     }
 
-    function onWheel() {
+    function onWheelOrKey() {
       if (destroyed) return;
       stopPoseAnim();
       stopSpin();
@@ -1989,29 +1922,24 @@
       viewer.setAttribute("interpolation-decay", "100");
       window.clearTimeout(wheelTimer);
       wheelTimer = window.setTimeout(() => {
-        if (!destroyed && !isDragging && stateObj.autoRotate && isVisibleFn() && !prefersReducedMotion()) {
+        if (!destroyed && !isDragging && stateObj.autoRotate && isVisibleFn() && !document.hidden && !prefersReducedMotion()) {
           startRotationRamp();
         }
       }, 420);
     }
 
-    viewer.addEventListener("pointerdown", onInteractStart, { passive: true });
-    viewer.addEventListener("touchstart", onInteractStart, { passive: true });
-    viewer.addEventListener("keydown", onInteractStart);
-    viewer.addEventListener("wheel", onWheel, { passive: true });
-    viewer.addEventListener("camera-change", onCameraChangeSample);
-    window.addEventListener("pointermove", onDragMove, { passive: true });
-    window.addEventListener("touchmove", onDragMove, { passive: true });
-    window.addEventListener("pointerup", onInteractEnd, { passive: true });
-    window.addEventListener("pointercancel", onInteractEnd, { passive: true });
-    window.addEventListener("touchend", onInteractEnd, { passive: true });
+    const { signal } = lifecycleAC;
+    viewer.addEventListener("pointerdown", onInteractStart, { passive: true, signal });
+    viewer.addEventListener("touchstart", onInteractStart, { passive: true, signal });
+    viewer.addEventListener("keydown", onWheelOrKey, { signal });
+    viewer.addEventListener("wheel", onWheelOrKey, { passive: true, signal });
+    viewer.addEventListener("camera-change", onCameraChangeSample, { signal });
 
     return {
       applyPose,
       tightenUserBounds,
       transitionToUniformPose(fromPose, onComplete) {
         animatePoseTransition(fromPose, UNIFORM_POSE, POSE_TRANSITION_MS, {
-          fadeShadowFromZero: true,
           tightenOnComplete: true,
           onComplete
         });
@@ -2033,7 +1961,7 @@
         stopSpin();
       },
       resume() {
-        if (!isDragging && stateObj.autoRotate && isVisibleFn() && !prefersReducedMotion()) {
+        if (!isDragging && stateObj.autoRotate && isVisibleFn() && !document.hidden && !prefersReducedMotion()) {
           startRotationRamp();
         }
       },
@@ -2042,16 +1970,8 @@
         stopPoseAnim();
         stopSpin();
         window.clearTimeout(wheelTimer);
-        viewer.removeEventListener("pointerdown", onInteractStart);
-        viewer.removeEventListener("touchstart", onInteractStart);
-        viewer.removeEventListener("keydown", onInteractStart);
-        viewer.removeEventListener("wheel", onWheel);
-        viewer.removeEventListener("camera-change", onCameraChangeSample);
-        window.removeEventListener("pointermove", onDragMove);
-        window.removeEventListener("touchmove", onDragMove);
-        window.removeEventListener("pointerup", onInteractEnd);
-        window.removeEventListener("pointercancel", onInteractEnd);
-        window.removeEventListener("touchend", onInteractEnd);
+        detachDragWindowListeners();
+        lifecycleAC.abort();
       }
     };
   }
@@ -2244,11 +2164,15 @@
   }
 
   function attachFirstDragListener(viewer) {
-    if (!viewer) return;
-    const onUse = () => dismissDragHints();
-    viewer.addEventListener("pointerdown", onUse, { once: true, passive: true });
-    viewer.addEventListener("touchstart", onUse, { once: true, passive: true });
-    viewer.addEventListener("keydown", onUse, { once: true });
+    if (!viewer || dragHintDismissed) return;
+    const ac = new AbortController();
+    const onUse = () => {
+      ac.abort();
+      dismissDragHints();
+    };
+    viewer.addEventListener("pointerdown", onUse, { passive: true, signal: ac.signal });
+    viewer.addEventListener("touchstart", onUse, { passive: true, signal: ac.signal });
+    viewer.addEventListener("keydown", onUse, { signal: ac.signal });
   }
 
   function bindViewerControls(controlsEl, getControllerFn, stateObj) {
@@ -2289,15 +2213,18 @@
     }
     if (preloadedGlbUrls.has(ramo.modelo3d)) return true;
     preloadedGlbUrls.add(ramo.modelo3d);
-    fetch(ramo.modelo3d, { priority: "low" }).catch(() => {
-      preloadedGlbUrls.delete(ramo.modelo3d);
-    });
+    fetch(ramo.modelo3d, { priority: "low" })
+      .then((res) => (res.ok ? res.blob() : null))
+      .catch(() => {
+        preloadedGlbUrls.delete(ramo.modelo3d);
+      });
     return true;
   }
 
   function prefetchCatalogNeighbor(ramoId) {
     if (!catalog || catalog.length < 2) return;
-    const idx = catalog.findIndex((r) => r.id === ramoId);
+    const target = catalogById.get(ramoId);
+    const idx = target ? catalog.indexOf(target) : -1;
     if (idx === -1) return;
     for (let step = 1; step < catalog.length; step += 1) {
       const candidate = catalog[(idx + step) % catalog.length];
@@ -2311,7 +2238,8 @@
   function preloadNextShowcaseModel(currentId) {
     if (showcaseList.length < 2) return;
     if (navigator.connection && navigator.connection.saveData) return;
-    const idx = showcaseList.findIndex((r) => r.id === currentId);
+    const target = showcaseById.get(currentId);
+    const idx = target ? showcaseList.indexOf(target) : -1;
     if (idx === -1) return;
     prefetchRamoModel(showcaseList[(idx + 1) % showcaseList.length]);
   }
@@ -2327,7 +2255,7 @@
       showcaseController.destroy();
       showcaseController = null;
     }
-    showcaseModelSlot.innerHTML = "";
+    showcaseModelSlot.replaceChildren();
     showcaseModelWrap.classList.remove("is-ready", "is-exiting", "is-scanning");
     showcasePhotoWrap.classList.remove("is-faded", "is-scanning");
     resetScanVisuals(showcasePhotoWrap, showcaseModelWrap, showcaseScanBeam);
@@ -2339,6 +2267,22 @@
   }
 
   /* ---------------- Nueva sección: Vitrina «Gíralo en 3D» (carga perezosa) ---------------- */
+  // Auditoría de craft (CR-10, corregido en la revisión adversarial D-04): la técnica ya va arriba del nombre. Si la
+  // descripción empieza repitiéndola, se muestra desde la palabra siguiente con mayúscula («Con …», «Doble con …»,
+  // «De picos con …», «En tonos …»). El texto alternativo de la foto conserva la descripción completa.
+  function descripcionVisible(ramo) {
+    const desc = ramo.descripcion || "";
+    const label = (ramo.estiloLabel || "").trim();
+    if (!label) return desc;
+    if (desc.trim().toLowerCase() === label.toLowerCase()) return "";
+    const prefijo = `${label} `;
+    if (!desc.toLowerCase().startsWith(prefijo.toLowerCase())) return desc;
+    const resto = desc.slice(prefijo.length).trim();
+    // C-07: si tras la técnica no queda contenido (o solo «con»), no se deja una palabra huérfana.
+    if (!resto || /^con$/i.test(resto)) return "";
+    return resto.charAt(0).toLocaleUpperCase("es-MX") + resto.slice(1);
+  }
+
   function buildWhatsAppHref(nombre) {
     const message = `Hola, me interesa el ramo ${nombre}. ¿Me podrías dar información?`;
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -2350,7 +2294,7 @@
     showcaseImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
     showcaseStyle.textContent = ramo.estiloLabel;
     showcaseName.textContent = ramo.nombre;
-    showcaseDesc.textContent = ramo.descripcion;
+    showcaseDesc.textContent = descripcionVisible(ramo);
     showcaseJumbo.hidden = !ramo.tieneJumbo;
     showcaseWhatsapp.href = buildWhatsAppHref(ramo.nombre);
 
@@ -2397,7 +2341,7 @@
     showcaseStatus.textContent = "Cargando vista 3D…";
     if (showcaseControls) showcaseControls.hidden = true;
     if (showcaseDragHint) showcaseDragHint.hidden = true;
-    showcaseModelSlot.innerHTML = "";
+    showcaseModelSlot.replaceChildren();
 
     try {
       await loadModelViewerScript();
@@ -2408,7 +2352,7 @@
       const controller = createViewerMotionController(
         viewer,
         showcaseRotateState,
-        () => showcaseInView && !dialogEl.open
+        () => showcaseInView && !dialogEl.open && !document.hidden
       );
       showcaseController = controller;
       attachFirstDragListener(viewer);
@@ -2511,6 +2455,8 @@
 
   function initShowcase3D() {
     showcaseList = catalog.filter((r) => Boolean(r.modelo3d));
+    showcaseById.clear();
+    for (const r of showcaseList) showcaseById.set(r.id, r);
     if (showcaseList.length === 0 || !showcaseSection) return;
 
     bindViewerControls(
@@ -2520,7 +2466,7 @@
     );
 
     showcaseSection.hidden = false;
-    showcaseThumbs.innerHTML = "";
+    showcaseThumbs.replaceChildren();
 
     const fragment = document.createDocumentFragment();
     showcaseList.forEach((ramo) => {
@@ -2531,11 +2477,12 @@
       btn.setAttribute("aria-pressed", "false");
 
       const thumbImg = document.createElement("img");
+      const thumbSrc = bouquetThumbUrl(ramo.foto);
       if ("IntersectionObserver" in window) {
         thumbImg.src = TRANSPARENT_PIXEL;
-        thumbImg.dataset.src = ramo.foto;
+        thumbImg.dataset.src = thumbSrc;
       } else {
-        thumbImg.src = ramo.foto;
+        thumbImg.src = thumbSrc;
       }
       thumbImg.alt = "";
       thumbImg.width = 76;
@@ -2560,7 +2507,33 @@
     });
     showcaseThumbs.appendChild(fragment);
 
-    updateShowcaseMeta(showcaseList[0]);
+    // K-38 D (10 dic): el ramo de exhibición; el giro se detiene al arrastrar; flechas para data-vitrina="flechas".
+    updateShowcaseMeta(showcaseList.find((r) => r.vitrina === true) || showcaseList[0]);
+    if (showcaseStage && !showcaseStage.dataset.k38) {
+      showcaseStage.dataset.k38 = "1";
+      // K-38 D · sigue girando (Ignacio, 10 dic): al soltarlo, el ramo vuelve a girar como siempre.
+      const flechaSvg = (d) => `<svg class="flecha flecha-${d < 0 ? "izquierda" : "derecha"}" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d < 0 ? '<line x1="19" y1="12" x2="5" y2="12"/><polyline points="11 6 5 12 11 18"/>' : '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/>'}</svg>`;
+      const vecino = (d) => {
+        const i = showcaseList.findIndex((r) => r.id === activeShowcaseId);
+        return showcaseList[(Math.max(0, i) + d + showcaseList.length) % showcaseList.length];
+      };
+      [-1, 1].forEach((d) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `vitrina-flecha vitrina-flecha-${d < 0 ? "prev" : "next"}`;
+        btn.setAttribute("aria-label", d < 0 ? "Ramo anterior" : "Ramo siguiente");
+        btn.innerHTML = flechaSvg(d);
+        btn.addEventListener("pointerenter", () => prefetchRamoModel(vecino(d)), { passive: true });
+        btn.addEventListener("click", () => {
+          const ramo = vecino(d);
+          if (!ramo || ramo.id === activeShowcaseId) return;
+          playSound("roce");
+          updateShowcaseMeta(ramo, true);
+          if (showcaseLoadedOnce) mountShowcase3D(ramo);
+        });
+        showcaseStage.append(btn);
+      });
+    }
 
     // Carga perezosa y pausa de render cuando sale de pantalla
     if ("IntersectionObserver" in window) {
@@ -2574,7 +2547,7 @@
               showcaseLoadedOnce = true;
               showcaseThumbs.querySelectorAll("img[data-src]").forEach(hydrateCardImage);
               if (!dialogEl.open) {
-                const current = showcaseList.find((r) => r.id === activeShowcaseId) || showcaseList[0];
+                const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
                 mountShowcase3D(current);
               }
             } else if (!entry.isIntersecting) {
@@ -2583,7 +2556,7 @@
               }
             } else if (entry.isIntersecting && showcaseLoadedOnce && !dialogEl.open) {
               if (!existingViewer) {
-                const current = showcaseList.find((r) => r.id === activeShowcaseId) || showcaseList[0];
+                const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
                 mountShowcase3D(current);
               } else if (showcaseController && showcaseRotateState.autoRotate && !prefersReducedMotion() && !pendingShowcaseReveal && !showcaseScanCancel) {
                 showcasePhase = "rotating";
@@ -2634,7 +2607,7 @@
       dialogController.destroy();
       dialogController = null;
     }
-    dialog3dSlot.innerHTML = "";
+    dialog3dSlot.replaceChildren();
     dialog3dWrap.classList.remove("is-ready", "is-scanning");
     dialog3dWrap.hidden = true;
     dialogPhotoWrap.classList.remove("is-faded", "is-scanning");
@@ -2676,7 +2649,7 @@
     dialog3dToggle.textContent = "Ver foto";
     dialog3dStatus.hidden = false;
     dialog3dStatus.textContent = "Cargando vista 3D…";
-    dialog3dSlot.innerHTML = "";
+    dialog3dSlot.replaceChildren();
 
     try {
       await loadModelViewerScript();
@@ -2689,7 +2662,7 @@
       const controller = createViewerMotionController(
         viewer,
         dialogRotateState,
-        () => dialogEl.open && !dialog3dWrap.hidden
+        () => dialogEl.open && !dialog3dWrap.hidden && !document.hidden
       );
       dialogController = controller;
       attachFirstDragListener(viewer);
@@ -2776,7 +2749,7 @@
 
   function triggerDialogPetals(mood) {
     if (prefersReducedMotion() || !dialogPetalBurst) return;
-    dialogPetalBurst.innerHTML = "";
+    dialogPetalBurst.replaceChildren();
 
     const palette = MOOD_PETALS[mood] || MOOD_PETALS.cream;
     const count = 8;
@@ -2827,7 +2800,7 @@
     dialogImg.alt = `Ramo ${ramo.nombre}: ${ramo.descripcion}`;
     dialogStyle.textContent = ramo.estiloLabel;
     dialogTitle.textContent = ramo.nombre;
-    dialogDesc.textContent = ramo.descripcion;
+    dialogDesc.textContent = descripcionVisible(ramo);
     dialogJumbo.hidden = !ramo.tieneJumbo;
     dialog3dToggle.hidden = !ramo.modelo3d;
     dialogWhatsapp.href = buildWhatsAppHref(ramo.nombre);
@@ -2877,20 +2850,32 @@
     if (!showcaseInView || !showcaseLoadedOnce) return;
     const existing = showcaseModelSlot.querySelector("model-viewer");
     if (!existing) {
-      const current = showcaseList.find((r) => r.id === activeShowcaseId) || showcaseList[0];
+      const current = showcaseById.get(activeShowcaseId) || showcaseList[0];
       if (current) mountShowcase3D(current);
     } else if (showcaseController && showcaseRotateState.autoRotate && !prefersReducedMotion() && !pendingShowcaseReveal && !showcaseScanCancel) {
-      showcasePhase = "rotating";
-      showcaseController.resume();
+      // K-22 (tanda 2): la vitrina espera quieta 2 s antes de volver a girar; si giraba en el mismo cuadro en que
+      // terminaba la transición, el ramo «llegaba» dos veces.
+      window.clearTimeout(showcaseResumeTimer);
+      showcaseResumeTimer = window.setTimeout(() => {
+        if (dialogEl.open || document.body.getAttribute("data-active-view") !== "home") return;
+        if (!showcaseController || !showcaseRotateState.autoRotate || pendingShowcaseReveal || showcaseScanCancel) return;
+        showcasePhase = "rotating";
+        showcaseController.resume();
+      }, 2000);
     }
   }
+  let showcaseResumeTimer = 0;
+
+  // K-22 B (tanda 2): cerrar con peso. La tarjeta y el texto se van primero (120 ms, bajan 8 px); luego la foto vuela
+  // a su lugar (320 ms) y se asienta 14 px, como los ramos del inicio (settleCenter). El dock vuelve con la foto.
+  const RAMO_SALIDA = [".dialog-body", "#dialog-close", "#dialog-3d-controls", "#dialog-3d-toggle", "#dialog-3d-caption", "#dialog-drag-hint", ".dialog-spotlight"];
+  let ramoCerrando = false;
 
   function closeRamoDetail() {
-    if (!dialogEl.open) return;
+    if (!dialogEl.open || ramoCerrando) return;
 
     resetDialog3DView();
-    if (dialogPetalBurst) dialogPetalBurst.innerHTML = "";
-    document.body.classList.remove("is-dialog-open");
+    if (dialogPetalBurst) dialogPetalBurst.replaceChildren();
 
     const targetImg =
       lastTriggerEl && document.contains(lastTriggerEl)
@@ -2903,21 +2888,48 @@
       targetImg;
 
     if (canUseViewTransition) {
-      dialogImg.style.viewTransitionName = "ramo-photo";
-      startMacaViewTransition(() => {
-        dialogImg.style.viewTransitionName = "";
-        dialogEl.close();
-        currentRamo = null;
-        document.body.setAttribute("data-mood", "");
-        targetImg.style.viewTransitionName = "ramo-photo";
-      }, () => {
-        targetImg.style.viewTransitionName = "";
-        restoreShowcaseAfterDialog();
-        if (lastTriggerEl && typeof lastTriggerEl.focus === "function") {
-          lastTriggerEl.focus();
-        }
-      });
+      ramoCerrando = true;
+      // Errores de la tanda 2 (8 dic): con el texto se van también el fondo de la tarjeta, su sombra y el velo; solo
+      // queda la foto para volar (styles.css, .is-saliendo).
+      dialogEl.classList.add("is-saliendo");
+      const salida = RAMO_SALIDA
+        .map((sel) => dialogEl.querySelector(sel))
+        .filter((el) => el && !el.hidden && el.getClientRects().length && typeof el.animate === "function")
+        .map((el) => el.animate(
+          [{ opacity: 1, transform: "translate3d(0, 0, 0)" }, { opacity: 0, transform: "translate3d(0, 8px, 0)" }],
+          { duration: 120, easing: "cubic-bezier(0.4, 0, 1, 1)", fill: "forwards" },
+        ));
+      const volar = () => {
+        document.documentElement.classList.add("is-ramo-regresando");
+        dialogImg.style.viewTransitionName = "ramo-photo";
+        startMacaViewTransition(() => {
+          salida.forEach((a) => a.cancel());
+          dialogImg.style.viewTransitionName = "";
+          dialogEl.close();
+          dialogEl.classList.remove("is-saliendo");
+          document.body.classList.remove("is-dialog-open");
+          currentRamo = null;
+          document.body.setAttribute("data-mood", "");
+          targetImg.style.viewTransitionName = "ramo-photo";
+          targetImg.style.translate = "0 14px";
+        }, () => {
+          ramoCerrando = false;
+          document.documentElement.classList.remove("is-ramo-regresando");
+          targetImg.style.viewTransitionName = "";
+          targetImg.style.translate = "";
+          if (typeof targetImg.animate === "function") {
+            targetImg.animate([{ translate: "0 14px" }, { translate: "0 0" }], { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+          }
+          restoreShowcaseAfterDialog();
+          if (lastTriggerEl && typeof lastTriggerEl.focus === "function") {
+            lastTriggerEl.focus({ preventScroll: true });
+          }
+        });
+      };
+      if (salida.length) Promise.all(salida.map((a) => a.finished)).then(volar, volar);
+      else volar();
     } else {
+      document.body.classList.remove("is-dialog-open");
       dialogEl.close();
       currentRamo = null;
       document.body.setAttribute("data-mood", "");
@@ -2941,7 +2953,7 @@
   document.querySelectorAll("[data-open-ramo]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.getAttribute("data-open-ramo");
-      const found = catalog.find((r) => r.id === id);
+      const found = catalogById.get(id);
       if (found) openRamoDetail(found, btn);
     });
   });
@@ -2950,23 +2962,35 @@
   function setupScrollMotion() {
     if (prefersReducedMotion()) return;
 
-    const petals = Array.from(document.querySelectorAll(".petal"));
+    const baseRotations = [24, -36, 42, -18, 15];
+    const petalItems = Array.from(document.querySelectorAll(".petal"), (el, idx) => ({
+      el,
+      speed: Number.parseFloat(el.dataset.speed || "0.05") || 0.05,
+      baseRot: baseRotations[idx % baseRotations.length],
+      dir: idx % 2 === 0 ? 0.55 : -0.55,
+      phaseOffset: idx * 1.1
+    }));
     const heroLayerLeft = document.querySelector(".hero-layer-left");
     const heroLayerCenter = document.querySelector(".hero-layer-center");
     const heroLayerRight = document.querySelector(".hero-layer-right");
-    const baseRotations = [24, -36, 42, -18, 15];
 
     let lastY = window.scrollY;
     let lagY = lastY;
     let smoothedVelocity = 0;
+    let lastHeroProgress = -1;
     let rafId = 0;
+
+    const isViewMuted = () => {
+      const v = document.body.dataset.activeView;
+      return v === "como-pedir" || v === "nosotras";
+    };
 
     function updateFrame() {
       rafId = 0;
-      if (prefersReducedMotion()) return;
+      if (document.hidden || prefersReducedMotion()) return;
 
       const y = window.scrollY;
-      if (document.body.dataset.activeView === "como-pedir") {
+      if (isViewMuted()) {
         lastY = lagY = y;
         smoothedVelocity = 0;
         return;
@@ -2978,34 +3002,32 @@
       const settleGap = y - lagY;
 
       // Parallax de 2 capas en el trío del hero (se separa un poco y escala levemente)
-      const heroProgress = Math.max(0, Math.min(1, y / 520));
-      if (heroLayerLeft) {
-        const tx = -(heroProgress * 18);
-        const ty = -(heroProgress * 10);
-        heroLayerLeft.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-      }
-      if (heroLayerRight) {
-        const tx = heroProgress * 18;
-        const ty = -(heroProgress * 10);
-        heroLayerRight.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-      }
-      if (heroLayerCenter) {
-        const ty = -(heroProgress * 16);
-        const scale = 1 + heroProgress * 0.04;
-        heroLayerCenter.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      if (document.body.dataset.activeView === "home") {
+        const heroProgress = Math.max(0, Math.min(1, y / 520));
+        if (heroProgress !== lastHeroProgress) {
+          lastHeroProgress = heroProgress;
+          if (heroLayerLeft) {
+            heroLayerLeft.style.transform = `translate3d(${(-(heroProgress * 18)).toFixed(1)}px, ${(-(heroProgress * 10)).toFixed(1)}px, 0)`;
+          }
+          if (heroLayerRight) {
+            heroLayerRight.style.transform = `translate3d(${(heroProgress * 18).toFixed(1)}px, ${(-(heroProgress * 10)).toFixed(1)}px, 0)`;
+          }
+          if (heroLayerCenter) {
+            heroLayerCenter.style.transform = `translate3d(0, ${(-(heroProgress * 16)).toFixed(1)}px, 0) scale(${(1 + heroProgress * 0.04).toFixed(3)})`;
+          }
+        }
       }
 
       // Pétalos con continuación (follow-through) y ligera trayectoria curva
       const boost = document.body.dataset.afternoonMotion === "on" ? 1.55 : 1;
-      petals.forEach((petal, idx) => {
-        const speed = parseFloat(petal.dataset.speed || "0.05");
-        const lagOffset = Math.max(-22, Math.min(22, settleGap * (0.04 + speed * 0.85))) * boost;
-        const offsetY = lagY * speed * boost + lagOffset;
-        const arcPhase = lagY * 0.012 + idx * 1.1;
-        const driftX = smoothedVelocity * (idx % 2 === 0 ? 0.55 : -0.55) * boost + Math.sin(arcPhase) * (boost > 1 ? 6.5 : 3.5);
-        const rot = baseRotations[idx % baseRotations.length] + lagY * speed * 0.08 * boost + smoothedVelocity * 0.35 * boost + lagOffset * 0.3;
-        petal.style.transform = `translate3d(${driftX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
-      });
+      const arcAmp = boost > 1 ? 6.5 : 3.5;
+      for (const p of petalItems) {
+        const lagOffset = Math.max(-22, Math.min(22, settleGap * (0.04 + p.speed * 0.85))) * boost;
+        const offsetY = lagY * p.speed * boost + lagOffset;
+        const driftX = smoothedVelocity * p.dir * boost + Math.sin(lagY * 0.012 + p.phaseOffset) * arcAmp;
+        const rot = p.baseRot + lagY * p.speed * 0.08 * boost + smoothedVelocity * 0.35 * boost + lagOffset * 0.3;
+        p.el.style.transform = `translate3d(${driftX.toFixed(1)}px, ${offsetY.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg)`;
+      }
 
       if (Math.abs(smoothedVelocity) > 0.25 || Math.abs(settleGap) > 0.6) {
         rafId = window.requestAnimationFrame(updateFrame);
@@ -3018,7 +3040,7 @@
     window.addEventListener(
       "scroll",
       () => {
-        if (document.body.dataset.activeView === "como-pedir") return;
+        if (document.hidden || prefersReducedMotion() || isViewMuted()) return;
         if (!rafId) {
           rafId = window.requestAnimationFrame(updateFrame);
         }
@@ -3113,18 +3135,61 @@
   }
 
   /* ---------------- Arranque ---------------- */
+  // Auditoría de craft (CR-04, decidido por Claude con la delegación de Ignacio del 8 dic): un solo WhatsApp por
+  // cuadro. Mientras un botón de WhatsApp de la página se ve al 60 %, el botón verde flotante se aparta con el mismo
+  // gesto que usa con un diálogo abierto, y vuelve en cuanto ese botón sale de la vista.
+  function initWhatsAppFabDedup() {
+    const fab = document.getElementById("wa-fab");
+    if (!fab || typeof IntersectionObserver !== "function") return;
+    const visibles = new Set();
+    // Revisión adversarial C-01: oculto también sale del orden de tabulación y del árbol de accesibilidad; si tiene el
+    // foco del teclado se queda visible hasta que lo pierde.
+    // Un botón cuya zona quedó inerte (la escena de Cómo pedir apaga el inicio al bajar) ya no cuenta como visible.
+    const apply = () => {
+      const ctaVisible = [...visibles].some((el) => el.isConnected && !el.closest("[inert]"));
+      const hide = ctaVisible && document.activeElement !== fab;
+      document.body.classList.toggle("has-wa-cta-visible", hide);
+      fab.toggleAttribute("inert", hide);
+      if (hide) fab.setAttribute("aria-hidden", "true");
+      else fab.removeAttribute("aria-hidden");
+    };
+    fab.addEventListener("blur", apply);
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.6) visibles.add(entry.target);
+        else visibles.delete(entry.target);
+      }
+      apply();
+    }, { threshold: [0, 0.6, 1] });
+    const watch = () => {
+      // `data-wa-fab-quiet`: una zona que pide el cuadro sin el botón verde (inicio de Cómo pedir, decisión 24).
+      document.querySelectorAll(".btn-primary[data-whatsapp-cta], .btn-secondary[data-whatsapp-cta], [data-wa-fab-quiet]").forEach((el) => {
+        if (el !== fab && !el.closest("dialog")) io.observe(el);
+      });
+    };
+    watch();
+    // Las vistas de landings.js se pintan después: se vuelve a buscar una vez por cuadro cuando cambia el contenido.
+    const main = document.getElementById("contenido") || document.body;
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(() => { queued = false; watch(); apply(); });
+    }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["inert"] });
+  }
+
   async function init() {
     initEntryIntro();
     initSoundControl();
+    initWhatsAppFabDedup();
+    setupStorySections();
+    setupScrollMotion();
+    setupRevealObserver(Array.from(document.querySelectorAll(".steps-list .step-card, .zones-panel")));
+
     catalog = await loadCatalog();
     updateFilterCounts();
     buildInitialCatalog();
     initShowcase3D();
-    setupStorySections();
-    setupScrollMotion();
-
-    // Aparición progresiva también en pasos y zonas
-    setupRevealObserver(Array.from(document.querySelectorAll(".steps-list .step-card, .zones-panel")));
   }
 
   window.MacaApp = {
@@ -3146,7 +3211,7 @@
     unmountShowcaseViewer,
     restoreShowcaseAfterDialog,
     selectShowcaseRamo(id) {
-      const target = showcaseList.find((r) => r.id === id);
+      const target = showcaseById.get(id);
       if (!target) return false;
       updateShowcaseMeta(target, true);
       if (showcaseLoadedOnce) {
@@ -3169,8 +3234,7 @@
     getPrefetchedModels() {
       return Array.from(preloadedGlbUrls);
     },
-    prefetchRamoModel,
-    getScrollCallbacks: null
+    prefetchRamoModel
   };
 
   init();

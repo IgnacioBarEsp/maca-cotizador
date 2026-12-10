@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, moneyInput, parseCount, parseMoney, parseMultiplier, parseQuantity, parseQuoteQuantity, stepQuantity } from './format';
+import {
+  formatMoney, formatShopDate, formatShopDateTime, formatShopTime, keepTogether, moneyInput, parseCount, parseMoney, parseMultiplier,
+  parseQuantity, parseShopDate, parseQuoteQuantity, stepQuantity,
+} from './format';
 
 describe('formato de dinero y cantidades', () => {
   it('convierte pesos escritos a centavos sin punto flotante', () => {
@@ -49,5 +52,55 @@ describe('formato de dinero y cantidades', () => {
     expect(parseCount('10')).toBe(10);
     expect(parseCount('0')).toBeNull();
     expect(parseCount('2.5')).toBeNull();
+  });
+});
+
+describe('cifras enteras y una sola forma de fecha (#208)', () => {
+  const nbsp = '\u00A0';
+  const now = new Date('2026-12-09T18:00:00Z');
+
+  it('une la cifra con su unidad y con la palabra que la presenta', () => {
+    expect(keepTogether('Lo vendes en $351 · ganas $101.25')).toBe(`Lo vendes en${nbsp}$351 · ganas${nbsp}$101.25`);
+    expect(keepTogether('$100 · 10 tallos')).toBe(`$100 · 10${nbsp}tallos`);
+    expect(keepTogether('Rosa roja · $200 por 10')).toBe(`Rosa roja · $200${nbsp}por${nbsp}10`);
+    expect(keepTogether('¿Qué cotizamos hoy?')).toBe(`¿Qué cotizamos${nbsp}hoy?`);
+    expect(keepTogether('Al 67 %')).toBe(`Al${nbsp}67${nbsp}%`);
+    expect(keepTogether('Te cuesta $200, lo vendes en $500')).toBe(`Te cuesta $200, lo vendes${nbsp}en${nbsp}$500`);
+  });
+
+  it('nunca une más de tres palabras', () => {
+    const joined = keepTogether('Rosa roja · $200 por 10 tallos');
+    for (const run of joined.split(' ')) expect(run.split(nbsp).length).toBeLessThanOrEqual(3);
+    expect(keepTogether('palabra')).toBe('palabra');
+  });
+
+  it('escribe la fecha como «8 de diciembre», con el año solo si no es el actual', () => {
+    expect(formatShopDate('2026-12-08', now)).toBe('8 de diciembre');
+    expect(formatShopDate('2025-01-03', now)).toBe('3 de enero de 2025');
+    expect(formatShopDate(new Date('2026-12-09T05:17:00Z'), now)).toBe('8 de diciembre');
+    expect(formatShopDate('mañana', now)).toBe('mañana');
+    expect(formatShopDate('2026-13-08', now)).toBe('2026-13-08');
+  });
+
+  it('lee la fecha como la escribe la florista y guarda ISO', () => {
+    expect(parseShopDate('8 de diciembre', now)).toBe('2026-12-08');
+    expect(parseShopDate('8 dic', now)).toBe('2026-12-08');
+    expect(parseShopDate('  8 de  Diciembre de 2025 ', now)).toBe('2025-12-08');
+    expect(parseShopDate('8/12', now)).toBe('2026-12-08');
+    expect(parseShopDate('3 de enero', now)).toBe('2027-01-03');
+    expect(parseShopDate('28 de noviembre', now)).toBe('2026-11-28');
+    expect(parseShopDate('2026-12-08', now)).toBe('2026-12-08');
+    expect(parseShopDate('31 de febrero', now)).toBeNull();
+    expect(parseShopDate('mañana', now)).toBeNull();
+    expect(parseShopDate('2026-02-30', now)).toBeNull();
+    expect(parseShopDate(formatShopDate('2027-03-01', now), now)).toBe('2027-03-01');
+  });
+
+  it('escribe la hora del taller como «11:17 p. m.»', () => {
+    expect(formatShopTime('2026-12-09T05:17:00Z')).toBe(`11:17${nbsp}p.${nbsp}m.`);
+    expect(formatShopTime(new Date('2026-12-09T18:05:00Z'))).toBe(`12:05${nbsp}p.${nbsp}m.`);
+    expect(formatShopTime('2026-12-09T06:30:00Z')).toBe(`12:30${nbsp}a.${nbsp}m.`);
+    expect(formatShopTime('no es fecha')).toBe('');
+    expect(formatShopDateTime('2026-12-09T05:17:00Z', now)).toBe(`8 de diciembre · 11:17${nbsp}p.${nbsp}m.`);
   });
 });

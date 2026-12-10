@@ -175,11 +175,11 @@ Each destination of the app SHALL live in exactly one place:
 
 ### Requirement: Ajustes explains itself with real data
 
-The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotizaciones», «Preferencias», «Tu cuenta y este teléfono» and «Ayuda». Each entry except «Ayuda» SHALL show a real workshop or phone datum. «Ayuda» SHALL show its name. «Precios y descuentos» SHALL show the principal factor and, when a catalog bouquet can be computed, its cost and sale price. Validity days and deposit percent SHALL be shown and edited in «Reglas de tus cotizaciones».
+The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotizaciones», «Preferencias», «Tu cuenta y este teléfono» and «Ayuda». Each entry except «Ayuda» SHALL show a real workshop or phone datum. «Ayuda» SHALL show its name. «Precios y descuentos» SHALL show the principal factor with «sobre tu costo» and, when a catalog bouquet can be computed, its cost and sale price. Validity days and deposit percent SHALL be shown and edited in «Reglas de tus cotizaciones».
 
 #### Scenario: Reading what prices do
 - **WHEN** a catalog bouquet costs $200 under the factor and the base is × 2.5
-- **THEN** the entry shows «Te cuesta $200, lo vendes en $500» and «× 2.5» with «tu ganancia».
+- **THEN** the entry shows «Te cuesta $200, lo vendes en $500» and «× 2.5» with «sobre tu costo».
 
 #### Scenario: Catalog without a priced bouquet
 - **WHEN** no bouquet of the catalog has a computable price
@@ -521,4 +521,83 @@ The web app SHALL play no sound, and «Sonidos» SHALL be disabled there with «
 - **WHEN** the florist opens «Preferencias» in the web app
 - **THEN** «Sonidos» is off and disabled with «Solo en la app del teléfono»
 - **AND** no moment plays a sound.
+
+### Requirement: Notices, sections, states and unsaved exits keep the house look
+
+Outside «Catálogo», the app SHALL NOT show boxed notices, paper cards or pills. Ignacio chose this design in round 1 of #204 on 8 Dec 2026:
+- in the supply file, leaving with unsaved changes SHALL open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando», and «Borrar» SHALL open it above itself with «Sí, borrar «name»» in red and, when the supply is offered, «Dejar de ofrecer»;
+- in the order conversion, leaving without saving SHALL open the house window from the way back, with «Descartar el pedido» in red and «Seguir aquí»;
+- every information, success and error notice SHALL be a semibold line with no background or border, in ink, sage green or red, placed right under what it answers, and an error SHALL still be announced as an alert;
+- the sections «Cambios que no se pudieron guardar», «Cambios al mismo tiempo», «Pagos por revisar» and the «Olvidé mi clave» confirmation SHALL sit on the cream without a card, and the order recipe SHALL be rows with a thin line, without a card, closed by the first row of the order footer;
+- the order footer SHALL show «Comprobante del pedido», «Volver a un estado anterior» and «Cancelar pedido» as house rows aligned to the margin, in ink, with «Cancelar pedido» in red; Ignacio chose this footer (C) in the footer round of #204 on 9 Dec 2026;
+- a state SHALL be a word of its line joined with « · »: «Práctica» SHALL join the client and folio line of the order, and «Desde un ramo» SHALL show the photo card of «Catálogo» with its price or «Revisa la receta» in its line; it lists only the bouquets that are offered.
+
+An automated contract test SHALL fail when a boxed notice, a paper card, a pill or the old exit bars come back.
+
+#### Scenario: Leaving the supply file with changes
+- **WHEN** the florist goes back with unsaved changes in a supply
+- **THEN** the screen is veiled and the house window grows from «‹ Catálogo» with «Descartar cambios» and «Seguir editando»
+- **AND WHEN** she presses Escape
+- **THEN** the window closes, the supply keeps its changes and the focus returns to «‹ Catálogo».
+
+#### Scenario: Leaving a counter sale without saving
+- **WHEN** the florist goes back from a counter sale with unsaved data
+- **THEN** the house window grows from «‹ Pedidos» with «Descartar el pedido» and «Seguir aquí».
+
+#### Scenario: A payment cannot be saved
+- **WHEN** saving a payment fails
+- **THEN** «No pude anotar ese pago.» shows as a red line right under «Guardar pago» and is announced as an alert.
+
+#### Scenario: The order footer
+- **WHEN** the florist opens the recipe of an order
+- **THEN** the recipe rows close with the line of «Comprobante del pedido», and «Volver a un estado anterior» and «Cancelar pedido» follow as house rows, the last one in red.
+
+#### Scenario: A payment is saved
+- **WHEN** the florist saves a payment on an order
+- **THEN** «Pago anotado» shows as a sage green line with no background.
+
+#### Scenario: Picking a bouquet to quote
+- **WHEN** the florist opens «Desde un ramo»
+- **THEN** each bouquet shows the photo card of «Catálogo», without paper or shadow, with its price and recipe in one line, or «Revisa la receta» in red.
+
+#### Scenario: A practice order
+- **WHEN** the florist opens a practice order
+- **THEN** «Práctica» reads at the end of the client and folio line, without a pill.
+
+#### Scenario: A card or pill comes back
+- **WHEN** a screen mounts a card or a tag, or a notice gets a background again
+- **THEN** the design contract test fails.
+
+### Requirement: The app keeps the house details on every screen
+
+Every screen of the app SHALL follow the same small rules of the house:
+- a figure SHALL never stay alone on the second line, apart from its unit or from the word that introduces it («ganas $216», «10 tallos»);
+- every visible date SHALL use one form, «8 de diciembre», adding the year only when it is not the current one. Times SHALL read «11:17 p. m.». No visible text SHALL show an ISO date;
+- the text of rows, disclosures and in-place confirmations SHALL start at the 20 px margin of the screen;
+- every value edited in place SHALL use one underline, the same while reading and while editing, with the pencil right after the text;
+- no label SHALL use spaced capitals;
+- the app SHALL use «» quotes, the singular with the figure 1, and a back label equal to the title of the previous screen.
+
+#### Scenario: Twin rows in Precios
+- **WHEN** «Precios y descuentos» lists three levels on a 360 × 800 screen
+- **THEN** no «ganas» amount stays alone on a second line
+- **AND** the three rows measure the same height.
+
+#### Scenario: Dates in an order
+- **WHEN** the florist opens an order delivered on 8 December of the current year with a payment recorded at 23:17
+- **THEN** the detail, the payment history and the delivery read «8 de diciembre» and «11:17 p. m.»
+- **AND** no visible text matches an ISO date.
+
+#### Scenario: A screen drifts back
+- **WHEN** a change brings back an ISO date in visible text, a spaced-capitals label, a normal space between «ganas» and «$», or the name «Pasar a producción»
+- **THEN** `designContract.test.ts` or `vocabulary.test.ts` fails before the change can close.
+
+### Requirement: The gold bow reads as a bow
+
+The gold bow of the house SHALL be the redesigned drawing that Ignacio chose on 2026-12-09: a knot in the centre, two loops with their fold and two tails with a V cut. The app SHALL draw it with the same stroke width and gold as before, at its four sizes (22, 28, 36 and 51 px), under titles, beside a converted order, at the end of the progress ribbon and in «Clienta de casa». When the bow ties itself, it SHALL be drawn complete.
+
+#### Scenario: The bow beside a new order
+- **WHEN** a quote becomes an order and its bow ties itself at 36 px
+- **THEN** the whole redesigned bow is drawn, with knot, loops and tails
+- **AND** the stroke width and the gold match the other gold drawings.
 

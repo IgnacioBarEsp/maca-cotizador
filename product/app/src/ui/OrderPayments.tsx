@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
-import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
+import { formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, suggestedAdvance, type Payment, type RecoveredPaymentInfo } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, Body, Button, Card, Heading, Notice, Row, Toggle } from './kit';
-import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
+import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
+import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { space, type } from './theme';
 
 export function OrderPayments({ api, order, payments, advance, onBack, onPaymentSaved, onSavingChange }: {
@@ -18,7 +18,8 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
 }) {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
-  const [date, setDate] = useState(() => localDate(new Date()));
+  const [today] = useState(() => new Date());
+  const [date, setDate] = useState(() => localDate(today));
   const [note, setNote] = useState('');
   const [reversing, setReversing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,6 +52,8 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       setBusy(false);
     }
   };
+  // #204: without its box, the error is a note right under what failed: «Guardar pago» or «Confirmar anulación».
+  const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
     <Heading>{advance ? 'Anotar anticipo' : 'Anotar pago'}</Heading>
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
@@ -67,7 +70,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
           disabled={busy} onPress={() => setMethod(item)} />)}
       </View>
       <OrderDisclosure label="Fecha y nota del pago">
-        <OrderWrite plainLabel label="Fecha en que se recibió" accessibilityHint="Año, mes y día" editable={!busy} value={date} onChangeText={setDate} />
+        <ShopDateWrite plainLabel label="Fecha en que se recibió" now={today} editable={!busy} value={date} onDate={setDate} />
         <OrderWrite plainLabel label="Nota del pago" accessibilityHint="Opcional" editable={!busy} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
       <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
@@ -75,24 +78,26 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
           if (!cents) return;
           void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note })), paymentCue(balance, cents));
         }} />
+      {error}
       <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </View>}
     {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}
     {payments.length > 0 && <OrderDisclosure label="Historial de pagos">
     {payments.map((payment) => <View key={payment.id}>
       <Body>{payment.reverses ? 'Pago anulado' : PAYMENT_NAMES[payment.method]} · {formatMoney(payment.amountCents)}</Body>
-      <Body muted>{payment.effectiveDate} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
+      <Body muted>{formatShopDate(payment.effectiveDate, today)} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
       {payment.note && <Body muted>{payment.note}</Body>}
       {reversing === payment.id ? <View>
         <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
         <Button compact variant="quiet" label="Confirmar anulación" disabled={busy || !api.ordersEnabled} onPress={() => void run(() => api.change((deps) => reversePayment(deps, payment)))} />
+        {error}
         <Button compact variant="quiet" label="Conservar pago" disabled={busy} onPress={() => setReversing(null)} />
       </View> : payment.amountCents > 0 && (reversed.has(payment.id)
         ? <Body muted>Ya se anuló este pago.</Body>
         : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
     </View>)}
     </OrderDisclosure>}
-    {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+    {reversing !== null && !payments.some((payment) => payment.id === reversing) && error}
   </>;
 }
 
@@ -101,6 +106,7 @@ type CachedRecovered = RecoveredPaymentInfo & { trace: 'failed' | 'conflict' };
 export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = null, onOpen }: {
   api: SessionApi; orders: OrderRecord[]; payments?: readonly Payment[]; lastOpenedOrder?: { id: string; seq: number } | null; onOpen?: (id: string) => void;
 }) {
+  const [today] = useState(() => new Date());
   const dataScope = api.session?.dataScope;
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -192,7 +198,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
     if (await dismissNotice(opId, trace)) onOpen(orderId);
   };
 
-  return <Card>
+  // #204, alternative A: on the cream without paper; the gold drawing stays as the section's gold moment.
+  return <View style={styles.section}>
     <GoldDrawing kind="message" size={43} />
     <Heading>Pagos por revisar</Heading>
     {entries.map((entry) => {
@@ -205,7 +212,7 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
               <Text style={type.strong}>Pago ya anotado</Text>
               <View style={styles.amountRow}>
                 <Text style={type.title}>{formatMoney(recoveredInfo.amountCents)}</Text>
-                <Body muted>{recoveredInfo.effectiveDate}</Body>
+                <Body muted>{formatShopDate(recoveredInfo.effectiveDate, today)}</Body>
               </View>
               <Body muted>
                 {realOrder
@@ -297,10 +304,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
       );
     })}
     {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
-  </Card>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
+  section: { gap: space.md },
   reviewItem: { gap: space.xs },
   recovered: { gap: space.xs },
   amountRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: space.sm, rowGap: 2 },

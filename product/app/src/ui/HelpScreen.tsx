@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { runContractSuite, type ContractResult } from '../../../shared/src/protocol/contract';
-import { openScratchStore, storageLabel } from '../platform/store';
+import { openScratchStore, storageLine } from '../platform/store';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Notice, Screen, Title, useBack } from './kit';
 import { BowRule } from './OrderKit';
 import { color } from './theme';
+
+const PLATFORM_NAMES: Partial<Record<typeof Platform.OS, string>> = { android: 'Android', ios: 'iOS', web: 'Web' };
 
 export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => void }) {
   const [contract, setContract] = useState<ContractResult[] | null>(null);
@@ -43,11 +45,10 @@ export function HelpScreen({ api, onDone }: { api: SessionApi; onDone: () => voi
       <Screen>
         <Title>Ayuda</Title>
         <BowRule />
-        <Body muted>Para revisar la app junto con quien la hizo.</Body>
         {linked && <Body>Código de este teléfono: {linked}</Body>}
-        <Body>Datos guardados en el {storageLabel}.</Body>
+        <Body>{storageLine}</Body>
         {api.web && <Body>Funciona sin internet: {api.web.serviceWorker === 'activo' ? 'sí' : `no (${api.web.serviceWorker})`} · Espacio reservado: {api.web.persisted === null ? 'no disponible' : api.web.persisted ? 'sí' : 'no'}</Body>}
-        <Body muted>Versión 0.5.0 · {Platform.OS}</Body>
+        <Body muted>Versión 0.5.0 · {PLATFORM_NAMES[Platform.OS] ?? Platform.OS}</Body>
         <Button label={running ? 'Revisando' : 'Revisar que todo guarde bien'} onPress={() => void review()} disabled={running} />
         {problem && <Notice tone="error">No pude revisar la app. Vuelve a intentarlo.</Notice>}
         {contract && <Body>

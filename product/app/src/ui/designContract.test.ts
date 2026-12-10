@@ -1,12 +1,12 @@
 // Visual contract of the MACA screens (docs/residencia/ux/07-contrato-visual.md). The card the client receives is the
 // reference: paper, the serif for names and amounts, the cream-gold panel for the price. These checks fail when a
 // screen rebuilds a recipe, a price or a bouquet list from generic pieces instead of the shared ones.
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import * as ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { color } from './theme';
+import { color, type as typeStyles } from './theme';
 
 const source = (file: string) => readFileSync(join(__dirname, file), 'utf8');
 const styleOf = (file: string, name: string) => new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(source(file))?.[1] ?? '';
@@ -166,7 +166,8 @@ function solidColorViolations(read: (file: string) => string): string[] {
 
 function withMutatedCopy(file: string, before: string, after: string, check: (read: (name: string) => string) => void) {
   const folder = mkdtempSync(join(tmpdir(), 'maca-visual-'));
-  const target = join(folder, file);
+  const target = join(folder, 'ui', file);
+  mkdirSync(dirname(target), { recursive: true });
   copyFileSync(join(__dirname, file), target);
   try {
     const original = readFileSync(target, 'utf8');
@@ -174,8 +175,7 @@ function withMutatedCopy(file: string, before: string, after: string, check: (re
     writeFileSync(target, original.replace(before, after));
     check((name) => name === file ? readFileSync(target, 'utf8') : source(name));
   } finally {
-    unlinkSync(target);
-    rmdirSync(folder);
+    rmSync(folder, { recursive: true, force: true });
   }
 }
 
@@ -214,7 +214,8 @@ function houseActionViolations(read: (name: string) => string): string[] {
   const variants = kit.split('type ButtonVariant =')[1]?.split(';')[0] ?? '';
   if (/'danger'/.test(variants) || /^\s*danger:\s*\{\s*bg:/m.test(kit)) violations.push('variante danger');
   const line = /^\s*noticeLine:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
-  if (!/warn:\s*\{\s*backgroundColor: undefined, text: color\.goldText\s*\}/.test(kit) || !line || /background|border|padding/i.test(line)) {
+  const tones = kit.split('const NOTICE_TONES = {')[1]?.split('} as const;')[0] ?? '';
+  if (!/warn:\s*\{\s*text: color\.goldText\s*\}/.test(tones) || /background|border|padding/i.test(tones) || !line || /background|border|padding/i.test(line)) {
     violations.push('aviso con fondo');
   }
   const row = /^\s*actionRow:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
@@ -239,6 +240,59 @@ function houseActionViolations(read: (name: string) => string): string[] {
   if (!/<View style=\{styles\.account\}>\s*<Heading>Tu cuenta<\/Heading>/.test(device)) violations.push('cuenta sin tarjeta');
   if (!device.includes(`<Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'}`)
     || !/^\s*outline: \{ bg: 'transparent', fg: color\.ink, border: color\.ink \},/m.test(kit)) violations.push('contorno en Tu cuenta');
+  // #204: la ficha del insumo y la conversión a pedido confirman con la misma ventana que la ficha del ramo.
+  const insumo = read('InsumoScreen.tsx');
+  if ((insumo.match(/<ConfirmWindow\b/g) ?? []).length < 2 || !insumo.includes("{ label: 'Descartar cambios', danger: true")
+    || !insumo.includes('label: `Sí, borrar «${material.name}»`, danger: true')) violations.push('confirmaciones del insumo en la ventana');
+  const wizard = read('OrderWizard.tsx');
+  if (!wizard.includes('<ConfirmWindow open={confirmLeave}') || !wizard.includes("{ label: 'Descartar el pedido', danger: true")) {
+    violations.push('salida de la conversión en la ventana');
+  }
+  return violations;
+}
+
+// #204, «2 A · 3 A · 4 B» chosen by Ignacio on 8 Dec 2026: every notice is a line with no background, the sections sit on
+// the cream with no paper card, and a state is one more word of its line, never a pill.
+function houseNoticeViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  const kit = read('kit.tsx');
+  const tones = kit.split('const NOTICE_TONES = {')[1]?.split('} as const;')[0] ?? '';
+  const expected = ['info: { text: color.ink }', 'ok: { text: color.sageText }', 'warn: { text: color.goldText }', 'error: { text: color.danger }'];
+  if (!expected.every((tone) => tones.includes(tone)) || /background|border|padding/i.test(tones)) violations.push('avisos en línea');
+  const notice = kit.split('export function Notice(')[1]?.split('\nexport ')[0] ?? '';
+  if (/styles\.notice\b|backgroundColor/.test(notice) || /^\s*notice:\s*\{/m.test(kit)) violations.push('avisos en línea');
+  // Review m1: whatever the style is called, the notice is one bare View around one line of text with no box of its own.
+  const noticeLine = /^\s*noticeLine:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  if ((notice.match(/<View\b/g) ?? []).length !== 1 || !notice.includes('<View accessibilityLiveRegion="polite" accessibilityRole=')
+    || !notice.includes('<Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>') || !noticeLine
+    || /background|border|padding|shadow|elevation/i.test(noticeLine)) violations.push('avisos en línea');
+  if (!notice.includes("accessibilityRole={tone === 'error' ? 'alert' : undefined}")) violations.push('alerta del error');
+  if (/export function (?:Card|Tag)\b/.test(kit) || /^\s*(?:card|tag|recipeCard):\s*\{/m.test(kit)) violations.push('tarjeta o píldora en el kit');
+  const state = /^\s*stateText:\s*\{([^}]*)\}/m.exec(kit)?.[1] ?? '';
+  const stateBody = kit.split('export function StateText(')[1]?.split('\n}\n')[0] ?? '';
+  if (!kit.includes('export function StateText') || !state || /background|border|padding/i.test(state)
+    || !stateBody.includes('return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;')) violations.push('estado como palabra');
+  for (const file of SCREENS) {
+    if (/<(?:Card|Tag)\b/.test(read(file))) violations.push(`tarjeta o píldora en ${file}`);
+  }
+  for (const [file, name] of [['DeviceScreen.tsx', 'section'], ['OrderPayments.tsx', 'section'], ['../shell/Root.tsx', 'forget']] as const) {
+    const style = new RegExp(`^\\s*${name}:\\s*\\{([^}]*)\\}`, 'm').exec(read(file))?.[1] ?? '';
+    if (!style || /background|border|shadow|elevation|padding/i.test(style)) violations.push(`sección sobre el crema en ${file}`);
+  }
+  const detail = read('OrderDetail.tsx');
+  if (!detail.includes('<RecipeRow key={index} plain')
+    || !/^\s*recipePlainLine: \{ paddingLeft: 0, paddingRight: 0 \},/m.test(kit)) violations.push('receta del pedido en renglones');
+  // Footer round, C (chosen by Ignacio on 9 Dec 2026): house rows, red for what cancels; the first row closes the recipe.
+  if (!detail.includes(`const receiptRow = <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;`)
+    || !detail.includes('<ActionRow label="Cancelar pedido" tone="danger"')
+    || !detail.includes('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>')
+    || /^\s*cancelRow:\s*\{|<Button variant="quiet" label="(?:Comprobante del pedido|Volver a un estado anterior)"/m.test(detail)) violations.push('pie del pedido en filas');
+  if (!detail.includes("order.practice ? 'Práctica' : null") || !read('OrdersScreen.tsx').includes('if (order.practice) return null;')) {
+    violations.push('Práctica en la línea');
+  }
+  const lists = read('QuoteLists.tsx');
+  if (!lists.includes('<PickerCard key={model.id}') || !lists.includes('<CatalogRamoCard {...props} width={useGridWidth()} />')
+    || !read('CatalogScreen.tsx').includes('export function CatalogRamoCard')) violations.push('tarjeta de Catálogo B en «Desde un ramo»');
   return violations;
 }
 
@@ -313,10 +367,11 @@ function clientRelationshipViolations(text: string): string[] {
   }
   if (!['listName', 'profileName', 'note', 'historyName'].every((style) =>
     new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
-  if (!/editable:\s*\{[^}]*borderBottomColor: color\.clientEditable[^}]*borderBottomWidth: 1\.5/.test(text)
-    || !text.includes('style={[typography, styles.editable, styles.inlineInput,')
-    || !text.includes('style={[typography, styles.editable]}')
-    || !profile.includes('style={[styles.detail, styles.editable]}')) {
+  // One underline for what is edited in place (A-07, #208): the kit's line while reading and while writing, never 1.5 px.
+  if (/borderBottomWidth: 1\.5|textDecorationLine/.test(text)
+    || !text.includes('style={[typography, editableInputLine, styles.inlineInput,')
+    || !/<EditableUnderline accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
+    || !profile.includes('<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>')) {
     violations.push('subrayado de edición');
   }
   if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
@@ -341,6 +396,60 @@ function clientRelationshipViolations(text: string): string[] {
   return violations;
 }
 
+/** One underline for every value edited in place (A-07, #208): the kit owns it and no screen draws its own. */
+function editableLineViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  const kit = read('kit.tsx');
+  if (!/export const editableLine = \{\s*textDecorationLine: 'underline', textDecorationColor: color\.clientEditable,\s*\.\.\.\(Platform\.OS === 'web' \? \{ textUnderlineOffset: '3px', textDecorationThickness: '1px' \}/.test(kit)) {
+    violations.push('línea de lectura');
+  }
+  if (!kit.includes('export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };')) {
+    violations.push('línea de escritura');
+  }
+  if (!kit.includes('onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}')
+    || !kit.includes("editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }")
+    || !kit.includes('style={[style, native ? null : editableLine]}')) {
+    violations.push('línea nativa');
+  }
+  for (const file of ['ClientRelationships.tsx', 'RamoScreen.tsx', 'InsumoScreen.tsx', 'QuoteFlow.tsx', 'OrderWizard.tsx']) {
+    if (/textDecorationColor: color\.clientEditable|borderBottomWidth: 1\.5, borderBottomColor: color\.clientEditable/.test(read(file))) {
+      violations.push(`subrayado propio en ${file}`);
+    }
+  }
+  for (const file of ['RamoScreen.tsx', 'InsumoScreen.tsx']) {
+    if (!read(file).includes('<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>')) violations.push(`nombre sin subrayado en ${file}`);
+  }
+  return violations;
+}
+
+/** Wave 1 of the app's soul (#208): one date form, whole figures and text that starts at x = 20. */
+const DATE_SCREENS = ['OrderDetail.tsx', 'OrderWizard.tsx', 'OrderPayments.tsx', 'OrderOutcome.tsx', 'OrderReceiptScreen.tsx', 'OrdersScreen.tsx',
+  'QuoteLists.tsx', 'QuoteShareScreen.tsx', 'HomeScreen.tsx', 'ClientRelationships.tsx', '../order/agenda.ts', '../order/receipt.ts', '../quote/share.ts',
+  '../quote/clientRelationship.ts'];
+function waveOneViolations(read: (name: string) => string): string[] {
+  const violations: string[] = [];
+  for (const file of DATE_SCREENS) {
+    if (/\.toLocale(?:Date|Time)?String\(|\b(?:dateStyle|timeStyle)\b/.test(read(file))) violations.push(`fecha suelta en ${file}`);
+  }
+  for (const file of ['PriceEditor.tsx', 'PriceCalculator.tsx']) {
+    if (!read(file).includes("keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))")) violations.push(`cifra sola en ${file}`);
+  }
+  if (!read('HomeScreen.tsx').includes("<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>")) violations.push('título partido en Cotizar');
+  if (!read('CatalogScreen.tsx').includes('{keepTogether(` · ${detail}`)}')) violations.push('unidad sola en Insumos');
+  const orderKit = read('OrderKit.tsx');
+  if (/disclosureTap:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(orderKit) || !/paperRowPlain:\s*\{[^}]*paddingHorizontal: 0/.test(orderKit)
+    || !read('OrderWizard.tsx').includes("<TextAction label={'Usar anticipo de ' + formatMoney(advance)}")
+    || /actionRow:\s*\{[^}]*padding(?:Horizontal|Left)?:/.test(read('OrderDetail.tsx'))) violations.push('margen de 20');
+  if (!read('../shell/Root.tsx').includes("'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'")) violations.push('A-14 bienvenida');
+  const ramo = read('RamoScreen.tsx');
+  if (!ramo.includes('nameColumn: { minWidth: 0 }') || !/nameInput: \{[^}]*minWidth: 0/.test(ramo)) violations.push('A-15 nombre que no empuja');
+  if (!ramo.includes('titleRow: { gap: space.xs }') || !ramo.includes('{sizes.length > 0 && (')) violations.push('A-16 línea del precio');
+  if (!ramo.includes('const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());')
+    || !ramo.includes('saveModel(model ? deps : { ...deps, newId: () => bouquetId }')) violations.push('A-17 ramo nuevo con su id');
+  if (!read('HelpScreen.tsx').includes('<Body>{storageLine}</Body>')) violations.push('A-26 dónde viven los datos');
+  return violations;
+}
+
 function clientFormViolations(text: string) {
   return /\bClientForm\b|<(?:Field|Chips|Card)\b|(?:Editar|Nueva|Guardar) ficha|kind:\s*['"]edit['"]/.test(text);
 }
@@ -359,7 +468,9 @@ describe('contrato visual', () => {
   it.each([
     ['serif', 'listName: { fontFamily: fontAssets.serif', 'listName: { fontFamily: fontAssets.sans'],
     ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
-    ['subrayado de edición', 'typography, styles.editable, styles.inlineInput', 'typography, styles.inlineInput'],
+    ['subrayado de edición', 'typography, editableInputLine, styles.inlineInput', 'typography, styles.inlineInput'],
+    ['subrayado de edición', 'paddingTop: 0, paddingBottom: 3,', 'paddingTop: 0, paddingBottom: 3, borderBottomWidth: 1.5,'],
+    ['subrayado de edición', '<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
     ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
     ['acciones retiradas de la ficha', '{client && history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{client && history.map'],
@@ -370,9 +481,9 @@ describe('contrato visual', () => {
     ['datos o controles fuera de Clientes', '<RelationshipBow />', '<Card><RelationshipBow /></Card>'],
     ['píldora', '{atHome && <RelationshipBow />}', '{atHome && <Badge />}'],
     ['etiqueta sobre el título', '<RelationshipBow />', '<Eyebrow>Contacto</Eyebrow><RelationshipBow />'],
-    ['color no sólido', 'borderBottomColor: color.clientEditable', "borderBottomColor: 'rgba(46,74,99,0.5)'"],
+    ['color no sólido', 'divider: { borderBottomWidth: 1, borderBottomColor: color.line }', "divider: { borderBottomWidth: 1, borderBottomColor: 'rgba(46,74,99,0.5)' }"],
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
-    ['título con punto', '{value || example}</Text>', '<Title>Clientes.</Title></Text>'],
+    ['título con punto', '{value || example}</EditableUnderline>', '<Title>Clientes.</Title></EditableUnderline>'],
     ['texto cortado', '<Text style={styles.listName}', '<Text numberOfLines={1} style={styles.listName}'],
     ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
     ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
@@ -564,11 +675,56 @@ describe('contrato visual', () => {
   });
 
 
+  it('la ola 1 deja una sola forma de fecha, cifras enteras y el margen de 20 (A-03 a A-05)', () => {
+    expect(waveOneViolations(source)).toEqual([]);
+  });
+
+  it.each([
+    ['fecha suelta en OrderDetail.tsx', 'OrderDetail.tsx', 'export function OrderDetail(', "const legacy = new Date().toLocaleDateString('es-MX');\nexport function OrderDetail("],
+    ['fecha suelta en QuoteLists.tsx', 'QuoteLists.tsx', 'export function BouquetPicker(', "const legacy = { dateStyle: 'short' };\nexport function BouquetPicker("],
+    ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
+    ['título partido en Cotizar', 'HomeScreen.tsx', "<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>", '<Title>¿Qué cotizamos hoy?</Title>'],
+    ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],
+    ['margen de 20', 'OrderWizard.tsx', "<TextAction label={'Usar anticipo de '", "<Button compact variant=\"quiet\" label={'Usar anticipo de '"],
+    ['unidad sola en Insumos', 'CatalogScreen.tsx', '{keepTogether(` · ${detail}`)}', '{` · ${detail}`}'],
+    ['margen de 20', 'OrderDetail.tsx', 'borderBottomWidth: 1, borderColor: color.line },', 'borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },'],
+    ['A-14 bienvenida', '../shell/Root.tsx', "'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'", "'Crea una clave de 10 letras o más.'"],
+    ['A-15 nombre que no empuja', 'RamoScreen.tsx', 'nameColumn: { minWidth: 0 }', 'nameColumn: { minWidth: 160 }'],
+    ['A-16 línea del precio', 'RamoScreen.tsx', 'titleRow: { gap: space.xs }', "titleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }"],
+    ['A-16 línea del precio', 'RamoScreen.tsx', '{sizes.length > 0 && (', '{true && ('],
+    ['A-17 ramo nuevo con su id', 'RamoScreen.tsx', '{ ...deps, newId: () => bouquetId }', '{ ...deps }'],
+    ['A-26 dónde viven los datos', 'HelpScreen.tsx', '<Body>{storageLine}</Body>', '<Body>{storageLabel}</Body>'],
+  ])('la ola 1 detecta %s en una copia modificada', (rule, file, before, after) => {
+    withMutatedCopy(file, before, after, (read) => expect(waveOneViolations(read)).toContain(rule));
+  });
+
+  it('lo editable lleva un solo subrayado de 1 px en lectura y en escritura (A-07)', () => {
+    expect(editableLineViolations(source)).toEqual([]);
+  });
+
+  it.each([
+    ['línea de lectura', 'kit.tsx', "textUnderlineOffset: '3px'", "textUnderlineOffset: '6px'"],
+    ['línea de escritura', 'kit.tsx', '{ borderBottomWidth: 1, borderBottomColor: color.clientEditable }', '{ borderBottomWidth: 1.5, borderBottomColor: color.clientEditable }'],
+    ['línea nativa', 'kit.tsx', "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable }", "editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.muted }"],
+    ['línea nativa', 'kit.tsx', 'style={[style, native ? null : editableLine]}', 'style={[style, editableLine]}'],
+    ['subrayado propio en RamoScreen.tsx', 'RamoScreen.tsx', 'nameText: { ...type.display },', "nameText: { ...type.display, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },"],
+    ['subrayado propio en OrderWizard.tsx', 'OrderWizard.tsx', 'borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },', 'borderBottomWidth: 1.5, borderBottomColor: color.clientEditable, paddingBottom: 2 },'],
+    ['nombre sin subrayado en InsumoScreen.tsx', 'InsumoScreen.tsx', '<EditableUnderline style={styles.nameText}>{name}</EditableUnderline>', '<Text style={styles.nameText}>{name}</Text>'],
+  ])('el subrayado detecta %s en una copia modificada', (rule, file, before, after) => {
+    withMutatedCopy(file, before, after, (read) => expect(editableLineViolations(read)).toContain(rule));
+  });
+
+  it('los rótulos van en minúsculas con mayúscula inicial: type.label ya no existe (A-08)', () => {
+    expect(Object.keys(typeStyles)).not.toContain('label');
+    for (const file of ['kit.tsx', 'QuoteShareScreen.tsx', 'OrderKit.tsx', 'DeviceScreen.tsx']) expect(source(file)).not.toMatch(/type\.label/);
+    expect(styleOf('QuoteShareScreen.tsx', 'totalLabel')).toContain('...type.small');
+  });
+
   it('el editor usa el stepper de la casa, los nombres subrayados y una acción de texto', () => {
     const editor = source('QuoteFlow.tsx');
     expect(editor).toContain('<Title>Ajustar la cotización</Title>');
     expect(editor).toMatch(/<RecipeRow[^>]+\binline\b/);
-    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*textDecorationLine: 'underline'/);
+    expect(source('kit.tsx')).toMatch(/recipeUnderlined:\s*\{[^}]*\.\.\.editableLine/);
     expect(editor).toMatch(/<Tap[^>]+style=\{styles\.send\}[^>]*>[\s\S]*?'Ver tarjeta'/);
     expect(styleOf('QuoteFlow.tsx', 'send')).not.toMatch(/backgroundColor|border/);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
@@ -601,7 +757,9 @@ describe('contrato visual', () => {
 
   it('QuoteLists pone los ramos en BouquetGrid, en columnas parejas', () => {
     const text = source('QuoteLists.tsx');
-    expect(text).toContain('<BouquetGrid>');
+    // #204, review m7: the picker takes Catálogo B's columns, so large text gives one card per row on a phone.
+    expect(text).toContain('<BouquetGrid columnsFor={(width) => catalogColumns(width, fontScale)}>');
+    expect(text).toContain('const fontScale = useTextScale();');
     expect(text).not.toMatch(/<View style=\{styles\.grid\}>\s*\{ramos\.map/);
   });
 
@@ -733,7 +891,7 @@ describe('contrato visual', () => {
       ['SettingsScreen.tsx', '{!selected?.isPromo && <Button label=', "{!selected?.isPromo && <Button variant={selected ? 'primary' : 'secondary'} label=", 'caja blanca en SettingsScreen.tsx'],
       ['QuoteShareScreen.tsx', "borderColor: color.ink, backgroundColor: 'transparent' }", 'borderColor: color.ink, backgroundColor: color.paper }', 'contorno de la vista previa'],
       ['kit.tsx', "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'quiet' | 'outline';", "type ButtonVariant = 'primary' | 'secondary' | 'gold' | 'danger' | 'quiet' | 'outline';", 'variante danger'],
-      ['kit.tsx', 'warn: { backgroundColor: undefined, text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
+      ['kit.tsx', 'warn: { text: color.goldText }', 'warn: { backgroundColor: color.softGold, text: color.goldText }', 'aviso con fondo'],
       ['kit.tsx', 'noticeLine: { ...type.small,', 'noticeLine: { borderRadius: radius.md, paddingHorizontal: 14, ...type.small,', 'aviso con fondo'],
       ['kit.tsx', 'actionRow: { minHeight: TARGET,', 'actionRow: { backgroundColor: color.paper, borderRadius: radius.md, minHeight: TARGET,', 'fila de la casa'],
       ['kit.tsx', 'actionRows: { borderBottomWidth: 1, borderBottomColor: color.line }', 'actionRows: { gap: space.sm }', 'fila de la casa'],
@@ -748,8 +906,40 @@ describe('contrato visual', () => {
       ['DeviceScreen.tsx', '<View style={styles.account}>', '<Card>', 'cuenta sin tarjeta'],
       ['DeviceScreen.tsx', '<Button variant="outline" label={api.busy', '<Button label={api.busy', 'contorno en Tu cuenta'],
       ['kit.tsx', "outline: { bg: 'transparent', fg: color.ink, border: color.ink },", 'outline: { bg: color.ink, fg: color.paper },', 'contorno en Tu cuenta'],
+      ['InsumoScreen.tsx', '<ConfirmWindow open={leaving}', '<LeaveBar open={leaving}', 'confirmaciones del insumo en la ventana'],
+      ['InsumoScreen.tsx', '<ConfirmWindow open={confirmDelete}', '<DeleteBar open={confirmDelete}', 'confirmaciones del insumo en la ventana'],
+      ['OrderWizard.tsx', '<ConfirmWindow open={confirmLeave}', '<LeaveBar open={confirmLeave}', 'salida de la conversión en la ventana'],
     ] as const) {
       withMutatedCopy(file, before, after, (read) => expect(houseActionViolations(read)).toContain(rule));
+    }
+  });
+
+  it('avisos en línea, secciones sobre el crema y estados en el renglón, sin tarjetas ni píldoras (#204)', () => {
+    expect(houseNoticeViolations(source)).toEqual([]);
+    for (const [file, before, after, rule] of [
+      ['kit.tsx', 'info: { text: color.ink }', 'info: { backgroundColor: color.softBlue, text: color.ink }', 'avisos en línea'],
+      ['kit.tsx', 'error: { text: color.danger }', 'error: { backgroundColor: color.softDanger, text: color.danger }', 'avisos en línea'],
+      ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.notice} accessibilityLiveRegion="polite"', 'avisos en línea'],
+      ['kit.tsx', "accessibilityRole={tone === 'error' ? 'alert' : undefined}", 'accessibilityRole={undefined}', 'alerta del error'],
+      ['kit.tsx', '<View accessibilityLiveRegion="polite"', '<View style={styles.noticeBox} accessibilityLiveRegion="polite"', 'avisos en línea'],
+      ['kit.tsx', '<Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text>', '<View style={styles.noticeBox}><Text style={[styles.noticeLine, { color: palette.text }]}>{children}</Text></View>', 'avisos en línea'],
+      ['kit.tsx', 'noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },', 'noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold, backgroundColor: color.softDanger, padding: 12 },', 'avisos en línea'],
+      ['kit.tsx', 'return <Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text>;', 'return <View style={styles.statePill}><Text style={[styles.stateText, { color: STATE_TONES[tone] }]}>{children}</Text></View>;', 'estado como palabra'],
+      ['kit.tsx', 'export function StateText', 'export function Tag({ children }: { children: ReactNode }) { return <View>{children}</View>; }\n\nexport function StateText', 'tarjeta o píldora en el kit'],
+      ['kit.tsx', 'stateText: { ...type.small, fontFamily: fontAssets.sansSemibold }', 'stateText: { ...type.small, fontFamily: fontAssets.sansSemibold, backgroundColor: color.softGold, borderRadius: radius.sm }', 'estado como palabra'],
+      ['DeviceScreen.tsx', '<View style={styles.section}>', '<Card>', 'tarjeta o píldora en DeviceScreen.tsx'],
+      ['DeviceScreen.tsx', 'section: { gap: space.md },', 'section: { gap: space.md, backgroundColor: color.paper, padding: space.lg },', 'sección sobre el crema en DeviceScreen.tsx'],
+      ['OrderPayments.tsx', 'return <View style={styles.section}>', 'return <Card>', 'tarjeta o píldora en OrderPayments.tsx'],
+      ['OrderDetail.tsx', '<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>', '<View>{receiptRow}{correctionRow}{cancelRow}</View>', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', '<ActionRow label="Cancelar pedido" tone="danger"', '<ActionRow label="Cancelar pedido"', 'pie del pedido en filas'],
+      ['OrderDetail.tsx', `const receiptRow = <ActionRow label="Comprobante del pedido"`, `const receiptRow = <Button variant="quiet" label="Comprobante del pedido"`, 'pie del pedido en filas'],
+      ['OrderDetail.tsx', '<RecipeRow key={index} plain', '<RecipeRow key={index}', 'receta del pedido en renglones'],
+      ['OrderDetail.tsx', "order.practice ? 'Práctica' : null", 'null', 'Práctica en la línea'],
+      ['OrdersScreen.tsx', 'if (order.practice) return null;', 'if (order.practice) return <Tag tone="neutral">Práctica</Tag>;', 'tarjeta o píldora en OrdersScreen.tsx'],
+      ['QuoteLists.tsx', '<PickerCard key={model.id}', '<RamoCard key={model.id}', 'tarjeta de Catálogo B en «Desde un ramo»'],
+      ['QuoteLists.tsx', 'state={stateOf(displayQuoteState(quote, now))}', 'state={stateOf(displayQuoteState(quote, now))} /><Tag tone="neutral">Vencida</Tag><View', 'tarjeta o píldora en QuoteLists.tsx'],
+    ] as const) {
+      withMutatedCopy(file, before, after, (read) => expect(houseNoticeViolations(read)).toContain(rule));
     }
   });
 
@@ -820,8 +1010,8 @@ describe('contrato visual', () => {
   });
 
   it('la receta del pedido comparte sus filas con la cotización', () => {
-    expect(source('OrderDetail.tsx')).toContain('style={kit.recipeCard}');
-    expect(source('OrderDetail.tsx')).toContain('<RecipeRow');
+    expect(source('OrderDetail.tsx')).toContain('<RecipeRow key={index} plain');
+    expect(source('OrderDetail.tsx')).toContain('<ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>');
   });
 
   it('el PNG del comprobante se genera desde la tarjeta de la proyección pública', () => {

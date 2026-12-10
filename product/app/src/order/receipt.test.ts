@@ -29,7 +29,7 @@ describe('receipt projection', () => {
     expect(receiptText(original)).toContain('Confirmado');
     expect(receiptText(updated)).toContain('Listo, falta enviarlo');
     expect(receiptText(updated)).toContain('Liquidado ✓');
-    expect(receiptText(updated)).toContain('Envío · 29/11/2026 · Turno 1 · 12:15');
+    expect(receiptText(updated)).toMatch(/Envío · 29 de noviembre( de 2026)? · Turno 1 · 12:15/);
     for (const output of [receiptText(original), receiptText(updated), JSON.stringify(original), JSON.stringify(updated)]) {
       expect(output).not.toMatch(/_PRIVAD|90324/);
       expect(output).not.toContain(ref);

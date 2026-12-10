@@ -98,7 +98,8 @@ async function auditPhotos(selector) {
     assert.equal(photo.lazy, 'lazy');
     assert.equal(photo.decoding, 'async');
     assert(photo.alt.length > 20);
-    assert.deepEqual([photo.width, photo.height], [photo.naturalWidth, photo.naturalHeight]);
+    // Cierre 7 dic: algunas fotos ahora llevan srcset (680w / 1305w); el navegador puede elegir cualquiera, así que se exige la misma proporción (reserva de espacio sin CLS) en lugar del mismo tamaño en píxeles.
+    assert(Math.abs(photo.width / photo.height - photo.naturalWidth / photo.naturalHeight) < 0.005, `${photo.path}: proporción ${photo.width}x${photo.height} vs ${photo.naturalWidth}x${photo.naturalHeight}`);
     const bytes = (await stat(photo.path)).size;
     assert(bytes < 200_000, `${photo.path} pesa ${bytes}`);
     photos.set(photo.path.split('/').at(-1), bytes);
@@ -142,6 +143,8 @@ const portraitText = `(() => {
 async function founders(folder, height) {
   await visit('#nosotras', 'nosotras');
   await until(`document.querySelector('.has-founder-motion') && document.querySelector('.founder-card--daniela img').complete`);
+  // Cierre 7 dic: la entrada de las notas tarda ~1 s tras la carga (a 300 ms la tinta mide 0, a 1.5 s mide 1); se espera a que se asiente.
+  await new Promise(resolve => setTimeout(resolve, 1500));
   const { span } = await evaluate(founderState);
   const positions = new Set([0, ...[0.07, 0.29, 0.41, 0.49, 0.68, 0.79, 0.91].map(fraction => Math.round(span * fraction))]);
   if (!process.argv.includes('--muestra')) {
@@ -163,8 +166,11 @@ async function founders(folder, height) {
       assert(await evaluate(`(() => {
         const note = document.querySelector('.founder-card--daniela .founder-note:nth-child(3)');
         const label = note.querySelector('dt').getBoundingClientRect();
-        if (innerWidth <= 679) {
-          const arrow = note.querySelector('.founder-arrow-compact').getBoundingClientRect();
+        // K-27 C (tanda 2, 8 dic): en el teléfono las notas van al lado de la foto y usan la flecha larga reflejada,
+        // así que la rama corta solo aplica si su flecha se muestra.
+        const compact = note.querySelector('.founder-arrow-compact');
+        if (innerWidth <= 679 && getComputedStyle(compact).display !== 'none') {
+          const arrow = compact.getBoundingClientRect();
           return arrow.width > 0 && arrow.right < label.left;
         }
         const arrow = note.querySelector('.founder-arrow-wide');
@@ -217,11 +223,15 @@ async function sections(folder) {
   })()`);
   await scroll(address);
   await until(`!document.querySelector('.cp-s3-m4').inert`);
-  await auditPhotos('.cp-s3-m4');
+  // K-05 C (tanda 2, 8 dic): «Dónde y cuándo» va sin foto. Si la foto está oculta, no se audita (es lazy y no se
+  // descarga); se exige que la dirección y las acciones quepan en el cuadro.
+  const storePhotoShown = await evaluate(`getComputedStyle(document.querySelector('.cp-store-photo')).display !== 'none'`);
+  if (storePhotoShown) await auditPhotos('.cp-s3-m4');
   assert(await evaluate(`(() => {
-    const figure = document.querySelector('.cp-store-photo').getBoundingClientRect();
-    const actions = document.querySelector('.cp-s3-actions').getBoundingClientRect();
-    return figure.top >= 0 && figure.bottom < innerHeight - 28 && actions.top >= 0 && actions.bottom < innerHeight - 28;
+    const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight - 28; };
+    const figure = document.querySelector('.cp-store-photo');
+    const photoOk = getComputedStyle(figure).display === 'none' || inView(figure);
+    return photoOk && inView(document.querySelector('.cp-s3-address')) && inView(document.querySelector('.cp-s3-actions'));
   })()`));
   await screenshot(folder, 'donde-y-cuando-tienda');
 }

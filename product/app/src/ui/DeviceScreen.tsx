@@ -7,7 +7,7 @@ import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, failedChangeNotice } from './deviceNotices';
-import { ActionRow, ActionRows, BackBar, Body, Button, Card, Field, Heading, Notice, Screen, Title, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
 import { color, space } from './theme';
 
 const STATE_NAMES: Record<string, string> = {
@@ -65,8 +65,9 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
           </Body>
         </View>
 
+        {/* #204, alternative A: the sections sit on the cream like «Tu cuenta»; their title and rows order them. */}
         {api.failed.length > 0 && (
-          <Card>
+          <View style={styles.section}>
             <Heading>Cambios que no se pudieron guardar</Heading>
             <Body muted>Se quedó lo que ya estaba guardado. Revisa cada aviso antes de quitarlo.</Body>
             {api.failed.map((entry) => (
@@ -81,11 +82,11 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
                 </ActionRows>
               </View>
             ))}
-          </Card>
+          </View>
         )}
 
         {api.conflicts.length > 0 && (
-          <Card>
+          <View style={styles.section}>
             <Heading>Cambios al mismo tiempo</Heading>
             {api.conflicts.map((entry) => {
               const quote = entry.op.entity === 'quote' ? quoteFor(entry.current.id) : undefined;
@@ -101,7 +102,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
                 </View>
               );
             })}
-          </Card>
+          </View>
         )}
 
         {api.web?.ios && !api.web.standalone && (
@@ -115,5 +116,6 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
 
 const styles = StyleSheet.create({
   account: { gap: space.md },
+  section: { gap: space.md },
   entry: { gap: space.sm },
 });

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { correctionStates, deliveriesOf, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import { agendaDateTime } from '../order/agenda';
 import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -11,7 +11,7 @@ import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor } from './art';
-import { BackBar, Body, Button, Card, Heading, Notice, Photo, RecipeRow, Screen, Tap, Title, styles as kit, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, Body, Button, Heading, Notice, Photo, RecipeRow, Screen, Tap, Title, useBack } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
 import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments } from './OrderPayments';
@@ -25,6 +25,7 @@ type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'cancel' | 'pay
 export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void;
 }) {
+  const [now] = useState(() => new Date());
   const [mode, setMode] = useState<Panel | null>(null);
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
@@ -44,11 +45,11 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const locked = busy || !api.ordersEnabled;
   const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo';
-  const deliveryDay = new Date(order.deliveryDate + 'T12:00:00Z').toLocaleDateString('es-MX', {
-    weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC',
-  });
+  const deliveryDay = formatShopDate(order.deliveryDate, now);
   const timing = [deliveryDay, shift, order.deliveryTime].filter(Boolean).join(' · ');
   const address = order.modality === 'envio' && typeof order.fields.address === 'string' && order.fields.address !== '' ? order.fields.address : null;
+  const correctable = api.ordersEnabled && earlier.length > 0;
+  const cancelable = api.ordersEnabled && state !== 'entregado' && state !== 'cancelado';
 
   const setSaving = (value: boolean) => {
     writing.current = value;
@@ -94,6 +95,9 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       void move(next, { hasAdvance: paid > 0n });
     }
   };
+  const receiptRow = <ActionRow label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />;
+  const correctionRow = correctable && <ActionRow label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />;
+  const cancelRow = cancelable && <ActionRow label="Cancelar pedido" tone="danger" disabled={busy} onPress={() => select('cancel')} />;
   if (mode === 'receipt') return <OrderReceiptScreen api={api} order={order} onBack={closePanel} />;
   const deliverySummary = <>
     <Body>{timing}</Body>
@@ -112,7 +116,8 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       <Screen contentStyle={styles.content}>
         <View style={styles.group}>
           <Title>{order.description}</Title>
-          <Body muted>{[client?.name, order.folio].filter(Boolean).join(' · ')}</Body>
+          {/* #204, alternative B: «Práctica» is one more word of the line, with no pill. */}
+          <Body muted>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Body>
           <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={78} />
         </View>
         {recovered && <Notice tone="warn">Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
@@ -154,33 +159,36 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 
         <OrderMovements order={order} payments={payments} author={api.session?.author} />
         <OrderDisclosure label="Receta del ramo">
-          <Card style={kit.recipeCard}>
-            {order.lines.map((line, index) => <RecipeRow key={index} first={index === 0}
+          {/* #204, alternative A: rows on the cream with a thin line above each one; the first footer row closes them. */}
+          <View>
+            {order.lines.map((line, index) => <RecipeRow key={index} plain
               name={line.type === 'material' ? line.name : line.label}
               detail={line.type === 'material' ? line.qty + ' · ' + (line.measure === 'paquete' ? 'paquete' : line.recipeUnit) : formatMoney(line.amountCents)}
               stepper={null} note={line.type === 'material' ? line.note : undefined} />)}
-          </Card>
+          </View>
         </OrderDisclosure>
 
-        <Button variant="quiet" label="Comprobante del pedido" disabled={busy} onPress={() => select('receipt')} />
-        {api.ordersEnabled && earlier.length > 0 && (mode === 'correction' ? <View style={styles.panel}>
-          <Heading>Volver a un estado anterior</Heading>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Estado anterior">
-            {earlier.map((item) => <PaperRow key={item} plain selected={target === item} label={orderLabel(item, order.modality)}
-              disabled={busy} onPress={() => setTarget(item)} />)}
+        {/* #204, footer round (C, chosen by Ignacio on 9 Dec 2026): the footer actions are house rows, red for what
+            cancels, and each one opens its panel where it was. */}
+        {mode === 'correction' && correctable ? <>
+          <ActionRows>{receiptRow}</ActionRows>
+          <View style={styles.panel}>
+            <Heading>Volver a un estado anterior</Heading>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Estado anterior">
+              {earlier.map((item) => <PaperRow key={item} plain selected={target === item} label={orderLabel(item, order.modality)}
+                disabled={busy} onPress={() => setTarget(item)} />)}
+            </View>
+            <OrderWrite plainLabel label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
+            <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
+              onPress={() => { if (target) void move(target, { reason }); }} />
+            {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+            <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
           </View>
-          <OrderWrite plainLabel label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
-          <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
-            onPress={() => { if (target) void move(target, { reason }); }} />
-          {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-          <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
-        </View> : <Button variant="quiet" label="Volver a un estado anterior" disabled={busy} onPress={() => select('correction')} />)}
-        {api.ordersEnabled && state !== 'entregado' && state !== 'cancelado' &&
-          (mode === 'cancel'
-            ? <OrderOutcome api={api} order={order} mode="cancel" busy={locked} run={(action) => void run(action)} onBack={back} />
-            : <Tap wide instant accessibilityLabel="Cancelar pedido" disabled={busy} style={styles.cancelRow} onPress={() => select('cancel')}>
-              <Text style={styles.cancelText}>Cancelar pedido</Text>
-            </Tap>)}
+          <ActionRows>{cancelRow}</ActionRows>
+        </> : mode === 'cancel' && cancelable ? <>
+          <ActionRows>{receiptRow}{correctionRow}</ActionRows>
+          <OrderOutcome api={api} order={order} mode="cancel" busy={locked} run={(action) => void run(action)} onBack={back} />
+        </> : <ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>}
       </Screen>
     </View>
   );
@@ -188,6 +196,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 
 function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {
   const [expanded, setExpanded] = useState(false);
+  const [now] = useState(() => new Date());
   const movements = [
     { id: 'created', at: order.createdAt, title: 'Pedido guardado', detail: agendaDateTime(order.createdAt), note: null },
     ...order.stateHistory.map((change, index) => ({
@@ -203,7 +212,7 @@ function OrderMovements({ order, payments, author }: { order: OrderRecord; payme
     ...payments.map((payment) => ({
       id: 'payment-' + payment.id, at: payment.createdAt,
       title: (payment.reverses ? 'Pago anulado' : 'Pago') + ' · ' + formatMoney(payment.amountCents),
-      detail: [payment.effectiveDate, PAYMENT_NAMES[payment.method], payment.createdBy === author ? 'Lo anotaste tú' : 'Lo anotó tu socia'].join(' · '),
+      detail: [formatShopDate(payment.effectiveDate, now), PAYMENT_NAMES[payment.method], payment.createdBy === author ? 'Lo anotaste tú' : 'Lo anotó tu socia'].join(' · '),
       note: payment.note,
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -227,10 +236,8 @@ const styles = StyleSheet.create({
   content: { gap: space.sm },
   group: { gap: space.xs },
   stateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
-  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },
+  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   actionSign: { ...type.heading, color: color.goldText },
-  cancelRow: { minHeight: TARGET, justifyContent: 'center', alignItems: 'center', borderTopWidth: 1, borderTopColor: color.line },
-  cancelText: { ...type.button, color: color.danger },
   panel: { gap: space.sm },
   entry: { gap: space.xs },
 });

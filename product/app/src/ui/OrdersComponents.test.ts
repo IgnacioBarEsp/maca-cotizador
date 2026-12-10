@@ -38,7 +38,7 @@ vi.mock('react-native', () => ({
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
-vi.mock('./CatalogScreen', () => ({ RamoCard: () => null }));
+vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
 vi.mock('./OrderKit', () => ({
   webWriteStyle: {},
   GoldDrawing: () => null, GoldRibbon: () => null, OrderDisclosure: () => null, OrderEmpty: () => null,
@@ -50,27 +50,29 @@ vi.mock('./OrderKit', () => ({
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
   OrderWrite: ({ label, placeholder, value, emphasis }: { label: string; placeholder?: string; value: string; emphasis?: string }) =>
     createElement('input', { 'aria-label': label, placeholder, defaultValue: value, 'data-emphasis': emphasis }),
+  ShopDateWrite: ({ label, value }: { label: string; value: string }) => createElement('input', { 'aria-label': label, defaultValue: value }),
 }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Card: block, Eyebrow: block, Heading: block, Title: block,
+    Body: block, Eyebrow: block, Heading: block, Title: block,
     scalableSize: (size: number) => size,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
-    Row: block, Tag: block,
+    Row: block, StateText: block,
     ActionRows: block,
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
-    BackBar: () => null, SearchBox: () => null, Toggle: () => null,
+    BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
+    TextAction: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled, 'data-row': 'text' }, label),
     Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
       createElement('div', { 'aria-label': accessibilityLabel }, children),
     Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
     useBack: () => {},
     Photo: ({ uri, fallback }: { uri: string | null; fallback?: { kind: string } }) =>
       createElement('img', { 'data-uri': uri ?? '', 'data-fallback': fallback?.kind ?? '' }),
-    RecipeRow: block, styles: { recipeCard: {} },
+    RecipeRow: block, styles: {},
     Button: ({ label, disabled, accessibilityLabel, variant }: { label: string; disabled?: boolean; accessibilityLabel?: string; variant?: string }) =>
       createElement('button', { disabled, 'aria-label': accessibilityLabel, 'data-variant': variant }, label),
   };
@@ -131,12 +133,12 @@ describe('Pedidos en el árbol renderizado', () => {
 
     const globalHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'diciembre', now, onOpen() {} }));
     expect(globalHit).toContain('Ramo de diciembre');
-    expect(globalHit).toContain('jue');
+    expect(globalHit).toContain('3 de diciembre');
 
     const cancelHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'D4-0251', now, onOpen() {} }));
     expect(cancelHit).toContain('Ramo cancelado de otro día');
     expect(cancelHit).toContain('Cancelado');
-    expect(cancelHit).toContain('mié');
+    expect(cancelHit).toContain('2 de diciembre');
   });
 
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
@@ -181,6 +183,12 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(detail).toMatch(/data-uri=""[^>]*data-fallback="mix"/);
   });
 
+  it('escribe «Práctica» en la línea de clienta y folio, sin píldora (#204)', () => {
+    const detail = renderToStaticMarkup(createElement(OrderDetail, { api, order: { ...order, practice: true }, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(detail).toMatch(new RegExp(order.folio + ' · Práctica<'));
+    expect(detail.match(/Práctica/g)).toHaveLength(1);
+  });
+
   it('confirma la cancelación en una fila roja y conserva el pedido en una fila azul (#201)', () => {
     const markup = renderToStaticMarkup(createElement(OrderOutcome, { api, order, mode: 'cancel', busy: false, run() {}, onBack() {} }));
     expect(markup).toContain('data-row="danger">Confirmar cancelación</button>');
@@ -208,7 +216,8 @@ describe('Pedidos en el árbol renderizado', () => {
     const fromQuote = renderToStaticMarkup(createElement(OrderWizard, {
       api: wizardApi, source: { kind: 'quote', id: quote.id }, orderId: 'nuevo-pedido', onBack() {}, onSaved() {},
     }));
-    expect(fromQuote).toContain('Apartar Rosas rojas · Mariana');
+    expect(fromQuote).toContain('Apartar el pedido');
+    expect(fromQuote).toContain('Rosas rojas · Mariana');
     expect(fromQuote).toContain('>Confirmar pedido</button>');
     expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
     expect(fromQuote).not.toContain('data-stacked');
@@ -230,7 +239,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     expect(markup).toContain('de $10.00');
     expect(markup).not.toContain('Escribe lo que recibiste.');
-    expect(markup).toContain('<button data-variant="quiet">Usar anticipo de $5.00</button>');
+    expect(markup).toContain('<button data-row="text">Usar anticipo de $5.00</button>');
   });
 
   it('valida fechas reales de calendario y sanea campos ocultos al preparar la conversión', () => {
@@ -311,7 +320,8 @@ describe('Pedidos en el árbol renderizado', () => {
     }));
     expect(markup).toContain('Pago ya anotado');
     expect(markup).toContain('$88.00');
-    expect(markup).toContain('2026-11-27');
+    expect(markup).toContain('27 de noviembre');
+    expect(markup).not.toContain('2026-11-27');
     expect(markup).not.toContain('$12.00');
     expect(markup).toContain('D4-0142-B · Ramo ficticio de envío');
     expect(markup).toContain('<button data-row="ink">Ver el pedido</button>');
@@ -438,7 +448,7 @@ describe('Pedidos en el árbol renderizado', () => {
       const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
       return {
         AmountPanel: ({ label, amount }: { label: string; amount: string }) => createElement('section', null, label, amount),
-        Body: block, Card: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block, Tag: block,
+        Body: block, Eyebrow: block, Heading: block, Title: block, Notice: block, Row: block,
         BackBar: () => null, SearchBox: () => null, Tap: block, Toggle: () => null,
         Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
         useBack: () => {},

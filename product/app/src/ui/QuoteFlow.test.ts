@@ -23,7 +23,7 @@ vi.mock('./kit', () => {
   return {
     BackBar: empty, Button: empty, Notice: block, Photo: empty, RecipeAddRow: () => 'Agregar flor o insumo',
     RecipeRow: ({ name }: { name: string }) => createElement('div', null, name),
-    Row: block, SearchBox: empty, Stepper: empty, Tap: block, Title: block, useBack: empty, styles: {},
+    Row: block, SearchBox: empty, Stepper: empty, Tap: block, Title: block, useBack: empty, styles: {}, editableLine: {}, editableInputLine: {},
     Screen: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => createElement('div', null, children, footer),
   };
 });

@@ -40,6 +40,7 @@ vi.mock('./kit', async () => ({
 }));
 vi.mock('./art', () => ({ Icon: 'i' }));
 vi.mock('./CatalogScreen', () => ({}));
+vi.mock('./textScale', () => ({ useTextScale: () => 1 }));
 vi.mock('./OrderKit', () => ({ BowRule: 'bow-rule' }));
 vi.mock('./DeviceScreen', () => ({}));
 vi.mock('./HelpScreen', () => ({}));

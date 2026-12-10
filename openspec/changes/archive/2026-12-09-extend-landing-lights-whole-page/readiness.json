@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 195,
+  "change": "extend-landing-lights-whole-page",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": "npx openspec validate extend-landing-lights-whole-page --strict: válido (9 dic 2026)."
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/residency-state-review.json",
+      "profileCondition": null,
+      "justification": "Seis guías revisadas. npm run residency:state:check: PASS (9 dic 2026)."
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": "Comprobador de solo lectura sobre los Markdown tocados: 0 enlaces relativos rotos (9 dic 2026)."
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md",
+      "profileCondition": null,
+      "justification": "README.md enlaza landing/README.md (1 salto); landing/README.md enlaza docs/residencia/landing-archivo/ y la sección de rendimiento (2 saltos)."
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": "Ningún archivo versionado bajo private/; capturas, sondas, pruebas en frío y revisiones en carpetas ignoradas."
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "landing/qa-regresiones-r10.mjs",
+      "profileCondition": null,
+      "justification": "Suite completa en PASS sobre 10e1500 y después de RT: r10 (31 comprobaciones), transición de luces (50 sin saltos), luz de tarde, letras 2/2, Cómo pedir --pruebas, Nosotras, vitrina y modal, WhatsApp; errors []."
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": "Teclado, movimiento reducido y lector en los QA; RT-C06 corregido. RT-C02 (contraste 0,15–0,3 s en el cruce) aceptado por Ignacio el 9 dic y reflejado en la spec."
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": "QA a 360, 390, 768, 1280 y 1440 px; pasada de producción medida a 360×800 con CPU 4×."
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": "Capturas en las 4 luces y prueba en frío con Gemma 4; cada FALLA quedó aceptado por Ignacio (9 dic). Transición única comparada cuadro a cuadro contra la anterior."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/195",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/extend-landing-lights-whole-page/proposal.md",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "landing/qa-luz-de-tarde.mjs",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "landing/README.md",
+      "profileCondition": null,
+      "justification": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/195#issuecomment-7567171002",
+      "profileCondition": null,
+      "justification": null
+    }
+  ],
+  "rollback": {
+    "status": "verified",
+    "strategy": "Revertir el PR: las luces vuelven al estado de #142; sin luz-cielo.js la casa cambia de luz de una vez.",
+    "evidence": "openspec/changes/extend-landing-lights-whole-page/evidence.md",
+    "justification": "Revertir el PR deja la landing de main; no hay datos, Worker ni app que revertir. Las copias del celular son archivos sin versionar que se regeneran."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "blockers": 0,
+    "majors": 0,
+    "ref": "openspec/changes/extend-landing-lights-whole-page/evidence.md"
+  },
+  "exceptions": []
+}
