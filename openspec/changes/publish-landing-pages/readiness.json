@@ -1,0 +1,257 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 230,
+  "change": "publish-landing-pages",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 20 PASS, 0 FAIL (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente de verificación para cierre.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/230",
+      "justification": "El orquestador informó gate de propuesta: 13 PASS, 0 FAIL (10 dic 2026); no se repitió.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Pendiente de evidencia para cierre.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Restaurar el despliegue anterior de Pages y verificarlo; revertir el PR.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Ensayo pendiente."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/publish-landing-pages/tasks.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -257,7 +257,7 @@ Antes de subir esta página a internet, falta completar con la florería:
 2. **Dominio y hospedaje:** registrar o conectar el dominio oficial y publicar los archivos estáticos con HTTPS (por ejemplo, Cloudflare Pages o Netlify).
 3. **Revisión final:** validar descripciones de los 22 ramos, versión jumbo, modelos 3D y zonas de entrega en Zamora y Jacona.
 4. **Copias del celular en el paquete (red team del 10 dic, RT-C08):** `assets/sonidos/movil/` y `assets/3d-web-v2/movil/` no están en Git. Hasta 679 px la página pide esas copias sin volver al original si fallan, así que el paquete que se suba debe llevarlas, o el celular se queda sin música ni 3D.
-5. **El hospedaje atiende `Range` (RT-C10):** al salir del huevo cantado la música vuelve a su segundo con `currentTime`. `python -m http.server` no atiende `Range` y la regresa a 0; Cloudflare Pages y Netlify sí lo atienden. Probar una vez en el hospedaje final.
+5. **El hospedaje atiende `Range` (RT-C10):** al salir del huevo cantado la música vuelve a su segundo con `currentTime`. `python -m http.server` no atiende `Range` y la regresa a 0; la prueba informada de Pages fb70689d devolvió 200 completo para audio y GLB: falla pendiente de resolver y verificar en el hospedaje final (#230).
 
 ## Modelos 3D, versión 2 (28 de noviembre de 2026)
 
@@ -309,3 +309,11 @@ Para quien lo intente de nuevo:
 - **Orientación del rig:** en `Pixal3DMultiViewConditioning`, la cámara «left» está en +X, así que en esa vista el frente del ramo debe mirar a la izquierda de la imagen. Con las vistas invertidas el modelo sale ancho y aplastado.
 - **Privacidad:** el proceso predeterminado es local. En este experimento solo la foto del ramo salió a servicios externos, con permiso de Ignacio.
 
+## Conectar el dominio en 10 minutos
+
+Necesitas acceso del titular al registrador del dominio y al proyecto de Cloudflare Pages, y tener decidido el nombre que se conectará. Si el dominio aún no existe, su compra requiere aprobación; no hace falta comprarlo para preparar estos pasos. La propagación DNS puede tardar más de diez minutos.
+
+1. En Cloudflare, abre el proyecto Pages de MACA y entra en **Custom domains**. Agrega el dominio elegido. Lee las instrucciones que aparezcan para ese nombre: el dominio raíz y un subdominio pueden requerir configuraciones distintas.
+2. En el proveedor DNS autorizado, agrega exactamente los registros que indique Pages. Para un subdominio suele indicarse un CNAME hacia el nombre de Pages; para el dominio raíz Cloudflare puede pedir que la zona use sus nameservers. No borres registros existentes de correo u otros servicios. Cambiar nameservers afecta a toda la zona y debe hacerlo el titular después de revisar sus registros.
+3. Espera a que Pages marque el dominio activo y emita el certificado. Abre la dirección con HTTPS y comprueba portada, enlaces, 404, robots y recursos móviles. Si no aparece activo, revisa los registros y espera la propagación; no desactives HTTPS para forzarlo.
+4. Conserva la dirección `maca-floreria.pages.dev` y anota el estado previo del DNS. Si falla, restaura los registros anteriores y verifica la dirección de Pages. La verificación de Search Console por archivo se documentará en la tarea pendiente de #230.
