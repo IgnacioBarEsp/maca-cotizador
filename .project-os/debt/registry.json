@@ -1254,8 +1254,8 @@
       "createdAt": "2026-12-10",
       "updatedAt": "2026-12-10",
       "resolution": {
-        "flow": "thesis-apa-review",
-        "evidence": "docs/residencia/evidence/E-047-thesis-adversarial-review.md (orden APA, 10 dic 2026): Barboza Espinoza 2026 con fecha específica pasa al final del grupo (2026x) e INEGI 2025 se ordena por fecha (a, b, c); 49 citas remapeadas por biyección en capítulos y referencias; cada sufijo citado tiene entrada; exportador 9/9."
+        "flow": "thesis-apa-order-remediation",
+        "evidence": "docs/residencia/evidence/E-047-thesis-adversarial-review.md (orden APA, 10 dic 2026): Barboza Espinoza 2026 con fecha específica pasa al final de su grupo (2026x) e INEGI 2025 se ordena por fecha; aplicar el mismo remapeo a 8de24b5, la versión verificada por la revisión independiente, reproduce línea por línea capítulos y referencias (0 discrepancias); cada sufijo citado tiene entrada; exportador 9/9. Fusionado en el PR #236."
       }
     },
     {
