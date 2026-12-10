@@ -17,13 +17,13 @@ Cada tarea se marca solo cuando su evidencia existe.
 ## 3. Retiro y orden
 
 - [x] 3.1 Worktrees fusionados fuera, y los dudosos en la cuarentena. Evidencia: `git worktree list` pasó de 31 a 3.
-- [x] 3.2 Ramas locales borradas con `-d` y ramas remotas fusionadas borradas. Evidencia: quedan 5 locales y 6 remotas de trabajo o rescate (sección 2 de la línea base).
+- [x] 3.2 Ramas locales borradas con `-d` y ramas remotas fusionadas borradas. Evidencia: 68 locales y 52 remotas borradas; quedan 4 remotas de trabajo y 2 de rescate (tabla de la línea base).
 - [x] 3.3 Raíz en orden. Evidencia: `.gitignore` cubre las copias de Codex y `.codex/hooks.json`; el README nombra los dueños de la raíz; `capturas/` pasó a `landing/capturas/` y `.worktrees/` está vacío y fuera.
 - [x] 3.4 Índice privado. Evidencia: `docs/residencia/private/LEEME.md`, ignorado por Git.
 
 ## 4. Cierre
 
 - [x] 4.1 Validaciones locales. Evidencia: `readiness.json`.
-- [ ] 4.2 Revisión adversarial independiente sin Blockers ni Majors abiertos.
-- [ ] 4.3 Archivo, PR, CI en verde y fusión.
-- [ ] 4.4 Comentario final en #217 con lo rescatado, lo fusionado, lo cerrado y la cuarentena.
+- [x] 4.2 Revisión adversarial independiente sin Blockers ni Majors abiertos. Evidencia: 0 B y 2 M corregidos (`readiness.json`, adversarial-review).
+
+El PR, la CI, la fusión y el comentario final con lo rescatado, lo fusionado, lo cerrado y la cuarentena se registran en #217 después del archivo.

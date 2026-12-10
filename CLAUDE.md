@@ -116,6 +116,9 @@ it was used for (project, request and date), what was learned and what else it c
 limits when known. Check the library before searching again. Record only URLs and learnings: never captures,
 photos, client data, prices or private links.
 
+The library exists only on Ignacio's PC; elsewhere, skip this step. The rule was found uncommitted in the main
+checkout on 9 Dec 2026 and versioned by #217.
+
 ## Universal architecture guidance
 
 Use lightweight strategic domain modeling only when product discovery justifies it: glossary, bounded

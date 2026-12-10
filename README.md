@@ -27,6 +27,8 @@ Todo el proyecto vive en una sola carpeta, `MACA`, y los agentes empiezan siempr
 | [docs/](docs) | La residencia, la tesis, las decisiones, la evidencia y la ingeniería | Sí |
 | [openspec/](openspec) | Los changes SDD y las especificaciones vigentes | Sí |
 | [spikes/](spikes) | Los spikes del ADR-001 (#88), evidencia de [E-009](docs/residencia/evidence/E-009-production-architecture-spikes.md); no se mantienen | Sí |
+| [scripts/](scripts) | Los comprobadores y ganchos del repositorio (estado de la residencia, diseño, SDD y deuda), que llaman `package.json` y la CI | Sí |
+| `.project-os/`, `.project-constructor/`, `.agents/`, `.claude/`, `.codex/`, `.cursor/`, `.opencode/`, `.github/` y los espejos `AGENTS.md`, `CLAUDE.md`, `OPENCODE.md`, `opencode.json`, `.mcp.json` | Las reglas de los agentes y la CI. La fuente es `.project-os/`: `npm run project-os:sync` genera los espejos, las reglas por ruta y la skill project-os, y OpenSpec genera sus skills y comandos; nada de eso se edita a mano. Los demás flujos de `.github/workflows/` sí se editan | Sí, menos la configuración local que ignoran `.gitignore` y `.git/info/exclude` |
 | `onboarding-answers.json` | Las respuestas del arranque del constructor (project-os); no se edita a mano | Sí |
 | `.claude/worktrees/` | Los worktrees que abre la app de Claude, uno por sesión; se quitan al fusionar su rama | No |
 | `docs/residencia/private/` | Lo privado: prototipos de diseño, revisiones, traspasos y fuentes de MACA (su índice, `LEEME.md`, también es privado) | No |
