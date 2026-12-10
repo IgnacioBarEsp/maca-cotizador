@@ -162,13 +162,29 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 // #150, protocolo 08: un change con superficie ui no se archiva sin la prueba en frío registrada en su
 // evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
 // Desde #216 (9 dic 2026) un change ui nuevo registra la «Revisión visual» del sistema de diseño (08): una tabla
-// con las cuatro preguntas respondidas y la elección de Ignacio. Los changes creados antes conservan la regla de la
+// con las cuatro preguntas respondidas y la elección. Desde #227 la elección puede ser de Ignacio o por delegación; la
+// segunda lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md) para que Ignacio la vea y la cambie.
+// Los changes creados antes conservan la regla de la
 // prueba en frío y el primer vistazo (#150, #154), para no bloquear lo que ya estaba en curso.
 export const VISUAL_REVIEW_FROM = '2026-12-09';
 const FOUR_QUESTIONS = [['huecos', /huecos?/i], ['alcance', /alcance/i], ['símbolo', /s[ií]mbolos?/i], ['familia', /familia/i]];
 const VISUAL_REVIEW = /revisi[oó]n visual/i;
-const CHOSEN = /elegid[oa] por Ignacio/i;
-const PENDING = /pendiente|por elegir|sin elegir|por decidir/i;
+const CHOSEN = /elegid[oa] por (Ignacio|delegaci[oó]n)/i;
+const DELEGATED = /elegid[oa] por delegaci[oó]n/i;
+const GALLERY = /\bP-\d{2,}\b/g;
+// #227, M2 de la revisión: sinónimos de «todavía no se eligió».
+const PENDING = /pendiente|por elegir|sin elegir|falta elegir|por decidir|sin decidir|por definir|a definir|\btbd\b/i;
+export const GALLERY_FILE = path.join('docs', 'residencia', 'ux', '11-galeria.md');
+
+// #227, M1 de la revisión: los números P-NN que tienen su fila en la galería.
+export function galleryNumbers(galleryText) {
+  const numbers = new Set();
+  for (const line of String(galleryText ?? '').split(/\r?\n/)) {
+    const match = /^\|\s*(P-\d{2,})\s*\|/.exec(line.trim());
+    if (match) numbers.add(match[1]);
+  }
+  return numbers;
+}
 
 export function changeCreatedOn(root, change) {
   try {
@@ -203,24 +219,38 @@ function markdownTables(text) {
 // #216, M1 de la revisión: se lee la tabla. La elección no puede faltar, estar vacía ni decir «pendiente», y cada
 // pregunta tiene su fila con respuesta en todas sus celdas. Acepta la fila «| Revisión visual | Elegido por
 // Ignacio: B |» y la tabla de E-043, con «Revisión visual» en la cabecera y una fila «Elegido por Ignacio».
-function visualReviewProblems(evidenceText) {
+function visualReviewProblems(evidenceText, galleryText) {
   const table = markdownTables(evidenceText).find((rows) => rows.some((cells) => VISUAL_REVIEW.test(cells[0] ?? '')));
   if (!table) {
     return ['El change declara la superficie ui: su evidencia debe registrar la tabla «Revisión visual» (sistema de diseño 08, #216).'];
   }
   const problems = [];
   const choices = [];
+  const delegated = [];
   for (const cells of table) {
-    if (CHOSEN.test(cells[0] ?? '')) choices.push(...cells.slice(1));
-    else if (VISUAL_REVIEW.test(cells[0] ?? '')) {
+    if (CHOSEN.test(cells[0] ?? '')) {
+      choices.push(...cells.slice(1));
+      if (DELEGATED.test(cells[0])) delegated.push(cells.slice(1).join(' '));
+    } else if (VISUAL_REVIEW.test(cells[0] ?? '')) {
       for (const cell of cells.slice(1).filter((value) => CHOSEN.test(value))) {
         choices.push(cell.replace(CHOSEN, '').replace(/^[\s:,.;—–-]+/, ''));
+        if (DELEGATED.test(cell)) delegated.push(cell);
       }
     }
   }
   const answered = choices.filter((cell) => cell !== '' && !/^(no|[—–-])$/i.test(cell));
   if (choices.length === 0 || answered.length === 0 || choices.some((cell) => PENDING.test(cell))) {
-    problems.push('La tabla «Revisión visual» debe decir qué eligió Ignacio, sin «pendiente» (sistema de diseño 08, #216).');
+    problems.push('La tabla «Revisión visual» debe decir qué se eligió y quién («Elegido por Ignacio» o «Elegido por delegación»), sin «pendiente» (sistema de diseño 08, #216, #227).');
+  }
+  const listed = galleryNumbers(galleryText);
+  for (const text of delegated) {
+    const numbers = String(text).match(GALLERY) ?? [];
+    if (numbers.length === 0) {
+      problems.push('Una elección por delegación lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md), para que Ignacio pueda cambiarla (#227).');
+    }
+    for (const number of numbers.filter((value) => !listed.has(value))) {
+      problems.push(`${number} no tiene su fila en docs/residencia/ux/11-galeria.md: una elección por delegación se registra en la galería antes de archivar (#227).`);
+    }
   }
   const missing = [];
   for (const [name, pattern] of FOUR_QUESTIONS) {
@@ -233,7 +263,7 @@ function visualReviewProblems(evidenceText) {
   return problems;
 }
 
-export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = null) {
+export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = null, galleryText = '') {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
   const lines = String(evidenceText ?? '').split(/\r?\n/);
   // #216, m8 de la revisión: sin fecha válida no se adivina la regla; se pide la fecha.
@@ -242,7 +272,7 @@ export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = 
     return;
   }
   if (createdOn >= VISUAL_REVIEW_FROM) {
-    errors.push(...visualReviewProblems(evidenceText));
+    errors.push(...visualReviewProblems(evidenceText, galleryText));
     return;
   }
   for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {
@@ -398,6 +428,7 @@ export function validateResidencyState({ root = process.cwd(), change: requested
     evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '',
     errors,
     changeCreatedOn(repositoryRoot, change),
+    fs.existsSync(path.join(repositoryRoot, GALLERY_FILE)) ? fs.readFileSync(path.join(repositoryRoot, GALLERY_FILE), 'utf8') : '',
   );
 
   const rootReadme = path.join(repositoryRoot, 'README.md');

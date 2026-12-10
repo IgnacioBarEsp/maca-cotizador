@@ -175,4 +175,4 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 
 Los siguientes por toques son F-11 (21) y F-10 (15).
 
-**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa de 25 toques la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Rediseñarlo es decisión de Ignacio, en #127 y #141.
+**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa de 25 toques la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).

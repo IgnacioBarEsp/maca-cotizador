@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Cambia reglas, un gate y documentos para delegar en lugar de esperar a Ignacio (#227, D-051). TOOLS_POLICY.md, PROMPT_00_BOOTSTRAP_ENTORNO.md y PROMPT_ROUTER_INICIO.md son archivos del constructor y conservan su texto; la excepción va en readiness.json y su arreglo en #224. La excepción previa debt-bf0200baa373 queda fuera del alcance.",
+  "flow": "delegate-owner-approvals",
+  "schemaVersion": 1
+}

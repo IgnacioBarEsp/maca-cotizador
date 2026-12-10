@@ -253,7 +253,7 @@ Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchprior
 
 Antes de subir esta página a internet, falta completar con la florería:
 
-1. **Confirmar la autorización de MACA** para publicar fotos, reseñas y vistas 3D.
+1. ~~Confirmar la autorización de MACA para publicar fotos, reseñas y vistas 3D.~~ **Hecho:** MACA lo autorizó; lo confirmó Ignacio el 9 de diciembre de 2026 (#227).
 2. **Dominio y hospedaje:** registrar o conectar el dominio oficial y publicar los archivos estáticos con HTTPS (por ejemplo, Cloudflare Pages o Netlify).
 3. **Revisión final:** validar descripciones de los 22 ramos, versión jumbo, modelos 3D y zonas de entrega en Zamora y Jacona.
 4. **Copias del celular en el paquete (red team del 10 dic, RT-C08):** `assets/sonidos/movil/` y `assets/3d-web-v2/movil/` no están en Git. Hasta 679 px la página pide esas copias sin volver al original si fallan, así que el paquete que se suba debe llevarlas, o el celular se queda sin música ni 3D.

@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 227,
+  "change": "delegate-owner-approvals",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: sin fallas, incluido delegate-owner-approvals con el requisito modificado «Visual ground truth» y el nuevo «Delegated decisions stay reviewable» (9 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/11-galeria.md, los cambios de 08, el gate, el hook, permissions.json, D-051, E-046 y la fila de la historia existen. node scripts/check-residency-state.mjs --change delegate-owner-approvals: PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre 08, 10 y 11 de ux/, el índice de ux/, el mapa de contexto, el runbook de releases, E-046, la historia, el índice de evidencias, 03-decisions, el README de la landing y los archivos del change: 155 enlaces y 0 rotos (9 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "11 Galería está a un salto del índice de ux/ y de 08, que está a un salto de «Empieza aquí». AGENTS.md no llega a dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "11-galeria.md y E-046 describen reglas y un procedimiento; no citan datos de clientas, precios ni rutas privadas más allá del nombre de la carpeta ignorada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 33 de 33, con la prueba nueva de la galería (9 dic 2026, después de la revisión adversarial).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos con instructions.md, path-rules.json y permissions.json; una segunda corrida planea create=0, update=0 y delete=0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "La matriz de capacidades no cambia; los espejos cambian solo el texto de la puerta de diseño, la regla ui-design y los comentarios de permisos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:check: opsx-check sin FAIL; las skills y comandos de OpenSpec no cambian.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor: npm run project-os:doctor: PASS 15, FAIL 0, WARN 1 y SKIP 13. El WARN es la sincronización de deuda con GitHub; los SKIP son los 7 perfiles inactivos, MCP sin servidores y code-intelligence (#224)..",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "Una segunda corrida de project-os sync no planea cambios: create=0, update=0, delete=0 y state estable.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/227",
+      "justification": "Issue con historia original y sección enriquecida; npm run sdd:ready:propose -- --issue 227: PASS (9 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-046-delegate-owner-approvals.md",
+      "justification": "Revisión independiente en contexto limpio: OpenCode con big-pickle, una silla distinta del autor, sobre dec5146. Encontró 2 Blockers, 9 Majors, 5 minors y 1 pregunta. Los Blockers eran el texto de relleno y la evaluación de deuda que faltaba. Todos se corrigieron en 672a618 y d8d7f45: el gate ahora lee la galería, se amplió «pendiente», los mínimos no se rompen, la ronda 2 programa la mejor, hay un delta en maca-process-reconciliation, el runbook de releases se actualizó, D-051 dice dónde viven la lista y la bitácora, y los permisos tienen ask-in-owner-name. El archive gate da PASS 20 y FAIL 0. Tabla en E-046.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-046-delegate-owner-approvals.md",
+      "justification": "No toca product/app ni landing salvo el README de la landing (un pendiente marcado hecho). Nada visible cambia, así que el perfil ui no aplica y no hay «Revisión visual».",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/delegate-owner-approvals/residency-state-review.json",
+      "justification": "Seis guías revisadas el 9 de diciembre de 2026, sin cambios: la galería se enlaza desde el índice de ux/ y desde 08; el mapa de contexto nombra su dueño.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/delegate-owner-approvals/brownfield-baseline.md",
+      "justification": "Tres derivas resueltas por decisión: TOOLS_POLICY.md, PROMPT_00_BOOTSTRAP_ENTORNO.md y PROMPT_ROUTER_INICIO.md son del constructor y el sync no deja editarlos; conservan «owner approval» y «sin autorización», D-051 dice quién decide hoy y el arreglo va en #224. 07 nombra la elección de Ignacio pero es historia desde #216.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/delegate-owner-approvals/design.md",
+      "justification": "Sin degradaciones: se quita una espera humana, no una verificación; la CI, la revisión adversarial y las reglas deny siguen.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-046-delegate-owner-approvals.md",
+      "justification": "Ensayo en una worktree temporal: git revert de dec5146, 672a618 y d8d7f45 deja el árbol idéntico a main 8986663 (git diff vacío), que estaba IN_SYNC y con el doctor en PASS. Se abortó y se quitó la worktree.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y correr project-os sync.",
+    "status": "verified",
+    "evidence": "Ensayo en una worktree temporal: git revert de dec5146, 672a618 y d8d7f45 deja el árbol idéntico a main 8986663 (git diff vacío), que estaba IN_SYNC y con el doctor en PASS. Se abortó y se quitó la worktree.",
+    "justification": "Change de reglas, un gate y documentos, sin datos ni servicios."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-046-delegate-owner-approvals.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

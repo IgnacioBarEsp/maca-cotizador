@@ -18,27 +18,44 @@
     },
     {
       "commands": [
-        "auth:consent",
         "github:write",
         "git:push",
-        "branch-protection:change",
         "merge",
-        "release"
+        "release",
+        "secret:create-or-rotate"
+      ],
+      "effect": "allow",
+      "id": "allow-delegated-delivery",
+      "reason": "Ignacio delegated delivery on 2026-12-09 (#227, D-051): push, merge on green CI after an adversarial review by a different seat in a clean context, release and project secrets whose values are never printed. Every step is logged so he can review or revert it at any time."
+    },
+    {
+      "commands": [
+        "auth:consent",
+        "branch-protection:change"
       ],
       "effect": "ask",
       "id": "ask-external-authority",
-      "reason": "Authentication and remote mutations grant authority or change shared state."
+      "reason": "OAuth consent and branch protection grant or remove authority. The agent prepares them, lists them for Ignacio in the «Te espera a ti» list of the absence log issue (D-051) and keeps working on everything else."
     },
     {
       "commands": [
         "service:purchase",
         "paid-feature:enable",
-        "license:accept",
-        "secret:create-or-rotate"
+        "license:accept"
       ],
       "effect": "ask",
       "id": "ask-cost-license",
-      "reason": "Cost, legal terms, and secret lifecycle need attributable owner approval."
+      "reason": "Money and legal terms need the owner's yes. The agent leaves them in the «Te espera a ti» list with a default and never stops other work for them."
+    },
+    {
+      "commands": [
+        "deliverable:submit",
+        "document:sign",
+        "account:create-for-maca"
+      ],
+      "effect": "ask",
+      "id": "ask-in-owner-name",
+      "reason": "Submitting a deliverable, signing or opening an account in MACA's name acts for a person. The agent leaves the files ready and lists them in «Te espera a ti» (D-051)."
     },
     {
       "commands": [
