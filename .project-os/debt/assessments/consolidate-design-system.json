@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Consolida las reglas de diseño en 08, retira el bloqueo del hook y cambia la evidencia del gate de archivo para los changes ui nuevos. No agrega dependencias. Las aserciones de designContract.test.ts que contradicen 08 quedan listadas en E-043 para la fase C de #127. La excepción previa debt-bf0200baa373 (AGENTS.md a dos saltos) queda fuera del alcance.",
+  "flow": "consolidate-design-system",
+  "schemaVersion": 1
+}

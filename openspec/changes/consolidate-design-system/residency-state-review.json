@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "consolidate-design-system",
+  "issue": 216,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/04-history.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía no cita reglas de diseño; la fuente es 08, enlazada desde docs/residencia/ux/README.md.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "No hay preguntas nuevas para MACA; las elecciones de diseño son de Ignacio.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El plan de acción no cambia; las pantallas siguen en la fase C de #127 y en #141.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El hito del 9 de diciembre queda en la historia verificable, que la guía enlaza como fuente canónica; sus menciones al contrato visual son historia.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El sistema de diseño no cambia el alcance ni la titulación.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}
