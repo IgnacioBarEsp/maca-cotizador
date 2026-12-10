@@ -517,14 +517,12 @@
     cosmosLayer.setAttribute("aria-hidden", "true");
     cosmosCanvas = document.createElement("canvas");
     cosmosCanvas.className = "r9-cosmos-canvas";
-    cosmosCtx = cosmosCanvas.getContext("2d");
     cosmosLayer.append(cosmosCanvas);
 
     const madVeil = back.querySelector(".r9-madrugada-veil") || back.querySelector(".cielo-sky") || back.firstChild;
     if (madVeil && madVeil.nextSibling) madVeil.after(cosmosLayer);
     else back.append(cosmosLayer);
 
-    resizeCosmosCanvas();
     window.MacaCielo?.syncLayers?.();
     starsOpacityNow = Number.parseFloat(cosmosLayer.style.opacity || (document.body.dataset.atmosphere === "noche" ? "1" : "0")) || 0;
     syncCosmosLoop();
@@ -533,8 +531,9 @@
     window.addEventListener("resize", () => {
       window.clearTimeout(rTimer);
       rTimer = window.setTimeout(() => {
-        resizeCosmosCanvas();
-        if (cosmosRunning) drawCosmosFrame(performance.now());
+        if (cosmosRunning || (isReduced() && document.body.dataset.atmosphere === "noche")) {
+          drawCosmosFrame(performance.now());
+        }
       }, 150);
     }, { passive: true });
     document.addEventListener("visibilitychange", syncCosmosLoop);
@@ -1347,27 +1346,17 @@
       }).observe(document.body, { attributes: true, attributeFilter: ["data-active-view"] });
     }
 
-    let lastNavW = nav.clientWidth;
     if (typeof ResizeObserver === "function") {
-      new ResizeObserver(() => {
-        const w = nav.clientWidth;
-        if (Math.abs(w - lastNavW) > 0.5 && !dragging && !isDown) {
-          lastNavW = w;
-          snapImmediate();
-        }
-      }).observe(nav);
+      // Un solo aviso de geometría para la navegación y sus botones antes de pintar.
+      const lensRO = new ResizeObserver(snapImmediate);
+      lensRO.observe(nav);
+      buttons.forEach((b) => lensRO.observe(b));
     } else {
       window.addEventListener("resize", snapImmediate, { passive: true });
+      window.requestAnimationFrame(snapImmediate);
+      document.fonts?.ready?.then(snapImmediate);
     }
     markLensOver(getActiveIndex());
-    snapImmediate();
-    window.requestAnimationFrame(snapImmediate);
-    // K-19 (tanda 2): volver a medir cuando cambia el ancho de un botón o carga la fuente.
-    try {
-      const lensRO = new ResizeObserver(() => { if (!dragging && !isDown && !rafId) snapImmediate(); });
-      buttons.forEach((b) => lensRO.observe(b));
-      document.fonts?.ready?.then(() => { if (!rafId) snapImmediate(); });
-    } catch (_e) {}
     return { sync: glideToActive, snap: snapImmediate };
   }
 
@@ -2524,9 +2513,18 @@
     }),
   };
 
+  const start = () => {
+    const intro = root.dataset.intro;
+    if (intro === "full" || intro === "short") {
+      // El velo cubre el cielo y la navegación. Deja pintar el logotipo primero.
+      requestAnimationFrame(() => requestAnimationFrame(() => whenReady(boot)));
+    } else {
+      whenReady(boot);
+    }
+  };
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => whenReady(boot));
+    document.addEventListener("DOMContentLoaded", start, { once: true });
   } else {
-    whenReady(boot);
+    start();
   }
 })();

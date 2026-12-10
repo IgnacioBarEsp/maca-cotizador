@@ -249,6 +249,13 @@ Qué se cambió:
 
 Lo que se revisó y ya estaba bien: precarga del ramo del héroe con `fetchpriority`, scripts con `defer`, imágenes con `srcset` y medidas, fuentes sin bloqueo, `<model-viewer>` y los embeds de Instagram cargados solo al usarse. Lo que sigue pesando: el crecimiento de las ramas con GSAP al llegar a Atardecer y el viaje del cielo; son parte del diseño y se dejaron igual.
 
+### Paquete de publicación (#230)
+
+- El héroe usa las variantes de 360, 480 y 720 px según el espacio de cada ramo y la densidad de la pantalla. Genera las tres fotos de 480 px con `python landing/3d-fuente/versiones_hero.py <carpeta-de-despliegue>` después de copiar las fotos normalizadas al paquete. La precarga de Frida usa el mismo `srcset` y `sizes` que su imagen.
+- Las ramas y sus complementos GSAP se descargan al abrir en Atardecer, al elegirlo o al cruzarlo en un cambio de luz. Al abrir en Día, Noche o Madrugada, quedan fuera de la carga inicial.
+- `fuentes.css` sirve las mismas variantes WOFF2 de Libre Caslon Text y Plus Jakarta Sans desde `assets/fuentes/tipografia-web/`, con `font-display: swap`. La portada precarga las dos variantes latinas normales que utiliza en el primer encuadre. Incluye esa carpeta completa en el paquete. [Licencia de Libre Caslon Text](assets/fuentes/tipografia-web/OFL-librecaslontext.txt) y [licencia de Plus Jakarta Sans](assets/fuentes/tipografia-web/OFL-plusjakartasans.txt).
+- El cielo inicial usa un degradado CSS con las tres paradas del espectro. El lienzo del viaje pinta por primera vez al cambiar de luz o arrastrar su control.
+
 ## Pendientes para publicar
 
 Antes de subir esta página a internet, falta completar con la florería:
