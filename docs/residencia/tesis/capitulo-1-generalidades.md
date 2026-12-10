@@ -24,15 +24,15 @@ El propósito es que el lector conozca qué se busca lograr, por qué es relevan
 
 El uso de redes sociales fue la acción que más creció (INEGI, 2024). Por su parte, la Organización para la Cooperación y el Desarrollo Económicos analiza los riesgos que corren las pequeñas empresas cuando no se digitalizan o lo hacen sin preparación, así como las barreras que les impiden adoptar herramientas digitales (OECD, 2021).
 
-**El cliente que escribe desde su teléfono.** En 2024 México registró 100.2 millones de personas usuarias de internet, el 83.1 % de la población de seis años o más, y el 97.2 % de ellas se conectó con un teléfono celular inteligente (INEGI, 2025). Las personas usuarias de internet se conectaron principalmente para comunicarse (93.0 %) y para acceder a redes sociales (90.4 %). Además, el 90.6 % de quienes usan un teléfono inteligente empleó aplicaciones de mensajería instantánea (INEGI, 2025).
+**El cliente que escribe desde su teléfono.** En 2024 México registró 100.2 millones de personas usuarias de internet, el 83.1 % de la población de seis años o más, y el 97.2 % de ellas se conectó con un teléfono celular inteligente (INEGI, 2025c). Las personas usuarias de internet se conectaron principalmente para comunicarse (93.0 %) y para acceder a redes sociales (90.4 %). Además, el 90.6 % de quienes usan un teléfono inteligente empleó aplicaciones de mensajería instantánea (INEGI, 2025c).
 
-En el caso de MACA D'tallitos, el primer contacto con el cliente ocurre casi siempre por Instagram, y la conversación continúa por mensaje (Barboza Espinoza, 2026a). Por eso el cliente espera la cotización en el mismo chat. En el ámbito de las ventas en línea, Oldroyd et al. (2011) encontraron que las empresas no responden con la rapidez suficiente a las solicitudes que reciben por internet.
+En el caso de MACA D'tallitos, el primer contacto con el cliente ocurre casi siempre por Instagram, y la conversación continúa por mensaje (Barboza Espinoza, 2026g). Por eso el cliente espera la cotización en el mismo chat. En el ámbito de las ventas en línea, Oldroyd et al. (2011) encontraron que las empresas no responden con la rapidez suficiente a las solicitudes que reciben por internet.
 
-**La floristería y la variación de precios.** La rosa es la flor que más se comercializa en el país, y el uso más común de las flores cortadas es la floristería: la decoración y los acontecimientos como bodas o funerales (Servicio de Información Agroalimentaria y Pesquera [SIAP], 2023). Para la florería, el precio de compra de la flor cambia con la temporada. Las usuarias mantienen altos a propósito los precios de la flor en su hoja y no los actualizan en cada compra, para no perder dinero si la flor sube; solo los suben en temporada alta. Sobre esas referencias, ajustan el precio final con su criterio (Barboza Espinoza, 2026a).
+**La floristería y la variación de precios.** La rosa es la flor que más se comercializa en el país, y el uso más común de las flores cortadas es la floristería: la decoración y los acontecimientos como bodas o funerales (Servicio de Información Agroalimentaria y Pesquera [SIAP], 2023). Para la florería, el precio de compra de la flor cambia con la temporada. Las usuarias mantienen altos a propósito los precios de la flor en su hoja y no los actualizan en cada compra, para no perder dinero si la flor sube; solo los suben en temporada alta. Sobre esas referencias, ajustan el precio final con su criterio (Barboza Espinoza, 2026g).
 
 **La hoja de cálculo como sistema de cotización.** Muchas pequeñas empresas resuelven sus cálculos con hojas de cálculo construidas por ellas mismas. Una revisión de quince años de estudios sobre este tipo de hojas concluyó que sus errores son comunes y no triviales, y que la única técnica que había demostrado ser eficaz para detectarlos era la inspección celda por celda (Panko, 2000/2008). Powell et al. (2008) coinciden en que, entre quienes estudian el uso de hojas de cálculo, se acepta ampliamente que los errores son frecuentes en las hojas operativas y que pueden llevar a malas decisiones. Señalan también que se sabe relativamente poco sobre qué tipos de errores ocurren, cómo se originan y cómo pueden detectarse o evitarse. Advierten, además, que la evidencia disponible no permite una estimación cuantitativa confiable de su frecuencia.
 
-**El caso de MACA D'tallitos.** MACA D'tallitos Florales es una florería de Zamora, Michoacán, dedicada al diseño, elaboración y venta de arreglos florales personalizados. La dirigen su titular y su socia, que atienden, cotizan y producen. Durante el levantamiento de información (julio a septiembre de 2026) se analizaron sus audios, videos, capturas de pantalla, fichas técnicas y la exportación de su libro de cotización. Ese análisis se documentó en la evidencia E-007 (Barboza Espinoza, 2026a), que describe el proceso actual:
+**El caso de MACA D'tallitos.** MACA D'tallitos Florales es una florería de Zamora, Michoacán, dedicada al diseño, elaboración y venta de arreglos florales personalizados. La dirigen su titular y su socia, que atienden, cotizan y producen. Durante el levantamiento de información (julio a septiembre de 2026) se analizaron sus audios, videos, capturas de pantalla, fichas técnicas y la exportación de su libro de cotización. Ese análisis se documentó en la evidencia E-007 (Barboza Espinoza, 2026g), que describe el proceso actual:
 
 1. El cliente escribe, casi siempre por Instagram, recibe un saludo automático y envía la imagen del diseño que desea, de la propia florería, de otra o una idea propia.
 2. Las usuarias identifican la receta del arreglo (qué flores e insumos lleva y en qué cantidad), conocida en sus modelos y estimada en los demás, y la capturan en una hoja de Google Sheets desde una tablet.
@@ -41,16 +41,16 @@ En el caso de MACA D'tallitos, el primer contacto con el cliente ocurre casi sie
 5. El anticipo se recibe por transferencia, depósito o en efectivo en la tienda; el efectivo lo recibe otra persona, que les avisa.
 6. La nota del pedido se escribe a mano solo a veces. Escribirla da pereza, y cuando cotizan desde casa no tienen las hojas de nota a la mano. El resto del pedido queda en la memoria.
 
-La evidencia registra los dolores que ellas mismas describen (Barboza Espinoza, 2026a):
+La evidencia registra los dolores que ellas mismas describen (Barboza Espinoza, 2026g):
 - el cliente insiste en recibir la cotización mientras ellas están ocupadas;
 - cotizar a mano les lleva tiempo;
 - ya se les olvidó un pedido, y se dieron cuenta porque el cliente escribió;
 - no tienen recordatorios y a veces confunden qué domicilio corresponde a cada pedido;
 - algunos clientes preguntan una y otra vez por su pago y su pedido.
 
-El análisis de la hoja de cálculo encontró errores latentes como los que describe la literatura. En la pestaña del cotizador, un insumo calcula su precio unitario multiplicando en lugar de dividir; el error no se nota solo porque ese paquete trae una pieza. En una pestaña de copia, una fila toma el precio unitario de otro insumo (Barboza Espinoza, 2026a).
+El análisis de la hoja de cálculo encontró errores latentes como los que describe la literatura. En la pestaña del cotizador, un insumo calcula su precio unitario multiplicando en lugar de dividir; el error no se nota solo porque ese paquete trae una pieza. En una pestaña de copia, una fila toma el precio unitario de otro insumo (Barboza Espinoza, 2026g).
 
-Por último, el motor de cálculo del sistema se comparó con cinco casos: dos cotizaciones registradas por la empresa y tres fichas técnicas calculadas con las fórmulas de su hoja. El motor reprodujo al centavo el costo y los tres precios de referencia de los cinco casos (Barboza Espinoza, 2026b).
+Por último, el motor de cálculo del sistema se comparó con cinco casos: dos cotizaciones registradas por la empresa y tres fichas técnicas calculadas con las fórmulas de su hoja. El motor reprodujo al centavo el costo y los tres precios de referencia de los cinco casos (Barboza Espinoza, 2026k).
 
 ### 1.1.2 Preguntas de investigación
 
@@ -100,7 +100,7 @@ Fuente: elaboración propia.
 | P6 | El precio final se ajusta a criterio, con cálculos mentales, sobre referencias que no reflejan el precio de compra del momento; además, las fórmulas de la hoja contienen errores latentes | 3 | 2 | 6 | H2, H3 |
 | P7 | Las reglas de compra se envían en cada conversación y sus excepciones no quedan registradas | 3 | 1 | 3 | H6 |
 
-Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026a).
+Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g).
 
 La prioridad indica la importancia de cada problema. El orden de construcción la combina con las dependencias entre funciones, según el plan de cierre del proyecto (D-043):
 - el pedido nace de una cotización aceptada, y la cotización necesita el catálogo con sus recetas;
@@ -128,9 +128,9 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 
 ## 1.2 Justificación
 
-**Operativa y económica.** Las cotizaciones son la puerta de entrada de los pedidos que llegan por mensaje, el canal por el que casi siempre escribe el cliente (Barboza Espinoza, 2026a). Reducir su tiempo de elaboración permite responder con más rapidez, un aspecto en el que las empresas suelen quedarse cortas (Oldroyd et al., 2011), y libera tiempo para atender y preparar los arreglos. Registrar cada pedido con sus pagos y su saldo reduce el riesgo de olvidos y responde las preguntas de los clientes sobre su pedido. La arquitectura elegida no requiere pagos mensuales en su configuración base (D-037), así que el beneficio no se compensa con un costo fijo para la microempresa.
+**Operativa y económica.** Las cotizaciones son la puerta de entrada de los pedidos que llegan por mensaje, el canal por el que casi siempre escribe el cliente (Barboza Espinoza, 2026g). Reducir su tiempo de elaboración permite responder con más rapidez, un aspecto en el que las empresas suelen quedarse cortas (Oldroyd et al., 2011), y libera tiempo para atender y preparar los arreglos. Registrar cada pedido con sus pagos y su saldo reduce el riesgo de olvidos y responde las preguntas de los clientes sobre su pedido. La arquitectura elegida no requiere pagos mensuales en su configuración base (D-037), así que el beneficio no se compensa con un costo fijo para la microempresa.
 
-**Calidad del cálculo.** Calcular a partir de la receta registrada, con un motor probado contra los casos de la empresa, busca disminuir los errores de captura y de fórmula que la literatura documenta en las hojas de cálculo (Panko, 2000/2008; Powell et al., 2008) y que se encontraron en la hoja de MACA. La comparación con cinco casos mostró que el motor reproduce al centavo la aritmética de la empresa (Barboza Espinoza, 2026b). El precio final sigue siendo una decisión de las usuarias.
+**Calidad del cálculo.** Calcular a partir de la receta registrada, con un motor probado contra los casos de la empresa, busca disminuir los errores de captura y de fórmula que la literatura documenta en las hojas de cálculo (Panko, 2000/2008; Powell et al., 2008) y que se encontraron en la hoja de MACA. La comparación con cinco casos mostró que el motor reproduce al centavo la aritmética de la empresa (Barboza Espinoza, 2026k). El precio final sigue siendo una decisión de las usuarias.
 
 **Social.** El proyecto atiende a una microempresa dirigida por mujeres. Entre los establecimientos mipymes con régimen de persona física que nacieron o sobrevivieron hasta 2023, el 47.35 % tenía a una mujer como propietaria (INEGI, 2024). Una herramienta adecuada a su forma de trabajar contribuye a que una microempresa local sostenga su crecimiento sin depender de la memoria de sus dueñas.
 
@@ -197,7 +197,7 @@ Los tiempos se emparejan por florista y por caso. La mediana de cada método se 
 **Regla de decisión:**
 - Con dos usuarias y hasta diez cotizaciones por método, no se aplica una prueba estadística inferencial.
 - Las hipótesis se evalúan con una regla descriptiva sobre las medianas, cuyos tres casos cubren todos los resultados posibles.
-- El umbral del 50 % es una meta de diseño, no una estimación previa: el sistema elimina la recaptura de la receta, que hoy se hace a mano en cada cotización (Barboza Espinoza, 2026a).
+- El umbral del 50 % es una meta de diseño, no una estimación previa: el sistema elimina la recaptura de la receta, que hoy se hace a mano en cada cotización (Barboza Espinoza, 2026g).
 
 ### 1.4.1 Hipótesis de investigación
 

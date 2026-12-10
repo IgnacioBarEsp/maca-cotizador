@@ -21,6 +21,7 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Ajustes del autor al PDF de avance (8 dic). Evidencia: §4.2.2 con la ponencia en CONASIE 2026 y la referencia Barboza Espinoza (2026x); portada sin leyenda de versión de avance; sin notas al autor o al asesor ni elecciones atribuidas al residente; resumen de 248 palabras sobre el proyecto; marcas `[PENDIENTE]` sustituidas por redacción de avance con «(por revisar)» en 9 lugares; Tabla 6.4 fechada el 7 de diciembre; §6.7 retirada porque no hubo actividades sociales; especificación delta ajustada.
 - [x] Límites de la prueba en frío y del primer vistazo en §6.3 (9 dic). Evidencia: [E-042](../../../docs/residencia/evidence/E-042-design-test-limits.md), con las dos rondas de «Cómo llegar», la acción esperada mal escrita y la variación del modelo, sin imágenes; párrafo nuevo en `capitulo-6-resultados.md`.
 - [x] Aplicar correcciones parciales de la revisión CX-T01 a los capítulos y al diseño. Evidencia: cambios en los capítulos I, II, IV, V y VI, introducción, resumen, conclusiones y `design.md`; detalle y pendientes en el informe privado CX-T01b.
+- [ ] Terminar el cotejo integral de MI-05: orden y reasignación aplicados; exportador 9/9 y OpenSpec 19/19 (10 dic 2026). Falta verificar independientemente cada cita y entrada; detalle en el informe privado CX-T01c.
 - [ ] Completar la revisión CX-T01, en particular el orden y la reasignación de las referencias APA, y verificar todos los hallazgos antes de cerrar.
 
 ## Calidad y cierre
