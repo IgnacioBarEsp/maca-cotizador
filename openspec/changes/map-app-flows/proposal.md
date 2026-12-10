@@ -16,12 +16,12 @@ Por eso una pantalla podía pasar todas sus pruebas y aun así no entenderse den
 
 - Nuevo `docs/residencia/ux/10-flujos.md`. Contiene:
   - el mapa de 19 flujos leído del código, con pantallas, acciones, lugar de cada acción, toques, lo que viaja de un paso al siguiente, salida y estado final;
-  - las 33 acciones que borran o mueven dinero, con su vuelta atrás;
+  - las 35 acciones que borran o mueven dinero, con su vuelta atrás;
   - la auditoría del estado actual;
   - los 5 flujos que más cuestan, con la recomendación de por cuál empezar.
 - Nuevo contrato de flujo en `product/app/src/flows/`:
   - `registry.ts`: el registro legible por máquina;
-  - `contract.ts`: funciones puras que leen el código como texto;
+  - `contract.ts`: funciones puras que leen el código con el parser de TypeScript;
   - `flowContract.test.ts`: falla si una pantalla no tiene flujo, si un paso apunta a una pantalla que no existe o si una acción que borra o mueve dinero no declara su vuelta atrás. Incluye los tres casos negativos.
   
   No cambia nada visible: vive fuera de `src/ui` y `src/shell` y no se importa desde la app.
@@ -59,4 +59,4 @@ Ninguna.
   - rediseñar flujos o pantallas: eso va en #127 y #141, con los ojos de Ignacio;
   - borrar pantallas;
   - tocar la landing;
-  - arreglar las 3 acciones sin vuelta atrás.
+  - arreglar las 4 acciones sin vuelta atrás.

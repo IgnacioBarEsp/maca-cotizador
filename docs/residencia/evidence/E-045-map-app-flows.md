@@ -10,7 +10,7 @@ La app ahora tiene un mapa de sus tareas, [10 Flujos](../ux/10-flujos.md), y un 
 |---|---|---|
 | Mapa de flujos versionado | No existía | 19 flujos con pasos, lugar de cada acción, toques, lo que viaja de un paso al siguiente, salida y estado final |
 | Pantallas con flujo | Ninguna prueba lo sabía | 24 de 24, vigiladas por `flowContract.test.ts` |
-| Acciones que borran o mueven dinero | Sin inventario | 33 declaradas: 17 confirman, 3 ofrecen «Deshacer», 8 no se guardan hasta otra acción, 2 tienen su inversa a la vista y 3 no tienen vuelta atrás (#141) |
+| Acciones que borran o mueven dinero | Sin inventario | 35 declaradas: 16 confirman, 3 ofrecen «Deshacer», 8 no se guardan hasta otra acción, 4 tienen su inversa a la vista y 4 no tienen vuelta atrás (#141) |
 | Skill de flujos | No había | `flow-design`, activa en los arneses que cargan skills |
 | Paso 0 de 08 | Dato o nombre, modelo mental | Además, la pantalla se ubica en su flujo |
 
@@ -18,7 +18,7 @@ La app ahora tiene un mapa de sus tareas, [10 Flujos](../ux/10-flujos.md), y un 
 
 `product/app/src/flows/` guarda:
 - el registro (`registry.ts`);
-- las funciones que leen el código como texto (`contract.ts`);
+- las funciones que leen el código con el parser de TypeScript (`contract.ts`): ven funciones, funciones flecha y componentes envueltos en `memo` o `forwardRef`, en las carpetas y sus subcarpetas, sin comentarios;
 - la prueba (`flowContract.test.ts`).
 
 La prueba falla en tres casos, y cada uno tiene su caso negativo:
@@ -55,6 +55,6 @@ La recomendación es empezar por el detalle del pedido. El razonamiento está en
 
 | Comprobación | Resultado |
 |---|---|
-| `npx vitest run src/flows` | 7 de 7 |
+| `npx vitest run src/flows` | 8 de 8 |
 | Suite de `product/app` | `npx vitest run`: 600 de 600 en 56 archivos; `node --test`: 9 de 9 |
 | `npx tsc --noEmit` | Sin errores |

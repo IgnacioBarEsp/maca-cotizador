@@ -7,7 +7,7 @@ Issue [#219](https://github.com/IgnacioBarEsp/maca-cotizador/issues/219), 9 de d
 
 Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md), paso 0). Si su flujo no existe, se escribe primero.
 
-**Cómo se contó.** Se hizo un recorrido automatizado de la exportación web a 360 × 800, con el catálogo ficticio y una clienta ficticia, hecho en la mañana del 9 de diciembre y repetido esa noche sobre el `main` con #216 y #218. Cada toque, selección o campo llenado suma 1. «Usual» es el camino corto. «Largo» es el camino con todos sus pasos. F-16 y F-17 se contaron en el código porque el recorrido no los provoca.
+**Cómo se contó.** Se hizo un recorrido automatizado de la exportación web a 360 × 800, con el catálogo ficticio y una clienta ficticia, hecho en la mañana del 9 de diciembre y repetido esa noche sobre el `main` con #216 y #218. Cada toque, selección o campo llenado suma 1. «Usual» es el camino corto. «Largo» es el camino con todos sus pasos. F-14, F-16 y F-17 se contaron en el código: el recorrido no los provoca, y en F-14 se detuvo en el formulario. Los toques de cada flujo quedan en `product/app/src/flows/registry.ts`; las capturas y el guion del recorrido, en la carpeta privada ignorada.
 
 **Lugar** (regla 9 de 08):
 - **dato:** la acción ocurre sobre el dato, en su lugar;
@@ -33,14 +33,14 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
 | F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar | 3 | Dentro de la app |
 | F-13b Volver a entrar y Tu cuenta | Arranque | Hola de nuevo → Tu cuenta | 1 · 5 | Dentro de la app |
-| F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 1 | Fecha guardada |
+| F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 5 (código) | Fecha guardada |
 | F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
 | F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta, aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
-| F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 1 (código) | Ramo nuevo en el Catálogo |
+| F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 2 (código) | Ramo nuevo en el Catálogo |
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
 
-Una venta por WhatsApp completa cuesta **27 toques** y 1 dato escrito, sin contar la clienta nueva. Se suma así: cotizar (10), apartar (6), cobrar el resto (7) y armar y entregar (4).
+Una venta por WhatsApp completa cuesta **25 toques** y 1 dato escrito, sin contar la clienta nueva. Se suma así: cotizar (10), apartar (6), cobrar el resto (5) y armar y entregar (4). El caso largo de cobrar (7) incluye anular un pago y no entra en la venta.
 
 ## Pasos por flujo
 
@@ -119,27 +119,29 @@ El comprobante se comparte desde su pantalla. «Volver a un estado anterior» re
 
 **F-13 y F-13b Clave y cuenta.** La primera vez se crea la clave. Después se entra con ella. «Olvidé mi clave» pide «Borrar lo de este navegador» o «Cancelar». «Tu cuenta» vincula la cuenta y muestra los avisos.
 
-**F-14 Fechas especiales.** Desde Ajustes se agrega o edita una fecha y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. «Quitar fecha» borra sin confirmar.
+**F-14 Fechas especiales.** Desde Ajustes se agrega o edita una fecha y se guarda con «Guardar fecha». El recordatorio abre Precios con la promoción preparada. Cuesta 5 toques: «Agregar fecha especial», nombre, día, mes y «Guardar fecha». «Quitar fecha» borra sin confirmar, y «Restaurar fechas de México» reemplaza las editadas, también sin confirmar.
 
 **F-15 Reglas, Preferencias y Ayuda.** Son filas de Ajustes que llevan a su pantalla y vuelven con ‹ Atrás.
 
 **F-16 Recuperar lo que no se guardó.** Lo que el servidor rechaza se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada aviso se revisa o se quita con «Quitar aviso», sin confirmar. Un pedido que ya no existe muestra un aviso y «Volver».
 
-**F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo.
+**F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
 
 ## Acciones que borran o mueven dinero
 
-El registro declara 33. Cada una tiene una vuelta atrás:
+Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
+
+El registro declara 35. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 17 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
+| Confirmar en su lugar | 16 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
 | «Deshacer» | 3 | Quitar una flor de la cotización y quitar un precio |
 | Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
-| Inversa a la vista | 2 | − y +, y «Guardar pago», que se anula |
-| **Sin vuelta atrás** | 3 | «Quitar fecha», «Quitar aviso» y «Descartar cambios» de Precios |
+| Inversa a la vista | 4 | − y +; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
+| **Sin vuelta atrás** | 4 | «Quitar fecha», «Restaurar fechas de México», «Quitar aviso» y «Descartar cambios» de Precios |
 
-Las tres sin vuelta atrás quedan para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141). Este change solo las describe.
+Las cuatro sin vuelta atrás quedan para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141). Este change solo las describe.
 
 ## Auditoría del estado actual
 
@@ -156,7 +158,7 @@ Fuente: el recorrido de la fase A de alma v2 (#127), hecho en la mañana del 9 d
 | F-09b | 3 · 5 | 2 | — | — | — | — |
 | F-10 | 4 · 15 | 2 | Una ficha a medias se queda como duplicada | — | — | — |
 | F-11 | 8 · 21 | 4 | — | — | Cargar el Excel son tres pasos para una decisión, y el resultado no se ve | — |
-| F-12 y F-14 | 3 · 1 | 3 | — | Fechas especiales rompe la familia de Ajustes | — | «Quitar fecha» y «Descartar cambios» |
+| F-12 y F-14 | 3 · 5 | 3 | — | Fechas especiales rompe la familia de Ajustes | — | «Quitar fecha», «Restaurar fechas de México» y «Descartar cambios» |
 | F-13, F-13b, F-15, F-16, F-17 | 1 a 5 | 1 a 3 | — | — | — | «Quitar aviso» |
 
 Además, en toda la cadena de la cotización al pedido, el mismo ramo cambia de dibujo de una pantalla a otra y los nombres no coinciden.
@@ -173,4 +175,4 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 
 Los siguientes por toques son F-11 (21) y F-10 (15).
 
-**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa de 27 toques la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Rediseñarlo es decisión de Ignacio, en #127 y #141.
+**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa de 25 toques la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Rediseñarlo es decisión de Ignacio, en #127 y #141.

@@ -10,8 +10,8 @@ Cada tarea se marca solo cuando su evidencia existe.
 ## 2. Mapa y contrato
 
 - [x] 2.1 `docs/residencia/ux/10-flujos.md`: 19 flujos, sus pasos, toques, lo que viaja de un paso al siguiente, la salida y el estado final. Evidencia: el archivo.
-- [x] 2.2 `product/app/src/flows/`: registro, contrato y prueba con tres casos negativos (pantalla sin flujo, paso roto y acción sin declarar). Evidencia: `npx vitest run src/flows`, 7 de 7.
-- [x] 2.3 Las 33 acciones que borran o mueven dinero, con su vuelta atrás; las 3 sin vuelta atrás nombran #141. Evidencia: el registro y `10-flujos.md`.
+- [x] 2.2 `product/app/src/flows/`: registro, contrato y prueba con tres casos negativos (pantalla sin flujo, paso roto y acción sin declarar). Evidencia: `npx vitest run src/flows`, 8 de 8, con registros sintéticos y una pantalla escrita como función flecha.
+- [x] 2.3 Las 35 acciones que borran o mueven dinero, con su vuelta atrás; las 4 sin vuelta atrás nombran #141. Evidencia: el registro y `10-flujos.md`.
 
 ## 3. Auditoría y entrega
 

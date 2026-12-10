@@ -1,5 +1,6 @@
-// Contrato de flujo (#219). Funciones puras: leen el código como texto y comparan lo que encuentran con el registro.
-// No importan pantallas ni cambian nada visible; la prueba las corre sobre src/ui y src/shell.
+// Contrato de flujo (#219). Funciones puras: leen el código con el parser de TypeScript y comparan lo que encuentran
+// con el registro. No importan pantallas ni cambian nada visible; la prueba las corre sobre src/ui y src/shell.
+import ts from 'typescript';
 
 export type Tab = 'cotizar' | 'pedidos' | 'clientes' | 'catalogo' | 'ajustes';
 /** Dónde ocurre una acción, según la regla 9 de 08: sobre el dato, en una hoja corta o en otra pantalla. */
@@ -64,65 +65,129 @@ export interface Found {
   file: string;
 }
 
-const COMPONENT = /^(?:export )?(?:default )?function ([A-Z]\w*)/gm;
-const RENDERS_SCREEN = /<(Screen|BackBar)\b/;
-const TAB_ROOT = /tab === '(\w+)' && <([A-Z]\w*)/g;
+function parse({ path, text }: SourceFile): ts.SourceFile {
+  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind);
+}
+
+function unwrap(node: ts.Expression): ts.Expression {
+  return ts.isParenthesizedExpression(node) ? unwrap(node.expression) : node;
+}
+
+/** Un valor que es un componente: una función flecha, una expresión `function` o una de ellas envuelta en `memo(…)` o `forwardRef(…)`. */
+function isComponentValue(node: ts.Expression): boolean {
+  const value = unwrap(node);
+  if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) return true;
+  return ts.isCallExpression(value) && value.arguments.some((argument) => isComponentValue(argument));
+}
+
+/** Los componentes del nivel superior de un archivo: `function Nombre`, `const Nombre = () =>` y sus variantes exportadas. */
+function components(source: ts.SourceFile): { name: string; node: ts.Node }[] {
+  const found: { name: string; node: ts.Node }[] = [];
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && /^[A-Z]/.test(statement.name.text)) {
+      found.push({ name: statement.name.text, node: statement });
+    } else if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        const { name, initializer } = declaration;
+        if (ts.isIdentifier(name) && /^[A-Z]/.test(name.text) && initializer && isComponentValue(initializer)) {
+          found.push({ name: name.text, node: initializer });
+        }
+      }
+    }
+  }
+  return found;
+}
+
+function visit(node: ts.Node, each: (node: ts.Node) => void): void {
+  each(node);
+  ts.forEachChild(node, (child) => visit(child, each));
+}
+
+function contains(node: ts.Node, test: (node: ts.Node) => boolean): boolean {
+  let hit = false;
+  visit(node, (child) => {
+    if (!hit && test(child)) hit = true;
+  });
+  return hit;
+}
+
+function jsxTag(node: ts.Node): string | null {
+  if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) return node.tagName.getText();
+  if (ts.isJsxElement(node)) return node.openingElement.tagName.getText();
+  return null;
+}
+
+const SCREEN_TAGS = new Set(['Screen', 'BackBar']);
+
+/** La raíz de una pestaña en el shell: `tab === 'pedidos' && <OrdersScreen … />`. */
+function tabRoot(node: ts.Node): string | null {
+  if (!ts.isBinaryExpression(node) || node.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) return null;
+  const left = unwrap(node.left);
+  if (!ts.isBinaryExpression(left) || left.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken) return null;
+  if (!ts.isIdentifier(left.left) || left.left.text !== 'tab' || !ts.isStringLiteral(left.right)) return null;
+  return jsxTag(unwrap(node.right));
+}
 
 /**
- * Una pantalla es un componente que dibuja `<Screen>` o `<BackBar>`, o la raíz de una pestaña en el shell.
- * Los componentes se cortan en cada `function Nombre(` del nivel superior del archivo.
+ * Una pantalla es un componente del nivel superior que dibuja `<Screen>` o `<BackBar>`, o la raíz de una pestaña en
+ * el shell. El parser ve funciones, funciones flecha y componentes envueltos; los comentarios no cuentan.
  */
 export function discoverScreens(files: SourceFile[]): Found[] {
   const found = new Map<string, Found>();
-  for (const { path, text } of files) {
-    const hits = [...text.matchAll(COMPONENT)];
-    hits.forEach((hit, index) => {
-      const name = hit[1] ?? '';
-      const end = hits[index + 1]?.index ?? text.length;
-      if (RENDERS_SCREEN.test(text.slice(hit.index, end))) found.set(name, { name, file: path });
+  const owners = new Map<string, string>();
+  const roots: string[] = [];
+  for (const file of files) {
+    const source = parse(file);
+    for (const { name, node } of components(source)) {
+      owners.set(name, file.path);
+      if (contains(node, (child) => SCREEN_TAGS.has(jsxTag(child) ?? ''))) found.set(name, { name, file: file.path });
+    }
+    visit(source, (node) => {
+      const root = tabRoot(node);
+      if (root) roots.push(root);
     });
   }
-  const components = new Map<string, string>();
-  for (const { path, text } of files) for (const hit of text.matchAll(COMPONENT)) components.set(hit[1] ?? '', path);
-  for (const { text } of files) {
-    for (const hit of text.matchAll(TAB_ROOT)) {
-      const name = hit[2] ?? '';
-      const file = components.get(name);
-      if (file && !found.has(name)) found.set(name, { name, file });
-    }
+  for (const name of roots) {
+    const file = owners.get(name);
+    if (file && !found.has(name)) found.set(name, { name, file });
   }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const VERB = '(?:Borrar|Quitar|Eliminar|Anular|Descartar|Cancelar pedido|Cancelar cotización|Liquidar|Pagó todo|Guardar pago|Guardar venta|Confirmar pedido|Olvidé mi clave)';
-const LITERALS = [
-  new RegExp(`'(${VERB}[^'\\n]*)'`, 'g'),
-  new RegExp(`"(${VERB}[^"\\n]*)"`, 'g'),
-  new RegExp('`(' + VERB + '[^`]*)`', 'g'),
-  new RegExp(`>\\s*(${VERB}[^<{\\n]*?)\\s*<`, 'g'),
+/** Los comienzos de etiqueta que borran o mueven dinero. Una etiqueta nueva con otro verbo se agrega aquí (design.md de #219). */
+export const GUARDED_VERBS = [
+  'Borrar', 'Quitar', 'Eliminar', 'Anular', 'Descartar', 'Restaurar', 'Salir sin guardar', 'Cancelar pedido',
+  'Cancelar cotización', 'Liquidar', 'Pagó todo', 'Guardar pago', 'Guardar venta', 'Confirmar pedido', 'Olvidé mi clave',
 ];
+const STARTS = new RegExp(`^(?:${GUARDED_VERBS.join('|')})`);
 
-/** Escribe una etiqueta con sus partes variables como «…», para que el registro la nombre una sola vez. */
-export function normalizeLabel(raw: string): string {
-  return raw.replace(/\$\{[^}]*(\{[^}]*\}[^}]*)*\}/g, '…').replace(/\s+$/, ' …').trim();
+/** Un texto de JSX con sus partes variables como «…»: `<Text>Quitar {name}</Text>` es «Quitar …». */
+function jsxLabel(element: ts.JsxElement): string | null {
+  if (!element.children.some((child) => ts.isJsxText(child) && child.text.trim())) return null;
+  const text = element.children
+    .map((child) => (ts.isJsxText(child) ? child.text : ts.isJsxExpression(child) && !child.expression ? '' : '…'))
+    .join('');
+  return text.replace(/\s+/g, ' ').trim();
 }
 
-/** Quita los comentarios, para que un ejemplo escrito en uno no cuente como etiqueta. */
-export function stripComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1');
+/** Un literal con sus partes variables como «…»; un espacio final es una concatenación: `'Quitar ' + name` es «Quitar …». */
+function literalLabel(node: ts.Node): string | null {
+  let raw: string;
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) raw = node.text;
+  else if (ts.isTemplateExpression(node)) raw = node.head.text + node.templateSpans.map((span) => `…${span.literal.text}`).join('');
+  else return null;
+  return raw.replace(/\s+$/, ' …').trim();
 }
 
-/** Las etiquetas que borran o mueven dinero, leídas de los textos del código. */
+/** Las etiquetas que borran o mueven dinero, leídas de los textos del código; los comentarios no cuentan. */
 export function discoverGuardedLabels(files: SourceFile[]): Found[] {
   const found = new Map<string, Found>();
-  for (const { path, text: raw } of files) {
-    const text = stripComments(raw);
-    for (const pattern of LITERALS) {
-      for (const hit of text.matchAll(pattern)) {
-        const name = normalizeLabel(hit[1] ?? '');
-        found.set(`${path}|${name}`, { name, file: path });
-      }
-    }
+  for (const file of files) {
+    visit(parse(file), (node) => {
+      const name = ts.isJsxElement(node) ? jsxLabel(node) : literalLabel(node);
+      if (name && STARTS.test(name)) found.set(`${file.path}|${name}`, { name, file: file.path });
+    });
   }
   return [...found.values()].sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
 }
