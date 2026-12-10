@@ -13,7 +13,7 @@ import {
   type PullResponse,
   type RemoteRecord,
 } from '../../shared/src/protocol/types';
-import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord } from '../../shared/src/domain/dictionary';
+import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
 import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
@@ -277,6 +277,8 @@ async function planOperation(
       const before = parseFields(current);
       const immutable = changedImmutableField(op.entity, before, op.fields);
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
+      // The retention cleared it: no device may write a personal datum back (D-019, #97).
+      if (before.anonymizedAt && writesPersonalField(op.entity, op.fields)) return invalid(op, 'anonymized', current);
       const merged = { ...before, ...op.fields };
       if (op.entity === 'order' && before.state !== 'entregado' && merged.state === 'entregado' && !('deliveryHistory' in op.fields)) {
         // Preview v0.3.0 sent the delivery as scalar fields. Preserve it with the same append rule.
@@ -428,6 +430,8 @@ async function prepareOrder(
     if (origin !== 'mostrador') return invalid(op, 'bad_quote_origin', null);
     const counter = op.counterQuote;
     if (quote && before?.status !== 'borrador') return invalid(op, 'bad_state_transition', null);
+    // The retention cleared the draft: a counter sale would write its personal fields back (D-019, #97).
+    if (before?.anonymizedAt) return invalid(op, 'anonymized', null);
     const chained = quote && counter.prevOpId != null && quote.last_op_id === counter.prevOpId && quote.updated_by === device.code;
     if (counter.baseRevision !== quoteRevision && !chained) return invalid(op, 'stale_quote_revision', null);
     accepted = counter.fields;

@@ -7,6 +7,9 @@ export const BACKUP_FORMAT = 1;
 export const PAGE_SIZE = 500;
 /** Complete daily backups kept in KV (D-036). */
 export const KEEP_BACKUPS = 30;
+/** Complete monthly backups without personal data kept in KV (ADR 5.5, #97). */
+export const KEEP_MONTHLY_BACKUPS = 12;
+export const MONTHLY_PREFIX = 'mensual-';
 export const BACKUP_PREFIX = 'respaldo/';
 export const STATUS_KEY = 'respaldo/estado';
 /** Erasure log written by the Worker when a client is deleted: ids and dates only. */
@@ -75,13 +78,23 @@ const MAGIC = [0x4d, 0x52, 0x31]; // "MR1"
 const RSA_OAEP = { name: 'RSA-OAEP', hash: 'SHA-256' } as const;
 /** 3072-bit modulus, as the key script generates: 384 bytes, 512 base64url characters. */
 const MIN_MODULUS_CHARS = 512;
-const BACKUP_ID = /^\d{4}-\d{2}-\d{2}$/;
+const BACKUP_ID = /^(?:\d{4}-\d{2}-\d{2}|mensual-\d{4}-\d{2})$/;
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const EPOCH = /^[0-9a-f]{32}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 
+/** A daily id «AAAA-MM-DD» or a monthly one «mensual-AAAA-MM». */
 export function isBackupId(id: string): boolean {
   return BACKUP_ID.test(id);
+}
+
+export function isMonthlyId(id: string): boolean {
+  return id.startsWith(MONTHLY_PREFIX);
+}
+
+/** The monthly backup of the month of a daily id. */
+export function monthlyIdOf(dailyId: string): string {
+  return `${MONTHLY_PREFIX}${dailyId.slice(0, 7)}`;
 }
 
 export function chunkKey(id: string, table: BackupTable, index: number): string {

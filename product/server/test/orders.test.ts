@@ -159,6 +159,21 @@ describe('orders on the Worker', () => {
     expect(JSON.parse((await serverRecord('quote', quote))!.fields).status).toBe('aceptada');
   });
 
+  it('refuses a counter sale over a draft the retention anonymized (#97)', async () => {
+    const user = await newClient();
+    const quote = id();
+    const draft = quoteFields(user, 1000, { entry: 'mostrador', status: 'borrador' });
+    expect((await send(user, op(user, 'quote', quote, 'create', draft))).results[0]?.status).toBe('applied');
+    await env.DB.prepare("UPDATE records SET fields = json_set(json_remove(fields, '$.imageKeys'), '$.anonymizedAt', '2026-11-28T00:00:00Z') WHERE entity = 'quote' AND id = ?").bind(quote).run();
+    const accepted = { ...draft, status: 'aceptada', acceptedAt: '2026-11-26T19:00:00Z' };
+    const oid = id();
+    const fields = orderFields(user, quote, accepted, { folio: user.link.deviceCode + '-0001', state: 'confirmado' });
+    const create = op(user, 'order', oid, 'create', fields, { counterQuote: { fields: accepted, baseRevision: 1 }, initialPayment: { id: id(), fields: paymentFields(user, oid, 400) } });
+    expect((await send(user, create)).results[0]).toMatchObject({ status: 'invalid', reason: 'anonymized' });
+    expect(JSON.parse((await serverRecord('quote', quote))!.fields)).toMatchObject({ status: 'borrador', anonymizedAt: '2026-11-28T00:00:00Z' });
+    expect(await serverRecord('order', oid)).toBeNull();
+  });
+
   it('rejects forged inherited fields and keeps the quote reserved after deletion', async () => {
     const user = await newClient();
     const { create, oid, quote, fields } = await ownOrder(user);

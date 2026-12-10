@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "retention-anonymization",
+  "issue": 97,
+  "reviewedOn": "2026-12-09",
+  "evidenceRef": "docs/residencia/evidence/E-041-retention-anonymization.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "Ya enlaza la guía 06; este change la actualiza con la retención diaria, su estado, la copia mensual y el paso tras restaurar.",
+      "canonicalSources": [
+        "docs/residencia/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "La retención ya estaba en el plan (#97); entregables y plazos se mantienen.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Los plazos de retención ya están en las preguntas para MACA (D-029); este change no agrega preguntas.",
+      "canonicalSources": [
+        "docs/residencia/ux/05-plan-de-experiencia-maca.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La corrida con las cuentas de MACA va con #65; la cola del piloto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "reviewed-no-change",
+      "rationale": "El avance queda en #97 y en E-041; la versión del Worker se registra al desplegar.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La retención de datos personales ya estaba en el alcance de privacidad; no cambian cotizaciones, pedidos ni titulación.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    }
+  ]
+}
