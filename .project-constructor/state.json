@@ -353,7 +353,7 @@
       "sourceHash": "9ac4c69193077e55b10cbc8a36523fb21dab1cd03a71fc2f0c08c28d345f49de"
     },
     ".project-os/debt/registry.json": {
-      "hash": "b49d0b3eb64e3b06a044199f1cd26ba969f8661193692c7b4e6d6c9d9e17293f",
+      "hash": "16e6f68e8b7d79cd70ff2c0f155e3b1f00b6edc404c5ddb4413456fa2722495b",
       "id": "debt-registry",
       "owner": "project",
       "seeded": true,
@@ -673,7 +673,7 @@
       "sourceHash": "134da2ce2ede59e1db25208668197d15ad78dd79fdcc56f978f2c85a683c01b7"
     }
   },
-  "lastTransaction": "tx-2026-12-10T04-37-38-239Z-a3894bdc",
+  "lastTransaction": "tx-2026-12-10T18-34-26-679Z-0d258f01",
   "packageHash": "0e2827bcb999f8b696af5e4fc0fe87440d0a316d0afbbdbbe8a059aea9fa3f09",
   "packageHashAlgorithm": "sha256-tree-v1",
   "packageName": "create-project-engineering-os",

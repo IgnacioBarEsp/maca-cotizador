@@ -16,7 +16,7 @@
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "docs/residencia/tesis/README.md, los capítulos I a VI, el resumen, la introducción, las conclusiones, los anexos, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 8 pass y 0 fail; node scripts/thesis/exportar.mjs --cover <archivo privado> generó dist/tesis.docx y dist/tesis.pdf de 155 páginas, ignorados por Git. La versión entregada al asesor interno (SHA-256 aa42b6f142da01de43e709b10ac9df0f5844ee10096e4d5dd0d042f2474d4167) se guardó en la carpeta privada de la tesis (8 dic 2026).",
+      "evidence": "docs/residencia/tesis/README.md, los capítulos I a VI, el resumen, la introducción, las conclusiones, los anexos, docs/residencia/04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 8 pass y 0 fail; node scripts/thesis/exportar.mjs --cover con un archivo privado generó dist/tesis.docx y dist/tesis.pdf de 155 páginas, ignorados por Git. La versión entregada al asesor interno (SHA-256 aa42b6f142da01de43e709b10ac9df0f5844ee10096e4d5dd0d042f2474d4167) se guardó en la carpeta privada de la tesis (8 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
@@ -54,9 +54,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
-      "justification": "Pendiente: la revisión independiente de la ronda desde e50cdeb se hará con Codex el 10 de diciembre de 2026; OpenCode agotó su cuota gratuita y Gemma 4 12B local no produjo una revisión útil.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-047-thesis-adversarial-review.md",
+      "justification": "CX-T01 y CX-T01r2 independientes; CX-T01d verificó las correcciones. Quedan 0 Blockers y 0 Majors; Minor 3 en deuda y Q-03 pendiente de Ignacio.",
       "profileCondition": null
     },
     {
@@ -91,8 +91,8 @@
     "justification": "Change de documentación."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-047-thesis-adversarial-review.md",
     "blockers": 0,
     "majors": 0
   },
