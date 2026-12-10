@@ -2,7 +2,7 @@
 
 Estos entregables resumen **quién usa el sistema, a quién afecta y qué necesita cada uno**, a partir de evidencia observada. Cada documento respalda decisiones de diseño concretas. No se crean documentos para llenar una lista.
 
-Actualizado: **27 de noviembre de 2026**. El plan de experiencia de #110 incorpora el guion de sesión de #112. Los entregables 01 a 04 son del 29 de septiembre (#90) y cubren el issue #30.
+Actualizado: **9 de diciembre de 2026**. Desde #216, 08 es la única fuente de diseño; 07 y 09 son historia. El plan de experiencia de #110 incorpora el guion de sesión de #112. Los entregables 01 a 04 son del 29 de septiembre (#90) y cubren el issue #30.
 
 ## Entregables
 
@@ -14,8 +14,9 @@ Actualizado: **27 de noviembre de 2026**. El plan de experiencia de #110 incorpo
 | [04 Historias de usuario](04-historias-de-usuario.md) | Historias con criterios de aceptación enlazados a requisitos y decisiones | Requisitos de [02](../02-requirements.md) |
 | [05 Plan de experiencia](05-plan-de-experiencia-maca.md) | Dirección B, glosario, flujos, definición de terminado y guion de la prueba con MACA | D-045 a D-047 |
 | [06 Evaluación de herramientas de diseño](06-evaluacion-herramientas-diseno.md) | Decisiones de movimiento, hápticos y web móvil aplicadas al cotizador | D-047 |
-| [07 Contrato visual](07-contrato-visual.md) | La tarjeta del cliente como norma, las piezas compartidas y la prueba que impide volver a un diseño genérico | D-046 |
-| [08 Protocolo de diseño](08-protocolo-de-diseno.md) | Cómo se diseña toda pantalla: modelo mental primero, una tarea por pantalla, presupuesto de elementos, «se entiende al verlo», prototipo con elección de Ignacio, autoauditoría y la mitad de diseño de la revisión adversarial |
+| [07 Contrato visual](07-contrato-visual.md) | **Histórico.** La tarjeta del cliente como norma y las piezas compartidas de noviembre | D-046 |
+| [08 Sistema de diseño](08-protocolo-de-diseno.md) | **La única fuente para diseñar la app:** tokens, diez reglas, patrones con su alcance y cómo se diseña en dos rondas | #216 |
+| [09 Aprendizajes de #121](09-aprendizajes-121.md) | **Histórico.** Lo que se aprendió diseñando Precios y descuentos | #121, #154 |
 
 El [guion de cinco encargos desde un ramo](05-plan-de-experiencia-maca.md#plan-10--validación-con-maca) compara la hoja y la app. [E-015](../evidence/E-015-build-quoter.md) registra las pruebas locales, la API de QA con dos cuentas y la CPU del Worker.
 

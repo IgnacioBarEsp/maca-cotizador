@@ -8,8 +8,6 @@ alwaysApply: false
 
 Generated from `.project-os/path-rules.json`; edit the canonical source.
 
-- Before changing anything visible, even for a small request, read docs/residencia/ux/08-protocolo-de-diseno.md.
-- First ask whether fixing a value or a name solves it. Run the cold-open and first-glance tests as signals: a florist who knows the shop states the purpose, and on a blurred copy the action is not seen before what matters; record the real verdict.
-- Stay within 12 visible elements, no how-to lines, the sizes of the closest approved screen, one existing gold gesture and the house patterns.
-- Alternatives only in round one (one is the simplest house version), then change only what Ignacio asked; he chooses before code.
-- Reviews of visible changes always include the design half.
+- Before changing anything visible in the app, read docs/residencia/ux/08-protocolo-de-diseno.md: tokens, ten rules and patterns with their scope. The landing is closed (#195); its notes live in landing/README.md.
+- First ask whether fixing a value or a name solves it; round one shows 2-3 structures captured at 360 x 800 with the four questions answered, and Ignacio chooses before code.
+- Reviews of visible changes always include the design half, using the four questions and the minimums of 08.

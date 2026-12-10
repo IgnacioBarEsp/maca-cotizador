@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 216,
+  "change": "consolidate-design-system",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 20 passed y 0 failed, incluido consolidate-design-system con cuatro requisitos modificados (9 dic 2026, después de la revisión adversarial).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/ux/08-protocolo-de-diseno.md (104 líneas), 07 y 09 con el aviso de histórico, docs/residencia/ux/README.md, el índice de docs/residencia/README.md, E-043 y la fila de la historia existen. node scripts/check-residency-state.mjs --change consolidate-design-system: PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre 08, docs/residencia/README.md, E-043 y los archivos del change: 73 enlaces y 0 rotos (9 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "08 está a dos saltos de README.md: docs/residencia/README.md lo enlaza en su índice desde la corrección m5 de la revisión. AGENTS.md no llega a dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "08 y E-043 describen reglas y pantallas con datos ficticios; los prototipos y las capturas viven solo en la carpeta privada ignorada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 32 de 32 (9 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos del «Design gate», de la regla ui-design y de la skill de revisión.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "La matriz de capacidades no cambia; los espejos solo acortan secciones generadas desde .project-os/instructions.md, path-rules.json y skills.json.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:check: opsx-check sin FAIL; las skills y comandos de OpenSpec no cambian.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor: sin FAIL; los WARN son el árbol con el change en curso y la sincronización de deuda con GitHub.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "Una segunda corrida de project-os sync no planea cambios: create=0, update=0, delete=0 y state estable.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/216",
+      "justification": "Issue con historia original y sección enriquecida; npm run sdd:ready:propose -- --issue 216: 13 PASS y 0 FAIL (9 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-043-consolidate-design-system.md",
+      "justification": "Revisión independiente en contexto limpio, con sus dos mitades, código y diseño: 0 Blockers, 3 Majors, 9 minors y 3 preguntas. Los 3 Majors (gate que no leía la tabla, requisito de botones y avisos en conflicto, tokens y detalles de la casa ausentes en 08) y los 9 minors se corrigieron y se volvieron a validar; las preguntas se respondieron. Tabla en E-043, sección «Revisión adversarial».",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-043-consolidate-design-system.md",
+      "justification": "No toca product/ ni landing/. designContract.test.ts pasa 122 de 122 sin cambios; la auditoría de sus aserciones en conflicto, ahora con 7 puntos, queda en E-043 para #127.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/consolidate-design-system/residency-state-review.json",
+      "justification": "Seis guías revisadas el 9 de diciembre de 2026, sin cambios; 08 es la única fuente de diseño y la historia registra el hito.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/consolidate-design-system/brownfield-baseline.md",
+      "justification": "Cuatro derivas: el lápiz y el moño de #208 superan la decisión 3 y el borrador; los límites de 12 son de pantallas concretas; REGLAS.md ya estaba en el checkout principal.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/consolidate-design-system/design.md",
+      "justification": "Degradación declarada: la prueba en frío deja de ser obligatoria; la revisión adversarial conserva su mitad de diseño con las cuatro preguntas. Las aserciones de designContract.test.ts que contradicen 08 siguen hasta #127.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/consolidate-design-system/design.md",
+      "justification": "Revertir el PR restaura 07, 08, 09, las instrucciones, el hook y el gate; project-os sync regenera los espejos desde la fuente revertida, como se comprobó al regenerarlos en este change.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y correr project-os sync.",
+    "status": "verified",
+    "evidence": "Los espejos se generan desde .project-os/; revertir la fuente y sincronizar los deja como en main.",
+    "justification": "Change de documentación y arneses, sin datos ni servicios."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-043-consolidate-design-system.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

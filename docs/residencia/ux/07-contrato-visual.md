@@ -1,3 +1,5 @@
+> Histórico; no se usa para diseñar; la fuente es [08](08-protocolo-de-diseno.md) (#216, 9 dic 2026).
+
 # Contrato visual de las pantallas de MACA
 
 Estado al 28 de noviembre de 2026. Complementa la dirección B del [plan de experiencia](05-plan-de-experiencia-maca.md) (D-046).

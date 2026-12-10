@@ -1,167 +1,104 @@
-# Protocolo de diseño de MACA
+# Sistema de diseño de MACA
 
-Es obligatorio para toda pantalla nueva, todo rediseño y todo agregado visible, lo haga una persona o un agente (Codex, OpenCode, Claude). Complementa el [contrato visual](07-contrato-visual.md) y la visión del issue [#144](https://github.com/IgnacioBarEsp/maca-cotizador/issues/144). Nació el 30 de noviembre de 2026, cuando Ignacio comparó la primera propuesta de Precios y descuentos (#121) con su versión final.
+Es la única fuente para diseñar o cambiar algo visible de la app. El contrato visual ([07](07-contrato-visual.md)),
+los aprendizajes de #121 ([09](09-aprendizajes-121.md)) y las reglas de calibración R1 a R28 son historia: explican
+cómo se llegó aquí y no se leen para diseñar. La landing está cerrada (#195) y sus notas viven en `landing/README.md`.
 
-## Por qué existe
+## 1. Tokens
 
-En #121, la primera propuesta tenía 3 pantallas para una sola tarea, unos 25 elementos, líneas de ayuda y controles de porcentaje. La versión de Ignacio tiene 1 pantalla, unos 12 elementos y ningún texto de ayuda. Las reglas ya existían, pero fallaron por cinco razones:
+Viven en `product/app/src/ui/theme.ts`. Un prototipo usa solo tokens de ese archivo; esta tabla fija el papel de los que se usan al diseñar.
 
-1. **No estaban donde se diseña.** La investigación de anti-slop vivía en una carpeta privada y «Se entiende al verlo», en una rama sin fusionar.
-2. **Eran prohibiciones visuales** (sin píldoras, sin tarjetas) y no un proceso que empezara por cómo piensan las floristas. El error de fondo fue de concepto: «Al 80 %» es un nombre y lo que se edita es un factor (D-012).
-3. **Cada ronda de comentarios sumaba texto** («explícalo en la pantalla») en vez de cambiar el diseño.
-4. **Las specs obligaban a poner texto** («the screen SHALL explain…»), y lo que dice la spec se programa.
-5. **No había un límite medible** de elementos ni de líneas de texto.
+| Token | Valor | Papel único |
+|---|---|---|
+| `cream` | `#F5F1EA` | Toda superficie de pantalla, hoja o globo |
+| `ink` | `#2E4A63` | Títulos, nombres, cifras y acciones |
+| `blue` | `#4A6D8C` | La opción que conserva o vuelve («Conservar», «Cancelar») y las acciones de texto |
+| `text` / `muted` | `#4A4A4A` / `#5E6873` | Contenido / dato secundario |
+| `line` | `#D9DAD7` | Divisor fino y trazo de la cinta |
+| `clientEditable` | `#7D8A96` | El subrayado y el lápiz de lo editable (regla 7) |
+| `gold` | `#C9A227` | El único acento. Con 2.15:1 sobre crema nunca lleva solo un estado: va con una palabra o una forma |
+| `goldText` | `#755B00` | El dorado cuando es texto |
+| `priceSelected` | `#F1E5C3` | La fila elegida de Precios y descuentos (tabla 3) |
+| `paper` | `#FFFDF9` | La tarjeta que recibe la clienta y la barra de pestañas |
+| `danger` | `#9B2C2C` | Errores y cancelaciones |
 
-El 30 de noviembre de 2026 el protocolo se recortó después de 12 rondas de la calculadora de #121: varias reglas empujaban a agregar texto, tamaño y adornos. El detalle está en los [aprendizajes de #121](09-aprendizajes-121.md). **Una regla nueva entra solo si quita o aclara otra.**
+| Letra | Tamaño | Papel único |
+|---|---|---|
+| Serif `display` | 28/33 | El nombre de lo que se ve: el título |
+| Serif `bigPrice` | 32/38 | La cifra protagonista |
+| Serif `title` | 22/28 | Una cifra dentro de una hoja o de una fila de pagos |
+| Serif `heading` | 18/24 | Un nombre en una fila, o el paso que avanza |
+| Sans `body` | 15/22 | Contenido, opciones y datos |
+| Sans `small` | 13/19 | Dato secundario bajo una fila |
+| Sans `strong` | 15, peso 600 | «‹ Atrás», las filas de acción y el nombre de un interruptor |
+| Sans `button` | 15.5, peso 700 | La etiqueta de un botón o de una acción de texto suelta |
 
-## Paso 0. El problema y el modelo mental, antes de dibujar
+La sans de 17 px de los prototipos de las pantallas 1 y 2 no es un token: un prototipo usa `body`.
+Mínimos: margen 20, objetivo táctil 48, contraste de texto 4.5:1 y de controles 3:1, legible con el texto al 200 %.
+Detalles de la casa (`product-experience`): fecha «8 de diciembre», con el año solo si no es el actual; hora «11:17 p. m.»;
+comillas «»; singular con 1; ninguna cifra sola en su línea.
 
-1. **¿Se arregla con el dato?** Antes de diseñar una pantalla o una herramienta, pregunta si el problema se resuelve corrigiendo un dato, un nombre o un valor inicial. En #121, «Al 80 %» cobraba en realidad el 69 %. Renombrarlo a «Al 69 %» resolvía el origen, y la calculadora quedó como un extra.
-2. **El modelo mental.** Escribe en 3 líneas cómo piensan las floristas la tarea: qué palabras usan, qué unidades y qué cambian. Cita la fuente: el deck, el Excel, una entrevista o una decisión D-xxx. **El diseño sigue ese modelo, no el modelo de datos.**
+## 2. Diez reglas
 
-- Ejemplo de #121: «Nombran sus precios por porcentaje ("Al 100 %"). En su Excel cada uno es su costo × un factor (× 2.6, × 1.8, × 1.75). Lo que cambian es el factor».
+Son diez como máximo. Una regla nueva reemplaza a otra o se funde con ella.
 
-## Paso 1. Una tarea, una pantalla, con presupuesto
+1. **Una tarea y un protagonista.** El título nombra lo que se ve. Lo más grande es el dato que responde «¿qué es?» o «¿cómo va?».
+2. **Crema plana.** Se agrupa con aire. Sin cajas, sombras ni fondos. Divisores solo entre 4 filas iguales o más.
+3. **Dos letras, dos papeles.** La serif nombra: títulos, ramos, clientas, cifras y el paso o la fila que lleva a otro lugar por su nombre. La sans dice todo lo demás: un verbo que actúa aquí y lo que la florista escribió. Sin negritas en el contenido.
+4. **La acción pesa menos que el dato y vive junto a lo que mueve.** Texto o contorno. Lleno solo en la única acción de una pantalla de utilidad, como la clave. Nunca sola al fondo, después de un hueco.
+5. **Un dorado, con significado:** elegido, pagado o hecho. El moño es la firma de la casa: corona Ajustes y marca un logro o una relación (tabla 3). Nunca adorna una pantalla de trabajo.
+6. **Un símbolo, un significado.** En una pantalla, cada forma dice una sola cosa.
+7. **Editable es un subrayado fino con el lápiz al final,** solo en lo que se cambia seguido. Se edita ahí mismo, con su misma letra.
+8. **Palabras de florista, pocas.** Una idea por línea, ninguna línea de ayuda y nada repetido. Se explica con un dato.
+9. **Cada acción en su lugar.** Sobre el dato: un cambio corto y reversible. En una hoja corta: capturar de 2 a 4 datos. En otra pantalla: trabajo largo. Deshacer antes que confirmar, con lo usual ya puesto.
+10. **Mostrar no mueve el esqueleto.** Lo que se abre va encima y se cierra de forma obvia: un globo anclado a su control para leer algo breve, una hoja para capturar y la ventana de la casa, nacida de su control, para confirmar.
 
-- **Una tarea = una pantalla.** No se reparte en hojas, pasos ni pantallas extra salvo que la tarea de verdad tenga pasos (como el asistente de pedidos).
-- **Presupuesto:** 12 elementos visibles como máximo en 360 × 800, contando filas, controles, textos y la imagen protagonista. La barra de pestañas no cuenta. Una lista de datos propios que crece (clientas, pedidos) cuenta como un solo elemento, y cada una de sus filas lleva 3 piezas como máximo. Las filas fijas, como los precios de E1, sí cuentan una por una.
-- **0 líneas de ayuda por defecto.** Una línea de ayuda dice cómo usar algo («toca aquí», «desliza para…»). También es ayuda una frase que enseña un concepto, como «Multiplicado por 2.60, tu precio completo es $520». Cada una se justifica por escrito, y solo si ninguna alternativa de diseño lo resuelve.
-- **Nada redundante.** Si algo ya se ve (por ejemplo, el factor base en la cuenta de arriba), no se repite en otra fila.
+## 3. Patrones y su alcance
 
-## Paso 2. Que se entienda al verlo, sin instrucciones
+Un patrón se usa solo donde dice «Sí». Parecerse a otra pantalla no es razón para copiarle una pieza.
 
-- **El nombre dice el efecto.** Un interruptor nombra su estado encendido («Reducir movimiento»).
-- **Lo editable se nota por un subrayado fino**, no por un «toca aquí».
-- **Fila nueva:** solo se ven tenues los valores que se escriben (nombre, factor). Lo calculado (precio, «ganas $0») y las etiquetas («ganas», «×», «$») van normales y se recalculan en vivo.
-- **Se explica con un dato,** no con un párrafo: «Te cuesta $200, lo vendes en $520».
-- **Lenguaje de florería,** nunca de sistema.
-- **El título dice para qué sirve.** Si no alcanza, primero se cambia el título. Solo entonces se admite una línea de propósito, que dice el para qué y nunca el cómo.
-- **Prueba en frío.** A alguien que no diseñó la pantalla se le muestra solo la captura. Debe poder decir en una frase para qué sirve y qué pasa al tocar la acción principal.
-  - **Quien la ve es una florista del taller:** conoce su oficio, su Excel (costo × factor), sus precios y las pestañas de la app, pero nunca vio esta pantalla.
-  - Las dudas que ella resolvería con su oficio, o que Ignacio resuelve al enseñarle la app, no se arreglan con texto.
-  - Una pantalla que muestra datos propios (una clienta, un pedido, la lista de precios) suele pasar sola, porque sus datos dicen de qué se trata.
-- **Jerarquía.** Antes de dibujar, se escribe qué es lo importante (el dato o la respuesta) y cuál es la acción principal. Hay tres niveles como máximo (contrato visual 07).
-  - **Tamaños:** se copian los de la pantalla aprobada más parecida, como Precios y descuentos E1 o la ficha de la clienta, en vez de inventar unos nuevos. Si todo es grande, nada destaca: lo importante no compite con otro elemento del mismo peso ([NN/g, «Visual Hierarchy in UX»](https://www.nngroup.com/articles/visual-hierarchy-ux-definition/)).
-  - **Contraste:** la jerarquía funciona en gris antes que en color. Si todo contrasta, nada destaca. El dorado nunca es la única señal.
-  - **Agrupar:** primero con espacio y después, solo si hace falta, con líneas o fondos.
-  - **La acción no le gana a lo importante.** Un botón oscuro y ancho atrapa el ojo antes que la respuesta, así que se usa contorno o texto.
-  - **Prueba del primer vistazo:** se desenfoca la captura, como al entrecerrar los ojos ([NN/g, «Squint Test»](https://www.nngroup.com/videos/squint-test/)), y alguien que no la diseñó dice las tres zonas que ve primero.
-    - **Falla** si la acción se ve antes que lo importante, o si lo importante no aparece entre las tres.
-    - Que el título o la foto se vean primero está bien.
-    - Que una acción tranquila, como el «+» de una lista, quede fuera de las tres también está bien.
-    - Lo hace `npm run design:cold-open -- … --orden "<lo importante>|<el control>|<la acción>"`.
-- **Las pruebas son señales, no compuertas.** Muestran dudas reales; quien decide es Ignacio. Se registra el veredicto real. Si falla y Ignacio eligió ese diseño, se anota «aceptado por Ignacio» con su razón.
-- **Una acción, un efecto.** El botón dice lo que hace y no se adelanta a decisiones de las floristas. En la calculadora de #121, «Agregar este precio» agrega; no ofrece cambiar el precio que ya tienen.
+| Patrón | Sí | No |
+|---|---|---|
+| Cinta de pie con etapas | El detalle de algo que avanza (pedido, cotización) | Listas y formularios |
+| Paso-acción (círculo de tinta y nombre en serif) | Avanzar una etapa dentro de la cinta | Confirmar una hoja o un formulario |
+| Punto lleno y aro vacío | Pagado y falta, hecho y pendiente, en la cinta | Elegir una opción |
+| Fila con check de tinta | Elegir una entre pocas opciones | Mostrar un estado |
+| Fila en crema dorado | La fila elegida de Precios y descuentos | Cualquier otra selección |
+| Fila de íconos Escribir, Llamar, Cotizar | La ficha de la clienta | Pedidos y cotizaciones |
+| Globo anclado | Leer algo breve, como la nota de la tarjeta | Capturar datos |
+| Hoja corta | Capturar de 2 a 4 datos sin salir, como un pago | Leer o navegar; nunca una sobre otra |
+| Ventana de la casa | Confirmar salir sin guardar o borrar, nacida del control que la abrió | Capturar datos o leer |
+| Botón de contorno a lo ancho | La única acción de una hoja o de una pantalla de trabajo | Junto a otro botón |
+| «+» al final de la lista | Agregar una fila igual a las demás | Otra acción |
+| Regla graduada | Elegir el porcentaje en Calcular porcentaje | Otros números |
+| Listón de conversión | La ficha de la clienta: cuántas cotizaciones se volvieron pedido | Otra cifra o adorno |
+| Foto del ramo arriba | El detalle de un ramo o de un pedido | Adorno en otras pantallas |
+| Moño | Bajo el título de Ajustes, Ayuda, Preferencias y Reglas; al cerrar la cinta de un pedido convertido; junto a «Clienta de casa» | Divisor o adorno en pantallas de trabajo |
 
-## Paso 3. Patrones de la casa
+## 4. Cómo se diseña
 
-- **Editar en el lugar:** lo subrayado se edita ahí mismo, con su misma tipografía; una acción sencilla (nombre, nota, teléfono, una opción) nunca abre otra pantalla ni un formulario genérico. Cada acción de cada pantalla se audita con este protocolo, también las más básicas (Ignacio, 1 de diciembre de 2026, D2 de #134).
-- **Lápiz junto a lo editable:** un lápiz de tinta pequeño acompaña lo subrayado que se edita en el lugar (nombre, teléfono, canal, nota). Separa «tocar para corregir» de «tocar para llamar o escribir» (Ignacio, 1 de diciembre de 2026, D12 de #134).
-- **Patrones aprobados por Ignacio el 1 de diciembre de 2026** (rondas 1 del editor de cotización, el detalle del pedido, convertir en pedido y #135):
-  - **P1:** la cifra protagonista (precio, saldo, anticipo) va sobre el fondo, sin recuadro de color.
-  - **P2:** las opciones son filas con un check de tinta, sin fondo, sin segmentos ni chips. El crema dorado queda para la fila elegida de una lista editable, como en E1.
-  - **P3:** la acción principal es texto, o contorno si es la única de la pantalla; nunca relleno.
-  - **P4:** el título nombra el ramo y la clienta, no un folio.
-  - **P5:** sin asistentes de pasos para menos de 6 datos; las filas se llenan en el lugar.
-  - **P6:** «Descartar» aparece al regresar con cambios, como confirmación en el lugar, no como botón fijo.
-- **Agregar:** un «+» de trazo fino al final de la lista agrega una fila vacía igual a las demás, como en Recordatorios de Apple y en Things. Sin hojas, sin listas de sugerencias y sin botones con relleno.
-- **Listas largas:** con más de 4 filas, se muestran 3 y una fila «Ver …», que despliega el resto en el mismo lugar, para que el «+» siga a la vista. Una lista que es el contenido de la pantalla y tiene búsqueda, como Clientes, no se recorta: su «+» va en la fila del título, como en Contactos (Ignacio, 1 de diciembre de 2026, D11 de #134).
-- **Quitar:** deslizar a la izquierda, con «Deshacer». Por accesibilidad hay además una alternativa con un solo toque: dejar la fila vacía, o mantenerla presionada para ver «Quitar». Nunca un bloque rojo permanente.
-- **Herramientas y detalles avanzados:** se esconden detrás de una fila que abre su pantalla, como «Calcular porcentaje ›» al final de Precios y descuentos. Así la complejidad no se siente (Moonlitt).
-- **Referencia callada:** un dato de contexto que casi no cambia (el precio completo en la calculadora) va en gris y es de solo lectura. Se edita en su propia fila, porque cada acción tiene un solo efecto (Ignacio, 1 de diciembre de 2026, en #121; antes era un número subrayado que desplegaba su control, de Gemini, v3.11).
-- **Número exacto:** todo control que se arrastra tiene su número subrayado para escribirlo (WCAG 2.5.7).
-- **Una regla visible a la vez.** Dos reglas a la vista compiten («¿cuál es la diferencia?»).
-- **Familia de Ajustes:**
-  - el tablero 1B, con el nombre en serif y el dato a la derecha;
-  - el listón o la foto real como detalle de identidad;
-  - **un solo momento dorado,** con los gestos que ya existen: la fila elegida en crema dorado o el listón de la portada. No se inventa un adorno nuevo (cinta, moño, etiqueta) para una pantalla;
-  - filas de 2 líneas como máximo;
-  - divisores solo en listas de 4 filas o más. **Excepción:** la tabla de «Precios y descuentos» lleva divisores entre cada precio, aunque tenga menos filas (Ignacio, 30 de noviembre de 2026).
+0. **Antes de dibujar:** ¿se arregla con un dato o un nombre? Después, el modelo mental de las floristas en 3 líneas, con su fuente.
+1. **Ronda 1, estructura.** Dos o tres soluciones distintas para esta tarea: dónde vive cada dato y dónde pasa la acción. Sin clones de otra pantalla y sin versiones malas a propósito.
+2. **Mirar antes de mostrar.** Se captura a 360 × 800 y se mira la imagen junto a las pantallas de referencia. Cuatro preguntas:
+   - ¿Hay huecos muertos o acciones lejos de lo que mueven?
+   - ¿Algún patrón está fuera de su alcance?
+   - ¿Algún símbolo significa dos cosas?
+   - ¿Se siente de la misma familia que Clientes y Precios y descuentos?
+   Lo que falle se corrige y se captura de nuevo.
+3. **Ignacio elige.**
+4. **Ronda 2, pulido.** Solo lo que pidió, con cambios que se notan. Si no cierra, se muestran la más simple y la mejor, y él decide.
+5. **Cada corrección lleva etiqueta.** `[Local]` se anota en el archivo de esa pantalla. `[Global]` reemplaza a una de las diez reglas. Ante la duda, es local.
+6. **Se programa solo lo elegido.** La revisión adversarial lleva sus dos mitades; la de diseño usa las cuatro preguntas y los mínimos. La evidencia de un change `ui` lleva una fila «Revisión visual» con las cuatro preguntas respondidas y «Elegido por Ignacio».
 
-## Paso 4. Prototipo con alternativas y elección de Ignacio
+`npm run design:cold-open` es un diagnóstico opcional. No bloquea un turno ni un archivo.
 
-- **Primera ronda:** cuando la pieza es nueva o importante, se hacen 2 o 3 alternativas, y una de ellas es «lo más simple de la casa» (la pantalla más parecida que ya existe, con el mínimo cambio). En esa misma ronda se pide una crítica externa a otro modelo que no diseñó: Gemini o Codex, o uno local si no hay otro. Con datos reales, solo uno local. En LM Studio va un modelo a la vez: antes de cargar otro se expulsa el anterior (`lms unload <modelo>`), y al terminar se expulsa el que ya no se usa. Para un agregado pequeño basta un antes y después.
-- **Rondas siguientes:** se cambia solo lo que Ignacio pidió, sin abrir alternativas nuevas.
-- **Regla de regreso:** si después de 3 rondas la misma pantalla no converge, se ponen lado a lado lo más simple de la casa y la mejor variante, e Ignacio decide.
-- **Ignacio elige antes de programar.**
-- **Los estados se explican con notas fuera del teléfono,** nunca como texto dentro de la pantalla ni como pantallas extra.
-- **La spec del change describe el comportamiento, no textos explicativos:** «SHALL be understandable without helper text», en lugar de «SHALL explain».
+## Pantallas de referencia
 
-## Paso 5. Autoauditoría antes de mostrar o de cerrar
+Ayuda, Preferencias, Calcular porcentaje, Precios y descuentos, Clientes, la ficha de la clienta y el detalle del pedido
+(pantalla 1). Son ejemplos del ambiente, no reglas: se pueden criticar.
 
-Cada pantalla lleva esta tabla en su prototipo o en su evidencia:
+## Notas locales
 
-| Medida | Límite |
-|---|---|
-| Elementos visibles | ≤ 12 |
-| Líneas de ayuda | 0, o una justificada |
-| Momentos dorados | 1 |
-| Tarjetas o fondos blancos sin interacción | 0 |
-| Píldoras, chips, badges o eyebrows | 0 |
-| Datos repetidos | 0 |
-| Prueba del recién llegado (nombrar en 5 s qué hace cada cosa) | Pasa |
-| ¿Se arregla con el dato? (paso 0) | Respondido por escrito |
-| Prueba en frío: una florista del taller ve solo la captura y dice para qué sirve y qué hace la acción principal | Registrada con su respuesta; si falla, aceptada por Ignacio |
-| Línea de propósito | 0, o 1 si el título no alcanza |
-| Primer vistazo (captura desenfocada): la acción no se ve antes que lo importante | Registrado con su respuesta; si falla, aceptado por Ignacio |
-| Tamaños de texto | Los de la pantalla aprobada más parecida; ninguno inventado |
-| Contraste del texto 4.5:1 y de los indicadores de control 3:1 | Pasa |
-| Objetivos de 48 px | Pasa |
+Una nota local vale solo para su pantalla. Si un caso se repite en 3 pantallas, entra como regla y sale otra.
 
-## Los 20 indicadores de diseño genérico (anti-slop)
-
-Son los del video «20 AI Design Slop Indicators»:
-1. Píldoras y tags.
-2. Cursivas de adorno.
-3. Serif de moda en cursiva.
-4. Interletrado negativo.
-5. Interfaz recargada.
-6. Abuso de divisores.
-7. Opacidades `rgba` de un color de marca.
-8. Contenedores con borde.
-9. Diagramas sobredetallados.
-10. Texto verboso o redundante.
-11. Migas tipo código.
-12. Numeración decorativa de secciones.
-13. Eyebrows.
-14. Tramados.
-15. ASCII.
-16. Squircles.
-17. Fuentes mono.
-18. MAYÚSCULAS espaciadas.
-19. Degradados.
-20. Punto final en los títulos.
-
-La regla para cada uno está en el [contrato visual](07-contrato-visual.md#indicadores-de-diseño-genérico).
-
-## Referencias de calidad
-
-- **Flighty** (Apple Design Award 2023): un tablero de una línea por elemento, con el dato que importa.
-- **Crouton** (Apple Design Award 2024): la receta limpia, y la escala de porciones que recalcula en vivo, análoga a un factor que recalcula el precio.
-- **Moonlitt** (Apple Design Award 2026): no hacer sentir la complejidad.
-- **Recordatorios de Apple y Things:** la fila nueva en la misma lista.
-- **Contactos de Apple:** el nombre protagonista con las acciones rápidas (escribir, llamar) debajo.
-- **Galerías:** Mobbin y Screenlane, para estudiar pantallas reales antes de proponer.
-- **Movimiento** (Emil Kowalski): lo frecuente sin animación; ease-out de 150 a 250 ms; 0.97 al tocar; nunca desde `scale(0)`; «Reducir movimiento» deja solo la opacidad.
-
-## Cuándo se aplica: siempre (el arnés)
-
-El protocolo se aplica **cada vez** que se crea o cambia algo visible: una pantalla, un prototipo, un botón, un texto o un color. Da igual que el pedido sea pequeño o que llegue a mitad de un chat ya empezado. Para que ningún agente dependa de acordarse, hay cuatro recordatorios (#150):
-
-1. **`AGENTS.md` y sus espejos** (Claude Code, Codex, Cursor, Copilot y OpenCode) traen la sección «Design gate», que remite a este archivo.
-2. **La regla por ruta `ui-design`** aparece en cuanto un agente lee o edita la interfaz, los prototipos o la landing.
-3. **Los hooks de Claude Code:**
-   - recuerdan este protocolo cuando un pedido habla de diseño;
-   - no dejan terminar un turno si se tocó un prototipo y falta su prueba en frío.
-4. **`npm run design:cold-open -- <captura> "<propósito esperado>" "<acción>" --orden "<lo importante>|<el control>|<la acción>"`** hace la prueba en frío y la del primer vistazo con un modelo de visión local que nunca vio el diseño. Su respuesta se guarda junto a la captura. Es una señal: el modelo cambia de respuesta entre corridas.
-5. **El gate de archivo** no archiva un change con superficie `ui` sin las filas «Prueba en frío» y «Primer vistazo» en su evidencia. Cada una dice PASA, o FALLA con «aceptado por Ignacio».
-
-## La revisión adversarial tiene dos mitades
-
-La mitad de código y la mitad de diseño tienen la misma severidad. La de diseño aplica los pasos 0 a 5 a cada pantalla tocada.
-
-- **Ninguna mitad se recorta.** Quien encarga la revisión no puede pedir «solo la mitad de código» si el cambio toca algo visible. Si el diseño se está rehaciendo, se revisa el diseño vigente igual.
-- **Blocker:** interfaz programada sin diseño aprobado.
-- **Major:** una prueba en frío o un primer vistazo que falla y que nadie revisó con Ignacio.
-- **Major:** romper la familia de Ajustes, un indicador anti-slop, el presupuesto o «Se entiende al verlo».
-- **Minor o Question:** se justifican con la referencia de calidad que aplica.
+- **Ficha de la clienta:** la nota que escribió la florista va en sans, aunque hoy sale en serif (#216, decisión 5; el cambio de código va en #127).

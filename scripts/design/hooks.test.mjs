@@ -3,56 +3,61 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { onEdit, onPrompt, onStop } from './hooks.mjs';
+import * as hooks from './hooks.mjs';
+import { GATE, onEdit, onPrompt } from './hooks.mjs';
 
 const tmpRoot = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'design-gate-'));
-  fs.mkdirSync(path.join(root, 'docs', 'diseno', 'capturas'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'docs', 'diseno'), { recursive: true });
   fs.writeFileSync(path.join(root, 'docs', 'diseno', 'prototipo-x.html'), '<html></html>');
   return root;
 };
 
-test('recuerda el protocolo en un pedido de diseño, aunque sea pequeño', () => {
-  assert.match(onPrompt({ prompt: 'mueve el botón un poco a la izquierda' }).hookSpecificOutput.additionalContext, /protocolo/);
-  assert.match(onPrompt({ prompt: 'ahora la pantalla de clientes' }).hookSpecificOutput.additionalContext, /prueba en frío/);
+test('recuerda el sistema de diseño en un pedido visible, aunque sea pequeño', () => {
+  assert.match(onPrompt({ prompt: 'mueve el botón un poco a la izquierda' }).hookSpecificOutput.additionalContext, /08-protocolo-de-diseno/);
+  assert.match(onPrompt({ prompt: 'ahora la pantalla de clientes' }).hookSpecificOutput.additionalContext, /cuatro preguntas/);
 });
 
 test('no interrumpe un pedido que no toca nada visible', () => {
   assert.equal(onPrompt({ prompt: 'corre las pruebas del servidor y haz commit' }), null);
 });
 
-test('registra prototipos e interfaz, e ignora lo demás', () => {
+test('un pedido sobre las reglas del repositorio no dispara el aviso (#216)', () => {
+  assert.equal(onPrompt({ prompt: 'audita las reglas del repositorio y la regla de la fila de colores en la UI de la CI' }), null);
+});
+
+test('el aviso tiene 5 líneas o menos y ya no exige la prueba en frío (#216)', () => {
+  assert.ok(GATE.split('\n').length <= 5);
+  assert.doesNotMatch(GATE, /prueba en fr[ií]o|cold-open/);
+});
+
+test('avisa al tocar prototipos e interfaz, ignora lo demás y no guarda estado (#216, m4)', () => {
   const root = tmpRoot();
   assert.ok(onEdit({ session_id: 's', tool_input: { file_path: path.join(root, 'docs/diseno/prototipo-x.html') } }, root));
   assert.ok(onEdit({ session_id: 's', tool_input: { file_path: 'product/app/src/ui/SettingsScreen.tsx' } }, root));
   assert.equal(onEdit({ session_id: 's', tool_input: { file_path: 'product/server/src/sync.ts' } }, root), null);
-  const state = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'design-gate.json'), 'utf8'));
-  assert.deepEqual(Object.keys(state.s).sort(), ['docs/diseno/prototipo-x.html', 'product/app/src/ui/SettingsScreen.tsx']);
+  assert.equal(fs.existsSync(path.join(root, '.claude', 'design-gate.json')), false);
 });
 
-test('bloquea cerrar si el prototipo cambió después de su última prueba en frío', () => {
-  const root = tmpRoot();
-  onEdit({ session_id: 's', tool_input: { file_path: 'docs/diseno/prototipo-x.html' } }, root, Date.now() + 60_000);
-  const out = onStop({ session_id: 's' }, root);
-  assert.equal(out.decision, 'block');
-  assert.match(out.reason, /prototipo-x\.html/);
+test('reconoce palabras con acento y el vocabulario de 08 (#216, m3)', () => {
+  for (const prompt of ['cambia el ícono de pedidos', 'el menú de catálogo', 'el subrayado del nombre', 'quita el lápiz', 'la hoja de pago', 'el título de ajustes']) {
+    assert.ok(onPrompt({ prompt }), prompt);
+  }
 });
 
-test('deja cerrar si hay una prueba en frío más nueva que el cambio', () => {
-  const root = tmpRoot();
-  onEdit({ session_id: 's', tool_input: { file_path: 'docs/diseno/prototipo-x.html' } }, root, Date.now() - 60_000);
-  fs.writeFileSync(path.join(root, 'docs', 'diseno', 'capturas', 'pantalla.png.frio.json'), '{}');
-  assert.equal(onStop({ session_id: 's' }, root), null);
+test('no se dispara con el pago con tarjeta ni con «se ve el error» (#216, m3)', () => {
+  assert.equal(onPrompt({ prompt: 'registra el pago con tarjeta en el servidor' }), null);
+  assert.equal(onPrompt({ prompt: 'en la CI se ve el error de sincronización' }), null);
 });
 
-test('no entra en ciclo: si ya bloqueó en este turno, deja cerrar', () => {
+test('el aviso de un prototipo pide las cuatro preguntas, no la prueba en frío (#216)', () => {
   const root = tmpRoot();
-  onEdit({ session_id: 's', tool_input: { file_path: 'docs/diseno/prototipo-x.html' } }, root, Date.now() + 60_000);
-  assert.equal(onStop({ session_id: 's', stop_hook_active: true }, root), null);
+  const tip = onEdit({ session_id: 's', tool_input: { file_path: 'docs/diseno/prototipo-x.html' } }, root).hookSpecificOutput.additionalContext;
+  assert.match(tip, /cuatro preguntas/);
+  assert.doesNotMatch(tip, /prueba en fr[ií]o/);
 });
 
-test('otra sesión no hereda los cambios ajenos', () => {
-  const root = tmpRoot();
-  onEdit({ session_id: 'a', tool_input: { file_path: 'docs/diseno/prototipo-x.html' } }, root, Date.now() + 60_000);
-  assert.equal(onStop({ session_id: 'b' }, root), null);
+test('ningún modo bloquea el turno: el modo stop se retiró (#216)', () => {
+  assert.equal(hooks.onStop, undefined);
+  assert.doesNotMatch(fs.readFileSync(new URL('./hooks.mjs', import.meta.url), 'utf8'), /decision:\s*'block'/);
 });

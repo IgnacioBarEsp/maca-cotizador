@@ -9,6 +9,8 @@ import {
   PRIVATE_SOURCE_DIRS,
   REQUIRED_GUIDES,
   validatePrivateSources,
+  VISUAL_REVIEW_FROM,
+  changeCreatedOn,
   validateDesignAudit,
   validateResidencyState,
 } from './check-residency-state.mjs';
@@ -267,28 +269,28 @@ test('no declara éxito si la raíz no es un repositorio Git', () => {
 
 test('un change con superficie ui exige la prueba en frío con PASA en su evidencia (#150)', () => {
   const errors = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío: alguien que no la diseñó | PASA, «calcular el factor» |\n| Primer vistazo: la cantidad grande primero | PASA |', errors);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío: alguien que no la diseñó | PASA, «calcular el factor» |\n| Primer vistazo: la cantidad grande primero | PASA |', errors, '2026-12-08');
   assert.deepEqual(errors, []);
 });
 
 test('rechaza un change ui sin prueba en frío o con la prueba sin PASA (#150)', () => {
   const missing = [];
-  validateDesignAudit(['documentation', 'ui'], '# E-099\n\nSolo pruebas de código.', missing);
+  validateDesignAudit(['documentation', 'ui'], '# E-099\n\nSolo pruebas de código.', missing, '2026-12-08');
   assert.match(missing.join('\n'), /debe registrar la prueba en frío/);
   const failing = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | FALLA: no entendió el factor |', failing);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | FALLA: no entendió el factor |', failing, '2026-12-08');
   assert.match(failing.join('\n'), /FALLA sin «aceptado por Ignacio»/);
   const vague = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | pendiente |\n| Primer vistazo | PASA |', vague);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | pendiente |\n| Primer vistazo | PASA |', vague, '2026-12-08');
   assert.match(vague.join('\n'), /ninguna fila dice PASA/);
 });
 
 test('un FALLA aceptado por Ignacio se archiva; uno sin aceptar, no (#154)', () => {
   const ok = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA, aceptado por Ignacio el 30 de noviembre: el título se ve primero |', ok);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA, aceptado por Ignacio el 30 de noviembre: el título se ve primero |', ok, '2026-12-08');
   assert.deepEqual(ok, []);
   const mixed = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo (reposo) | PASA |\n| Primer vistazo (fila elegida) | FALLA: el botón ganó |', mixed);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo (reposo) | PASA |\n| Primer vistazo (fila elegida) | FALLA: el botón ganó |', mixed, '2026-12-08');
   assert.match(mixed.join('\n'), /primer vistazo con FALLA sin «aceptado por Ignacio»/);
 });
 
@@ -300,9 +302,104 @@ test('no exige la prueba en frío a un change sin superficie ui (#150)', () => {
 
 test('rechaza un change ui con prueba en frío pero sin primer vistazo, o con el vistazo en FALLA (#150)', () => {
   const missing = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |', missing);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |', missing, '2026-12-08');
   assert.match(missing.join('\n'), /primer vistazo/);
   const failing = [];
-  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA: el botón ganó |', failing);
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | FALLA: el botón ganó |', failing, '2026-12-08');
   assert.match(failing.join('\n'), /primer vistazo con FALLA sin «aceptado por Ignacio»/);
+});
+
+const VISUAL_REVIEW = [
+  '| Revisión visual | Elegido por Ignacio el 10 de diciembre: estructura B |',
+  '| ¿Huecos muertos o acciones lejos? | No |',
+  '| ¿Patrón fuera de su alcance? | No |',
+  '| ¿Un símbolo con dos significados? | No |',
+  '| ¿De la misma familia que Clientes? | Sí |',
+].join('\n');
+
+test('un change ui nuevo se archiva con la «Revisión visual» y sin filas de prueba en frío (#216)', () => {
+  const errors = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW, errors, VISUAL_REVIEW_FROM);
+  assert.deepEqual(errors, []);
+});
+
+test('un change ui nuevo sin «Revisión visual», sin la elección de Ignacio o sin las cuatro preguntas no se archiva (#216)', () => {
+  const missing = [];
+  validateDesignAudit(['documentation', 'ui'], '| Prueba en frío | PASA |\n| Primer vistazo | PASA |', missing, '2026-12-10');
+  assert.match(missing.join('\n'), /Revisión visual/);
+  const notChosen = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio', 'Pendiente'), notChosen, '2026-12-10');
+  assert.match(notChosen.join('\n'), /qué eligió Ignacio/);
+  const noQuestions = [];
+  validateDesignAudit(['documentation', 'ui'], '| Revisión visual | Elegido por Ignacio |', noQuestions, '2026-12-10');
+  assert.match(noQuestions.join('\n'), /qué eligió Ignacio/);
+  assert.match(noQuestions.join('\n'), /huecos, alcance, símbolo, familia/);
+});
+
+test('un change ui anterior a #216 conserva la regla de la prueba en frío (#216)', () => {
+  const errors = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW, errors, '2026-12-08');
+  assert.match(errors.join('\n'), /prueba en frío/);
+});
+
+test('un change ui sin fecha «created:» válida no adivina la regla (#216, m8)', () => {
+  const undated = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW, undated);
+  assert.match(undated.join('\n'), /created:/);
+  const malformed = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW, malformed, '9 dic');
+  assert.match(malformed.join('\n'), /created:/);
+});
+
+const E043_TABLE = (choice) => [
+  '| Revisión visual | A | B | C |',
+  '|---|---|---|---|',
+  '| ¿Huecos muertos o acciones lejos? | No | No | No |',
+  '| ¿Patrón fuera de alcance? | No | No | No |',
+  '| ¿Un símbolo con dos significados? | No | No | No |',
+  '| ¿Misma familia que Clientes y Precios? | Sí | Sí | Sí |',
+  `| Elegido por Ignacio | ${choice} |`,
+].join('\n');
+
+test('la tabla de E-043 pasa con la elección de Ignacio y no pasa con «Pendiente» (#216, M1)', () => {
+  const chosen = [];
+  validateDesignAudit(['documentation', 'ui'], E043_TABLE('— | Sí, 10 de diciembre | —'), chosen, '2026-12-10');
+  assert.deepEqual(chosen, []);
+  const pending = [];
+  validateDesignAudit(['documentation', 'ui'], E043_TABLE('Pendiente | Pendiente | Pendiente'), pending, '2026-12-10');
+  assert.match(pending.join('\n'), /qué eligió Ignacio/);
+});
+
+test('el gate lee la tabla: rechaza «pendiente», prosa sin tabla y respuestas vacías (#216, M1)', () => {
+  const pendingInline = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('Elegido por Ignacio el 10 de diciembre: estructura B', 'Elegido por Ignacio: pendiente'), pendingInline, '2026-12-10');
+  assert.match(pendingInline.join('\n'), /qué eligió Ignacio/);
+  const prose = [];
+  validateDesignAudit(['documentation', 'ui'], 'Revisión visual: elegido por Ignacio. Sin huecos, nada fuera de alcance, ningún símbolo doble y misma familia.', prose, '2026-12-10');
+  assert.match(prose.join('\n'), /tabla «Revisión visual»/);
+  const empty = [];
+  validateDesignAudit(['documentation', 'ui'], VISUAL_REVIEW.replace('| ¿Patrón fuera de su alcance? | No |', '| ¿Patrón fuera de su alcance? |  |'), empty, '2026-12-10');
+  assert.match(empty.join('\n'), /falta: alcance/);
+  const elsewhere = [];
+  validateDesignAudit(['documentation', 'ui'], `El alcance se revisó.\n\n${VISUAL_REVIEW.replace('| ¿Patrón fuera de su alcance? | No |\n', '')}`, elsewhere, '2026-12-10');
+  assert.match(elsewhere.join('\n'), /falta: alcance/);
+});
+
+test('lee la fecha de creación del change desde .openspec.yaml (#216)', () => {
+  withFixture(({ root }) => {
+    assert.equal(changeCreatedOn(root, 'fixture-change'), null);
+    writeText(root, 'openspec/changes/fixture-change/.openspec.yaml', 'schema: spec-driven\ncreated: 2026-12-10\n');
+    assert.equal(changeCreatedOn(root, 'fixture-change'), '2026-12-10');
+  });
+});
+
+test('el gate completo aplica la regla nueva a un change ui creado desde #216', () => {
+  withFixture(({ root, readinessPath, artifact }) => {
+    writeJson(readinessPath, { surfaces: ['documentation', 'ui'] });
+    writeText(root, 'openspec/changes/fixture-change/.openspec.yaml', 'schema: spec-driven\ncreated: 2026-12-10\n');
+    writeText(root, artifact.evidenceRef, '# E-test\n\n| Prueba en frío | PASA |\n| Primer vistazo | PASA |\n');
+    assert.match(validateResidencyState({ root, change: 'fixture-change' }).errors.join('\n'), /Revisión visual/);
+    writeText(root, artifact.evidenceRef, `# E-test\n\n${VISUAL_REVIEW}\n`);
+    assert.deepEqual(validateResidencyState({ root, change: 'fixture-change' }).errors, []);
+  });
 });

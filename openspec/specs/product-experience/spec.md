@@ -101,7 +101,7 @@ Haptics SHALL happen at most once per action that the florist completes, on the 
 
 ### Requirement: Screens follow the client card
 
-The card the client receives in «Lista para enviar» SHALL be the style norm of every screen (docs/residencia/ux/07-contrato-visual.md):
+The quote and «Ramo» screens SHALL follow `docs/residencia/ux/08-protocolo-de-diseno.md`, the design system since #216, and SHALL keep these pieces that first came from the card the client receives in «Lista para enviar»:
 - a recipe SHALL be a list of compact rows with the flower and its price on the left and the − and + on the right, shared by the quote and «Ramo»;
 - a leading price SHALL use a serif amount. The quote editor SHALL place the final price and gain directly on the screen background, using a simple underline for the writable price;
 - bouquets with photos SHALL sit in even, measured columns;
@@ -144,12 +144,12 @@ On a phone's browser, the web app SHALL behave like an installed app:
 
 ### Requirement: Order screens follow the visual contract and the pilot boundary
 
-Order screens SHALL use the shared `RecipeRow`, `Stepper` and cream-gold price panel patterns where applicable, with paper cards, editorial serif for bouquet names/amounts and one primary action per screen as defined by `docs/residencia/ux/07-contrato-visual.md`. The design-contract test SHALL cover the order wizard, agenda, payments and receipt, and screenshots SHALL be compared with Direction B on a Galaxy S21. The first pilot SHALL include own-quote conversion, counter sale, folio, named order states, payments and balance, receipt, `Hoy`/`Mañana` agenda and generic local alerts. Platform capture, expanded supplies summary, full configurable rules, daily summary and web-alert parity SHALL NOT be represented as pilot-ready without explicit dated scope approval.
+Order screens SHALL use the shared `RecipeRow` and `Stepper` patterns where applicable, SHALL keep amounts and balances directly on the cream background without a filled panel or paper card, SHALL use the editorial serif for bouquet names and amounts, and SHALL keep one primary action per screen, as defined by `docs/residencia/ux/08-protocolo-de-diseno.md`. The design-contract test SHALL cover the order wizard, agenda, payments and receipt, and screenshots SHALL be compared with Direction B on a Galaxy S21. The first pilot SHALL include own-quote conversion, counter sale, folio, named order states, payments and balance, receipt, `Hoy`/`Mañana` agenda and generic local alerts. Platform capture, expanded supplies summary, full configurable rules, daily summary and web-alert parity SHALL NOT be represented as pilot-ready without explicit dated scope approval.
 
 #### Scenario: Order screens match the visual contract
 - **WHEN** the order wizard, agenda, payment view or receipt is implemented
 - **THEN** the shared visual-contract test covers it and the S21 evidence compares it with the applicable Direction B reference
-- **AND** no generic form replaces the shared cream-gold amount panel or recipe-row patterns.
+- **AND** no generic form replaces the recipe-row pattern, and no `AmountPanel`, paper card or `color.softGold` panel comes back.
 
 #### Scenario: Pilot scope gate
 - **WHEN** release readiness is assessed for the pilot
@@ -209,7 +209,7 @@ The «Ajustes» home SHALL list «Precios y descuentos», «Reglas de tus cotiza
 
 ### Requirement: Reorganized screens avoid generic AI patterns
 
-The reorganized screens SHALL follow `07-contrato-visual.md` and the anti-slop rules Ignacio approved for this redesign:
+The reorganized screens SHALL follow `docs/residencia/ux/08-protocolo-de-diseno.md` and the anti-slop rules Ignacio approved for this redesign:
 - they SHALL have at most one gold moment;
 - they SHALL use no pills, chips, badges or eyebrows;
 - they SHALL use no tracked capital labels;
@@ -457,10 +457,10 @@ Outside «Catálogo», the app SHALL NOT show white boxed buttons or boxed warni
 - in the bouquet file, leaving with unsaved changes SHALL veil the screen and open the house window from «‹ Catálogo», with «Descartar cambios» in red and «Seguir editando»;
 - in the bouquet file, «Borrar este ramo» SHALL be red text and SHALL open the house window above it, with «Sí, borrar «name»» in red and «Dejar de ofrecerlo» or «Ofrecerlo otra vez»;
 - the house window SHALL close on a choice, a tap outside, going back or Escape, and SHALL give the focus back to the control that opened it;
-- every other secondary or destructive action outside «Catálogo» SHALL be a row of at least 48 px with a thin line above it, in ink, red for what deletes or cancels, or blue for the way back. A row SHALL keep its icon, and each group of rows SHALL close with a thin line below;
-- every warning SHALL be a line of dark gold text with no background or border.
+- every other secondary or destructive action outside «Catálogo» SHALL be a row of at least 48 px, in ink, red for what deletes or cancels, or blue for the option that keeps or goes back. A row SHALL keep its icon. Lines between rows SHALL follow rule 2 of `docs/residencia/ux/08-protocolo-de-diseno.md`;
+- every warning SHALL be a line of text with no background or border, contrasting at least 4.5:1 with the cream.
 
-The outline buttons of the quote preview, the primary buttons and the lone text buttons SHALL stay as they are. In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL sit on the cream without a card, and that its only action, «Entrar con mi cuenta», SHALL be an ink outline button with no fill. An automated contract test SHALL fail when a white boxed button or a boxed warning comes back.
+In round 2 (8 Dec 2026) Ignacio chose that «Tu cuenta y este teléfono» SHALL sit on the cream without a card, and that its only action, «Entrar con mi cuenta», SHALL be an ink outline button with no fill. Other buttons SHALL be weighed by rule 4 of `08-protocolo-de-diseno.md` when their screen is redesigned (#127). An automated contract test SHALL fail when a white boxed button or a boxed warning comes back.
 
 #### Scenario: Leaving the bouquet file with changes
 - **WHEN** the florist goes back or changes tab with unsaved changes in a bouquet
@@ -476,11 +476,11 @@ The outline buttons of the quote preview, the primary buttons and the lone text 
 
 #### Scenario: Cancelling an order
 - **WHEN** the florist chooses what she agreed with the client on «Cancelar pedido»
-- **THEN** «Confirmar cancelación» is a red row and «Conservar pedido» a blue row, each at least 48 px with a thin line above, and the group closes with a thin line below.
+- **THEN** «Confirmar cancelación» is a red row and «Conservar pedido» a blue row, each at least 48 px.
 
 #### Scenario: A warning on an order
 - **WHEN** an order shows «Confirma el folio con tu cliente»
-- **THEN** the warning is a line of dark gold text with no background, contrasting at least 4.5:1 with the cream.
+- **THEN** the warning is a line of text with no background, contrasting at least 4.5:1 with the cream.
 
 #### Scenario: A white box comes back
 - **WHEN** a change brings back a secondary or destructive boxed button outside «Catálogo», a background on the warning, or a boxed button in the house window
