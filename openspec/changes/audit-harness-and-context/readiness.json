@@ -1,0 +1,159 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 218,
+  "change": "audit-harness-and-context",
+  "surfaces": [
+    "documentation",
+    "harness-tooling"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 20 passed y 0 failed, incluido audit-harness-and-context con el requisito nuevo «Truthful agent context» (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/engineering/MAPA_DE_CONTEXTO.md, .project-os/instructions.md (76 líneas), «Empieza aquí» en docs/residencia/README.md, el aviso de la guía 00, E-044 y la fila de la historia existen. node scripts/check-residency-state.mjs --change audit-harness-and-context: PASS.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre README.md, docs/residencia/README.md, el mapa, E-044, la guía 00, la historia, el índice de evidencias y los archivos del change: 214 enlaces y 0 rotos (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "El mapa está a un salto de README.md, que lo enlaza en la sección de OpenSpec, y a dos de docs/residencia/README.md por «Empieza aquí». AGENTS.md no llega a dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "El mapa y E-044 describen fuentes, dueños y tamaños; no citan datos de clientas, precios ni rutas privadas más allá del nombre de la carpeta ignorada.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 32 de 32 (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos con las instrucciones cortas y las tres skills activas; una segunda corrida planea create=0, update=0 y delete=0.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "La matriz de capacidades no cambia; los espejos acortan secciones generadas desde .project-os/instructions.md y cambian el estado de las skills desde skills.json.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "opsx-check",
+      "status": "passed",
+      "evidence": "npm run project-os:check: opsx-check sin FAIL; las skills y comandos de OpenSpec no cambian.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "npm run project-os:doctor: PASS 14, FAIL 0, WARN 2; los WARN son el árbol con el change en curso y la sincronización de deuda con GitHub.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": "Una segunda corrida de project-os sync no planea cambios: create=0, update=0, delete=0 y state estable.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/218",
+      "justification": "Issue con historia original y sección enriquecida; npm run sdd:ready:propose -- --issue 218: 13 PASS y 0 FAIL (10 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/218",
+      "justification": "Pendiente de la revisión independiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-044-audit-harness-and-context.md",
+      "justification": "No toca product/ ni landing/; nada visible cambia. Las specs se revisaron contra el código (mapa, sección 4) y lo que choca con designContract.test.ts sigue en #127 por E-043.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/audit-harness-and-context/residency-state-review.json",
+      "justification": "Seis guías revisadas el 10 de diciembre de 2026: la 00 se actualiza con un aviso hacia «Empieza aquí» y 08; las otras cinco no cambian. El mapa nombra el dueño de cada fuente.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/audit-harness-and-context/brownfield-baseline.md",
+      "justification": "Dos derivas: las líneas «a mano» de la rama de #195 eran regeneradas (#217) y los conteos del issue eran anteriores a #216; el antes y el después se miden sobre main.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/audit-harness-and-context/design.md",
+      "justification": "Degradación declarada: salen de las instrucciones la secuencia de bootstrap, los modos de trabajo, la guía de modelado y «un change grande activo a la vez»; ninguna tenía mecanismo ni uso, y su texto queda en el historial de Git.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/audit-harness-and-context/design.md",
+      "justification": "Revertir el PR restaura las instrucciones y skills.json; project-os sync regenera los espejos desde la fuente revertida, como se comprobó al regenerarlos tres veces en este change.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y correr project-os sync.",
+    "status": "verified",
+    "evidence": "Los espejos se generan desde .project-os/; revertir la fuente y sincronizar los deja como en main. Las memorias y skills quitadas siguen en la cuarentena de #217.",
+    "justification": "Change de documentación y arneses, sin datos ni servicios."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/218",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

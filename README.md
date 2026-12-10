@@ -65,7 +65,7 @@ npm --prefix product/server test
 
 ## Cambios y entregas
 
-[OpenSpec](openspec) conserva las propuestas, especificaciones, tareas y evidencias. El flujo SDD parte de un issue con alcance y criterios claros. Pasa por la compuerta de propuesta, implementación, QA, revisión adversarial y compuerta de archivo. El PR integra el cambio cuando cumple sus criterios. El [índice de ingeniería](docs/engineering/README.md) explica las compuertas.
+[OpenSpec](openspec) conserva las propuestas, especificaciones, tareas y evidencias. El flujo SDD parte de un issue con alcance y criterios claros. Pasa por la compuerta de propuesta, implementación, QA, revisión adversarial y compuerta de archivo. El PR integra el cambio cuando cumple sus criterios. El [índice de ingeniería](docs/engineering/README.md) explica las compuertas. El [mapa de contexto](docs/engineering/MAPA_DE_CONTEXTO.md) dice qué carga un agente, quién es su dueño y qué gana ante una contradicción.
 
 La [CI de producto](.github/workflows/product.yml) comprueba tipos y pruebas. [Deploy QA](.github/workflows/deploy-qa.yml) prepara y comprueba el Worker y la web cuando entran cambios de producto a main. [Release APK](.github/workflows/release-apk.yml) publica una pre-release privada con APK Android arm64 firmado, SHA-256 y notas. Consulta la sección Releases del repositorio para descargarla después de su publicación.
 

@@ -48,6 +48,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-041 — Retención y anonimización de datos personales](E-041-retention-anonymization.md) — #97: retención diaria en el Workflow antes del respaldo, rechazo de datos personales sobre lo anonimizado, clienta anonimizada fuera de la lista y copias mensuales sin datos personales.
 - [E-042 — Límites de la prueba en frío y del primer vistazo en el sitio del catálogo](E-042-design-test-limits.md) — #205: dos señales que se contradicen en «Cómo llegar» (dos rondas), veredictos que dependen de la acción esperada escrita y variación del modelo; resumen sin imágenes de la tanda 2 del sitio.
 - [E-043 — Un solo sistema de diseño](E-043-consolidate-design-system.md) — #216: 08 como única fuente (tokens, diez reglas y patrones con alcance), 07 y 09 como historia, hook sin bloqueo, gate con «Revisión visual», auditoría de `designContract.test.ts` y ronda 1 de la Agenda.
+- [E-044 — Un arnés que dice la verdad](E-044-audit-harness-and-context.md) — #218: instrucciones de 108 a 76 líneas, tres skills activas, «Empieza aquí», mapa de contexto con 10 contradicciones resueltas y límites del constructor.
 
 - [E-033 — Fechas especiales y precio de promoción](E-033-special-dates-reminders.md) — #135: verificación local del aviso, la promoción preparada y la tarjeta del cliente.
 - [E-024 — Convertir en pedido en una sola pantalla](E-024-order-conversion-single-screen.md) — #166: alternativa A y P1–P6, plegado en anticipo, saneamiento y venta en tienda en Edge.

@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Acorta las instrucciones de los agentes, activa tres skills que el proceso ya usa, agrega el mapa de contexto y «Empieza aquí». No agrega dependencias ni herramientas. Los límites del constructor (matriz de arneses, prompts de etapas cerradas, etapa environment-bootstrap) quedan anotados en el mapa. La excepción previa debt-bf0200baa373 (AGENTS.md a dos saltos) queda fuera del alcance.",
+  "flow": "audit-harness-and-context",
+  "schemaVersion": 1
+}
