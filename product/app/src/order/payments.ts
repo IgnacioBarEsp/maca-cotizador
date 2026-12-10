@@ -50,21 +50,26 @@ export function paymentFields(input: PaymentInput, orderId: string, author: stri
   return fields;
 }
 
-async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, id: string, reverses: string | null = null) {
+async function append(deps: CatalogDeps, orderId: string, input: PaymentInput, id: string, reverses: string | null = null, reviewedBalance?: bigint) {
   const fields = paymentFields(input, orderId, deps.author, deps.now(), reverses);
   await deps.engine.appendPayment(id, fields, async () => {
     const order = await deps.store.getRecord('order', orderId);
     if (!order || order.deleted) throw new Error('Este pedido ya no está disponible.');
-    if (reverses) {
+    if (reverses || reviewedBalance !== undefined) {
       const payments = readPayments(await deps.store.listRecords());
-      if (payments.some((payment) => payment.reverses === reverses)) throw new Error('Ya se anuló este pago.');
+      if (reverses && payments.some((payment) => payment.reverses === reverses)) throw new Error('Ya se anuló este pago.');
+      const total = order.fields.totalCents;
+      if (reviewedBalance !== undefined && (typeof total !== 'number' || !Number.isSafeInteger(total)
+        || orderBalance(total, payments.filter((payment) => payment.orderId === orderId)) !== reviewedBalance)) {
+        throw new Error('El saldo cambió. Revisa el importe antes de guardar.');
+      }
     }
   });
   return true;
 }
 
-export function savePayment(deps: CatalogDeps, orderId: string, input: PaymentInput, id = deps.newId()) {
-  return append(deps, orderId, input, id);
+export function savePayment(deps: CatalogDeps, orderId: string, input: PaymentInput, id = deps.newId(), reviewedBalance?: bigint) {
+  return append(deps, orderId, input, id, null, reviewedBalance);
 }
 
 export function reversePayment(deps: CatalogDeps, payment: Payment) {

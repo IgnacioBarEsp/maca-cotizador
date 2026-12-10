@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, suggestedAdvance, type Payment, type RecoveredPaymentInfo } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -12,12 +13,16 @@ import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } fro
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { space, type } from './theme';
 
-export function OrderPayments({ api, order, payments, advance, onBack, onPaymentSaved, onSavingChange }: {
+export function OrderPayments({ api, order, payments, advance, settleBalance, historyFirst, onBack, onPaymentSaved, onSavingChange }: {
   api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
-  onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
+  settleBalance?: boolean; historyFirst?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
 }) {
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('efectivo');
+  const { balance } = paymentSummary(order.totalCents, payments);
+  const reversed = new Set(payments.map((payment) => payment.reverses));
+  const suggestMethod = () => payments.reduce<Payment | undefined>((latest, item) =>
+    !item.reverses && !reversed.has(item.id) && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? 'efectivo';
+  const [draft, setDraft] = useState<{ amount: string; balance: bigint } | null>(null);
+  const [method, setMethod] = useState<PaymentMethod | null>(() => historyFirst ? null : suggestMethod());
   const [today] = useState(() => new Date());
   const [date, setDate] = useState(() => localDate(today));
   const [note, setNote] = useState('');
@@ -25,13 +30,17 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
-  const { balance } = paymentSummary(order.totalCents, payments);
   const suggested = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
+  const amount = draft?.amount ?? (settleBalance && balance > 0n ? moneyInput(Number(balance)) : '');
+  const setAmount = (amount: string) => setDraft({ amount, balance: draft?.balance ?? balance });
+  const balanceChanged = !!settleBalance && draft !== null && draft.balance !== balance;
+  const balanceMessage = balance < 0n ? 'Pagado de más: ' + formatMoney(-balance) + '.'
+    : balance === 0n ? 'El pedido ya está liquidado.' : 'El saldo cambió a ' + formatMoney(balance) + '.';
   const cents = parseMoney(amount);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
-  const reversed = new Set(payments.map((payment) => payment.reverses));
+  const locked = busy || !api.ordersEnabled;
   const run = async (write: () => Promise<boolean | null>, cue?: SoundCue) => {
-    if (writing.current) return;
+    if (writing.current || !api.ordersEnabled) return;
     writing.current = true;
     onSavingChange(true);
     setBusy(true);
@@ -40,11 +49,12 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       if (await write()) {
         successHaptic();
         if (cue) playSound(cue);
-        if (advance && !reversing) onPaymentSaved();
-        setSaved(reversing ? 'Pago anulado.' : 'Pago anotado.');
-        setAmount('');
-        setNote('');
-        setReversing(null);
+        if (reversing) {
+          setSaved('Pago anulado.');
+          setReversing(null);
+        } else {
+          onPaymentSaved();
+        }
       }
     } finally {
       writing.current = false;
@@ -55,34 +65,44 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
   // #204: without its box, the error is a note right under what failed: «Guardar pago» or «Confirmar anulación».
   const error = api.message !== '' && <Notice tone="error">{api.message}</Notice>;
   return <>
-    <Heading>{advance ? 'Anotar anticipo' : 'Anotar pago'}</Heading>
+    <Heading>{advance ? 'Anotar anticipo' : historyFirst ? 'Ver pagos' : 'Anotar pago'}</Heading>
+    {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
     {saved !== '' && <Notice tone="ok">{saved}</Notice>}
-    {!reversing && <View>
-      <OrderWrite plainLabel label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
-        editable={!busy} value={amount} onChangeText={setAmount} />
+    {historyFirst && method === null && !reversing && <Button variant="quiet" label="Anotar pago adicional" disabled={locked} onPress={() => setMethod(suggestMethod())} />}
+    {!reversing && method !== null && <View>
+      <OrderWrite plainLabel inkControl label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
+        editable={!locked} value={amount} onChangeText={setAmount} />
       <Row>
-        <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />
-        <Button compact variant="quiet" label="Liquidar restante" disabled={busy || balance <= 0n} onPress={() => setAmount(moneyInput(Number(balance)))} />
+        {(advance || (!settleBalance && !historyFirst && suggested > 0)) &&
+          <Button compact variant="quiet" label="Anticipo sugerido" disabled={locked || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />}
+        <Button compact variant="quiet" label="Liquidar restante" disabled={locked || balance <= 0n}
+          onPress={() => settleBalance ? setDraft(null) : setAmount(moneyInput(Number(balance)))} />
       </Row>
+      {balanceChanged && <>
+        <Notice>{balanceMessage} Revisa el importe antes de guardar.</Notice>
+        <Button compact variant="quiet" label="Ya revisé el importe" disabled={locked}
+          onPress={() => setDraft((current) => current && { ...current, balance })} />
+      </>}
+      {settleBalance && !balanceChanged && balance <= 0n && <Notice>{balanceMessage}</Notice>}
       <Heading>Forma de pago</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
         {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
-          disabled={busy} onPress={() => setMethod(item)} />)}
+          disabled={locked} onPress={() => setMethod(item)} />)}
       </View>
-      <OrderDisclosure label="Fecha y nota del pago">
-        <ShopDateWrite plainLabel label="Fecha en que se recibió" now={today} editable={!busy} value={date} onDate={setDate} />
-        <OrderWrite plainLabel label="Nota del pago" accessibilityHint="Opcional" editable={!busy} multiline value={note} onChangeText={setNote} />
+      <OrderDisclosure inkSign label="Fecha y nota del pago">
+        <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!locked} value={date} onDate={setDate} />
+        <OrderWrite plainLabel inkControl label="Nota del pago" accessibilityHint="Opcional" editable={!locked} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
-      <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
+      <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={locked || balanceChanged || cents === null || cents <= 0}
         onPress={() => {
-          if (!cents) return;
-          void run(() => api.change((deps) => savePayment(deps, order.id, { amountCents: cents, method, effectiveDate: date, note })), paymentCue(balance, cents));
+          if (!cents || balanceChanged) return;
+          void run(() => api.change((deps) => savePayment(deps, order.id,
+            { amountCents: cents, method, effectiveDate: date, note }, undefined, settleBalance ? balance : undefined)), paymentCue(balance, cents));
         }} />
       {error}
-      <Button compact variant="quiet" label="Volver al pedido" disabled={busy} onPress={onBack} />
     </View>}
-    {rejected && <Notice tone="warn">Ya se anuló este pago.</Notice>}
-    {payments.length > 0 && <OrderDisclosure label="Historial de pagos">
+    {rejected && <Notice>Ya se anuló este pago.</Notice>}
+    {payments.length > 0 && <OrderDisclosure inkSign label="Historial de pagos" openByDefault={historyFirst}>
     {payments.map((payment) => <View key={payment.id}>
       <Body>{payment.reverses ? 'Pago anulado' : PAYMENT_NAMES[payment.method]} · {formatMoney(payment.amountCents)}</Body>
       <Body muted>{formatShopDate(payment.effectiveDate, today)} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
@@ -97,7 +117,9 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
         : <Button compact variant="quiet" label="Anular pago" disabled={busy || !api.ordersEnabled} onPress={() => setReversing(payment.id)} />)}
     </View>)}
     </OrderDisclosure>}
+    {historyFirst && payments.length === 0 && <Body muted>Todavía no hay pagos anotados.</Body>}
     {reversing !== null && !payments.some((payment) => payment.id === reversing) && error}
+    <Button compact variant="quiet" label={settleBalance ? 'Volver a la entrega' : 'Volver al pedido'} disabled={busy} onPress={onBack} />
   </>;
 }
 

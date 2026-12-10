@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: el detalle del pedido, rediseñado por su flujo
+
+- **Detalle del pedido P-01 (#235).** Arriba quedan la hora de entrega y quién recoge; una barra de tres pasos separa la producción del cobro y la acción principal queda fija abajo. Entregar con saldo abre una hoja corta para cobrar o confirmar. La variante F′ se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-048](../evidence/E-048-order-detail-p01-archive.md).
+
 ## 9 de diciembre de 2026: la landing, lista para producción
 
 - **Luces en toda la landing y pasada de rendimiento (#195).**
