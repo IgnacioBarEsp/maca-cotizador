@@ -6,7 +6,7 @@ El capítulo V y el VI adoptan el mismo corte. Lo integrado en `main` hasta esa 
 
 ## D2. El capítulo VI reporta solo lo medido
 
-Las cifras del capítulo VI salen de las suites ejecutadas el 8 de diciembre sobre `main` (`e22c405`), de E-020, de E-034 a E-036 y de D-050. El tiempo, la usabilidad, el piloto y el impacto llevan `[PENDIENTE: medición con MACA]`. Los dos tiempos de la línea base se presentan como parciales y sin mediana.
+Las cifras del capítulo VI salen de las suites ejecutadas el 8 de diciembre sobre `main` (`e22c405`), de E-020, de E-034 a E-036 y de D-050. El tiempo, la usabilidad, el piloto y el impacto siguen pendientes; el texto vigente usa «(por revisar)» en los lugares clave. Los dos tiempos de la línea base se presentan como parciales y sin mediana.
 
 ## D3. La portada no entra a Git
 
@@ -37,4 +37,4 @@ También pidió considerar el proceso de diseño, los mensajes de WhatsApp con M
 
 El 8 de diciembre se quitaron del texto exportado las notas dirigidas al autor o al asesor: la leyenda de «versión de avance» de la portada, el «pendiente de confirmación del asesor interno» del título (la tesis lo da por conservado y la confirmación se pide de palabra), la mención de los capítulos aprobados por PR y las frases que atribuían elecciones al residente, que pasan a impersonal.
 
-También el 8 de diciembre, a pedido del autor, la tesis dejó de leerse como lista de faltantes: el resumen describe el proyecto (problema, objetivo, método, lo construido y el avance) sin cifras de pruebas ni claves internas, y las marcas `[PENDIENTE: …]` se sustituyen por redacción de avance con `(por revisar)` solo en los lugares clave (resumen, introducción, hipótesis, alcance por completar, actividades sociales, conclusiones 3 y 8, agradecimientos y anexos). Las reglas del resumen, del capítulo VI, de los anexos y del título se ajustan en la especificación delta.
+También el 8 de diciembre, a pedido del autor, la tesis dejó de leerse como lista de faltantes: el resumen describe el proyecto (problema, objetivo, método, lo construido y el avance) sin cifras de pruebas ni claves internas, y las marcas `[PENDIENTE: …]` se sustituyen por redacción de avance con `(por revisar)` solo en los lugares clave (resumen, introducción, hipótesis, alcance por completar, conclusiones 3 y 8, agradecimientos y anexos). Las reglas del resumen, del capítulo VI, de los anexos y del título se ajustan en la especificación delta.

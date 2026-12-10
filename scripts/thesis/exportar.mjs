@@ -59,7 +59,7 @@ export function references(markdown) {
   const entries = new Map();
   const date = /^(.+?\.)\s+\((\d{4}[a-z]?(?:,[^)]+)?|s\.\s*f\.(?:-[a-z])?)\)\.\s+(.+)$/iu;
   for (const row of markdown.split("\n")) {
-    const value = row.trim().replace(/^Instituto Nacional de Estadística y Geografía\. \(2025, 6 de mayo\)/, "Instituto Nacional de Estadística y Geografía. (2025a, 6 de mayo)");
+    const value = row.trim();
     const parsed = date.exec(value);
     if (!parsed || /^[#|*>-]/.test(value)) continue;
     const [, author, year, content] = parsed;
@@ -70,8 +70,11 @@ export function references(markdown) {
     if (!previous || (suffix && !previous.suffix)) entries.set(key, { value, author, year, suffix });
   }
   const collator = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
+  const authorKey = (author) => author.replace(/\.\s*$/, "").replace(/,\s*y\s+/g, ", ").replace(/,\s*&\s*/g, ", ");
   return [...entries.values()]
-    .sort((a, b) => collator.compare(a.author, b.author) || collator.compare(a.year, b.year) || collator.compare(a.value, b.value))
+    .sort((a, b) => collator.compare(authorKey(a.author), authorKey(b.author)) ||
+      collator.compare(a.year.replace(/^s\.\s*f\./i, "0000"), b.year.replace(/^s\.\s*f\./i, "0000")) ||
+      collator.compare(a.value, b.value))
     // Paths in internal references read as plain text, not as code, in the printed thesis.
     .map((entry) => entry.value.replace(/`([^`\n]+)`/g, "$1"));
 }
@@ -110,9 +113,6 @@ export function normalizeLinks(markdown) {
 
 function chapter(markdown, sourceDir) {
   return normalizeLinks(markdown
-    // The thesis reference notes assign these suffixes at compilation.
-    .replace(/(\bINEGI(?:,\s*|\s+\())2025(?=[),;])/g, (_, author) => author + "2025a")
-    .replace(/(\b(?:Fission AI|GitHub)(?:,\s*|\s+\())s\.\s*f\.(?=[),;])/g, (_, author) => author + "s. f.-a")
     .replace(/^(#[^\n]+\n\n)> \*\*(?:Capítulo aprobado|Aprobado por|Pendiente de aprobación)[^\n]*\n(?:>[^\n]*\n)*\n?/u, "$1")
     .replace(/^(\*\*(Tabla|Figura) \d+\.\d+\.?\*\*)(?:[ \t]+([^\n]+)|\n\n(\*[^\n]+\*))$/gm,
       (_, label, type, inline, separate) => style(type === "Tabla" ? "Thesis Table Caption" : "Thesis Figure Caption", label + " " + (inline ?? separate)))

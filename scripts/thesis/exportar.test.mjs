@@ -45,6 +45,16 @@ test("la bibliografía imprime las rutas de archivo como texto normal", () => {
   assert.doesNotMatch(entry, /`/);
 });
 
+test("la bibliografía ordena autores individuales antes de colectivos y por coautor", () => {
+  const lines = [
+    "Kleppmann, M., Wiggins, A., y otros. (2019). *Fuente*.",
+    "World Wide Web Consortium, Web Accessibility Initiative. (2026). *Fuente*.",
+    "Kleppmann, M., y Beresford, A. (2017). *Fuente*.",
+    "World Wide Web Consortium. (2024). *Fuente*.",
+  ];
+  assert.deepEqual(references(lines.join("\n")), [lines[2], lines[0], lines[3], lines[1]]);
+});
+
 test("los enlaces internos se convierten en anclas y los enlaces privados se retiran", () => {
   const input = [
     "[Metodología](capitulo-4-metodologia.md)",
@@ -72,7 +82,7 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     const digits = ["I", "II", "III", "IV", "V"];
     for (const [i, name] of names.entries()) {
       writeFileSync(path.join(dir, "capitulo-" + (i + 1) + "-" + name + ".md"),
-        "# CAPÍTULO " + digits[i] + "\n\n**Tabla " + (i + 1) + ".1.** Ejemplo\n\n**Figura " + (i + 1) + ".1**\n\n*Diagrama*\n\n(INEGI, 2025). Fission AI (s. f.).");
+        "# CAPÍTULO " + digits[i] + "\n\n**Tabla " + (i + 1) + ".1.** Ejemplo\n\n**Figura " + (i + 1) + ".1**\n\n*Diagrama*\n\n(INEGI, 2025c). Fission AI (s. f.-b).");
     }
     writeFileSync(path.join(dir, "referencias.md"), "Autor, A. (2026). *Una fuente*. Editorial.");
     const joined = assemble(dir, template);
@@ -80,8 +90,8 @@ test("el ensamblado ordena los capítulos, etiqueta sus leyendas y detecta insum
     assert.deepEqual(sections, digits);
     assert.ok(joined.indexOf("THESISFRONTSTART") < joined.indexOf("# CAPÍTULO I"));
     assert.ok(joined.indexOf("THESISBODYSTART") < joined.indexOf("# CAPÍTULO I"));
-    assert.match(joined, /INEGI, 2025a/);
-    assert.match(joined, /Fission AI \(s\. f\.-a\)/);
+    assert.match(joined, /INEGI, 2025c/);
+    assert.match(joined, /Fission AI \(s\. f\.-b\)/);
     assert.equal((joined.match(/Thesis Table Caption/g) ?? []).length, 5);
     assert.equal((joined.match(/Thesis Figure Caption/g) ?? []).length, 5);
     for (const index of ["CONTENTS", "FIGURES", "TABLES"]) assert.match(joined, new RegExp("THESISINDEX" + index));

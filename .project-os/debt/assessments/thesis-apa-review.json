@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "flow": "thesis-apa-review",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Orden APA y correspondencia integral de citas por obra",
+      "artifact": "scripts/thesis/exportar.mjs",
+      "source": "Revisión independiente CX-T01r2, Minor 3",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "consequence": "El orden impreso y los sufijos no reflejan las fechas específicas; una reasignación sin cotejo por obra puede desviar citas.",
+      "remediation": "Construir un inventario verificable de cada cita y título antes de reasignar sufijos por fecha y validar de nuevo todas las identidades.",
+      "planOwner": "product-roadmap",
+      "evidence": [
+        {
+          "type": "file",
+          "ref": "docs/residencia/tesis/referencias.md",
+          "date": "2026-12-10"
+        }
+      ],
+      "verification": {
+        "method": "Inspección de fechas y comparador",
+        "result": "El comparador ordena el año con sufijo; ENDUTIH de mayo sigue después de comunicados de julio.",
+        "date": "2026-12-10"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Reemplaza la evaluación clean anterior: la revisión independiente detectó deuda bibliográfica pendiente de corrección segura."
+}
