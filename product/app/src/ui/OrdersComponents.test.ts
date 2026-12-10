@@ -36,6 +36,7 @@ vi.mock('react-native', () => ({
   View: ({ children }: { children: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
+vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: ReactNode }) => children }));
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({ kind: 'mix', seed: 1 }) }));
 vi.mock('expo-crypto', () => ({}));
 vi.mock('./CatalogScreen', () => ({ CatalogRamoCard: () => null, catalogColumns: () => 2 }));
@@ -165,12 +166,46 @@ describe('Pedidos en el árbol renderizado', () => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
       expect(detail).toContain('>' + label + '<');
+      expect(detail.includes('Falta cobrar $6.00')).toBe(amount < 1000);
+      expect(detail).toContain('data-variant="outline">Anotar pago');
       expect(detail).not.toContain('data-stacked');
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], advance: false,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
       expect(markup).toContain(`<button${disabled ? ' disabled=""' : ''} data-variant="quiet">Liquidar restante</button>`);
       expect(markup).toMatch(/aria-label="Importe del pago"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     });
+
+  it('presenta la hora y quién recoge antes del avance y deja el comprobante en el pie al entregar', () => {
+    const pickup: OrderRecord = { ...order, modality: 'recoleccion', state: 'entregado',
+      deliveryTime: '17:00', fields: { pickupByOther: true, recipientName: 'Lucía Romero' } };
+    const markup = renderToStaticMarkup(createElement(OrderDetail, { api, order: pickup, onBack() {}, onAgenda() {}, recovered: false }));
+    expect(markup).toMatch(/5:00\s+p\.\s+m\..*Recoge Lucía Romero.*>Armar<.*>Listo<.*>Entregar<.*Falta cobrar \$6\.00/);
+    expect(markup).toContain('>Ver comprobante</button>');
+    expect(markup).not.toContain('>Cancelar pedido</button>');
+  });
+
+  it('pide una decisión explícita al entregar con saldo y conserva los campos obligatorios de envío', () => {
+    const props = { api, order, mode: 'delivery' as const, busy: false, run() {}, onBack() {} };
+    const debt = renderToStaticMarkup(createElement(OrderOutcome, { ...props, amountDue: 'Falta cobrar $6.00', onCollect() {} }));
+    expect(debt).toContain('Falta cobrar $6.00');
+    expect(debt).toContain('>Cobrar ahora</button>');
+    expect(debt).toContain('>Volver</button>');
+    expect(debt).toContain('<button disabled="" data-variant="outline">Entregar con saldo pendiente</button>');
+    expect(debt).not.toContain('>Confirmar entrega</button>');
+    expect(debt).toContain('aria-label="Quién recibió el ramo"');
+    expect(debt).toContain('aria-label="Relación con la persona destinataria"');
+
+    const paid = renderToStaticMarkup(createElement(OrderOutcome, { ...props, order: { ...order, modality: 'recoleccion' } }));
+    expect(paid).toContain('<button data-variant="outline">Confirmar entrega</button>');
+    expect(paid).not.toMatch(/Cobrar ahora|Entregar con saldo pendiente|Quién recibió/);
+  });
+
+  it('propone el saldo exacto al cobrar desde la hoja de entrega', () => {
+    const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(400)], advance: false,
+      settleBalance: true, onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+    expect(markup).toMatch(/aria-label="Importe del pago"[^>]*value="6\.00"/);
+    expect(markup).toContain('>Guardar pago</button>');
+  });
 
   it('conserva título, importes y respaldo visual si el ramo del catálogo fue renombrado o retirado', () => {
     const missingModelOrder: OrderRecord = { ...order, modelId: 'modelo-retirado', description: 'Ramo guardado antes de editar catálogo' };

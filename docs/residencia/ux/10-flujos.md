@@ -23,9 +23,9 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 11 | Aceptada, rechazada, cancelada o versión nueva |
 | F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 | Pedido confirmado |
 | F-06b Venta en tienda | Pedidos | Pedidos → Venta en tienda → Venta → Detalle | 7 · 11 | Pedido pagado que aún hay que entregar |
-| F-07 Cobrar | Pedidos | Detalle del pedido | 5 · 7 | Saldo al día |
+| F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
-| F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 5 | Entregado |
+| F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 8 | Entregado |
 | F-09b Cancelar un pedido | Pedidos | Detalle → Pedidos | 3 · 5 | Cancelado |
 | F-10 Clientas | Clientes | Clientes → Ficha | 4 · 15 | Ficha al día |
 | F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 8 · 21 | Ramo o insumo guardado |
@@ -89,10 +89,11 @@ Termina con «Confirmar pedido», que abre el detalle. Al salir con ‹ Atrás, 
 2. el importe, o «Liquidar restante»;
 3. «Guardar pago».
 
-Un pago se anula desde «Historial de pagos», con «Confirmar anulación».
+Al guardar, la hoja se cierra y el saldo actualizado queda en el detalle. El recorrido largo abre también «Fecha y nota del pago», cambia la fecha y escribe una nota. Un pago se anula desde «Historial de pagos», con «Confirmar anulación».
 
 **F-08 Agenda y detalle.** En Pedidos, el título elige el día: Hoy, Mañana, Próximos días o Cancelados. También hay búsqueda. El detalle reúne:
-- el estado y su acción siguiente;
+- la hora y quién recoge o recibe, arriba;
+- el estado en tres pasos y su acción siguiente en el pie fijo;
 - el saldo y los pagos;
 - la recolección;
 - la receta;
@@ -103,11 +104,11 @@ Un pago se anula desde «Historial de pagos», con «Confirmar anulación».
 **F-09 Armar, entregar y comprobante.** La acción siguiente cambia con el estado:
 1. «Empezar a armar»;
 2. «Marcar listo para recoger»;
-3. «Marcar entregado», que se cierra con «Confirmar entrega».
+3. «Marcar entregado» abre la hoja. Con saldo ofrece «Cobrar ahora», «Entregar con saldo pendiente» y «Volver». Tras cobrar, se vuelve a la hoja de entrega.
 
-El comprobante se comparte desde su pantalla. «Volver a un estado anterior» regresa un paso.
+El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar (4). El largo cobra el saldo propuesto antes de confirmar y abre y comparte el comprobante (8). Son conteos del código para una recolección con los datos de entrega ya puestos. «Volver a un estado anterior» permite corregir el estado con motivo.
 
-**F-09b Cancelar un pedido.** «Cancelar pedido» pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
+**F-09b Cancelar un pedido.** «Cancelar pedido» abre una hoja desde la última fila del detalle. Pide qué pasa con el anticipo y «Confirmar cancelación». El pedido sale de la agenda y aparece en «Cancelados».
 
 **F-10 Clientas.** En Clientes se busca, se abre o se usa «Agregar clienta». En la ficha, nombre, canal, teléfono y nota se editan en su lugar. Si el teléfono ya está en otra ficha, aparece «Usar esa ficha». «Cotizar» lleva a F-01.
 
@@ -153,8 +154,8 @@ Fuente: el recorrido de la fase A de alma v2 (#127), hecho en la mañana del 9 d
 | F-02 | 10 | 1 | — | — | Los precios de la florista viven dentro de «Precios de temporada · No»; para quitar una flor hay que bajar al final | — |
 | F-06 | 6 | 2 | — | — | La fecha llega con el día de hoy y se confirma en dos toques | — |
 | F-06b | 7 + 4 | 4 | La venta queda abierta y en la agenda | Usa el asistente de Apartar | — | — |
-| F-07 | 5 · 7 | 1 | — | — | Tras «Guardar pago», el aviso queda arriba, fuera de la vista, y el formulario sigue abierto | — |
-| F-08 y F-09 | 2 · 5 | 2 | — | — | Una pantalla hace cinco tareas; entregar es un formulario en medio del detalle | — |
+| F-07 | 3 · 6 | 1 | — | — | La hoja se cierra al guardar y muestra el saldo actualizado en el detalle | — |
+| F-08 y F-09 | 2 · 5 y 4 · 8 | 2 | — | — | El pie conserva su posición y la entrega con saldo pide una decisión en la hoja | — |
 | F-09b | 3 · 5 | 2 | — | — | — | — |
 | F-10 | 4 · 15 | 2 | Una ficha a medias se queda como duplicada | — | — | — |
 | F-11 | 8 · 21 | 4 | — | — | Cargar el Excel son tres pasos para una decisión, y el resultado no se ve | — |
@@ -167,8 +168,8 @@ Además, en toda la cadena de la cotización al pedido, el mismo ramo cambia de 
 
 Orden: primero los que dejan a la florista perdida o con un dato mal, y luego por toques.
 
-1. **F-08 y F-09, el detalle del pedido.** Una pantalla larga hace cinco tareas, y la acción principal cambia de lugar según qué esté abierto. Entregar es un formulario en medio. Lo cruzan F-06, F-06b, F-07, F-09 y F-09b.
-2. **F-07, cobrar.** Después de «Guardar pago» no se ve que se guardó, y el formulario sigue abierto con «Anticipo sugerido». Puede llevar a anotar el pago dos veces.
+1. **F-08 y F-09, el detalle del pedido.** P-01 lleva la hora, quién recoge y el estado arriba y fija la acción siguiente. Lo cruzan F-06, F-06b, F-07, F-09 y F-09b.
+2. **F-07, cobrar.** P-01 cierra la hoja tras guardar y deja el nuevo saldo junto a la ficha.
 3. **F-06b, venta en tienda.** Cuesta 7 toques más 4 para cerrar. La venta queda como pedido abierto en la agenda de hoy, aunque el ramo ya salió.
 4. **F-06, apartar.** La fecha llega con el día de hoy y el pedido se confirma en dos toques. Así, un pedido para el sábado queda para hoy.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final.

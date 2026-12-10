@@ -337,6 +337,7 @@ interface ButtonProps {
   /** Spoken name when the visible label is not enough, e.g. "Quitar la rosa de la receta". */
   accessibilityLabel?: string;
   compact?: boolean;
+  wrapLabel?: boolean;
   icon?: IconName;
   style?: StyleProp<ViewStyle>;
 }
@@ -350,7 +351,7 @@ const BUTTON_COLORS: Record<ButtonVariant, { bg: string; fg: string; border?: st
   outline: { bg: 'transparent', fg: color.ink, border: color.ink },
 };
 
-export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, icon, style }: ButtonProps) {
+export function Button({ label, onPress, variant = 'primary', disabled, accessibilityLabel, compact, wrapLabel, icon, style }: ButtonProps) {
   const palette = BUTTON_COLORS[variant];
   return (
     <Tap
@@ -366,7 +367,7 @@ export function Button({ label, onPress, variant = 'primary', disabled, accessib
       ]}
     >
       {icon && <Icon name={icon} size={20} tint={palette.fg} />}
-      <Text style={[type.button, { color: palette.fg }, compact && styles.compactText]}>{label}</Text>
+      <Text style={[type.button, { color: palette.fg }, compact && styles.compactText, wrapLabel && styles.wrappedButtonText]}>{label}</Text>
     </Tap>
   );
 }
@@ -1117,6 +1118,7 @@ export const styles = StyleSheet.create({
   button: { minHeight: BUTTON_HEIGHT, borderRadius: radius.lg, paddingHorizontal: space.xl, flexDirection: 'row', gap: space.sm, alignItems: 'center', justifyContent: 'center' },
   compact: { minHeight: TARGET, paddingHorizontal: space.lg, borderRadius: radius.md },
   compactText: { fontSize: 14 },
+  wrappedButtonText: { flexShrink: 1, textAlign: 'center' },
   disabled: { opacity: 0.45 },
   pressedInstant: { opacity: 0.8 },
   pressedWide: { backgroundColor: '#F2ECE2' },

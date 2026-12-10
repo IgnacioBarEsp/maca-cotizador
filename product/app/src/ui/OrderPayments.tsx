@@ -12,12 +12,14 @@ import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } fro
 import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { space, type } from './theme';
 
-export function OrderPayments({ api, order, payments, advance, onBack, onPaymentSaved, onSavingChange }: {
+export function OrderPayments({ api, order, payments, advance, settleBalance, onBack, onPaymentSaved, onSavingChange }: {
   api: SessionApi; order: OrderRecord; payments: Payment[]; advance: boolean; onBack: () => void;
-  onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
+  settleBalance?: boolean; onPaymentSaved: () => void; onSavingChange: (saving: boolean) => void;
 }) {
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<PaymentMethod>('efectivo');
+  const { balance } = paymentSummary(order.totalCents, payments);
+  const [amount, setAmount] = useState(() => settleBalance && balance > 0n ? moneyInput(Number(balance)) : '');
+  const [method, setMethod] = useState<PaymentMethod>(() => payments.reduce<Payment | undefined>((latest, item) =>
+    !item.reverses && (!latest || item.createdAt > latest.createdAt) ? item : latest, undefined)?.method ?? 'efectivo');
   const [today] = useState(() => new Date());
   const [date, setDate] = useState(() => localDate(today));
   const [note, setNote] = useState('');
@@ -25,7 +27,6 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState('');
   const writing = useRef(false);
-  const { balance } = paymentSummary(order.totalCents, payments);
   const suggested = suggestedAdvance(order.totalCents, api.quoteData?.depositPercent ?? 0);
   const cents = parseMoney(amount);
   const rejected = api.conflicts.some(({ op }) => op.entity === 'payment' && op.fields.orderId === order.id && op.fields.reverses);
@@ -40,11 +41,12 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       if (await write()) {
         successHaptic();
         if (cue) playSound(cue);
-        if (advance && !reversing) onPaymentSaved();
-        setSaved(reversing ? 'Pago anulado.' : 'Pago anotado.');
-        setAmount('');
-        setNote('');
-        setReversing(null);
+        if (reversing) {
+          setSaved('Pago anulado.');
+          setReversing(null);
+        } else {
+          onPaymentSaved();
+        }
       }
     } finally {
       writing.current = false;
@@ -61,7 +63,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
       <OrderWrite plainLabel label="Importe del pago" emphasis="amount" placeholder="0.00" inputMode="decimal" keyboardType="decimal-pad" suffix="MXN"
         editable={!busy} value={amount} onChangeText={setAmount} />
       <Row>
-        <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />
+        {advance && <Button compact variant="quiet" label="Anticipo sugerido" disabled={busy || suggested <= 0} onPress={() => setAmount(moneyInput(suggested))} />}
         <Button compact variant="quiet" label="Liquidar restante" disabled={busy || balance <= 0n} onPress={() => setAmount(moneyInput(Number(balance)))} />
       </Row>
       <Heading>Forma de pago</Heading>

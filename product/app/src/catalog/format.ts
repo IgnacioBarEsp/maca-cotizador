@@ -133,7 +133,17 @@ export function formatShopTime(value: string | Date): string {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: SHOP_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant);
   const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? '0');
   const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
-  return `${hour % 12 === 0 ? 12 : hour % 12}:${minute}${NBSP}${hour < 12 ? 'a.' + NBSP + 'm.' : 'p.' + NBSP + 'm.'}`;
+  return shopClockLabel(hour, minute);
+}
+
+/** A scheduled wall-clock time already expressed in the shop's time zone. */
+export function formatShopClockTime(value: string): string {
+  const parts = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
+  return parts ? shopClockLabel(Number(parts[1]), parts[2]!) : value;
+}
+
+function shopClockLabel(hour: number, minute: string): string {
+  return `${hour % 12 || 12}:${minute}${NBSP}${hour < 12 ? 'a.' + NBSP + 'm.' : 'p.' + NBSP + 'm.'}`;
 }
 
 /** An instant → «8 de diciembre · 11:17 p. m.». */

@@ -11,9 +11,10 @@ import { space } from './theme';
 
 const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
 
-export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
+export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, amountDue, onCollect }: {
   api: SessionApi; order: OrderRecord; mode: 'delivery' | 'cancel'; busy: boolean;
   run: (action: () => Promise<boolean | null>) => void; onBack: () => void;
+  deliveryContext?: string; amountDue?: string; onCollect?: () => void;
 }) {
   const [today] = useState(() => new Date());
   const [date, setDate] = useState(() => localDate(today));
@@ -28,6 +29,11 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
     <>
       <Heading>{mode === 'delivery' ? 'Entrega del ramo' : 'Cancelar pedido'}</Heading>
       {mode === 'delivery' ? <>
+        {deliveryContext && <Body>{deliveryContext}</Body>}
+        {amountDue && onCollect && <>
+          <Notice tone="warn">{amountDue}</Notice>
+          <Button label="Cobrar ahora" disabled={busy} onPress={onCollect} />
+        </>}
         <View>
           {receiverRequired && <OrderWrite plainLabel label="Quién recibió el ramo" emphasis="name" editable={!busy} value={name} onChangeText={setName} />}
           {shipping && <OrderWrite plainLabel label="Relación con la persona destinataria" editable={!busy} value={relation} onChangeText={setRelation} />}
@@ -36,7 +42,8 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
             <View style={styles.hour}><OrderWrite plainLabel label="Hora" emphasis="when" editable={!busy} value={time} onChangeText={setTime} /></View>
           </View>
         </View>
-        <Button variant="quiet" label="Confirmar entrega" disabled={busy || (receiverRequired && !name.trim()) || (shipping && !relation.trim())}
+        <Button wrapLabel variant="outline" label={amountDue ? 'Entregar con saldo pendiente' : 'Confirmar entrega'}
+          disabled={busy || (receiverRequired && !name.trim()) || (shipping && !relation.trim())}
           onPress={() => run(() => api.change((deps) => deliverOrder(deps, order, { date, time, name, relation })))} />
       </> : <>
         <View>
@@ -58,13 +65,13 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
             onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
           <ActionRow label="Conservar pedido" tone="blue" onPress={onBack} disabled={busy} />
         </ActionRows>
-      ) : <Button label="Volver al pedido" variant="quiet" onPress={onBack} disabled={busy} />}
+      ) : <Button label="Volver" variant="quiet" onPress={onBack} disabled={busy} />}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  time: { flexDirection: 'row', gap: space.md },
-  date: { flex: 2 },
-  hour: { flex: 1 },
+  time: { gap: space.sm },
+  date: { minWidth: 0 },
+  hour: { minWidth: 0 },
 });
