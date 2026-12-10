@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { CANCEL_OUTCOMES, type CancelOutcome } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
@@ -70,6 +70,7 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryCont
             aria-describedby={describedBy('relation')} value={relation} onChangeText={setRelation} />}
           <View style={styles.time}>
             <View style={styles.date}><ShopDateWrite plainLabel inkControl label="Fecha de entrega" emphasis="when" now={today} editable={!locked}
+              multiline={Platform.OS === 'web'} blurOnSubmit
               aria-describedby={describedBy('date')} value={date} onDate={setDate} /></View>
             <View style={styles.hour}><OrderWrite plainLabel inkControl label="Hora" emphasis="when" editable={!locked}
               aria-describedby={describedBy('time')} value={time} onChangeText={setTime}

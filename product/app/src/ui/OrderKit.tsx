@@ -141,7 +141,8 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, inkControl, on
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
         style={[styles.writeInput, web && webWriteStyle, emphasis && styles.editorialInput,
           emphasis === 'amount' && styles.amountInput, emphasis === 'when' && styles.whenInput, longAmount && styles.longAmount,
-          multiline && styles.writeMultiline, multiline && emphasis === 'name' && styles.writeMultilineSerif,
+          multiline && emphasis !== 'when' && styles.writeMultiline,
+          multiline && emphasis === 'name' && styles.writeMultilineSerif,
           multiline && web && webMultilineStyle]} />
       {suffix && <Text style={[styles.suffix, inkControl && styles.paperRowInk]}>{suffix}</Text>}
     </View>
@@ -161,9 +162,18 @@ export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<Com
     // Only an outside change of the value rewrites what she is typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  const formatEnteredDate = () => {
+    const iso = parseShopDate(text, now);
+    if (iso) setText(formatShopDate(iso, now));
+  };
   return <OrderWrite {...props} accessibilityHint="Día y mes, como 8 de diciembre" inputMode="text" value={text}
-    onChangeText={(next) => { setText(next); onDate(parseShopDate(next, now) ?? next); }}
-    onBlur={(event) => { const iso = parseShopDate(text, now); if (iso) setText(formatShopDate(iso, now)); onBlur?.(event); }} />;
+    onChangeText={(next) => {
+      const dateText = props.multiline ? next.replace(/\s*[\r\n]+\s*/g, ' ') : next;
+      setText(dateText);
+      onDate(parseShopDate(dateText, now) ?? dateText);
+    }}
+    onSubmitEditing={props.multiline ? formatEnteredDate : props.onSubmitEditing}
+    onBlur={(event) => { formatEnteredDate(); onBlur?.(event); }} />;
 }
 
 export function PaperRow({ label, detail, selected, onPress, plain, disabled, controlRef, tabIndex, onKeyDown }: {

@@ -224,9 +224,12 @@ try {
   assert(await button('Entregar con saldo pendiente').isDisabled());
   assert.match(await box('Hora').inputValue(), /^12:00\s+p\.\s+m\.$/);
   await delivery.getByText('Escribe quién recibió el ramo.', { exact: true }).waitFor();
+  const deliveryStatus = delivery.getByRole('status');
+  assert.equal(await deliveryStatus.getAttribute('aria-live'), 'polite');
   assert.equal(await box('Quién recibió el ramo').getAttribute('aria-describedby'), 'order-delivery-requirement');
   await box('Quién recibió el ramo').fill('Persona ficticia');
   await delivery.getByText('Escribe la relación de quien recibió el ramo.', { exact: true }).waitFor();
+  assert.match(await deliveryStatus.ariaSnapshot(), /Escribe la relación de quien recibió el ramo\./);
   await box('Relación con la persona destinataria').fill('Amistad');
   await box('Relación con la persona destinataria').blur();
   assert(await button('Entregar con saldo pendiente').isEnabled());
@@ -417,7 +420,21 @@ try {
   assert(enlarged.height >= confirmSmall.height && enlarged.x >= 20 && enlarged.x + enlarged.width <= 300);
   assert(await delivery.evaluate((dialog) => [...dialog.querySelectorAll('[role="button"], [role="heading"]')]
     .every((node) => node.scrollWidth <= node.clientWidth + 1)));
+  const deliveryDate = box('Fecha de entrega');
+  await deliveryDate.fill('2025-12-18');
+  const dateFits = () => deliveryDate.evaluate((field) => field.scrollHeight <= field.clientHeight + 1
+    && field.scrollWidth <= field.clientWidth + 1);
+  assert(await dateFits(), 'la fecha larga cabe al editar con texto al 200 %');
+  await deliveryDate.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') !== 'Fecha de entrega');
+  assert.equal(await deliveryDate.inputValue(), '18 de diciembre de 2025');
+  assert(await dateFits(), 'la fecha larga cabe en reposo con texto al 200 %');
+  await deliveryDate.focus();
+  assert(await dateFits(), 'la fecha larga conserva todas sus líneas al recuperar el foco');
+  await deliveryDate.blur();
   await capture('06-hoja-320x560-texto-200');
+  await deliveryDate.fill('2026-11-30');
+  await deliveryDate.blur();
   await delivery.evaluate((dialog) => {
     for (const node of dialog.querySelectorAll('[data-fixture-text-style]')) {
       node.style.cssText = node.dataset.fixtureTextStyle;

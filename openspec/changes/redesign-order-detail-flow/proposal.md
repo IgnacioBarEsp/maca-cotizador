@@ -7,6 +7,7 @@ En el detalle, la acción siguiente se desplaza al abrir formularios y el riesgo
 - Mostrar hora y persona de entrega arriba, con tres etapas de avance y una acción principal fija.
 - Destacar el saldo pendiente y devolver a la ficha tras guardar un pago normal.
 - Mostrar una hoja corta con la decisión explícita al entregar con saldo.
+- Recuperar el recorrido web de conversión y reflejar en la spec el encabezado que ya se usa desde #208.
 
 ## Capabilities
 

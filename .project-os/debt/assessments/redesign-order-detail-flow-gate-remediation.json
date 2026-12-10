@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-order-detail-flow-gate-remediation",
+  "date": "2026-12-10",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [
+    {
+      "title": "Verificar el detalle y sus hojas con un lector de pantalla real (#235)",
+      "artifact": "product/app/src/ui/OrderDetail.tsx",
+      "source": "Revisión del alcance web de archivo según E-037 y E-039.",
+      "category": "false-positive",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "docs/residencia/evidence/E-048-order-detail-p01-archive.md",
+          "date": "2026-12-10"
+        }
+      ],
+      "verification": {
+        "method": "Ejecutar detalle y comprobante en Edge y comprobar teclado, foco, nombres, roles y exposición de alertas y de la región viva.",
+        "result": "E-048: se refuta la clasificación de la escucha con lector real como deuda del gate web de #235. Edge verificado; TalkBack y Galaxy S21 siguen en SKIP para el lote de APK.",
+        "date": "2026-12-10"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [
+    {
+      "id": "debt-307bda944f8e",
+      "evidence": "E-048: el recorrido completo de conversión vuelve a pasar en Edge con WebP sintético y expectativas de A-21; el delta reconcilia el encabezado aprobado en #208."
+    },
+    {
+      "id": "debt-b1b8a736edc1",
+      "evidence": "E-048: a 320 × 560 y con texto al 200 %, la fecha larga se ve completa en reposo y con foco; Intro formatea y termina la edición."
+    }
+  ],
+  "notes": "Saneamiento de las tres entradas de CX-A01g. El assessment histórico permanece inmutable. El lote de APK conserva el seguimiento de TalkBack y Galaxy S21."
+}

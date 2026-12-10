@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-order-detail-flow",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "debt",
+  "candidates": [
+    {
+      "title": "Recuperar el recorrido web de conversión a pedido (#235)",
+      "artifact": "product/app/scripts/test-order-conversion.mjs",
+      "source": "Fallo previo revisado en CX-A01r y reproducido durante la captura de cierre.",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "La fixture requiere una foto ausente y la expectativa de título diverge del texto actual. Se pierde la señal integral de conversión.",
+      "remediation": "Usar un WebP sintético autónomo y reconciliar el encabezado de OrderWizard con la spec activa. Reejecutar el recorrido completo.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "openspec/changes/redesign-order-detail-flow/design.md#evidencia-local",
+          "date": "2026-12-10"
+        }
+      ],
+      "verification": {
+        "method": "Ejecutar el recorrido y comparar su script con la base 7f10f97.",
+        "result": "El script coincide con la base. El intento termina por ENOENT antes del navegador. Está pendiente reconciliar el título.",
+        "date": "2026-12-10"
+      }
+    },
+    {
+      "title": "Verificar el detalle y sus hojas con un lector de pantalla real (#235)",
+      "artifact": "product/app/src/ui/OrderDetail.tsx",
+      "source": "Validación accesible web de P-01; lector real no disponible.",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "Falta confirmar qué se anuncia al abrir, cambiar y cerrar las hojas de cobro y entrega.",
+      "remediation": "Recorrer con un lector real la entrega con saldo, Cobrar ahora y el regreso a la entrega. Confirmar orden de lectura, nombres, foco y avisos de validación.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "openspec/changes/redesign-order-detail-flow/design.md#evidencia-local",
+          "date": "2026-12-10"
+        }
+      ],
+      "verification": {
+        "method": "Comprobar disponibilidad de NVDA y revisar roles, nombres y teclado en Edge.",
+        "result": "PASS web para roles, nombres y teclado. SKIP del lector real por NVDA no disponible.",
+        "date": "2026-12-10"
+      }
+    },
+    {
+      "title": "Mostrar la fecha de entrega completa con texto al 200 % (#235)",
+      "artifact": "product/app/src/ui/OrderOutcome.tsx",
+      "source": "Comparación de las capturas de P-01 a 320 × 560.",
+      "category": "technical-debt",
+      "severity": "minor",
+      "critical": false,
+      "transversal": false,
+      "planOwner": "product-roadmap",
+      "consequence": "El valor de la fecha queda parcialmente visible en reposo. Con foco, el campo conserva el valor íntegro y se puede leer desplazándolo.",
+      "remediation": "Revisar la presentación del valor en la hoja de entrega y repetir la prueba a 320 × 560 con texto al 200 %, con y sin foco.",
+      "evidence": [
+        {
+          "type": "manual-observation",
+          "ref": "openspec/changes/redesign-order-detail-flow/design.md#evidencia-local",
+          "date": "2026-12-10"
+        }
+      ],
+      "verification": {
+        "method": "Inspeccionar la captura ampliada y verificar el valor y el desplazamiento por Inicio y Fin.",
+        "result": "Recorte visible en reposo. Inicio y Fin alcanzan ambos extremos de la fecha; las acciones conservan su etiqueta completa.",
+        "date": "2026-12-10"
+      }
+    }
+  ],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Evidencia de archivo de #235. Los hallazgos quedan abiertos. El fallo del recorrido de conversión antecede al cambio. La ampliación se simuló en Edge."
+}

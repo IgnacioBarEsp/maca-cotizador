@@ -14,7 +14,7 @@ Lee primero, en este orden:
 
 1. Este archivo y el [tablero del proyecto](https://github.com/users/IgnacioBarEsp/projects/2), que dice qué está en curso.
 2. [El mapa de contexto](../engineering/MAPA_DE_CONTEXTO.md): qué carga un agente, quién es su dueño y qué gana ante una contradicción.
-3. [El sistema de diseño](ux/08-protocolo-de-diseno.md), antes de cualquier cambio visible, y [los flujos de la app](ux/10-flujos.md), antes de una pantalla.
+3. [El sistema de diseño](ux/08-protocolo-de-diseno.md), antes de cualquier cambio visible, y [los flujos de la app](ux/10-flujos.md) y [la galería de variantes](ux/11-galeria.md), antes de una pantalla.
 4. Las specs activas de `openspec/specs/` que toque tu change.
 
 Lo que sigue:
@@ -80,6 +80,7 @@ Actualizado: **9 de diciembre de 2026**. Alcance oficial: 14 de julio a 18 de di
 41. [E-027 — Consistencia de precios por tamaño](evidence/E-027-keep-quote-size-price-consistent.md) documenta la paridad racional hasta siete decimales al abrir o cambiar de tamaño en el cotizador (#180).
 42. [E-033 — Fechas especiales y precio de promoción](evidence/E-033-special-dates-reminders.md) registra las pruebas del aviso editable y la tarjeta de promoción.
 43. [E-024 — Convertir en pedido](evidence/E-024-order-conversion-single-screen.md) registra la pantalla única de conversión y venta en tienda, el plegado en anticipo, el saneamiento y la revisión adversarial.
+44. [E-048 — Detalle del pedido P-01 F′](evidence/E-048-order-detail-p01-archive.md) registra el recorrido accesible en Edge, la fecha de entrega ampliada y la recuperación del recorrido de conversión.
 
 ## Guías para Ignacio
 
