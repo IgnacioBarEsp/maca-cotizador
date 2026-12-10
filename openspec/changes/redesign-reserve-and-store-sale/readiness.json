@@ -1,0 +1,153 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 238,
+  "change": "redesign-reserve-and-store-sale",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "OpenSpec 1.6.0 local, 19 de 19 en modo estricto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, diseño, delta, tareas, TLDR, línea base, revisión de residencia y galería P-02.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Destinos y anclas locales comprobados en los Markdown del cambio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README del repositorio → residencia → protocolo 08, flujos 10 y galería 11.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "El mapa identifica la auditoría histórica, el diseño distingue lo observado de lo pendiente y el informe usa datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "App con 616 pruebas en 56 archivos, TypeScript, Edge y prueba de compatibilidad contra el Worker local sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "Edge verifica escala de texto simulada al 200 %, 48 px, margen, teclado, foco, roles y nombres. Lector de pantalla físico sin ejecutar.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "Revisión de las capturas de implementación a 360 × 800 y 320 × 560 y comparación con la estructura A, los tokens y los patrones de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "Edge a 360 × 800 y 320 × 560 con los dos flujos completos y sin desbordamiento horizontal.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/proposal.md",
+      "justification": "DoR de #238 con 13 PASS y 0 FAIL.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/proposal.md",
+      "justification": "Interfaz, lógica cliente y documentación. Contrato de datos y Worker vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "El protocolo 08, la galería 11, el mapa 10 y el delta conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md",
+      "justification": "Se documenta el límite de la transacción y la recuperación con el contrato vigente.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "La estructura A se cotejó con las capturas de implementación a los dos tamaños.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "Edge verificó tabulación, foco, Enter, Espacio, Escape, nombres y roles. Lector real pendiente.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "Edge verificó fecha vacía, guardado en curso, fallo y reintento; la venta usual guardó sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#revisión-adversarial-local",
+      "justification": "Revisión adversarial local registrada. Segunda revisión independiente pendiente.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y comprobar la lectura de los pedidos y pagos existentes.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+    "justification": "Copia aislada de f418875 con 607 pruebas en 56 archivos. La lectura de pedidos y pagos, el protocolo y el Worker coinciden con la base."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#revisión-adversarial-local",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

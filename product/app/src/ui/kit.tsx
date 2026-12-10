@@ -191,7 +191,7 @@ export function BackBar({ label, onPress, right, controlRef }: { label: string; 
     <View style={styles.backBar}>
       <Tap ref={controlRef} onPress={onPress} accessibilityLabel={`Regresar a ${label}`} style={styles.backTap}>
         <Icon name="back" size={22} />
-        <Text style={type.strong}>{label}</Text>
+        <Text style={[type.strong, styles.backText]}>{label}</Text>
       </Tap>
       {right}
     </View>
@@ -200,7 +200,7 @@ export function BackBar({ label, onPress, right, controlRef }: { label: string; 
 
 /** The raised copy of «‹ label» that the house window keeps above its veil when it grows from the way back (#204). */
 export function BackCopy({ label }: { label: string }) {
-  return <View style={styles.backTap}><Icon name="back" size={22} /><Text style={type.strong}>{label}</Text></View>;
+  return <View style={styles.backTap}><Icon name="back" size={22} /><Text style={[type.strong, styles.backText]}>{label}</Text></View>;
 }
 
 export function Eyebrow({ children }: { children: ReactNode }) {
@@ -1106,7 +1106,8 @@ export const styles = StyleSheet.create({
   savedPillWarn: { backgroundColor: color.softGold, minHeight: 32 },
   savedText: { fontFamily: fontAssets.sansSemibold, fontSize: 11.5, color: color.sageText },
   backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
-  backTap: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: TARGET, paddingRight: space.md },
+  backTap: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 4, minHeight: TARGET, paddingRight: space.md },
+  backText: { flexShrink: 1 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },

@@ -21,8 +21,8 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 10 | Cotización aceptada |
 | F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 10 | Precio final escrito |
 | F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 11 | Aceptada, rechazada, cancelada o versión nueva |
-| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 | Pedido confirmado |
-| F-06b Venta en tienda | Pedidos | Pedidos → Venta en tienda → Venta → Detalle | 7 · 11 | Pedido pagado que aún hay que entregar |
+| F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha elegida |
+| F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
 | F-07 Cobrar | Pedidos | Detalle del pedido | 3 · 6 | Saldo al día |
 | F-08 Agenda y detalle | Pedidos | Pedidos → Detalle del pedido | 2 · 5 | La florista sabe qué sigue |
 | F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 8 | Entregado |
@@ -73,16 +73,11 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 - «Cancelar cotización»;
 - «Hacer otra versión».
 
-**F-06 Apartar el pedido.** Se llega desde «Convertir en pedido». En una pantalla se eligen:
-- fecha;
-- entrega;
-- quién recibe;
-- tarjeta;
-- anticipo.
+**F-06 Apartar el pedido.** «Convertir en pedido» abre el formulario con la fecha vacía. Se escribe la fecha en formato de la casa y se ajustan los datos en su lugar. El anticipo se lee junto al total. «Confirmar pedido» se activa cuando la fecha y los datos requeridos son válidos. Al guardar se abre el detalle con «Pedido apartado». Antes de guardar, ‹ Atrás permite descartar los cambios o seguir en el formulario. Después, el detalle permite corregir o cancelar y anular un pago desde su historial.
 
-Termina con «Confirmar pedido», que abre el detalle. Al salir con ‹ Atrás, la app pregunta «Descartar el pedido» o «Seguir aquí».
+El caso usual cuenta 6 toques desde la cotización aceptada, incluida la fecha y un anticipo con forma de pago. El largo cuenta 22 con hora, envío, turno, domicilio, referencias, costo, teléfono, destinataria, tarjeta y anticipo.
 
-**F-06b Venta en tienda.** El camino es Pedidos › «Venta en tienda» › el ramo › «Pagó todo» › «Guardar venta». Usa el mismo asistente de Apartar. La venta queda confirmada y en la agenda de hoy; cerrarla cuesta 4 toques más.
+**F-06b Venta en tienda.** Desde Pedidos, se toca «Venta en tienda», se elige el ramo y se toca «Registrar venta pagada y entregada». La pantalla muestra total, pago completo, forma de pago y «Ya entregado». El caso usual cuenta 3 toques con efectivo. El largo cuenta 8 al cambiar la forma y capturar nombre y nota de pago. Se abre el detalle con saldo cero. La venta entregada sale de los pendientes y se puede buscar por folio. Desde el detalle se corrige el estado con motivo y se puede anular el pago con confirmación.
 
 **F-07 Cobrar.** Ocurre dentro del detalle del pedido:
 1. «Anotar pago»;
@@ -144,7 +139,7 @@ El registro declara 35. Cada una tiene una vuelta atrás:
 
 Las cuatro sin vuelta atrás quedan para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141). Este change solo las describe.
 
-## Auditoría del estado actual
+## Auditoría histórica del 9 de diciembre
 
 Fuente: el recorrido de la fase A de alma v2 (#127), hecho en la mañana del 9 de diciembre. Repetido esa noche, dio los mismos toques.
 
@@ -170,8 +165,8 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 
 1. **F-08 y F-09, el detalle del pedido.** P-01 lleva la hora, quién recoge y el estado arriba y fija la acción siguiente. Lo cruzan F-06, F-06b, F-07, F-09 y F-09b.
 2. **F-07, cobrar.** P-01 cierra la hoja tras guardar y deja el nuevo saldo junto a la ficha.
-3. **F-06b, venta en tienda.** Cuesta 7 toques más 4 para cerrar. La venta queda como pedido abierto en la agenda de hoy, aunque el ramo ya salió.
-4. **F-06, apartar.** La fecha llega con el día de hoy y el pedido se confirma en dos toques. Así, un pedido para el sábado queda para hoy.
+3. **F-06b, venta en tienda.** La auditoría midió 7 toques más 4 para cerrar. P-02 cierra la venta en 3 toques con efectivo desde Pedidos.
+4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final.
 
 Los siguientes por toques son F-11 (21) y F-10 (15).

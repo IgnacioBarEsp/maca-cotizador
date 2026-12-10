@@ -13,9 +13,6 @@ const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-order-conversion-'));
 
 async function customize(project) {
-  // Synthetic 16 × 16 WebP, independent of the landing assets.
-  await writeFile(join(project, 'public/fixture-bouquet.webp'),
-    Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ9Y/+ByKi/wEA', 'base64'));
   const fixturePath = join(project, 'scripts/fixtures/settings-routes.tsx');
   const fixture = await readFile(fixturePath, 'utf8');
   assert(fixture.includes("import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';"));
@@ -63,199 +60,284 @@ async function customize(project) {
 let server;
 let browser;
 let page;
-const errors = [];
+const allErrors = [];
+const counts = {};
 try {
   server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', customize }));
   const url = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: edge, headless: true });
-  page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
-  page.setDefaultTimeout(9000);
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
-  const button = (name) => page.getByRole('button', { name, exact: true });
-  const box = (name) => page.getByRole('textbox', { name, exact: true });
-  const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
-  const capture = async (name) => {
-    if (captureDir) await page.screenshot({ path: join(captureDir, name + '.png') });
-  };
   if (captureDir) await mkdir(captureDir, { recursive: true });
-  await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
-  await page.goto(url + '/?photo');
 
-  await button('Ver todas las cotizaciones').waitFor();
-  await button('Ver todas las cotizaciones').click();
-  // #167: the list title is the filter; «Aceptadas» is a radio in its menu.
-  await page.getByRole('button', { name: /^Filtrar cotizaciones: / }).click();
-  await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' }).getByRole('radio', { name: 'Aceptadas', exact: true }).click();
-  const search = page.getByRole('searchbox', { name: 'Clienta o ramo' });
-  await search.fill('Rosas rojas de muestra');
-  await text('Rosas rojas de muestra').waitFor();
-  // The accepted quote opens its card (#164/#172); «Convertir en pedido» lives there.
-  await page.getByRole('button', { name: /Rosas rojas de muestra/ }).first().click();
-  await button('Convertir en pedido').click();
+  for (const [width, height] of [[360, 800], [320, 560]]) {
+    const size = width + 'x' + height;
+    const errors = [];
+    page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(10000);
+    const recordError = (message) => { errors.push(message); allErrors.push(size + ': ' + message); };
+    page.on('pageerror', (error) => recordError(error.message));
+    page.on('console', (message) => { if (message.type() === 'error') recordError(message.text()); });
+    await page.route(/^https?:/, (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
+    await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
+    await page.goto(url);
 
-  await page.getByRole('heading', { name: 'Apartar el pedido', exact: true }).waitFor();
-  await text('Rosas rojas de muestra · Florista ficticia').waitFor();
-  assert.equal(await page.getByText('Continuar', { exact: true }).count(), 0);
-  assert.equal(await page.getByText('Escribe lo que recibiste.', { exact: true }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: /^Dirección:/ }).count(), 0);
-  assert((await button('Confirmar pedido').boundingBox())?.height >= 48);
-  await capture('conversion-reposo');
+    const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' });
+    const box = (name) => page.getByRole('textbox', { name, exact: typeof name === 'string' });
+    const radio = (name) => page.getByRole('radio', { name, exact: typeof name === 'string' });
+    const heading = (name) => page.getByRole('heading', { name, exact: true });
+    const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
+    const stored = () => page.evaluate(() => globalThis.readStoredOrders());
+    const capture = async (name, focus) => {
+      if (focus) await focus.scrollIntoViewIfNeeded();
+      if (captureDir) await page.screenshot({ path: join(captureDir, size + '-' + name + '.png') });
+    };
+    const target = async (control) => {
+      const rect = await control.boundingBox();
+      assert.ok(rect && rect.height >= 48 && rect.x >= 20 && rect.x + rect.width <= width - 19,
+        'Objetivo o margen insuficiente: ' + JSON.stringify(rect));
+    };
+    const assertNoOverflow = async () => {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    };
+    const scaleText = async () => {
+      await page.evaluate(() => {
+        const nodes = [...document.querySelectorAll('div, input, textarea')].filter((node) =>
+          node.matches('input, textarea') || [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim()));
+        const measurements = nodes.map((node) => {
+          const { fontSize, lineHeight } = getComputedStyle(node);
+          return { node, fontSize, lineHeight };
+        });
+        for (const { node, fontSize, lineHeight } of measurements) {
+          node.dataset.originalTextStyle = node.style.cssText;
+          node.style.fontSize = 2 * parseFloat(fontSize) + 'px';
+          if (lineHeight !== 'normal') node.style.lineHeight = 2 * parseFloat(lineHeight) + 'px';
+        }
+      });
+    };
+    const restoreText = async () => {
+      await page.evaluate(() => {
+        for (const node of document.querySelectorAll('[data-original-text-style]')) {
+          node.style.cssText = node.dataset.originalTextStyle;
+          delete node.dataset.originalTextStyle;
+        }
+      });
+    };
+    const assertUnclipped = async (locator) => {
+      assert(await locator.evaluate((node) => node.scrollHeight <= node.clientHeight + 1 && node.scrollWidth <= node.clientWidth + 1));
+    };
+    const openQuote = async (name) => {
+      await button('Ver todas las cotizaciones').click();
+      await button(/^Filtrar cotizaciones: /).click();
+      await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' }).getByRole('radio', { name: 'Aceptadas', exact: true }).click();
+      await page.getByRole('searchbox', { name: 'Clienta o ramo' }).fill(name);
+      await button(new RegExp(name)).first().click();
+    };
 
-  await page.getByRole('button', { name: /^Fecha y hora:/ }).click();
-  await box('Fecha de entrega').fill('2026-02-31');
-  await text('Escribe la fecha como 8 de diciembre.').waitFor();
-  assert(await button('Confirmar pedido').isDisabled());
-  await box('Fecha de entrega').fill('30 de noviembre');
-  await page.getByRole('heading', { name: 'Fecha y hora', exact: true }).click();
+    await openQuote('Ramo ficticio para recoger');
+    let taps = 0;
+    const tap = async (control) => { await control.click(); taps += 1; };
+    const write = async (control, value) => { await control.fill(value); taps += 1; };
+    const date = box(/^Fecha de entrega/);
+    const confirm = button('Confirmar pedido');
+    await tap(button('Convertir en pedido'));
+    await heading('Apartar el pedido').waitFor();
+    assert.equal(await date.inputValue(), '');
+    await target(date);
+    await target(confirm);
+    assert(await confirm.isDisabled());
+    assert.equal((await stored()).orders.length, 0);
+    await capture('apartar-vacio');
+    await date.fill('2025-12-18');
+    await date.blur();
+    await scaleText();
+    assert.equal(await date.inputValue(), '18 de diciembre de 2025');
+    await assertUnclipped(date);
+    await assertUnclipped(button('Regresar a Cotización aceptada'));
+    await capture('apartar-texto-200', date);
+    await restoreText();
+    await date.fill('2026-02-31');
+    await date.blur();
+    await text('Escribe la fecha como 8 de diciembre.').waitFor();
+    assert(await confirm.isDisabled());
+    await write(date, '30 de noviembre');
+    await tap(button(/^Anticipo:/));
+    await write(box('Importe recibido'), '150');
+    await tap(radio('Efectivo'));
+    assert.equal(await date.inputValue(), '30 de noviembre');
+    assert(await confirm.isEnabled());
+    await tap(confirm);
+    await text('Pedido apartado.').waitFor();
+    await heading('Confirmado').waitFor();
+    counts[size] = { apartar: taps };
+    assert.equal(taps, 6);
+    await capture('apartar-detalle');
 
-  const deliveryTrigger = page.getByRole('button', { name: /^Entrega:/ });
-  await deliveryTrigger.focus();
-  await page.keyboard.press('Enter');
-  const homeDelivery = page.getByRole('radio', { name: 'A domicilio', exact: true });
-  await homeDelivery.focus();
-  await page.keyboard.press(' ');
-  await page.getByRole('button', { name: /^Entrega: A domicilio/ }).waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Entrega: A domicilio');
-  assert(await button('Confirmar pedido').isDisabled());
-  await page.getByRole('button', { name: /^Turno:/ }).click();
-  await page.getByRole('radio', { name: /Turno 2/ }).click();
-  await page.getByRole('button', { name: /^Dirección:/ }).click();
-  await box('Domicilio de entrega').fill('Domicilio ficticio 210');
-  await box('Costo del envío').fill('35');
-  await box('Teléfono de quien recibe').fill('0000000000');
-  await page.getByRole('button', { name: /^Recibe:/ }).click();
-  await box('Nombre de quien recibe').fill('Destinataria ficticia');
-  await page.getByRole('button', { name: /^Tarjeta:/ }).click();
-  await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
-  await box('Mensaje de la tarjeta').fill('Felicidades ficticias');
-  await box('Mensaje de la tarjeta').blur();
-  await page.getByRole('heading', { name: 'Tarjeta', exact: true }).click();
-  assert(await button('Confirmar pedido').isEnabled());
-  await capture('conversion-envio');
+    await button('Regresar a Pedidos').click();
+    await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
+    await openQuote('Rosas rojas de muestra');
+    taps = 0;
+    await tap(button('Convertir en pedido'));
+    await write(date, '30 de noviembre');
+    await tap(button(/^Hora:/));
+    await write(box('Hora acordada'), '15:30');
+    const delivery = button(/^Entrega:/);
+    await delivery.focus();
+    await page.keyboard.press('Enter');
+    taps += 1;
+    await radio('A domicilio').focus();
+    await page.keyboard.press(' ');
+    taps += 1;
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Entrega: A domicilio');
+    assert(await confirm.isDisabled());
+    await tap(button(/^Turno:/));
+    await tap(radio(/Turno 2/));
+    await tap(button(/^Dirección:/));
+    await write(box('Domicilio de entrega'), 'Domicilio ficticio 210');
+    await write(box('Cómo llegar'), 'Referencia ficticia');
+    await write(box('Costo del envío'), '35');
+    await write(box('Teléfono de quien recibe'), '0000000000');
+    await tap(button(/^Recibe:/));
+    await write(box('Nombre de quien recibe'), 'Destinataria ficticia');
+    await tap(button(/^Tarjeta:/));
+    await tap(page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }));
+    await write(box('Mensaje de la tarjeta'), 'Felicidades ficticias');
+    await tap(button(/^Anticipo:/));
+    assert.equal(await button(/^Dirección:/).count(), 0);
+    assert.equal(await date.inputValue(), '30 de noviembre');
+    await write(box('Importe recibido'), '150');
+    await tap(radio('Transferencia'));
+    assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
+    await capture('apartar-anticipo', box('Importe recibido'));
 
-  await page.getByRole('button', { name: /^Anticipo:/ }).click();
-  assert.equal(await page.getByRole('button', { name: /^Fecha y hora:/ }).count(), 0);
-  assert.equal(await page.getByRole('button', { name: /^Dirección:/ }).count(), 0);
-  await page.getByRole('button', { name: /^Entrega:/ }).waitFor();
-  await box('Importe recibido').fill('150');
-  await box('Importe recibido').blur();
-  await page.getByRole('radiogroup', { name: 'Forma de pago' }).waitFor();
-  const transfer = page.getByRole('radio', { name: 'Transferencia', exact: true });
-  await transfer.focus();
-  await page.keyboard.press(' ');
-  assert.equal(await transfer.getAttribute('aria-checked'), 'true');
-  await transfer.blur();
-  await capture('conversion-anticipo');
+    // Exercise failure and retry outside the count for the successful route.
+    await page.evaluate(() => { globalThis.delayFixtureWrite = true; });
+    await confirm.click();
+    await page.waitForFunction(() => typeof globalThis.releaseFixtureWrite === 'function');
+    await button('Regresar a Cotización aceptada').click();
+    assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
+    assert(await button('Guardando…').isDisabled());
+    assert.equal(await box('Importe recibido').isEditable(), false);
+    await page.evaluate(() => globalThis.releaseFixtureWrite());
+    await text('No pude guardar ese pedido.').waitFor();
+    assert.equal(await box('Importe recibido').inputValue(), '150');
+    await tap(confirm);
+    await text('Pedido apartado.').waitFor();
+    counts[size].apartarLargo = taps;
+    assert.equal(taps, 22);
+    const reserved = await stored();
+    const shipping = reserved.orders.find(({ description }) => description === 'Rosas rojas de muestra');
+    const pickup = reserved.orders.find(({ description }) => description === 'Ramo ficticio para recoger');
+    assert.equal(shipping.deliveryDate, '2026-11-30');
+    assert.equal(shipping.shippingCents, 3500);
+    assert.equal(shipping.fields.cardMessage, 'Felicidades ficticias');
+    assert.equal(pickup.modality, 'recoleccion');
+    assert.equal(pickup.fields.address, null);
+    assert.ok(reserved.payments.some((p) => p.orderId === shipping.id && p.amountCents === 15000 && p.method === 'transferencia'));
 
-  await page.evaluate(() => { globalThis.delayFixtureWrite = true; });
-  await button('Confirmar pedido').click();
-  await page.waitForFunction(() => typeof globalThis.releaseFixtureWrite === 'function');
-  await button('Regresar a Cotización aceptada').click();
-  assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
-  assert(await button('Guardando…').isDisabled());
-  assert.equal(await box('Importe recibido').isEditable(), false);
-  assert.equal(await box('Importe recibido').inputValue(), '150');
-  await page.evaluate(() => globalThis.releaseFixtureWrite());
-  await text('No pude guardar ese pedido.').waitFor();
-  assert.equal(await box('Importe recibido').inputValue(), '150');
+    await button('Regresar a Pedidos').click();
+    const saleLabel = 'Registrar venta pagada y entregada';
+    const saleButton = button(saleLabel);
+    const openSale = async () => {
+      await tap(button('Venta en tienda'));
+      await tap(button(/Ramo ficticio/).first());
+      await heading('Venta en tienda').waitFor();
+    };
+    taps = 0;
+    await openSale();
+    await text('Pago recibido').waitFor();
+    await text('Todo').waitFor();
+    await text('Ya entregado').waitFor();
+    await button('Forma de pago: Efectivo').waitFor();
+    await target(saleButton);
+    await assertNoOverflow();
+    await capture('venta');
+    await scaleText();
+    await target(saleButton);
+    await assertUnclipped(saleButton);
+    await assertNoOverflow();
+    await capture('venta-texto-200', saleButton);
+    await restoreText();
+    await page.context().setOffline(true);
+    await tap(saleButton);
+    await text('Venta registrada. Pagada y entregada.').waitFor();
+    await heading('Entregado').waitFor();
+    await text('Liquidado').waitFor();
+    counts[size].venta = taps;
+    assert.equal(taps, 3);
+    await capture('venta-detalle');
+    const cashSale = (await stored()).orders.find(({ origin }) => origin === 'mostrador');
+    assert.equal(cashSale.state, 'entregado');
+    await page.context().setOffline(false);
+    await button('Regresar a Pedidos').click();
+    assert.equal(await button(new RegExp('Ver pedido ' + cashSale.folio)).count(), 0);
+    const search = page.getByRole('searchbox', { name: 'Clienta o ramo' });
+    await search.fill(cashSale.folio);
+    await button(new RegExp('Ver pedido ' + cashSale.folio)).waitFor();
+    await search.clear();
 
-  await button('Confirmar pedido').click();
-  await text('Rosas rojas de muestra').waitFor();
-  await text('Confirmado').waitFor();
-  await button('Regresar a Pedidos').click();
-  await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
-  await button('Ver todas las cotizaciones').click();
-  // #167: the list title is the filter; «Aceptadas» is a radio in its menu.
-  await page.getByRole('button', { name: /^Filtrar cotizaciones: / }).click();
-  await page.getByRole('radiogroup', { name: 'Estado de cotizaciones' }).getByRole('radio', { name: 'Aceptadas', exact: true }).click();
-  const search2 = page.getByRole('searchbox', { name: 'Clienta o ramo' });
-  await search2.fill('Ramo ficticio para recoger');
-  await text('Ramo ficticio para recoger').waitFor();
-  // The accepted quote opens its card (#164/#172); «Convertir en pedido» lives there.
-  await page.getByRole('button', { name: /Ramo ficticio para recoger/ }).first().click();
-  await button('Convertir en pedido').click();
-  await page.getByRole('heading', { name: 'Apartar el pedido', exact: true }).waitFor();
-  await text('Ramo ficticio para recoger · Florista ficticia').waitFor();
-  await page.getByRole('button', { name: /^Entrega:/ }).click();
-  await page.getByRole('radio', { name: 'A domicilio', exact: true }).click();
-  await page.getByRole('button', { name: /^Dirección:/ }).click();
-  await box('Domicilio de entrega').fill('Domicilio descartado');
-  await box('Teléfono de quien recibe').fill('9999999999');
-  await page.getByRole('button', { name: /^Entrega:/ }).click();
-  await page.getByRole('radio', { name: 'Recoger en tienda', exact: true }).click();
-  assert.equal(await page.getByRole('button', { name: /^Dirección:/ }).count(), 0);
-  await page.getByRole('button', { name: /^Tarjeta:/ }).click();
-  await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
-  await box('Mensaje de la tarjeta').fill('Texto descartado');
-  await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
-  await page.getByRole('heading', { name: 'Tarjeta', exact: true }).click();
-  await capture('conversion-recoleccion');
-  await button('Confirmar pedido').click();
-  await text('Ramo ficticio para recoger').waitFor();
+    taps = 0;
+    await openSale();
+    await tap(button('Forma de pago: Efectivo'));
+    await tap(radio('Transferencia'));
+    await tap(button('Agregar nombre o nota de pago'));
+    await write(box('Nombre de quien recibe'), 'Lía ficticia');
+    await write(box('Nota del pago'), 'Venta de prueba');
+    const back = button('Regresar a Ramos');
+    await back.click();
+    const leave = page.getByRole('dialog', { name: '¿Salir sin guardar esta venta?' });
+    await leave.waitFor();
+    const backRect = await back.boundingBox();
+    const leaveRect = await leave.boundingBox();
+    assert(leaveRect.y >= backRect.y + backRect.height - 1);
+    await leave.getByRole('button', { name: 'Descartar la venta' }).waitFor();
+    for (const row of await leave.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
+    await page.waitForTimeout(250);
+    await capture('venta-salir');
+    await page.keyboard.press('Escape');
+    await leave.waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Regresar a Ramos');
+    assert.equal(await box('Nombre de quien recibe').inputValue(), 'Lía ficticia');
+    await tap(saleButton);
+    await text('Venta registrada. Pagada y entregada.').waitFor();
+    counts[size].ventaLarga = taps;
+    assert.equal(taps, 8);
 
-  const stored = await page.evaluate(() => globalThis.readStoredOrders());
-  const envioOrder = stored.orders.find((o) => o.description === 'Rosas rojas de muestra');
-  const pickupOrder = stored.orders.find((o) => o.description === 'Ramo ficticio para recoger');
-  assert.equal(envioOrder.modality, 'envio');
-  assert.equal(envioOrder.shippingCents, 3500);
-  assert.equal(envioOrder.fields.cardMessage, 'Felicidades ficticias');
-  assert.equal(pickupOrder.modality, 'recoleccion');
-  assert.equal(pickupOrder.shippingCents, 0);
-  assert.equal(pickupOrder.fields.address, null);
-  assert.equal(pickupOrder.fields.recipientPhone, null);
-  assert.equal(pickupOrder.fields.cardMessage, null);
-  assert.ok(stored.payments.some((p) => p.orderId === envioOrder.id && p.amountCents === 15000 && p.method === 'transferencia'));
+    const sales = await stored();
+    const transferSale = sales.orders.find(({ origin, id }) => origin === 'mostrador' && id !== cashSale.id);
+    for (const [order, method] of [[cashSale, 'efectivo'], [transferSale, 'transferencia']]) {
+      assert.equal(order.state, 'entregado');
+      const payments = sales.payments.filter(({ orderId }) => orderId === order.id);
+      assert.equal(payments.length, 1);
+      assert.equal(payments[0].amountCents, order.totalCents);
+      assert.equal(payments[0].method, method);
+    }
+    assert.equal(transferSale.fields.receiverName, 'Lía ficticia');
 
-  await button('Regresar a Pedidos').click();
-  await button('Venta en tienda').click();
-  await page.getByRole('button', { name: /Ramo ficticio/ }).first().click();
-  await text('Venta: Ramo ficticio').waitFor();
-  await button('Continuar sin anticipo').click();
-  await box('¿Por qué confirmas sin anticipo?').fill('Pago contra entrega ficticio');
-  await box('¿Por qué confirmas sin anticipo?').blur();
-  await text('de $520.00').waitFor();
-  assert((await button('Guardar venta').boundingBox())?.height >= 48);
-  await capture('conversion-mostrador');
-
-  // #204: leaving with changes opens the house window from the way back; «Seguir aquí» keeps the sale.
-  const backToOrders = button('Regresar a Pedidos');
-  const backToOrdersBox = await backToOrders.boundingBox();
-  await backToOrders.click();
-  const leaveSale = page.getByRole('dialog', { name: '¿Salir sin guardar este pedido?' });
-  await leaveSale.waitFor();
-  const leaveSaleBox = await leaveSale.boundingBox();
-  assert(leaveSaleBox.y >= backToOrdersBox.y + backToOrdersBox.height - 1, 'la ventana abre bajo «‹ Pedidos»');
-  for (const row of await leaveSale.getByRole('button').all()) assert((await row.boundingBox())?.height >= 48);
-  await button('Descartar el pedido').waitFor();
-  await page.waitForTimeout(300);
-  await capture('conversion-salir');
-  await page.keyboard.press('Escape');
-  await leaveSale.waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Regresar a Pedidos');
-  await backToOrders.click();
-  await button('Seguir aquí').click();
-  await leaveSale.waitFor({ state: 'detached' });
-  await button('Guardar venta').waitFor();
-
-  await page.setViewportSize({ width: 320, height: 560 });
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-  await button('Quitar excepción').click();
-  await page.getByRole('button', { name: /^Anticipo:/ }).click();
-  await box('Importe recibido').waitFor();
-  await button('Pagó todo').click();
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-
-  await button('Guardar venta').click();
-  await text('Ramo ficticio').waitFor();
-  const afterCounter = await page.evaluate(() => globalThis.readStoredOrders());
-  assert.ok(afterCounter.orders.some((o) => o.origin === 'mostrador' && o.state === 'confirmado'));
-
-  assert.deepEqual(errors, []);
-  console.log('PASS Conversión en Edge: pantalla única, envío, plegado en anticipo, teclado, Atrás en guardado, saneamiento en recolección, mostrador y 320 px.');
+    await button('Volver a un estado anterior').click();
+    await radio('Listo para recoger').click();
+    const correction = button('Guardar cambio');
+    assert(await correction.isDisabled());
+    await box(/Motivo/).fill('Corrección de prueba');
+    await correction.click();
+    await heading('Listo para recoger').waitFor();
+    await button('Ver pagos').click();
+    await button('Historial de pagos').waitFor();
+    if (!await button('Anular pago').isVisible()) await button('Historial de pagos').click();
+    await button('Anular pago').click();
+    await button('Confirmar anulación').click();
+    await page.waitForFunction(async (id) => (await globalThis.readStoredOrders()).payments.some((p) => p.orderId === id && p.reverses), transferSale.id);
+    const reversed = await stored();
+    const corrected = reversed.orders.find(({ id }) => id === transferSale.id);
+    assert.equal(corrected.state, 'listo');
+    assert.equal(corrected.stateHistory.at(-1).reason, 'Corrección de prueba');
+    assert.equal(reversed.payments.filter(({ orderId }) => orderId === transferSale.id).reduce((sum, p) => sum + p.amountCents, 0), 0);
+    await assertNoOverflow();
+    assert.deepEqual(errors, [], size + ': errores en Edge');
+    await page.close();
+  }
+  console.log('PASS Edge sin errores de consola. Toques ' + JSON.stringify(counts));
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));
-  console.error('ERRORS:', errors);
+  console.error('ERRORS:', allErrors);
   throw error;
 } finally {
   try {
@@ -265,7 +347,9 @@ try {
     const actual = await realpath(folder);
     assert.equal(dirname(actual), temp);
     assert.match(basename(actual), /^maca-order-conversion-/);
-    await unlink(join(actual, 'product', 'app', 'node_modules')).catch((error) => {
+    const modules = resolve(actual, 'product', 'app', 'node_modules');
+    assert.equal(dirname(dirname(dirname(modules))), actual);
+    await unlink(modules).catch((error) => {
       if (error.code !== 'ENOENT') throw error;
     });
     await rm(actual, { recursive: true, force: true });

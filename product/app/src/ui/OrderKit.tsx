@@ -135,7 +135,7 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, inkControl, on
   };
   return <View style={styles.write}>
     {plainLabel ? <Body muted>{label}</Body> : <Eyebrow>{label}</Eyebrow>}
-    <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop,
+    <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, inkControl && styles.writeRowInk,
       focused && (inkControl ? styles.writeFocusedInk : styles.writeFocused)]}>
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
@@ -298,6 +298,7 @@ const styles = StyleSheet.create({
   segmentTextSelected: { color: color.goldText },
   write: { gap: 2, minWidth: 0 },
   writeRow: { minWidth: 0, flexDirection: 'row', gap: space.sm, alignItems: 'center', borderWidth: 2, borderColor: 'transparent', borderBottomColor: color.lineStrong, borderRadius: radius.sm },
+  writeRowInk: { borderBottomColor: color.clientEditable },
   writeFocused: { borderColor: color.goldText, borderBottomColor: color.goldText },
   writeFocusedInk: { borderColor: color.ink, borderBottomColor: color.ink },
   writeTop: { alignItems: 'flex-start' },

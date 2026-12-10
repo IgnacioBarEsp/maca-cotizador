@@ -7,7 +7,10 @@ import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
 import { convertOrder, defaultDelivery, quoteOrder, readOrders } from './repository';
-import { paymentReviews } from './payments';
+import { paymentReviews, paymentSummary, reversePayment } from './payments';
+import { agendaOrders } from './agenda';
+import { moveOrder } from './state';
+import { registerStoreSale } from './storeSale';
 
 const now = '2026-11-29T05:59:00.000Z';
 const lines: QuoteDraft['lines'] = [{ type: 'ajuste', label: 'Envoltura ficticia', amountCents: 500, applyFactor: false }];
@@ -49,6 +52,65 @@ async function fixture(transport: Transport, code = 'D3', negotiated = true) {
 }
 
 describe('durable order conversion', () => {
+  it('registers the full store payment and delivers the order, with both reversals available', async () => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    const input = { method: 'tarjeta', name: 'Lía ficticia', note: 'Pago de prueba' } as const;
+    const order = await registerStoreSale(deps, 'venta-p02', source, input);
+    const repeated = await registerStoreSale(deps, order.id, source, input);
+    const { orders, payments } = readOrders(await deps.store.listRecords());
+
+    expect(repeated).toEqual(order);
+    expect(orders).toHaveLength(1);
+    expect(order).toMatchObject({ state: 'entregado', fields: { receiverName: input.name, deliveryCapturedBy: deps.author } });
+    expect(order.stateHistory.map(({ to }) => to)).toEqual(['en_produccion', 'listo', 'entregado']);
+    expect(payments).toMatchObject([{ amountCents: 500, method: 'tarjeta', note: input.note, orderId: order.id }]);
+    expect(paymentSummary(order.totalCents, payments).balance).toBe(0n);
+    expect(agendaOrders(orders, 'hoy', new Date(now), '', new Map(), []).orders).toEqual([]);
+    expect(agendaOrders(orders, 'hoy', new Date(now), order.folio, new Map(), []).orders).toEqual(orders);
+    const queue = await deps.store.listPending();
+    expect(queue.map(({ op }) => op.kind)).toEqual(['create', 'update', 'update', 'update']);
+    expect(queue.slice(1).map(({ op }) => op.prevOpId)).toEqual(queue.slice(0, -1).map(({ op }) => op.opId));
+
+    await expect(moveOrder(deps, order, 'listo')).rejects.toThrow('escribe el motivo');
+    await moveOrder(deps, order, 'listo', { reason: 'Entrega corregida' });
+    await reversePayment(deps, payments[0]!);
+    const corrected = readOrders(await deps.store.listRecords());
+    expect(corrected.orders[0]).toMatchObject({ state: 'listo', stateHistory: [...order.stateHistory, { reason: 'Entrega corregida' }] });
+    expect(paymentSummary(order.totalCents, corrected.payments).balance).toBe(500n);
+    expect(agendaOrders(corrected.orders, 'hoy', new Date(now), '', new Map(), []).total).toBe(1);
+    await expect(registerStoreSale(deps, order.id, source, input)).rejects.toThrow('Revisa el pedido y el pago');
+  });
+
+  it('resumes an interrupted sale with its original payment and folio after reopening', async () => {
+    const { first, deps, reopen } = await fixture(fakeTransport(() => null));
+    const input = { method: 'transferencia', name: '', note: '' } as const;
+    const save = first.saveLocalMutation.bind(first);
+    vi.spyOn(first, 'saveLocalMutation').mockImplementation(async (...args) => {
+      if (args[1].fields.state === 'listo') throw new Error('Interrupción de prueba');
+      return save(...args);
+    });
+    await expect(registerStoreSale(deps, 'venta-p02', source, input)).rejects.toThrow('Interrupción de prueba');
+    const saved = readOrders(await first.listRecords());
+    expect(saved.orders).toMatchObject([{ state: 'en_produccion' }]);
+    expect(saved.payments).toHaveLength(1);
+    first.close();
+
+    const restored = await reopen();
+    const resumedAt = '2026-11-30T21:35:00.000Z';
+    const order = await registerStoreSale({ ...restored, now: () => resumedAt }, 'venta-p02', source, input);
+    expect(order).toMatchObject({
+      folio: saved.orders[0]!.folio, state: 'entregado', fields: { deliveredAt: now, deliveryCapturedAt: resumedAt },
+    });
+    expect(readOrders(await restored.store.listRecords()).payments).toEqual(saved.payments);
+  });
+
+  it.each([null, 0, -500, 3.5])('does not enqueue a sale without a valid payable price (%s)', async (finalPriceCents) => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    const invalid = { ...source, draft: { ...draft, finalPriceCents } };
+    await expect(registerStoreSale(deps, 'venta-p02', invalid, { method: 'efectivo', name: '', note: '' })).rejects.toThrow('Revisa el precio');
+    expect(await deps.store.listRecords()).toEqual([]);
+  });
+
   it('keeps quote writes available on a Worker without orders-v1 and rejects new orders and payments', async () => {
     const transport = fakeTransport((op) => ({ opId: op.opId, status: 'applied', record: remote(op) }), null);
     const sent = vi.spyOn(transport, 'push');

@@ -11,6 +11,7 @@ import { OrderOutcome } from './OrderOutcome';
 import { OrderPayments, PaymentReview } from './OrderPayments';
 import { OrderDetail } from './OrderDetail';
 import { buildCleanDeliveryInput, isValidCalendarDate, OrderDepositFields, OrderWizard } from './OrderWizard';
+import { StoreSale } from './StoreSale';
 import { AgendaResults, OrdersScreen } from './OrdersScreen';
 import { QuoteHistoryScreen } from './QuoteLists';
 
@@ -280,17 +281,23 @@ describe('Pedidos en el árbol renderizado', () => {
     }));
     expect(fromQuote).toContain('Apartar el pedido');
     expect(fromQuote).toContain('Rosas rojas · Mariana');
-    expect(fromQuote).toContain('>Confirmar pedido</button>');
+    expect(fromQuote).toContain('aria-label="Fecha de entrega · obligatoria" value=""');
+    expect(fromQuote).toContain('disabled="" data-variant="outline">Confirmar pedido</button>');
+    expect(fromQuote).toContain('$10.00 total');
     expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
     expect(fromQuote).not.toContain('data-stacked');
 
-    const counter = renderToStaticMarkup(createElement(OrderWizard, {
+    const counter = renderToStaticMarkup(createElement(StoreSale, {
       api: wizardApi,
       source: { kind: 'counter', id: 'venta-ficticia', draft: { title: 'Ramo de mostrador', modelId: null, clientId: null, finalPriceCents: 1000 } as never },
-      orderId: 'nueva-venta', onBack() {}, onSaved() {},
+      orderId: 'nueva-venta', backLabel: 'Ramos', onBack() {}, onFinished() {},
     }));
-    expect(counter).toContain('Venta: Ramo de mostrador');
-    expect(counter).toContain('>Guardar venta</button>');
+    expect(counter).toContain('Ramo de mostrador');
+    expect(counter).toContain('Pago recibido');
+    expect(counter).toContain('Ya entregado');
+    expect(counter).toContain('Forma de pago: Efectivo');
+    expect(counter).toContain('data-variant="outline">Registrar venta pagada y entregada</button>');
+    expect(counter).not.toContain('Fecha de entrega');
     expect(counter).not.toContain('Escribir dirección');
   });
 

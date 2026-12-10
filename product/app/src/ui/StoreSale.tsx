@@ -1,0 +1,121 @@
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
+import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
+import { formatMoney } from '../catalog/format';
+import { PAYMENT_NAMES } from '../order/payments';
+import type { OrderRecord, OrderSource } from '../order/repository';
+import { canRegisterStoreSale, registerStoreSale } from '../order/storeSale';
+import { successHaptic } from '../platform/haptics';
+import { playSound } from '../platform/sounds';
+import type { SessionApi } from '../shell/useSession';
+import { BackBar, BackCopy, Body, Button, ConfirmWindow, Notice, Screen, Tap, Title, useBack } from './kit';
+import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
+import { color, space, TARGET, type } from './theme';
+
+export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished }: {
+  api: SessionApi; source: Extract<OrderSource, { kind: 'counter' }>; orderId: string; backLabel: string;
+  onBack: () => void; onFinished: (order: OrderRecord, notice?: string) => void;
+}) {
+  const { finalPriceCents: total, title } = source.draft;
+  const backControl = useRef<View>(null);
+  const methodControl = useRef<View>(null);
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [methodsOpen, setMethodsOpen] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>('efectivo');
+  const [name, setName] = useState('');
+  const [note, setNote] = useState('');
+  const recorded = api.orderData?.orders.find((order) => order.id === orderId && order.quoteId === source.id);
+  const locked = busy || Boolean(recorded);
+
+  const leave = () => {
+    api.setMessage('');
+    onBack();
+  };
+  const closeConfirm = () => {
+    setConfirmLeave(false);
+    backControl.current?.focus();
+  };
+  const back = () => {
+    if (saving.current) return;
+    if (confirmLeave) closeConfirm();
+    else if (recorded) {
+      api.setMessage('');
+      onFinished(recorded);
+    } else if (method !== 'efectivo' || name.trim() || note.trim()) setConfirmLeave(true);
+    else leave();
+  };
+  useBack(back, api.phase === 'lista');
+
+  const save = async () => {
+    if (saving.current || !api.ordersEnabled || !canRegisterStoreSale(total)) return;
+    saving.current = true;
+    setBusy(true);
+    setConfirmLeave(false);
+    try {
+      const order = await api.change((deps) => registerStoreSale(deps, orderId, source, { method, name, note }));
+      if (order) {
+        successHaptic();
+        playSound('liston');
+        onFinished(order, 'Venta registrada. Pagada y entregada.');
+      }
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  };
+
+  return <View style={styles.root}>
+    <BackBar label={backLabel} onPress={back} controlRef={backControl} />
+    <ConfirmWindow open={confirmLeave} anchor={() => backControl.current} label="¿Salir sin guardar esta venta?"
+      disabled={busy} raised={<BackCopy label={backLabel} />} onClose={closeConfirm}
+      choices={[{ label: 'Descartar la venta', danger: true, onPress: leave }, { label: 'Seguir aquí', onPress: () => undefined }]} />
+    <Screen contentStyle={styles.content}>
+      <View>
+        <Title>Venta en tienda</Title>
+        <Body muted>{title}</Body>
+      </View>
+      {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
+      <View>
+        <Body muted>Total</Body>
+        <Text style={type.bigPrice}>{total === null ? 'Sin precio' : formatMoney(total)}</Text>
+      </View>
+      <View style={styles.row}>
+        <Body>Pago recibido</Body>
+        <Body>Todo</Body>
+      </View>
+      <Tap ref={methodControl} wide instant disabled={locked} expanded={methodsOpen} style={styles.row}
+        accessibilityLabel={`Forma de pago: ${PAYMENT_NAMES[method]}`} onPress={() => setMethodsOpen((open) => !open)}>
+        <Body>Forma de pago</Body>
+        <Text style={styles.method}>{PAYMENT_NAMES[method]}</Text>
+      </Tap>
+      {methodsOpen && !recorded && <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
+        {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={item === method} disabled={busy}
+          onPress={() => { setMethod(item); setMethodsOpen(false); methodControl.current?.focus(); }} />)}
+      </View>}
+      <View style={styles.row}>
+        <Body>Entrega</Body>
+        <Body>Ya entregado</Body>
+      </View>
+      <OrderDisclosure label="Agregar nombre o nota de pago" inkSign>
+        <OrderWrite plainLabel label="Nombre de quien recibe" emphasis="name" maxLength={SHORT_TEXT_MAX}
+          editable={!locked} value={name} onChangeText={setName} />
+        <OrderWrite plainLabel label="Nota del pago" multiline maxLength={NOTE_MAX} editable={!locked} value={note} onChangeText={setNote} />
+      </OrderDisclosure>
+      {recorded && <Notice tone="warn">El pago quedó guardado. Puedes completar la entrega o volver al detalle.</Notice>}
+      {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+      <Button variant="outline" wrapLabel label={busy ? 'Guardando…' : 'Registrar venta pagada y entregada'}
+        disabled={busy || !api.ordersEnabled || !canRegisterStoreSale(total)} onPress={() => void save()} />
+    </Screen>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: color.cream },
+  content: { gap: space.sm },
+  row: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: space.md },
+  method: { ...type.body, color: color.ink, textDecorationLine: 'underline' },
+});

@@ -19,7 +19,7 @@ export function agendaTabMatcher(tab: AgendaTab, now: Date): (order: OrderRecord
   const today = localDate(now);
   const tomorrow = addDays(today, 1);
   return (order) => {
-    if (order.state === 'cancelado') return false;
+    if (order.state === 'cancelado' || (order.origin === 'mostrador' && order.state === 'entregado')) return false;
     if (tab === 'hoy') return order.deliveryDate === today;
     if (tab === 'manana') return order.deliveryDate === tomorrow;
     return order.deliveryDate > tomorrow;

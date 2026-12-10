@@ -24,7 +24,8 @@ const hasBouquetSheetInPlaceContract = (text: string) =>
   && !/\b(?:InsumoPicker|PriceBox|color\.softGold)\b|<(?:Chips|Eyebrow|PaperSegments|AmountPanel|Card|Tag)\b/.test(text);
 
 const orderScreens = {
-  'OrderWizard.tsx': ['<Photo', '<OrderWrite', '<PaperRow'],
+  'OrderWizard.tsx': ['<ShopDateWrite', '<OrderWrite', '<PaperRow'],
+  'StoreSale.tsx': ['<OrderWrite', '<PaperRow', 'type.bigPrice'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
@@ -955,12 +956,18 @@ describe('contrato visual', () => {
     expect(source('QuoteShareScreen.tsx')).toContain('label="Convertir en pedido"');
   });
 
-  it('la conversión a pedido comparte una sola pantalla sin pasos ni panel de importe', () => {
+  it('P-02 muestra cada operación en una pantalla sin pasos ni panel de importe', () => {
     const wizard = source('OrderWizard.tsx');
+    const sale = source('StoreSale.tsx');
     expect(hasOrderConversionSingleScreenContract(wizard)).toBe(true);
+    expect(hasOrderConversionSingleScreenContract(sale)).toBe(true);
     expect(wizard).toContain('<OrderWrite');
     expect(wizard).toContain('<PaperRow');
     expect(wizard).not.toMatch(/\bdepositPaper\b/);
+    expect(wizard.indexOf('<ShopDateWrite')).toBeLessThan(wizard.indexOf('label="Entrega"'));
+    expect(wizard).toContain('variant="outline" label={busy');
+    expect(sale).toContain('variant="outline" wrapLabel');
+    expect(wizard + sale).not.toContain('<Photo');
     for (const regression of ['<GoldRibbon progress={1} />', '<PaperSegments', '<AmountPanel', 'color.softGold']) {
       expect(hasOrderConversionSingleScreenContract(wizard + regression)).toBe(false);
     }
