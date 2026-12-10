@@ -161,9 +161,37 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 
 // #150, protocolo 08: un change con superficie ui no se archiva sin la prueba en frío registrada en su
 // evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
-export function validateDesignAudit(surfaces, evidenceText, errors) {
+// Desde #216 (9 dic 2026) un change ui nuevo registra la «Revisión visual» del sistema de diseño (08): una fila
+// con «Elegido por Ignacio» y las cuatro preguntas respondidas. Los changes creados antes conservan la regla de la
+// prueba en frío y el primer vistazo (#150, #154), para no bloquear lo que ya estaba en curso.
+export const VISUAL_REVIEW_FROM = '2026-12-09';
+const FOUR_QUESTIONS = [['huecos', /huecos?/i], ['alcance', /alcance/i], ['símbolo', /s[ií]mbolos?/i], ['familia', /familia/i]];
+
+export function changeCreatedOn(root, change) {
+  try {
+    const yaml = fs.readFileSync(path.join(root, 'openspec', 'changes', change, '.openspec.yaml'), 'utf8');
+    return /^created:\s*['"]?(\d{4}-\d{2}-\d{2})/m.exec(yaml)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = null) {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
   const lines = String(evidenceText ?? '').split(/\r?\n/);
+  if (typeof createdOn === 'string' && createdOn >= VISUAL_REVIEW_FROM) {
+    const rows = lines.filter((line) => /revisi[oó]n visual/i.test(line));
+    if (rows.length === 0) {
+      errors.push('El change declara la superficie ui: su evidencia debe registrar la fila «Revisión visual» (sistema de diseño 08, #216).');
+    } else if (!rows.some((line) => /elegid[oa] por Ignacio/i.test(line))) {
+      errors.push('La fila «Revisión visual» debe decir «Elegido por Ignacio» (sistema de diseño 08, #216).');
+    }
+    const missing = FOUR_QUESTIONS.filter(([, pattern]) => !pattern.test(String(evidenceText ?? ''))).map(([name]) => name);
+    if (missing.length > 0) {
+      errors.push(`La evidencia debe responder las cuatro preguntas de 08; falta: ${missing.join(', ')} (#216).`);
+    }
+    return;
+  }
   for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {
     const rows = lines.filter((line) => pattern.test(line));
     // Las pruebas son señales (#154): un FALLA vale si Ignacio aceptó ese diseño, y lo dice la fila.
@@ -312,7 +340,12 @@ export function validateResidencyState({ root = process.cwd(), change: requested
 
   const surfaces = validateDeclaredSurfaces(repositoryRoot, change, errors);
   const evidenceFile = evidencePath ? evidencePath.split('#')[0] : null;
-  validateDesignAudit(surfaces, evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '', errors);
+  validateDesignAudit(
+    surfaces,
+    evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '',
+    errors,
+    changeCreatedOn(repositoryRoot, change),
+  );
 
   const rootReadme = path.join(repositoryRoot, 'README.md');
   const residenceReadme = path.join(repositoryRoot, 'docs', 'residencia', 'README.md');

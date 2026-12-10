@@ -1,3 +1,5 @@
+> Histórico; no se usa para diseñar; la fuente es [08](08-protocolo-de-diseno.md) (#216, 9 dic 2026).
+
 # Lo que aprendimos diseñando Precios y descuentos (#121)
 
 Del 28 al 30 de noviembre de 2026 hubo:
