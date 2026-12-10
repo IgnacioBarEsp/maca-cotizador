@@ -10,9 +10,11 @@ variante que mejor resuelve la tarea según:
 - cómo lo resuelven los mejores de la industria (Apple, Material y apps premiadas);
 - las críticas externas, que pesan más que la costumbre de la casa: otras IAs y expertos.
 
-Si la variante de la casa es la mejor, se elige esa. Si la mejor rompe una regla, se elige igual: la evidencia dice qué
-regla rompe y por qué, y si vale para toda la app la regla se reescribe (`[Global]`). Nada de este archivo, del arnés
-o de las capturas de ejemplo detiene el trabajo: todo se puede auditar y mejorar.
+Si la variante de la casa es la mejor, se elige esa. Si la mejor rompe una de las diez reglas o un patrón, se elige
+igual: la galería y la evidencia dicen qué regla rompe y por qué, y si vale para toda la app la regla se reescribe
+(`[Global]`). Si una prueba de `designContract.test.ts` fijaba la costumbre, se corrige en el mismo change, con su
+P-NN. **Los mínimos no se rompen:** margen, objetivo táctil, contraste y texto al 200 % son accesibilidad. Nada más de
+este archivo, del arnés o de las capturas de ejemplo detiene el trabajo: todo se puede auditar y mejorar.
 
 ## 1. Tokens
 
@@ -96,8 +98,8 @@ Un patrón se usa solo donde dice «Sí». Parecerse a otra pantalla no es razó
    - ¿Algún símbolo significa dos cosas?
    - ¿Se siente de la misma familia que Clientes y Precios y descuentos?
    Lo que falle se corrige y se captura de nuevo.
-3. **Se elige y queda a la vista.** Por defecto elige el agente, por delegación: la recomendada, después de las cuatro preguntas y de una crítica externa. La pantalla entra en la [galería](11-galeria.md) con su número fijo (P-NN), sus variantes y el porqué. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
-4. **Ronda 2, pulido.** Solo lo que pidió, con cambios que se notan. Si no cierra, se programa la más simple y la mejor queda en la galería.
+3. **Se elige y queda a la vista.** Por defecto elige el agente, por delegación: la recomendada, después de las cuatro preguntas y de una crítica externa. Toda elección entra en la [galería](11-galeria.md) con su número fijo (P-NN), sus variantes, las críticas externas y el porqué; el gate lo comprueba en las delegadas. Ignacio la cambia cuando quiera («P-05: la C»); si ya eligió, manda su elección.
+4. **Ronda 2, pulido.** Solo lo que pidió, con cambios que se notan. Si no cierra, se programa la mejor y la más simple queda de respaldo en la galería.
 5. **Cada corrección lleva etiqueta.** `[Local]` se anota en el archivo de esa pantalla. `[Global]` reemplaza a una de las diez reglas. Ante la duda, es local.
 6. **Se programa solo lo elegido.** La revisión adversarial lleva sus dos mitades; la de diseño usa las cuatro preguntas y los mínimos. La evidencia de un change `ui` lleva una fila «Revisión visual» con las cuatro preguntas respondidas y «Elegido por Ignacio» o «Elegido por delegación» con su número de galería (P-NN).
 

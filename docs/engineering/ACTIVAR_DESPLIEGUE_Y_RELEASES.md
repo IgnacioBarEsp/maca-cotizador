@@ -39,7 +39,7 @@ gh secret set --env qa ANDROID_KEY_ALIAS
 gh secret set --env qa ANDROID_KEY_PASSWORD
 ```
 
-3. Para una versión aprobada, verifica que `vX.Y.Z` coincide con la versión de [Expo](../../product/app/app.json). Solo los responsables autorizados deben crear etiquetas `v*` protegidas. La compilación sin firma y las comprobaciones se ejecutan sin el entorno de firma; el APK sin firmar pasa como artifact. Un job independiente, sin checkout ni scripts del repositorio, usa el entorno `qa`, descarga el artifact, lo alinea y firma con herramientas del SDK fijadas, y verifica firma y alineación antes de publicar. Para relanzar con una etiqueta que ya existe en GitHub y todavía carece de Release, inicia el workflow desde `main`:
+3. Una versión sale cuando `main` tiene la CI en verde y su último change pasó la revisión adversarial sin Blockers ni Majors. Desde el 9 de diciembre de 2026 la publica Ignacio o el agente al que delegó (D-051). Verifica que `vX.Y.Z` coincide con la versión de [Expo](../../product/app/app.json). Las etiquetas `v*` protegidas las crean solo ellos. La compilación sin firma y las comprobaciones se ejecutan sin el entorno de firma; el APK sin firmar pasa como artifact. Un job independiente, sin checkout ni scripts del repositorio, usa el entorno `qa`, descarga el artifact, lo alinea y firma con herramientas del SDK fijadas, y verifica firma y alineación antes de publicar. Para relanzar con una etiqueta que ya existe en GitHub y todavía carece de Release, inicia el workflow desde `main`:
 
 ```sh
 gh workflow run release-apk.yml --ref main -f tag=vX.Y.Z

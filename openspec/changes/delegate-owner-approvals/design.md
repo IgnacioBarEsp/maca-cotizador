@@ -18,12 +18,13 @@
    - En proceso, la bitácora y D-051.
    - Revertir es un PR o una frase en la galería.
 3. **La elección por delegación lleva número de galería.**
-   - El gate exige `P-NN` en la fila «Elegido por delegación». Así ninguna elección delegada queda fuera de la vista de Ignacio.
-   - «Elegido por Ignacio» no lo necesita.
+   - El gate exige `P-NN` en la fila «Elegido por delegación», y que ese número exista como fila de `11-galeria.md`. Así ninguna elección delegada queda fuera de la vista de Ignacio.
+   - Toda elección entra en la galería, también las de Ignacio; el gate lo exige solo en las delegadas, porque «Elegido por Ignacio» ya es trazable a él.
    - La palabra «pendiente» sigue fallando.
 4. **Gana la mejor variante.**
    - Las diez reglas son el punto de partida.
-   - Una variante que rompe una regla se puede elegir si la investigación y las críticas externas la sostienen. La evidencia dice qué regla rompe y por qué.
+   - Una variante que rompe una de las diez reglas o un patrón se puede elegir si la investigación y las críticas externas la sostienen. La galería y la evidencia dicen qué regla rompe y por qué.
+   - Los mínimos de accesibilidad (margen, objetivo táctil, contraste y texto al 200 %) no se rompen.
    - Si vale para toda la app, la regla se reescribe (`[Global]`).
    - El gate no comprueba reglas, así que no hay que tocarlo para esto.
 5. **`TOOLS_POLICY.md` no se edita.** Es un archivo del constructor y el sync lo protege. La regla de quién decide un servicio queda en D-051.

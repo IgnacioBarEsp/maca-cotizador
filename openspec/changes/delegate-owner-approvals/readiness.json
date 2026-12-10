@@ -123,7 +123,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/delegate-owner-approvals/brownfield-baseline.md",
-      "justification": "Dos derivas: TOOLS_POLICY.md es del constructor y queda igual (D-051 dice quién decide un servicio), y 07 todavía nombra la elección de Ignacio pero es historia desde #216.",
+      "justification": "Tres derivas resueltas por decisión: TOOLS_POLICY.md, PROMPT_00_BOOTSTRAP_ENTORNO.md y PROMPT_ROUTER_INICIO.md son del constructor y el sync no deja editarlos; conservan «owner approval» y «sin autorización», D-051 dice quién decide hoy y el arreglo va en #224. 07 nombra la elección de Ignacio pero es historia desde #216.",
       "profileCondition": null
     },
     {

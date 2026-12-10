@@ -171,8 +171,20 @@ const FOUR_QUESTIONS = [['huecos', /huecos?/i], ['alcance', /alcance/i], ['símb
 const VISUAL_REVIEW = /revisi[oó]n visual/i;
 const CHOSEN = /elegid[oa] por (Ignacio|delegaci[oó]n)/i;
 const DELEGATED = /elegid[oa] por delegaci[oó]n/i;
-const GALLERY = /\bP-\d{2,}\b/;
-const PENDING = /pendiente|por elegir|sin elegir|por decidir/i;
+const GALLERY = /\bP-\d{2,}\b/g;
+// #227, M2 de la revisión: sinónimos de «todavía no se eligió».
+const PENDING = /pendiente|por elegir|sin elegir|falta elegir|por decidir|sin decidir|por definir|a definir|\btbd\b/i;
+export const GALLERY_FILE = path.join('docs', 'residencia', 'ux', '11-galeria.md');
+
+// #227, M1 de la revisión: los números P-NN que tienen su fila en la galería.
+export function galleryNumbers(galleryText) {
+  const numbers = new Set();
+  for (const line of String(galleryText ?? '').split(/\r?\n/)) {
+    const match = /^\|\s*(P-\d{2,})\s*\|/.exec(line.trim());
+    if (match) numbers.add(match[1]);
+  }
+  return numbers;
+}
 
 export function changeCreatedOn(root, change) {
   try {
@@ -207,7 +219,7 @@ function markdownTables(text) {
 // #216, M1 de la revisión: se lee la tabla. La elección no puede faltar, estar vacía ni decir «pendiente», y cada
 // pregunta tiene su fila con respuesta en todas sus celdas. Acepta la fila «| Revisión visual | Elegido por
 // Ignacio: B |» y la tabla de E-043, con «Revisión visual» en la cabecera y una fila «Elegido por Ignacio».
-function visualReviewProblems(evidenceText) {
+function visualReviewProblems(evidenceText, galleryText) {
   const table = markdownTables(evidenceText).find((rows) => rows.some((cells) => VISUAL_REVIEW.test(cells[0] ?? '')));
   if (!table) {
     return ['El change declara la superficie ui: su evidencia debe registrar la tabla «Revisión visual» (sistema de diseño 08, #216).'];
@@ -230,8 +242,15 @@ function visualReviewProblems(evidenceText) {
   if (choices.length === 0 || answered.length === 0 || choices.some((cell) => PENDING.test(cell))) {
     problems.push('La tabla «Revisión visual» debe decir qué se eligió y quién («Elegido por Ignacio» o «Elegido por delegación»), sin «pendiente» (sistema de diseño 08, #216, #227).');
   }
-  if (delegated.some((text) => !GALLERY.test(text))) {
-    problems.push('Una elección por delegación lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md), para que Ignacio pueda cambiarla (#227).');
+  const listed = galleryNumbers(galleryText);
+  for (const text of delegated) {
+    const numbers = String(text).match(GALLERY) ?? [];
+    if (numbers.length === 0) {
+      problems.push('Una elección por delegación lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md), para que Ignacio pueda cambiarla (#227).');
+    }
+    for (const number of numbers.filter((value) => !listed.has(value))) {
+      problems.push(`${number} no tiene su fila en docs/residencia/ux/11-galeria.md: una elección por delegación se registra en la galería antes de archivar (#227).`);
+    }
   }
   const missing = [];
   for (const [name, pattern] of FOUR_QUESTIONS) {
@@ -244,7 +263,7 @@ function visualReviewProblems(evidenceText) {
   return problems;
 }
 
-export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = null) {
+export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = null, galleryText = '') {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
   const lines = String(evidenceText ?? '').split(/\r?\n/);
   // #216, m8 de la revisión: sin fecha válida no se adivina la regla; se pide la fecha.
@@ -253,7 +272,7 @@ export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = 
     return;
   }
   if (createdOn >= VISUAL_REVIEW_FROM) {
-    errors.push(...visualReviewProblems(evidenceText));
+    errors.push(...visualReviewProblems(evidenceText, galleryText));
     return;
   }
   for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {
@@ -409,6 +428,7 @@ export function validateResidencyState({ root = process.cwd(), change: requested
     evidenceFile && fs.existsSync(evidenceFile) ? fs.readFileSync(evidenceFile, 'utf8') : '',
     errors,
     changeCreatedOn(repositoryRoot, change),
+    fs.existsSync(path.join(repositoryRoot, GALLERY_FILE)) ? fs.readFileSync(path.join(repositoryRoot, GALLERY_FILE), 'utf8') : '',
   );
 
   const rootReadme = path.join(repositoryRoot, 'README.md');
