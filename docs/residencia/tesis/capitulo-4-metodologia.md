@@ -4,11 +4,11 @@
 
 ## 4.1 Introducción
 
-En este capítulo se describe la metodología seguida para especificar, diseñar, construir y validar el proyecto «Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos», título registrado de la residencia. Se conserva la denominación institucional «sistema web», aunque la solución tenga alcance multiplataforma (D-001; Barboza Espinoza, 2026e, 2026x). La residencia profesional se desarrolla del 14 de julio al 18 de diciembre de 2026, con 500 horas oficiales estimadas (Barboza Espinoza, 2026n). En correspondencia con el rubro 11 del Anexo XXVIII, se exponen el enfoque de ingeniería, el diseño centrado en el usuario (capítulo III), aplicado aquí a las usuarias de MACA, el procedimiento operativo, las herramientas de control, el cronograma y la estrategia de validación.
+En este capítulo se describe la metodología seguida para especificar, diseñar, construir y validar el proyecto «Análisis, diseño e implementación de un sistema web para la gestión de cotizaciones y pedidos en MACA D'tallitos», título registrado de la residencia. Se conserva la denominación institucional «sistema web», aunque la solución tenga alcance multiplataforma (D-001; Barboza Espinoza, 2026e, 2026w). La residencia profesional se desarrolla del 14 de julio al 18 de diciembre de 2026, con 500 horas oficiales estimadas (Barboza Espinoza, 2026n). En correspondencia con el rubro 11 del Anexo XXVIII, se exponen el enfoque de ingeniería, el diseño centrado en el usuario (capítulo III), aplicado aquí a las usuarias de MACA, el procedimiento operativo, las herramientas de control, el cronograma y la estrategia de validación.
 
 Las condiciones de la florería impiden adoptar un esquema improvisado o una entrega única al cierre. MACA D'tallitos opera con dos usuarias no técnicas, la titular y la socia (en adelante, las floristas), que trabajan desde teléfonos y tablet, en tienda y en casa, sin conexión garantizada y con datos personales de clientes y destinatarios. La computadora se contempla como plataforma para la solución, pero no se afirma como dispositivo de uso actual observado (D-002, D-003, D-019 y D-020; Barboza Espinoza, 2026e, 2026g). Además, la entrega institucional del 18 de diciembre de 2026 es fija y el proyecto registró una pausa operativa del 5 de octubre al 13 de noviembre (D-043; Barboza Espinoza, 2026e, 2026n).
 
-Por ello, la metodología articula dos ejes: primero, un enfoque iterativo e incremental de desarrollo guiado por especificaciones (SDD) con la herramienta OpenSpec, sobre la base de trabajo que instala Project Engineering OS: los requisitos se escriben antes de programar, cada comportamiento se describe con un ejemplo verificable, revisiones automáticas impiden avanzar sin la evidencia necesaria y una revisión independiente intenta refutar cada cambio (D-008 y D-042; Barboza Espinoza, 2026e, 2026u); segundo, un diseño centrado en el usuario, aplicado a las usuarias de MACA, basado en evidencia de la empresa, evaluación heurística, pruebas iterativas con pocos participantes y un sistema visual alineado con la marca (D-027, D-045 y D-046; Barboza Espinoza, 2026e, 2026p). Las secciones 4.2 a 4.7 documentan el estado integrado en la rama principal al 28 de noviembre de 2026: las quince evidencias, de E-001 a E-015, están en esa rama. La sección 4.8 añade las actividades realizadas hasta el 8 de diciembre de 2026 y las que permanecen programadas.
+Por ello, la metodología articula dos ejes: primero, un enfoque iterativo e incremental de desarrollo guiado por especificaciones (SDD) con la herramienta OpenSpec, sobre la base de trabajo que instala Project Engineering OS: los requisitos se escriben antes de programar, cada comportamiento se describe con un ejemplo verificable, revisiones automáticas impiden avanzar sin la evidencia necesaria y una revisión independiente intenta refutar cada cambio (D-008 y D-042; Barboza Espinoza, 2026e, 2026t); segundo, un diseño centrado en el usuario, aplicado a las usuarias de MACA, basado en evidencia de la empresa, evaluación heurística, pruebas iterativas con pocos participantes y un sistema visual alineado con la marca (D-027, D-045 y D-046; Barboza Espinoza, 2026e, 2026p). Las secciones 4.2 a 4.7 documentan el estado integrado en la rama principal al 28 de noviembre de 2026: las quince evidencias, de E-001 a E-015, están en esa rama. La sección 4.8 añade las actividades realizadas hasta el 8 de diciembre de 2026 y las que permanecen programadas.
 
 ## 4.2 Enfoque: desarrollo guiado por especificaciones (SDD)
 
@@ -24,7 +24,7 @@ Durante el cierre del cotizador, la revisión automática de deuda técnica detu
 
 ### 4.2.2 Project Engineering OS: la base del repositorio
 
-Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026q). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010; Barboza Espinoza, 2026i). El autor lo presentó como ponencia a distancia el 24 de septiembre de 2026 en el 6.º Congreso Nacional y 3.º Congreso Internacional de Semilleros de Investigación y Emprendimiento (CONASIE 2026), organizado por la Universidad de Córdoba, en Colombia (Barboza Espinoza, 2026r).
+Antes de escribir el código del sistema, el repositorio se preparó con Project Engineering OS, un proyecto de código abierto diseñado por el autor y publicado con licencia MIT (Barboza Espinoza, 2026q). Su repositorio público se creó el 23 de julio de 2026 y la herramienta se distribuye como paquete de npm. El repositorio de este sistema se preparó en agosto de 2026 con la versión 0.2.0 y pasó a la 1.0.0 el 4 de octubre, que trajo la evidencia por perfil de cada cambio adoptada con la decisión D-042 (E-010; Barboza Espinoza, 2026i). El autor lo presentó como ponencia a distancia el 24 de septiembre de 2026 en el 6.º Congreso Nacional y 3.º Congreso Internacional de Semilleros de Investigación y Emprendimiento (CONASIE 2026), organizado por la Universidad de Córdoba, en Colombia (Barboza Espinoza, 2026x).
 
 La herramienta instala en un repositorio nuevo las reglas de trabajo que describe este capítulo:
 
@@ -38,7 +38,7 @@ Así, las reglas de cómo se trabaja quedaron fijadas antes del primer cambio de
 
 ### 4.2.3 OpenSpec: requisitos y escenarios verificables
 
-El proyecto adopta el desarrollo guiado por especificaciones (SDD, por sus siglas en inglés) con OpenSpec, en la versión 1.6.0 fijada en el proyecto, por mandato de la decisión D-008 (Barboza Espinoza, 2026e, 2026u). OpenSpec es una herramienta para escribir y mantener especificaciones revisables. Su ciclo comprende explorar, proponer y revisar, aplicar, verificar y archivar; al final se contrasta la implementación con lo acordado (Fission AI, s. f.-a, s. f.-b, s. f.-c).
+El proyecto adopta el desarrollo guiado por especificaciones (SDD, por sus siglas en inglés) con OpenSpec, en la versión 1.6.0 fijada en el proyecto, por mandato de la decisión D-008 (Barboza Espinoza, 2026e, 2026t). OpenSpec es una herramienta para escribir y mantener especificaciones revisables. Su ciclo comprende explorar, proponer y revisar, aplicar, verificar y archivar; al final se contrasta la implementación con lo acordado (Fission AI, s. f.-a, s. f.-b, s. f.-c).
 
 Su forma de redactar retoma dos prácticas:
 
@@ -49,7 +49,7 @@ El proyecto toma de BDD la estructura «cuando ocurre esto, entonces se espera a
 
 ### 4.2.4 Fuentes de verdad y perfiles de evidencia
 
-Para resolver contradicciones entre documentos históricos, especificaciones y código, el repositorio aplica la jerarquía de siete niveles definida en su guía de fuentes de verdad (Barboza Espinoza, 2026w), mostrada en la Tabla 4.1.
+Para resolver contradicciones entre documentos históricos, especificaciones y código, el repositorio aplica la jerarquía de siete niveles definida en su guía de fuentes de verdad (Barboza Espinoza, 2026v), mostrada en la Tabla 4.1.
 
 **Tabla 4.1.** Jerarquía de fuentes de verdad del repositorio para resolver contradicciones.
 
@@ -63,9 +63,9 @@ Para resolver contradicciones entre documentos históricos, especificaciones y c
 | 6 | Solicitudes de trabajo (*issues*), solicitudes de incorporación (PR), aprobaciones y fichas de evidencia | Qué evidencia manual y decisiones aprobadas existen |
 | 7 | Cambios archivados de OpenSpec | Por qué se hicieron cambios anteriores |
 
-Fuente: elaboración propia a partir de *Sources of truth and drift* (Barboza Espinoza, 2026w).
+Fuente: elaboración propia a partir de *Sources of truth and drift* (Barboza Espinoza, 2026v).
 
-Ante una contradicción entre fuentes, que el proyecto llama «deriva», el procedimiento exige nombrar ambas fuentes, clasificar el impacto, aplicar el orden de la Tabla 4.1 y registrar una decisión o una solicitud de corrección. Una prueba aprobada solo demuestra lo que comprueba, y una verificación omitida nunca cuenta como aprobada (Barboza Espinoza, 2026w). De los nueve perfiles de evidencia, dos se aplican a todo el repositorio: documentación y herramientas de los asistentes. Los cinco perfiles técnicos (interfaz, seguridad, servidor, datos y despliegue) se declaran en cada cambio de producto, que además registra por qué no aplican los demás (D-042). Los perfiles de inteligencia artificial, que se refiere a funciones del producto que usen esa tecnología, y de biblioteca no aplican (Barboza Espinoza, 2026i). El uso de asistentes de inteligencia artificial durante el desarrollo se describe en la sección 4.5.3.
+Ante una contradicción entre fuentes, que el proyecto llama «deriva», el procedimiento exige nombrar ambas fuentes, clasificar el impacto, aplicar el orden de la Tabla 4.1 y registrar una decisión o una solicitud de corrección. Una prueba aprobada solo demuestra lo que comprueba, y una verificación omitida nunca cuenta como aprobada (Barboza Espinoza, 2026v). De los nueve perfiles de evidencia, dos se aplican a todo el repositorio: documentación y herramientas de los asistentes. Los cinco perfiles técnicos (interfaz, seguridad, servidor, datos y despliegue) se declaran en cada cambio de producto, que además registra por qué no aplican los demás (D-042). Los perfiles de inteligencia artificial, que se refiere a funciones del producto que usen esa tecnología, y de biblioteca no aplican (Barboza Espinoza, 2026i). El uso de asistentes de inteligencia artificial durante el desarrollo se describe en la sección 4.5.3.
 
 ## 4.3 Diseño centrado en el usuario
 
@@ -75,7 +75,7 @@ El diseño responde a una premisa práctica: si la aplicación exige más esfuer
 
 La información de la florería se reunió con pocos instrumentos y sin entrevistas formales. El 12 de agosto de 2026 MACA respondió un formulario de datos para la residencia, con nueve preguntas sobre su identidad, sus horarios para grabar y firmar y sus roles; prefirió revisar los roles en conversación con el residente. El 22 de agosto el residente envió la propuesta de 15 diapositivas descrita en el capítulo II, ante la cual la titular expresó una reacción favorable al día siguiente. El 30 de agosto el residente pidió un video del proceso de cotización completo y una explicación de los porcentajes para clientes frecuentes y de los factores de precio. Los videos y audios recibidos el 31 de agosto, una vez retirados sus datos privados, dieron origen a la evidencia E-007. El 9 de septiembre la titular compartió como referencia la nota de pedido de la plataforma de envío de flores con la que trabajan, y al 1 de octubre el residente ya había incorporado las políticas de anticipo y envío que la florería publica en Instagram (titular y socia de MACA, comunicaciones personales, 12 de agosto a 1 de octubre de 2026).
 
-En investigación y diseño se elaboraron cuatro entregables: protopersonas, mapas de empatía, recorridos del proceso actual e historias de usuario (HU-01 a HU-18), a partir de E-007, separando hechos observados (H1–H9) de supuestos marcados (Barboza Espinoza, 2026g, 2026s). Con base en ello, la decisión de «preguntas mínimas» (D-027) sustituyó el cuestionario previsto (D-025) al resolver 17 de 20 dudas mediante el material de MACA o supuestos editables precargados, dejando para las sesiones de diciembre solo decisiones exclusivas de la florería como la retención de datos (D-029 y D-039; Barboza Espinoza, 2026e).
+En investigación y diseño se elaboraron cuatro entregables: protopersonas, mapas de empatía, recorridos del proceso actual e historias de usuario (HU-01 a HU-18), a partir de E-007, separando hechos observados (H1–H9) de supuestos marcados (Barboza Espinoza, 2026g, 2026r). Con base en ello, la decisión de «preguntas mínimas» (D-027) sustituyó el cuestionario previsto (D-025) al resolver 17 de 20 dudas mediante el material de MACA o supuestos editables precargados, dejando para las sesiones de diciembre solo decisiones exclusivas de la florería como la retención de datos (D-029 y D-039; Barboza Espinoza, 2026e).
 
 ### 4.3.2 Rechazo del bloque C4 y Plan de experiencia MACA (D-045)
 
@@ -110,18 +110,18 @@ El 28 de noviembre, la revisión de la cotización en el Galaxy S21 mostró que 
 
 ### 4.4.1 Ciclo de trabajo de cada cambio
 
-Todo cambio importante del proyecto recorre nueve etapas, desde que se registra como solicitud de trabajo (*issue*) en GitHub hasta que se cierra en el tablero (Barboza Espinoza, 2026u, 2026v). La Figura 4.1 las muestra.
+Todo cambio importante del proyecto recorre nueve etapas, desde que se registra como solicitud de trabajo (*issue*) en GitHub hasta que se cierra en el tablero (Barboza Espinoza, 2026t, 2026u). La Figura 4.1 las muestra.
 
 **Figura 4.1.** Ciclo de trabajo de cada cambio en el proyecto.
 
 ![Nueve etapas del ciclo de trabajo de cada cambio, desde la solicitud hasta el archivo](figuras/figura-4-1-ciclo-de-trabajo.png)
 
-Fuente: elaboración propia a partir de las guías de preparación, cierre y evidencia del proyecto (Barboza Espinoza, 2026u, 2026v).
+Fuente: elaboración propia a partir de las guías de preparación, cierre y evidencia del proyecto (Barboza Espinoza, 2026t, 2026u).
 
-1. **Solicitud, descripción y revisión de preparación (etapas 1 a 3).** Cada solicitud conserva intacto su texto original y agrega una descripción ampliada con el alcance, lo que queda fuera, los criterios de aceptación y la forma de revertir el cambio. Un comando del proyecto revisa esa descripción y solo responde aprobado, fallido o una excepción visible y con fecha de vencimiento (Barboza Espinoza, 2026t).
+1. **Solicitud, descripción y revisión de preparación (etapas 1 a 3).** Cada solicitud conserva intacto su texto original y agrega una descripción ampliada con el alcance, lo que queda fuera, los criterios de aceptación y la forma de revertir el cambio. Un comando del proyecto revisa esa descripción y solo responde aprobado, fallido o una excepción visible y con fecha de vencimiento (Barboza Espinoza, 2026s).
 2. **Propuesta y construcción (etapas 4 y 5).** Se escriben la propuesta, el diseño, las especificaciones con sus escenarios, la lista de tareas, un resumen y el estado del sistema antes del cambio. Cada tarea se marca como terminada solo cuando existe su evidencia. Las reglas del repositorio indican qué acciones pueden hacerse sin consulta, cuáles requieren autorización expresa, por ejemplo las que implican costos, y cuáles están prohibidas, como borrar historial o exponer contraseñas.
-3. **Pruebas y revisión independiente (etapas 6 y 7).** Se ejecutan las comprobaciones de las áreas que toca el cambio (D-042) y se registra su ficha de evidencia. Después, un revisor que no participó en la construcción lee el cambio sin modificarlo e intenta refutarlo. La práctica se apoya en los beneficios de la revisión de código descritos por Bacchelli y Bird (2013): encontrar defectos, compartir conocimiento y comprender los cambios. El nombre «revisión adversarial» es propio del proyecto y no proviene de ese artículo. Los hallazgos se clasifican, de mayor a menor gravedad, como bloqueantes (*Blocker*), mayores (*Major*), menores (*Minor*) y preguntas; los dos primeros deben corregirse y verificarse de nuevo antes de archivar (D-043; Barboza Espinoza, 2026e, 2026u).
-4. **Revisión de cierre, archivo e integración (etapas 8 y 9).** Se revisan las seis guías del proyecto (D-011) y la deuda técnica. Un comando de cierre comprueba que ningún archivo privado de MACA quede en el repositorio (D-026) y que la evidencia esté completa. OpenSpec archiva el cambio y actualiza las especificaciones vigentes; después el cambio se integra mediante una solicitud de incorporación (PR) con sus pruebas automáticas y la solicitud se cierra en el tablero (Barboza Espinoza, 2026i, 2026v).
+3. **Pruebas y revisión independiente (etapas 6 y 7).** Se ejecutan las comprobaciones de las áreas que toca el cambio (D-042) y se registra su ficha de evidencia. Después, un revisor que no participó en la construcción lee el cambio sin modificarlo e intenta refutarlo. La práctica se apoya en los beneficios de la revisión de código descritos por Bacchelli y Bird (2013): encontrar defectos, compartir conocimiento y comprender los cambios. El nombre «revisión adversarial» es propio del proyecto y no proviene de ese artículo. Los hallazgos se clasifican, de mayor a menor gravedad, como bloqueantes (*Blocker*), mayores (*Major*), menores (*Minor*) y preguntas; los dos primeros deben corregirse y verificarse de nuevo antes de archivar (D-043; Barboza Espinoza, 2026e, 2026t).
+4. **Revisión de cierre, archivo e integración (etapas 8 y 9).** Se revisan las seis guías del proyecto (D-011) y la deuda técnica. Un comando de cierre comprueba que ningún archivo privado de MACA quede en el repositorio (D-026) y que la evidencia esté completa. OpenSpec archiva el cambio y actualiza las especificaciones vigentes; después el cambio se integra mediante una solicitud de incorporación (PR) con sus pruebas automáticas y la solicitud se cierra en el tablero (Barboza Espinoza, 2026i, 2026u).
 
 ### 4.4.2 Ejemplo real archivado: la experiencia MACA (#110, PR #111)
 
@@ -167,7 +167,7 @@ Fuente: elaboración propia a partir de la configuración de GitHub Actions, E-0
 
 ### 4.5.2 Sistema de evidencia (E-001 a E-015) y confidencialidad
 
-Para construir la tesis de manera incremental (D-008), cada hito genera una ficha de evidencia en el repositorio con un registro mínimo: fecha, solicitud, cambio, resultado, pruebas, horas reales y datos privados. El reporte final se compone desde cinco capas: necesidad y alcance, experiencia de usuario, método, resultados y administración (Barboza Espinoza, 2026v). Conforme a D-007, D-026 y D-031, ninguna fuente privada de MACA entra al repositorio: la revisión del estado de la residencia falla si un archivo privado queda bajo control de versiones. La Tabla 4.5 registra las quince evidencias disponibles al 28 de noviembre de 2026. Todas están integradas en la rama principal; E-015 corresponde al cambio #112, archivado e integrado mediante el PR #119.
+Para construir la tesis de manera incremental (D-008), cada hito genera una ficha de evidencia en el repositorio con un registro mínimo: fecha, solicitud, cambio, resultado, pruebas, horas reales y datos privados. El reporte final se compone desde cinco capas: necesidad y alcance, experiencia de usuario, método, resultados y administración (Barboza Espinoza, 2026u). Conforme a D-007, D-026 y D-031, ninguna fuente privada de MACA entra al repositorio: la revisión del estado de la residencia falla si un archivo privado queda bajo control de versiones. La Tabla 4.5 registra las quince evidencias disponibles al 28 de noviembre de 2026. Todas están integradas en la rama principal; E-015 corresponde al cambio #112, archivado e integrado mediante el PR #119.
 
 **Tabla 4.5.** Registro de evidencias verificables generadas en el proyecto (E-001 a E-015).
 
@@ -189,7 +189,7 @@ Para construir la tesis de manera incremental (D-008), cada hito genera una fich
 | E-014 | 26 nov 2026 | #110 y #42 | Dirección visual B (D-046), vocabulario y fotografías | PR #111 |
 | E-015 | 26–28 nov 2026 | #112 | Cotizador desde un ramo, entorno de prueba remoto, contrato visual y pruebas en el S21 | PR #119 |
 
-Fuente: elaboración propia a partir del índice de evidencias, la historia verificable y las evidencias E-001 a E-015 (Barboza Espinoza, 2026m, 2026n, 2026v).
+Fuente: elaboración propia a partir del índice de evidencias, la historia verificable y las evidencias E-001 a E-015 (Barboza Espinoza, 2026m, 2026n, 2026u).
 
 ### 4.5.3 Asistentes de inteligencia artificial y reparto del trabajo
 
@@ -205,7 +205,7 @@ Las instrucciones que leen todos los asistentes provienen de una sola fuente ins
 
 ## 4.6 Cronograma y distribución de horas
 
-El plan oficial conserva **500 horas estimadas** asignadas solo a las tareas finales del plan, y no a las épicas que las agrupan, para evitar contarlas dos veces (D-006; Barboza Espinoza, 2026b, 2026e). Las horas reales trabajadas se llevan aparte en bitácora privada (D-025) y su total se consolidará al cierre de la residencia (Barboza Espinoza, 2026i, 2026v). El 29 de septiembre de 2026 (#90), se redistribuyeron 46 horas entre tareas finales para agregar siete funcionalidades reconciliadas (#91–#97) sin exceder las 500 horas (Tabla 4.6).
+El plan oficial conserva **500 horas estimadas** asignadas solo a las tareas finales del plan, y no a las épicas que las agrupan, para evitar contarlas dos veces (D-006; Barboza Espinoza, 2026b, 2026e). Las horas reales trabajadas se llevan aparte en bitácora privada (D-025) y su total se consolidará al cierre de la residencia (Barboza Espinoza, 2026i, 2026u). El 29 de septiembre de 2026 (#90), se redistribuyeron 46 horas entre tareas finales para agregar siete funcionalidades reconciliadas (#91–#97) sin exceder las 500 horas (Tabla 4.6).
 
 **Tabla 4.6.** Distribución oficial de las 500 horas estimadas por fase del plan de trabajo.
 

@@ -19,7 +19,7 @@ La información de la empresa proviene del levantamiento realizado de julio a se
 
 ## 2.1 Descripción de la empresa
 
-MACA D'tallitos Florales es una florería de Zamora, Michoacán, dedicada al diseño, la elaboración y la venta de arreglos florales personalizados. Es una microempresa dirigida por dos mujeres, la titular y la socia. Las dos atienden a los clientes, cotizan, producen los arreglos y coordinan las entregas (Barboza Espinoza, 2026g, 2026s).
+MACA D'tallitos Florales es una florería de Zamora, Michoacán, dedicada al diseño, la elaboración y la venta de arreglos florales personalizados. Es una microempresa dirigida por dos mujeres, la titular y la socia. Las dos atienden a los clientes, cotizan, producen los arreglos y coordinan las entregas (Barboza Espinoza, 2026g, 2026r).
 
 La empresa cuenta con dos espacios de atención:
 - una tienda física, donde se reciben pagos en efectivo y se entregan los pedidos que el cliente recoge;
@@ -89,7 +89,7 @@ Zamora y Jacona forman la zona metropolitana de Zamora, que en 2020 sumaba 273 6
 
 Los clientes llegan por cinco canales: Instagram, WhatsApp, Facebook, la visita a la tienda y la plataforma de afiliación. Instagram es el canal de entrada más frecuente, y la conversación suele continuar por mensaje (Barboza Espinoza, 2026g). Los testimonios publicados muestran clientes recurrentes y envíos encargados desde otra ciudad.
 
-Para el diseño del sistema se construyeron cuatro arquetipos de cliente a partir de la evidencia (Tabla 2.2). Son protopersonas, es decir, descripciones de diseño basadas en lo observado. No son segmentos medidos, y sus rasgos marcados como supuestos se validan con las usuarias (Barboza Espinoza, 2026s).
+Para el diseño del sistema se construyeron cuatro arquetipos de cliente a partir de la evidencia (Tabla 2.2). Son protopersonas, es decir, descripciones de diseño basadas en lo observado. No son segmentos medidos, y sus rasgos marcados como supuestos se validan con las usuarias (Barboza Espinoza, 2026r).
 
 **Tabla 2.2.** Arquetipos de cliente de MACA D'tallitos.
 
@@ -100,7 +100,7 @@ Para el diseño del sistema se construyeron cuatro arquetipos de cliente a parti
 | El cliente recurrente | Que la florería recuerde sus compras y le dé un trato o un descuento | Vuelve a comprar; algunos testimonios dicen que volverán a hacerlo |
 | El remitente a distancia y su destinatario | Que el ramo llegue al domicilio correcto, en el turno acordado y con el mensaje correcto | Encarga desde otra ciudad o por la plataforma, liquida antes del envío y espera la constancia de la entrega |
 
-Fuente: elaboración propia a partir de las protopersonas del proyecto (Barboza Espinoza, 2026s) y de la evidencia E-007 (Barboza Espinoza, 2026g).
+Fuente: elaboración propia a partir de las protopersonas del proyecto (Barboza Espinoza, 2026r) y de la evidencia E-007 (Barboza Espinoza, 2026g).
 
 **Temporadas.** La demanda de la florería varía a lo largo del año. Su hoja tenía una columna de precios para el 14 de febrero, y las usuarias suben los precios de la flor solo en temporada alta (Barboza Espinoza, 2026g). Por eso el sistema prevé reportes de temporada, por ejemplo, de San Valentín o del Día de las Madres (Barboza Espinoza, 2026e). La sección 2.7.2 sitúa estas fechas en el contexto nacional.
 
@@ -126,7 +126,7 @@ Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 20
 
 Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g) y de las decisiones D-003, D-014 y D-016 (Barboza Espinoza, 2026e).
 
-**Lugares y dispositivos.** El trabajo no ocurre en un solo lugar. Las usuarias cotizan y responden mensajes en la tienda y también desde casa. Usan una tablet para la hoja de cálculo y el teléfono para Instagram y WhatsApp. La producción se apoya en un pizarrón donde se pegan las notas de los pedidos, cuando se escriben (Barboza Espinoza, 2026g, 2026s).
+**Lugares y dispositivos.** El trabajo no ocurre en un solo lugar. Las usuarias cotizan y responden mensajes en la tienda y también desde casa. Usan una tablet para la hoja de cálculo y el teléfono para Instagram y WhatsApp. La producción se apoya en un pizarrón donde se pegan las notas de los pedidos, cuando se escriben (Barboza Espinoza, 2026g, 2026r).
 
 ## 2.5 Proceso actual de cotización y pedidos
 
@@ -215,9 +215,9 @@ El contexto presenta, además, cuatro condiciones que explican por qué esos pro
 
 ### 2.7.1 Las microempresas en México y en Michoacán
 
-Los Censos Económicos 2024 registraron 5 468 180 unidades económicas en el sector privado y paraestatal del país durante 2023. Las microempresas, de diez personas ocupadas o menos, representaron el 95.4 % de esas unidades, dieron trabajo al 41.4 % del personal ocupado y aportaron el 16.0 % del valor agregado censal bruto (INEGI, 2025a, p. 2).
+Los Censos Económicos 2024 registraron 5 468 180 unidades económicas en el sector privado y paraestatal del país durante 2023. Las microempresas, de diez personas ocupadas o menos, representaron el 95.4 % de esas unidades, dieron trabajo al 41.4 % del personal ocupado y aportaron el 16.0 % del valor agregado censal bruto (INEGI, 2025b, p. 2).
 
-En Michoacán su peso es todavía mayor. De 260 631 unidades económicas, el 97.2 % fueron microempresas; dieron trabajo al 64.1 % del personal ocupado y aportaron el 30.5 % del valor agregado (INEGI, 2025b, p. 2). En el comercio al por menor del estado, el 56.5 % del personal ocupado fueron mujeres (INEGI, 2025b, p. 5).
+En Michoacán su peso es todavía mayor. De 260 631 unidades económicas, el 97.2 % fueron microempresas; dieron trabajo al 64.1 % del personal ocupado y aportaron el 30.5 % del valor agregado (INEGI, 2025c, p. 2). En el comercio al por menor del estado, el 56.5 % del personal ocupado fueron mujeres (INEGI, 2025c, p. 5).
 
 MACA D'tallitos es una microempresa, el tipo que predomina en Michoacán, en un sector con mayoría de personal femenino. El capítulo I presentó el peso de las mipymes con los Censos Económicos 2019; los resultados de 2024 muestran el mismo predominio.
 
@@ -238,10 +238,10 @@ Estas fechas coinciden con lo que se observa en la florería: una columna de pre
 ### 2.7.3 La digitalización de los negocios pequeños
 
 Según el INEGI, la edición 2024 de los Censos Económicos preguntó por primera vez si las unidades económicas usaban internet y tecnologías digitales. Sus resultados:
-- **En el país,** 1 444 950 unidades emplearon internet para sus actividades, y 1 266 352 de ellas usaron herramientas digitales. Las más frecuentes fueron los buscadores (83.8 %) y los repositorios (57.4 %) (INEGI, 2025a, p. 8).
-- **En Michoacán,** 56 725 unidades emplearon internet y 51 201 usaron herramientas digitales, también encabezadas por los buscadores (82.5 %) y los repositorios (59.7 %) (INEGI, 2025b, p. 7).
+- **En el país,** 1 444 950 unidades emplearon internet para sus actividades, y 1 266 352 de ellas usaron herramientas digitales. Las más frecuentes fueron los buscadores (83.8 %) y los repositorios (57.4 %) (INEGI, 2025b, p. 8).
+- **En Michoacán,** 56 725 unidades emplearon internet y 51 201 usaron herramientas digitales, también encabezadas por los buscadores (82.5 %) y los repositorios (59.7 %) (INEGI, 2025c, p. 7).
 
-Frente al total de unidades económicas del sector privado y paraestatal, esas cifras equivalen a cerca de una de cada cuatro unidades en el país (26.4 %) y a poco más de una de cada cinco en Michoacán (21.8 %) (cálculo propio con datos de INEGI, 2025a, pp. 2 y 8; 2025b, pp. 2 y 7).
+Frente al total de unidades económicas del sector privado y paraestatal, esas cifras equivalen a cerca de una de cada cuatro unidades en el país (26.4 %) y a poco más de una de cada cinco en Michoacán (21.8 %) (cálculo propio con datos de INEGI, 2025b, pp. 2 y 8; 2025c, pp. 2 y 7).
 
 La Organización para la Cooperación y el Desarrollo Económicos describe un patrón que ayuda a leer el caso:
 - Mientras más pequeña es la empresa, menos probable es que adopte nuevas prácticas digitales y más probable que se limite a servicios básicos (OECD, 2021, p. 13).

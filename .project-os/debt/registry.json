@@ -1249,11 +1249,14 @@
         }
       ],
       "issue": null,
-      "status": "open",
+      "status": "resolved",
       "exception": null,
       "createdAt": "2026-12-10",
       "updatedAt": "2026-12-10",
-      "resolution": null
+      "resolution": {
+        "flow": "thesis-apa-review",
+        "evidence": "docs/residencia/evidence/E-047-thesis-adversarial-review.md (orden APA, 10 dic 2026): Barboza Espinoza 2026 con fecha específica pasa al final del grupo (2026x) e INEGI 2025 se ordena por fecha (a, b, c); 49 citas remapeadas por biyección en capítulos y referencias; cada sufijo citado tiene entrada; exportador 9/9."
+      }
     }
   ],
   "schemaVersion": 1

@@ -54,9 +54,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
-      "justification": "Pendiente: la revisión independiente de la ronda desde e50cdeb se hará con Codex el 10 de diciembre de 2026; OpenCode agotó su cuota gratuita y Gemma 4 12B local no produjo una revisión útil.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-047-thesis-adversarial-review.md",
+      "justification": "CX-T01 y CX-T01r2 independientes; CX-T01d verificó las correcciones. Quedan 0 Blockers y 0 Majors; Minor 3 en deuda y Q-03 pendiente de Ignacio.",
       "profileCondition": null
     },
     {
@@ -91,8 +91,8 @@
     "justification": "Change de documentación."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/205",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-047-thesis-adversarial-review.md",
     "blockers": 0,
     "majors": 0
   },

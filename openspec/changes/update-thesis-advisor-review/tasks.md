@@ -28,9 +28,9 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 - [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas, tras el formato de 150 y en la versión entregada de 155; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
 - [x] Ejecutar `npm run openspec:validate` y los comprobadores de documentación. Evidencia: 19 passed y 0 failed; 245 enlaces y 0 rotos en 24 archivos; `residency:state:check`, `debt:check` y `project-os:check` sin FAIL; `project-os:sync:check` estable (8 dic 2026, sobre 564e7b2).
-- [ ] Revisión adversarial independiente sin Blockers ni Majors abiertos.
+- [x] Revisión adversarial independiente sin Blockers ni Majors abiertos. Evidencia: [E-047](../../../docs/residencia/evidence/E-047-thesis-adversarial-review.md).
 - [ ] Archivar el change y cerrar #205 mediante PR.
 
 ## Seguimiento del 10 de diciembre
 
-La revisión CX-T01r2 identificó dos Majors bibliográficos y un Minor sobre CI. El cotejo CX-T01d confirma las correcciones puntuales en el estado actual; permanece pendiente el cotejo integral de citas por identidad de obra y el orden APA con fechas. La revisión adversarial y el archivo siguen abiertos.
+La revisión CX-T01r2 identificó dos Majors bibliográficos y un Minor sobre CI. El cotejo CX-T01d confirma las correcciones puntuales en el estado actual; permanece pendiente el cotejo integral de citas por identidad de obra y el orden APA con fechas. La revisión adversarial consta en E-047; el cotejo integral y el archivo siguen abiertos.
