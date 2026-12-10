@@ -45,7 +45,7 @@
     {
       "id": "constructor-tests",
       "status": "passed",
-      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 32 de 32; en product/app, npx vitest run 600 de 600 en 56 archivos (7 de flowContract), node --test 9 de 9 y npx tsc --noEmit sin errores (9 dic 2026).",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 32 de 32; en product/app, npx vitest run 601 de 601 en 56 archivos (8 de flowContract), node --test 9 de 9 y npx tsc --noEmit sin errores (9 dic 2026, después de la revisión adversarial).",
       "justification": null,
       "profileCondition": null
     },
@@ -97,9 +97,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
-      "justification": "PENDIENTE",
+      "justification": "Revisión independiente en contexto limpio sobre 3a101df: 0 Blockers, 2 Majors, 8 minors y 1 pregunta. Los dos Majors (pantallas escritas como función flecha y dos acciones sin declarar) y los 8 minors se corrigieron en 58e33df y se volvieron a validar; la pregunta se respondió. Tabla en E-045, sección «Revisión adversarial».",
       "profileCondition": null
     },
     {
@@ -138,19 +138,19 @@
       "id": "recovery-rehearsal-for-one-transaction",
       "kind": "manual",
       "status": "verified",
-      "ref": "openspec/changes/map-app-flows/design.md",
-      "justification": "Revertir el PR quita src/flows/, 10-flujos.md y la skill; project-os sync regenera los espejos sin flow-design, como se comprobó al sincronizar en este change.",
+      "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
+      "justification": "Ensayado en una worktree temporal: git revert --no-commit de 58e33df y 3a101df deja el árbol igual a main (5edde60), y project-os sync --check da IN_SYNC con create=0, update=0 y delete=0. Después, la worktree se retiró.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir el PR y correr project-os sync.",
     "status": "verified",
-    "evidence": "La prueba y el registro no se importan desde la app; quitarlos no cambia ninguna pantalla. Los espejos se regeneran desde .project-os/skills.json.",
+    "evidence": "Ensayo en una worktree temporal: el revert deja el árbol igual a main y los espejos IN_SYNC. La prueba y el registro no se importan desde la app; quitarlos no cambia ninguna pantalla.",
     "justification": "Change de documentación, prueba y arneses, sin datos ni servicios."
   },
   "adversarialReview": {
-    "status": "pending",
+    "status": "passed",
     "ref": "docs/residencia/evidence/E-045-map-app-flows.md",
     "blockers": 0,
     "majors": 0

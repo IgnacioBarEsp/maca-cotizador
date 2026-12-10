@@ -56,5 +56,24 @@ La recomendación es empezar por el detalle del pedido. El razonamiento está en
 | Comprobación | Resultado |
 |---|---|
 | `npx vitest run src/flows` | 8 de 8 |
-| Suite de `product/app` | `npx vitest run`: 600 de 600 en 56 archivos; `node --test`: 9 de 9 |
+| Suite de `product/app` | `npx vitest run`: 601 de 601 en 56 archivos; `node --test`: 9 de 9 |
 | `npx tsc --noEmit` | Sin errores |
+| Ensayo de rollback | En una worktree temporal se revirtieron los dos commits del change: el árbol quedó igual a `main` (5edde60) y `project-os sync --check` dio IN_SYNC |
+
+La carpeta del archivo lleva la fecha UTC que pone OpenSpec (10 de diciembre); el trabajo es del 9 de diciembre en México.
+
+## Revisión adversarial
+
+Se hizo en un contexto limpio sobre `3a101df`. Encontró 0 Blockers, 2 Majors, 8 minors y 1 pregunta. Confirmó que nada visible cambia: el diff en `product/` toca solo `src/flows/` y la app no lo importa. Todo se corrigió en `58e33df`:
+
+| Hallazgo | Corrección |
+|---|---|
+| M1 · Una pantalla escrita como función flecha no se detectaba, y su `<Screen>` se le atribuía a la función anterior; las subcarpetas no se leían | `contract.ts` lee con el parser de TypeScript (funciones, funciones flecha, `memo` y `forwardRef`); la prueba lee subcarpetas y tiene casos negativos con una función flecha en un archivo nuevo y en uno existente |
+| M2 · Faltaban «Restaurar fechas de México» y «Salir sin guardar los últimos cambios», y la spec prometía más que la lista de verbos | Verbos `Restaurar` y `Salir sin guardar`; la primera queda pendiente de #141 y la segunda es parte de una confirmación; la spec habla de los verbos que el contrato lista (`GUARDED_VERBS`) |
+| m1 a m3 · Texto JSX con variables, comentarios dentro de strings y llaves anidadas | El parser los resuelve; la prueba de etiquetas cubre los tres casos |
+| m4 · Casos negativos atados a pantallas reales | Registro y archivos sintéticos |
+| m5 · F-17 y F-14 | F-17 cuesta 2 toques y F-14 cuesta 5, contados en el código: el recorrido se detuvo en el formulario |
+| m6 · «Guardar venta» y «Confirmar pedido» del asistente no piden confirmación | Pasan a inversas: 16 confirman y 4 son inversas |
+| m7 · Fechas, orden y tamaño | La historia y el índice de evidencias quedan en orden; el README mide 111 líneas; la fecha UTC de OpenSpec queda anotada |
+| m8 · El ensayo de rollback no se había hecho | Hecho en una worktree temporal (tabla de validaciones) |
+| Pregunta · Toques comprobables y la suma de 27 | Los toques de cada flujo están versionados en `registry.ts` y en «Pasos por flujo»; el guion y las capturas siguen privados. La suma usaba el caso largo de cobrar, que incluye anular un pago: la venta completa cuesta 25 toques. El comentario de #127 se corrigió |

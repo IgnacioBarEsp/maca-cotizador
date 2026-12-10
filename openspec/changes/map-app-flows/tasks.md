@@ -26,7 +26,8 @@ Cada tarea se marca solo cuando su evidencia existe.
 
 ## 5. Cierre
 
-- [ ] 5.1 Validaciones locales y la suite de `product/app`. Evidencia: `readiness.json`.
-- [ ] 5.2 Revisión adversarial independiente, sin Blockers ni Majors abiertos. Evidencia: E-045, «Revisión adversarial».
+- [x] 5.1 Validaciones locales y la suite de `product/app`. Evidencia: `readiness.json`; vitest 601 de 601, `node --test` 9 de 9 y `tsc` sin errores.
+- [x] 5.2 Revisión adversarial independiente, sin Blockers ni Majors abiertos. Evidencia: E-045, «Revisión adversarial»: 0 Blockers y 2 Majors, corregidos con los 8 minors.
+- [x] 5.3 Ensayo de rollback en una worktree temporal: el árbol revertido es igual a `main` y está IN_SYNC. Evidencia: E-045.
 
 El PR, la CI, la fusión y el cierre de #219 se registran en el issue después del archivo.
