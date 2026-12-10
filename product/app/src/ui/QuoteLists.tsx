@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { normalizeName } from '../../../shared/src/domain/catalog';
-import { localDate } from '../../../shared/src/domain/quote';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import type { ModelRecord } from '../catalog/repository';
 import { displayQuoteState, filterQuotes, HISTORY_FILTERS, type HistoryFilter } from '../quote/history';
 import type { QuoteRecord } from '../quote/repository';
@@ -44,10 +43,8 @@ function PickerCard(props: { api: SessionApi; model: ModelRecord; price: number 
   return <CatalogRamoCard {...props} width={useGridWidth()} />;
 }
 
-function shortDay(createdAt: string): string {
-  const iso = localDate(new Date(createdAt));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-  return new Date(iso + 'T12:00:00Z').toLocaleDateString('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+function shortDay(createdAt: string, now: Date): string {
+  return formatShopDate(new Date(createdAt), now);
 }
 
 export function BouquetPicker({ api, onPick, onBack, title = 'Desde un ramo', backLabel = 'Cotizar' }: {
@@ -93,7 +90,7 @@ export function QuoteList({ api, quotes, onOpen, now = new Date() }: {
     <View style={styles.list}>
       {quotes.map((quote) => {
         const client = clients.get(quote.clientId ?? '') ?? 'Sin cliente';
-        const date = localDate(new Date(quote.createdAt)).split('-').reverse().join('/');
+        const date = formatShopDate(new Date(quote.createdAt), now);
         const author = authorLabel(quote.createdBy, api.session?.author, LOCAL_AUTHOR);
         const price = quote.finalPriceCents === null ? 'Sin precio final' : formatMoney(quote.finalPriceCents);
         return (
@@ -149,7 +146,7 @@ export function QuoteHistoryScreen({ api, onBack, onOpen, active, initialFilter 
               const client = clients.get(quote.clientId ?? '');
               const showState = filter === 'todas' || (searching && state !== filter);
               const partner = quote.createdBy && api.session?.author && quote.createdBy !== api.session.author ? 'La hizo tu socia' : null;
-              const detail = [client, shortDay(quote.createdAt), showState ? STATUS_LABELS[state] : null, partner].filter(Boolean).join(' · ');
+              const detail = [client, shortDay(quote.createdAt, now), showState ? STATUS_LABELS[state] : null, partner].filter(Boolean).join(' · ');
               const price = quote.finalPriceCents === null ? 'Sin precio' : formatMoney(quote.finalPriceCents);
               return (
                 <Tap key={quote.id} wide instant accessibilityLabel={`${quote.title}, ${detail}, ${price}`}

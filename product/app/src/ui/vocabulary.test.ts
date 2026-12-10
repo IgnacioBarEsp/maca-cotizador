@@ -53,6 +53,10 @@ const BANNED: { word: RegExp; instead: string }[] = [
   { word: /frase de acceso/i, instead: '«tu clave secreta»' },
   { word: /\bservidor\b/i, instead: '«tu cuenta»' },
   { word: /\boutbox\b|duplicate operation id|expo_public_[a-z_]+/i, instead: 'una acción clara para continuar' },
+  // A-10 (#208): one name for the state and its button, the real title on the way back, and the house quotes.
+  { word: /en preparación|pasar a producción/i, instead: '«Armando» y «Empezar a armar»' },
+  { word: /editar cotización/i, instead: '«Ajustar la cotización», el título de esa pantalla' },
+  { word: /[“”]/, instead: 'las comillas «»' },
 ];
 
 /** Text the user can read: string literals with a space or a capital letter, and JSX text between tags. */
@@ -98,6 +102,17 @@ describe('lenguaje de florería en lo que ve la usuaria', () => {
     const texts = visibleTexts("const title = 'Sincronizar pedidos'; const body = 'Abre el registro en el dispositivo';");
     const rejected = texts.filter((text) => BANNED.some(({ word }) => word.test(text)));
     expect(rejected).toEqual(['Sincronizar pedidos', 'Abre el registro en el dispositivo']);
+  });
+
+  it('detecta los nombres viejos del pedido, el regreso sin el título real y las comillas inglesas (A-10)', () => {
+    const texts = visibleTexts(`<Button label='Pasar a producción' /><BackBar label="Editar cotización" /><Notice>Se guardó “Ramo”.</Notice><Text>En preparación</Text>`);
+    expect(texts.filter((text) => BANNED.some(({ word }) => word.test(text))))
+      .toEqual(['Pasar a producción', 'Editar cotización', 'Se guardó “Ramo”.', 'En preparación']);
+  });
+
+  it('la ficha dice «cotización» en singular cuando es una (A-10)', () => {
+    const source = readFileSync(join(ROOT, 'src', 'ui', 'ClientRelationships.tsx'), 'utf8');
+    expect(source).toContain("{quoteCount === 1 ? ' cotización se volvió pedido' : ' cotizaciones se volvieron pedido'}");
   });
 
   it('detecta los errores técnicos originales aunque estén en minúsculas', () => {

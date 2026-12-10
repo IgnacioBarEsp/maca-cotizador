@@ -2,14 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
-import { formatMoney, moneyInput, parseMoney } from '../catalog/format';
+import { formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
 import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, suggestedAdvance, type Payment, type RecoveredPaymentInfo } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, Body, Button, Heading, Notice, Row, Toggle } from './kit';
-import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
+import { GoldDrawing, OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { space, type } from './theme';
 
 export function OrderPayments({ api, order, payments, advance, onBack, onPaymentSaved, onSavingChange }: {
@@ -18,7 +18,8 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
 }) {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
-  const [date, setDate] = useState(() => localDate(new Date()));
+  const [today] = useState(() => new Date());
+  const [date, setDate] = useState(() => localDate(today));
   const [note, setNote] = useState('');
   const [reversing, setReversing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +70,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
           disabled={busy} onPress={() => setMethod(item)} />)}
       </View>
       <OrderDisclosure label="Fecha y nota del pago">
-        <OrderWrite plainLabel label="Fecha en que se recibió" accessibilityHint="Año, mes y día" editable={!busy} value={date} onChangeText={setDate} />
+        <ShopDateWrite plainLabel label="Fecha en que se recibió" now={today} editable={!busy} value={date} onDate={setDate} />
         <OrderWrite plainLabel label="Nota del pago" accessibilityHint="Opcional" editable={!busy} multiline value={note} onChangeText={setNote} />
       </OrderDisclosure>
       <Button variant="quiet" label={advance ? 'Guardar anticipo' : 'Guardar pago'} disabled={busy || !api.ordersEnabled || cents === null || cents <= 0 || reversing !== null}
@@ -84,7 +85,7 @@ export function OrderPayments({ api, order, payments, advance, onBack, onPayment
     {payments.length > 0 && <OrderDisclosure label="Historial de pagos">
     {payments.map((payment) => <View key={payment.id}>
       <Body>{payment.reverses ? 'Pago anulado' : PAYMENT_NAMES[payment.method]} · {formatMoney(payment.amountCents)}</Body>
-      <Body muted>{payment.effectiveDate} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
+      <Body muted>{formatShopDate(payment.effectiveDate, today)} · {payment.createdBy === api.session?.author ? 'Lo anotaste tú' : 'Lo anotó tu socia'}</Body>
       {payment.note && <Body muted>{payment.note}</Body>}
       {reversing === payment.id ? <View>
         <Body>Se agrega una anulación y se conserva el pago original en el historial.</Body>
@@ -105,6 +106,7 @@ type CachedRecovered = RecoveredPaymentInfo & { trace: 'failed' | 'conflict' };
 export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = null, onOpen }: {
   api: SessionApi; orders: OrderRecord[]; payments?: readonly Payment[]; lastOpenedOrder?: { id: string; seq: number } | null; onOpen?: (id: string) => void;
 }) {
+  const [today] = useState(() => new Date());
   const dataScope = api.session?.dataScope;
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -210,7 +212,7 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
               <Text style={type.strong}>Pago ya anotado</Text>
               <View style={styles.amountRow}>
                 <Text style={type.title}>{formatMoney(recoveredInfo.amountCents)}</Text>
-                <Body muted>{recoveredInfo.effectiveDate}</Body>
+                <Body muted>{formatShopDate(recoveredInfo.effectiveDate, today)}</Body>
               </View>
               <Body muted>
                 {realOrder

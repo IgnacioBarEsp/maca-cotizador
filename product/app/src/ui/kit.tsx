@@ -12,6 +12,7 @@ import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
+import { underlineLines, type UnderlineLine } from './underline';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
 
@@ -399,7 +400,7 @@ const fieldInputModes: Partial<Record<NonNullable<TextInputProps['keyboardType']
 export function Field({ label, value, onChangeText, error, hint, placeholder, keyboardType, inputMode, enterKeyHint, secureTextEntry, autoCapitalize, multiline, onSubmitEditing, prefix, plain, editable, autoFocus }: FieldProps) {
   return (
     <View style={styles.field}>
-      <Text style={plain ? type.strong : type.label}>{label}</Text>
+      <Text style={plain ? type.strong : type.small}>{label}</Text>
       <View
         {...(Platform.OS === 'web' ? { dataSet: { macaField: 'true' } } : {})}
         style={[styles.inputBox, plain && styles.plainInputBox, multiline && styles.multiline, error ? styles.inputError : null]}
@@ -446,7 +447,7 @@ interface ChipsProps<T extends string> {
 export function Chips<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {label ? <Text style={type.label}>{label}</Text> : null}
+      {label ? <Text style={type.small}>{label}</Text> : null}
       <View style={styles.wrap}>
         {options.map((option) => {
           const selected = option === value;
@@ -474,7 +475,7 @@ export function Chips<T extends string>({ label, options, value, onChange, names
 export function Choice<T extends string>({ label, options, value, onChange, names }: ChipsProps<T>) {
   return (
     <View style={styles.field} accessibilityRole="radiogroup" accessibilityLabel={label}>
-      {label ? <Text style={type.label}>{label}</Text> : null}
+      {label ? <Text style={type.small}>{label}</Text> : null}
       <View style={styles.choice}>
         {options.map((option) => {
           const selected = option === value;
@@ -847,6 +848,40 @@ export const PhotoPicker = forwardRef<View, {
   );
 });
 
+/**
+ * The one line under a value edited in place (A-07, #208): 1 px `clientEditable`, 3 px under the text and on every line,
+ * the same while reading (`editableLine`) and while writing (`editableInputLine`).
+ */
+export const editableLine = {
+  textDecorationLine: 'underline', textDecorationColor: color.clientEditable,
+  ...(Platform.OS === 'web' ? { textUnderlineOffset: '3px', textDecorationThickness: '1px' } : null),
+} as TextStyle;
+export const editableInputLine: TextStyle = { borderBottomWidth: 1, borderBottomColor: color.clientEditable };
+
+/** A value edited in place, read as text: the house underline and the fine pencil at the end of its last line. */
+export function EditableUnderline({ children, style, accessibilityRole, onLayout }: {
+  children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header';
+  onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
+}) {
+  const lineHeight = StyleSheet.flatten(style)?.lineHeight ?? 19;
+  const native = Platform.OS !== 'web';
+  const [lines, setLines] = useState<readonly UnderlineLine[]>([]);
+  return (
+    <View style={styles.editable}>
+      <View style={styles.editableText}>
+        <Text accessibilityRole={accessibilityRole} onLayout={onLayout} style={[style, native ? null : editableLine]}
+          onTextLayout={native ? ({ nativeEvent }) => setLines(underlineLines(nativeEvent.lines)) : undefined}>{children}</Text>
+        {lines.map((line, index) => (
+          <View key={index} pointerEvents="none" style={[styles.editableNativeLine, { left: line.x, top: line.top, width: line.width }]} />
+        ))}
+      </View>
+      <View style={{ marginBottom: Math.max(0, (lineHeight - 14) / 2) }}>
+        <Icon name="pencil" size={14} />
+      </View>
+    </View>
+  );
+}
+
 /** An action written in plain text, the house's way to act without boxes (#120, shared by both catalog files since #201). */
 export function TextAction({ label, tone = 'blue', disabled, onPress, controlRef, accessibilityLabel }: {
   label: string; tone?: 'blue' | 'ink' | 'danger'; disabled?: boolean; onPress: () => void; controlRef?: Ref<View>; accessibilityLabel?: string;
@@ -1131,7 +1166,10 @@ export const styles = StyleSheet.create({
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
   recipePlainLine: { paddingLeft: 0, paddingRight: 0 },
   recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  recipeUnderlined: { flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
+  recipeUnderlined: { flexShrink: 1, ...editableLine },
+  editable: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xs, flexShrink: 1, minWidth: 0 },
+  editableText: { flexShrink: 1, minWidth: 0 },
+  editableNativeLine: { position: 'absolute', height: 1, backgroundColor: color.clientEditable },
   recipeTap: { minHeight: TARGET, justifyContent: 'center' },
   recipeText: { gap: 2, paddingVertical: 2 },
   recipeName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 20, color: color.ink },

@@ -1,6 +1,7 @@
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { compareDelivery } from '../../../shared/src/domain/order';
-import { addDays, localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
+import { addDays, localDate } from '../../../shared/src/domain/quote';
+import { formatShopDate, formatShopDateTime } from '../catalog/format';
 import type { OrderRecord } from './repository';
 
 export const AGENDA_TABS = ['hoy', 'manana', 'proximos', 'cancelados'] as const;
@@ -29,10 +30,7 @@ export function agendaDayLabel(order: OrderRecord, now: Date): string {
   const today = localDate(now);
   if (order.deliveryDate === today) return 'Hoy';
   if (order.deliveryDate === addDays(today, 1)) return 'Mañana';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(order.deliveryDate)) return order.deliveryDate;
-  return new Date(order.deliveryDate + 'T12:00:00Z').toLocaleDateString('es-MX', {
-    weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
-  });
+  return formatShopDate(order.deliveryDate, now);
 }
 
 export function agendaOrders(
@@ -51,8 +49,8 @@ export function agendaOrders(
   };
 }
 
-export function agendaDateTime(at: string): string {
-  return new Date(at).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short', timeZone: SHOP_TIME_ZONE });
+export function agendaDateTime(at: string, now: Date = new Date()): string {
+  return formatShopDateTime(at, now);
 }
 
 export function shiftHours(start: string, end: string): string {

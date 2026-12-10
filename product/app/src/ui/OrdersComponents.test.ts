@@ -50,6 +50,7 @@ vi.mock('./OrderKit', () => ({
   EditorialFolio: ({ value }: { value: string }) => createElement('strong', null, value),
   OrderWrite: ({ label, placeholder, value, emphasis }: { label: string; placeholder?: string; value: string; emphasis?: string }) =>
     createElement('input', { 'aria-label': label, placeholder, defaultValue: value, 'data-emphasis': emphasis }),
+  ShopDateWrite: ({ label, value }: { label: string; value: string }) => createElement('input', { 'aria-label': label, defaultValue: value }),
 }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
@@ -64,6 +65,7 @@ vi.mock('./kit', () => {
     ActionRow: ({ label, tone, disabled }: { label: string; tone?: string; disabled?: boolean }) =>
       createElement('button', { disabled, 'data-row': tone ?? 'ink' }, label),
     BackBar: () => null, BackCopy: () => null, ConfirmWindow: () => null, SearchBox: () => null, Toggle: () => null,
+    TextAction: ({ label, disabled }: { label: string; disabled?: boolean }) => createElement('button', { disabled, 'data-row': 'text' }, label),
     Tap: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
       createElement('div', { 'aria-label': accessibilityLabel }, children),
     Screen: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => createElement('div', null, children, footer),
@@ -131,12 +133,12 @@ describe('Pedidos en el árbol renderizado', () => {
 
     const globalHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'diciembre', now, onOpen() {} }));
     expect(globalHit).toContain('Ramo de diciembre');
-    expect(globalHit).toContain('jue');
+    expect(globalHit).toContain('3 de diciembre');
 
     const cancelHit = renderToStaticMarkup(createElement(AgendaResults, { api: futureApi, tab: 'hoy', query: 'D4-0251', now, onOpen() {} }));
     expect(cancelHit).toContain('Ramo cancelado de otro día');
     expect(cancelHit).toContain('Cancelado');
-    expect(cancelHit).toContain('mié');
+    expect(cancelHit).toContain('2 de diciembre');
   });
 
   it('muestra el título como filtro en Pedidos e historial sin segmentos ni Otros estados', () => {
@@ -214,7 +216,8 @@ describe('Pedidos en el árbol renderizado', () => {
     const fromQuote = renderToStaticMarkup(createElement(OrderWizard, {
       api: wizardApi, source: { kind: 'quote', id: quote.id }, orderId: 'nuevo-pedido', onBack() {}, onSaved() {},
     }));
-    expect(fromQuote).toContain('Apartar Rosas rojas · Mariana');
+    expect(fromQuote).toContain('Apartar el pedido');
+    expect(fromQuote).toContain('Rosas rojas · Mariana');
     expect(fromQuote).toContain('>Confirmar pedido</button>');
     expect(fromQuote).not.toMatch(/Continuar al|Guardar pedido|Convertir en pedido|¿Cuándo lo entregas/);
     expect(fromQuote).not.toContain('data-stacked');
@@ -236,7 +239,7 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(markup).toMatch(/aria-label="Importe recibido"[^>]*placeholder="0\.00"[^>]*data-emphasis="amount"[^>]*value=""/);
     expect(markup).toContain('de $10.00');
     expect(markup).not.toContain('Escribe lo que recibiste.');
-    expect(markup).toContain('<button data-variant="quiet">Usar anticipo de $5.00</button>');
+    expect(markup).toContain('<button data-row="text">Usar anticipo de $5.00</button>');
   });
 
   it('valida fechas reales de calendario y sanea campos ocultos al preparar la conversión', () => {
@@ -317,7 +320,8 @@ describe('Pedidos en el árbol renderizado', () => {
     }));
     expect(markup).toContain('Pago ya anotado');
     expect(markup).toContain('$88.00');
-    expect(markup).toContain('2026-11-27');
+    expect(markup).toContain('27 de noviembre');
+    expect(markup).not.toContain('2026-11-27');
     expect(markup).not.toContain('$12.00');
     expect(markup).toContain('D4-0142-B · Ramo ficticio de envío');
     expect(markup).toContain('<button data-row="ink">Ver el pedido</button>');

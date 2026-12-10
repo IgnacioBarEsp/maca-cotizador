@@ -1,0 +1,43 @@
+{
+  "captura": "03-ayuda.png",
+  "sha256": "e7a8c70cf0124c723dcdfb7a6eb3e8de8cfae9adcc47be340b833094af3047b4",
+  "modelo": "alma-v2-frio",
+  "fecha": "2026-12-09T13:04:12.443Z",
+  "esperado": {
+    "proposito": "Ayuda: saber dónde viven los datos y pedir ayuda",
+    "accion_principal": "Revisar que todo guarde bien"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Es una pantalla de información técnica para ver el estado de la aplicación y si mis datos están seguros.",
+    "accion_principal": "Creo que va a hacer una prueba para confirmar que la información que voy capturando se está guardando correctamente en el dispositivo.",
+    "dudas": [
+      "¿Qué significa ese error de 'TypeError'?",
+      "¿A qué se refiere con 'Espacio reservado'?",
+      "¿Por qué dice que no funciona sin internet? ¿Significa que si se me va la señal en el taller voy a perder mis cotizaciones?",
+      "¿Cuál es mi 'clave secreta'?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de seguridad de datos y la acción de verificar el guardado.",
+  "primer_vistazo": {
+    "esperado": [
+      "dónde están los datos",
+      "la versión",
+      "Revisar que todo guarde bien"
+    ],
+    "miro": [
+      "el rectángulo azul oscuro grande en la parte inferior central",
+      "el texto grande y oscuro en la parte superior izquierda",
+      "la barra de iconos pequeños en el borde inferior"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

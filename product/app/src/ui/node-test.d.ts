@@ -4,7 +4,9 @@ declare module 'node:fs' {
   export function readFileSync(path: string, encoding: 'utf8'): string;
   export function copyFileSync(from: string, to: string): void;
   export function mkdtempSync(prefix: string): string;
+  export function mkdirSync(path: string, options: { recursive: true }): void;
   export function rmdirSync(path: string): void;
+  export function rmSync(path: string, options: { recursive: true; force: true }): void;
   export function unlinkSync(path: string): void;
   export function writeFileSync(path: string, data: string): void;
 }
@@ -13,6 +15,7 @@ declare module 'node:os' {
 }
 declare module 'node:path' {
   export function join(...parts: string[]): string;
+  export function dirname(path: string): string;
 }
 declare const __dirname: string;
 

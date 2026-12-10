@@ -3,6 +3,7 @@ import { PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } 
 import Animated, { interpolateColor, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { Rational } from '../../../shared/src/domain/rational';
+import { keepTogether } from '../catalog/format';
 import { Icon } from './art';
 import { priceGainLabel, pricingMoney } from './pricingPreview';
 import { color, space, TARGET, type } from './theme';
@@ -61,8 +62,8 @@ export function PriceEditor({ name, multiplier, price, cost, promo, editable, se
         </View>
         {gain !== undefined && price !== undefined && cost !== undefined && (
           <Text style={type.small} accessibilityLiveRegion="polite">
-            Lo vendes en {pricingMoney(price)} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(price, cost)}>
-              {gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain)}
+            {keepTogether('Vendes en ' + pricingMoney(price))} · <Text style={gain < 0 && styles.loss} accessibilityLabel={priceGainLabel(price, cost)}>
+              {keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))}
             </Text>
           </Text>
         )}

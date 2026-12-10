@@ -4,7 +4,7 @@ import { MATERIAL_KINDS, RECIPE_UNITS } from '../../../shared/src/domain/diction
 import { PERCENT_LABEL } from '../../../shared/src/domain/workshop-pricing';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import { Rational } from '../../../shared/src/domain/rational';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, keepTogether } from '../catalog/format';
 import { modelCost, type MaterialRecord, type ModelRecord } from '../catalog/repository';
 
 export type Kind = (typeof MATERIAL_KINDS)[number];
@@ -28,10 +28,10 @@ export function unitPriceCents(material: Pick<MaterialRecord, 'packagePriceCents
   return Number(Rational.of(material.packagePriceCents, Math.max(1, material.unitsPerPackage)).roundHalfUp());
 }
 
-/** «$25 cada tallo», or «$120 el paquete de 12» for what is bought by package. */
+/** «$25.00 el tallo», or «$120.00 · 12 tallos» for what is bought by package (A-18). */
 export function priceLine(material: MaterialRecord): string {
-  if (material.unitsPerPackage === 1) return `${formatMoney(material.packagePriceCents)} cada ${material.recipeUnit}`;
-  return `${formatMoney(material.packagePriceCents)} el paquete de ${material.unitsPerPackage}`;
+  if (material.unitsPerPackage === 1) return keepTogether(`${formatMoney(material.packagePriceCents)} el ${material.recipeUnit}`);
+  return keepTogether(`${formatMoney(material.packagePriceCents)} · ${material.unitsPerPackage} ${unitWord(material.recipeUnit, material.unitsPerPackage)}`);
 }
 
 /** Who made a quote, in the florist's words. `localAuthor` is the author of the unlinked local mode. */

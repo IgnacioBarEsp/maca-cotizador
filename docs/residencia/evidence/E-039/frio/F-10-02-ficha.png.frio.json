@@ -1,0 +1,42 @@
+{
+  "captura": "02-ficha.png",
+  "sha256": "f7d122472d31970210179e88f403a937dfc8877fab245fe6f4ab5d496f072bb6",
+  "modelo": "alma-v2-frio",
+  "fecha": "2026-12-09T12:57:34.993Z",
+  "esperado": {
+    "proposito": "Ficha de la clienta: ver y corregir sus datos en el lugar",
+    "accion_principal": "Cotizar"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver el perfil, datos de contacto e historial de cotizaciones de una cliente específica.",
+    "accion_principal": "Abrir la pantalla para crear una nueva cotización para esta cliente.",
+    "dudas": [
+      "¿Por qué dice que 0 de 2 se volvieron pedido si en la lista abajo aparecen tres cotizaciones?",
+      "¿El botón 'Escribir' me abre el WhatsApp o es un chat interno de la aplicación?",
+      "¿Cómo puedo entrar a ver el detalle de cada una de las cotizaciones que aparecen en la lista?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de visualizar los datos de la clienta y la acción principal de realizar una cotización.",
+  "primer_vistazo": {
+    "esperado": [
+      "el nombre y el teléfono",
+      "Escribir",
+      "Cotizar"
+    ],
+    "miro": [
+      "el texto grande y oscuro en la parte superior central",
+      "los tres iconos oscuros alineados horizontalmente en el centro",
+      "la barra de navegación con cinco iconos en la parte inferior"
+    ],
+    "zonas": [
+      0,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}
