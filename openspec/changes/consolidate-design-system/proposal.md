@@ -15,12 +15,14 @@ Se contradecían en 8 temas: superficies, botón, serif, moño, editable, presup
 
 ## What Changes
 
-- `08-protocolo-de-diseno.md` pasa a ser el sistema completo, en 96 líneas: tokens, diez reglas, patrones con columnas «Sí» y «No», cómo se diseña y notas locales.
+- `08-protocolo-de-diseno.md` pasa a ser el sistema completo, en 104 líneas después de la revisión adversarial: tokens, diez reglas, patrones con columnas «Sí» y «No», cómo se diseña y notas locales.
 - `07-contrato-visual.md` y `09-aprendizajes-121.md` reciben el aviso «Histórico; no se usa para diseñar». `docs/residencia/ux/README.md` lo refleja.
 - La sección «Design gate» de `.project-os/instructions.md` baja a 5 líneas. La regla `ui-design` de `.project-os/path-rules.json` baja a 3 instrucciones. La skill de revisión de `.project-os/skills.json` deja de pedir la prueba en frío. Los espejos se regeneran con `project-os sync`.
-- En `scripts/design/hooks.mjs`, `GATE` baja a 5 líneas. Se retiran `onStop` y su bloqueo, el aviso de edición ya no pide la prueba en frío y `DESIGN_WORDS` pierde «regla», «color», «fila» y «ui».
-- `scripts/check-residency-state.mjs` pide a los changes `ui` creados desde el 9 de diciembre una fila «Revisión visual» con las cuatro preguntas y «Elegido por Ignacio». Los anteriores conservan su regla.
-- Delta en `product-experience`: tres requisitos citan 08 en vez de 07 y dejan de exigir tarjetas de papel y el panel crema dorado.
+- En `scripts/design/hooks.mjs`, `GATE` baja a 5 líneas. Se retiran `onStop`, su bloqueo y el archivo de estado que solo él leía. El aviso de edición ya no pide la prueba en frío. `DESIGN_WORDS` pierde «regla», «color», «fila», «ui», «tarjeta» y «se ve», reconoce las palabras con acento y suma el vocabulario de 08.
+- `scripts/check-residency-state.mjs` pide a los changes `ui` creados desde el 9 de diciembre la tabla «Revisión visual», con las cuatro preguntas respondidas y la elección de Ignacio sin «pendiente». Los anteriores conservan su regla, y un change sin fecha `created:` válida falla.
+- Delta en `product-experience`:
+  - tres requisitos citan 08 en vez de 07 y dejan de exigir tarjetas de papel y el panel crema dorado;
+  - un cuarto deja de exigir botones llenos, líneas en las filas de acción y avisos dorados.
 - Evidencia [E-043](../../../docs/residencia/evidence/E-043-consolidate-design-system.md):
   - la tabla de las 8 contradicciones;
   - la auditoría de `designContract.test.ts`;

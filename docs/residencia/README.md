@@ -24,7 +24,7 @@ Actualizado: **27 de noviembre de 2026**. Alcance oficial: 14 de julio a 18 de d
     - [Journeys](ux/03-journeys.md).
     - [Historias de usuario](ux/04-historias-de-usuario.md).
     - [Plan de experiencia](ux/05-plan-de-experiencia-maca.md): dirección B, calidad de experiencia y guion de la sesión del cotizador (D-045 a D-047).
-    - [Contrato visual](ux/07-contrato-visual.md): la tarjeta del cliente como norma de estilo y la prueba que lo vigila.
+    - [Sistema de diseño](ux/08-protocolo-de-diseno.md): la única fuente para diseñar algo visible de la app (#216). El [contrato visual](ux/07-contrato-visual.md) es historia.
 14. [ADR-001 — arquitectura universal de producción](08-architecture-decision.md): decisión aprobada el 3 de octubre de 2026 sobre plataforma, datos locales, servidor, identidad, sincronización, respaldos y costos, con sus gates pendientes.
 15. [Ruta de escalamiento](09-scaling-path.md): cuándo y cómo pagar, con disparadores medibles y aprobación de MACA.
 16. [E-009 — micro-spikes de la arquitectura](evidence/E-009-production-architecture-spikes.md): pruebas locales, remotas y en dispositivos que respaldan el ADR.

@@ -161,11 +161,14 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 
 // #150, protocolo 08: un change con superficie ui no se archiva sin la prueba en frío registrada en su
 // evidencia. Vale igual para cualquier agente, porque el gate de archivo es el mismo para todos.
-// Desde #216 (9 dic 2026) un change ui nuevo registra la «Revisión visual» del sistema de diseño (08): una fila
-// con «Elegido por Ignacio» y las cuatro preguntas respondidas. Los changes creados antes conservan la regla de la
+// Desde #216 (9 dic 2026) un change ui nuevo registra la «Revisión visual» del sistema de diseño (08): una tabla
+// con las cuatro preguntas respondidas y la elección de Ignacio. Los changes creados antes conservan la regla de la
 // prueba en frío y el primer vistazo (#150, #154), para no bloquear lo que ya estaba en curso.
 export const VISUAL_REVIEW_FROM = '2026-12-09';
 const FOUR_QUESTIONS = [['huecos', /huecos?/i], ['alcance', /alcance/i], ['símbolo', /s[ií]mbolos?/i], ['familia', /familia/i]];
+const VISUAL_REVIEW = /revisi[oó]n visual/i;
+const CHOSEN = /elegid[oa] por Ignacio/i;
+const PENDING = /pendiente|por elegir|sin elegir|por decidir/i;
 
 export function changeCreatedOn(root, change) {
   try {
@@ -176,20 +179,70 @@ export function changeCreatedOn(root, change) {
   }
 }
 
+// Las tablas Markdown del texto, cada una como lista de filas y cada fila como lista de celdas sin espacios.
+function markdownTables(text) {
+  const tables = [];
+  let current = null;
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('|')) {
+      current = null;
+      continue;
+    }
+    const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.every((cell) => /^:?-{3,}:?$/.test(cell))) continue;
+    if (!current) {
+      current = [];
+      tables.push(current);
+    }
+    current.push(cells);
+  }
+  return tables;
+}
+
+// #216, M1 de la revisión: se lee la tabla. La elección no puede faltar, estar vacía ni decir «pendiente», y cada
+// pregunta tiene su fila con respuesta en todas sus celdas. Acepta la fila «| Revisión visual | Elegido por
+// Ignacio: B |» y la tabla de E-043, con «Revisión visual» en la cabecera y una fila «Elegido por Ignacio».
+function visualReviewProblems(evidenceText) {
+  const table = markdownTables(evidenceText).find((rows) => rows.some((cells) => VISUAL_REVIEW.test(cells[0] ?? '')));
+  if (!table) {
+    return ['El change declara la superficie ui: su evidencia debe registrar la tabla «Revisión visual» (sistema de diseño 08, #216).'];
+  }
+  const problems = [];
+  const choices = [];
+  for (const cells of table) {
+    if (CHOSEN.test(cells[0] ?? '')) choices.push(...cells.slice(1));
+    else if (VISUAL_REVIEW.test(cells[0] ?? '')) {
+      for (const cell of cells.slice(1).filter((value) => CHOSEN.test(value))) {
+        choices.push(cell.replace(CHOSEN, '').replace(/^[\s:,.;—–-]+/, ''));
+      }
+    }
+  }
+  const answered = choices.filter((cell) => cell !== '' && !/^(no|[—–-])$/i.test(cell));
+  if (choices.length === 0 || answered.length === 0 || choices.some((cell) => PENDING.test(cell))) {
+    problems.push('La tabla «Revisión visual» debe decir qué eligió Ignacio, sin «pendiente» (sistema de diseño 08, #216).');
+  }
+  const missing = [];
+  for (const [name, pattern] of FOUR_QUESTIONS) {
+    const row = table.find((cells) => pattern.test(cells[0] ?? '') && !CHOSEN.test(cells[0] ?? ''));
+    if (!row || row.length < 2 || row.slice(1).some((cell) => cell === '')) missing.push(name);
+  }
+  if (missing.length > 0) {
+    problems.push(`La tabla «Revisión visual» debe responder las cuatro preguntas de 08; falta: ${missing.join(', ')} (#216).`);
+  }
+  return problems;
+}
+
 export function validateDesignAudit(surfaces, evidenceText, errors, createdOn = null) {
   if (!Array.isArray(surfaces) || !surfaces.includes('ui')) return;
   const lines = String(evidenceText ?? '').split(/\r?\n/);
-  if (typeof createdOn === 'string' && createdOn >= VISUAL_REVIEW_FROM) {
-    const rows = lines.filter((line) => /revisi[oó]n visual/i.test(line));
-    if (rows.length === 0) {
-      errors.push('El change declara la superficie ui: su evidencia debe registrar la fila «Revisión visual» (sistema de diseño 08, #216).');
-    } else if (!rows.some((line) => /elegid[oa] por Ignacio/i.test(line))) {
-      errors.push('La fila «Revisión visual» debe decir «Elegido por Ignacio» (sistema de diseño 08, #216).');
-    }
-    const missing = FOUR_QUESTIONS.filter(([, pattern]) => !pattern.test(String(evidenceText ?? ''))).map(([name]) => name);
-    if (missing.length > 0) {
-      errors.push(`La evidencia debe responder las cuatro preguntas de 08; falta: ${missing.join(', ')} (#216).`);
-    }
+  // #216, m8 de la revisión: sin fecha válida no se adivina la regla; se pide la fecha.
+  if (typeof createdOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(createdOn)) {
+    errors.push('El change declara la superficie ui y su .openspec.yaml no tiene una fecha «created:» válida (#216).');
+    return;
+  }
+  if (createdOn >= VISUAL_REVIEW_FROM) {
+    errors.push(...visualReviewProblems(evidenceText));
     return;
   }
   for (const [label, pattern] of [['la prueba en frío', /prueba en fr[ií]o/i], ['la prueba del primer vistazo', /primer vistazo/i]]) {

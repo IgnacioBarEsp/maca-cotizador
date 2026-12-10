@@ -10,28 +10,28 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 20 passed y 0 failed, incluido consolidate-design-system (9 dic 2026).",
+      "evidence": "npm run openspec:validate: 20 passed y 0 failed, incluido consolidate-design-system con cuatro requisitos modificados (9 dic 2026, después de la revisión adversarial).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "docs/residencia/ux/08-protocolo-de-diseno.md (96 líneas), 07 y 09 con el aviso de histórico, docs/residencia/ux/README.md, E-043 y la fila de la historia existen. node scripts/check-residency-state.mjs --change consolidate-design-system: PASS.",
+      "evidence": "docs/residencia/ux/08-protocolo-de-diseno.md (104 líneas), 07 y 09 con el aviso de histórico, docs/residencia/ux/README.md, el índice de docs/residencia/README.md, E-043 y la fila de la historia existen. node scripts/check-residency-state.mjs --change consolidate-design-system: PASS.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "Comprobador Markdown de solo lectura sobre 08, el README de ux, E-043, la historia y los archivos del change: 0 enlaces rotos (9 dic 2026).",
+      "evidence": "Comprobador Markdown de solo lectura sobre 08, docs/residencia/README.md, E-043 y los archivos del change: 73 enlaces y 0 rotos (9 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
       "status": "passed",
-      "evidence": "08 está a dos saltos de README.md (docs/residencia/README.md y docs/residencia/ux/README.md) y lo citan las instrucciones generadas. AGENTS.md no llega a dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
+      "evidence": "08 está a dos saltos de README.md: docs/residencia/README.md lo enlaza en su índice desde la corrección m5 de la revisión. AGENTS.md no llega a dos saltos: condición previa registrada como debt-bf0200baa373, con excepción vigente hasta 2027-01-01.",
       "justification": null,
       "profileCondition": null
     },
@@ -45,7 +45,7 @@
     {
       "id": "constructor-tests",
       "status": "passed",
-      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS (9 dic 2026).",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 32 de 32 (9 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
@@ -97,9 +97,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/216",
-      "justification": "Pendiente de la revisión independiente con sus dos mitades.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-043-consolidate-design-system.md",
+      "justification": "Revisión independiente en contexto limpio, con sus dos mitades, código y diseño: 0 Blockers, 3 Majors, 9 minors y 3 preguntas. Los 3 Majors (gate que no leía la tabla, requisito de botones y avisos en conflicto, tokens y detalles de la casa ausentes en 08) y los 9 minors se corrigieron y se volvieron a validar; las preguntas se respondieron. Tabla en E-043, sección «Revisión adversarial».",
       "profileCondition": null
     },
     {
@@ -107,7 +107,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-043-consolidate-design-system.md",
-      "justification": "No toca product/ ni landing/. designContract.test.ts pasa 122 de 122 sin cambios; la auditoría de sus aserciones en conflicto queda en E-043 para #127.",
+      "justification": "No toca product/ ni landing/. designContract.test.ts pasa 122 de 122 sin cambios; la auditoría de sus aserciones en conflicto, ahora con 7 puntos, queda en E-043 para #127.",
       "profileCondition": null
     },
     {
@@ -150,8 +150,8 @@
     "justification": "Change de documentación y arneses, sin datos ni servicios."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/216",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-043-consolidate-design-system.md",
     "blockers": 0,
     "majors": 0
   },

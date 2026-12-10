@@ -1,14 +1,16 @@
 // Arnés de diseño para Claude Code y Codex (#150, #216). Se llama desde los hooks locales de
 // .claude/settings.local.json y .codex/hooks.json:
 //   prompt  (UserPromptSubmit): si el pedido habla de algo visible, recuerda el sistema de diseño (08).
-//   edit    (PostToolUse Write|Edit): registra los prototipos y archivos de interfaz tocados.
-// Desde #216 nada bloquea: el modo stop se retiró y su entrada local ya no hace nada.
+//   edit    (PostToolUse Write|Edit): al tocar un prototipo o interfaz, recuerda qué pide 08 antes de mostrarlo.
+// Desde #216 nada bloquea ni guarda estado: el modo stop se retiró y su entrada local ya no hace nada.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Sin «regla», «color», «fila» ni «ui» (#216): son palabras de cualquier pedido, no de diseño.
-export const DESIGN_WORDS = /\b(diseñ\w*|pantalla\w*|prototip\w*|bot[oó]n\w*|layout|interfaz|ux|maquet\w*|tipograf\w*|animaci\w*|icono\w*|men[uú]|pesta[ñn]a\w*|deslizar|tarjeta\w*|landing|se ve|visual\w*|alinea\w*|cuadr[ií]cula|dorado|moño|listón)\b/i;
+// Sin «regla», «color», «fila» ni «ui» (#216): son palabras de cualquier pedido, no de diseño. Tampoco «tarjeta» ni
+// «se ve», que llegan con el pago con tarjeta o con «se ve el error». Los bordes con \p{L} y la bandera u reconocen
+// las letras con acento, que \b no ve (m3 de la revisión de #216).
+export const DESIGN_WORDS = /(?<!\p{L})(diseñ\p{L}*|pantallas?|prototip\p{L}*|bot[oó]n(es)?|layout|interfaz|ux|maquet\p{L}*|tipograf\p{L}*|animaci\p{L}*|[ií]conos?|men[uú]s?|pesta[ñn]as?|deslizar|landing|visual\p{L}*|aline\p{L}*|cuadr[ií]cula|dorado|moño|listón|subrayad\p{L}*|l[aá]piz|hojas?|globos?|cinta|letras?|t[ií]tulos?)(?!\p{L})/iu;
 export const PROTOTYPE = /(^|[\\/])prototipo-[^\\/]*\.html$/i;
 export const UI_CODE = /(^|[\\/])(product[\\/]app[\\/]src[\\/](ui|shell)[\\/].+|landing[\\/][^\\/]+\.(html|css|js))$/i;
 
@@ -24,30 +26,17 @@ export function readStdin() {
   try { return JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch { return {}; }
 }
 
-export function statePath(root) { return path.join(root, '.claude', 'design-gate.json'); }
-
-export function loadState(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
-}
-
 export function onPrompt(input) {
   const prompt = String(input.prompt ?? '');
   if (!DESIGN_WORDS.test(prompt)) return null;
   return { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: GATE } };
 }
 
-export function onEdit(input, root, now = Date.now()) {
+export function onEdit(input, root) {
   const file = String(input.tool_input?.file_path ?? input.tool_response?.filePath ?? '');
   const rel = path.isAbsolute(file) ? path.relative(root, file) : file;
   const isPrototype = PROTOTYPE.test(rel);
   if (!isPrototype && !UI_CODE.test(rel)) return null;
-  const sf = statePath(root);
-  const state = loadState(sf);
-  const session = String(input.session_id ?? 'sin-sesion');
-  state[session] ??= {};
-  state[session][rel.split(path.sep).join('/')] = now;
-  fs.mkdirSync(path.dirname(sf), { recursive: true });
-  fs.writeFileSync(sf, `${JSON.stringify(state, null, 2)}\n`);
   const tip = isPrototype
     ? 'Tocaste un prototipo: antes de mostrarlo, captúralo a 360 × 800 y responde las cuatro preguntas del sistema de diseño (08).'
     : 'Tocaste interfaz del producto: debe venir de un diseño que eligió Ignacio; la evidencia del change lleva la fila «Revisión visual» (08).';
