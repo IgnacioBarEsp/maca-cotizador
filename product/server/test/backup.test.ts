@@ -238,7 +238,9 @@ describe('respaldo cifrado y ensayo de restauración (#64)', () => {
     const remaining = new Set((await env.KV.list({ prefix: 'respaldo/2025-' })).keys.map(({ name }) => name));
     // Together with every backup newer than these, only the most recent complete ones stay.
     const { keys } = await env.KV.list({ prefix: 'respaldo/' });
-    const complete = new Set(keys.filter(({ name }) => name.endsWith('/manifiesto')).map(({ name }) => name.split('/')[1]));
+    // Monthly backups (#97) are kept apart and do not count among the 30 daily ones.
+    const complete = new Set(keys.filter(({ name }) => name.endsWith('/manifiesto')).map(({ name }) => name.split('/')[1])
+      .filter((id) => !id?.startsWith('mensual-')));
     expect(complete.size).toBe(30);
     expect(complete.has('2026-12-12')).toBe(true);
     expect(remaining.has('respaldo/2025-09-01/meta/0000')).toBe(false);

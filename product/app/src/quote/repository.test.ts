@@ -652,6 +652,15 @@ describe('cotizaciones y clientes de la app', () => {
     });
   });
 
+  it('no lista ni ofrece una ficha anonimizada por la retención (#97)', async () => {
+    const deps = dependencies();
+    await deps.store.applyPullPage([{
+      entity: 'client', id: 'clienta-anonimizada', revision: 2, seq: 2, lastOpId: null, updatedBy: 'retencion', deleted: false,
+      fields: { channel: 'whatsapp', createdBy: 'socia', createdAt: deps.now(), anonymizedAt: deps.now() },
+    }], {});
+    expect((await loadQuotes(deps.store)).clients).toEqual([]);
+  });
+
   it('revalida el alta del selector al escribir y conserva las homónimas en Clientes', async () => {
     const deps = dependencies();
     const store = deps.store;

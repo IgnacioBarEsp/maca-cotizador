@@ -4,6 +4,7 @@
 //   node scripts/respaldo.mjs llaves --privada <archivo>
 //   node scripts/respaldo.mjs descargar --config <wrangler.deploy.jsonc> --id <AAAA-MM-DD> --carpeta <carpeta>
 //   node scripts/respaldo.mjs restaurar --carpeta <carpeta> --id <AAAA-MM-DD> --llave <archivo> --salida <archivo.sql>
+//   (--id también acepta una copia mensual sin datos personales: mensual-AAAA-MM)
 //   node scripts/respaldo.mjs descargar --config <wrangler.deploy.jsonc> --carpeta <carpeta>   (solo el registro de borrados)
 //   node scripts/respaldo.mjs tras-time-travel --carpeta <carpeta> --salida <archivo.sql>
 //
