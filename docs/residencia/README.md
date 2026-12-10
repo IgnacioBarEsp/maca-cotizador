@@ -2,7 +2,7 @@
 
 ## Empieza aquí
 
-Estado al 10 de diciembre de 2026:
+Estado al 9 de diciembre de 2026:
 - la residencia termina el 18 de diciembre;
 - la landing está cerrada (#195);
 - el repositorio quedó limpio (#217);
@@ -22,15 +22,15 @@ Lo que sigue:
 - [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) es el paraguas del rediseño de la app;
 - [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) reúne los flujos graves.
 
-Los textos de #144 y #127 son historia de arranque. Si chocan con este archivo, gana este.
+El cuerpo de #144 es historia de arranque. El prompt maestro v2 de [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) («flujos primero») sigue siendo el plan del rediseño de la app. Si algo choca con este archivo, gana este.
 
 ## Qué es este directorio
 
 Este directorio es la fuente de verdad legible para personas y asistentes de IA sobre la residencia de MACA D'tallitos. Complementa el tablero de GitHub; no reemplaza el código, las especificaciones activas ni la evidencia verificable.
 
-Actualizado: **10 de diciembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
+Actualizado: **9 de diciembre de 2026**. Alcance oficial: 14 de julio a 18 de diciembre de 2026, con **500 horas oficiales estimadas**.
 
-## Lectura recomendada
+## Índice completo
 
 1. [Contexto y fuentes](00-context-and-sources.md): problema, alcance y cómo tratar los insumos de la florería.
 2. [Promesas del producto](01-promise-registry.md): qué se entregará y qué sigue siendo una posibilidad condicionada.

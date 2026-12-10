@@ -130,7 +130,7 @@ Globs: `**/*`
 
 - Preserve unrelated work and stop on overlapping changes.
 - Never expose secret values; document only environment variable names.
-- Use the active evidence profile and keep rollback proportional.
+- Use the evidence the change declares for its surfaces and keep rollback proportional.
 - Do not mark work complete without observable evidence.
 
 ## Skills and fallback behavior
@@ -149,7 +149,7 @@ Estado: activa.
 
 ### evidence-capture
 
-Collect automatic and manual evidence using the active profile.
+Collect the automatic and manual evidence that the change declares for its surfaces.
 
 Estado: activa.
 

@@ -19,7 +19,7 @@ Estado: activa.
 
 ### evidence-capture
 
-Collect automatic and manual evidence using the active profile.
+Collect the automatic and manual evidence that the change declares for its surfaces.
 
 Estado: activa.
 

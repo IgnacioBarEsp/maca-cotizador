@@ -20,7 +20,7 @@
       ]
     },
     {
-      "description": "Collect automatic and manual evidence using the active profile.",
+      "description": "Collect the automatic and manual evidence that the change declares for its surfaces.",
       "enabled": true,
       "id": "evidence-capture",
       "instructions": [

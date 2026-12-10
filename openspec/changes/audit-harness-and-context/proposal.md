@@ -32,12 +32,16 @@ El contexto de arranque real vivía en los issues #144 y #127, y ningún documen
 - `.project-os/skills.json`:
   - `adversarial-review`, `evidence-capture` e `issue-enrichment` pasan a `enabled: true`;
   - la revisión adversarial remite a sus propias instrucciones.
+- `openspec/config.yaml`: el `context` deja de decir que no hay código, quita los modos y «un change grande activo», y manda a «Empieza aquí».
+- La regla universal y la skill de evidencia dejan de decir «el perfil activo».
 - Los espejos se regeneran con `project-os sync`.
 - `docs/residencia/README.md` abre con «Empieza aquí»: estado, fuentes que sí se leen y qué issue sigue. La guía `00 EMPIEZA AQUI.md` apunta ahí y avisa que su estado es del 27 de noviembre. #144 y #127 reciben un comentario que apunta ahí.
 - Fuera del repositorio:
   - la memoria de diseño de Claude Code queda en una sola entrada que apunta a 08, y las seis anteriores van a la cuarentena de #217;
   - las skills de ngrok ya estaban en esa cuarentena desde #217.
-- Delta en `residency-source-of-truth`: un requisito nuevo para el mapa de contexto y las instrucciones veraces.
+- Delta en `residency-source-of-truth`: dos requisitos nuevos, el mapa con su registro y las instrucciones veraces con una sola entrada.
+- Delta en `product-experience`: «Visual ground truth» y las pantallas de pedidos apuntan a 08 en vez del deck; D-045 anota que #216 la sustituye.
+- Los límites del constructor y las pruebas solo locales quedan en #224.
 
 ## Capabilities
 
@@ -48,6 +52,7 @@ Ninguna.
 ### Modified Capabilities
 
 - `residency-source-of-truth`: el mapa de contexto y las instrucciones veraces.
+- `product-experience`: la verdad visual es 08.
 
 ## Impact
 
@@ -55,7 +60,9 @@ Ninguna.
   - `.project-os/instructions.md` y `skills.json`, con sus espejos;
   - `docs/engineering/MAPA_DE_CONTEXTO.md` y el `README.md` raíz;
   - `docs/residencia/README.md` y la guía `00 EMPIEZA AQUI.md`;
-  - la spec `residency-source-of-truth`;
+  - `openspec/config.yaml`, `path-rules.json` y D-045;
+  - las specs `residency-source-of-truth` y `product-experience`;
+  - las guías 00, 03 y 05 y `ux/05`;
   - la evidencia E-044 y la historia.
 - **Riesgos:**
   - quitar una regla que sí se usaba; cada veredicto lleva su razón y lo quitado queda en el historial de Git;

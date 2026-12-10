@@ -10,14 +10,14 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "npm run openspec:validate: 20 passed y 0 failed, incluido audit-harness-and-context con el requisito nuevo «Truthful agent context» (10 dic 2026).",
+      "evidence": "npm run openspec:validate: 20 passed y 0 failed, incluido audit-harness-and-context con dos requisitos nuevos en residency-source-of-truth y dos modificados en product-experience (9 dic 2026, después de la revisión adversarial).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "critical-document-presence",
       "status": "passed",
-      "evidence": "docs/engineering/MAPA_DE_CONTEXTO.md, .project-os/instructions.md (76 líneas), «Empieza aquí» en docs/residencia/README.md, el aviso de la guía 00, E-044 y la fila de la historia existen. node scripts/check-residency-state.mjs --change audit-harness-and-context: PASS.",
+      "evidence": "docs/engineering/MAPA_DE_CONTEXTO.md, .project-os/instructions.md (76 líneas), openspec/config.yaml corregido, «Empieza aquí» en docs/residencia/README.md, los avisos de las guías 00 y 03, E-044 y la fila de la historia existen. node scripts/check-residency-state.mjs --change audit-harness-and-context: PASS.",
       "justification": null,
       "profileCondition": null
     },
@@ -52,7 +52,7 @@
     {
       "id": "sync-check",
       "status": "passed",
-      "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos con las instrucciones cortas y las tres skills activas; una segunda corrida planea create=0, update=0 y delete=0.",
+      "evidence": "npm run project-os:sync:check: IN_SYNC después de regenerar los espejos con las instrucciones cortas, las tres skills activas y la regla universal sin «el perfil activo»; una segunda corrida planea create=0, update=0 y delete=0.",
       "justification": null,
       "profileCondition": null
     },
@@ -73,7 +73,7 @@
     {
       "id": "doctor-json-check",
       "status": "passed",
-      "evidence": "npm run project-os:doctor: PASS 14, FAIL 0, WARN 2; los WARN son el árbol con el change en curso y la sincronización de deuda con GitHub.",
+      "evidence": "npm run project-os:doctor: PASS 14, FAIL 0, WARN 2 y SKIP 13. Los WARN son el árbol con el change en curso y la sincronización de deuda con GitHub; los SKIP son los 7 perfiles inactivos, MCP sin servidores y code-intelligence con codeIndexable en false (#224).",
       "justification": null,
       "profileCondition": null
     },
@@ -91,15 +91,15 @@
       "kind": "manual",
       "status": "verified",
       "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/218",
-      "justification": "Issue con historia original y sección enriquecida; npm run sdd:ready:propose -- --issue 218: 13 PASS y 0 FAIL (10 dic 2026).",
+      "justification": "Issue con historia original y sección enriquecida; npm run sdd:ready:propose -- --issue 218: 13 PASS y 0 FAIL (9 dic 2026).",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/218",
-      "justification": "Pendiente de la revisión independiente.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-044-audit-harness-and-context.md",
+      "justification": "Revisión independiente en contexto limpio sobre de850a8: 0 Blockers, 4 Majors, 12 minors y 3 preguntas. Los 4 Majors (contexto de OpenSpec, verdad visual en la spec y D-045, el prompt v2 de #127 y los dueños del mapa) y los 12 minors se corrigieron y se volvieron a validar; las preguntas se respondieron. Tabla en E-044, sección «Revisión adversarial».",
       "profileCondition": null
     },
     {
@@ -115,7 +115,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/audit-harness-and-context/residency-state-review.json",
-      "justification": "Seis guías revisadas el 10 de diciembre de 2026: la 00 se actualiza con un aviso hacia «Empieza aquí» y 08; las otras cinco no cambian. El mapa nombra el dueño de cada fuente.",
+      "justification": "Seis guías revisadas el 9 de diciembre de 2026: la 00 y la 03 abren con un aviso hacia «Empieza aquí» y 08, la 05 nombra 08 en vez del deck y las otras tres no cambian. El mapa nombra el dueño de cada fuente.",
       "profileCondition": null
     },
     {
@@ -131,7 +131,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/audit-harness-and-context/design.md",
-      "justification": "Degradación declarada: salen de las instrucciones la secuencia de bootstrap, los modos de trabajo, la guía de modelado y «un change grande activo a la vez»; ninguna tenía mecanismo ni uso, y su texto queda en el historial de Git.",
+      "justification": "Degradación declarada: salen de las instrucciones la secuencia de bootstrap, los modos de trabajo, la guía de modelado, «un change grande activo a la vez» y la sección «Context engineering», que sigue en TOOLS_POLICY.md; también salen del contexto de OpenSpec. Su texto queda en el historial de Git.",
       "profileCondition": null
     },
     {
@@ -150,8 +150,8 @@
     "justification": "Change de documentación y arneses, sin datos ni servicios."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/218",
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-044-audit-harness-and-context.md",
     "blockers": 0,
     "majors": 0
   },

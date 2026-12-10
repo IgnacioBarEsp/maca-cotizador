@@ -2,7 +2,7 @@
   "schemaVersion": "1.0.0",
   "change": "audit-harness-and-context",
   "issue": 218,
-  "reviewedOn": "2026-12-10",
+  "reviewedOn": "2026-12-09",
   "evidenceRef": "docs/residencia/04-history.md",
   "reviews": [
     {
@@ -32,10 +32,11 @@
     },
     {
       "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
-      "status": "reviewed-no-change",
-      "rationale": "El orden de trabajo no cambia; el siguiente issue lo nombra «Empieza aquí».",
+      "status": "updated",
+      "rationale": "Su plan es del 27 de noviembre; abre con un aviso hacia «Empieza aquí» y 08, y la línea de D-045 nombra la «Revisión visual» de #216.",
       "canonicalSources": [
-        "docs/residencia/05-backlog-and-hours.md"
+        "docs/residencia/README.md",
+        "docs/residencia/03-decisions.md"
       ]
     },
     {
@@ -48,10 +49,10 @@
     },
     {
       "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
-      "status": "reviewed-no-change",
-      "rationale": "Alcance y titulación no cambian.",
+      "status": "updated",
+      "rationale": "La fila de riesgo de la interfaz decía que el deck es la verdad visual; ahora nombra 08 y la «Revisión visual» (#216).",
       "canonicalSources": [
-        "docs/residencia/04-history.md"
+        "docs/residencia/03-decisions.md"
       ]
     }
   ]

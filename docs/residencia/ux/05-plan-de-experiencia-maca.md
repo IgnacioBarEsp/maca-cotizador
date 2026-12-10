@@ -1,5 +1,7 @@
 # Plan de experiencia MACA
 
+> Desde #216 la única fuente de diseño es [08](08-protocolo-de-diseno.md). Las fuentes de verdad visual de este plan (el deck, el prototipo alfa y la dirección B) quedan como antecedente.
+
 - Ignacio aprobó el plan el 14 de noviembre de 2026 (D-045) y eligió la dirección B, «Marca del logo», el 26 de noviembre (D-046). #112 actualiza el guion de sesión y aplica D-047 al movimiento. La evidencia se registra en [E-014](../evidence/E-014-maca-experience.md) y [E-015](../evidence/E-015-build-quoter.md).
 - **Fuentes de verdad visual y de experiencia:**
   - el deck final que se entregó a MACA, en sus 15 láminas (su alcance está resumido en el [registro de promesas](../01-promise-registry.md));
