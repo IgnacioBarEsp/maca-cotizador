@@ -34,7 +34,7 @@ Lo que queda, y por qué se queda:
 - **`PROMPT_00_BOOTSTRAP_ENTORNO.md` y `PROMPT_ROUTER_INICIO.md`** piden autorización para publicar en GitHub y para registrar el estado de onboarding. Son prompts del arranque, ya cerrado, y del constructor. Se quedan igual: D-051 manda y el arreglo va en #224.
 
 Lo que la revisión encontró y se cambió:
-- `maca-process-reconciliation`: el escenario «A restructuring action lacks approval» pasa a «is delegated», con un delta.
+- `maca-process-reconciliation`: el escenario «A restructuring action lacks approval» conserva su nombre y ahora ejecuta bajo D-051 y registra la lista, con un delta.
 - `ACTIVAR_DESPLIEGUE_Y_RELEASES.md`: la versión sale con la CI en verde y la revisión sin Blockers ni Majors, y la publica Ignacio o el agente.
 - `10-flujos.md`: el rediseño del detalle se elige por delegación.
 

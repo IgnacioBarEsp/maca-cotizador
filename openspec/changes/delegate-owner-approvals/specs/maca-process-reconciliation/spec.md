@@ -22,8 +22,8 @@ The backlog restructuring SHALL reuse issues whose objective remains valid by pr
 - **THEN** the same amount is removed from other leaf items, each with a stated reason
 - **AND** the leaf total remains 500 while epics remain at zero.
 
-#### Scenario: A restructuring action is delegated
+#### Scenario: A restructuring action lacks approval
 
-- **WHEN** the agent restructures issues or Project items without Ignacio present
-- **THEN** it executes the changes and records their exact list in the change or the absence log issue
+- **WHEN** Ignacio has not approved the exact list of issue and Project changes
+- **THEN** the agent executes them under D-051 and records their exact list in the change or the absence log issue
 - **AND** Ignacio can revert any of them later.
