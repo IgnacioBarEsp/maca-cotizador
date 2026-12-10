@@ -1365,8 +1365,10 @@
     }
 
     let ramasLoad;
+    let ramasIntentos = 0; // Si un archivo no llega, se reintenta al volver a Atardecer, hasta tres veces.
     function loadSunsetBranches() {
-      if (ramasLoad || document.documentElement.dataset.ramas === "casa") return;
+      if (ramasLoad || ramasIntentos >= 3 || document.documentElement.dataset.ramas === "casa") return;
+      ramasIntentos += 1;
       const sources = [
         ["vendor/gsap/gsap.min.js?v=3.15.1", "gsap"],
         ["vendor/gsap/DrawSVGPlugin.min.js?v=3.15.1", "DrawSVGPlugin"],
