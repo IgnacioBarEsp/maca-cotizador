@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-09",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Limpieza del repositorio y de la carpeta MACA: versiona la regla «Research library», tres patrones de .gitignore y la tabla de dueños de la raíz. No agrega código ni dependencias. La revisión independiente registró 0 Blockers, 2 Majors, 8 Minors y 1 Question; todos corregidos o registrados. La excepción previa debt-bf0200baa373 (AGENTS.md a dos saltos) queda fuera del alcance.",
+  "flow": "clean-repository-and-workspace",
+  "schemaVersion": 1
+}

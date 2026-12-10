@@ -6,7 +6,7 @@ Dependencias: ninguna. Los issues #216, #218 y #219 parten del `main` que deja e
 
 Al 9 de diciembre de 2026 había trabajo repartido fuera de `main`:
 
-- 31 worktrees, 71 ramas locales, 57 ramas remotas y 1 stash;
+- 31 worktrees, 71 ramas locales, 56 ramas remotas más `main` y 1 stash;
 - 22 carpetas `maca-*` junto al repositorio;
 - un checkout principal parado en una rama ya fusionada, con la regla «Research library» sin commit y 31 entradas sin seguimiento.
 
@@ -16,7 +16,7 @@ Un agente nuevo no sabía qué era vigente, y los archivos privados de algunos w
 
 - La regla «Research library» de `.project-os/instructions.md` entra al repositorio con sus espejos regenerados por `project-os sync`. Estaba sin commit en el checkout principal.
 - `.gitignore` ignora `/.codex/hooks.json` (hooks locales de Codex, como `.claude/settings.local.json`) y las copias de las skills de OpenSpec que Codex genera en `.agents/skills/` a partir de `.claude/skills/` y `.claude/commands/opsx/`.
-- La tabla «Estructura de la carpeta MACA» del README nombra el dueño de `spikes/` y de `onboarding-answers.json`. Dice dónde viven los worktrees de los agentes y cómo se crea y se quita un checkout corto para compilar el APK.
+- La tabla «Estructura de la carpeta MACA» del README nombra el dueño de `spikes/`, `scripts/`, las carpetas de los arneses y `onboarding-answers.json`. Dice dónde viven los worktrees de los agentes y cómo se crea y se quita un checkout corto para compilar el APK.
 - Requisito nuevo en `residency-source-of-truth`: cada entrada de la carpeta tiene dueño y nada sin seguimiento queda fuera de `.gitignore`.
 
 Fuera de Git, y registrado en #217:

@@ -30,6 +30,7 @@ GoogleService-Info.plist
 *.mobileprovision
 
 # Carpeta MACA (#148): worktrees de los agentes, configuración local y referencias de terceros.
+# .worktrees/ ya no se usa (#217): los worktrees de Claude viven en .claude/worktrees/; la regla queda por si vuelve.
 /.worktrees/
 .claude/launch.json
 .claude/settings.local.json
