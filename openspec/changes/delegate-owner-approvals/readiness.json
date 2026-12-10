@@ -24,7 +24,7 @@
     {
       "id": "relative-link-check",
       "status": "passed",
-      "evidence": "Comprobador Markdown de solo lectura sobre 08, 11-galeria, el índice de ux/, el mapa de contexto, E-046, la historia, el índice de evidencias y los archivos del change: RESUMEN_LINKS.",
+      "evidence": "Comprobador Markdown de solo lectura sobre 08, 10 y 11 de ux/, el índice de ux/, el mapa de contexto, el runbook de releases, E-046, la historia, el índice de evidencias, 03-decisions, el README de la landing y los archivos del change: 155 enlaces y 0 rotos (9 dic 2026).",
       "justification": null,
       "profileCondition": null
     },
@@ -45,7 +45,7 @@
     {
       "id": "constructor-tests",
       "status": "passed",
-      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 33 de 33 (9 dic 2026).",
+      "evidence": "npm run project-os:check: sync IN_SYNC, opsx-check sin FAIL y debt check PASS; npm run design:test 19 de 19 y npm run residency:state:test 33 de 33, con la prueba nueva de la galería (9 dic 2026, después de la revisión adversarial).",
       "justification": null,
       "profileCondition": null
     },
@@ -73,7 +73,7 @@
     {
       "id": "doctor-json-check",
       "status": "passed",
-      "evidence": "npm run project-os:doctor: RESUMEN_DOCTOR.",
+      "evidence": "npm run project-os:doctor: npm run project-os:doctor: PASS 15, FAIL 0, WARN 1 y SKIP 13. El WARN es la sincronización de deuda con GitHub; los SKIP son los 7 perfiles inactivos, MCP sin servidores y code-intelligence (#224)..",
       "justification": null,
       "profileCondition": null
     },
@@ -99,7 +99,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-046-delegate-owner-approvals.md",
-      "justification": "RESUMEN_REVISION",
+      "justification": "Revisión independiente en contexto limpio: OpenCode con big-pickle, una silla distinta del autor, sobre dec5146. Encontró 2 Blockers, 9 Majors, 5 minors y 1 pregunta. Los Blockers eran el texto de relleno y la evaluación de deuda que faltaba. Todos se corrigieron en 672a618 y d8d7f45: el gate ahora lee la galería, se amplió «pendiente», los mínimos no se rompen, la ronda 2 programa la mejor, hay un delta en maca-process-reconciliation, el runbook de releases se actualizó, D-051 dice dónde viven la lista y la bitácora, y los permisos tienen ask-in-owner-name. El archive gate da PASS 20 y FAIL 0. Tabla en E-046.",
       "profileCondition": null
     },
     {
@@ -139,14 +139,14 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-046-delegate-owner-approvals.md",
-      "justification": "RESUMEN_ROLLBACK",
+      "justification": "Ensayo en una worktree temporal: git revert de dec5146, 672a618 y d8d7f45 deja el árbol idéntico a main 8986663 (git diff vacío), que estaba IN_SYNC y con el doctor en PASS. Se abortó y se quitó la worktree.",
       "profileCondition": null
     }
   ],
   "rollback": {
     "strategy": "Revertir el PR y correr project-os sync.",
     "status": "verified",
-    "evidence": "RESUMEN_ROLLBACK",
+    "evidence": "Ensayo en una worktree temporal: git revert de dec5146, 672a618 y d8d7f45 deja el árbol idéntico a main 8986663 (git diff vacío), que estaba IN_SYNC y con el doctor en PASS. Se abortó y se quitó la worktree.",
     "justification": "Change de reglas, un gate y documentos, sin datos ni servicios."
   },
   "adversarialReview": {
