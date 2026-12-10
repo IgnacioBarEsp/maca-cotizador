@@ -117,8 +117,8 @@ export function PaperSegments<T extends string>({ options, value, names, onChang
 export const webWriteStyle = { outlineStyle: 'none', outlineWidth: 0 } as unknown as TextStyle;
 const webMultilineStyle = { fieldSizing: 'content', resize: 'none', overflowY: 'auto' } as TextStyle;
 
-export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
-  label: string; emphasis?: 'amount' | 'date' | 'name' | 'when'; suffix?: string; plainLabel?: boolean;
+export function OrderWrite({ label, emphasis, suffix, plainLabel, inkControl, onFocus, onBlur, multiline = false, ...props }: TextInputProps & {
+  label: string; emphasis?: 'amount' | 'date' | 'name' | 'when'; suffix?: string; plainLabel?: boolean; inkControl?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
   const longAmount = emphasis === 'amount' && (props.value?.length ?? 0) > 9;
@@ -135,14 +135,15 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, onFocus, onBlu
   };
   return <View style={styles.write}>
     {plainLabel ? <Body muted>{label}</Body> : <Eyebrow>{label}</Eyebrow>}
-    <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop, focused && styles.writeFocused]}>
+    <View testID="order-write-row" style={[styles.writeRow, multiline && styles.writeTop,
+      focused && (inkControl ? styles.writeFocusedInk : styles.writeFocused)]}>
       <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor="rgba(46,74,99,0.78)"
         onFocus={(event) => { setFocused(true); onFocus?.(event); }} onBlur={blur}
         style={[styles.writeInput, web && webWriteStyle, emphasis && styles.editorialInput,
           emphasis === 'amount' && styles.amountInput, emphasis === 'when' && styles.whenInput, longAmount && styles.longAmount,
           multiline && styles.writeMultiline, multiline && emphasis === 'name' && styles.writeMultilineSerif,
           multiline && web && webMultilineStyle]} />
-      {suffix && <Text style={styles.suffix}>{suffix}</Text>}
+      {suffix && <Text style={[styles.suffix, inkControl && styles.paperRowInk]}>{suffix}</Text>}
     </View>
   </View>;
 }
@@ -250,11 +251,13 @@ export function TitleFilter<T extends string>({ label, accessibilityLabel, group
   </>;
 }
 
-export function OrderDisclosure({ label, children, openByDefault = false }: { label: string; children: ReactNode; openByDefault?: boolean }) {
+export function OrderDisclosure({ label, children, openByDefault = false, inkSign }: {
+  label: string; children: ReactNode; openByDefault?: boolean; inkSign?: boolean;
+}) {
   const [open, setOpen] = useState(openByDefault);
   return <View style={styles.disclosure}>
     <Tap wide instant accessibilityLabel={label} expanded={open} style={styles.disclosureTap} onPress={() => setOpen(!open)}>
-      <Text style={styles.disclosureLabel}>{label}</Text><Text aria-hidden style={styles.disclosureSign}>{open ? '−' : '+'}</Text>
+      <Text style={styles.disclosureLabel}>{label}</Text><Text aria-hidden style={[styles.disclosureSign, inkSign && styles.paperRowInk]}>{open ? '−' : '+'}</Text>
     </Tap>
     {open && <View style={styles.disclosureContent}>{children}</View>}
   </View>;
@@ -286,6 +289,7 @@ const styles = StyleSheet.create({
   write: { gap: 2, minWidth: 0 },
   writeRow: { minWidth: 0, flexDirection: 'row', gap: space.sm, alignItems: 'center', borderWidth: 2, borderColor: 'transparent', borderBottomColor: color.lineStrong, borderRadius: radius.sm },
   writeFocused: { borderColor: color.goldText, borderBottomColor: color.goldText },
+  writeFocusedInk: { borderColor: color.ink, borderBottomColor: color.ink },
   writeTop: { alignItems: 'flex-start' },
   writeInput: { ...textInputTarget, flex: 1, minWidth: 0, paddingVertical: space.sm, paddingHorizontal: space.xs, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
   editorialInput: { fontFamily: fontAssets.serif, fontSize: 27 },

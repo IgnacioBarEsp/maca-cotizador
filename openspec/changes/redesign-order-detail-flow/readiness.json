@@ -45,7 +45,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "App Vitest, 604 PASS en 56 archivos; TypeScript sin errores.",
+      "evidence": "App Vitest, 607 PASS en 56 archivos. TypeScript sin errores. Detalle y comprobante pasan en Edge con datos ficticios.",
       "justification": null,
       "profileCondition": null
     },
@@ -53,21 +53,21 @@
       "id": "accessibility-check",
       "status": "pending",
       "evidence": null,
-      "justification": "Margen, objetivos y contraste revisados en código. Faltan texto al 200 % y tecnología asistiva.",
+      "justification": "Diálogo único, foco, teclado, márgenes y tamaño de toque verificados en Edge. Texto al 200 % simulado en la hoja. Falta tecnología asistiva.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
       "evidence": null,
-      "justification": "Exportación y HTTP 200. Arranque de los navegadores automatizados bloqueado; falta captura.",
+      "justification": "13 capturas privadas en P-01/implementada-r2. Falta la comparación visual humana.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
-      "status": "pending",
-      "evidence": null,
-      "justification": "El recorrido a 360 x 800 y 320 x 560 queda pendiente.",
+      "status": "passed",
+      "evidence": "Recorridos en Edge a 360 × 800 y 320 × 560. El detalle verifica el margen del contenido y el ancho de la acción dentro de la hoja. El comprobante verifica que el pie no tapa el saldo.",
+      "justification": null,
       "profileCondition": null
     },
     {
@@ -123,15 +123,15 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/redesign-order-detail-flow/design.md",
-      "justification": "Comparación visual a 360 x 800 pendiente por bloqueo del navegador.",
+      "justification": "Capturas a 360 × 800 y 320 × 560 generadas. La comparación humana queda pendiente.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
       "status": "pending",
-      "ref": null,
-      "justification": null,
+      "ref": "openspec/changes/redesign-order-detail-flow/design.md",
+      "justification": "Teclado y foco verificados en Edge. Falta la prueba con lector de pantalla.",
       "profileCondition": null
     },
     {

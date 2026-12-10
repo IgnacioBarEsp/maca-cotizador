@@ -40,7 +40,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
 
-Una venta por WhatsApp completa cuesta **25 toques** y 1 dato escrito, sin contar la clienta nueva. Se suma así: cotizar (10), apartar (6), cobrar el resto (5) y armar y entregar (4). El caso largo de cobrar (7) incluye anular un pago y no entra en la venta.
+La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7).
 
 ## Pasos por flujo
 
@@ -176,4 +176,4 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 
 Los siguientes por toques son F-11 (21) y F-10 (15).
 
-**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa de 25 toques la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).
+**Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).

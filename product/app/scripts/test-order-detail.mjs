@@ -60,10 +60,28 @@ async function customize(project) {
     .replace("import { SyncEngine }", "import { META, SyncEngine }")
     .replace("import type { Fields }", "import { ORDERS_CAPABILITY, type Fields }")
     .replace('...current, catalog, quoteData', '...current, catalog, quoteData, orderData')
+    .replace("  const [pending, setPending] = useState(0);", `  const [pending, setPending] = useState(0);
+  const [ordersEnabled, setOrdersEnabled] = useState(true);
+  browser.setOrdersFixture = async (enabled: boolean) => {
+    await store.setMeta({ [META.ordersCapability]: enabled ? ORDERS_CAPABILITY : '' });
+    setOrdersEnabled(enabled);
+  };
+  browser.pullPaymentFixture = async (id: string, amountCents: number, reverses: string | null = null) => {
+    await store.applyPullPage([{
+      entity: 'payment', id, revision: 1, seq: reverses ? 51 : 50, lastOpId: null, updatedBy: null, deleted: false,
+      fields: { orderId: 'pickup-order', amountCents, method: 'tarjeta', effectiveDate: '2026-11-30',
+        createdAt: reverses ? '2026-11-30T17:56:00Z' : '2026-11-30T17:55:00Z', createdBy: 'socia-ficticia', note: null, reverses },
+    }], {});
+    const orderData = readOrders(await store.listRecords());
+    setData((current) => current && { ...current, orderData });
+  };`)
+    .replace('pending, ordersEnabled: true,', 'pending, ordersEnabled,')
     .replace('        const result = await action(deps);', `
         if (browser.delayFixtureWrite) {
           browser.delayFixtureWrite = false;
-          await new Promise<void>((resolve) => { browser.releaseFixtureWrite = resolve; });
+          await new Promise<void>((resolve) => {
+            browser.releaseFixtureWrite = () => { delete browser.releaseFixtureWrite; resolve(); };
+          });
           setMessage('No pude anotar ese pago.');
           return null;
         }
@@ -78,12 +96,23 @@ try {
   const url = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: edge, headless: true });
   const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(9000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route(/^https?:/, (route) => route.request().url().startsWith(`${url}/`) ? route.continue() : route.abort());
   const button = (name) => page.getByRole('button', { name, exact: true });
   const box = (name) => page.getByRole('textbox', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
+  const heading = (name) => page.getByRole('heading', { name, exact: true });
+  const singleDialog = async (name) => {
+    const dialog = page.getByRole('dialog', { name, exact: true });
+    await dialog.waitFor();
+    assert.equal(await page.getByRole('dialog').count(), 1);
+    await page.waitForFunction((name) =>
+      document.activeElement?.getAttribute('role') === 'heading' && document.activeElement.textContent === name, name);
+    return dialog;
+  };
+  const reopen = (folio) => page.getByRole('button', { name: new RegExp('^Ver pedido ' + folio + ', ') }).click();
   const capture = async (name) => {
     if (captureDir) await page.screenshot({ path: join(captureDir, name + '.png') });
   };
@@ -167,7 +196,7 @@ try {
     { background: 'rgba(0, 0, 0, 0)', padding: '0px', radius: '0px', color: 'rgb(79, 94, 69)', weight: true, role: null });
   await text('Pago anotado.').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await capture('aviso-ok');
-  await text('Falta cobrar $455.00').waitFor();
+  await text('$455.00').waitFor();
   assert.equal(await box('Importe del pago').count(), 0);
   await button('Anotar pago').click();
   await button('Historial de pagos').click();
@@ -182,18 +211,32 @@ try {
   await text('Tarjeta · Mensaje ficticio').waitFor();
   await button('Datos del envío').click();
   await button('Marcar entregado').click();
-  const delivery = page.getByRole('dialog', { name: 'Entrega del ramo' });
+  const delivery = await singleDialog('Entrega del ramo');
   await delivery.getByText(/Domicilio ficticio 12/).waitFor();
   assert(await button('Entregar con saldo pendiente').isDisabled());
+  assert.match(await box('Hora').inputValue(), /^12:00\s+p\.\s+m\.$/);
+  await delivery.getByText('Escribe quién recibió el ramo.', { exact: true }).waitFor();
+  assert.equal(await box('Quién recibió el ramo').getAttribute('aria-describedby'), 'order-delivery-requirement');
   await box('Quién recibió el ramo').fill('Persona ficticia');
+  await delivery.getByText('Escribe la relación de quien recibió el ramo.', { exact: true }).waitFor();
   await box('Relación con la persona destinataria').fill('Amistad');
   await box('Relación con la persona destinataria').blur();
   assert(await button('Entregar con saldo pendiente').isEnabled());
   await button('Cobrar ahora').click();
+  await singleDialog('Anotar pago');
+  assert.equal(await box('Quién recibió el ramo').count(), 0);
   assert.equal(await box('Importe del pago').inputValue(), '455.00');
-  await button('Volver al pedido').click();
+  await button('Volver a la entrega').click();
+  await singleDialog('Entrega del ramo');
   assert.equal(await box('Quién recibió el ramo').inputValue(), 'Persona ficticia');
+  await page.evaluate(() => globalThis.setOrdersFixture(false));
+  await delivery.getByText(/Pedidos está en pausa/).waitFor();
+  assert(await button('Cobrar ahora').isDisabled());
+  assert(await button('Entregar con saldo pendiente').isDisabled());
+  assert(await button('Volver').isEnabled());
   await button('Volver').click();
+  await delivery.waitFor({ state: 'hidden' });
+  await page.evaluate(() => globalThis.setOrdersFixture(true));
 
   assert((await button('Cancelar pedido').boundingBox())?.height >= 48);
   await button('Cancelar pedido').click();
@@ -207,11 +250,16 @@ try {
 
   await button('Volver a un estado anterior').click();
   assert(await button('Guardar cambio').isDisabled());
-  await page.getByRole('radiogroup', { name: 'Estado anterior' }).getByRole('radio').first().click();
-  await box('Motivo del cambio').fill('Cambio ficticio');
+  await page.getByRole('radio', { name: 'Listo, falta enviarlo', exact: true }).click();
+  await box('Motivo del cambio').fill('Corrección ficticia');
   assert(await button('Guardar cambio').isEnabled());
   await capture('correccion');
-  await button('Volver al pedido').click();
+  await button('Guardar cambio').click();
+  await heading('Listo, falta enviarlo').waitFor();
+  await button('Regresar a Pedidos').click();
+  await reopen('D1-0002');
+  await heading('Listo, falta enviarlo').waitFor();
+  await text('Corrección ficticia').waitFor();
 
   await button('Comprobante del pedido').click();
   await text('Comprobante del pedido').waitFor();
@@ -219,6 +267,26 @@ try {
   await button('Datos del envío').click();
   await button('Ver en agenda').click();
   await page.getByRole('tab', { name: 'Pedidos', exact: true, selected: true }).waitFor();
+
+  await reopen('D1-0002');
+  await button('Cancelar pedido').click();
+  await singleDialog('Cancelar pedido');
+  await page.getByRole('radio', { name: 'Crédito', exact: true }).click();
+  await button('Añadir nota del acuerdo').click();
+  await box('Nota del acuerdo').fill('Cancelación ficticia');
+  await button('Confirmar cancelación').click();
+  await heading('Cancelado').waitFor();
+  await button('Regresar a Pedidos').click();
+  await page.getByRole('button', { name: /^Filtrar pedidos:/ }).click();
+  await page.getByRole('radio', { name: 'Cancelados', exact: true }).click();
+  await reopen('D1-0002');
+  await heading('Cancelado').waitFor();
+  await text('Cancelación ficticia').first().waitFor();
+  await text('Corrección ficticia').waitFor();
+  assert.equal(await button('Cancelar pedido').count(), 0);
+  await button('Regresar a Pedidos').click();
+  await page.getByRole('button', { name: /^Filtrar pedidos:/ }).click();
+  await page.getByRole('radio', { name: 'Hoy', exact: true }).click();
 
   await page.getByRole('button', { name: /^Ver pedido D1-0003, / }).click();
   await button('Anotar anticipo').click();
@@ -235,7 +303,9 @@ try {
   await text('Primavera Rosa').waitFor();
   await page.getByText(/Hoy · 5:00\s+p\.\s+m\./).waitFor();
   await text('Recoge Lucía Romero').waitFor();
-  await text('Falta cobrar $625.00').waitFor();
+  await text('$625.00').waitFor();
+  assert.equal(await text('$625.00').count(), 1);
+  await page.getByRole('img', { name: /Armar: paso actual/ }).waitFor();
   const firstAction = await button('Empezar a armar').boundingBox();
   assert(firstAction && firstAction.height >= 48);
   await capture('01-por-armar');
@@ -243,21 +313,51 @@ try {
   await page.getByRole('heading', { name: 'Armando', exact: true }).waitFor();
   await button('Marcar listo para recoger').click();
   await page.getByRole('heading', { name: 'Listo para recoger', exact: true }).waitFor();
+  await page.getByRole('img', { name: /Listo: paso actual/ }).waitFor();
   assert.deepEqual(await button('Marcar entregado').boundingBox(), firstAction);
   await capture('02-listo-con-saldo');
   await button('Marcar entregado').click();
-  await delivery.getByText('Falta cobrar $625.00', { exact: true }).waitFor();
+  await singleDialog('Entrega del ramo');
+  await delivery.getByText('$625.00', { exact: true }).waitFor();
+  assert.equal(await box('Quién recibió el ramo').inputValue(), 'Lucía Romero');
   await capture('03-hoja-con-saldo');
   await button('Cobrar ahora').click();
+  await singleDialog('Anotar pago');
   assert.equal(await box('Importe del pago').inputValue(), '625.00');
+  await page.evaluate(() => globalThis.pullPaymentFixture('abono-de-socia', 12500));
+  await page.waitForFunction(() => document.querySelector('[aria-label="Importe del pago"]').value === '500.00');
+  assert.equal(await page.getByRole('radio', { name: 'Tarjeta', exact: true }).getAttribute('aria-checked'), 'true');
+  await box('Importe del pago').fill('650.00');
+  await page.evaluate(() => globalThis.pullPaymentFixture('anulacion-de-socia', -12500, 'abono-de-socia'));
+  await text('El saldo cambió a $625.00. Revisa el importe antes de guardar.').waitFor();
+  assert.equal(await box('Importe del pago').inputValue(), '650.00');
+  assert(await button('Guardar pago').isDisabled());
+  assert.equal(await page.getByRole('radio', { name: 'Transferencia', exact: true }).getAttribute('aria-checked'), 'true');
+  await button('Ya revisé el importe').click();
+  assert(await button('Guardar pago').isEnabled());
+  await button('Liquidar restante').click();
   await button('Guardar pago').click();
+  await singleDialog('Entrega del ramo');
   await delivery.getByRole('button', { name: 'Confirmar entrega' }).waitFor();
   assert.equal(await text('Entregado').count(), 0);
-  await box('Quién recibió el ramo').fill('Lucía Romero');
+  assert.equal(await box('Quién recibió el ramo').inputValue(), 'Lucía Romero');
   await button('Confirmar entrega').click();
   await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
   assert.deepEqual(await button('Ver comprobante').boundingBox(), firstAction);
+  assert.equal(await button('Anotar pago').count(), 0);
+  await text('Liquidado').waitFor();
+  await text('$0.00').waitFor();
   await capture('04-entregado');
+  await button('Ver pagos').click();
+  await singleDialog('Ver pagos');
+  assert.equal(await box('Importe del pago').count(), 0);
+  assert.equal(await button('Historial de pagos').getAttribute('aria-expanded'), 'true');
+  await button('Anotar pago adicional').click();
+  assert.equal(await box('Importe del pago').inputValue(), '');
+  await box('Importe del pago').fill('25.00');
+  await button('Guardar pago').click();
+  await text('Pagado de más').waitFor();
+  await text('$25.00').waitFor();
 
   await button('Regresar a Pedidos').click();
   await page.getByRole('button', { name: /^Ver pedido D1-0005, / }).click();
@@ -271,12 +371,54 @@ try {
   await box('Fecha de entrega').waitFor();
   assert.equal(await box('Quién recibió el ramo').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
+  assert.equal(Math.round((await box('Fecha de entrega').boundingBox()).x) >= 20, true);
+  await box('Hora').fill('');
+  await delivery.getByText('Escribe la hora de entrega, por ejemplo 5:00 p. m.', { exact: true }).waitFor();
+  assert(await button('Entregar con saldo pendiente').isDisabled());
+  await box('Hora').fill('11:59 a. m.');
+  await box('Hora').blur();
+  await button('Entregar con saldo pendiente').scrollIntoViewIfNeeded();
+  const confirmSmall = await button('Entregar con saldo pendiente').boundingBox();
+  assert(confirmSmall && confirmSmall.x >= 20 && confirmSmall.x + confirmSmall.width <= 300 && confirmSmall.height >= 48);
+  await capture('05-hoja-320x560');
+  // Double the computed text sizes while leaving the viewport and touch geometry in CSS pixels.
+  await delivery.evaluate((dialog) => {
+    const text = [...dialog.querySelectorAll('div, input, textarea')].filter((node) =>
+      node.matches('input, textarea') || [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim()));
+    for (const node of text) {
+      const { fontSize, lineHeight } = getComputedStyle(node);
+      node.dataset.fixtureTextStyle = node.style.cssText;
+      node.style.fontSize = 2 * parseFloat(fontSize) + 'px';
+      if (lineHeight !== 'normal') node.style.lineHeight = 2 * parseFloat(lineHeight) + 'px';
+    }
+  });
+  await button('Volver').scrollIntoViewIfNeeded();
+  const enlarged = await button('Entregar con saldo pendiente').boundingBox();
+  assert(enlarged.height >= confirmSmall.height && enlarged.x >= 20 && enlarged.x + enlarged.width <= 300);
+  assert(await delivery.evaluate((dialog) => [...dialog.querySelectorAll('[role="button"], [role="heading"]')]
+    .every((node) => node.scrollWidth <= node.clientWidth + 1)));
+  await capture('06-hoja-320x560-texto-200');
+  await delivery.evaluate((dialog) => {
+    for (const node of dialog.querySelectorAll('[data-fixture-text-style]')) {
+      node.style.cssText = node.dataset.fixtureTextStyle;
+      delete node.dataset.fixtureTextStyle;
+    }
+  });
+  await page.evaluate(() => { globalThis.delayFixtureWrite = true; });
+  await button('Entregar con saldo pendiente').click();
+  await page.waitForFunction(() => typeof globalThis.releaseFixtureWrite === 'function');
+  assert(await button('Volver').isDisabled());
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => globalThis.backFixture()), true);
+  assert(await delivery.isVisible());
+  await page.evaluate(() => globalThis.releaseFixtureWrite());
+  await text('No pude anotar ese pago.').waitFor();
   await button('Entregar con saldo pendiente').click();
   await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
-  await text('Falta cobrar $520.00').waitFor();
+  await text('$520.00').waitFor();
 
   assert.deepEqual(errors, []);
-  console.log('PASS P-01 en Edge: pie fijo, entrega con y sin saldo, pago sin avance automático, historial, anulación, teclado, Atrás en guardado, anticipo, cancelación, corrección, comprobante, agenda y 320 px.');
+  console.log('PASS P-01 en Edge: 4 pedidos ficticios, pago y anulación por sync, sobrepago deliberado, pausa, Atrás durante guardado, corrección y cancelación persistentes, comprobante, agenda y hojas a 360 × 800 y 320 × 560.');
 } finally {
   try {
     await browser?.close();

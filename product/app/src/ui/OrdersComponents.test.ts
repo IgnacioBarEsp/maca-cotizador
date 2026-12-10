@@ -161,13 +161,14 @@ describe('Pedidos en el árbol renderizado', () => {
     expect(historyScreen).not.toContain('Otros estados');
   });
 
-  it.each([[400, 'Saldo', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
+  it.each([[400, 'Falta cobrar', false], [1000, 'Liquidado', true], [1200, 'Pagado de más', true]] as const)
     ('muestra el saldo de un pedido con %s centavos y controla Liquidar restante', (amount, label, disabled) => {
       const detailApi = { ...api, orderData: { ...api.orderData!, payments: [payment(amount)] } };
       const detail = renderToStaticMarkup(createElement(OrderDetail, { api: detailApi, order, onBack() {}, onAgenda() {}, recovered: false }));
       expect(detail).toContain('>' + label + '<');
-      expect(detail.includes('Falta cobrar $6.00')).toBe(amount < 1000);
-      expect(detail).toContain('data-variant="outline">Anotar pago');
+      expect(detail.includes('data-variant="outline">Anotar pago')).toBe(amount < 1000);
+      expect(detail.includes('data-row="ink">Ver pagos')).toBe(amount >= 1000);
+      if (amount < 1000) expect(detail.match(/\$6\.00/g)).toHaveLength(1);
       expect(detail).not.toContain('data-stacked');
       const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments: [payment(amount)], advance: false,
         onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
@@ -179,18 +180,20 @@ describe('Pedidos en el árbol renderizado', () => {
     const pickup: OrderRecord = { ...order, modality: 'recoleccion', state: 'entregado',
       deliveryTime: '17:00', fields: { pickupByOther: true, recipientName: 'Lucía Romero' } };
     const markup = renderToStaticMarkup(createElement(OrderDetail, { api, order: pickup, onBack() {}, onAgenda() {}, recovered: false }));
-    expect(markup).toMatch(/5:00\s+p\.\s+m\..*Recoge Lucía Romero.*>Armar<.*>Listo<.*>Entregar<.*Falta cobrar \$6\.00/);
+    expect(markup).toMatch(/5:00\s+p\.\s+m\..*Recoge Lucía Romero.*>Armar<.*>Listo<.*>Entregar<.*>Falta cobrar<.*>\$6\.00</);
     expect(markup).toContain('>Ver comprobante</button>');
     expect(markup).not.toContain('>Cancelar pedido</button>');
   });
 
   it('pide una decisión explícita al entregar con saldo y conserva los campos obligatorios de envío', () => {
     const props = { api, order, mode: 'delivery' as const, busy: false, run() {}, onBack() {} };
-    const debt = renderToStaticMarkup(createElement(OrderOutcome, { ...props, amountDue: 'Falta cobrar $6.00', onCollect() {} }));
-    expect(debt).toContain('Falta cobrar $6.00');
+    const debt = renderToStaticMarkup(createElement(OrderOutcome, { ...props, amountDue: '$6.00', onCollect() {} }));
+    expect(debt).toContain('>Falta cobrar<');
+    expect(debt).toContain('>$6.00<');
+    expect(debt).toContain('Escribe quién recibió el ramo.');
     expect(debt).toContain('>Cobrar ahora</button>');
     expect(debt).toContain('>Volver</button>');
-    expect(debt).toContain('<button disabled="" data-variant="outline">Entregar con saldo pendiente</button>');
+    expect(debt).toContain('<button disabled="" data-variant="quiet">Entregar con saldo pendiente</button>');
     expect(debt).not.toContain('>Confirmar entrega</button>');
     expect(debt).toContain('aria-label="Quién recibió el ramo"');
     expect(debt).toContain('aria-label="Relación con la persona destinataria"');
@@ -205,6 +208,30 @@ describe('Pedidos en el árbol renderizado', () => {
       settleBalance: true, onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
     expect(markup).toMatch(/aria-label="Importe del pago"[^>]*value="6\.00"/);
     expect(markup).toContain('>Guardar pago</button>');
+    expect(markup).toContain('>Volver a la entrega</button>');
+  });
+
+  it('permite salir de una entrega pausada y conserva el nombre de quien recoge', () => {
+    const pickup = { ...order, modality: 'recoleccion' as const, fields: { pickupByOther: true } };
+    const markup = renderToStaticMarkup(createElement(OrderOutcome, { api: { ...api, ordersEnabled: false },
+      order: pickup, mode: 'delivery', busy: false, pickupName: 'Lucía Ficticia', amountDue: '$6.00', onCollect() {}, run() {}, onBack() {} }));
+    expect(markup).toMatch(/aria-label="Quién recibió el ramo"[^>]*value="Lucía Ficticia"/);
+    expect(markup).toContain('<button data-variant="quiet">Volver</button>');
+    expect(markup).toContain('<button disabled="" data-variant="outline">Cobrar ahora</button>');
+  });
+
+  it('sugiere la última forma de pago vigente y conserva el atajo de anticipo', () => {
+    const payments: Payment[] = [
+      { ...payment(400), id: 'vigente', method: 'transferencia' },
+      { ...payment(200), id: 'anulado', method: 'tarjeta', createdAt: '2026-11-29T20:00:00Z' },
+      { ...payment(-200), id: 'anulación', method: 'tarjeta', reverses: 'anulado', createdAt: '2026-11-29T21:00:00Z' },
+    ];
+    for (const advance of [false, true]) {
+      const markup = renderToStaticMarkup(createElement(OrderPayments, { api, order, payments, advance,
+        onBack() {}, onPaymentSaved() {}, onSavingChange() {} }));
+      expect(markup).toContain('aria-checked="true">Transferencia</button>');
+      expect(markup).toContain('>Anticipo sugerido</button>');
+    }
   });
 
   it('conserva título, importes y respaldo visual si el ramo del catálogo fue renombrado o retirado', () => {

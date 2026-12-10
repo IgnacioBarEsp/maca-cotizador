@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { correctionStates, deliveriesOf, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
@@ -21,7 +21,7 @@ import { PendingOrder } from './OrdersScreen';
 import { color, fontAssets, radius, space, type } from './theme';
 import { useImage } from './useImage';
 
-type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'receipt';
+type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'delivery-payment' | 'cancel' | 'payments' | 'payment-history' | 'receipt';
 const DELIVERY_STEPS = ['Armar', 'Listo', 'Entregar'];
 
 export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda }: {
@@ -34,6 +34,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const [busy, setBusy] = useState(false);
   const [paymentSaved, setPaymentSaved] = useState(false);
   const writing = useRef(false);
+  const sheet = useRef<View>(null);
   const state = order.state;
   const next = nextOrderState(state, order.modality);
   const earlier = correctionStates(state, order.modality);
@@ -47,7 +48,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const nextLabel = next === 'entregado' ? 'Marcar entregado'
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const locked = busy || !api.ordersEnabled;
-  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo';
+  const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Falta cobrar';
   const shipping = order.modality === 'envio';
   const timing = [agendaDayLabel(order, now), shift, order.deliveryTime && formatShopClockTime(order.deliveryTime)].filter(Boolean).join(' · ');
   const recipient = typeof order.fields.recipientName === 'string' ? order.fields.recipientName.trim() : '';
@@ -58,11 +59,24 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
   const step = state === 'entregado' ? 3 : state === 'en_camino' ? 2 : state === 'listo' ? 1 : 0;
   const correctable = api.ordersEnabled && earlier.length > 0;
   const cancelable = api.ordersEnabled && state !== 'entregado' && state !== 'cancelado';
-  const paymentOpen = mode === 'payments' || mode === 'deposit' || mode === 'delivery-payment';
+  const paymentOpen = mode === 'payments' || mode === 'deposit' || mode === 'delivery-payment' || mode === 'payment-history';
   const deliveryOpen = mode === 'delivery' && next === 'entregado';
-  const cancelOpen = mode === 'cancel' && cancelable;
+  const cancelOpen = mode === 'cancel' && state !== 'entregado' && state !== 'cancelado';
   const sheetOpen = deliveryOpen || paymentOpen || cancelOpen;
   const keepDeliveryDraft = (mode === 'delivery' || mode === 'delivery-payment') && next === 'entregado';
+
+  const focusSheet = () => {
+    if (Platform.OS !== 'web') return;
+    const element = sheet.current as unknown as HTMLElement | null;
+    const heading = element?.querySelector<HTMLElement>('[data-testid="active-order-sheet"] [role="heading"]');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  };
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const frame = requestAnimationFrame(focusSheet);
+    return () => cancelAnimationFrame(frame);
+  }, [mode, sheetOpen]);
 
   const setSaving = (value: boolean) => {
     writing.current = value;
@@ -124,43 +138,48 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
       : nextLabel && <Button wrapLabel label={nextLabel} disabled={locked} onPress={goNext} />}
   </View>;
   const deliverySummary = (
-    <OrderDisclosure label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
+    <OrderDisclosure inkSign label={shipping ? 'Datos del envío' : 'Datos de recolección'}>
       {address && <Body muted>{address}</Body>}
       {typeof order.fields.addressRefs === 'string' && order.fields.addressRefs !== '' && <Body muted>{order.fields.addressRefs}</Body>}
       {typeof order.fields.cardMessage === 'string' && order.fields.cardMessage !== '' && <Body muted>Tarjeta · {order.fields.cardMessage}</Body>}
       <Button compact variant="quiet" label="Ver en agenda" disabled={busy} onPress={() => { if (!writing.current) onAgenda(); }} />
     </OrderDisclosure>
   );
-  const amountDue = 'Falta cobrar ' + formatMoney(balance);
+  const amountDue = balance > 0n ? formatMoney(balance) : undefined;
   const sheetLabel = cancelOpen ? 'Cancelar pedido' : deliveryOpen ? 'Entrega del ramo'
-    : mode === 'deposit' ? 'Anotar anticipo' : 'Anotar pago';
+    : mode === 'deposit' ? 'Anotar anticipo' : mode === 'payment-history' ? 'Ver pagos' : 'Anotar pago';
+  const stepDescription = DELIVERY_STEPS.map((label, index) =>
+    label + ': ' + (index === step ? 'paso actual' : index < step ? 'completado' : 'pendiente')).join('. ');
 
   return (
     <View style={styles.root}>
       <BackBar label={mode && !sheetOpen ? 'Pedido' : backLabel} onPress={back} />
       <Screen contentStyle={styles.content} footer={footer}>
         <View style={styles.group}>
-          <Title>{order.description}</Title>
+          <View style={styles.titleRow}>
+            <View style={styles.titleCopy}><Title>{order.description}</Title></View>
+            <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={64} style={styles.thumbnail} />
+          </View>
           {/* #204, alternative B: «Práctica» is one more word of the line, with no pill. */}
           <Body muted>{[client?.name, order.folio, order.practice ? 'Práctica' : null].filter(Boolean).join(' · ')}</Body>
           <Text style={type.strong}>{timing}</Text>
           <Heading>{handoff}</Heading>
         </View>
-        {state !== 'cancelado' && <View style={styles.steps}>
+        {state !== 'cancelado' && <View style={styles.steps} accessible accessibilityRole="image" accessibilityLabel={stepDescription}>
           {DELIVERY_STEPS.map((label, index) => (
-            <View key={label} style={[styles.step, index <= step && styles.reached, index === step && styles.current]}>
+            <View key={label} aria-hidden importantForAccessibility="no-hide-descendants" style={styles.step}>
+              <View style={[styles.stepLine, index <= step && styles.reached, index === step && styles.current]} />
               <Text style={index === step ? styles.currentStep : type.small}>{label}</Text>
             </View>
           ))}
         </View>}
         <View style={styles.status}>
           <Heading>{orderLabel(state, order.modality)}</Heading>
-          {balance > 0n && <Text style={styles.amountDue}>{amountDue}</Text>}
         </View>
-        {recovered && <Notice tone="warn">Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
-        <PendingOrder order={order} onRetry={() => { if (!writing.current) void api.sync(); }} />
+        {recovered && <Notice>Tu socia ya había convertido esta cotización. Usa el folio que quedó en la cuenta.</Notice>}
+        <PendingOrder order={order} neutral onRetry={() => { if (!writing.current) void api.sync(); }} />
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        {order.folioReview && <Notice tone="warn">Confirma el folio {order.folio} con tu cliente.</Notice>}
+        {order.folioReview && <Notice>Confirma el folio {order.folio} con tu cliente.</Notice>}
         {!mode && api.message !== '' && <Notice tone="error">{api.message}</Notice>}
 
         <View style={styles.group}>
@@ -168,21 +187,22 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
           <Text style={[type.bigPrice, balance > 0n && styles.positiveBalance]}>{formatMoney(balance < 0n ? -balance : balance)}</Text>
           <Body muted>Pagado {formatMoney(paid)} de {formatMoney(order.totalCents)}</Body>
           {paymentSaved && !mode && <Notice tone="ok">Pago anotado.</Notice>}
-          <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
+          {balance > 0n
+            ? <Button variant="outline" label="Anotar pago" disabled={locked} onPress={() => select('payments')} />
+            : <ActionRow label="Ver pagos" disabled={busy} onPress={() => select('payment-history')} />}
         </View>
         {needsAdvance && api.ordersEnabled && (mode === 'advance' ? <View style={styles.panel}>
           <Heading>Continuar sin anticipo</Heading>
-          <OrderWrite plainLabel label="¿Por qué confirmas sin anticipo?" multiline editable={!busy} value={reason} onChangeText={setReason} />
+          <OrderWrite plainLabel inkControl label="¿Por qué confirmas sin anticipo?" multiline editable={!busy} value={reason} onChangeText={setReason} />
           <Button variant="quiet" label="Confirmar pedido" disabled={busy || !reason.trim()} onPress={() => void move('confirmado', { advanceReason: reason })} />
           {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
           <Button variant="quiet" label="Volver al pedido" disabled={busy} onPress={back} />
         </View> : <Button variant="quiet" label="Continuar sin anticipo" disabled={busy} onPress={() => select('advance')} />)}
 
         {deliverySummary}
-        <Photo uri={photo} fallback={bouquetFor(order.modelId ?? order.description)} height={78} />
 
         <OrderMovements order={order} payments={payments} author={api.session?.author} />
-        <OrderDisclosure label="Receta del ramo">
+        <OrderDisclosure inkSign label="Receta del ramo">
           {/* #204, alternative A: rows on the cream with a thin line above each one; the first footer row closes them. */}
           <View>
             {order.lines.map((line, index) => <RecipeRow key={index} plain
@@ -202,7 +222,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
               {earlier.map((item) => <PaperRow key={item} plain selected={target === item} label={orderLabel(item, order.modality)}
                 disabled={busy} onPress={() => setTarget(item)} />)}
             </View>
-            <OrderWrite plainLabel label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
+            <OrderWrite plainLabel inkControl label="Motivo del cambio" multiline editable={!busy} value={reason} onChangeText={setReason} />
             <Button variant="quiet" label="Guardar cambio" disabled={busy || !target || !reason.trim()}
               onPress={() => { if (target) void move(target, { reason }); }} />
             {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
@@ -212,30 +232,39 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
         </> : <ActionRows>{receiptRow}{correctionRow}{cancelRow}</ActionRows>}
       </Screen>
       {sheetOpen && (
-        <Modal transparent visible animationType="none" onRequestClose={back}>
+        <Modal transparent visible animationType="none" onRequestClose={back} onShow={focusSheet}
+          aria-label={Platform.OS === 'web' ? sheetLabel : undefined}>
           <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.veil}>
-            <SafeAreaView edges={['bottom']} style={styles.sheet}
-              role="dialog" aria-modal accessibilityViewIsModal aria-label={sheetLabel}>
+            <SafeAreaView ref={sheet} edges={['bottom']} style={styles.sheet}
+              accessibilityViewIsModal={Platform.OS !== 'web'}>
               {keepDeliveryDraft && (
-                <ScrollView style={!deliveryOpen && styles.hidden}
+                <ScrollView style={!deliveryOpen && styles.hidden} aria-hidden={!deliveryOpen}
+                  importantForAccessibility={deliveryOpen ? 'auto' : 'no-hide-descendants'}
                   keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-                  <OrderOutcome api={api} order={order} mode="delivery" busy={locked}
-                    deliveryContext={[timing, handoff, address].filter(Boolean).join(' · ')}
-                    amountDue={balance > 0n ? amountDue : undefined}
-                    onCollect={() => select('delivery-payment')}
-                    run={(action) => void run(action)} onBack={back} />
+                  <View testID={deliveryOpen ? 'active-order-sheet' : undefined} style={styles.sheetFields}>
+                    <OrderOutcome api={api} order={order} mode="delivery" busy={busy}
+                      deliveryContext={[timing, handoff, address].filter(Boolean).join(' · ')}
+                      pickupName={shipping ? undefined : pickupName} amountDue={amountDue}
+                      onCollect={() => select('delivery-payment')}
+                      run={(action) => void run(action)} onBack={back} />
+                  </View>
                 </ScrollView>
               )}
               {paymentOpen && (
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-                  <OrderPayments key={mode} api={api} order={order} payments={payments} advance={mode === 'deposit'}
-                    settleBalance={mode === 'delivery-payment'}
-                    onBack={back} onPaymentSaved={finishPayment} onSavingChange={setSaving} />
+                  <View testID="active-order-sheet" style={styles.sheetFields}>
+                    <OrderPayments key={mode} api={api} order={order} payments={payments} advance={mode === 'deposit'}
+                      historyFirst={mode === 'payment-history'}
+                      settleBalance={mode === 'delivery-payment'}
+                      onBack={back} onPaymentSaved={finishPayment} onSavingChange={setSaving} />
+                  </View>
                 </ScrollView>
               )}
               {cancelOpen && (
                 <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
-                  <OrderOutcome api={api} order={order} mode="cancel" busy={locked} run={(action) => void run(action)} onBack={back} />
+                  <View testID="active-order-sheet" style={styles.sheetFields}>
+                    <OrderOutcome api={api} order={order} mode="cancel" busy={busy} run={(action) => void run(action)} onBack={back} />
+                  </View>
                 </ScrollView>
               )}
             </SafeAreaView>
@@ -285,20 +314,24 @@ function OrderMovements({ order, payments, author }: { order: OrderRecord; payme
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.cream },
-  content: { gap: space.sm },
+  content: { gap: space.sm, paddingBottom: space.xxl },
   group: { gap: space.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  titleCopy: { flex: 1, minWidth: 0 },
+  thumbnail: { width: 64 },
   steps: { flexDirection: 'row', gap: space.sm },
-  step: { flex: 1, minWidth: 0, borderTopWidth: 3, borderTopColor: color.line, paddingTop: space.xs },
-  reached: { borderTopColor: color.ink },
-  current: { borderTopColor: color.goldText },
+  step: { flex: 1, minWidth: 0 },
+  stepLine: { height: 3, marginBottom: space.xs + 3, backgroundColor: color.switchOff },
+  reached: { backgroundColor: color.ink },
+  current: { height: 6, marginBottom: space.xs },
   currentStep: { ...type.small, fontFamily: fontAssets.sansBold, color: color.ink },
   status: { backgroundColor: color.paper, borderLeftWidth: 3, borderLeftColor: color.ink, padding: space.md, gap: space.xs },
-  amountDue: { ...type.strong, color: color.goldText },
   positiveBalance: { color: color.goldText },
   footer: { backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line, paddingHorizontal: space.xl, paddingVertical: space.sm },
   veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.ink + '99' },
   sheet: { backgroundColor: color.cream, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, maxHeight: '90%' },
-  sheetContent: { padding: space.xl, gap: space.sm },
+  sheetContent: { padding: space.xl },
+  sheetFields: { gap: space.sm },
   hidden: { display: 'none' },
   panel: { gap: space.sm },
   entry: { gap: space.xs },

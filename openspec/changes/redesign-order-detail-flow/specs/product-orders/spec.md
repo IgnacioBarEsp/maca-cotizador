@@ -18,6 +18,20 @@ The app SHALL identify an order by its saved bouquet title, client, folio, deliv
 - **WHEN** the florist opens confirmation for a shipment
 - **THEN** the delivery address remains visible with the applicable receiver, relation, date and time fields.
 - **THEN** a pickup requires only the fields applicable to that pickup.
+- **THEN** a known pickup contact prefills the editable receiver field, the current shop time appears in 12-hour format, and missing prerequisites are explained beside the delivery action.
+
+#### Scenario: Orders are paused while confirming delivery
+- **WHEN** the order capability is paused with the delivery sheet open
+- **THEN** the sheet explains the pause and keeps Back available except during a write.
+
+#### Scenario: The balance changes while collecting from delivery
+- **WHEN** the balance changes while the payment sheet is open from delivery
+- **THEN** the untouched proposal follows the positive balance, or becomes empty if the order is settled.
+- **THEN** an edited amount remains intact and requires review against the updated balance before saving, including deliberate overpayments.
+
+#### Scenario: Review payments on a settled order
+- **WHEN** the balance is zero or negative
+- **THEN** the detail opens payment history through «Ver pagos», with applicable reversals and a separate action to record an additional payment.
 
 #### Scenario: Complete or leave a write
 - **WHEN** a payment, state change, delivery or cancellation is saving

@@ -23,12 +23,12 @@ export function OrderStatus({ order }: { order: OrderRecord }) {
   </StateText>;
 }
 
-export function PendingOrder({ order, onRetry }: { order: OrderRecord; onRetry: () => void }) {
+export function PendingOrder({ order, onRetry, neutral }: { order: OrderRecord; onRetry: () => void; neutral?: boolean }) {
   // A practice order says so in the client and folio line of OrderDetail (#204), so nothing is left to retry here.
   if (order.practice) return null;
   if (!order.pending) return null;
   return <View>
-    <Notice tone="warn">Por guardar en tu cuenta</Notice>
+    <Notice tone={neutral ? 'info' : 'warn'}>Por guardar en tu cuenta</Notice>
     <Button compact variant="quiet" label="Volver a intentar" onPress={onRetry} />
   </View>;
 }

@@ -1,76 +1,119 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { CANCEL_OUTCOMES, type CancelOutcome } from '../../../shared/src/domain/order';
 import { localDate } from '../../../shared/src/domain/quote';
+import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
+import { formatShopClockTime } from '../catalog/format';
 import type { OrderRecord } from '../order/repository';
 import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, Body, Button, Heading, Notice } from './kit';
 import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
-import { space } from './theme';
+import { color, space, type } from './theme';
 
 const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
 
-export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, amountDue, onCollect }: {
+const DELIVERY_HINT = 'order-delivery-requirement';
+
+function deliveryTime(value: string): string | null {
+  const text = value.trim();
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) return text;
+  const parts = /^(1[0-2]|0?[1-9]):([0-5]\d)\s*([ap])\.?\s*m\.?$/i.exec(text);
+  if (!parts) return null;
+  const hour = Number(parts[1]) % 12 + (parts[3]!.toLowerCase() === 'p' ? 12 : 0);
+  return String(hour).padStart(2, '0') + ':' + parts[2];
+}
+
+export function OrderOutcome({ api, order, mode, busy, run, onBack, deliveryContext, pickupName, amountDue, onCollect }: {
   api: SessionApi; order: OrderRecord; mode: 'delivery' | 'cancel'; busy: boolean;
   run: (action: () => Promise<boolean | null>) => void; onBack: () => void;
-  deliveryContext?: string; amountDue?: string; onCollect?: () => void;
+  deliveryContext?: string; pickupName?: string; amountDue?: string; onCollect?: () => void;
 }) {
   const [today] = useState(() => new Date());
   const [date, setDate] = useState(() => localDate(today));
-  const [time, setTime] = useState(() => shopTime(today));
-  const [name, setName] = useState('');
+  const [time, setTime] = useState(() => formatShopClockTime(shopTime(today)));
+  const [name, setName] = useState(pickupName ?? '');
   const [relation, setRelation] = useState('');
   const [note, setNote] = useState('');
   const [outcome, setOutcome] = useState<CancelOutcome | ''>('');
   const shipping = order.modality === 'envio';
   const receiverRequired = shipping || order.fields.pickupByOther === true;
+  const locked = busy || !api.ordersEnabled;
+  const time24 = deliveryTime(time);
+  const missing = receiverRequired && !name.trim() ? 'name' : shipping && !relation.trim() ? 'relation'
+    : !/^\d{4}-\d{2}-\d{2}$/.test(date) ? 'date' : !time24 ? 'time' : null;
+  const hints = {
+    name: 'Escribe quién recibió el ramo.',
+    relation: 'Escribe la relación de quien recibió el ramo.',
+    date: 'Escribe la fecha de entrega.',
+    time: 'Escribe la hora de entrega, por ejemplo 5:00 p. m.',
+  };
+  const describedBy = (field: keyof typeof hints) => missing === field ? DELIVERY_HINT : undefined;
   return (
     <>
       <Heading>{mode === 'delivery' ? 'Entrega del ramo' : 'Cancelar pedido'}</Heading>
+      {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
       {mode === 'delivery' ? <>
         {deliveryContext && <Body>{deliveryContext}</Body>}
         {amountDue && onCollect && <>
-          <Notice tone="warn">{amountDue}</Notice>
-          <Button label="Cobrar ahora" disabled={busy} onPress={onCollect} />
+          <View style={styles.collect}>
+            <Body muted>Falta cobrar</Body>
+            <Text style={styles.due}>{amountDue}</Text>
+            <Button variant="outline" label="Cobrar ahora" disabled={locked} onPress={onCollect} />
+          </View>
+          <Text style={type.strong} accessibilityRole="header">Datos de la entrega con saldo pendiente</Text>
         </>}
         <View>
-          {receiverRequired && <OrderWrite plainLabel label="Quién recibió el ramo" emphasis="name" editable={!busy} value={name} onChangeText={setName} />}
-          {shipping && <OrderWrite plainLabel label="Relación con la persona destinataria" editable={!busy} value={relation} onChangeText={setRelation} />}
+          {(receiverRequired || pickupName) && <OrderWrite plainLabel inkControl label="Quién recibió el ramo" emphasis="name" editable={!locked}
+            aria-describedby={describedBy('name')} value={name} onChangeText={setName} />}
+          {shipping && <OrderWrite plainLabel inkControl label="Relación con la persona destinataria" editable={!locked}
+            aria-describedby={describedBy('relation')} value={relation} onChangeText={setRelation} />}
           <View style={styles.time}>
-            <View style={styles.date}><ShopDateWrite plainLabel label="Fecha de entrega" emphasis="when" now={today} editable={!busy} value={date} onDate={setDate} /></View>
-            <View style={styles.hour}><OrderWrite plainLabel label="Hora" emphasis="when" editable={!busy} value={time} onChangeText={setTime} /></View>
+            <View style={styles.date}><ShopDateWrite plainLabel inkControl label="Fecha de entrega" emphasis="when" now={today} editable={!locked}
+              aria-describedby={describedBy('date')} value={date} onDate={setDate} /></View>
+            <View style={styles.hour}><OrderWrite plainLabel inkControl label="Hora" emphasis="when" editable={!locked}
+              aria-describedby={describedBy('time')} value={time} onChangeText={setTime}
+              onBlur={() => { if (time24) setTime(formatShopClockTime(time24)); }} /></View>
           </View>
         </View>
-        <Button wrapLabel variant="outline" label={amountDue ? 'Entregar con saldo pendiente' : 'Confirmar entrega'}
-          disabled={busy || (receiverRequired && !name.trim()) || (shipping && !relation.trim())}
-          onPress={() => run(() => api.change((deps) => deliverOrder(deps, order, { date, time, name, relation })))} />
+        <View accessibilityLiveRegion="polite" role="status">
+          {!locked && missing && <Text nativeID={DELIVERY_HINT} style={type.small}>{hints[missing]}</Text>}
+        </View>
+        {amountDue
+          ? <Button wrapLabel variant="quiet" label="Entregar con saldo pendiente" disabled={locked || missing !== null} onPress={confirmDelivery} />
+          : <Button wrapLabel variant="outline" label="Confirmar entrega" disabled={locked || missing !== null} onPress={confirmDelivery} />}
       </> : <>
         <View>
           <Body>¿Qué acordaste con el cliente?</Body>
           <View accessibilityRole="radiogroup" accessibilityLabel="Acuerdo de cancelación">
             {CANCEL_OUTCOMES.map((item) => <PaperRow key={item} plain label={OUTCOMES[item]} selected={outcome === item}
-              disabled={busy} onPress={() => setOutcome(item)} />)}
+              disabled={locked} onPress={() => setOutcome(item)} />)}
           </View>
           {outcome === 'reembolso' && <Body muted>Haz la devolución por tu cuenta.</Body>}
-          <OrderDisclosure label="Añadir nota del acuerdo">
-            <OrderWrite plainLabel label="Nota del acuerdo" editable={!busy} value={note} onChangeText={setNote} multiline />
+          <OrderDisclosure inkSign label="Añadir nota del acuerdo">
+            <OrderWrite plainLabel inkControl label="Nota del acuerdo" editable={!locked} value={note} onChangeText={setNote} multiline />
           </OrderDisclosure>
         </View>
       </>}
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
       {mode === 'cancel' ? (
         <ActionRows>
-          <ActionRow label="Confirmar cancelación" tone="danger" disabled={busy || !outcome}
+          <ActionRow label="Confirmar cancelación" tone="danger" disabled={locked || !outcome}
             onPress={() => { if (outcome) run(() => api.change((deps) => cancelOrder(deps, order, outcome, note))); }} />
           <ActionRow label="Conservar pedido" tone="blue" onPress={onBack} disabled={busy} />
         </ActionRows>
       ) : <Button label="Volver" variant="quiet" onPress={onBack} disabled={busy} />}
     </>
   );
+
+  function confirmDelivery() {
+    if (!locked && time24 && !missing) run(() => api.change((deps) => deliverOrder(deps, order, { date, time: time24, name, relation })));
+  }
 }
 
 const styles = StyleSheet.create({
+  collect: { gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.sm },
+  due: { ...type.title, color: color.goldText },
   time: { gap: space.sm },
   date: { minWidth: 0 },
   hour: { minWidth: 0 },

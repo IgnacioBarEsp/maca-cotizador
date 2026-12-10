@@ -6,7 +6,7 @@
 
 ## 2. Evidencia
 
-- [x] 2.1 Ejecutar Vitest, TypeScript y OpenSpec estricto.
-- [ ] 2.2 Ejecutar el recorrido web ficticio a 360 × 800 y capturar tres estados y la hoja.
-- [ ] 2.3 Completar la revisión adversarial de código y diseño y verificar los mínimos de accesibilidad.
-- [ ] 2.4 Verificar el gate de archivo antes de sincronizar y archivar el change.
+- [x] 2.1 Ejecutar Vitest, TypeScript y OpenSpec estricto. App: 607 pruebas en 56 archivos. TypeScript sin errores. OpenSpec: 20 de 20.
+- [x] 2.2 Ejecutar los recorridos de detalle y comprobante en Edge con datos ficticios. Tres estados y la hoja a 360 × 800, más la hoja a 320 × 560. El recorrido confirma pausa, pago y anulación recibidos por sync, y reapertura tras corregir y cancelar. Evidencia en [diseño](design.md#evidencia-local).
+- [ ] 2.3 Completar la revisión adversarial de código y diseño y verificar los mínimos de accesibilidad. Hallazgos corregidos. Diálogo, foco, teclado y tamaños comprobados en Edge, incluida una simulación de texto al 200 %. Quedan la comparación humana de las capturas y la revisión con lector de pantalla.
+- [ ] 2.4 Verificar el gate de archivo antes de sincronizar y archivar el change. SKIP en esta ronda por la restricción de Git.

@@ -10,11 +10,13 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_RECEIPT_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
 const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-order-receipt-'));
 
 async function customize(project) {
+  // A locally generated 16 × 16 red WebP makes the photo and decode-error cases self-contained.
+  await writeFile(join(project, 'public/fixture-bouquet.webp'),
+    Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ9Y/+ByKi/wEA', 'base64'));
   const fixturePath = join(project, 'scripts/fixtures/settings-routes.tsx');
   let fixture = await readFile(fixturePath, 'utf8');
   fixture = fixture.replace(
@@ -122,7 +124,7 @@ let browser;
 let page;
 const errors = [];
 try {
-  server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', photo, customize }));
+  server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture', customize }));
   const url = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ executablePath: edge, headless: true });
   page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
