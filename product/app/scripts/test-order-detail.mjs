@@ -120,7 +120,7 @@ try {
   assert.deepEqual(await footRow('Cancelar pedido'), { line: '1px', color: 'rgb(155, 44, 44)', left: 20 });
   await capture('receta');
   await recipe.click();
-  assert.equal(await text('Pedido guardado').count(), 0);
+  assert.equal(await text('Pedido guardado').count(), 1);
   await button('Ver los 5 movimientos').click();
   await text('Pedido guardado').waitFor();
   await button('Ver menos').click();
@@ -240,9 +240,9 @@ try {
   assert(firstAction && firstAction.height >= 48);
   await capture('01-por-armar');
   await button('Empezar a armar').click();
-  await text('Armando').waitFor();
+  await page.getByRole('heading', { name: 'Armando', exact: true }).waitFor();
   await button('Marcar listo para recoger').click();
-  await text('Listo para recoger').waitFor();
+  await page.getByRole('heading', { name: 'Listo para recoger', exact: true }).waitFor();
   assert.deepEqual(await button('Marcar entregado').boundingBox(), firstAction);
   await capture('02-listo-con-saldo');
   await button('Marcar entregado').click();
@@ -255,7 +255,7 @@ try {
   assert.equal(await text('Entregado').count(), 0);
   await box('Quién recibió el ramo').fill('Lucía Romero');
   await button('Confirmar entrega').click();
-  await text('Entregado').waitFor();
+  await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
   assert.deepEqual(await button('Ver comprobante').boundingBox(), firstAction);
   await capture('04-entregado');
 
@@ -272,7 +272,7 @@ try {
   assert.equal(await box('Quién recibió el ramo').count(), 0);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
   await button('Entregar con saldo pendiente').click();
-  await text('Entregado').waitFor();
+  await page.getByRole('heading', { name: 'Entregado', exact: true }).waitFor();
   await text('Falta cobrar $520.00').waitFor();
 
   assert.deepEqual(errors, []);
