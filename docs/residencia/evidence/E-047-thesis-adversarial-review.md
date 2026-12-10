@@ -17,3 +17,9 @@ CX-T01d cotejó las correcciones de `8de24b5` en el árbol: las citas W3C, Zetet
 ## Rollback
 
 Revertir el PR del change restaura la documentación y el exportador anteriores; conservar este registro si se necesita explicar la revisión histórica.
+
+## Orden APA 7 con fechas específicas (10 dic 2026)
+
+- Barboza Espinoza 2026: la ponencia del 24 de septiembre pasa al final de su grupo (2026x) y las letras r–w se recorren; INEGI 2025: ENDUTIH (6 de mayo) es 2025a, los Censos Económicos nacionales 2025b y Michoacán 2025c.
+- Comprobación mecánica contra `8de24b5`, la versión cuyas citas verificó la revisión independiente: aplicar el mismo remapeo a esa versión reproduce línea por línea los capítulos I, II, IV y las referencias actuales, y cada letra nueva nombra el mismo título que la anterior (0 discrepancias). Cada sufijo citado tiene entrada; exportador 9/9.
+- La explicación de la regla en las referencias ya describe el orden por fecha de APA 7 (hallazgo menor de la verificación CX-T01f).

@@ -94,7 +94,7 @@ Las fuentes externas se abrieron el 26 de noviembre de 2026; los PDF se leyeron 
 
 ### Letras de las referencias
 
-Los sufijos identifican las obras del mismo autor y año en orden alfabético por título, de acuerdo con APA 7.
+Los sufijos identifican las obras del mismo autor y año según APA 7: primero las que solo tienen año, en orden alfabético por título, y después las de fecha específica, en orden cronológico; el título desempata fechas iguales.
 
 ## Referencias del capítulo III
 
@@ -350,7 +350,7 @@ Las fuentes externas se cotejaron con las fichas del borrador, consultadas el 27
 
 ### Letras de las referencias del capítulo IV
 
-Las letras siguen el orden alfabético de los títulos en la bibliografía unificada; las citas de cada capítulo usan esas mismas letras.
+Las letras siguen ese mismo orden en la bibliografía unificada; las citas de cada capítulo usan esas mismas letras.
 
 ## Referencias del capítulo V
 

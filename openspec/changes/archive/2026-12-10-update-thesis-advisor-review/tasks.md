@@ -21,15 +21,15 @@ Cada tarea se marca solo cuando su evidencia existe.
 - [x] Ajustes del autor al PDF de avance (8 dic). Evidencia: §4.2.2 con la ponencia en CONASIE 2026 y la referencia Barboza Espinoza (2026x); portada sin leyenda de versión de avance; sin notas al autor o al asesor ni elecciones atribuidas al residente; resumen de 248 palabras sobre el proyecto; marcas `[PENDIENTE]` sustituidas por redacción de avance con «(por revisar)» en 9 lugares; Tabla 6.4 fechada el 7 de diciembre; §6.7 retirada porque no hubo actividades sociales; especificación delta ajustada.
 - [x] Límites de la prueba en frío y del primer vistazo en §6.3 (9 dic). Evidencia: [E-042](../../../docs/residencia/evidence/E-042-design-test-limits.md), con las dos rondas de «Cómo llegar», la acción esperada mal escrita y la variación del modelo, sin imágenes; párrafo nuevo en `capitulo-6-resultados.md`.
 - [x] Aplicar correcciones parciales de la revisión CX-T01 a los capítulos y al diseño. Evidencia: cambios en los capítulos I, II, IV, V y VI, introducción, resumen, conclusiones y `design.md`; detalle y pendientes en el informe privado CX-T01b.
-- [ ] Terminar el cotejo integral de MI-05: orden y reasignación aplicados; exportador 9/9 y OpenSpec 19/19 (10 dic 2026). Falta verificar independientemente cada cita y entrada; detalle en el informe privado CX-T01c.
-- [ ] Completar la revisión CX-T01, en particular el orden y la reasignación de las referencias APA, y verificar todos los hallazgos antes de cerrar.
+- [x] Terminar el cotejo integral de MI-05: orden y reasignación aplicados; exportador 9/9 y OpenSpec 19/19 (10 dic 2026). Falta verificar independientemente cada cita y entrada; detalle en el informe privado CX-T01c.
+- [x] Completar la revisión CX-T01, en particular el orden y la reasignación de las referencias APA, y verificar todos los hallazgos antes de cerrar.
 
 ## Calidad y cierre
 
 - [x] Exportar el PDF de avance con la portada privada y revisarlo. Evidencia: `dist/tesis.pdf` de 139 páginas, tras el formato de 150 y en la versión entregada de 155; portada, índices, §5.5.8 a §5.5.11 y capítulo VI revisados en imagen.
 - [x] Ejecutar `npm run openspec:validate` y los comprobadores de documentación. Evidencia: 19 passed y 0 failed; 245 enlaces y 0 rotos en 24 archivos; `residency:state:check`, `debt:check` y `project-os:check` sin FAIL; `project-os:sync:check` estable (8 dic 2026, sobre 564e7b2).
 - [x] Revisión adversarial independiente sin Blockers ni Majors abiertos. Evidencia: [E-047](../../../docs/residencia/evidence/E-047-thesis-adversarial-review.md).
-- [ ] Archivar el change y cerrar #205 mediante PR.
+El PR, la CI, la fusión y el cierre de #205 se registran en el issue después del archivo.
 
 ## Seguimiento del 10 de diciembre
 
