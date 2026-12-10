@@ -1393,6 +1393,13 @@
       });
     }
 
+    // Producción (10 dic): las ramas se descargan y se arman en un rato libre, unos segundos después de cargar, para que el
+    // primer paso a Atardecer no se trabe armándolas; no se hace con «Ahorro de datos».
+    if (!(navigator.connection && navigator.connection.saveData)) {
+      const precargar = () => window.setTimeout(() => (window.requestIdleCallback || ((fn) => window.setTimeout(fn, 0)))(loadSunsetBranches, { timeout: 4000 }), 6000);
+      if (document.readyState === "complete") precargar(); else window.addEventListener("load", precargar, { once: true });
+    }
+
     function applyAtmosphereAttr(next, durationMs, phase = "") {
       window.clearTimeout(durationResetTimer);
       const previous = currentAtmosphere;
