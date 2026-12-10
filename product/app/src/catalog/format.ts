@@ -3,6 +3,7 @@
 
 export { parseMoney } from '../../../shared/src/domain/money';
 import { Rational } from '../../../shared/src/domain/rational';
+import { localDate, SHOP_TIME_ZONE } from '../../../shared/src/domain/quote';
 
 const QUANTITY = /^\d{1,9}(?:\.\d{1,3})?$/;
 const QUOTE_QUANTITY = /^\d{1,9}(?:\.\d{1,7})?$/;
@@ -64,4 +65,84 @@ export function parseCount(text: string, max = 100_000, min = 1): number | null 
   if (!/^\d{1,6}$/.test(clean)) return null;
   const value = Number(clean);
   return value >= min && value <= max ? value : null;
+}
+
+const NBSP = '\u00A0';
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Keeps a figure with its unit or the word that introduces it, and the last two words of a line, so no figure or
+ * word stays alone on a second line (A-03): «10 tallos», «ganas $216», «por 10», «cotizamos hoy?». A joined run
+ * never grows past three words, so a long run still wraps instead of overflowing.
+ */
+export function keepTogether(text: string): string {
+  const joined = text
+    .replace(/(\$?\d(?:[\d.,]*\d)?%?) (?!(?:por|de|a|en|y|o)\b)(?=[\p{L}%])/gu, '$1' + NBSP)
+    .replace(/(^|[\s·])(ganas|pierdes|en|por|de|a) (?=[$\d])/giu, '$1$2' + NBSP);
+  const last = joined.lastIndexOf(' ');
+  if (last <= 0 || joined.slice(0, last).endsWith('·')) return joined;
+  const merged = joined.slice(0, last) + NBSP + joined.slice(last + 1);
+  const tail = merged.slice(merged.lastIndexOf(' ') + 1);
+  return tail.split(NBSP).length <= 3 ? merged : joined;
+}
+
+/** «2026-12-08» or an instant → «8 de diciembre» in the shop's time zone, with the year only when it is not the current one. */
+export function formatShopDate(value: string | Date, now: Date): string {
+  const calendar = typeof value === 'string' && CALENDAR_DATE.test(value) ? value : localInstantDate(value);
+  const match = calendar ? CALENDAR_DATE.exec(calendar) : null;
+  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
+  if (!match || !month || Number(match[3]) < 1 || Number(match[3]) > 31) return typeof value === 'string' ? value : '';
+  const day = `${Number(match[3])} de ${month}`;
+  return match[1] === localDate(now).slice(0, 4) ? day : `${day} de ${match[1]}`;
+}
+
+/**
+ * What the florist writes in a date field → «YYYY-MM-DD», or null. Takes «8 de diciembre», «8 dic», «8/12», each with an
+ * optional year, and the stored ISO form. Without a year it picks the occurrence nearest to `now`, so «3 de enero» in
+ * December is next January and «28 de noviembre» is last month.
+ */
+export function parseShopDate(text: string, now: Date): string | null {
+  const clean = text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  if (CALENDAR_DATE.test(clean)) return validCalendar(clean);
+  const named = /^(\d{1,2}) (?:de )?([a-z]{3,})\.?(?: (?:de |del )?(\d{4}))?$/.exec(clean);
+  const numeric = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}))?$/.exec(clean);
+  const monthIndex = named?.[2] ? MONTHS.findIndex((name) => name.normalize('NFD').startsWith(named[2] as string)) : numeric ? Number(numeric[2]) - 1 : -1;
+  const match = named ?? numeric;
+  if (!match || monthIndex < 0 || monthIndex > 11) return null;
+  const day = Number(match[1]);
+  const month = String(monthIndex + 1).padStart(2, '0');
+  const pad = (year: number) => `${year}-${month}-${String(day).padStart(2, '0')}`;
+  if (match[3]) return validCalendar(pad(Number(match[3])));
+  const today = localDate(now);
+  const year = Number(today.slice(0, 4));
+  const candidates = [year - 1, year, year + 1].map(pad).filter((iso) => validCalendar(iso) !== null);
+  const distance = (iso: string) => Math.abs(Date.parse(iso + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z'));
+  return candidates.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+}
+
+function validCalendar(iso: string): string | null {
+  const date = new Date(iso + 'T12:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+/** An instant → «11:17 p. m.» in the shop's time zone. */
+export function formatShopTime(value: string | Date): string {
+  const instant = typeof value === 'string' ? new Date(value) : value;
+  if (!Number.isFinite(instant.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: SHOP_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? '0');
+  const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${minute}${NBSP}${hour < 12 ? 'a.' + NBSP + 'm.' : 'p.' + NBSP + 'm.'}`;
+}
+
+/** An instant → «8 de diciembre · 11:17 p. m.». */
+export function formatShopDateTime(value: string, now: Date): string {
+  const date = formatShopDate(new Date(value), now);
+  return date ? `${date} · ${formatShopTime(value)}` : value;
+}
+
+function localInstantDate(value: string | Date): string | null {
+  const instant = typeof value === 'string' ? new Date(value) : value;
+  return Number.isFinite(instant.getTime()) ? localDate(instant) : null;
 }

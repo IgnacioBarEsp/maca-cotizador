@@ -16,21 +16,21 @@ describe('cotización para compartir', () => {
       notes: 'nota interna de prueba',
       imageKeys: ['0123456789abcdef0123456789abcdef'],
     };
-    const details = { description: 'Flores en tonos del alba', depositPercent: 50, privateNote: 'otra nota interna' };
+    const details = { description: 'Flores en tonos del alba', depositPercent: 50, privateNote: 'otra nota interna', now: new Date('2026-12-01T18:00:00Z') };
     const projection = buildSharedQuote(quote, details);
     expect(projection).toEqual({
       shopName: "MACA D'tallitos florales",
       title: 'Ramo amanecer',
       description: 'Flores en tonos del alba',
       finalPrice: '$267.89',
-      validity: '3 de diciembre de 2026',
-      deposit: '50 %',
+      validity: '3 de diciembre',
+      deposit: '$133.95',
     });
     const text = buildQuoteText(projection);
     expect(text).toContain('Flores en tonos del alba');
     expect(text).toContain('Total: *$267.89*');
-    expect(text).toContain('Válida hasta el 3 de diciembre de 2026.');
-    expect(text).toContain('Anticipo para reservar: 50 %.');
+    expect(text).toContain('Válida hasta el 3 de diciembre.');
+    expect(text).toContain('Anticipo para reservar: $133.95.');
     for (const internal of ['123.45', '240.01', 'Precio privado de prueba', '2.1067', 'Ramo sencillo', 'Flor centinela', 'Color interno de prueba', quote.clientPhone, quote.notes, quote.imageKeys[0], details.privateNote]) {
       expect(text).not.toContain(internal);
     }
@@ -39,8 +39,10 @@ describe('cotización para compartir', () => {
   it('omite una descripción vacía', () => {
     const projection = buildSharedQuote(
       { title: 'Ramo amanecer', finalPriceCents: 7900, validUntil: '2026-12-03' },
-      { description: '  ', depositPercent: 0 },
+      { description: '  ', depositPercent: 0, now: new Date('2025-12-01T18:00:00Z') },
     );
+    expect(projection.validity).toBe('3 de diciembre de 2026');
+    expect(buildQuoteText(projection)).not.toContain('Anticipo para reservar');
     expect(buildQuoteText(projection)).toContain('*Ramo amanecer*\nTotal: *$79.00*');
   });
 

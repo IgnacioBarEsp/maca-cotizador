@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { correctionStates, deliveriesOf, nextOrderState, orderLabel, type OrderState } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import { agendaDateTime } from '../order/agenda';
 import { PAYMENT_NAMES, paymentSummary, type Payment } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -25,6 +25,7 @@ type Panel = 'correction' | 'advance' | 'deposit' | 'delivery' | 'cancel' | 'pay
 export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedidos', onAgenda }: {
   api: SessionApi; order: OrderRecord; onBack: () => void; recovered: boolean; backLabel?: string; onAgenda: () => void;
 }) {
+  const [now] = useState(() => new Date());
   const [mode, setMode] = useState<Panel | null>(null);
   const [reason, setReason] = useState('');
   const [target, setTarget] = useState<OrderState | null>(null);
@@ -44,9 +45,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
     : needsAdvance ? 'Anotar anticipo' : state === 'en_produccion' && order.modality === 'envio' ? 'Marcar en espera de envío' : NEXT_ACTION[state];
   const locked = busy || !api.ordersEnabled;
   const balanceLabel = balance < 0n ? 'Pagado de más' : balance === 0n ? 'Liquidado' : 'Saldo';
-  const deliveryDay = new Date(order.deliveryDate + 'T12:00:00Z').toLocaleDateString('es-MX', {
-    weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC',
-  });
+  const deliveryDay = formatShopDate(order.deliveryDate, now);
   const timing = [deliveryDay, shift, order.deliveryTime].filter(Boolean).join(' · ');
   const address = order.modality === 'envio' && typeof order.fields.address === 'string' && order.fields.address !== '' ? order.fields.address : null;
   const correctable = api.ordersEnabled && earlier.length > 0;
@@ -197,6 +196,7 @@ export function OrderDetail({ api, order, onBack, recovered, backLabel = 'Pedido
 
 function OrderMovements({ order, payments, author }: { order: OrderRecord; payments: Payment[]; author?: string | null }) {
   const [expanded, setExpanded] = useState(false);
+  const [now] = useState(() => new Date());
   const movements = [
     { id: 'created', at: order.createdAt, title: 'Pedido guardado', detail: agendaDateTime(order.createdAt), note: null },
     ...order.stateHistory.map((change, index) => ({
@@ -212,7 +212,7 @@ function OrderMovements({ order, payments, author }: { order: OrderRecord; payme
     ...payments.map((payment) => ({
       id: 'payment-' + payment.id, at: payment.createdAt,
       title: (payment.reverses ? 'Pago anulado' : 'Pago') + ' · ' + formatMoney(payment.amountCents),
-      detail: [payment.effectiveDate, PAYMENT_NAMES[payment.method], payment.createdBy === author ? 'Lo anotaste tú' : 'Lo anotó tu socia'].join(' · '),
+      detail: [formatShopDate(payment.effectiveDate, now), PAYMENT_NAMES[payment.method], payment.createdBy === author ? 'Lo anotaste tú' : 'Lo anotó tu socia'].join(' · '),
       note: payment.note,
     })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   content: { gap: space.sm },
   group: { gap: space.xs },
   stateRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.xs },
-  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line, paddingHorizontal: space.xs },
+  actionRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderBottomWidth: 1, borderColor: color.line },
   actionSign: { ...type.heading, color: color.goldText },
   panel: { gap: space.sm },
   entry: { gap: space.xs },

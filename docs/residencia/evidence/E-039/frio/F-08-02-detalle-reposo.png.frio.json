@@ -1,0 +1,43 @@
+{
+  "captura": "02-detalle-reposo.png",
+  "sha256": "e900eb47e8bb7a96ab87ee6fbc1575523e2c1eba3e11b9074dd83f5ce3c76b7c",
+  "modelo": "alma-v2-frio",
+  "fecha": "2026-12-09T13:01:19.570Z",
+  "esperado": {
+    "proposito": "Detalle del pedido: ver cómo va este pedido y pasarlo al siguiente paso",
+    "accion_principal": "Empezar a armar"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Ver los detalles de un pedido ya confirmado para saber cuánto falta por pagar y qué materiales necesito.",
+    "accion_principal": "Abrir la lista de flores y materiales para empezar a armar el ramo físicamente en el taller.",
+    "dudas": [
+      "¿Por qué el saldo dice $422.50 si ya pagaron esa misma cantidad? ¿Significa que falta la otra mitad?",
+      "¿Qué información exacta aparece en 'Receta del ramo'?",
+      "¿A qué estado puedo regresar si toco 'Volver a un estado anterior'?",
+      "¿Por qué este pedido dice 'Práctica'?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario identifica correctamente el propósito de revisar el pedido y la acción principal de comenzar el armado.",
+  "primer_vistazo": {
+    "esperado": [
+      "el estado y el saldo del pedido",
+      "Anotar pago",
+      "Empezar a armar"
+    ],
+    "miro": [
+      "el número grande y oscuro en la parte inferior central",
+      "el recuadro rectangular con imagen en el centro",
+      "el texto grande y oscuro en la parte superior"
+    ],
+    "zonas": [
+      1,
+      0,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

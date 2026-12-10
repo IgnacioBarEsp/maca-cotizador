@@ -12,8 +12,8 @@ describe('importación del catálogo (CA-CAT-07)', () => {
     expect(result.rows).toBe(7);
     expect(result.drafts.map((draft) => draft.line)).toEqual([2, 3, 4, 7, 8]);
     expect(result.invalid).toEqual([
-      { line: 5, reason: expect.stringContaining('tipo “planta” no válido') },
-      { line: 6, reason: expect.stringContaining('precio “abc” no válido') },
+      { line: 5, reason: expect.stringContaining('tipo «planta» no válido') },
+      { line: 6, reason: expect.stringContaining('precio «abc» no válido') },
     ]);
     expect(result.duplicates).toEqual([{ line: 7, name: 'ROSA FICTICIA', firstLine: 2 }]);
     // No row is lost: every data row is a draft or an invalid entry.

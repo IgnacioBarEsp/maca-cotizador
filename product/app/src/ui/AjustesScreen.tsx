@@ -233,14 +233,14 @@ export function AjustesScreen({
         <View style={styles.divider}>
           {rows.map(({ page, title, detail, value }, index) => (
             <View key={page} style={index > 0 ? styles.divider : undefined}>
-              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'tu ganancia'].filter(Boolean).join('. ')}
+              <Tap wide instant style={styles.row} accessibilityLabel={[title, detail, value, page === 'precios' && value && 'sobre tu costo'].filter(Boolean).join('. ')}
                 onPress={() => { api.setMessage(''); selectPage(page); }}>
                 <View style={styles.copy}>
                   <Text style={type.heading}>{title}</Text>
                   {detail && <Text style={page === 'preferencias' ? styles.preferenceDetail : type.small}>{detail}</Text>}
                 </View>
                 {value && page === 'precios' ? <View style={styles.pricingValue}>
-                  <Text style={type.heading}>{value}</Text><Text style={type.small}>tu ganancia</Text>
+                  <Text style={type.heading}>{value}</Text><Text style={type.small}>sobre tu costo</Text>
                 </View> : <Icon name="chevron" size={14} tint={color.muted} />}
               </Tap>
             </View>
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   row: { minHeight: TARGET, paddingVertical: space.md, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   copy: { flex: 1, gap: 2 },
   pricingValue: { alignItems: 'flex-end', maxWidth: '36%' },
-  preferenceDetail: { ...type.small, fontSize: 12, lineHeight: 18 },
+  preferenceDetail: { ...type.small },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   datesSection: { paddingTop: space.md, gap: space.xs },
   dateRow: { minHeight: TARGET, paddingVertical: space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },

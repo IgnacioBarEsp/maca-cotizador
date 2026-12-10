@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "app-soul-foundations",
+  "date": "2026-12-09",
+  "kind": "remediation",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "#208, ola 1 del alma (E-039): cifras enteras, una sola forma de fecha, margen de 20, un solo subrayado (EditableUnderline), sin type.label, nombres que concuerdan («Armando», «Empezar a armar», el regreso con el título real, «»), los arreglos de D8 y el moño rediseñado con su largo medido (pathLength). Todo lo nuevo se usa: editableLine, editableInputLine y EditableUnderline en cinco pantallas; pathLength en GOLD_DRAWINGS. type.label se borra del tema y el contrato lo vigila. No se captura deuda nueva porque el plan product-roadmap está en 4/5. Lo que queda fuera de la ola (la familia de contorno, la acción del pedido en su lugar, el eyebrow en mayúsculas de «Total capturado») va a la ola 2 y a la fase C de alma v2, no a la deuda."
+}

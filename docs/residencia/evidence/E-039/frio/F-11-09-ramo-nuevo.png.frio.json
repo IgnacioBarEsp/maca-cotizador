@@ -1,0 +1,42 @@
+{
+  "captura": "09-ramo-nuevo.png",
+  "sha256": "102f954c6977674145609d3d194996d5303f05cb15513b9ea6a528f74cffcc83",
+  "modelo": "alma-v2-frio",
+  "fecha": "2026-12-09T12:58:59.246Z",
+  "esperado": {
+    "proposito": "Ficha de un ramo nuevo: escribir su nombre y su receta",
+    "accion_principal": "Guardar ramo"
+  },
+  "contexto": null,
+  "pregunta": null,
+  "entendio": {
+    "proposito": "Para crear y registrar un nuevo ramo en mi catálogo con sus componentes, tamaño y foto.",
+    "accion_principal": "Se guarda el nuevo ramo creado para que aparezca disponible en la sección de Catálogo y pueda usarlo para cotizar.",
+    "dudas": [
+      "¿Cómo se calcula el precio automáticamente al agregar las flores?",
+      "¿Qué tipos de 'insumos' puedo incluir exactamente?",
+      "¿Dónde se aplica mi factor de multiplicación en esta pantalla?"
+    ]
+  },
+  "veredicto": "PASA",
+  "motivo": "El usuario comprende correctamente que el propósito es crear un nuevo ramo con sus componentes y la acción de guardarlo en el catálogo.",
+  "primer_vistazo": {
+    "esperado": [
+      "el nombre del ramo",
+      "Agregar flor o insumo",
+      "Guardar ramo"
+    ],
+    "miro": [
+      "la ilustración rectangular grande de color crema y verde en la parte superior central",
+      "el recuadro horizontal largo y blanco con borde oscuro en el centro",
+      "la barra de navegación pequeña con iconos grises en la base inferior"
+    ],
+    "zonas": [
+      0,
+      1,
+      0
+    ],
+    "veredicto": "PASA",
+    "motivo": "La acción no aparece entre las primeras zonas."
+  }
+}

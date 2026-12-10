@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 208,
+  "change": "app-soul-foundations",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · OpenSpec local en modo estricto, 20 de 20 con el change abierto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Propuesta, TLDR, línea base, diseño, tareas, deltas de product-experience y product-orders, readiness, revisión del estado de la residencia, assessment de deuda y E-039 con su entrada en el índice de evidencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Enlaces relativos de E-039 a sus capturas de E-039/, al assessment de deuda, a las protopersonas y al change verificados.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · docs/residencia/evidence/README.md → E-039.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Separa PASS, WARN, SKIP y señales; solo datos ficticios; los Minors abiertos y las preguntas para Ignacio quedan a la vista.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · App 55 archivos y 591 pruebas de Vitest (WARN: el timeout conocido de #201 bajo carga, pasa solo), shared 111 de 111 y tsc; recorridos de Edge de 100 pasos antes y después a 360 × 800 y 320 × 560.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Los nombres accesibles siguen: «Editar nombre, …», «Precio de venta base, …», «Sin precio calculado»; la línea nativa no se anuncia (pointerEvents none); áreas de toque de 48 px conservadas en el margen de 20. TalkBack queda en SKIP para el lote de APK.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Capturas de Edge antes y después comparadas con el diseño cerrado de #127 y la tabla D8; contrato de diseño con 25 casos negativos nuevos entre el contrato y el vocabulario.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Edge a 360 × 800 y 320 × 560 en los 100 pasos: sin desborde horizontal ni cifras solas después de la ola (antes: 7 y 18 avisos).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · El diff del change no cambia package.json ni archivos de bloqueo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md · Sin secretos, sin datos reales y sin archivos de docs/residencia/private/; capturas con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/app-soul-foundations/proposal.md",
+      "justification": "Issue #208, ola 1 de #127; Ignacio cerró el diseño de #127 el 9 dic 2026 («Armando», «Empezar a armar», «× 2.6 sobre tu costo» y el moño rediseñado).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/app-soul-foundations/proposal.md",
+      "justification": "Superficies documentation y ui; product/shared solo cambia la etiqueta visible de en_produccion y las comillas del importador, sin cambiar valores guardados, el Worker, D1 ni dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+      "justification": "Capturas de Edge comparadas con los hallazgos A-03 a A-27, la tabla D8 y el prototipo del moño elegido; A-16 se corrigió tras la revisión con su lectura literal.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+      "justification": "Verificado en Edge: nombres accesibles de la ficha del ramo, de la clienta y del pedido, y el foco del nombre en su lugar. TalkBack y el Galaxy S21 quedan en SKIP para el siguiente lote de APK.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+      "justification": "Revisión de código y diseño con contexto limpio el 9 dic 2026 (revisor de Claude; Codex, kimi y big-pickle sin cuota): 0 Blockers, 1 Major corregido (M1), 5 Minors (m4 y m5 corregidos, m1 y m3 sin cambio por el diseño aprobado, m2 abierto) y 5 Questions (Q1 y Q3 corregidas; Q2, Q4 y Q5 para Ignacio en el PR).",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+      "justification": "E-039, TLDR, línea base, diseño y specs revisados; cada decisión enlaza la elección de Ignacio o el hallazgo que corrige.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+      "justification": "E-039 registra la lectura literal de A-16, la línea nativa de M1, que m1 y m3 siguen al diseño aprobado, el eyebrow en mayúsculas que queda para la ola 2 y las preguntas Q2, Q4 y Q5.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+      "justification": "El ramo nuevo conserva «—» sin precio, el reintento del guardado usa el mismo id y los estados de error y guardado de las fichas siguen; el cambio no toca carga ni red.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR del change; en_produccion conserva su valor guardado y no hay datos, contratos ni dependencias que migrar.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+    "justification": "El cambio toca textos, estilos y un dibujo; las acciones y los estados guardados siguen iguales, comprobado en los recorridos."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-039-app-soul-foundations.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

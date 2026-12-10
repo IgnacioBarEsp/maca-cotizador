@@ -128,7 +128,7 @@ function SecretKeyGate({ api }: { api: SessionApi }) {
     <Welcome
       title={creating ? 'Bienvenida a MACA' : locked ? 'MACA se bloqueó' : 'Hola de nuevo'}
       body={creating
-        ? 'Crea tu clave secreta: protege tus precios y tus clientes en este navegador. Usa 10 letras o más; por ejemplo, tres palabras que recuerdes. Si la olvidas, se borra lo de este navegador y vuelves a entrar con tu cuenta.'
+        ? 'Tu clave protege tus precios. Si la olvidas, este navegador se borra.'
         : locked
           ? 'Pasaron cinco minutos sin uso. Escribe tu clave para seguir; nada se perdió.'
           : 'Escribe tu clave secreta para abrir MACA.'}
@@ -299,7 +299,7 @@ function Shell({ api }: { api: SessionApi }) {
       </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
-          backLabel={quote ? 'Cotización' : history ? 'Tus cotizaciones' : tabLabel}
+          backLabel={quote ? 'Cotización aceptada' : history ? 'Tus cotizaciones' : tabLabel}
           onBack={() => setOpenOrderId(null)}
           onAgenda={() => { setOpenOrderId(null); setQuote(null); setHistory(false); setPickingBouquet(null); setTab('pedidos'); }} />
       ) : (

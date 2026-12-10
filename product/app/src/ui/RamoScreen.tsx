@@ -15,7 +15,7 @@ import { takePhoto } from '../platform/photo';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
-  BackBar, Body, Button, ConfirmWindow, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
+  BackBar, Body, Button, ConfirmWindow, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
   useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
@@ -262,7 +262,8 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     ? (mainFactor ? basePreview.totals.references.find((entry) => entry.factorId === mainFactor.id)?.priceCents : basePreview.totals.references[0]?.priceCents) ?? null
     : null;
 
-  const look = bouquetFor(model?.id ?? (name || 'nuevo'));
+  const [bouquetId] = useState(() => model?.id ?? Crypto.randomUUID());
+  const look = bouquetFor(bouquetId);
   const snapshot = JSON.stringify({
     name, description, photoKey, active, sizes,
     lines: lines.map((line) => [line.materialId, line.measure, line.qty, line.alternatives, line.note]),
@@ -437,10 +438,10 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         setPendingPhoto(null);
       }
       const result = await api.change((deps) =>
-        saveModel(deps, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, active }, base),
+        saveModel(model ? deps : { ...deps, newId: () => bouquetId }, model?.id ?? null, { name, description, photoKey, recipe, variants: variantList, active }, base),
       );
       if (!result) return;
-      onDone(result.duplicates.length > 0 ? `Se guardó “${name.trim()}”. Ojo: ya había otro ramo con ese nombre.` : `Se guardó “${name.trim()}”.`);
+      onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'No se pudo guardar el ramo.');
     } finally {
@@ -477,7 +478,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     setSaving(true);
     try {
       const ok = await api.change((deps) => removeModel(deps, model.id).then(() => true));
-      if (ok) onDone(`Se borró “${model.name}”.`);
+      if (ok) onDone(`Se borró «${model.name}».`);
     } finally {
       writing.current = false;
       setSaving(false);
@@ -496,7 +497,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     setSaving(true);
     try {
       const ok = await api.change((deps) => setActive(deps, 'model', model.id, !model.active).then(() => true));
-      if (ok) onDone(model.active ? `“${model.name}” ya no se ofrece al cotizar.` : `“${model.name}” se ofrece otra vez.`);
+      if (ok) onDone(model.active ? `«${model.name}» ya no se ofrece al cotizar.` : `«${model.name}» se ofrece otra vez.`);
     } finally {
       writing.current = false;
       setSaving(false);
@@ -588,8 +589,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
             ) : (
               <Tap ref={control('nameButton')} instant disabled={saving} accessibilityLabel={`Nombre del ramo, ${name}`}
                 onPress={() => setPanel('name')} style={styles.nameRow}>
-                <Text style={styles.nameText}>{name}</Text>
-                <Icon name="pencil" size={14} />
+                <EditableUnderline style={styles.nameText}>{name}</EditableUnderline>
               </Tap>
             )}
           </View>
@@ -768,13 +768,15 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         </View>
 
         <View style={styles.sizes}>
-          <View style={styles.sizeRow}>
-            <View style={styles.sizeLeft}>
-              <Text style={styles.sizeLabel}>Normal</Text>
-              <Text style={type.small}>base</Text>
+          {sizes.length > 0 && (
+            <View style={styles.sizeRow}>
+              <View style={styles.sizeLeft}>
+                <Text style={styles.sizeLabel}>Normal</Text>
+                <Text style={type.small}>base</Text>
+              </View>
+              <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
             </View>
-            <Text style={styles.sizePrice}>{basePriceCents !== null ? formatMoney(basePriceCents) : '—'}</Text>
-          </View>
+          )}
           {sizes.map((size, index) => {
             const mult = parseMultiplier(size.multiplier);
             const sizeResult = linesValid && mult !== null
@@ -905,12 +907,12 @@ const styles = StyleSheet.create({
   gapXs: { gap: space.xs },
   gapSm: { gap: space.sm },
   deleteRow: { paddingTop: space.xs, alignItems: 'flex-start' },
-  titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm },
-  nameColumn: { flexGrow: 1, flexShrink: 1, minWidth: 160 },
+  titleRow: { gap: space.xs },
+  nameColumn: { minWidth: 0 },
   nameRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  nameText: { ...type.display, flexShrink: 1, textDecorationLine: 'underline', textDecorationColor: color.clientEditable },
-  nameInput: { ...type.display, ...textInputTarget, flex: 1, padding: 0, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable },
-  titlePrice: { ...type.display, flexShrink: 0, fontVariant: ['tabular-nums'] },
+  nameText: { ...type.display },
+  nameInput: { ...type.display, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
+  titlePrice: { ...type.display, fontVariant: ['tabular-nums'] },
   recipe: { borderTopWidth: 1, borderColor: color.line },
   linePanel: { paddingVertical: space.sm, gap: space.sm },
   search: { gap: space.xs },
@@ -926,7 +928,7 @@ const styles = StyleSheet.create({
   sizeLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.xs },
   sizeRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   sizeLabel: { ...type.heading },
-  sizeInput: { ...textInputTarget, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink, paddingHorizontal: 2, borderBottomWidth: 1.5, borderBottomColor: color.clientEditable },
+  sizeInput: { ...textInputTarget, fontFamily: fontAssets.sans, fontSize: 15, color: color.ink, paddingHorizontal: 2, ...editableInputLine },
   sizeNameInput: { minWidth: 74, flexShrink: 1 },
   sizeMultInput: { width: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
   invalidInput: { borderBottomColor: color.danger },

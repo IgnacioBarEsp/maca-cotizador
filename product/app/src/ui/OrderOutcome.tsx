@@ -6,7 +6,7 @@ import type { OrderRecord } from '../order/repository';
 import { cancelOrder, deliverOrder, shopTime } from '../order/state';
 import type { SessionApi } from '../shell/useSession';
 import { ActionRow, ActionRows, Body, Button, Heading, Notice } from './kit';
-import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
+import { OrderDisclosure, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { space } from './theme';
 
 const OUTCOMES = { '': '', credito: 'Crédito', reembolso: 'Reembolso', ninguno: 'Ninguno' };
@@ -32,8 +32,8 @@ export function OrderOutcome({ api, order, mode, busy, run, onBack }: {
           {receiverRequired && <OrderWrite plainLabel label="Quién recibió el ramo" emphasis="name" editable={!busy} value={name} onChangeText={setName} />}
           {shipping && <OrderWrite plainLabel label="Relación con la persona destinataria" editable={!busy} value={relation} onChangeText={setRelation} />}
           <View style={styles.time}>
-            <View style={styles.date}><OrderWrite plainLabel label="Fecha de entrega" editable={!busy} value={date} onChangeText={setDate} /></View>
-            <View style={styles.hour}><OrderWrite plainLabel label="Hora" emphasis="date" editable={!busy} value={time} onChangeText={setTime} /></View>
+            <View style={styles.date}><ShopDateWrite plainLabel label="Fecha de entrega" emphasis="when" now={today} editable={!busy} value={date} onDate={setDate} /></View>
+            <View style={styles.hour}><OrderWrite plainLabel label="Hora" emphasis="when" editable={!busy} value={time} onChangeText={setTime} /></View>
           </View>
         </View>
         <Button variant="quiet" label="Confirmar entrega" disabled={busy || (receiverRequired && !name.trim()) || (shipping && !relation.trim())}

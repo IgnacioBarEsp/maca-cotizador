@@ -1,5 +1,5 @@
 import { orderLabel } from '../../../shared/src/domain/order';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDate } from '../catalog/format';
 import { paymentSummary, type Payment } from './payments';
 import type { OrderRecord } from './repository';
 
@@ -11,9 +11,9 @@ export function receiptPhotoKey(order: OrderRecord, consent: boolean): string | 
   return keys.find((key) => /^[a-f0-9]{32}$/.test(key)) ?? null;
 }
 
-export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: string, chosenPhotoKey?: string | null) {
+export function projectReceipt(order: OrderRecord, payments: Payment[], shift?: string, chosenPhotoKey?: string | null, now: Date = new Date()) {
   const { balance, paid } = paymentSummary(order.totalCents, payments);
-  const date = order.deliveryDate.split('-').reverse().join('/');
+  const date = formatShopDate(order.deliveryDate, now);
   return {
     brand: BRAND,
     folio: order.folio,
