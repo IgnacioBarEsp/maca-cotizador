@@ -56,7 +56,9 @@ Por su actividad principal, la empresa corresponde a la clase 466312, «Comercio
 
 A diferencia de un comercio que solo revende, la florería diseña y arma cada arreglo. La Tabla 2.1 resume sus productos y servicios.
 
-**Tabla 2.1.** Productos y servicios de MACA D'tallitos.
+**Tabla 2.1**
+
+*Productos y servicios de MACA D'tallitos*
 
 | Línea | Descripción |
 |---|---|
@@ -67,11 +69,11 @@ A diferencia de un comercio que solo revende, la florería diseña y arma cada a
 | Entrega | Recolección en la tienda o envío a domicilio en Zamora y en la zona centro de Jacona, con un costo según la zona y en dos turnos |
 | Pedidos de plataforma | Arreglos que llegan por la plataforma de afiliación con su propia receta, su horario de entrega, el mensaje de la tarjeta y una lista de verificación |
 
-Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H4, H6 y H7 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de la evidencia E-007, hallazgos H1, H4, H6 y H7 (Barboza Espinoza, 2026g).
 
 **Materiales.** El listado de la florería clasifica sus materiales en flores, surtidos, eucaliptos e insumos, con variantes en la forma de escribir un mismo nombre entre fuentes. Las recetas usan unidades distintas: tallo, paquete, fracción de paquete, varita, manojo, pliego de papel, cuadro de pellón y metro de listón. Lo que se compra por paquete variable, como el follaje, el surtido y algunas flores, se captura como fracción del paquete; lo demás, por pieza (Barboza Espinoza, 2026g). Esta variedad de unidades es una de las razones por las que la receta no se puede capturar como una simple lista de piezas.
 
-**Precio.** Como se expuso en el capítulo I, el precio de compra de la flor cambia con la temporada, y las usuarias ajustan el precio final con su criterio sobre tres precios de referencia que calcula su hoja. Los factores y los precios de la empresa no se reproducen en este documento.
+**Precio.** Como se expuso en el capítulo I, el precio de compra de la flor cambia con la temporada, y las usuarias ajustan el precio final con su criterio sobre tres precios de referencia que calcula su hoja. Los precios y las recetas de la empresa no se reproducen en este documento; de los factores solo aparecen los tres valores de partida que usa la comparación de la Tabla 6.2.
 
 ## 2.3 Ubicación y mercado
 
@@ -79,11 +81,11 @@ Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H4, H6
 
 La florería se encuentra en el municipio de Zamora, en el estado de Michoacán de Ocampo.
 
-El domicilio y el croquis de la tienda se incluyen en la versión que se entrega al ITESZ, a partir del expediente privado de la residencia. Por privacidad, no forman parte de la versión de trabajo de este documento.
+El domicilio de la tienda consta en los formatos del expediente de la residencia. Por privacidad, no se reproduce en este documento.
 
 El municipio se ubica entre los paralelos 19°56' y 20°07' de latitud norte y entre los meridianos 102°07' y 102°25' de longitud oeste, a una altitud de entre 1 600 y 2 400 metros. Colinda, entre otros, con el municipio de Jacona, al sur y al oeste (INEGI, 2010). En 2020 Zamora tenía 204 860 habitantes y era el tercer municipio más poblado del estado, después de Morelia y Uruapan (INEGI, 2021, diapositiva 19).
 
-Zamora y Jacona forman la zona metropolitana de Zamora, que en 2020 sumaba 273 641 habitantes: 204 860 en Zamora y 68 781 en Jacona (Secretaría de Desarrollo Agrario, Territorial y Urbano [SEDATU] et al., s.f., pp. 226–227). La florería envía a todo Zamora y solo a la zona centro de Jacona (Barboza Espinoza, 2026g); es decir, su cobertura de envíos queda dentro de esa zona metropolitana.
+Zamora y Jacona forman la zona metropolitana de Zamora, que en 2020 sumaba 273 641 habitantes: 204 860 en Zamora y 68 781 en Jacona (Secretaría de Desarrollo Agrario, Territorial y Urbano [SEDATU] et al., s. f., pp. 226–227). La florería envía a todo Zamora y solo a la zona centro de Jacona (Barboza Espinoza, 2026g); es decir, su cobertura de envíos queda dentro de esa zona metropolitana.
 
 ### 2.3.2 Mercado y clientes
 
@@ -91,7 +93,9 @@ Los clientes llegan por cinco canales: Instagram, WhatsApp, Facebook, la visita 
 
 Para el diseño del sistema se construyeron cuatro arquetipos de cliente a partir de la evidencia (Tabla 2.2). Son protopersonas, es decir, descripciones de diseño basadas en lo observado. No son segmentos medidos, y sus rasgos marcados como supuestos se validan con las usuarias (Barboza Espinoza, 2026r).
 
-**Tabla 2.2.** Arquetipos de cliente de MACA D'tallitos.
+**Tabla 2.2**
+
+*Arquetipos de cliente de MACA D'tallitos*
 
 | Arquetipo | Qué busca | Cómo se relaciona hoy con la florería |
 |---|---|---|
@@ -100,7 +104,7 @@ Para el diseño del sistema se construyeron cuatro arquetipos de cliente a parti
 | El cliente recurrente | Que la florería recuerde sus compras y le dé un trato o un descuento | Vuelve a comprar; algunos testimonios dicen que volverán a hacerlo |
 | El remitente a distancia y su destinatario | Que el ramo llegue al domicilio correcto, en el turno acordado y con el mensaje correcto | Encarga desde otra ciudad o por la plataforma, liquida antes del envío y espera la constancia de la entrega |
 
-Fuente: elaboración propia a partir de las protopersonas del proyecto (Barboza Espinoza, 2026r) y de la evidencia E-007 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de las protopersonas del proyecto (Barboza Espinoza, 2026r) y de la evidencia E-007 (Barboza Espinoza, 2026g).
 
 **Temporadas.** La demanda de la florería varía a lo largo del año. Su hoja tenía una columna de precios para el 14 de febrero, y las usuarias suben los precios de la flor solo en temporada alta (Barboza Espinoza, 2026g). Por eso el sistema prevé reportes de temporada, por ejemplo, de San Valentín o del Día de las Madres (Barboza Espinoza, 2026e). La sección 2.7.2 sitúa estas fechas en el contexto nacional.
 
@@ -108,13 +112,17 @@ Fuente: elaboración propia a partir de las protopersonas del proyecto (Barboza 
 
 La organización es pequeña y horizontal. No hay departamentos: la titular y la socia comparten las funciones de atención, cotización, producción y coordinación de entregas. Una persona de la tienda apoya con el cobro en efectivo y la entrega de recolecciones. Los envíos se hacen con un repartidor, en taxi o por otro medio (Barboza Espinoza, 2026g). La Figura 2.1 muestra esta estructura y la posición del residente, que es externo a la operación, y la Tabla 2.3 detalla los roles.
 
-**Figura 2.1.** Estructura organizacional de MACA D'tallitos.
+**Figura 2.1**
+
+*Estructura organizacional de MACA D'tallitos*
 
 ![Organigrama: dirección compartida de la titular y la socia, tres funciones, apoyo externo y residencia](figuras/figura-2-1-organizacion.png)
 
-Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g) y de las decisiones D-003 y D-014 (Barboza Espinoza, 2026e). La estructura se dedujo del proceso observado; en el formulario del 12 de agosto la empresa prefirió revisar los roles en conversación con el residente.
+*Nota.* Elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g) y de las decisiones D-003 y D-014 (Barboza Espinoza, 2026e). La estructura se dedujo del proceso observado; en el formulario del 12 de agosto la empresa prefirió revisar los roles en conversación con el residente.
 
-**Tabla 2.3.** Roles que intervienen en la cotización y en los pedidos.
+**Tabla 2.3**
+
+*Roles que intervienen en la cotización y en los pedidos*
 
 | Rol | Funciones en el proceso actual | Relación con el sistema |
 |---|---|---|
@@ -124,7 +132,7 @@ Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 20
 | Repartidor o taxi | Lleva los envíos a domicilio | No usa el sistema. El pedido registra el medio de entrega y su costo |
 | Cliente | Solicita, elige, paga y recibe o recoge | No usa el sistema. Recibe la cotización y el comprobante que se le comparten, sin costos internos |
 
-Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g) y de las decisiones D-003, D-014 y D-016 (Barboza Espinoza, 2026e).
+*Nota.* Elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g) y de las decisiones D-003, D-014 y D-016 (Barboza Espinoza, 2026e).
 
 **Lugares y dispositivos.** El trabajo no ocurre en un solo lugar. Las usuarias cotizan y responden mensajes en la tienda y también desde casa. Usan una tablet para la hoja de cálculo y el teléfono para Instagram y WhatsApp. La producción se apoya en un pizarrón donde se pegan las notas de los pedidos, cuando se escriben (Barboza Espinoza, 2026g, 2026r).
 
@@ -132,13 +140,17 @@ Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 20
 
 El proceso se reconstruyó con dos videos que la florería grabó sobre su forma de trabajar, siete capturas de pantalla y sus publicaciones de Instagram. Se marcó como confirmado porque lo muestran varias fuentes (Barboza Espinoza, 2026g, hallazgo H1). La Figura 2.2 muestra el flujo, y la Tabla 2.4 detalla qué herramienta se usa y qué queda registrado en cada etapa.
 
-**Figura 2.2.** Flujo actual de cotización y pedido en MACA D'tallitos.
+**Figura 2.2**
+
+*Flujo actual de cotización y pedido en MACA D'tallitos*
 
 ![Flujo por carriles: cliente, la titular o la socia y la persona de tienda, en nueve pasos](figuras/figura-2-2-flujo-actual.png)
 
-Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H6 y H7 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de la evidencia E-007, hallazgos H1, H6 y H7 (Barboza Espinoza, 2026g).
 
-**Tabla 2.4.** Herramientas y registros en cada etapa del proceso actual.
+**Tabla 2.4**
+
+*Herramientas y registros en cada etapa del proceso actual*
 
 | Etapa | Qué se hace | Herramienta | Qué queda registrado |
 |---|---|---|---|
@@ -152,11 +164,13 @@ Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H6 y H
 | 8. Coordinación | El día previo se acuerda la hora de recolección | Chat | La conversación |
 | 9. Entrega y liquidación | Se cobra el saldo y se entrega o se envía | Tienda, repartidor o taxi | La nota, cuando existe |
 
-Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H3, H5 y H8 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de la evidencia E-007, hallazgos H1, H3, H5 y H8 (Barboza Espinoza, 2026g).
 
 **La nota del pedido.** Los campos de la nota a mano (Tabla 2.5) muestran qué datos registra hoy la florería en un pedido, cuando la escribe.
 
-**Tabla 2.5.** Campos de la nota del pedido escrita a mano.
+**Tabla 2.5**
+
+*Campos de la nota del pedido escrita a mano*
 
 | Grupo | Campos |
 |---|---|
@@ -166,11 +180,13 @@ Fuente: elaboración propia a partir de la evidencia E-007, hallazgos H1, H3, H5
 | Entrega | Recolección o envío, horario, domicilio y referencias; medio de entrega (taxi, repartidor u otro), su costo y quién recibe |
 | Estado | Pagado y entregado |
 
-Fuente: evidencia E-007, hallazgo H5 (Barboza Espinoza, 2026g). No se reproduce el ejemplo real.
+*Nota.* Evidencia E-007, hallazgo H5 (Barboza Espinoza, 2026g). No se reproduce el ejemplo real.
 
 **Reglas de compra publicadas.** La florería publica en Instagram las condiciones con las que acepta y entrega un pedido (Tabla 2.6). Esas reglas condicionan el proceso desde el apartado hasta la entrega. Algunas se contradicen entre publicaciones, y en la práctica tienen excepciones.
 
-**Tabla 2.6.** Reglas de compra que la florería publica.
+**Tabla 2.6**
+
+*Reglas de compra que la florería publica*
 
 | Tema | Regla publicada |
 |---|---|
@@ -184,13 +200,15 @@ Fuente: evidencia E-007, hallazgo H5 (Barboza Espinoza, 2026g). No se reproduce 
 | Variaciones aceptadas | No se consideran error la variación natural de la flor, su sustitución por una similar con aviso al cliente ni la variación del papel dentro de la misma gama |
 | Contradicciones | La hora de inicio del primer turno, la existencia de reembolsos y los horarios de atención difieren entre publicaciones |
 
-Fuente: evidencia E-007, hallazgo H6, a partir de las publicaciones de Instagram capturadas el 11 de agosto y el 2 de septiembre de 2026 (Barboza Espinoza, 2026g). Se omiten los porcentajes y los plazos exactos hasta contar con el consentimiento de la empresa para reproducirlos.
+*Nota.* Evidencia E-007, hallazgo H6, a partir de las publicaciones de Instagram capturadas el 11 de agosto y el 2 de septiembre de 2026 (Barboza Espinoza, 2026g). Se omiten los porcentajes y los plazos exactos hasta contar con el consentimiento de la empresa para reproducirlos.
 
 ## 2.6 Problemática en su contexto
 
 En el capítulo I se definieron y se priorizaron siete problemas (Tabla 1.2). Aquí no se repiten: se ubica cada uno en la etapa del proceso donde surge y se señala la condición del contexto que lo sostiene (Tabla 2.7).
 
-**Tabla 2.7.** Problemas del capítulo I ubicados en el proceso actual.
+**Tabla 2.7**
+
+*Problemas del capítulo I ubicados en el proceso actual*
 
 | Problema (Tabla 1.2) | Etapas (Tabla 2.4) | Condición del contexto que lo sostiene |
 |---|---|---|
@@ -202,7 +220,7 @@ En el capítulo I se definieron y se priorizaron siete problemas (Tabla 1.2). Aq
 | P6. El precio se ajusta con cálculos mentales y la hoja tiene errores | 3 | El precio de compra de la flor cambia por temporada. La hoja tiene pestañas con esquemas distintos y errores latentes, y el criterio para fijar el precio lo tienen solo la titular y la socia |
 | P7. Las reglas de compra se envían en cada conversación | 5 y 9 | Las reglas están repartidas en varias publicaciones, algunas contradictorias, y en la práctica tienen excepciones |
 
-Fuente: elaboración propia a partir de la Tabla 1.2 y de la evidencia E-007, hallazgos H1 a H8 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de la Tabla 1.2 y de la evidencia E-007, hallazgos H1 a H8 (Barboza Espinoza, 2026g).
 
 El contexto presenta, además, cuatro condiciones que explican por qué esos problemas persisten y que el diseño debe atender:
 
@@ -223,14 +241,14 @@ MACA D'tallitos es una microempresa, el tipo que predomina en Michoacán, en un 
 
 ### 2.7.2 La floricultura y la demanda por temporadas
 
-En 2023 la producción de flores del país tuvo un valor de 8 173 millones de pesos, 8.4 % más que en 2022, y el Estado de México generó el 75.6 % de ese valor (Servicio de Información Agroalimentaria y Pesquera [SIAP], s.f., p. 3).
+En 2023 la producción de flores del país tuvo un valor de 8 173 millones de pesos, 8.4 % más que en 2022, y el Estado de México generó el 75.6 % de ese valor (Servicio de Información Agroalimentaria y Pesquera [SIAP], s. f., p. 3).
 
 Hay que distinguir entre producción y comercialización:
-- **Producción.** Por volumen, el crisantemo fue la flor más producida en 2023 (38.6 % de las flores), seguido de la rosa (32.9 %) y de la gladiola (19.1 %). Michoacán es uno de los siete estados productores de gladiola, con el 8.4 % de su producción (SIAP, s.f., pp. 4 y 7).
+- **Producción.** Por volumen, el crisantemo fue la flor más producida en 2023 (38.6 % de las flores), seguido de la rosa (32.9 %) y de la gladiola (19.1 %). Michoacán es uno de los siete estados productores de gladiola, con el 8.4 % de su producción (SIAP, s. f., pp. 4 y 7).
 - **Comercialización.** Como se señaló en el capítulo I, la rosa es la flor que más se comercializa en el país, y el uso más común de la flor cortada es la floristería (SIAP, 2023).
 
 La demanda se concentra en ciertas fechas:
-- **San Valentín.** En febrero aumenta la demanda de ciertas flores, en particular de la rosa, y en 2023 febrero fue el mes con la mayor disponibilidad de rosa en el mercado (SIAP, 2025). Febrero es también uno de los meses con mayor producción de rosa y de gerbera (SIAP, s.f., p. 8).
+- **San Valentín.** En febrero aumenta la demanda de ciertas flores, en particular de la rosa, y en 2023 febrero fue el mes con la mayor disponibilidad de rosa en el mercado (SIAP, 2025). Febrero es también uno de los meses con mayor producción de rosa y de gerbera (SIAP, s. f., p. 8).
 - **Día de las Madres.** La Secretaría de Agricultura y Desarrollo Rural (SADER) señala el 10 de mayo como una de las fechas de mayor demanda, producción y ventas para los floricultores del país (SADER, 2024).
 
 Estas fechas coinciden con lo que se observa en la florería: una columna de precios para el 14 de febrero en su hoja y la práctica de subir los precios de la flor solo en temporada alta (Barboza Espinoza, 2026g). De ahí se infiere que, para una florería, la temporada alta reúne flor más cara y más solicitudes, y que en esas fechas pesa más cotizar a mano y llevar los pedidos de memoria. Es una inferencia de este análisis y no se medirá, porque el periodo de la residencia no incluye ninguna de esas temporadas.
@@ -261,20 +279,24 @@ Como se expuso en el capítulo I, sus clientes escriben desde el teléfono y esp
 
 ### 2.8.1 Área de intervención
 
-El proyecto interviene en el área comercial y operativa de la florería: desde que se recibe una solicitud hasta que el pedido se entrega y se liquida. Corresponde a las etapas 2 a 9 de la Tabla 2.4. Sus usuarias son la titular y la socia, con cuentas separadas y las mismas capacidades (D-003 y D-014; Barboza Espinoza, 2026e).
+El proyecto interviene en el área comercial y operativa de la florería: desde que se recibe una solicitud hasta que el pedido se entrega y se liquida. Corresponde a las etapas 2 a 9 de la Tabla 2.4. Sus usuarias son la titular y la socia, con cuentas separadas y las mismas capacidades (D-003 y D-014).
 
-La etapa 1, la conversación con el cliente, sigue en Instagram y WhatsApp. El sistema no envía mensajes automáticos a los clientes: la usuaria comparte desde su dispositivo la cotización y el comprobante, sin costos internos (D-016; Barboza Espinoza, 2026e).
+La etapa 1, la conversación con el cliente, sigue en Instagram y WhatsApp. El sistema no envía mensajes automáticos a los clientes: la usuaria comparte desde su dispositivo la cotización y el comprobante, sin costos internos (D-016).
 
 Los pagos se registran de forma informativa: el importe, la forma de pago, la fecha y el saldo, sin procesar cobros. El proyecto no interviene en:
 - la compra de la flor ni la relación con proveedores;
 - la producción ni el inventario;
 - la contabilidad ni la facturación.
 
-La delimitación completa está en la sección 1.1.5. Los pedidos de la plataforma de afiliación se capturan a mano, sin integración con esa plataforma (D-017; Barboza Espinoza, 2026e).
+La delimitación completa está en la sección 1.1.5. Los pedidos de la plataforma de afiliación se capturan a mano, sin integración con esa plataforma (D-017).
 
 ### 2.8.2 Puesto del residente
 
-**Tabla 2.8.** Datos de la residencia profesional.
+La Tabla 2.8 reúne los datos de la residencia.
+
+**Tabla 2.8**
+
+*Datos de la residencia profesional*
 
 | Concepto | Descripción |
 |---|---|
@@ -285,10 +307,10 @@ La delimitación completa está en la sección 1.1.5. Los pedidos de la platafor
 | Periodo y horas | Del 14 de julio al 18 de diciembre de 2026, con 500 horas |
 | Modalidad | Desarrollo remoto. Con la empresa se previeron confirmaciones a distancia (D-049), la medición de tiempos por formulario, la prueba de usabilidad, un piloto de alrededor de una semana y la capacitación |
 | Puesto | Residente a cargo del análisis, el diseño y la implementación del sistema |
-| Asesoría externa | La persona que designó la empresa en los formatos de la residencia; su nombre y su cargo figuran en la versión que se entrega al ITESZ |
+| Asesoría externa | La persona que designó la empresa en los formatos de la residencia; su nombre figura en la portada y su cargo consta en esos formatos |
 | Asesoría interna | Ricardo García Cruz, del ITESZ, asignado por la institución |
 
-Fuente: elaboración propia a partir del capítulo I (introducción y sección 1.1.5) y de la decisión D-043 (Barboza Espinoza, 2026e).
+*Nota.* Elaboración propia a partir del capítulo I (introducción y sección 1.1.5) y de la decisión D-043 (Barboza Espinoza, 2026e).
 
 El residente no forma parte de la operación diaria de la florería. Sus responsabilidades son:
 - levantar y documentar el proceso a partir del material de la empresa;
@@ -297,7 +319,7 @@ El residente no forma parte de la operación diaria de la florería. Sus respons
 - implementar, probar y desplegar el sistema;
 - cargar el catálogo real, capacitar a las usuarias y entregar los manuales.
 
-Para no recargar a la empresa, las dudas se resuelven primero con su propio material o por diseño, como supuestos que ellas revisan después. A la empresa solo se le pregunta lo que únicamente ella puede decidir, en sesiones ya planeadas (D-027; Barboza Espinoza, 2026e).
+Para no recargar a la empresa, las dudas se resuelven primero con su propio material o por diseño, como supuestos que ellas revisan después. A la empresa solo se le pregunta lo que únicamente ella puede decidir, en sesiones ya planeadas (D-027).
 
 ## Conclusiones del capítulo
 

@@ -11,11 +11,13 @@ Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfa
 | Anticipo | Parte del importe que se acuerda o registra antes de completar el pago. |
 | Arreglo floral | Composición de flores e insumos preparada para una solicitud. |
 | Catálogo | Conjunto de flores, insumos, adicionales y modelos de ramo disponibles para el taller. |
+| Cliente o clienta | Persona que pide o compra un arreglo. El reporte usa las dos formas, según el contexto; en la aplicación, la pestaña se llama Clientes. |
 | Comprobante | Información del pedido preparada para compartir, con los campos públicos previstos. |
 | Cotización | Propuesta de descripción, importe y vigencia para una solicitud. Puede conservar ajustes propios respecto del modelo del catálogo. |
 | Costo | Valor calculado de los elementos utilizados. Sirve de base para obtener referencias de precio. |
 | Entrega y recolección | Modalidades en las que el pedido se envía o se entrega a quien acude a recogerlo. |
 | Factor | Multiplicador que interviene en el cálculo de un precio de referencia. |
+| Floristas o usuarias | La titular y la socia, las dos personas que usan el sistema. |
 | Folio | Identificador que permite localizar un pedido y distinguirlo de otros. |
 | Insumo | Elemento de preparación o presentación que se utiliza en una receta, además de las flores. |
 | Modelo de ramo | Diseño registrado que sirve de punto de partida para preparar o cotizar un ramo. |
@@ -24,7 +26,7 @@ Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfa
 | Precio de referencia | Importe que el sistema calcula para orientar la decisión de las usuarias. |
 | Precio final | Importe que las usuarias deciden presentar al cliente. |
 | Precio de temporada | Valor aplicable en un periodo definido cuando se configura esa opción. |
-| Ramo especial | Propuesta de arreglo a medida. En esta versión se muestra como «Muy pronto». |
+| Ramo especial | Propuesta de arreglo a medida, que parte de cero o de una foto. El capítulo I la llama cotización desde cero. En esta versión se muestra como «Muy pronto». |
 | Receta | Conjunto de flores e insumos y sus cantidades para un modelo o una cotización, con las variantes previstas. |
 | Reversa | Registro que corrige el efecto de un pago conservando la anotación original. |
 | Saldo | Diferencia entre el total del pedido y los pagos registrados. |
@@ -68,9 +70,9 @@ Los términos aparecen en los capítulos I a VI. Las equivalencias de la interfa
 | Proyección pública | Selección de campos de una cotización o un pedido que pueden incluirse en la salida compartida. |
 | Prototipo | Representación que permite explorar o evaluar un recorrido antes de completarlo. |
 | Prototipo de prueba (*spike*) | Construcción pequeña y desechable que comprueba una duda técnica antes de decidir la arquitectura. |
-| Prueba en frío | Observación de si una persona que conoce el taller puede entender el propósito y la acción a partir de una captura. |
+| Prueba en frío | Prueba en la que un modelo de visión local, que simula a una florista, dice qué entiende de una captura. No sustituye la prueba con usuarias. |
 | QA | Entorno de aseguramiento de calidad utilizado para ensayar el sistema y sus versiones. |
-| Restauración o *rollback* | Recuperación de una versión o estado previo conforme al procedimiento de reversión aplicable. |
+| Reversión (*rollback*) | Regreso a una versión o a un estado previo conforme al procedimiento aplicable. |
 | Revisión adversarial | Inspección independiente que intenta refutar afirmaciones o encontrar fallos con evidencia. |
 | SDK | Conjunto de herramientas y bibliotecas para desarrollar aplicaciones sobre una plataforma. |
 | Sincronización | Intercambio de operaciones y datos para mantener copias entre una instalación y el servicio. |

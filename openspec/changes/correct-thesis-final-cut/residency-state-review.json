@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "correct-thesis-final-cut",
+  "issue": 258,
+  "reviewedOn": "2026-12-11",
+  "evidenceRef": "docs/residencia/tesis/README.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía ya enlaza la tesis y su índice; el estado del producto no cambia.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "La medición, los plazos de retención y la carta de autorización siguen como pendientes con MACA.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "reviewed-no-change",
+      "rationale": "El cierre documental ya estaba previsto en el plan.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito de las correcciones del corte adversarial (#258).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis sigue sin resultado y el título registrado sigue pendiente de confirmación del asesor interno.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}
