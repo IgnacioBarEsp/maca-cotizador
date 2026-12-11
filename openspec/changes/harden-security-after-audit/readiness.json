@@ -1,0 +1,310 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 247,
+  "change": "harden-security-after-audit",
+  "surfaces": [
+    "documentation",
+    "backend-api",
+    "ui",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "openspec validate harden-security-after-audit --strict: válido (OpenSpec 1.6.0 local).",
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "3D con texturas, fuentes diferidas y redes en Edge headless.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "Portada sin píxeles distintos frente a origin/main en cuatro combinaciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "360 x 800 y 1280 x 800.",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "qa-paquete.mjs y wrangler deploy --dry-run en verde.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "Dry-run del Worker y wrangler pages dev del paquete; sin despliegue real.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "Vitest del Worker, 154 de 154.",
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "hardening.test.ts: 413, 429, 400 y limitador caído.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "El cliente trata 413 y 429 como backoff; protocolo sin cambios y suite previa en verde.",
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/247",
+      "justification": "Gate de propuesta: 13 PASS, 0 FAIL (10 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-053-security-hardening.md",
+      "justification": "Comparación con origin/main en el mismo servidor local.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente para el cierre del cambio.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Republicar el paquete anterior de Pages, wrangler rollback del Worker y revertir el PR; sin migración de datos.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se comprueba al publicar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

@@ -3,7 +3,7 @@ import { authenticate, currentEpoch, link, revoke } from './auth';
 import { startDailyBackup } from './backup';
 import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
-import { HttpError, errorResponse, json, readJson } from './http';
+import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
 import { getImage, putImage } from './images';
 import { pullBody, push } from './sync';
 
@@ -25,10 +25,15 @@ export default {
     // Every D1 statement of this request is counted, authentication included.
     const budget = new QueryBudget();
     const env: Env = { ...rawEnv, DB: countingDb(rawEnv.DB, budget) };
-    // Diagnostics: lets the checks see the D1 statements and retried batches per request (no content).
-    const diagnostics = (retries = 0) => ({ 'x-d1-statements': String(budget.used), 'x-batch-retries': String(retries) });
+    // Diagnostics: lets the checks see the D1 statements and retried batches per request (no content). Only with
+    // DIAGNOSTICS=1, so production answers do not reveal what each request costs (X-02 m7).
+    const diagnostics = (retries = 0): Record<string, string> =>
+      rawEnv.DIAGNOSTICS === '1' ? { 'x-d1-statements': String(budget.used), 'x-batch-retries': String(retries) } : {};
     try {
       if (!url.pathname.startsWith('/api/v1/')) return new Response('No encontrado', { status: 404 });
+
+      // Before any D1 read: a caller without a credential cannot spend the daily quota faster than this (X-02 m3).
+      await limit(rawEnv, `ip:${request.headers.get('cf-connecting-ip') ?? 'desconocida'}`);
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));
@@ -36,9 +41,10 @@ export default {
 
       // Authentication comes first, so an unauthenticated caller learns nothing about epochs or versions.
       const device = await authenticate(env, request);
+      await limit(rawEnv, `uid:${device.uid}`);
 
       if (request.method === 'POST' && url.pathname === '/api/v1/push') {
-        const body = await readJson<PushRequest>(request);
+        const body = await readJson<PushRequest>(request, PUSH_JSON_MAX_BYTES);
         requireProtocol(body.protocolVersion);
         const { epoch, restoredAtSeq } = await currentEpoch(env);
         if (body.epoch !== epoch) throw new HttpError('epoch_changed', { epoch, restoredAtSeq });
@@ -87,6 +93,18 @@ export default {
     }
   },
 } satisfies ExportedHandler<Env>;
+
+/** One token per request from the Workers Rate Limiting binding; 429 rate_limited when the key ran out. */
+async function limit(env: Env, key: string): Promise<void> {
+  if (!env.RATE_LIMITER) return;
+  let success = true;
+  try {
+    ({ success } = await env.RATE_LIMITER.limit({ key }));
+  } catch {
+    // The limiter is a guard, not a dependency: if it fails, the request goes on (fail open).
+  }
+  if (!success) throw new HttpError('rate_limited', { message: 'Demasiadas solicitudes; se reintenta en un minuto.' });
+}
 
 function requireProtocol(version: unknown): void {
   if (version !== PROTOCOL_VERSION) throw new HttpError('protocol_unsupported', { minProtocolVersion: PROTOCOL_VERSION });

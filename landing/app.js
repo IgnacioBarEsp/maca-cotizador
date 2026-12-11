@@ -15,8 +15,9 @@
   // Número real de WhatsApp de MACA D'tallitos florales (351 203 5945)
   const WHATSAPP_NUMBER = "523512035945";
   const SOUND_STORAGE_KEY = "maca_landing_sound_v1";
-  const MODEL_VIEWER_CDN = "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js";
-  const DRACO_DECODER_CDN = "https://cdn.jsdelivr.net/npm/three@0.174.0/examples/jsm/libs/draco/gltf/";
+  // Alojados en vendor/ con la versión en la ruta (X-02, #247): sin scripts de un CDN de terceros.
+  const MODEL_VIEWER_SRC = "vendor/model-viewer-4.0.0/model-viewer.min.js";
+  const DRACO_DECODER_SRC = new URL("vendor/three-0.174.0/draco/gltf/", document.baseURI).href;
   const TRANSPARENT_PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 
   const SOUND_KIT_BASE = "assets/sonidos/kit/";
@@ -1445,27 +1446,27 @@
     });
   }).observe(document.body, { attributes: true, attributeFilter: ["data-atmosphere"] });
 
-  /* ---------------- Visor 3D de estudio (<model-viewer@4.0.0> + Draco jsDelivr) ---------------- */
+  /* ---------------- Visor 3D de estudio (<model-viewer@4.0.0> + Draco, ambos en vendor/) ---------------- */
   function loadModelViewerScript() {
     if (window.customElements && window.customElements.get("model-viewer")) {
       const MV = window.customElements.get("model-viewer");
-      if (MV) MV.dracoDecoderLocation = DRACO_DECODER_CDN;
+      if (MV) MV.dracoDecoderLocation = DRACO_DECODER_SRC;
       return Promise.resolve();
     }
     if (modelViewerPromise) return modelViewerPromise;
 
     window.ModelViewerElement = window.ModelViewerElement || {};
-    window.ModelViewerElement.dracoDecoderLocation = DRACO_DECODER_CDN;
+    window.ModelViewerElement.dracoDecoderLocation = DRACO_DECODER_SRC;
 
     modelViewerPromise = new Promise((resolve, reject) => {
       const script = document.createElement("script");
       script.type = "module";
-      script.src = MODEL_VIEWER_CDN;
+      script.src = MODEL_VIEWER_SRC;
       script.onload = () => {
         if (window.customElements && typeof window.customElements.whenDefined === "function") {
           window.customElements.whenDefined("model-viewer").then(() => {
             const MV = window.customElements.get("model-viewer");
-            if (MV) MV.dracoDecoderLocation = DRACO_DECODER_CDN;
+            if (MV) MV.dracoDecoderLocation = DRACO_DECODER_SRC;
             resolve();
           });
         } else {
