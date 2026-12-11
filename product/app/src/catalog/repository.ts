@@ -340,7 +340,8 @@ export async function saveMaterial(deps: CatalogDeps, id: string | null, input: 
   return { id: written.id, duplicates, impact: bouquetPriceImpact(catalog, written.id, written.edited) };
 }
 
-export async function saveModel(deps: CatalogDeps, id: string | null, input: ModelInput, base?: ModelInput): Promise<{ id: string; duplicates: string[] }> {
+/** Saves the bouquet and returns it as it was stored, so «Guardar y cotizar» quotes exactly what was saved (#245). */
+export async function saveModel(deps: CatalogDeps, id: string | null, input: ModelInput, base?: ModelInput): Promise<{ id: string; duplicates: string[]; model: ModelRecord }> {
   const { materials, models } = await loadCatalog(deps.store);
   const known = new Set(materials.map((material) => material.id));
   for (const line of input.recipe) {
@@ -353,7 +354,9 @@ export async function saveModel(deps: CatalogDeps, id: string | null, input: Mod
   }
   const duplicates = input.active ? duplicateNames(models, { id: id ?? undefined, name: input.name }).map((model) => model.name) : [];
   const written = await write(deps, 'model', id, modelFields(input), base ? modelFields(base) : undefined);
-  return { id: written.id, duplicates };
+  const stored = await deps.store.getRecord('model', written.id);
+  if (!stored || stored.deleted) throw new Error('Esto ya no existe: tu socia lo borró.');
+  return { id: written.id, duplicates, model: toModel(stored) };
 }
 
 export async function setActive(deps: CatalogDeps, entity: 'material' | 'model', id: string, active: boolean): Promise<void> {
@@ -384,16 +387,71 @@ export async function removeModel(deps: CatalogDeps, id: string): Promise<void> 
  * validated again with its author before it reaches the outbox. Returns how many were created.
  */
 export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]): Promise<number> {
+  const { created, failure } = await importMaterialsWithIds(deps, drafts);
+  if (failure) throw failure;
+  return created.length;
+}
+
+/** One material a sheet load created, with the fields it was written with, so «Deshacer» can tell if it changed since. */
+export interface ImportedMaterial {
+  id: string;
+  fields: Fields;
+}
+
+/**
+ * What one sheet load wrote (#245): the materials created, in order, and the error that stopped it half way, if any.
+ * A failed row no longer loses what entered before it: Catálogo still marks those «Nuevo» and offers «Deshacer».
+ */
+export interface MaterialImport {
+  created: ImportedMaterial[];
+  failure: ValidationError | null;
+}
+
+/** The same import, returning what it created so Catálogo can mark it «Nuevo» and undo the load (#245). */
+export async function importMaterialsWithIds(deps: CatalogDeps, drafts: MaterialDraft[]): Promise<MaterialImport> {
   const createdAt = deps.now();
-  let created = 0;
+  const created: ImportedMaterial[] = [];
   for (const draft of drafts) {
     const fields = { createdBy: deps.author, createdAt, ...draftFields(draft) };
     const problem = validateRecord('material', fields);
-    if (problem) throw new ValidationError(problem, `La fila ${draft.line} no se pudo importar: ${describeProblem(problem)} Se importaron ${created} antes de ella.`);
-    await deps.engine.create('material', deps.newId(), fields);
-    created += 1;
+    if (problem) {
+      const failure = new ValidationError(problem, `La fila ${draft.line} no se pudo importar: ${describeProblem(problem)} Se importaron ${created.length} antes de ella.`);
+      return { created, failure };
+    }
+    const id = deps.newId();
+    await deps.engine.create('material', id, fields);
+    created.push({ id, fields });
   }
-  return created;
+  return { created, failure: null };
+}
+
+const sameFields = (a: Fields, b: Fields) => {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => JSON.stringify(a[key] ?? null) === JSON.stringify(b[key] ?? null));
+};
+
+/**
+ * «Deshacer» of one sheet load (#245, review M1): removes only what that load created and nobody touched since. A
+ * material edited after the load (price, photo, name…) or already used by a bouquet stays exactly as it is, active,
+ * and is named in the notice, so undoing never loses what the florist wrote and never hides a supply that a reload
+ * would then duplicate. What it removes equals the sheet row, so loading the same file again brings it back. A
+ * material already removed elsewhere is skipped. Returns how many left and the names that stayed.
+ */
+export async function undoImport(deps: CatalogDeps, created: ImportedMaterial[]): Promise<{ removed: number; kept: string[] }> {
+  const { models } = await loadCatalog(deps.store);
+  let removed = 0;
+  const kept: string[] = [];
+  for (const entry of created) {
+    const record = await deps.store.getRecord('material', entry.id);
+    if (!record || record.deleted) continue;
+    if (!sameFields(record.fields, entry.fields) || modelsUsingMaterial(models, entry.id).length > 0) {
+      kept.push(toMaterial(record).name);
+      continue;
+    }
+    await deps.engine.remove('material', entry.id);
+    removed += 1;
+  }
+  return { removed, kept };
 }
 
 export async function saveFactors(

@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: Catálogo y la carga desde Excel, rediseñados por su flujo
+
+- **Catálogo P-04 (#245).** «Cargar desde Excel» abre el selector y llega a una sola pantalla con lo que entra y lo que falta corregir. Lo cargado queda primero y marcado «Nuevo», con «Deshacer», que respeta lo que la florista cambió después, y «Agregar» para la fila que quedó fuera. En la ficha del ramo, «Cotizar este ramo» vive junto al precio. El caso usual baja de 8 a 3 toques. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-053](../evidence/E-053-catalog-flow-p04-archive.md).
+
 ## 10 de diciembre de 2026: cierre de la tesis para el F7
 
 - **Capítulo VI, anexos y conclusión general (#243).** El [capítulo VI](../tesis/capitulo-6-resultados.md) pasa al corte del 10 de diciembre: 899 pruebas aprobadas, respaldo y retención con datos ficticios, Lighthouse del sitio y toques por tarea, cada uno con su origen (recorrido, estimación o conteo del código). Las medianas, la hipótesis, la usabilidad, los olvidos y el impacto quedan con su método y marcas «[pendiente de medición: …]». Las [conclusiones](../tesis/conclusiones.md) suman la conclusión general y el trabajo futuro, y los [Anexos](../tesis/anexos.md) B a E sustituyen las líneas pendientes. Los agradecimientos siguen siendo de Ignacio.
