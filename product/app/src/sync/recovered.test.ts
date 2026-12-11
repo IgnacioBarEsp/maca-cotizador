@@ -1,5 +1,7 @@
 // Lo que la cuenta perdió al restaurar, como lo lee la florista (#262, revisión nube 262a, M1 y m3). Datos ficticios (D-031).
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { META, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Operation } from '../../../shared/src/protocol/types';
@@ -379,5 +381,44 @@ describe('re-revisión 2 nube 262a: antes del primer pull completo tras restaura
     const carried = await recoveredMeta(store);
     expect(carried[META.recovered]).toBeDefined();
     expect(carried[META.restorePull]).toBe('1');
+  });
+});
+
+describe('re-revisión 3 nube 262a: lo que «Borrar …» se lleva y cómo leer la cuenta', () => {
+  // m-D: «Más» → «También le dicen» en InsumoScreen sí los escribe; la copia es lo único que los tiene.
+  it('un insumo perdido muestra los nombres que escribió en «También le dicen»', async () => {
+    const row = await rowOf(await storeWith([{ entity: 'material', id: 'm1', deleted: false, fields: {
+      name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 25,
+      synonyms: JSON.stringify(['SINONIMO_FICTICIO_UNO', 'SINONIMO_FICTICIO_DOS']),
+    } }]));
+    expect(row.detail).toContain('También le dicen: SINONIMO_FICTICIO_UNO, SINONIMO_FICTICIO_DOS');
+  });
+
+  it('sin sinónimos, o con una lista que no es lista, no agrega la línea', async () => {
+    for (const synonyms of [JSON.stringify([]), 'no es json', JSON.stringify([' ', 3])]) {
+      const row = await rowOf(await storeWith([{ entity: 'material', id: 'm1', deleted: false,
+        fields: { name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 25, synonyms } }]));
+      expect(row.detail.join('\n')).not.toMatch(/También le dicen/);
+    }
+  });
+
+  it('el comentario del detalle ya no dice que los sinónimos no se escriben', () => {
+    const source = readFileSync(join(__dirname, 'recovered.ts'), 'utf8');
+    const comment = source.slice(source.indexOf('export interface RecoveredEntry'), source.indexOf('detail?: string[];'));
+    expect(comment).not.toMatch(/synonyms/);
+  });
+
+  // Nit: con la contraseña vencida o sin cuenta, «Tu cuenta» dibuja el formulario y no «Guardar todo ahora».
+  it('si hay que entrar con la cuenta, la fila sin leer la cuenta nombra «Entrar con mi cuenta», no «Guardar todo ahora»', () => {
+    const entry = { entity: 'order' as const, id: 'o1', label: 'Pedido D1-0007', unchecked: true };
+    expect(recoveredSection([entry], { signIn: true })!.rows[0]).toMatchObject({
+      datum: 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».', action: null });
+    expect(recoveredSection([entry])!.rows[0]!.datum).toBe('Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».');
+  });
+
+  it('«Tu cuenta» le dice a la sección cuándo dibuja el formulario en vez de «Guardar todo ahora»', () => {
+    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink })');
+    expect(screen).toMatch(/\{needsLink \? \(/);
   });
 });

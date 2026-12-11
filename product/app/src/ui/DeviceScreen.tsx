@@ -31,7 +31,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
-  const lost = recoveredSection(api.recovered);
+  const lost = recoveredSection(api.recovered, { signIn: needsLink });
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
 
   const dataScope = api.session?.dataScope;

@@ -24,6 +24,8 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 | Ajuste perdido que solo cambió el anticipo o una promoción (re-revisión 2, m1) | «Tu cuenta tiene otra versión, en Precios y descuentos…», aunque el anticipo está en Reglas de tus cotizaciones; una promoción sola quedaba sin detalle y pedía corregir | La fila se llama y manda a donde se escribe lo distinto (Precios y descuentos, Reglas de tus cotizaciones o Ajustes); «(promoción)» en su precio; sin detalle, «no hay nada que corregir» |
 | Lo que «Borrar …» se llevaba sin mostrarlo (m2) | Sin la nota del pago, las opciones de la receta del ramo, el texto para la clienta, el estado y el tamaño de la cotización, la zona, quién recoge ni el canal de la ficha | Se muestran; una recolección dice «Recoge …», no «recibe». Lo que esta versión no deja escribir y lo que la app llena sola no se muestra, y los documentos ya no dicen «todo» |
 | Antes del primer pull completo tras restaurar (m3) | Un pedido que la cuenta sí tiene decía «Solo está en este teléfono.» con «Borrar pedido D1-0007» | «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción, hasta que un pull llegue a su última página |
+| Sinónimos de un insumo perdido (re-revisión 3, m-D) | «Borrar insumo …» se los llevaba sin mostrarlos, y los documentos decían que no se escriben | «También le dicen: …» en el detalle, con las mismas comas que ese campo |
+| Fila sin leer la cuenta, sin cuenta o con la contraseña vencida (re-revisión 3, nit) | «… toca «Guardar todo ahora».», una fila que en ese estado no existe | «… escribe tu correo y contraseña y toca «Entrar con mi cuenta».» |
 
 ## Cómo se comprobó
 
@@ -139,7 +141,7 @@ Con el `recovered.ts` arreglado y el `registry.ts` anterior, `flowContract.test.
 La re-revisión 2 (`rerevision2-nube-262a.md`, sobre `afc2c00`) aprobó con nuevos 0 Blocker, 0 Major, 3 Minor y 2 Question. Este arreglo cubre los tres Minor. `useSession.ts` no se tocó: lo corrige 262b.
 
 - **m1.** `sync/recovered.ts`: la fila de un ajuste se llama como el lugar donde se escribe lo distinto y su dato manda ahí. Los precios van a «Precios y descuentos»; el anticipo y la vigencia, a «Reglas de tus cotizaciones»; los dos a la vez, a «Ajustes». Un precio que es promoción dice «(promoción)». Si nada de lo distinto se escribe en la app, la fila no tiene detalle, dice que no hay nada que corregir y la introducción no pide corregir.
-- **m2.** Se suman la nota del pago, las opciones de cada línea de la receta de un ramo, el estado, el tamaño y el «Texto para la clienta» de una cotización, la zona del envío, «Recoge otra persona: …» o «Recoge …» en una recolección (antes decía «recibe», el nit de la re-revisión) y el canal de la ficha. No se muestran el presupuesto, los minutos de preparación, el medio de entrega ni los sinónimos, que esta versión no deja escribir, ni lo que la app llena sola. Por eso el comentario de `RecoveredEntry.detail`, F-16, la galería, esta evidencia y su índice ya no dicen «todo».
+- **m2.** Se suman la nota del pago, las opciones de cada línea de la receta de un ramo, el estado, el tamaño y el «Texto para la clienta» de una cotización, la zona del envío, «Recoge otra persona: …» o «Recoge …» en una recolección (antes decía «recibe», el nit de la re-revisión) y el canal de la ficha. No se muestran el presupuesto, los minutos de preparación ni el medio de entrega, que esta versión no deja escribir, ni lo que la app llena sola. (Corregido en la ronda siguiente: esta línea decía también «los sinónimos», pero sí se escriben, en «También le dicen»; ver m-D abajo.) Por eso el comentario de `RecoveredEntry.detail`, F-16, la galería, esta evidencia y su índice ya no dicen «todo».
 - **m3.** `shared/src/protocol/engine.ts`: `changeEpoch` anota `META.restorePull = '1'` y el pull lo quita al llegar a una página con `hasMore: false`. Mientras esté, `readRecovered` marca `unchecked` en lo que el teléfono no tiene y la fila dice «Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».», sin acción (`action: null`; `DeviceScreen.tsx` no dibuja la fila de acción). La introducción dice «antes de volver a capturarlo, conéctate para revisar qué tiene tu cuenta». `recoveredMeta`, que lleva la lista a través de un borrado del teléfono (P-13), lleva también la marca, porque el teléfono borrado todavía no leyó nada de la cuenta.
 - **Documentos.** P-18 ronda 3 en la galería (variante A de la fila sin leer la cuenta, por delegación), F-16 en `10-flujos.md` y su paso en `registry.ts`. Ninguna acción nueva: el contrato de flujos no cambia.
 
@@ -169,6 +171,36 @@ Las 6 pruebas de reproducción del revisor (`rerevision2-262a.test.ts`), copiada
 | Lector de pantalla | SKIP: sin dispositivo. |
 
 **Sigue abierto.** Q-A (lo perdido visible con otra cuenta) lo resuelve 262b. Q-B (turnos y zonas de #95 en la fila del ajuste) toca a quien fusione #95 o 262a después de la otra: `settingLines` lo dice en su comentario. `pricingMode` no se muestra, porque la app lee los precios siempre como independientes (`readCatalog`).
+
+## Arreglo de la re-revisión 3 nube 262a (11 de diciembre de 2026)
+
+La re-revisión 3 (`rerevision3-nube.md`, sobre `d65a97a5`) aprobó con nuevos 0 Blocker, 0 Major y 4 Minor, más 5 nits. A 262a le tocan m-D y el nit de «Guardar todo ahora». m-A es de 262b (`accountLink.ts`), y m-B y m-C son de #95: no se tocaron aquí, ni `settingLines` ni `settingPlace`.
+
+- **m-D.** `sync/recovered.ts`, rama `material`: el detalle suma «También le dicen: …» con los sinónimos, que `InsumoScreen` escribe en «Más» → «También le dicen» y `catalog/repository.ts` guarda como lista JSON. Sin sinónimos, o con una lista que no es lista, no hay línea. El comentario de `RecoveredEntry.detail`, la ronda 3 de la galería y la línea de m2 de esta evidencia ya no dicen que no se escriben; F-16 en `10-flujos.md` los nombra.
+- **Nit de «Guardar todo ahora».** `recoveredSection(entries, { signIn })`: con `signIn`, la fila que todavía no leyó la cuenta dice «Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».». `DeviceScreen.tsx` pasa `signIn: needsLink`, la misma condición que dibuja el formulario en vez de «Guardar todo ahora». Sin `signIn`, el texto no cambia.
+- **Documentos.** P-18 ronda 4 en la galería (variante A del dato, por delegación) y F-16 en `10-flujos.md`. `registry.ts` no cambia: ninguna acción nueva ni distinta, y el contrato de flujos sigue en verde.
+- **Sin `tasks.md` ni `readiness.json`:** esta rama no tiene un cambio de OpenSpec abierto para #262 (`openspec/changes/` solo tiene `archive/` y uno ajeno). La evidencia de esta ronda vive aquí.
+
+**Pruebas que fallan antes y pasan después.** Las 5 pruebas nuevas, en `src/sync/recovered.test.ts › re-revisión 3 nube 262a`, se corrieron contra el código de `d65a97a5` (solo con el archivo de prueba cambiado) antes de tocar el código: 4 fallaron y 29 pasaron en el archivo. Fallaron «un insumo perdido muestra los nombres que escribió en «También le dicen»», «el comentario del detalle ya no dice que los sinónimos no se escriben», «si hay que entrar con la cuenta, la fila … nombra «Entrar con mi cuenta»» y ««Tu cuenta» le dice a la sección cuándo dibuja el formulario». Pasó antes, como debe, el control «sin sinónimos, o con una lista que no es lista, no agrega la línea». La prueba del revisor (`app-zz-rr3-262a-sinonimos.test.ts`), copiada aparte y borrada después, falló antes (`expected 'Flor · $300.00 · 25 tallos' to contain 'SINONIMO_FICTICIO_UNO'`) y pasa después, 1 de 1. `sync-perdidas.test.ts` cambia su búsqueda de texto en `DeviceScreen.tsx` a `recoveredSection(api.recovered, { signIn: needsLink })`.
+
+**Comprobaciones tras el arreglo (`--maxWorkers=2`):**
+
+- app: `tsc` sin errores; vitest 69 archivos y 867 pruebas (antes 862), más 15 de `node --test`. Única línea de aviso: `ExperimentalWarning: SQLite is an experimental feature`, de Node, la misma de siempre; ninguna prueba falla.
+- shared y server sin tocar.
+- `openspec:validate`: 20 pasaron, 0 fallaron.
+
+**Revisión visual de esta ronda:**
+
+| Comprobación | Veredicto y evidencia |
+|---|---|
+| Revisión visual | SKIP en Edge: aquí no hay navegador. Se leyó el código contra 08. |
+| Elegido por delegación | P-18 B ronda 4; para el dato sin leer la cuenta, la variante A (el texto según lo que la pantalla muestra). Ver la galería. |
+| Huecos y distancia | PASS en el código: la línea de los sinónimos es una línea más del detalle, con el mismo texto apagado; el dato sigue en texto pequeño. |
+| Textos que mienten | PASS en el código: la fila ya no nombra «Guardar todo ahora» cuando la pantalla muestra el formulario, y los sinónimos se ven antes de «Borrar insumo …». |
+| Texto al 200 % y 320 px | SKIP: sin navegador. El recorrido en Edge queda pendiente. |
+| Lector de pantalla | SKIP: sin dispositivo. |
+
+**Sigue abierto.** Al fusionar 262a en 262b: allí `needsLink` también es falso mientras se ve la pregunta del cambio de cuenta (`&& !prompt`), y `sync-perdidas.test.ts` cambia en una línea vecina; quien fusione debe conservar `{ signIn: needsLink }` y las dos búsquedas de texto. Q-B, m-A, m-B y m-C siguen en sus ramas.
 
 ## Límites
 
