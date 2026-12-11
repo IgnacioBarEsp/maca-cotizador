@@ -1,6 +1,6 @@
 # Base del cambio
 
-Base: `7ca944e` de `main` (merge de #271), leída el 11 de diciembre de 2026. Solo lectura; ningún archivo de producto cambia en esta propuesta.
+Base: `ef3d05c` de `main` (merge de #272, que cerró #264), leída el 11 de diciembre de 2026; las citas se comprobaron contra ella. Solo lectura; ningún archivo de producto cambia en esta propuesta.
 
 | Punto | Comprobado en la base |
 |---|---|
@@ -9,7 +9,7 @@ Base: `7ca944e` de `main` (merge de #271), leída el 11 de diciembre de 2026. So
 | Tarjeta y detalle | `createBouquetCard` (`app.js:1196`) pinta foto, nombre y estilo; el detalle (`app.js:2802` y alrededores) agrega la descripción y el botón de WhatsApp. No hay lugar para una cifra. |
 | Red permitida a la landing | El CSP de `landing/_headers:28` tiene `connect-src 'self' blob:`: la landing no puede pedir nada al Worker en otro origen sin cambiar el CSP. Ya hay una función de Pages (`landing/functions/assets/sonidos/[[ruta]].js`), así que el proyecto admite funciones en el mismo origen. |
 | «Sistema interno» para editar la landing | No existe todavía. Lo pide #118 («Mi página»), abierto y programado después de la entrega. Lo único configurable hoy son datos del JSON y atributos `data-vitrina` que cambia Ignacio a mano (`landing/README.md:104` y `:279`). |
-| Dónde vive el precio de venta | No se guarda: se calcula. `modelTotals` (`product/shared/src/domain/catalog.ts:108-111`) suma la receta con los precios de hoy de los insumos y `totals` (`pricing.ts`) da una referencia por factor: `C_f × multiplicador + C_p`, redondeada al centavo (D-044). El «precio de venta base» de la ficha es la referencia del factor base: `bouquetPriceForSize` (`product/app/src/ui/RamoScreen.tsx:111-121`) y `basePriceCents` (`RamoScreen.tsx:258-263`, mostrado en `:604-609`). |
+| Dónde vive el precio de venta | No se guarda: se calcula. `modelTotals` (`product/shared/src/domain/catalog.ts:108-111`) suma la receta con los precios de hoy de los insumos y `totals` (`pricing.ts`) da una referencia por factor: `C_f × multiplicador + C_p`, redondeada al centavo (D-044). El «precio de venta base» de la ficha es la referencia del factor base: `bouquetPriceForSize` (`product/app/src/ui/RamoScreen.tsx:112-121`) y `basePriceCents` (`RamoScreen.tsx:261-263`, mostrado en `:604-609`). |
 | Factores | `setting.factors` con exactamente un `isBase` (`dictionary.ts:234`); la precarga es ×2.6 base, ×1.8 y ×1.75 (`seed.ts:13-16`). Hay precios de promoción (`isPromo`) y precio de temporada por insumo (`seasonPriceCents`). |
 | Registro del ramo | `model` (`dictionary.ts:265-276`): nombre, descripción, técnica, envoltura, minutos, `photoKey`, receta, tamaños (`variants` con multiplicador) y `active`. Sin campo para la landing. Los campos viven en `records.fields` (JSON, `migrations/0001_init.sql`), así que un campo opcional nuevo no pide migración SQL. |
 | Cuándo cambia un precio | Cada vez que cambia el precio de un insumo de la receta, la receta, un tamaño o un factor: cualquier push de `material`, `model` o `setting`. Una carga de Excel (P-04) cambia muchos a la vez. |

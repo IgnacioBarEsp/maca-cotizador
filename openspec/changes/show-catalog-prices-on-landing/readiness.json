@@ -1,12 +1,13 @@
 {
   "schemaVersion": "1.0.0",
-  "issue": null,
+  "issue": 274,
   "change": "show-catalog-prices-on-landing",
   "surfaces": [
     "auth-security",
     "backend-api",
     "data-migration-sync",
     "documentation",
+    "infra-deploy",
     "ui"
   ],
   "validations": [
@@ -28,76 +29,76 @@
       "id": "relative-link-check",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "authorization-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "session-negative-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "secret-scan",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "dependency-signal-review",
       "status": "passed",
-      "evidence": "package.json y lockfiles sin cambios respecto de main 7ca944e.",
+      "evidence": "package.json y lockfiles sin cambios respecto de main ef3d05c.",
       "justification": null,
       "profileCondition": null
     },
@@ -105,56 +106,84 @@
       "id": "contract-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "compatibility-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "observability-smoke",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "migration-forward-test",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "data-integrity-test",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
       "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
       "status": "pending",
       "evidence": null,
-      "justification": "Pendiente: propuesta sin código; se cubre en el apply (tasks 2 y 3).",
+      "justification": "Pendiente: propuesta sin código hasta que #222 esté en main; se cubre en el apply (tasks 2 y 3).",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente: se cubre en el apply (task 3.5): dos namespaces LANDING_PUBLIC, cron */5, /health y ensayo de LANDING_PRICES=off.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente: se cubre en el apply (task 3.5): dos namespaces LANDING_PUBLIC, cron */5, /health y ensayo de LANDING_PRICES=off.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente: se cubre en el apply (task 3.5): dos namespaces LANDING_PUBLIC, cron */5, /health y ensayo de LANDING_PRICES=off.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Pendiente: se cubre en el apply (task 3.5): dos namespaces LANDING_PUBLIC, cron */5, /health y ensayo de LANDING_PRICES=off.",
       "profileCondition": null
     }
   ],
@@ -162,9 +191,9 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Pendiente: Orquestador abre el issue con esta propuesta.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/274",
+      "justification": "Issue #274 abierto por Orquestador con historia original y enriquecida (11 dic 2026). npm run sdd:ready:propose -- --issue 274 no se corrió aquí (GraphQL): task 1.5.",
       "profileCondition": null
     },
     {
@@ -244,7 +273,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "openspec/changes/show-catalog-prices-on-landing/design.md#preguntas-para-maca",
-      "justification": "Pendiente: MACA aprueba publicar precios y la regla de redondeo.",
+      "justification": "Pendiente: MACA aprueba publicar precios, el redondeo y la ventana de temporada.",
       "profileCondition": null
     },
     {
@@ -302,10 +331,26 @@
       "ref": null,
       "justification": null,
       "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente: se cubre en el apply (task 3.5).",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/show-catalog-prices-on-landing/design.md#cómo-se-apaga",
+      "justification": "Pendiente: se cubre en el apply (task 3.5).",
+      "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el PR, borrar la llave de KV LANDING_PUBLIC y quitar la función de Pages; los campos opcionales de model quedan sin lector.",
+    "strategy": "Poner LANDING_PRICES=off o borrar la llave del KV LANDING_PUBLIC (unos 2 min); después revertir el PR y quitar el cron */5. Los campos opcionales de model quedan sin lector.",
     "status": "pending",
     "evidence": "openspec/changes/show-catalog-prices-on-landing/design.md#cómo-se-apaga",
     "justification": null
