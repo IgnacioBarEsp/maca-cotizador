@@ -26,6 +26,10 @@ import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
+import {
+  countUnsent, EMAIL_META, parkedMeta, parkUnsent, planLink, readLocalLink, readParked, restoreParked, summarizeUnsent, switchWarning, tokenEmail,
+  tokenUid, UID_META, type ParkedWork, type UnsentSummary,
+} from './accountLink';
 import { dismissRecovered, readRecovered, recoveredMeta } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
 import { runSessionAction } from './session-action';
@@ -36,7 +40,6 @@ const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?
 const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
-const UID_META = 'uid';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -66,12 +69,13 @@ export interface WebInfo {
 }
 
 async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
-  const deviceId = await store.getMeta('deviceId');
-  const deviceCode = await store.getMeta('deviceCode');
-  const credential = await readCredential(store);
+  const local = await readLocalLink(store, readCredential);
   const newId = () => Crypto.randomUUID();
-  if (deviceId && deviceCode && credential) {
-    let deviceCredential = credential;
+  if (local.kind !== 'local') {
+    const { deviceId, deviceCode } = local;
+    // Without its credential the device keeps its account and its outbox: it asks for the password (#262).
+    let deviceCredential: string | null = local.kind === 'linked' ? local.credential : null;
+    if (local.kind === 'needs-password') await store.setMeta({ [META.syncState]: 'needs_password' });
     const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
     const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
@@ -89,10 +93,12 @@ async function readSessionSnapshot(session: Session) {
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
   ]);
+  // Work of other accounts kept aside on this phone (P-13): only what the account screen shows.
   const recovered = await readRecovered(store);
+  const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({ uid, email, parkedAt, summary }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, recovered,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered,
   };
 }
 
@@ -110,6 +116,8 @@ export function useSession() {
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. */
+  const [switchPrompt, setSwitchPrompt] = useState<{ email: string | null; summary: UnsentSummary } | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
   const specialDateReminderVersion = useRef(0);
@@ -439,7 +447,7 @@ export function useSession() {
 
   const linking = useRef(false);
   const link = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
+    async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
       linking.current = true;
@@ -457,30 +465,59 @@ export function useSession() {
             installId = Crypto.randomUUID();
             await current.store.setMeta({ installId });
           }
+          const signedInUid = tokenUid(idToken);
+          const accountEmail = tokenEmail(idToken) ?? email.trim();
+          const plan = planLink({
+            deviceId,
+            syncState: await current.store.getMeta(META.syncState),
+            canRenew: Boolean(current.renewCredential),
+            storedUid: await current.store.getMeta(UID_META),
+            signedInUid,
+            unsent: await countUnsent(current.store),
+            keepUnsent,
+            parkedUids: (await readParked(current.store)).map((entry) => entry.uid),
+          });
+          if (plan.kind === 'confirm-switch') {
+            // Nothing is linked or erased yet: the florist goes back to the previous account or keeps its work aside.
+            setSwitchPrompt({ email: await current.store.getMeta(EMAIL_META), summary: await summarizeUnsent(current.store) });
+            throw new Error(switchWarning(plan.unsent));
+          }
+          setSwitchPrompt(null);
           // Renew on the same engine so neither a sync with the old credential nor a new queue can race it.
-          if (deviceId && current.renewCredential && (await current.store.getMeta(META.syncState)) === 'needs_password') {
+          if (plan.kind === 'renew' && current.renewCredential) {
             await current.renewCredential(async () => {
-              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: deviceId, installId });
+              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: plan.deviceId, installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
               current.engine.assertWritable();
               await saveCredential(current.store, linked.credential);
+              await current.store.setMeta({ [EMAIL_META]: accountEmail });
               return linked.credential;
             });
             syncSoon();
             return;
           }
-          const linked = await linkDevice(API_BASE, idToken, { installId });
+          // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
+          const waiting = plan.kind === 'first-link' && plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
+          const linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
           if (sessionRef.current !== current) throw new LocalWriteScopeError();
           current.engine.assertWritable();
-          // Local-mode data is fictitious and never synchronized: a first link starts from a clean store.
+          if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
+          // Local-mode data are fictitious and never synchronized: a first link starts from a clean store. Another
+          // account's unsent work is never erased here: it is kept aside first (#262, P-13).
           let dataScope = current.dataScope;
           await current.engine.retire();
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
+            // Read after retire, so no change made meanwhile is left out.
+            const aside = plan.kind === 'first-link' && plan.park ? await parkUnsent(current.store, new Date().toISOString()) : null;
+            const others = (await readParked(current.store)).filter((entry) => entry.uid !== signedInUid && entry.uid !== aside?.uid);
+            const keep: ParkedWork[] = aside ? [...others, aside] : others;
             // What a server restore took from the account belongs to the business, not to one account (M3).
             const lostInRestore = await recoveredMeta(current.store);
             await current.store.wipe();
             await current.store.setMeta(lostInRestore);
+            // The parked work is written right after the wipe, and this account's leaves the list only once restored.
+            await current.store.setMeta(parkedMeta(waiting ? [...keep, waiting] : keep));
             dataScope = Crypto.randomUUID();
             await saveCredential(current.store, linked.credential);
             await current.store.setMeta({
@@ -491,7 +528,12 @@ export function useSession() {
               [META.syncState]: null,
               [META.epoch]: linked.epoch,
               [META.folioServerHigh]: String(linked.folioHighWater),
+              [EMAIL_META]: accountEmail,
             });
+            if (waiting) {
+              await restoreParked(current.store, waiting);
+              await current.store.setMeta(parkedMeta(keep));
+            }
           } catch (error) {
             if (sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
             throw error;
@@ -507,6 +549,11 @@ export function useSession() {
     },
     [run, adopt, syncSoon],
   );
+
+  /** Erases one account's work kept aside, after the florist confirmed it in the house window (P-13). */
+  const discardParked = useCallback((uid: string) => run(async (current) => {
+    await current.store.setMeta(parkedMeta((await readParked(current.store)).filter((entry) => entry.uid !== uid)));
+  }), [run]);
 
   const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
   const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
@@ -595,8 +642,11 @@ export function useSession() {
     message,
     lockNote,
     busy,
+    switchPrompt,
+    parked: snapshot?.parked ?? [],
     recovered: snapshot?.recovered ?? [],
     dismissRecovered: (entity: EntityName, id: string) => run((current) => dismissRecovered(current.store, entity, id)),
+    discardParked,
     setMessage,
     submitPassphrase,
     forgetPassphrase,
