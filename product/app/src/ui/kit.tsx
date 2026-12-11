@@ -132,8 +132,10 @@ export const Tap = forwardRef<View, TapProps>(function Tap(
   );
 });
 
-export function Screen({ children, footer, scrollKey, scrollRef, contentStyle }: {
+export function Screen({ children, footer, scrollKey, scrollRef, contentStyle, onScrollY, onViewportHeight }: {
   children: ReactNode; footer?: ReactNode; scrollKey?: string | number; scrollRef?: React.RefObject<ScrollView | null>; contentStyle?: StyleProp<ViewStyle>;
+  /** For a screen that scrolls a line into view itself: where the list is and how tall its window is (P-11). */
+  onScrollY?: (y: number) => void; onViewportHeight?: (height: number) => void;
 }) {
   const internalScroll = useRef<ScrollView>(null);
   const scroll = scrollRef ?? internalScroll;
@@ -143,7 +145,9 @@ export function Screen({ children, footer, scrollKey, scrollRef, contentStyle }:
   return (
     <LayoutAnimationConfig skipExiting>
       <View style={styles.flex} collapsable={false}>
-        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scroll} style={styles.screen} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled"
+          onScroll={onScrollY && ((event) => onScrollY(event.nativeEvent.contentOffset.y))} scrollEventThrottle={onScrollY ? 16 : undefined}
+          onLayout={onViewportHeight && ((event) => onViewportHeight(event.nativeEvent.layout.height))}>
           {children}
         </ScrollView>
         {footer}

@@ -69,8 +69,15 @@ test('Días y horas de envío y zonas en Edge (P-11, F-18)', { timeout: 400_000 
       const step = (name, run) => suite.test(`${name} (${size})`, run);
       // «Deshacer» has to be in the window when the line appears, under the row that caused it (Orquestador).
       const inView = async (locator, name) => {
-        const box = await locator.boundingBox();
-        assert.ok(box && box.y >= 0 && box.y + box.height <= height, `${name}: «Deshacer» fuera de la ventana (${JSON.stringify(box)})`);
+        // The focus scrolls the line into view a moment after it appears; the tab bar covers what is under its top edge.
+        const bar = (await page.getByRole('tablist').last().boundingBox())?.y ?? height;
+        let box = null;
+        for (let tries = 0; tries < 20; tries += 1) {
+          box = await locator.boundingBox();
+          if (box && box.y >= 0 && box.y + box.height <= bar) break;
+          await page.waitForTimeout(50);
+        }
+        assert.ok(box && box.y >= 0 && box.y + box.height <= bar, `${name}: «Deshacer» fuera de la ventana (${JSON.stringify(box)})`);
       };
       // A switch slides: a capture waits until nothing in it moves for 5 frames.
       const still = (locator) => locator.evaluate((node) => new Promise((done) => {
