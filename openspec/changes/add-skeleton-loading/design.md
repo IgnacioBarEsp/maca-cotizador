@@ -49,8 +49,7 @@ a la vista con datos. `[Local]`.
 - Capturas a 360 × 800 de L-03 (cargando, lista, error) y P-14, y medir en un teléfono cuánto tarda una foto en leerse
   del almacén y en bajar del servidor. Desde la nube no hubo navegador ni teléfono.
 - Crítica externa (Gemini, Codex o kimi): no disponible desde la nube.
-- Issue de seguimiento: no se abrió (la tarea pedía no tocar issues); Orquestador lo abre y pone su número en
-  `readiness.json`.
+- Issue de seguimiento: [#269](https://github.com/IgnacioBarEsp/maca-cotizador/issues/269).
 
 ## Migration Plan
 

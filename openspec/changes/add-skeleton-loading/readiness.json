@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "issue": null,
+  "issue": 269,
   "change": "add-skeleton-loading",
   "surfaces": [
     "documentation",
@@ -89,9 +89,9 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": "Sin issue: la tarea pidió no tocar issues; lo abre el orquestador.",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/269",
+      "justification": null,
       "profileCondition": null
     },
     {

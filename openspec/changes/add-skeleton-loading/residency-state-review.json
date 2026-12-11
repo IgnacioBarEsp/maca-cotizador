@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "change": "add-skeleton-loading",
-  "issue": null,
+  "issue": 269,
   "reviewedOn": "2026-12-11",
   "evidenceRef": "docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md",
   "reviews": [

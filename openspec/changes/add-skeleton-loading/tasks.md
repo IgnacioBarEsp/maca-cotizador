@@ -15,4 +15,5 @@
 - [x] 3.2 `node landing/qa-paquete.mjs landing`: mismo resultado que en `main` (las tres fallas son fotos no versionadas).
 - [ ] 3.3 Capturas a 360 × 800 de L-03 y P-14 y medición de la espera de fotos en un teléfono.
 - [ ] 3.4 Crítica externa y revisión adversarial de código y diseño en contexto limpio.
-- [ ] 3.5 Abrir el issue, completar `readiness.json`, galería y E-068, y `npm run sdd:ready:archive`.
+- [x] 3.5 Issue [#269](https://github.com/IgnacioBarEsp/maca-cotizador/issues/269) en `readiness.json`, la revisión de residencia, la galería y E-068.
+- [ ] 3.6 `npm run sdd:ready:archive` tras capturas, crítica externa y revisión adversarial.

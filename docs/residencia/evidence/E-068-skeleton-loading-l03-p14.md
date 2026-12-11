@@ -1,6 +1,6 @@
 # E-068 — Esqueleto de carga en la landing y en la app, L-03 y P-14
 
-El 11 de diciembre de 2026 se propuso el [cambio `add-skeleton-loading`](../../../openspec/changes/add-skeleton-loading/design.md)
+El 11 de diciembre de 2026 se propuso el [cambio #269 `add-skeleton-loading`](../../../openspec/changes/add-skeleton-loading/design.md)
 en la rama `nube/skeleton-loading`, desde `main` `34edca9` (la landing publicada). Lo hizo un agente en la nube, sin
 navegador ni teléfono; queda como prototipo hasta las capturas, la crítica externa y el issue.
 
@@ -32,7 +32,6 @@ Pendiente. Falta una revisión en contexto limpio del código y del diseño.
 
 - Capturas de L-03 (cargando, lista, error) y P-14, y medir en un teléfono cuánto tarda una foto.
 - Crítica externa (Gemini, Codex o kimi).
-- Abrir el issue y completar `readiness.json`.
 - La altura de Instagram cambia según la publicación; puede quedar un salto pequeño al llegar.
 - El arranque de la app («Abriendo MACA…») sigue igual, por decisión.
 
