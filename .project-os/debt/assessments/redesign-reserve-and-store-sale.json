@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-reserve-and-store-sale",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Apartar con fecha obligatoria y Venta en tienda en una acción, P-02 A (#238). El Blocker y los dos Majors de la revisión de código se corrigieron en 21def00 y el Major de la revisión independiente 2 en a6d1e44. MI-3 y MI-4 son Minor de diseño aceptados en E-050: piden elegir una variante en la galería, no son deuda técnica. El lector de pantalla real y el S21 siguen en SKIP para el lote de APK, como en E-037 y E-039."
+}

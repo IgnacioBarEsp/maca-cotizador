@@ -3,7 +3,7 @@
   "change": "redesign-reserve-and-store-sale",
   "issue": 238,
   "reviewedOn": "2026-12-10",
-  "evidenceRef": "openspec/changes/redesign-reserve-and-store-sale/design.md",
+  "evidenceRef": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
@@ -39,9 +39,10 @@
     },
     {
       "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
-      "status": "reviewed-no-change",
-      "rationale": "La guía publica hitos integrados. La galería registra la elección y la evidencia de P-02 mientras el change sigue activo.",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 10 de diciembre: Apartar y Venta en tienda P-02 (#238).",
       "canonicalSources": [
+        "docs/residencia/04-history.md",
         "docs/residencia/ux/11-galeria.md"
       ]
     },

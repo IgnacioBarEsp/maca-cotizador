@@ -11,4 +11,4 @@
 - [x] 2.2 Recorrer Apartar y Venta en tienda en Edge a 360 × 800 y 320 × 560, revisar accesibilidad, capturar los estados y generar la hoja de contacto.
 - [x] 2.3 Registrar la revisión local de código y diseño y entregar el informe de implementación.
 - [x] 2.4 Ensayar rollback en una copia aislada de la rama base.
-- [ ] 2.5 Registrar la revisión independiente antes del archivo.
+- [x] 2.5 Registrar la revisión independiente antes del archivo.

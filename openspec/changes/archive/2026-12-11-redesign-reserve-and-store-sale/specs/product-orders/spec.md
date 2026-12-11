@@ -47,11 +47,12 @@ The app SHALL render quote conversion and counter sale on one screen each, with 
 - **THEN** «Confirmar pedido» stays disabled until a valid date is entered in «Fecha de entrega»
 - **AND** a successful save opens the order detail with a success notice.
 
-#### Scenario: Show the relevant delivery inputs
-- **WHEN** the florist chooses «Recoger en tienda» or turns off card inclusion
-- **THEN** the address, shift, zone, shipping cost and recipient phone are hidden for pickup, and the card message input is hidden when disabled.
+#### Scenario: Convert an accepted quote or record a counter sale on one screen
+- **WHEN** the florist opens «Convertir en pedido» on an accepted quote or «Venta en tienda»
+- **THEN** all applicable fields and the confirmation action («Confirmar pedido» or «Registrar venta pagada y entregada») appear on one screen without step navigation or «Continuar»
+- **AND** when the florist chooses «Recoger en tienda» or turns off card inclusion, the address, shift, zone, shipping cost and recipient phone are hidden for pickup, and the card message input is hidden when disabled.
 
-#### Scenario: Edit the deposit beside the total
+#### Scenario: Collapse delivery summary while editing deposit
 - **WHEN** the florist opens the deposit section to enter an amount and choose a payment method
 - **THEN** the date stays visible and the delivery data collapse into an in-place summary without losing the deposit or the delivery inputs.
 
