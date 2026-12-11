@@ -43,4 +43,12 @@
 - [x] 6.6 Riesgos aceptados de un Worker anterior y de la 0004 sin marcador, con la regla en la guía 06 y en la de despliegue.
 - [x] 6.7 Siete pruebas que fallan en `5c65a41` y pasan ahora, más una de regresión; suites, `tsc` y gates en verde (E-063).
 
-El archivo de OpenSpec, el PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.
+## 7. Cierre: revisión de Claude (nube) sobre `bc6377b` (aprobado, 0 Blocker, 0 Major, 3 Minor)
+
+- [x] 7.1 Fusionar `main` (`1bd5eb6`) con merge normal; el conflicto del índice de evidencia conserva E-062, E-065, E-067, E-068 y E-063.
+- [x] 7.2 Propuesta y readiness con una sola reversa (corregir hacia adelante, conservar 0004) y con el estado `sin_marcador`; la propuesta nombra `backup.ts` y `dictionary.ts`.
+- [x] 7.3 Guía 06: cómo leer `retencion/estado` y el SQL que repone `received_since_seq`, con una prueba que corre ese SQL y falla con `MAX(seq)` sin filtro.
+- [x] 7.4 Riesgo del rollback automático de `deploy-qa.yml` en el despliegue que aplica 0004, anotado en E-063 y en la guía de despliegue, sin cambiar los workflows.
+- [x] 7.5 Suites, `tsc` y gates sobre el árbol fusionado; archivar el change y sincronizar `openspec/specs` ([E-063](../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#cierre)).
+
+El PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.

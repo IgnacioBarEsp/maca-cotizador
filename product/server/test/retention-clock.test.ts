@@ -740,4 +740,25 @@ describe('retención: segunda revisión de Codex (#268)', () => {
     expect(await fieldsOf('client', 'cl-268-sin-marcador')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
     expect(await retentionStatus()).toEqual({ estado: 'sin_marcador', en: expect.any(String) });
   });
+
+  it('la reparación de la guía 06 repone el marcador sin tratar como de antes lo que llegó después de 0004', async () => {
+    // Same SQL as «Si dice sin_marcador» in docs/residencia/guia/06 RESPALDO Y RESTAURACION.md: the last seq written
+    // before 0004 was applied, read from d1_migrations, so a record a reverted Worker wrote afterwards still counts
+    // from its write in change_log and not from the phone's date.
+    const repair =
+      "INSERT OR REPLACE INTO meta (key, value) SELECT 'received_since_seq', CAST(COALESCE(MAX(seq), 0) AS TEXT) FROM change_log " +
+      "WHERE julianday(at) < (SELECT julianday(applied_at) FROM d1_migrations WHERE name = '0004_record_received.sql')";
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-antes', client(device, ago(800, now)), ago(799, now));
+    await legacy('client', 'cl-268-reparado', client(device, ago(800, now)));
+    await env.DB.prepare("DELETE FROM meta WHERE key = 'received_since_seq'").run();
+
+    await env.DB.prepare(repair).run();
+    await runRetention(env, step);
+
+    expect(await retentionStatus()).toMatchObject({ estado: 'ok' });
+    expect(await fieldsOf('client', 'cl-268-reparado')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+    expect(await fieldsOf('client', 'cl-268-antes')).toMatchObject({ anonymizedAt: expect.any(String) });
+  });
 });

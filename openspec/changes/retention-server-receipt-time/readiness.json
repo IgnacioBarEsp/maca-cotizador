@@ -46,14 +46,14 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 192 de 192.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 193 de 193 tras fusionar main.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha que no existe rechazada al escribirla y la guardada antes que vence una vez, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), anonimizar sin mover la hora, falla de KV que queda pendiente y escritura abortada que no borra la foto. Cuarta revisión: foto reutilizada por un borrador nuevo, anotación pendiente de otra corrida, fecha que SQLite mueve de día, registro saltado que deja incompleto y 0004 sin marcador que pausa.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha que no existe rechazada al escribirla y la guardada antes que vence una vez, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), anonimizar sin mover la hora, falla de KV que queda pendiente y escritura abortada que no borra la foto. Cuarta revisión: foto reutilizada por un borrador nuevo, anotación pendiente de otra corrida, fecha que SQLite mueve de día, registro saltado que deja incompleto y 0004 sin marcador que pausa. Cierre: el SQL de reparación de la guía 06 repone el marcador sin tratar como de antes lo que llegó después de 0004.",
       "justification": null,
       "profileCondition": null
     },
@@ -67,7 +67,7 @@
     {
       "id": "observability-smoke",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · retencion/estado no cambia: sigue con conteos, sin contenido; received solo guarda instantes.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · retencion/estado sigue con conteos y sin contenido, y gana sin_marcador (falta received_since_seq; la retención se pausa y el Worker deja un console.error). La guía 06 dice cómo leerlo y cómo reponer el marcador; received solo guarda instantes.",
       "justification": null,
       "profileCondition": null
     },
@@ -81,7 +81,7 @@
     {
       "id": "migration-rollback-test",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Reversa: se revierte el código y se conserva 0004. Vuelta a publicar: lo escrito por el código anterior cuenta desde su escritura en change_log (prueba de reversa); la restauración agrega received_since_seq si falta.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Reversa: se corrige hacia adelante con un Worker nuevo, sin volver a uno anterior a #268, y se conserva 0004. Si aun así escribe un Worker anterior, al volver a publicar lo suyo cuenta desde su escritura en change_log (prueba de reversa); la restauración agrega received_since_seq si falta, y el SQL de la guía 06 lo repone (prueba de la reparación).",
       "justification": null,
       "profileCondition": null
     },
@@ -114,7 +114,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/retention-server-receipt-time/proposal.md",
-      "justification": "Backend (sync.ts, retention.ts), validación compartida (dictionary.ts), datos (columna received) y documentación; sin cambios en app, protocolo ni dependencias.",
+      "justification": "Backend (sync.ts, retention.ts, backup.ts, backup-format.ts), validación compartida (dictionary.ts), datos (columna received y estado sin_marcador) y documentación; sin cambios en app, protocolo ni dependencias.",
       "profileCondition": null
     },
     {
@@ -186,7 +186,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/retention-server-receipt-time/design.md",
-      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación. Claude (nube) sobre 5faeb26: 0 Blocker, 1 Major y 2 Minor, corregidos con prueba y mutación. Codex (CX-268R2) sobre 5c65a41: 0 Blocker, 5 Major y 2 Minor; 3 Major y 2 Minor corregidos con prueba que falla antes, 2 Major como riesgo aceptado con regla en las guías.",
+      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación. Claude (nube) sobre 5faeb26: 0 Blocker, 1 Major y 2 Minor, corregidos con prueba y mutación. Codex (CX-268R2) sobre 5c65a41: 0 Blocker, 5 Major y 2 Minor; 3 Major y 2 Minor corregidos con prueba que falla antes, 2 Major como riesgo aceptado con regla en las guías. Claude (nube), contexto limpio, sobre bc6377b: aprobado con 0 Blocker, 0 Major, 3 Minor y 2 Question; los Minor de texto y de reparación se corrigieron y el del rollback automático queda anotado en E-063.",
       "profileCondition": null
     }
   ],
@@ -194,7 +194,7 @@
     "strategy": "Corregir hacia adelante publicando un Worker nuevo; no regresar a un Worker anterior a #268 ni restaurar con un restaurador anterior; conservar migrations/0004_record_received.sql.",
     "status": "verified",
     "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
-    "justification": "La migración solo agrega una columna nula y una fila de meta. Un Worker anterior podría borrar antes una receptora entregada de nuevo (riesgo aceptado de Codex); sin el marcador la retención se pausa."
+    "justification": "La migración solo agrega una columna nula y una fila de meta. Un Worker anterior podría borrar antes una receptora entregada de nuevo (riesgo aceptado de Codex); el rollback automático de deploy-qa en el despliegue que aplica 0004 regresaría a uno (anotado en E-063, sin cambiar el workflow). Sin el marcador la retención se pausa y la guía 06 lo repone."
   },
   "adversarialReview": {
     "status": "passed",

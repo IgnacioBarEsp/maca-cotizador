@@ -25,7 +25,7 @@ Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-archite
   - borra la dirección, el destinatario, la tarjeta, quien recibió y las imágenes de un pedido entregado o cancelado hace más de `retentionRecipientDays` (30);
   - borra las imágenes de referencia de una cotización rechazada, cancelada, enviada sin respuesta (90 días) o en borrador (90 días).
 - **Qué conserva:** folio, fechas, montos, receta, origen y estado, con `anonymizedAt`. Los teléfonos reciben el cambio al sincronizar; una clienta anonimizada ya no aparece en la lista.
-- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó; `incompleto`, con las mismas cuentas, si el límite de páginas, el de 300 imágenes borradas por día o un registro que cambió a medio camino dejó trabajo para la siguiente corrida; `sin_plazos`, `sin_marcador` o `error`, sin contenido. `sin_marcador` quiere decir que falta `received_since_seq` en `meta` (una 0004 vieja o una restauración con un restaurador anterior): la retención no borra nada hasta corregirlo. Si la retención falla, el respaldo del día sigue.
+- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó; `incompleto`, con las mismas cuentas, si el límite de páginas, el de 300 imágenes borradas por día o un registro que cambió a medio camino dejó trabajo para la siguiente corrida; `sin_plazos`, `sin_marcador` o `error`, sin contenido. `sin_marcador` quiere decir que falta `received_since_seq` en `meta` (una 0004 vieja o una restauración con un restaurador anterior): la retención no borra nada hasta corregirlo con [«Si `retencion/estado` dice `sin_marcador`»](#si-retencionestado-dice-sin_marcador). Si la retención falla, el respaldo del día sigue.
 - **Regla (#268):** no se regresa a un Worker anterior a #268 ni se restaura con un restaurador anterior; un error se corrige publicando un Worker nuevo. Con un Worker anterior, una receptora entregada de nuevo podría borrarse antes de su plazo.
 - **Gate:** no se cargan datos personales reales hasta que MACA confirme los plazos (D-019). Los de fábrica son los propuestos.
 
@@ -51,12 +51,41 @@ Sin `BACKUP_PUBLIC_JWK`, el Workflow no escribe ningún trozo y el estado dice `
 ## Revisar cada semana
 
 - `respaldo/estado` debe decir `ok` con la fecha de ayer o de hoy. Si tiene más de 48 horas o dice `error`, revisar el Workflow `maca-respaldo` en el panel de Cloudflare.
-- `retencion/estado` debe decir `ok` con la misma fecha; `incompleto` es normal mientras haya un rezago y baja solo. Si dice `error`, revisar los pasos `retencion-…` del mismo Workflow; lo que no se anonimizó se intenta otra vez al día siguiente.
+- `retencion/estado` debe decir `ok` con la misma fecha; `incompleto` es normal mientras haya un rezago y baja solo. Si dice `error`, revisar los pasos `retencion-…` del mismo Workflow; lo que no se anonimizó se intenta otra vez al día siguiente. Si dice `sin_marcador`, seguir la sección siguiente. Esta revisión es el único aviso: el Worker solo deja una línea en su registro (`console.error`) y nada más lee el estado.
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js kv key get retencion/estado --binding KV --remote --config wrangler.deploy.jsonc
+   ```
 - Errores esperables del plan Free:
   - 10 ms de CPU por paso;
   - mil escrituras de KV al día;
   - cinco crons por cuenta.
   Todos fallan sin cobrar.
+
+## Si `retencion/estado` dice `sin_marcador`
+
+Falta la fila `received_since_seq` en `meta`. Pasa con una 0004 aplicada sin ella o con una restauración hecha con un restaurador anterior a #268. Mientras falte, la retención no borra nada y los datos personales se quedan más allá de su plazo; el respaldo sigue.
+
+1. Confirmar que la migración 0004 está aplicada y que la fila falta:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 execute DB --remote --command "SELECT name, applied_at FROM d1_migrations WHERE name = '0004_record_received.sql'; SELECT value FROM meta WHERE key = 'received_since_seq';" --config wrangler.deploy.jsonc
+   ```
+
+   Si 0004 no aparece, aplicar antes las migraciones (`d1 migrations apply`, como en Time Travel).
+2. Reponer el marcador con el último `seq` escrito antes de aplicar 0004:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 execute DB --remote --command "INSERT OR REPLACE INTO meta (key, value) SELECT 'received_since_seq', CAST(COALESCE(MAX(seq), 0) AS TEXT) FROM change_log WHERE julianday(at) < (SELECT julianday(applied_at) FROM d1_migrations WHERE name = '0004_record_received.sql');" --config wrangler.deploy.jsonc
+   ```
+
+   - Lo escrito antes de 0004 sigue la regla de antes: vence por la fecha del teléfono.
+   - Lo escrito después sin su hora de llegada (un Worker anterior a #268) cuenta desde su escritura en `change_log`.
+   - Tras restaurar con un restaurador anterior, `applied_at` es la hora de la restauración: todo lo restaurado cuenta como de antes de 0004. Si se conoce el `seq` de la 0004 original (por ejemplo, en `meta` de una copia posterior), usar ese número, que es menor: un número menor nunca acorta un plazo, solo puede alargarlo.
+   - Si `d1_migrations` no tiene la fila de 0004 (la columna se agregó a mano), el comando escribe 0: todo lo que no trae hora cuenta desde su última escritura. Es el lado seguro.
+3. Al día siguiente, después de la corrida de las 09:00 UTC, revisar que `retencion/estado` diga `ok` o `incompleto`.
+
+La prueba «la reparación de la guía 06 repone el marcador…» de `product/server/test/retention-clock.test.ts` corre este mismo SQL.
 
 ## Deshacer rápido: Time Travel (hasta 7 días)
 
