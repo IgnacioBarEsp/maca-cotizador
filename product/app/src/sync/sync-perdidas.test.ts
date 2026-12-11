@@ -1,14 +1,17 @@
 // Pérdidas al sincronizar, lado de la app (revisión 2026-12-11, rama nube/sync-perdidas).
 // Estas pruebas describen lo que la florista debería poder ver y recuperar. M1, M2 y M3 se corrigieron en #262.
 // Datos ficticios; ningún dato real de MACA.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { META, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
+import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { FailedOp } from '../../../shared/src/protocol/store';
 import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/types';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import { failedChangeNotice } from '../ui/deviceNotices';
+import { dismissRecovered, readRecovered, recoveredSection } from './recovered';
 
 const orderFields = {
   quoteId: 'quote', folio: 'D1-0007', origin: 'propio', description: 'Ramo de prueba',
@@ -61,18 +64,50 @@ describe('pérdidas al sincronizar en la app', () => {
     expect(paymentReviews([failed(payment, 'bad_fields:effectiveDate:futuro')]).map((review) => review.paymentId)).toEqual(['pay-3']);
   });
 
-  it('M3: alguna pantalla muestra los registros «recuperados» tras restaurar el servidor', () => {
-    // engine.ts:521-557 guarda en META.recovered lo que se pierde al cambiar de época, pero ningún archivo de la app lo lee.
-    const root = join(__dirname, '..');
-    const files: string[] = [];
-    const walk = (dir: string) => {
-      for (const name of readdirSync(dir)) {
-        const path = join(dir, name);
-        if (statSync(path).isDirectory()) walk(path);
-        else if (/\.tsx?$/.test(name) && !name.includes('.test.')) files.push(path);
-      }
+  it('M3: tras restaurar el servidor, la pantalla de la cuenta muestra lo que se perdió y cómo quitarlo', async () => {
+    // Un motor real cambia de época: lo que la cuenta confirmó después de la copia queda en META.recovered.
+    const store = new MemoryRecordStore();
+    const remote = (entity: Operation['entity'], id: string, seq: number, fields: Operation['fields']) =>
+      ({ entity, id, revision: 1, lastOpId: null, updatedBy: 'D1', seq, deleted: false, fields });
+    await store.applyPullPage([
+      remote('order', 'o1', 5, orderFields),
+      remote('payment', 'pay-1', 6, { ...anticipo.fields, amountCents: 35000 }),
+      remote('client', 'c1', 2, { name: 'Clienta ficticia' }),
+    ], { [META.epoch]: 'copia-1', [META.cursor]: '6' });
+    let restored = false;
+    const transport: Transport = {
+      async push() { return { status: 200, body: { epoch: 'copia-2', results: [] } }; },
+      async pull() {
+        if (!restored) {
+          restored = true;
+          return { status: 409, body: { error: 'epoch_changed', epoch: 'copia-2', restoredAtSeq: 3 } };
+        }
+        return { status: 200, body: { epoch: 'copia-2', records: [], nextCursor: 0, hasMore: false, folioHighWater: 0 } };
+      },
     };
-    walk(root);
-    expect(files.filter((path) => readFileSync(path, 'utf8').includes('META.recovered'))).not.toEqual([]);
+    await new SyncEngine(store, transport, { deviceId: 'dev-1', deviceCode: 'D1' }, () => crypto.randomUUID()).sync();
+
+    // Lo que dibuja la pantalla «Tu cuenta y este teléfono», tal cual.
+    const section = recoveredSection(await readRecovered(store));
+    expect(section).toMatchObject({
+      heading: 'Se perdió al restaurar tu cuenta',
+      rows: [
+        { label: 'Pedido D1-0007', action: 'Ya lo volví a capturar' },
+        { label: 'Pago de $350.00', action: 'Ya lo volví a capturar' },
+      ],
+    });
+    // La ficha que la copia sí tenía no aparece; nada personal sale en las etiquetas.
+    expect(JSON.stringify(section)).not.toMatch(/Clienta ficticia|DOMICILIO_FICTICIO|DESTINATARIO_FICTICIO/);
+
+    // Al tocar «Ya lo volví a capturar», esa fila se va y las demás quedan.
+    await dismissRecovered(store, 'order', 'o1');
+    expect(recoveredSection(await readRecovered(store))?.rows.map((row) => row.label)).toEqual(['Pago de $350.00']);
+    await dismissRecovered(store, 'payment', 'pay-1');
+    expect(recoveredSection(await readRecovered(store))).toBeNull();
+
+    // La pantalla dibuja esa sección y la sesión la llena con lo que el motor guardó.
+    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
+    expect(screen).toContain('recoveredSection(api.recovered)');
+    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('readRecovered(store)');
   });
 });

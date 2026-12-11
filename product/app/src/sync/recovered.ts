@@ -49,3 +49,22 @@ export async function recoveredMeta(store: RecordStore): Promise<Record<string, 
   const raw = await readRaw(store);
   return raw.length > 0 ? { [META.recovered]: JSON.stringify(raw) } : {};
 }
+
+/**
+ * What the account screen shows of it (#262, M3): its heading, why it is there and one row per record with the step that
+ * takes it off. The screen draws exactly this, so a test of this is a test of what she sees.
+ */
+export interface RecoveredSection {
+  heading: string;
+  intro: string;
+  rows: { key: string; entity: EntityName; id: string; label: string; action: string }[];
+}
+
+export function recoveredSection(entries: readonly RecoveredEntry[]): RecoveredSection | null {
+  if (entries.length === 0) return null;
+  return {
+    heading: 'Se perdió al restaurar tu cuenta',
+    intro: 'Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.',
+    rows: entries.map(({ entity, id, label }) => ({ key: `${entity}:${id}`, entity, id, label, action: 'Ya lo volví a capturar' })),
+  };
+}

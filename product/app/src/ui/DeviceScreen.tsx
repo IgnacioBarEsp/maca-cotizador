@@ -5,6 +5,7 @@ import { changesPricing } from '../../../shared/src/protocol/types';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 import type { SessionApi } from '../shell/useSession';
+import { recoveredSection } from '../sync/recovered';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, failedChangeNotice } from './deviceNotices';
 import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
@@ -28,6 +29,7 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
   const linked = api.session?.linkedCode ?? null;
   const needsLink = !linked || api.report?.state === 'needs_password';
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
+  const lost = recoveredSection(api.recovered);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
 
   const link = async () => {
@@ -66,15 +68,15 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
         </View>
 
 {/* #262 (M3): what a restore of the account took away, kept here to capture again. */}
-        {api.recovered.length > 0 && (
+        {lost && (
           <View style={styles.section}>
-            <Heading>Se perdió al restaurar tu cuenta</Heading>
-            <Body muted>Tu cuenta volvió a una copia anterior. Esto quedó en este teléfono para que lo vuelvas a capturar.</Body>
-            {api.recovered.map((entry) => (
-              <View key={`${entry.entity}:${entry.id}`} style={styles.entry}>
-                <Body>{entry.label}</Body>
+            <Heading>{lost.heading}</Heading>
+            <Body muted>{lost.intro}</Body>
+            {lost.rows.map((row) => (
+              <View key={row.key} style={styles.entry}>
+                <Body>{row.label}</Body>
                 <ActionRows>
-                  <ActionRow label="Ya lo volví a capturar" disabled={api.busy} onPress={() => void api.dismissRecovered(entry.entity, entry.id)} />
+                  <ActionRow label={row.action} disabled={api.busy} onPress={() => void api.dismissRecovered(row.entity, row.id)} />
                 </ActionRows>
               </View>
             ))}
