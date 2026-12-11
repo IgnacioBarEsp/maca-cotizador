@@ -186,7 +186,8 @@ async function expectWayOut(store: MemoryRecordStore, vault: Vault) {
 async function betyPhone(betyWork: boolean) {
   const { store, vault } = await anaPhone();
   const run = cutAt(store, vault, 0);
-  await switchAccount(run.cut, toBety, run.deps);
+  // Its own switch id: one equal to the next switch's would read that switch's wipe as already done (rerevisión 2, m2).
+  await switchAccount(run.cut, toBety, { ...run.deps, newId: () => 'cambio-a-bety' });
   await store.setMeta({ [META.recovered]: BETY_LOST });
   if (betyWork) {
     const engine = new SyncEngine(store, new UnlinkedTransport(), { deviceId: BETY_DEVICE, deviceCode: 'E2' }, () => 'op-bety');
@@ -322,6 +323,66 @@ describe('D-055 y D-056: lo rechazado y lo perdido al restaurar viajan con su cu
     expect(pushed).toContain('op-clienta');
     expect(pushed).not.toContain(REFUSED);
     expect(await refused(store)).toEqual([`${REFUSED}:quote_not_accepted`]);
+  });
+});
+
+describe('#262 rerevisión 2 de 262b, m2: lo apartado de un dispositivo revocado se borra solo al terminar el cambio', () => {
+  // Ana's parked device was revoked meanwhile (D-054): she enters as a new device and her copy can never be sent.
+  const ANA_NEW = '22222222-3333-4444-8555-666666666666';
+  const anaAsNew: SwitchInput = {
+    park: true, enteringUid: ANA, restore: false, dropParkedUid: ANA, credential: 'credencial-ana-nueva',
+    deviceMeta: { installId: 'instalacion-1', deviceId: ANA_NEW, deviceCode: 'D9', [UID_META]: ANA, [META.epoch]: 'e1', [EMAIL_META]: 'ana.ficticia@ejemplo.com' },
+  };
+  const setup = () => betyPhone(true);
+
+  async function expectRevokedWay(store: MemoryRecordStore) {
+    expect(await isFinished(store)).toBeNull();
+    const parked = await readParked(store);
+    if ((await store.getMeta('deviceId')) === BETY_DEVICE) {
+      // Nothing changed: Ana's copy still waits, and Bety's change is still hers to send.
+      expect(parked.map((entry) => entry.uid)).toEqual([ANA]);
+      expect(await ids(store)).toEqual(['op-bety']);
+      return 'nada';
+    }
+    expect(await store.getMeta('deviceId')).toBe(ANA_NEW);
+    expect(await ids(store)).toEqual([]);
+    // Only once the switch is done does Ana's revoked copy go; Bety's work waits aside, whole.
+    expect(parked.map((entry) => entry.uid)).toEqual([BETY]);
+    expect(parked[0]!.ops.map((entry) => entry.opId)).toEqual(['op-bety']);
+    return 'cambió';
+  }
+
+  it('a cut at each write, and a second one while it resumes, keeps Ana\'s copy until the switch is done', async () => {
+    const total = await writesOf(setup, anaAsNew);
+    const outcomes = new Set<string>();
+    for (let at = 1; at <= total; at += 1) {
+      const { store } = await cutAndOpen(setup, anaAsNew, at);
+      outcomes.add(await expectRevokedWay(store));
+      for (let resumeAt = 1; resumeAt <= total; resumeAt += 1) await expectRevokedWay((await cutAndOpen(setup, anaAsNew, at, resumeAt)).store);
+    }
+    expect(outcomes).toEqual(new Set(['nada', 'cambió']));
+    const whole = await setup();
+    await switchAccount(whole.store, anaAsNew, opened(whole.vault));
+    expect(await expectRevokedWay(whole.store)).toBe('cambió');
+  });
+
+  it('a copy of Bety\'s work that does not read back stops the switch, and Ana\'s copy is not erased either', async () => {
+    const { store, vault } = await setup();
+    const lossy = new Proxy(store, {
+      get(target, prop) {
+        if (prop === 'setAside') {
+          return async (value: string | null) => {
+            const aside = value ? JSON.parse(value) as { parked: { uid: string; ops: unknown[] }[] } : null;
+            if (aside) for (const entry of aside.parked) if (entry.uid === BETY) entry.ops = [];
+            return target.setAside(aside ? JSON.stringify(aside) : null);
+          };
+        }
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }) as RecordStore;
+    await expect(switchAccount(lossy, anaAsNew, opened(vault))).rejects.toThrow(COPY_FAILED);
+    expect(await expectRevokedWay(store)).toBe('nada');
   });
 });
 

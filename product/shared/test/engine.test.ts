@@ -319,3 +319,35 @@ describe('quitar un cambio rechazado (#256)', () => {
     });
   });
 });
+
+describe('leer la cuenta tras restaurar (re-revisión 2 nube 262a, m3)', () => {
+  const order = (seq: number): RemoteRecord => ({ entity: 'order', id: 'o1', revision: 1, lastOpId: null, updatedBy: 'D1', seq, deleted: false,
+    fields: { folio: 'D1-0007' } as never });
+
+  async function restore(pages: { hasMore: boolean }[]) {
+    const store = new MemoryRecordStore();
+    await store.applyPullPage([order(5)], { [META.epoch]: 'copia-1', [META.cursor]: '9' });
+    let pulls = 0;
+    const transport: Transport = {
+      async push() { return { status: 200, body: { epoch: 'copia-2', results: [] } }; },
+      async pull() {
+        pulls++;
+        if (pulls === 1) return { status: 409, body: { error: 'epoch_changed', epoch: 'copia-2', restoredAtSeq: 3 } };
+        const page = pages[pulls - 2];
+        return page ? { status: 200, body: { epoch: 'copia-2', records: [], nextCursor: pulls, hasMore: page.hasMore, folioHighWater: 0 } }
+          : { status: 503, body: {} } as never;
+      },
+    };
+    await new SyncEngine(store, transport, { deviceId: 'dev-1', deviceCode: 'D1' }, () => crypto.randomUUID()).sync();
+    return store;
+  }
+
+  it('el cambio de copia deja anotado que falta leer la cuenta completa mientras el pull no termine', async () => {
+    expect(await (await restore([])).getMeta(META.restorePull)).toBe('1');
+    expect(await (await restore([{ hasMore: true }])).getMeta(META.restorePull)).toBe('1');
+  });
+
+  it('un pull que llega a la última página lo quita', async () => {
+    expect(await (await restore([{ hasMore: true }, { hasMore: false }])).getMeta(META.restorePull)).toBeNull();
+  });
+});

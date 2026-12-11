@@ -171,7 +171,7 @@ Se corrieron las pruebas nuevas y actualizadas contra `84c6fb03` (worktree apart
 ### Sigue abierto
 
 - Si el corte cae entre devolver a la cola un cambio rechazado y pasarlo a rechazados, y además el siguiente arranque no puede terminar el cambio de cuenta (`finishSwitch` falla y la app abre igual), ese cambio podría enviarse una vez. El arnés cubre el corte con un arranque que sí termina.
-- Con solo lo perdido apartado, el botón de la fila sigue diciendo «Entrar y enviarlo». Se revisa en Edge.
+- Con solo lo perdido apartado, el botón de la fila sigue diciendo «Entrar y enviarlo». Se revisa en Edge. **Resuelto** en la rerevisión 2 (m4), abajo.
 - Q1: lo apartado de una cuenta borrada y vuelta a crear solo se libera con una revocación (D-053). Si debe tener otra salida es una decisión de producto, no se inventó aquí.
 - Minor 3 y Minor 6 de la revisión siguen como estaban.
 
@@ -184,6 +184,62 @@ Se corrieron las pruebas nuevas y actualizadas contra `84c6fb03` (worktree apart
 | Alcance de los patrones | Mensaje de la pantalla y fila de lo apartado, los de la casa. |
 | Símbolos | Ninguno nuevo. |
 | Familia | Igual que la ronda 2. Crítica externa y capturas: **SKIP, pendientes** para Edge. |
+
+## Rerevisión 2 de 262b (`e7de49cb`): m1, m2, m4 y m5
+
+La rerevisión adversarial 2 en la nube aprobó el cambio (0/0/5/2) y dejó cinco Minor y dos Question. Se corrigieron estos cuatro:
+
+| Hallazgo | Antes | Ahora |
+|---|---|---|
+| m1: «Borrar …» de lo perdido sin la cuenta del toque | El borrado diferido se escribía en la sesión viva al salir de la pantalla. Si en la misma pantalla entraba otra cuenta, caía en la lista de esa cuenta (desde D-056 cada cuenta tiene la suya) | `dismissRecovered(entity, id, dataScope)` lleva la cuenta del toque, como los rechazos y los conflictos. En otra cuenta no escribe nada (`LocalWriteScopeError`, que la pantalla ignora) |
+| m2: lo apartado de un dispositivo revocado | Se borraba antes de `switchAccount`. Si el cambio fallaba (`COPY_FAILED` u otro error), el aviso decía «No se borró nada» y ya se había borrado | `SwitchInput.dropParkedUid` lo marca en `SwitchMark.dropUid` y `finishSwitch` lo quita en su última escritura, junto con la marca. Si el cambio se detiene antes, sigue ahí y «No se borró nada» es verdad. Un corte después de la marca lo termina al abrir, también el borrado |
+| m4: la fila apartada que solo trae lo perdido | «Entrar y enviarlo», «Borrar sin enviarlo» y «Solo esa cuenta puede enviarlo o borrarlo», aunque no hay nada que enviar | La sesión marca `onlyLost`, y la fila dice «Solo esa cuenta puede verlo o borrarlo.», «Entrar y verlo», «Borrar sin verlo» y, en la ventana, «¿Borrar 3 cosas perdidas al restaurar? Es la única copia que queda.». Con trabajo en la fila no cambia nada |
+| m5: la barra tras salir la cuenta del allowlist | Hasta la siguiente pasada (hasta 12 s): «Entra otra vez con tu cuenta» y «Estado: este teléfono se desconectó de la cuenta», contra el aviso | Con `revoked: 'account'`: «Tu cuenta ya no tiene acceso» y «Estado: tu cuenta ya no tiene acceso a MACA». El teléfono revocado conserva sus textos |
+
+Variantes y razón de m4 y m5: [galería, P-13 C ronda 4](../ux/11-galeria.md#pantallas). F-13b en [10-flujos.md](../ux/10-flujos.md) y la acción «Borrar sin verlo» en `flows/registry.ts`; los toques no cambian. D-054 a D-056 no cambian.
+
+### Pruebas que fallaban antes del arreglo
+
+Se corrieron contra `e7de49cb` (worktree aparte, código sin arreglar y las pruebas nuevas y actualizadas puestas): **13 fallan** de 922 en `product/app`.
+
+- **8 pruebas nuevas:**
+  - `useSession.test.ts`, 2, con la sesión montada sobre IndexedDB falsa: m1, Bety toca «Borrar», entra Ana en la misma pantalla y el borrado diferido vaciaba la lista de Ana; m2, con la copia de Bety que no se relee, el aviso decía «No pude apartar… No se borró nada» y lo apartado de Ana ya no estaba.
+  - `accountSwitch.test.ts`, 1: m2, el arnés de cortes en cada escritura (y un segundo corte al retomar) con el dispositivo apartado revocado: o nada cambió y la copia de Ana sigue, o Ana entró como dispositivo nuevo, su copia se fue y lo de Bety quedó apartado entero.
+  - `recoveredDismissScope.test.ts`, 2: la prueba de la rerevisión, metida en la suite (lee el fuente de la pantalla y de la sesión).
+  - `deviceSwitch.test.ts`, 2: m4 (`parkedWords`, `onlyLost` y la pantalla) y m5 (`syncStateName` y `Root`).
+  - `saveStatus.test.ts`, 1: m5.
+- **5 aserciones viejas actualizadas,** que fijaban el fuente anterior: 3 de `deviceSwitch.test.ts` (`SWITCH_COPY.parkedEnter` y `SWITCH_COPY.erase` pasan a `words.enter` y `words.erase`), 1 de `floristError.test.ts` (ahora son 3 avisos con `dataScope`) y 1 de `sync-perdidas.test.ts` (la firma de `dismissRecovered`).
+- **Guardas que pasan antes y después:**
+  - «si el segundo vínculo falla no se borra nada» (`useSession.test.ts`), la prueba que la rerevisión echó en falta;
+  - la copia de Bety que no se relee no borra la copia de Ana (`accountSwitch.test.ts`).
+- **Mutaciones sobre el arreglo:**
+  - sin el filtro de `dropUid` en `finishSwitch`: fallan 2 (el arnés de m2 y «D-054: si el dispositivo apartado de Ana fue revocado…»);
+  - borrar lo apartado antes del segundo vínculo, como antes: fallan las 2 de m2 en `useSession.test.ts`, la guarda incluida.
+- **Hueco del arnés que se cerró:** `betyPhone` usaba el mismo id de cambio (`cambio-0`) que `writesOf`. El segundo cambio leía su borrado como hecho, así que contaba 10 escrituras en vez de 12 y el arnés «de vuelta» nunca cortaba en las dos últimas (la credencial vieja y el borrado). Con un id propio cuenta 12 y pasa en todas.
+
+### Comprobaciones tras el arreglo
+
+| Paquete | Comando | Resultado |
+|---|---|---|
+| `product/app` | `npx tsc --noEmit` | PASS (exit 0) |
+| `product/app` | `npx vitest run --maxWorkers=2` | PASS: 74 archivos y 922 pruebas |
+| `product/app` | `node --test` (3 guiones de `npm test`) | PASS: 15 de 15 |
+| `product/shared` y `product/server` | — | No se tocaron |
+| raíz | `npm run openspec:validate` | PASS: 20 de 20 |
+| raíz | `npm run project-os:check` | PASS |
+| raíz | `npm run residency:state:check` | **FAIL** «sin change», igual que antes: #262 no tiene change de OpenSpec activo, así que no hay `tasks.md` ni `readiness.json` que actualizar |
+
+- Recorrido en Edge: **SKIP, pendiente.** `scripts/test-account-switch.mjs` tiene el paso nuevo «Lo apartado que solo trae lo perdido dice «verlo», no «enviarlo»» sobre `?apartado=perdido`, pero aquí no hay navegador y no se corrió. Las capturas y la crítica externa de la ronda 4 también quedan pendientes.
+- No se tocaron `recovered.ts`, `deviceNotices.ts` ni `payments.ts`. Sí se actualizó una aserción de `sync-perdidas.test.ts` que leía la firma vieja de `dismissRecovered`.
+
+### Sigue abierto
+
+- m3: la cuenta dentro sin credencial (`needs-password`) con su dispositivo revocado, o con la cuenta fuera del allowlist, se queda atorada y conserva los datos. No es regresión. D-053 y D-054 lo cubren en espíritu, pero arreglarlo borra datos desde un camino nuevo: al volver a vincular, no al sincronizar. Con `not_allowed` se borraría lo de la cuenta sin que el motor lo haya confirmado. Se deja para que Ignacio u Orquestador confirme que D-053/D-054 aplican ahí. Va con Qb. No se tocó.
+- Qa (lo apartado de una cuenta borrada y vuelta a crear) y Qb (lo apartado de una cuenta que salió del allowlist se queda en el teléfono): decisiones de producto para Ignacio. No se inventaron.
+- Si el cambio con el dispositivo apartado revocado se corta después de la marca, el siguiente arranque lo termina y borra lo apartado, pero el aviso `ASIDE_REVOKED` no se muestra en ese arranque.
+- La decisión de cambio de cuenta cuenta lo perdido con lo «sin enviar» («… y 2 cosas perdidas al restaurar sin enviar»). Es la misma imprecisión que m4, pero en otro texto que la rerevisión no señaló. Queda para la revisión en Edge.
+- Hueco de prueba de la rerevisión que no se cerró: quitar lo apartado de la cuenta que sale del allowlist (`useSession.ts`, manejador de revocación) no tiene prueba que falle sin la línea. Es defensiva: con la cuenta dentro, lo suyo ya no está apartado.
+- Minor 3 y Minor 6 de la primera revisión siguen como estaban.
 
 ## Límites
 

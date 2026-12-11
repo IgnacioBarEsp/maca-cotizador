@@ -29,7 +29,7 @@ import { DeviceRevokedError, linkDevice, signInWithPassword } from '../sync/iden
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
-  countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, planLink, readLocalLink, readParked, summarizeUnsent,
+  countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, onlyLost, planLink, readLocalLink, readParked, summarizeUnsent,
   switchAccount, switchWarning, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
 import { dismissRecovered, readRecovered } from '../sync/recovered';
@@ -128,6 +128,8 @@ async function readSessionSnapshot(session: Session) {
   // A phone linked before #262 never saved the account's e-mail: that row asks for it (revisión nube 262b, M1).
   const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({
     uid, account: maskEmail(email), needsEmail: email === null, parkedAt, unsent: describeUnsent(summary),
+    // Only what a restore took waits: the row says «verlo», not «enviarlo» (rerevisión 2 de 262b, m4).
+    onlyLost: onlyLost(summary),
   }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
@@ -661,7 +663,7 @@ export function useSession() {
           await current.engine.retire();
           await syncRun.current;
           let dataScope = current.dataScope;
-          let asideRevoked = false;
+          let revokedAside: string | undefined;
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
             const plan = await planNow();
@@ -681,13 +683,13 @@ export function useSession() {
             } catch (error) {
               if (!waiting || !(error instanceof DeviceRevokedError) || sessionRef.current !== current) throw error;
               // D-054: her parked work belongs to a device revoked meanwhile; it can never be sent, and a revoked device
-              // erases what it kept (D-053). She enters as a new device instead of staying stuck here, and then it goes;
-              // if this second link fails, nothing was erased and the next try lands here again.
+              // erases what it kept (D-053). She enters as a new device instead of staying stuck here, and it goes in the
+              // last write of the switch: if this second link or the switch fails, nothing was erased and the next try
+              // lands here again (rerevisión 2 de 262b, m2).
               linked = await linkDevice(API_BASE, idToken, { installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
-              await discardParkedWork(current.store, waiting.uid);
+              revokedAside = waiting.uid;
               waiting = undefined;
-              asideRevoked = true;
             }
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
             if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
@@ -698,6 +700,7 @@ export function useSession() {
               park: plan.park,
               enteringUid: signedInUid,
               restore: Boolean(waiting),
+              dropParkedUid: revokedAside,
               credential: linked.credential,
               deviceMeta: {
                 installId,
@@ -716,7 +719,7 @@ export function useSession() {
           const next = await startSession(current.store, dataScope);
           if (!(await adopt(next, current))) throw new LocalWriteScopeError();
           syncSoon();
-          if (asideRevoked) setMessage(ASIDE_REVOKED);
+          if (revokedAside !== undefined) setMessage(ASIDE_REVOKED);
         });
       } finally {
         linking.current = false;
@@ -848,8 +851,9 @@ export function useSession() {
     parked: snapshot?.parked ?? [],
     recovered: snapshot?.recovered ?? [],
     // Written when «Tu cuenta» closes, like the other notices there (P-07): it leaves the next screen's message alone.
-    dismissRecovered: (entity: EntityName, id: string) =>
-      run((current) => dismissRecovered(current.store, entity, id), { background: true, failure: NOTICE_FAILED }),
+    // `dataScope` is the account of the tap: since D-056 each account has its own list, so it never lands in another's.
+    dismissRecovered: (entity: EntityName, id: string, dataScope?: string) =>
+      run((current) => dismissRecovered(current.store, entity, id), { dataScope, background: true, failure: NOTICE_FAILED }),
     discardParked,
     setMessage,
     submitPassphrase,

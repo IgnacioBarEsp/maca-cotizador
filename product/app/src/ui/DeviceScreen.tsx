@@ -9,20 +9,13 @@ import { recoveredSection } from '../sync/recovered';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
-import { SWITCH_COPY } from './switchCopy';
+import { syncStateName } from './saveStatus';
+import { parkedWords, SWITCH_COPY } from './switchCopy';
 import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Title, useBack, styles as kit } from './kit';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
 
-const STATE_NAMES: Record<string, string> = {
-  synced: 'todo está guardado y al día',
-  offline: 'sin internet; se envía solo cuando vuelva',
-  backoff: 'no hubo respuesta; se vuelve a intentar solo',
-  needs_password: 'escribe otra vez tu contraseña para seguir',
-  revoked: 'este teléfono se desconectó de la cuenta',
-  update_required: 'hay que actualizar la app',
-};
 
 
 function focusOn(control: View | null) {
@@ -202,7 +195,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           )}
           <Body muted>
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
-            {api.report ? ` Estado: ${STATE_NAMES[api.report.state] ?? api.report.state}.` : ''}
+            {api.report ? ` Estado: ${syncStateName(api.report)}.` : ''}
           </Body>
         </View>
 
@@ -211,24 +204,27 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         {api.parked.length > 0 && (
           <View style={styles.section}>
             <Heading>{SWITCH_COPY.parkedHeading}</Heading>
-            {api.parked.map((entry) => (
+            {api.parked.map((entry) => {
+              // A row with only what a restore took has nothing to send: its words say «verlo» (rerevisión 2 de 262b, m4).
+              const words = parkedWords(entry.onlyLost);
+              return (
               <View key={entry.uid} style={styles.entry}>
-                <Body>{SWITCH_COPY.parked(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>
+                <Body>{words.line(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>
                 {owner === entry.uid ? (
                   <>
                     {entry.needsEmail && <Field label={SWITCH_COPY.parkedEmail} value={ownerEmail} onChangeText={setOwnerEmail} autoCapitalize="none"
                       keyboardType="email-address" autoFocus />}
                     <Field label={SWITCH_COPY.parkedPassword} value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry autoFocus={!entry.needsEmail}
                       onSubmitEditing={() => { if (ownerReady(entry)) void enterParked(entry.uid); }} />
-                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.parkedEnter} onPress={() => void enterParked(entry.uid)}
+                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : words.enter} onPress={() => void enterParked(entry.uid)}
                       disabled={api.busy || !ownerReady(entry)} />
                     <ActionRows>
-                      <ActionRow tone="danger" label={SWITCH_COPY.erase} disabled={api.busy || !ownerReady(entry)}
+                      <ActionRow tone="danger" label={words.erase} disabled={api.busy || !ownerReady(entry)}
                         ref={(row) => { if (row) parkedRows.set(entry.uid, row); }} onPress={() => setConfirmParked(entry.uid)} />
                     </ActionRows>
                     <ConfirmWindow open={confirmParked === entry.uid} anchor={() => parkedRows.get(entry.uid)} side="above" disabled={api.busy}
-                      label={SWITCH_COPY.eraseQuestion(entry.unsent)}
-                      raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>{SWITCH_COPY.erase}</Text></View>}
+                      label={words.eraseQuestion(entry.unsent)}
+                      raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>{words.erase}</Text></View>}
                       choices={[
                         { label: SWITCH_COPY.keepChoice, onPress: () => undefined },
                         { label: SWITCH_COPY.eraseChoice, danger: true, onPress: () => void eraseParked(entry.uid) },
@@ -242,7 +238,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                   </ActionRows>
                 )}
               </View>
-            ))}
+              );
+            })}
           </View>
         )}
 
@@ -257,10 +254,13 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
                 <Body>{row.label}</Body>
                 {row.detail.map((line, index) => <Body key={`${index}:${line}`} muted>{line}</Body>)}
                 <Text style={type.small}>{row.datum}</Text>
-                <ActionRows>
-                  <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
-                    onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id) })} />
-                </ActionRows>
+                {/* m3: no action until the account is read after the restore; the datum says how to read it. */}
+                {row.action !== null && (
+                  <ActionRows>
+                    <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
+                      onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id, dataScope) })} />
+                  </ActionRows>
+                )}
               </View>
             ))}
           </View>
