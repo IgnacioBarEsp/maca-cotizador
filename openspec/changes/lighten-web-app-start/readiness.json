@@ -174,9 +174,9 @@
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
-      "justification": "Arranque en Edge antes y después, que mide el orquestador.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge",
+      "justification": "Arranque en Edge de 34edca9 contra 8b8c780, 7 corridas intercaladas, medido por el orquestador. El redibujo sin novedades sigue pendiente.",
       "profileCondition": null
     },
     {
@@ -190,9 +190,9 @@
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
-      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md",
-      "justification": "Sin conexión con fuentes, en la prueba de QA con navegador.",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge",
+      "justification": "En Edge sin conexión la rama carga sus fuentes y main da error. La prueba de QA con navegador sigue pendiente.",
       "profileCondition": null
     },
     {

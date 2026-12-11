@@ -41,16 +41,18 @@ Exportación web con `expo export`, el 11 de diciembre de 2026.
 
 ## Arranque en Edge
 
-PENDIENTE: lo mide el orquestador en Edge y llena esta tabla. Hasta entonces no hay cifra de arranque y nada aquí cuenta como PASS.
+Medido por el orquestador el 11 de diciembre de 2026, con `main` en `34edca9` contra la rama en `8b8c780`. Edge a 360 × 800, CPU 4× más lenta, red de 1.6 Mbps con 150 ms de latencia y 7 corridas intercaladas. Cada cifra es la mediana, con el mínimo y el máximo entre corchetes.
 
-| Medida (Edge, 360 × 800, perfil de red y CPU a anotar) | `main` | Rama | Cambio |
+| Medida | `main` | Rama | Cambio |
 |---|---|---|---|
-| Hasta la primera pantalla con contenido | [pendiente] | [pendiente] | [pendiente] |
-| Hasta que la app responde (pantalla de bienvenida o de candado lista) | [pendiente] | [pendiente] | [pendiente] |
-| Bytes transferidos en la primera visita | [pendiente] | [pendiente] | [pendiente] |
-| Redibujo de la agenda en un sondeo sin novedades | [pendiente] | [pendiente] | [pendiente] |
+| Primera pantalla con contenido | 2,996 ms [2,912–3,084] | 2,792 ms [2,772–2,828] | −6.8 % |
+| App lista | 5,143 ms [4,699–5,259] | 3,580 ms [3,574–3,612] | −30.4 % |
+| Segunda visita, app lista | 1,005 ms [972–1,038] | 686 ms [386–691] | −31.7 % |
+| Bytes de la primera visita | 683 KB | 512 KB | −25.0 % |
+| Fuentes sin conexión | Error | Cargadas | |
+| Redibujo de la agenda en un sondeo sin novedades | PENDIENTE: no se midió | PENDIENTE | |
 
-Anotar fecha, commit de cada lado, versión de Edge, perfil de red y CPU y número de corridas.
+El redibujo sin novedades solo tiene la prueba automática de `useSession` montado (0 redibujos y 0 relecturas); no hay cifra en navegador y no cuenta como PASS.
 
 ## Pendiente
 

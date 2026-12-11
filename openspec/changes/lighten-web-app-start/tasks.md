@@ -16,8 +16,9 @@
 - [x] 2.1 Vitest, `node --test`, TypeScript y OpenSpec estricto ([diseño](design.md#evidencia-local)).
 - [x] 2.2 Exportaciones web y Android, y `wrangler deploy --dry-run`.
 - [x] 2.3 Parte HTTP de la prueba de QA de #231 contra `wrangler dev`.
-- [ ] 2.4 Medir el arranque en Edge antes y después y llenar el hueco de [E-065](../../../docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge) (orquestador).
+- [x] 2.4 Medir el arranque en Edge antes y después y llenar el hueco de [E-065](../../../docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge) (orquestador): app lista en 3,580 ms contra 5,143 ms.
 - [ ] 2.5 Aceptar `.woff2` en `test-qa-e2e.mjs` (#231) y correrla con navegador y sin conexión sobre QA tras fusionar.
 - [ ] 2.6 Correr `npm run sdd:ready:propose -- --issue 233` con `gh` autenticado y resolver cualquier FAIL.
 - [ ] 2.7 Revisión adversarial desde un contexto limpio.
 - [ ] 2.8 Ensayar el rollback, revisar las guías de residencia (`residency-state-review.json`) y correr `npm run sdd:ready:archive -- --change lighten-web-app-start --run-local`.
+- [ ] 2.9 Medir en Edge el redibujo de la agenda en un sondeo sin novedades; hoy solo lo cubre la prueba de `useSession` montado.

@@ -34,7 +34,8 @@ Bajar bytes y trabajo al abrir la app web sin cambiar lo que se ve. Quedan fuera
 | Parte HTTP de la prueba de QA de #231 contra `wrangler dev` | PASS 7 de 7 aceptando `.woff2`; FAIL 1 de 7 tal como está en `nube/231-e2e-qa`, que solo busca `.ttf` |
 | `wrangler deploy --dry-run -c wrangler.app.jsonc` | PASS |
 | Pruebas de `useSession` montado | PASS; la del día falla si se quita la corrección |
-| Arranque en Edge (antes y después) | PENDIENTE: lo mide el orquestador; ver [E-065](../../../docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge) |
+| Arranque en Edge, `34edca9` contra `8b8c780` (CPU 4×, 1.6 Mbps, 7 corridas) | PASS: app lista en 3,580 ms contra 5,143 ms, primera visita de 512 KB contra 683 KB y fuentes cargadas sin conexión; ver [E-065](../../../docs/residencia/evidence/E-065-web-fonts-qa.md#arranque-en-edge) |
+| Redibujo en un sondeo sin novedades, en Edge | PENDIENTE: no se midió; solo la prueba de `useSession` montado |
 | Prueba de QA con navegador y sin conexión | PENDIENTE: requiere Edge y QA desplegado desde `main` |
 | Gate de propuesta | SKIP: `project-os readiness-check` consulta el issue por GraphQL, que esta sesión no puede usar |
 
