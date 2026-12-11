@@ -24,13 +24,20 @@ export function unitWord(unit: string, qty: number): string {
   return qty <= 1 ? unit : (PLURAL[unit] ?? `${unit}s`);
 }
 
+const FEMININE_UNITS = new Set(['pieza', 'varita']);
+
+/** «el tallo», «la varita»: the article a florist would say (rule 8). */
+export function theUnit(unit: string): string {
+  return `${FEMININE_UNITS.has(unit) ? 'la' : 'el'} ${unit}`;
+}
+
 export function unitPriceCents(material: Pick<MaterialRecord, 'packagePriceCents' | 'unitsPerPackage'>): number {
   return Number(Rational.of(material.packagePriceCents, Math.max(1, material.unitsPerPackage)).roundHalfUp());
 }
 
 /** «$25.00 el tallo», or «$120.00 · 12 tallos» for what is bought by package (A-18). */
 export function priceLine(material: MaterialRecord): string {
-  if (material.unitsPerPackage === 1) return keepTogether(`${formatMoney(material.packagePriceCents)} el ${material.recipeUnit}`);
+  if (material.unitsPerPackage === 1) return keepTogether(`${formatMoney(material.packagePriceCents)} ${theUnit(material.recipeUnit)}`);
   return keepTogether(`${formatMoney(material.packagePriceCents)} · ${material.unitsPerPackage} ${unitWord(material.recipeUnit, material.unitsPerPackage)}`);
 }
 

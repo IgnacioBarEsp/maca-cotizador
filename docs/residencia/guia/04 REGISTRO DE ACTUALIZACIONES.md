@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: el precio de la cotización, rediseñado por su flujo
+
+- **Precio P-03 (#241).** En el editor de la cotización, los precios de la regla y el costo quedan a la vista bajo el precio final y se elige uno con un toque; el precio elegido sigue a la receta y solo el precio escrito queda fijo. «Quitar» vive en cada línea, con «Deshacer» en su lugar, y «Precios de temporada» es un interruptor. El caso usual baja de 10 a 6 toques. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-051](../evidence/E-051-price-flow-p03-archive.md).
+
 ## 10 de diciembre de 2026: apartar y vender en tienda, rediseñados por su flujo
 
 - **Apartar y Venta en tienda P-02 (#238).** Apartar pide la fecha de entrega, que llega vacía, rechaza una fecha pasada y muestra el anticipo junto al total; al confirmar abre el detalle del pedido. La venta en tienda se registra pagada y entregada con una sola acción y, si se interrumpe, se retoma el mismo día sin duplicar el pago. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-050](../evidence/E-050-reserve-and-store-sale-p02-archive.md).

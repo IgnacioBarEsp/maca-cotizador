@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-price-flow",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Precio P-03 A (#241): precios de la regla a la vista, «Quitar» en la línea y precio elegido unido a su regla. El Major de la revisión adversarial se corrigió en 8d88fa2. Minor 4 y 5 son decisiones de diseño compartidas con Motivo, Tamaño y Catálogo, aceptadas en E-051; no son deuda técnica. TalkBack y el S21 siguen en SKIP para el lote de APK, como en E-037 y E-039."
+}

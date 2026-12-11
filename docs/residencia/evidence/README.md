@@ -57,5 +57,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-048 — Detalle del pedido P-01 F′](E-048-order-detail-p01-archive.md) — #235: teclado, foco, avisos, comprobante y fecha de entrega al 200 % en Edge.
 - [E-049 — Publicación de la landing](E-049-landing-publicada.md) — #230: despliegue, Range de audio, Lighthouse y pendientes de verificación.
 - [E-050 — Apartar y Venta en tienda P-02 A](E-050-reserve-and-store-sale-p02-archive.md) — #238: fecha obligatoria, venta en una acción, recuperación de la venta interrumpida, revisiones adversariales y Minor aceptados.
+- [E-051 — Precio P-03 A](E-051-price-flow-p03-archive.md) — #241: precios de la regla a la vista, «Quitar» en la línea con «Deshacer» en su lugar, precio elegido que sigue a la receta, revisión adversarial y Minor aceptados.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

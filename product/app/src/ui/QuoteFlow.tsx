@@ -3,11 +3,13 @@ import { AccessibilityInfo, AppState, findNodeHandle, Platform, StyleSheet, Text
 import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { PricingRangeError } from '../../../shared/src/domain/pricing';
-import { FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
+import { activeQuotePromo, FINAL_REASONS, factorsOf, lineFromMaterial, pricePosition, quoteNumbers, reasonRequired } from '../../../shared/src/domain/quote';
 import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { formatMoney, moneyInput, parseMoney, parseQuoteQuantity } from '../catalog/format';
 import type { MaterialRecord, ModelRecord } from '../catalog/repository';
-import { QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, type RemovedQuoteLine } from '../quote/actions';
+import {
+  QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval, type RemovedQuoteLine,
+} from '../quote/actions';
 import {
   changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
@@ -15,8 +17,8 @@ import {
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { ClientPicker } from './ClientsScreen';
-import { BackBar, Button, editableInputLine, editableLine, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, Title, useBack, styles as kit } from './kit';
-import { referenceName, unitPriceCents, unitWord } from './labels';
+import { BackBar, Button, editableInputLine, editableLine, Notice, Photo, RecipeAddRow, RecipeRow, Screen, SearchBox, Stepper, Tap, TextAction, Title, Toggle, useBack, styles as kit } from './kit';
+import { referenceName, theUnit, unitPriceCents, unitWord } from './labels';
 import { quoteStaleNotice } from './pricingPreview';
 import { QuoteShareScreen } from './QuoteShareScreen';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
@@ -26,8 +28,8 @@ type ViewState = { kind: 'draft'; quote: QuoteDraft } | { kind: 'preview'; quote
 const REASONS = ['', ...FINAL_REASONS, 'Otro'] as const;
 const QUOTE_CALCULATION_PROBLEM = 'No pude preparar esta cotización. Revisa el aviso y vuelve a intentar.';
 type Reason = (typeof REASONS)[number];
-type EditorPanel = 'title' | 'reason' | 'size' | 'season' | 'client' | 'add' | number;
-type EditorFocus = EditorPanel | 'back' | 'keepEditing' | 'send' | 'reasonInput' | `quantity-${number}`;
+type EditorPanel = 'title' | 'reason' | 'size' | 'client' | 'add' | number;
+type EditorFocus = EditorPanel | 'back' | 'keepEditing' | 'send' | 'reasonInput' | 'more' | `quantity-${number}` | `undo-${number}`;
 const REASON_NAMES: Record<Reason, string> = {
   '': 'Sin motivo',
   'Cliente recurrente': 'Cliente recurrente',
@@ -91,6 +93,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   const busyRef = useRef(false);
   const [panel, setPanel] = useState<EditorPanel | null>(null);
   const [showRecipe, setShowRecipe] = useState(false);
+  const showRecipeRef = useRef(showRecipe);
+  showRecipeRef.current = showRecipe;
   const [creatingClient, setCreatingClient] = useState(false);
   const clientWriting = useRef(false);
   const continueAfterClient = useRef(false);
@@ -116,6 +120,8 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
     }
   }, [controls, focusRequest]);
   const [removedLines, setRemovedLines] = useState<(RemovedQuoteLine & { id: number })[]>([]);
+  const removedRef = useRef(removedLines);
+  removedRef.current = removedLines;
   const undoTimers = useRef(new Map<number, ReturnType<typeof setTimeout>>()).current;
   const removalId = useRef(0);
   const image = useImage(api, model?.photoKey);
@@ -327,28 +333,47 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   };
   const replaceAt = (index: number, replacement: QuoteDraft['lines'][number]) =>
     update((current) => editDraft(current, { lines: current.lines.map((line, i) => i === index ? replacement : line) }));
-  const clearRemoval = (id: number) => {
+  const clearRemoval = (id: number, restored = false) => {
     clearTimeout(undoTimers.get(id));
     undoTimers.delete(id);
-    setRemovedLines((items) => items.filter((item) => item.id !== id));
+    setRemovedLines((items) => untrackRemoval(items, id, restored));
+  };
+  /** The control of the line at a recipe position, or «Ver las N…» when the folded recipe hides it. */
+  const lineFocus = (index: number, lines = draftRef.current.lines.length): EditorFocus =>
+    lines > 4 && !showRecipeRef.current && index >= 3 ? 'more' : index;
+  const expireRemoval = (id: number) => {
+    const entry = removedRef.current.find((item) => item.id === id);
+    if (!entry) return;
+    // The «Deshacer» row is about to leave: if it had the focus, hand it to the line now in its place.
+    const node = controls.get(`undo-${entry.id}`) as unknown;
+    const focused = Platform.OS === 'web' && node != null && typeof document !== 'undefined' && document.activeElement === node;
+    clearRemoval(entry.id);
+    const lines = draftRef.current.lines.length;
+    if (focused && lines > 0) focus(lineFocus(Math.min(entry.index, lines - 1), lines));
   };
   const removeLine = (index: number) => {
+    if (clientWriting.current || busyRef.current || confirmOpen.current) return;
     const current = draftRef.current;
     const removed = removeQuoteLine(current.lines, index);
     if (!removed || !update(() => editDraft(current, { lines: current.lines.filter((_, i) => i !== index) }))) return;
     const id = ++removalId.current;
-    setRemovedLines((items) => [...items, { ...removed, id }]);
-    undoTimers.set(id, setTimeout(() => clearRemoval(id), QUOTE_LINE_UNDO_MS));
+    if (panel !== null) closePanel(null);
+    setRemovedLines((items) => trackRemoval(items, { ...removed, id }));
+    undoTimers.set(id, setTimeout(() => expireRemoval(id), QUOTE_LINE_UNDO_MS));
     setQuantities({});
+    // «Deshacer» takes the place of the line, so focus lands where the florist's finger already is (P-03).
+    focus(`undo-${id}`);
   };
-  const undoRemoval = (entry: RemovedQuoteLine & { id: number }) => {
-    if (!undoTimers.has(entry.id)) return;
+  const undoRemoval = (shown: RemovedQuoteLine & { id: number }) => {
+    const entry = removedRef.current.find((item) => item.id === shown.id);
+    if (!entry || !undoTimers.has(entry.id)) return;
     const current = draftRef.current;
     const lines = restoreQuoteLine(current.lines, entry);
     if (lines === current.lines || !update(() => editDraft(current, { lines }))) return;
-    clearRemoval(entry.id);
-    if (typeof panel === 'number') closePanel();
+    clearRemoval(entry.id, true);
+    if (typeof panel === 'number') closePanel(null);
     setQuantities({});
+    focus(lineFocus(Math.min(entry.index, lines.length - 1), lines.length));
   };
   const canAddLine = draft.lines.length + removedLines.length < LIST_MAX_ITEMS;
   const pickMaterial = (item: MaterialRecord) => {
@@ -363,6 +388,17 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
   };
 
 
+  const undoAt = (position: number) => removedLines.filter((entry) => Math.min(entry.index, draft.lines.length) === position);
+  const undoRow = (entry: RemovedQuoteLine & { id: number }, first: boolean) => {
+    const name = entry.line.type === 'material' ? entry.line.name : entry.line.label;
+    return (
+      <View key={`removed-${entry.id}`} testID="quote-line-removed" style={[styles.feedbackRow, styles.removedRow, !first && kit.recipeLineBorder]}>
+        <Text style={[type.small, styles.flex]}>Quitaste {name}.</Text>
+        <TextAction label="Deshacer" accessibilityLabel={`Deshacer: volver a poner ${name}`} disabled={editorDisabled}
+          controlRef={control(`undo-${entry.id}`)} onPress={() => undoRemoval(entry)} />
+      </View>
+    );
+  };
   const longRecipe = draft.lines.length > 4;
   const visibleLines = longRecipe && !showRecipe ? draft.lines.slice(0, 3) : draft.lines;
   const staleNotice = quoteStaleNotice(pricesChanged, stale.length);
@@ -432,52 +468,36 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
               <Button compact variant="quiet" disabled={editorDisabled} label={`Usar ${formatMoney(suggestedPrice)}`} onPress={() => { setEnteredAmount(null); update(useSuggestedPrice); }} />
             </View>
           )}
-          {(requiresReason || reason !== '' || !atMainPrice(draft)) && (
-            <>
-              <EditorRow controlRef={control('reason')} disabled={editorDisabled} label="Motivo" value={requiresReason && reason === '' ? 'Elegir' : REASON_NAMES[reason]} expanded={panel === 'reason'} onPress={() => togglePanel('reason')} />
-              {panel === 'reason' && (
-                <>
-                  <QuoteOptions label="Motivo" options={requiresReason ? REASONS.slice(1) : REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
-                  {reason === 'Otro' && <TextInput ref={control('reasonInput')} accessibilityLabel="Motivo del precio" value={otherReason} editable={!busy}
-                    placeholder="Motivo del precio" placeholderTextColor={color.muted} style={styles.titleInput}
-                    onChangeText={(text) => {
-                      setOtherReason(text);
-                      update((current) => editDraft(current, { finalReason: text.trim() || null }));
-                    }} onSubmitEditing={() => { if (otherReason.trim()) closePanel(); }} />}
-                </>
-              )}
-              {showChecks && invalidReason && <Text style={styles.error}>Elige un motivo para continuar.</Text>}
-            </>
-          )}
-          <View style={panel === 'reason' ? styles.afterReason : undefined}>
-            <EditorRow controlRef={control('season')} disabled={editorDisabled} label="Precios de temporada"
-              value={draft.useSeasonPrices ? 'Sí' : 'No'} expanded={panel === 'season'} onPress={() => togglePanel('season')} />
-          </View>
-          {panel === 'season' && (
-            <>
-              <QuoteOptions label="Precios de temporada" options={['no', 'si']} value={draft.useSeasonPrices ? 'si' : 'no'} names={{ no: 'Precios habituales', si: 'Precios de temporada' }}
-                onChange={(option) => { if (update((current) => current.useSeasonPrices === (option === 'si') ? current : toggleSeasonPrices(current, materials, option === 'si'))) closePanel(); }} />
-              <View style={styles.references}>
-                <Text style={type.small}>Te cuesta {formatMoney(draft.costCents)}</Text>
-                {draft.references.map((reference) => (
-                  <Tap key={reference.factorId} wide instant disabled={editorDisabled} style={styles.option}
-                    accessibilityLabel={`Usar ${referenceName(reference)} ${formatMoney(reference.priceCents)}`}
-                    onPress={() => {
-                      setEnteredAmount(null);
-                      update((current) => selectQuoteReference(current, reference.factorId));
-                    }}>
-                    <Text style={type.small}>{referenceName(reference)} {formatMoney(reference.priceCents)}</Text>
-                    {reference.selected && draft.finalPriceCents === reference.priceCents && <Icon name="check" size={16} />}
-                  </Tap>
-                ))}
-                {((finalCheck?.effectiveFactorShown && !finalCheck.effectiveFactorShown.startsWith('-')) || priceDetail(draft)) && (
-                  <Text style={type.small}>{(finalCheck?.effectiveFactorShown && !finalCheck.effectiveFactorShown.startsWith('-')
-                    ? `Tu costo ×${finalCheck.effectiveFactorShown}${priceDetail(draft)}`
-                    : priceDetail(draft).replace(/^ · /, ''))}</Text>
+          <View style={styles.references}>
+            <Text style={type.small}>Precios de tu regla · te cuesta {formatMoney(draft.costCents)}</Text>
+            <PriceChoices draft={draft} disabled={editorDisabled} onChoose={(factorId) => {
+              setEnteredAmount(null);
+              update((current) => selectQuoteReference(current, factorId));
+            }} />
+            {chosenReference(draft) === null && priceExplanation(draft, finalCheck?.effectiveFactorShown) !== '' && (
+              <Text style={type.small}>{priceExplanation(draft, finalCheck?.effectiveFactorShown)}</Text>
+            )}
+            {/* Below the rule prices, so choosing one never pushes the others under the finger (rule 10). */}
+            {(requiresReason || reason !== '' || !atMainPrice(draft)) && (
+              <>
+                <EditorRow controlRef={control('reason')} disabled={editorDisabled} label="Motivo" value={requiresReason && reason === '' ? 'Elegir' : REASON_NAMES[reason]} expanded={panel === 'reason'} onPress={() => togglePanel('reason')} />
+                {panel === 'reason' && (
+                  <>
+                    <QuoteOptions label="Motivo" options={requiresReason ? REASONS.slice(1) : REASONS} value={reason} names={REASON_NAMES} onChange={chooseReason} />
+                    {reason === 'Otro' && <TextInput ref={control('reasonInput')} accessibilityLabel="Motivo del precio" value={otherReason} editable={!busy}
+                      placeholder="Motivo del precio" placeholderTextColor={color.muted} style={styles.titleInput}
+                      onChangeText={(text) => {
+                        setOtherReason(text);
+                        update((current) => editDraft(current, { finalReason: text.trim() || null }));
+                      }} onSubmitEditing={() => { if (otherReason.trim()) closePanel(); }} />}
+                  </>
                 )}
-              </View>
-            </>
-          )}
+                {showChecks && invalidReason && <Text style={styles.error}>Elige un motivo para continuar.</Text>}
+              </>
+            )}
+            <Toggle compact label="Precios de temporada" value={draft.useSeasonPrices} disabled={editorDisabled}
+              onChange={(on) => { update((current) => current.useSeasonPrices === on ? current : toggleSeasonPrices(current, materials, on)); }} />
+          </View>
           {staleNotice && (
             <View style={styles.feedbackRow}>
               <Text style={[type.small, styles.flex]}>{staleNotice}</Text>
@@ -508,13 +528,17 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
                 }} />}
             </>
           )}
+          <Text style={[type.small, styles.sectionLabel]}>Receta</Text>
           <View style={styles.recipe}>
-            {visibleLines.map((line, index) => line.type === 'material' ? (
-              <RecipeRow key={`material-${index}`} inline first={index === 0} name={line.name} detail={lineDetail(line)} note={line.note}
-                action={{ label: 'Cambiar', accessibilityLabel: `Cambiar o quitar ${line.name}`, expanded: panel === index, disabled: editorDisabled, controlRef: control(index), onPress: () => togglePanel(index) }}
+            {visibleLines.map((line, index) => [
+              ...undoAt(index).map((entry, order) => undoRow(entry, index === 0 && order === 0)),
+              line.type === 'material' ? (
+              <RecipeRow key={`material-${index}`} inline first={index === 0 && undoAt(0).length === 0} name={line.name} detail={lineDetail(line)} note={line.note}
+                action={{ label: 'Cambiar', accessibilityLabel: `Cambiar ${line.name}`, expanded: panel === index, disabled: editorDisabled, controlRef: control(index), onPress: () => togglePanel(index) }}
+                remove={draft.lines.length > 1 ? { label: 'Quitar', accessibilityLabel: `Quitar ${line.name}`, disabled: editorDisabled, onPress: () => removeLine(index) } : undefined}
                 below={panel === index && <MaterialSearch materials={materials} useSeasonPrices={draft.useSeasonPrices}
                   replacing={line} alternatives={model?.recipe.find((item) => item.materialId === line.materialId)?.alternatives ?? []}
-                  onPick={pickMaterial} onRemove={draft.lines.length > 1 ? () => { removeLine(index); closePanel(); } : undefined} />}
+                  onPick={pickMaterial} />}
                 stepper={<Stepper disabled={editorDisabled} inputRef={control(`quantity-${index}`)} value={quantities[index] ?? line.qty} step={line.measure === 'paquete' ? 0.5 : 1} name={line.name}
                   unit={unitWord(line.measure === 'paquete' ? 'paquete' : line.recipeUnit, Number(quantities[index] ?? line.qty))}
                   invalid={quantities[index] !== undefined && parseQuoteQuantity(quantities[index]) === null}
@@ -530,9 +554,10 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
                 <Text style={kit.recipeName}>{line.label}</Text>
                 <Text style={kit.recipeDetail}>{formatMoney(line.amountCents)}</Text>
               </View>
-            ))}
+            )])}
+            {removedLines.filter((entry) => Math.min(entry.index, draft.lines.length) >= visibleLines.length).map((entry) => undoRow(entry, visibleLines.length === 0))}
             {longRecipe && (
-              <Tap wide instant style={styles.more} disabled={editorDisabled} expanded={showRecipe}
+              <Tap ref={control('more')} wide instant style={styles.more} disabled={editorDisabled} expanded={showRecipe}
                 onPress={() => { if (typeof panel === 'number' && panel >= 3) closePanel(null); setShowRecipe(!showRecipe); }}>
                 <Text style={styles.actionText}>{showRecipe ? 'Ver menos' : `Ver las ${draft.lines.length} flores e insumos`}</Text>
                 <View style={{ transform: [{ rotate: showRecipe ? '-90deg' : '90deg' }] }}>
@@ -540,15 +565,6 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
                 </View>
               </Tap>
             )}
-            {removedLines.map((entry) => {
-              const name = entry.line.type === 'material' ? entry.line.name : entry.line.label;
-              return (
-                <View key={entry.id} style={[styles.feedbackRow, kit.recipeLineBorder]}>
-                  <Text style={[type.small, styles.flex]}>Quitaste {name}.</Text>
-                  <Button compact variant="quiet" disabled={editorDisabled} label="Deshacer" accessibilityLabel={`Deshacer: volver a poner ${name}`} onPress={() => undoRemoval(entry)} />
-                </View>
-              );
-            })}
             {panel === 'add' ? <MaterialSearch materials={materials} useSeasonPrices={draft.useSeasonPrices} onPick={pickMaterial}
               onClose={() => closePanel()} /> : (
               <RecipeAddRow inline controlRef={control('add')} label="Agregar flor o insumo" disabled={editorDisabled || !canAddLine} onPress={() => togglePanel('add')} />
@@ -582,7 +598,7 @@ function DraftEditor({ api, initial, model, backLabel, onBack, onPreview, onCoun
 
 /** What one unit of the line costs, in the words of «Ramo»: «$8.00 el tallo» or «$120.00 el paquete» (A-18). */
 function lineDetail(line: Extract<QuoteDraft['lines'][number], { type: 'material' }>): string {
-  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} el ${line.recipeUnit}`;
+  const price = line.measure === 'paquete' ? `${formatMoney(line.packagePriceCents)} el paquete` : `${formatMoney(unitPriceCents(line))} ${theUnit(line.recipeUnit)}`;
   return line.seasonApplied ? `${price} · temporada` : price;
 }
 
@@ -639,7 +655,6 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
 }) {
   const [amountWidth, setAmountWidth] = useState(0);
   const gain = draft.finalPriceCents === null ? null : draft.finalPriceCents - draft.costCents;
-  const listPrice = draft.references[0]?.priceCents;
   return (
     <View style={styles.price} testID="quote-editor-price">
       <View>
@@ -655,9 +670,67 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
         </View>
         {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
       </View>
-      {listPrice !== undefined && !atMainPrice(draft) && (
-        <Text style={styles.listPrice}>Precio de lista <Text style={type.strong}>{formatMoney(listPrice)}</Text></Text>
-      )}
+    </View>
+  );
+}
+
+/**
+ * The rule price the final price stands on, or null when the florist wrote her own amount (P-03). An explicit choice
+ * wins; an older draft without one shows the check on the first regular price that equals the final price, or on the
+ * promotion the card will show, so the check and the card always agree.
+ */
+function chosenReference(draft: QuoteDraft): QuoteDraft['references'][number] | null {
+  if (draft.finalPriceCents === null) return null;
+  const explicit = draft.references.find((reference) => reference.selected === true);
+  if (explicit) return explicit.priceCents === draft.finalPriceCents ? explicit : null;
+  const regular = draft.references.find((reference) => !reference.isPromo && reference.priceCents === draft.finalPriceCents);
+  const promo = activeQuotePromo(draft);
+  return regular ?? (promo && draft.references.find((reference) => reference.isPromo && reference.factorId === promo.factorId)) ?? null;
+}
+
+/** «Tu costo ×2.10 · Entre al 69 % y al 100 %» under the rule prices, only for an amount the florist wrote. */
+function priceExplanation(draft: QuoteDraft, factor: string | null | undefined): string {
+  const position = priceDetail(draft);
+  if (factor && !factor.startsWith('-')) return `Tu costo ×${factor}${position}`;
+  return position.replace(/^ · /, '');
+}
+
+/** The rule prices, always in sight under the final price: one ink check on the chosen one, no lines between them (P-03). */
+function PriceChoices({ draft, disabled, onChoose }: { draft: QuoteDraft; disabled: boolean; onChoose: (factorId: string) => void }) {
+  const chosen = chosenReference(draft);
+  const chosenIndex = chosen ? draft.references.indexOf(chosen) : -1;
+  const [active, setActive] = useState<number | null>(null);
+  const controls = useRef<(View | null)[]>([]);
+  useLayoutEffect(() => {
+    if (active !== null && Platform.OS === 'web') controls.current[active]?.focus();
+  }, [active]);
+  const tabStop = active ?? Math.max(0, chosenIndex);
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Precios de tu regla">
+      {draft.references.map((reference, index) => {
+        const checked = reference === chosen;
+        const name = referenceName(reference);
+        return (
+          <Tap key={`${reference.factorId}-${reference.isPromo ? 'promo' : 'regular'}`} ref={(node) => { controls.current[index] = node; }}
+            wide instant accessibilityRole="radio" checked={checked} disabled={disabled}
+            accessibilityLabel={`${name}, ${formatMoney(reference.priceCents)}`}
+            tabIndex={index === tabStop ? 0 : -1}
+            onPress={() => onChoose(reference.factorId)}
+            onKeyDown={(event) => {
+              const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1
+                : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0;
+              if (!delta) return;
+              event.preventDefault();
+              setActive((index + delta + draft.references.length) % draft.references.length);
+            }} style={styles.option}>
+            <Text style={[type.body, styles.flex]}>{name}</Text>
+            <View style={styles.referencePrice}>
+              <Text style={styles.referenceAmount}>{formatMoney(reference.priceCents)}</Text>
+              <View style={styles.checkSlot}>{checked && <Icon name="check" size={16} />}</View>
+            </View>
+          </Tap>
+        );
+      })}
     </View>
   );
 }
@@ -672,10 +745,10 @@ function priceDetail(draft: QuoteDraft): string {
 }
 
 
-function MaterialSearch({ materials, useSeasonPrices, replacing, alternatives = [], onPick, onRemove, onClose }: {
+function MaterialSearch({ materials, useSeasonPrices, replacing, alternatives = [], onPick, onClose }: {
   materials: MaterialRecord[]; useSeasonPrices: boolean;
   replacing?: Extract<QuoteDraft['lines'][number], { type: 'material' }>; alternatives?: string[];
-  onPick: (item: MaterialRecord) => void; onRemove?: () => void; onClose?: () => void;
+  onPick: (item: MaterialRecord) => void; onClose?: () => void;
 }) {
   const [query, setQuery] = useState('');
   const matches = searchMaterials(materials.filter((item) => item.active && item.id !== replacing?.materialId), query);
@@ -690,7 +763,6 @@ function MaterialSearch({ materials, useSeasonPrices, replacing, alternatives = 
         </Tap>
       ))}
       {options.length === 0 && <Text style={type.small}>No encontré flores o insumos disponibles.</Text>}
-      {onRemove && <Button compact variant="quiet" label={`Quitar ${replacing?.name} de esta cotización`} onPress={onRemove} />}
       {onClose && <Button compact variant="quiet" label="Cancelar" onPress={onClose} />}
     </View>
   );
@@ -721,7 +793,6 @@ const styles = StyleSheet.create({
   option: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm,
   },
-  afterReason: { marginTop: space.md },
   counterRow: { minHeight: TARGET, justifyContent: 'center' },
   more: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -730,7 +801,12 @@ const styles = StyleSheet.create({
   actionText: { ...type.strong, color: color.blue },
   recipe: { borderTopWidth: 1, borderTopColor: color.line },
   search: { paddingVertical: space.sm },
-  references: { paddingVertical: space.sm },
+  references: { paddingTop: space.lg, paddingBottom: space.sm },
+  referencePrice: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  referenceAmount: { ...type.body, fontFamily: fontAssets.serif, color: color.ink },
+  checkSlot: { width: 16, alignItems: 'center' },
+  sectionLabel: { paddingTop: space.md, paddingBottom: space.xs },
+  removedRow: { minHeight: 56 },
   feedbackRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   price: {
     flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap',
@@ -743,9 +819,9 @@ const styles = StyleSheet.create({
   amountType: { fontFamily: fontAssets.serif, fontSize: 34, color: color.ink },
   priceSign: { marginRight: 2 },
   priceInput: { ...textInputTarget, padding: 0, marginRight: space.xs },
-  priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0 },
+  // The hidden measure sits over the field; it must let the tap through to the price (found by the P-03 walkthrough).
+  priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   priceUnderline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   gain: { marginTop: space.xs },
-  listPrice: { ...type.small, paddingBottom: space.xs },
   error: { ...type.small, color: color.danger },
 });

@@ -634,10 +634,40 @@ export function Stepper({ value, onChange, step, unit, name, invalid, disabled, 
  * One line of a recipe, shared by «Ramo» and the quote so both read alike: the flower and its price on the left, the
  * stepper on the right and a hairline between lines (direction B, screen 3). Tapping the name opens its one action.
  */
-export function RecipeRow({ name, detail, note, action, stepper, below, first, inline, plain }: {
+export function RecipeRow({ name, detail, note, action, remove, stepper, below, first, inline, plain }: {
   name: string; detail?: string; note?: string | null; stepper: ReactNode; below?: ReactNode; first?: boolean; inline?: boolean; plain?: boolean;
   action?: { label: string; accessibilityLabel: string; onPress: () => void; expanded?: boolean; disabled?: boolean; controlRef?: Ref<View> };
+  /** P-03: «Quitar» beside the editable name, so removing a line is one tap on the line itself. */
+  remove?: { label: string; accessibilityLabel: string; onPress: () => void; disabled?: boolean; controlRef?: Ref<View> };
 }) {
+  if (inline && remove) {
+    const nameText = (
+      <View style={styles.recipeEditableName}>
+        <Text style={[type.heading, styles.recipeUnderlined]} numberOfLines={1}>{name}</Text>
+        <Icon name="pencil" size={14} />
+      </View>
+    );
+    return (
+      <View style={[styles.recipeLine, styles.recipeInlineLine, !first && styles.recipeLineBorder]}>
+        <View style={styles.recipeNameRow}>
+          <View style={styles.flex}>
+            {action ? <Tap ref={action.controlRef} disabled={action.disabled} instant onPress={action.onPress} accessibilityLabel={action.accessibilityLabel}
+              expanded={action.expanded} style={styles.recipeTap}>{nameText}</Tap> : nameText}
+          </View>
+          <TextAction tone="danger" label={remove.label} accessibilityLabel={remove.accessibilityLabel} disabled={remove.disabled}
+            controlRef={remove.controlRef} onPress={remove.onPress} />
+        </View>
+        <View style={styles.recipeRow}>
+          <View style={[styles.flex, styles.recipeText]}>
+            {detail ? <Text style={styles.recipeDetail} numberOfLines={2}>{detail}</Text> : null}
+            {note ? <Text style={styles.recipeNote} numberOfLines={2}>{note}</Text> : null}
+          </View>
+          {stepper}
+        </View>
+        {below}
+      </View>
+    );
+  }
   const text = (
     <View style={styles.recipeText}>
       <View style={inline ? styles.recipeEditableName : undefined}>
@@ -1170,6 +1200,7 @@ export const styles = StyleSheet.create({
   recipeLine: { paddingLeft: space.lg, paddingRight: space.xs, paddingVertical: space.sm },
   recipeLineBorder: { borderTopWidth: 1, borderTopColor: color.line },
   recipeRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  recipeNameRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   recipeInlineLine: { paddingLeft: 0, paddingRight: 0, paddingVertical: 0 },
   recipePlainLine: { paddingLeft: 0, paddingRight: 0 },
   recipeEditableName: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

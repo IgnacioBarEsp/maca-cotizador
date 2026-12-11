@@ -209,6 +209,42 @@ describe('cotizaciones y clientes de la app', () => {
     expect(resizeDraft(automatic, null, model.variants).finalPriceCents).toBe(52000);
   });
 
+  it('un precio elegido de la regla sigue a la receta; solo el escrito se queda fijo (P-03, M1)', async () => {
+    const { deps, draft, model } = await fixture();
+    const [main, second] = draft.references;
+    if (!main || !second) throw new Error('Faltan los precios de la regla ficticia');
+    const withQty = (current: typeof draft, qty: string) => {
+      const [line] = current.lines;
+      if (line?.type !== 'material') throw new Error('Falta la flor ficticia');
+      return editDraft(current, { lines: [{ ...line, qty }] });
+    };
+    // Tocar el 100 % que ya tiene el ✓ no congela el precio: con 2 tallos sigue a la regla.
+    const confirmed = selectQuoteReference(draft, main.factorId);
+    expect(confirmed.manualPriceReferenceCents).toBeNull();
+    const doubled = withQty(confirmed, '2');
+    expect(doubled.finalPriceCents).toBe(main.priceCents * 2);
+    expect(changedPriceSuggestion(doubled)).toBeNull();
+    // Un precio más bajo de la regla también sigue a su regla, no al 100 %.
+    const lower = selectQuoteReference(draft, second.factorId);
+    expect(lower.finalPriceCents).toBe(second.priceCents);
+    const lowerDoubled = withQty(lower, '2');
+    expect(lowerDoubled.finalPriceCents).toBe(second.priceCents * 2);
+    expect(lowerDoubled.references.find((r) => r.factorId === second.factorId)?.selected).toBe(true);
+    expect(changedPriceSuggestion(lowerDoubled)).toBeNull();
+    expect(resizeDraft(lowerDoubled, 'grande', model.variants).finalPriceCents).toBe(second.priceCents * 4);
+    expect(editDraft(lowerDoubled, { title: 'Otro nombre' }).finalPriceCents).toBe(second.priceCents * 2);
+    // Guardado y reabierto, el vínculo sigue.
+    const saved = await saveDraft(deps, lowerDoubled);
+    const reopened = draftFromRecord((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)!);
+    expect(reopened.manualPriceReferenceCents).toBeNull();
+    expect(withQty(reopened, '3').finalPriceCents).toBe(second.priceCents * 3);
+    // Prueba negativa: escribir el mismo monto sí lo fija y la sugerencia aparece.
+    const typed = editDraft(lower, { finalPriceCents: second.priceCents });
+    const typedDoubled = withQty(typed, '2');
+    expect(typedDoubled.finalPriceCents).toBe(second.priceCents);
+    expect(changedPriceSuggestion(typedDoubled)).toBe(main.priceCents * 2);
+  });
+
   it('conserva y reconoce un teléfono mexicano anterior al normalizarlo, incluso si ya estaba guardado', async () => {
     const deps = dependencies();
     await deps.store.applyPullPage([{
