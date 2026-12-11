@@ -12,6 +12,7 @@ export const PRIVATE_SOURCE_DIRS = [
   'landing/assets/ramos-norm',
   'landing/assets/3d-web-v2',
   'landing/assets/resenas',
+  'landing/assets/compartir',
   'landing/assets/fotos/maca-ig',
   'landing/assets/3d-crudo',
   'landing/assets/3d-proyectado',

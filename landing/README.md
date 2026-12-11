@@ -1,6 +1,6 @@
 # Landing interactiva — MACA D'tallitos florales
 
-Sitio estático interactivo de **MACA D'tallitos florales** (Zamora y Jacona, Michoacán; tienda física en Amado Nervo Poniente 79, Col. Centro). Mantiene el catálogo original como vista principal (**Home / Ramos**) e integra 4 sub-landings en una barra de 5 destinos (`Ramos`, `Cómo pedir` —con `#politicas-oficiales` dentro—, `Reseñas`, `Redes` y `Nosotras`), con cortina botánica cinematográfica (`1220 ms`, toque para saltar y sin cortina al volver con el navegador), vitrina **«Gíralo en 3D»** desde `modelos3d.json` y una suite musical de sonidos florales y de papel.
+Sitio estático interactivo de **MACA D'tallitos florales** (Zamora y Jacona, Michoacán; tienda física en Amado Nervo Poniente 79, Col. Centro). Mantiene el catálogo original como vista principal (**Ramos**) e integra 4 sub-landings en una barra de 5 destinos (`Ramos`, `Cómo pedir` —con `#politicas-oficiales` dentro—, `Reseñas`, `Redes` y `Nosotras`), con cortina botánica cinematográfica (`1220 ms`, toque para saltar y sin cortina al volver con el navegador), vitrina **«Gíralo en 3D»** desde `modelos3d.json` y una suite musical de sonidos florales y de papel.
 
 ## Qué está en Git y qué no
 
@@ -28,7 +28,7 @@ La landing vive en `MACA/landing` y su código está en Git desde #148. **El mat
   - **Entrada de apertura y recarga (~1.2 s):** al abrir o refrescar, un lienzo crema muestra el logotipo MACA centrado mientras una línea dorada fina lo recorre de izquierda a derecha encendiendo su brillo dorado (`0–300 ms`), el mismo elemento del logo sube a su lugar en el encabezado mientras el fondo azul se despliega de arriba hacia abajo (`300–700 ms`) y los elementos del héroe más unos pétalos suaves entran escalonados (`600–1150 ms`). Es totalmente no bloqueante (cualquier toque o scroll adelanta al cierre en `110 ms`), no reproduce sonido, respeta `LCP`/`CLS` pintando el héroe sin escala ni espera bloqueante, no se repite al volver con el historial (`bfcache`), usa una versión corta de `500 ms` si ya se vio en los últimos 5 minutos dentro de la misma pestaña y se reduce a un fundido de `200 ms` con `prefers-reduced-motion`.
   - Transición suave del fondo entre tonos derivados de la paleta B por sección: crema (`#F5F1EA`) en inicio → salvia muy claro (`#EFF4EC`) en catálogo → crema (`#F5F1EA`) en vitrina 3D y pasos → azul muy claro (`#EAF2F7`) en zonas de entrega, combinando `animation-timeline: view()` progresivo con `IntersectionObserver`.
   - Hero con parallax de 2 capas (el trío de ramos normalizados se separa suavemente y el ramo central escala ligeramente al bajar) y pétalos que reaccionan a la velocidad del scroll con `requestAnimationFrame` + `translate3d`.
-- **Filtros del catálogo con FLIP:** al cambiar entre **Todos (22)**, **Ramo redondo (14)** y **Bouquet abierto (7)**, las tarjetas se reacomodan con `document.startViewTransition` (`view-transition-name` por tarjeta) y respaldo FLIP manual con Web Animations API (las nuevas suben `8 px`, las salientes se desvanecen).
+- **Filtros del catálogo con FLIP:** al cambiar entre **Todos**, **Ramo redondo** y **Bouquet abierto** (el número sale de `ramos.json`), las tarjetas se reacomodan con `document.startViewTransition` (`view-transition-name` por tarjeta) y respaldo FLIP manual con Web Animations API (las nuevas suben `8 px`, las salientes se desvanecen).
 - **Tarjetas interactivas:** en escritorio con puntero fino (`@media (hover: hover) and (pointer: fine)`), inclinación 3D sutil siguiendo el cursor (máx. `±6°`), brillo dorado radial siguiendo al puntero y escala `1.02` en la foto. En móvil, únicamente presión táctil (`scale(0.98)`).
 - **Entorno de estudio 3D profesional («Gíralo en 3D» y detalle):**
   - **Transición escaneada 2D→3D (primera vista por ramo):** cada `<model-viewer>` inicia exactamente en el `encuadre` calibrado de la foto (`camera-orbit="0deg 90deg <r>m"`, `field-of-view="8deg"`, cámara casi ortográfica); tras pintar el primer cuadro WebGL, una línea dorada (`#F3D27A` / `#C9A227`, `2 px`) barre la foto de arriba a abajo (`550 ms`) y regresa de abajo a arriba (`650 ms`) revelando el modelo 3D sincronizado con `clip-path`, se desvanece (`150 ms`), transiciona en `650 ms` (`ease-out` con compensación `hVis`) a la pose uniforme compartida (`0deg 75deg 2.58m`, `28deg`, `target 0m 0.49m 0m`) y arranca el giro automático suavemente de `0` a `18deg/s` en `1.2 s` (al volver a ver un ramo ya revelado, aparece directamente en 3D girando; con `prefers-reduced-motion` hace cambio directo sin línea ni giro).
@@ -153,7 +153,7 @@ Se auditó la landing con **Lighthouse 13.6.0** (móvil `360x800` con red/CPU li
 ### Correcciones aplicadas en QA
 
 - **Rendimiento móvil y escritorio:** versión `assets/maca-wordmark-440.webp` (`28.4 KB` frente a `245 KB`), `preload` + `fetchpriority="high"` exclusivo en el ramo central del hero (`frida.webp`), animación de entrada sin `scale` en el elemento LCP, fuentes de Google sin bloqueo de render, dimensiones reales `720x720` en fotos normalizadas, carga diferida con `IntersectionObserver` (`rootMargin: "450px 0px"`) para tarjetas y miniaturas fuera de pantalla (`1.56 MB` → `574.8 KB` iniciales en móvil) y reserva de altura en `.bouquet-grid:empty` (`CLS 0.198` → `0.000` en escritorio).
-- **Consola limpia y SEO:** `favicon` SVG en línea para eliminar el error `404 /favicon.ico` (`0` errores y `0` respuestas no-200) y etiquetas Open Graph (`og:title`, `og:description`, `og:type`).
+- **Consola limpia y SEO:** `favicon` SVG en línea (desde #259 también existen `favicon.ico` y `apple-touch-icon.png`) (`0` errores y `0` respuestas no-200) y etiquetas Open Graph (`og:title`, `og:description`, `og:type`).
 - **Accesibilidad, teclado y WhatsApp:** nombres accesibles en los iconos de audio y `aria-live="polite"` para sonido, filtros y vitrina 3D. El foco entra en `#dialog-close` al abrir y regresa al ramo origen al cerrar con `Escape`. Los botones y enlaces visibles tienen un mínimo de `48 px` (incluido `.skip-link`); los botones de WhatsApp usan mensajes prellenados (`?text=Hola...`) y el número oficial `523512035945`.
 
 ## Cómo verla
@@ -203,7 +203,7 @@ Las fotos optimizadas de `assets/fotos/maca-ig/web/` vienen de cuatro publicacio
 
 Los perfiles se basan en la transcripción local `assets/fotos/maca-ig/CONTENIDO-FLORISTAS.md`. La foto de las dos juntas es `taller-b-1.webp`. Se usa en el cierre de Nosotras y en su avance del inicio. Los retratos se recortaron de los JPG originales y se sirven como WebP 1× y 2×. El tamaño en pantalla se limita a los píxeles disponibles según la densidad del dispositivo. Entre los retratos y el cierre hay un capítulo con cuatro fotos del taller. Con movimiento reducido, los capítulos y las anotaciones se leen en flujo normal.
 
-**Publicar requiere el permiso de MACA.**
+MACA autorizó publicar sus fotos y reseñas; lo confirmó Ignacio el 9 de diciembre de 2026 (#227).
 
 Las capturas originales de esta integración están en `capturas/nosotras-taller-codex/`. El recorrido actual se verifica con el comando de abajo.
 
@@ -332,9 +332,18 @@ Prepara el paquete completo con los recursos locales ignorados por Git y los arc
 ```powershell
 robocopy landing <paquete> /E /XF README.md *.mjs *.py capturas-normalizadas.jpg /XD 3d-fuente sonidos-fuente capturas referencia 3d-crudo 3d-proyectado 3d-proyectado-v3 node_modules .wrangler
 python landing/3d-fuente/versiones_hero.py <paquete>
+python landing/3d-fuente/imagen_compartir.py <paquete>
 ```
 
 Ejecuta `node landing/qa-paquete.mjs <paquete>` desde la raíz del repositorio: falla si falta una referencia local (también los archivos de `vendor/` que cargan los JS), si viaja un archivo interno o si un `<script>` en línea de `index.html` o `404.html` no tiene su hash `sha256` en la `script-src` de `_headers`. La CSP ya no lleva `'unsafe-inline'` ni jsDelivr: si cambias un script en línea, copia en `_headers` el hash que imprime el fallo y quita el viejo; no agregues atributos `on…=` en el HTML. Desde la raíz **del paquete** ejecuta `npx wrangler pages deploy . --project-name maca-floreria --branch main`: Wrangler descubre `./functions` desde el directorio actual. Comprueba que la salida indique `Compiled Worker successfully` y `Uploading Functions bundle`; anota el identificador con `npx wrangler pages deployment list --project-name maca-floreria`. Verifica audio móvil y de escritorio con Range en el sitio público después de cada publicación. No publiques carpetas de fuentes originales ni capturas de QA.
+
+### Vista previa al compartir y datos para Google (#259)
+
+- **Imagen:** `python landing/3d-fuente/imagen_compartir.py <paquete>` crea `assets/compartir/maca-ramos.jpg` (1200 × 630, opaca, unos 94 kB) con el logotipo y los tres ramos de la portada. Lleva fotos de MACA, así que no se versiona; sin ella `qa-paquete.mjs` falla. La elegida es la C (dorado sobre tinta); agrega `A` o `B` al final del comando para otra. Como `/assets/*` se guarda un año en caché, si la imagen cambia, agrega `?v=` en `og:image`, `twitter:image` y el JSON-LD.
+- **WhatsApp y Facebook guardan la vista previa:** después de publicar, pide una lectura nueva en el [depurador de Facebook](https://developers.facebook.com/tools/debug/).
+- **Sin JavaScript:** Cómo pedir, Reseñas y Nosotras llevan en `index.html` lo esencial (zonas, horarios, pagos y preguntas). Está oculto hasta que se abre el apartado, y entonces `landings.js` lo reemplaza. Cada `[data-copia]` repite un texto de `landings.js`: si cambias uno, cambia el otro; `qa-paquete.mjs` lo comprueba, igual que los conteos de ramos.
+- **JSON-LD:** la dirección, el código postal y las coordenadas salen de la ficha de Google Maps que enlaza el propio sitio (leída el 11 de diciembre de 2026). **El horario se omite a propósito:** el sitio dice tienda de 10:30 am a 7:00 pm y cierre en domingo; la ficha de Google dice lunes y miércoles a viernes de 10:30 am a 5:30 pm, sábado de 10:30 am a 2:00 pm, y martes y domingo cerrado. MACA debe decir cuál vale antes de agregar `openingHoursSpecification`.
+- **404:** se sirve en cualquier ruta, así que sus enlaces empiezan con `/`.
 
 ### Search Console: verificación por archivo
 
