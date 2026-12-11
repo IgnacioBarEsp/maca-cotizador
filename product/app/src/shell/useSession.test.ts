@@ -1,0 +1,203 @@
+// useSession mounted with React and the real sync engine over fake IndexedDB (#233). The phone platform modules are
+// stand-ins; the server is fictitious and every record is fictitious data.
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
+import type { RemoteRecord } from '../../../shared/src/protocol/types';
+import type { Reminder, ReminderIdentity } from '../order/notifications';
+
+const state = vi.hoisted(() => ({
+  transport: null as unknown,
+  store: null as unknown,
+  scheduled: [] as { id: string; orderIds: string[] }[],
+}));
+
+vi.mock('react-native', () => ({
+  Platform: { OS: 'android', select: (options: Record<string, unknown>) => options.android ?? options.default },
+  AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+}));
+vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
+vi.mock('../platform/lock', () => ({ lockSupported: false, unlock: async () => 'desbloqueado' }));
+vi.mock('../platform/store', () => ({
+  usesPassphrase: false,
+  passphraseExists: async () => true,
+  verifyPassphrase: async () => {},
+  forgetLocalData: async () => {},
+  openPlatformStore: async () => ({ store: state.store, freshDatabase: false }),
+}));
+vi.mock('../platform/vault', () => ({
+  readCredential: async () => 'credencial-ficticia',
+  saveCredential: async () => {},
+  clearCredential: async () => {},
+}));
+vi.mock('../platform/share', () => ({ cleanShareCache: async () => {} }));
+vi.mock('../sync/http-transport', () => ({
+  HttpTransport: class {
+    constructor() {
+      return state.transport as object;
+    }
+  },
+  UnlinkedTransport: class {},
+}));
+vi.mock('../sync/identity', () => ({ linkDevice: async () => { throw new Error('sin red'); }, signInWithPassword: async () => '' }));
+vi.mock('../web/web-platform', () => ({
+  acquireSingleTabLock: () => {}, isIos: () => false, isStandalone: () => false,
+  registerServiceWorker: async () => 'no-soportado', requestPersistence: async () => null,
+}));
+const unchanging = <T,>(value: T) => ({ subscribe: () => () => {}, getSnapshot: () => value, load: async () => true, save: async () => {} });
+vi.mock('../platform/preferences', () => ({ phonePreferences: unchanging({ reminders: true, sounds: false }) }));
+vi.mock('../platform/specialDates', () => ({ phoneSpecialDates: unchanging({ enabled: false, dates: [] }) }));
+vi.mock('../platform/notifications', () => ({
+  specialDateNotificationPlatform: { supported: false },
+  orderNotificationPlatform: {
+    supported: true,
+    permission: async () => true,
+    scheduled: async (): Promise<ReminderIdentity[]> => state.scheduled.map((item) => ({ ...item })),
+    clear: async (ids: string[]) => {
+      state.scheduled = state.scheduled.filter((item) => !ids.includes(item.id));
+    },
+    clearDelivered: async () => {},
+    schedule: async (reminder: Reminder) => {
+      state.scheduled.push({ id: reminder.id, orderIds: [...reminder.content.data.orderIds] });
+    },
+  },
+}));
+
+// 18:00 on 11 Dec 2026 in the shop (UTC-6).
+const EVENING = new Date('2026-12-12T00:00:00.000Z');
+
+function remoteOrder(id: string, deliveryDate: string, seq: number): RemoteRecord {
+  return {
+    entity: 'order', id, revision: 1, lastOpId: null, updatedBy: 'D9', seq, deleted: false,
+    fields: {
+      folio: `D9-000${seq}`, origin: 'plataforma', description: 'Ramo ficticio',
+      lines: '[{"type":"ajuste","label":"Envoltura ficticia","amountCents":1500,"applyFactor":false}]',
+      itemsCents: 1500, shippingCents: 0, totalCents: 1500, state: 'confirmado', stateHistory: '[]',
+      modality: 'recoleccion', deliveryDate, createdBy: 'ficticia', createdAt: '2026-12-10T04:00:00Z',
+    },
+  };
+}
+
+async function mount() {
+  const { IndexedDbRecordStore } = await import('../storage/indexeddb-store');
+  const { META } = await import('../../../shared/src/protocol/engine');
+  const { ORDERS_CAPABILITY } = await import('../../../shared/src/protocol/types');
+  const store = await IndexedDbRecordStore.open('sesion-ficticia', new IDBFactory());
+  await store.setMeta({ deviceId: 'dev-ficticio', deviceCode: 'D3', [META.ordersCapability]: ORDERS_CAPABILITY });
+  const listRecords = vi.spyOn(store, 'listRecords');
+  state.store = store;
+  const server = { records: [] as RemoteRecord[], cursor: 0, pulls: 0 };
+  state.transport = {
+    async push() {
+      return { status: 200, body: { epoch: '', results: [] } };
+    },
+    async pull() {
+      server.pulls += 1;
+      const records = server.records.splice(0);
+      return { status: 200, body: { epoch: '', records, nextCursor: server.cursor, hasMore: false, folioHighWater: 0, capabilities: [ORDERS_CAPABILITY] } };
+    },
+    async putImage() {
+      return 'ok';
+    },
+  };
+
+  const { useSession } = await import('./useSession');
+  const React = await import('react');
+  const clientModule: string = 'react-dom/client';
+  const { createRoot } = (await import(clientModule)) as { createRoot(target: unknown): { render(node: ReactNode): void; unmount(): void } };
+  const probe = { renders: 0, api: null as ReturnType<typeof useSession> | null };
+  function Probe() {
+    probe.renders += 1;
+    probe.api = useSession();
+    return null;
+  }
+  const root = createRoot(fakeNode(1, 'DIV'));
+  await React.act(async () => root.render(React.createElement(Probe)));
+  const idle = () => new Promise((resolve) => setTimeout(resolve, 2));
+  const until = async (done: () => boolean) => {
+    for (let round = 0; round < 400 && !done(); round += 1) await React.act(idle);
+    expect(done()).toBe(true);
+    for (let round = 0; round < 10; round += 1) await React.act(idle);
+  };
+  const poll = async () => {
+    const pulls = server.pulls;
+    await React.act(async () => {
+      vi.advanceTimersByTime(12_000);
+    });
+    await until(() => server.pulls > pulls);
+  };
+  return { probe, server, listRecords, until, poll, unmount: () => React.act(async () => root.unmount()) };
+}
+
+// The smallest DOM react-dom needs to mount a component that draws nothing.
+const fakeDocument: Record<string, unknown> = { nodeType: 9, addEventListener() {}, removeEventListener() {} };
+function fakeNode(nodeType: number, nodeName = ''): Record<string, unknown> {
+  const node: Record<string, unknown> = {
+    nodeType, nodeName, tagName: nodeName, style: {}, childNodes: [], ownerDocument: fakeDocument, parentNode: null,
+    appendChild: (child: unknown) => child, insertBefore: (child: unknown) => child, removeChild: (child: unknown) => child,
+    addEventListener() {}, removeEventListener() {}, setAttribute() {}, removeAttribute() {},
+  };
+  return node;
+}
+fakeDocument.createElement = (tag: string) => fakeNode(1, tag.toUpperCase());
+fakeDocument.createElementNS = (_ns: string, tag: string) => fakeNode(1, tag.toUpperCase());
+fakeDocument.createTextNode = () => fakeNode(3);
+fakeDocument.createComment = () => fakeNode(8);
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'], now: EVENING });
+  state.scheduled = [];
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, document: fakeDocument, window: { document: fakeDocument, HTMLIFrameElement: function FakeIframe() {} } });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetModules();
+  for (const key of ['document', 'window', 'IS_REACT_ACT_ENVIRONMENT']) delete (globalThis as Record<string, unknown>)[key];
+});
+
+describe('useSession montado con el motor de sincronización real (#233)', () => {
+  it('un sondeo de 12 s sin novedades no relee ni redibuja, pero la hora de la última sincronización avanza', async () => {
+    const { probe, server, listRecords, until, poll, unmount } = await mount();
+    server.records.push(remoteOrder('pedido-ficticio-1', '2026-12-12', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.phase === 'lista' && probe.api.report?.state === 'synced' && probe.api.orderData?.orders.length === 1);
+    const lastPull = probe.api!.lastPull;
+    const firstTime = lastPull.get();
+    expect(firstTime).not.toBeNull();
+    const renders = probe.renders;
+    const reads = listRecords.mock.calls.length;
+
+    vi.setSystemTime(new Date(EVENING.getTime() + 12_000));
+    await poll();
+    expect(probe.renders).toBe(renders);
+    expect(listRecords.mock.calls.length).toBe(reads);
+    expect(Date.parse(lastPull.get()!)).toBeGreaterThan(Date.parse(firstTime!));
+
+    // A download redraws, with the new order on screen.
+    server.records.push(remoteOrder('pedido-ficticio-2', '2026-12-12', 2));
+    server.cursor = 2;
+    await poll();
+    expect(probe.renders).toBeGreaterThan(renders);
+    expect(probe.api!.orderData?.orders.map((order) => order.id).sort()).toEqual(['pedido-ficticio-1', 'pedido-ficticio-2']);
+    await unmount();
+  });
+
+  it('al cambiar el día de la tienda se replanean los recordatorios aunque no haya nada que sincronizar', async () => {
+    const { probe, server, until, poll, unmount } = await mount();
+    // Delivered the day after tomorrow: outside the plan (today and tomorrow) until midnight.
+    server.records.push(remoteOrder('pedido-pasado-manana', '2026-12-13', 1));
+    server.cursor = 1;
+    await until(() => probe.api?.report?.state === 'synced' && probe.api.reminderStatus === 'ready');
+    expect(state.scheduled).toEqual([]);
+
+    await poll();
+    expect(state.scheduled).toEqual([]);
+
+    // 00:05 on 12 Dec in the shop: the 13th is now tomorrow.
+    vi.setSystemTime(new Date('2026-12-12T06:05:00.000Z'));
+    await poll();
+    await until(() => state.scheduled.length === 1);
+    expect(state.scheduled[0]!.orderIds).toEqual(['pedido-pasado-manana']);
+    await unmount();
+  });
+});
