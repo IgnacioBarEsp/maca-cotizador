@@ -7,14 +7,25 @@ export interface SpecialDate {
   month: number;
   day: number;
   custom?: boolean;
+  /** Turned off: it stays in the list and sends no reminder (P-07, #256). */
+  off?: boolean;
 }
 
 export interface SpecialDatesState {
+  /** The general switch: off, no date sends a reminder and each one keeps its own choice. */
   enabled: boolean;
   dates: readonly SpecialDate[];
+  /** The saved dates could not be read whole: the list shows what was rescued until she saves a change (r4). */
+  review?: boolean;
 }
 
+/**
+ * Where a version before P-07 kept the dates that send a reminder. It is read once, only while the key below does not
+ * exist, to bring in what is there, and it is never written again (r4).
+ */
 export const SPECIAL_DATES_KEY = 'maca-special-dates-v1';
+/** The dates, each with its name, day and switch: the only key this version writes. Whatever clears the phone (#222) clears it. */
+export const SPECIAL_DATES_STATE_KEY = 'maca-special-dates-v2';
 export const MAX_SPECIAL_DATES = 30;
 
 const MONTHS_ES = [
@@ -38,6 +49,11 @@ export const DEFAULT_SPECIAL_DATES_STATE: Readonly<SpecialDatesState> = Object.f
   enabled: false,
   dates: DEFAULT_SPECIAL_DATES,
 });
+
+/** The Mexican date as it comes with the app; undefined for a date the florist added. */
+export function mexicanDate(id: string): SpecialDate | undefined {
+  return DEFAULT_SPECIAL_DATES.find((entry) => entry.id === id);
+}
 
 function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -75,6 +91,72 @@ export function formatSpecialDate(month: number, day: number): string {
   return name ? `${day} de ${name}` : `${day}/${month}`;
 }
 
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** What the florist writes in «Día»: «15 de mayo», «15 may» or «15/5». A problem comes back as the words to show. */
+export function readSpecialDay(text: string): { month: number; day: number } | { problem: string } {
+  // The first of the month is also «1ro», «1º» and «primero».
+  const written = plain(text).trim().replace(/^(?:primero|1(?:ro|[oº°])\.?)(?=\s)/, '1');
+  const [, dayText, monthText = ''] = /^(\d{1,2})\s*(?:de\s+|[/-]\s*|\s)\s*([a-z]{3,}|\d{1,2})\.?$/.exec(written) ?? [];
+  const month = /^\d/.test(monthText) ? Number(monthText)
+    : monthText === 'setiembre' ? 9 : monthText ? MONTHS_ES.findIndex((name) => name.startsWith(monthText)) + 1 : 0;
+  const name = MONTHS_ES[month - 1];
+  if (!dayText || !name) return { problem: 'Escribe el día y el mes, como 15 de mayo.' };
+  const day = Number(dayText);
+  if (!isValidMonthDay(month, day)) return { problem: `${name[0]!.toUpperCase()}${name.slice(1)} no tiene día ${day}.` };
+  return { month, day };
+}
+
+/** The limit counts the dates she added: the Mexican ones are always in the list, on or off. */
+export function canAddSpecialDate({ dates }: SpecialDatesState): boolean {
+  return dates.filter(({ id }) => !mexicanDate(id)).length < MAX_SPECIAL_DATES;
+}
+
+export function withDateOff(state: SpecialDatesState, id: string, off: boolean): SpecialDatesState {
+  return { ...state, dates: state.dates.map((entry) => entry.id === id ? { ...entry, off } : entry) };
+}
+
+export function withSpecialDate(state: SpecialDatesState, { id, name, month, day }: SpecialDate): SpecialDatesState {
+  if (state.dates.some((entry) => entry.id === id)) {
+    return { ...state, dates: state.dates.map((entry) => entry.id === id ? { ...entry, name, month, day } : entry) };
+  }
+  if (!canAddSpecialDate(state)) throw new Error(`Caben ${MAX_SPECIAL_DATES} fechas.`);
+  return { ...state, dates: [...state.dates, { id, name, month, day, custom: true }] };
+}
+
+/** Only a date the florist added leaves the list; a Mexican one is turned off instead. */
+export function withoutSpecialDate(state: SpecialDatesState, id: string): SpecialDatesState {
+  return mexicanDate(id) ? state : { ...state, dates: state.dates.filter((entry) => entry.id !== id) };
+}
+
+/** The dates she removed in this visit that can still come back: none once the list is full again (r2-3). */
+export function undoableSpecialDates(state: SpecialDatesState, removed: readonly SpecialDate[]): SpecialDate[] {
+  if (!canAddSpecialDate(state)) return [];
+  return removed.filter(({ id }) => !state.dates.some((entry) => entry.id === id));
+}
+
+/** «Deshacer»: the same date comes back, with its day and its switch as they were, while there is room for it. */
+export function withSpecialDateBack(state: SpecialDatesState, date: SpecialDate): SpecialDatesState {
+  return state.dates.some((entry) => entry.id === date.id) || !canAddSpecialDate(state) ? state : { ...state, dates: [...state.dates, date] };
+}
+
+/**
+ * «Deshacer» through the store: true only when the date is in the list once saved. Two taps with room for one bring back
+ * the first, and the second says no instead of taking its line away as if it had come back (r3).
+ */
+export async function saveSpecialDateBack(
+  save: (update: (current: SpecialDatesState) => SpecialDatesState) => Promise<void>,
+  date: SpecialDate,
+): Promise<boolean> {
+  let back = false;
+  await save((current) => {
+    const next = withSpecialDateBack(current, date);
+    back = next.dates.some(({ id }) => id === date.id);
+    return next;
+  });
+  return back;
+}
+
 export function promoDraftLabel(dateName: string): string {
   const clean = dateName.trim().replace(/\s+/g, ' ');
   if (!clean) return 'Promoción';
@@ -82,8 +164,8 @@ export function promoDraftLabel(dateName: string): string {
   return raw.slice(0, SHORT_TEXT_MAX).trim();
 }
 
-function sanitizeDates(raw: unknown): readonly SpecialDate[] {
-  if (!Array.isArray(raw)) return DEFAULT_SPECIAL_DATES;
+function sanitizeDates(raw: readonly unknown[]): SpecialDate[] {
+  // The limit of 30 is for adding; reading keeps every valid date (r4).
   const seen = new Set<string>();
   const valid: SpecialDate[] = [];
   for (const item of raw) {
@@ -99,10 +181,58 @@ function sanitizeDates(raw: unknown): readonly SpecialDate[] {
       month: candidate.month!,
       day: candidate.day!,
       ...(candidate.custom ? { custom: true } : {}),
+      ...(candidate.off === true ? { off: true } : {}),
     });
-    if (valid.length >= MAX_SPECIAL_DATES) break;
   }
-  return Object.freeze(valid);
+  return valid;
+}
+
+function parseSaved(raw: string | null): unknown {
+  if (raw === null) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    return null;
+  }
+}
+
+/** Every Mexican date is in the list: one that is missing comes back turned off. */
+function withEveryMexican(dates: readonly SpecialDate[]): SpecialDate[] {
+  const missing = DEFAULT_SPECIAL_DATES.filter(({ id }) => !dates.some((entry) => entry.id === id));
+  return [...dates, ...missing.map((entry) => ({ ...entry, off: true }))];
+}
+
+/** A Mexican date is never marked as hers, and only a date that is off says so. */
+const tidy = ({ id, name, month, day, custom, off }: SpecialDate): SpecialDate => ({
+  id, name, month, day,
+  ...(custom && !mexicanDate(id) ? { custom: true } : {}),
+  ...(off ? { off: true } : {}),
+});
+
+/**
+ * The dates of this version. When the key is damaged, every valid date that can still be read is kept; with none, the
+ * Mexican dates come back with the general switch off. Either way the list asks her to review it, and nothing is
+ * written until she saves (r4).
+ */
+function readState(raw: string): SpecialDatesState {
+  const parsed = parseSaved(raw) as { version?: unknown; enabled?: unknown; dates?: unknown } | null;
+  if (parsed && typeof parsed === 'object' && parsed.version === 2 && Array.isArray(parsed.dates)) {
+    const dates = sanitizeDates(parsed.dates).map(tidy);
+    const whole = dates.length === parsed.dates.length;
+    return { enabled: parsed.enabled === true, dates: withEveryMexican(dates), ...(whole ? {} : { review: true }) };
+  }
+  const rescued = sanitizeDates([...raw.matchAll(/\{[^{}]*\}/g)].map(([text]) => parseSaved(text))).map(tidy);
+  if (rescued.length === 0) return { ...DEFAULT_SPECIAL_DATES_STATE, review: true };
+  return { enabled: /"enabled"\s*:\s*true/.test(raw), dates: withEveryMexican(rescued), review: true };
+}
+
+/** A phone where only a version before P-07 saved dates: each one sends a reminder, and a Mexican one missing was removed. */
+function fromOldKey(raw: string | null): SpecialDatesState {
+  const parsed = parseSaved(raw) as { enabled?: unknown; dates?: unknown } | null;
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.dates)) return DEFAULT_SPECIAL_DATES_STATE;
+  const dates = sanitizeDates(parsed.dates).map(({ off: _, ...entry }) => tidy(entry));
+  return { enabled: parsed.enabled === true, dates: withEveryMexican(dates) };
 }
 
 export function createSpecialDatesStore(storage: {
@@ -116,29 +246,18 @@ export function createSpecialDatesStore(storage: {
   const listeners = new Set<() => void>();
 
   function publish(value: SpecialDatesState) {
-    snapshot = Object.freeze({ enabled: value.enabled, dates: Object.freeze([...value.dates]) });
+    snapshot = Object.freeze({ enabled: value.enabled, dates: Object.freeze([...value.dates]), ...(value.review ? { review: true } : {}) });
     for (const notify of listeners) notify();
   }
 
   function load(): Promise<boolean> {
     if (loaded) return Promise.resolve(true);
     loading ??= (async () => {
-      const raw = await storage.read(SPECIAL_DATES_KEY);
-      let parsed: Partial<SpecialDatesState> | null = null;
-      if (raw !== null) {
-        try {
-          parsed = JSON.parse(raw) as Partial<SpecialDatesState> | null;
-        } catch (error) {
-          if (!(error instanceof SyntaxError)) throw error;
-        }
-      }
+      const raw = await storage.read(SPECIAL_DATES_STATE_KEY);
+      // The old key is read only while this one does not exist; nothing is written until she saves.
+      const value = raw !== null ? readState(raw) : fromOldKey(await storage.read(SPECIAL_DATES_KEY));
       loaded = true;
-      if (parsed !== null) {
-        publish({
-          enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : false,
-          dates: sanitizeDates(parsed.dates),
-        });
-      }
+      publish(value);
       return true;
     })().catch(() => false).finally(() => { loading = undefined; });
     return loading;
@@ -148,11 +267,9 @@ export function createSpecialDatesStore(storage: {
     const write = writes.then(async () => {
       if (!(await load())) throw new Error('No pude leer las fechas guardadas.');
       const next = update(snapshot);
-      const clean: SpecialDatesState = {
-        enabled: Boolean(next.enabled),
-        dates: sanitizeDates(next.dates),
-      };
-      await storage.write(SPECIAL_DATES_KEY, JSON.stringify(clean));
+      const clean: SpecialDatesState = { enabled: Boolean(next.enabled), dates: withEveryMexican(next.dates.map(tidy)) };
+      // One write keeps every date. If it fails, nothing changed.
+      await storage.write(SPECIAL_DATES_STATE_KEY, JSON.stringify({ version: 2, enabled: clean.enabled, dates: clean.dates }));
       publish(clean);
     });
     writes = write.catch(() => undefined);

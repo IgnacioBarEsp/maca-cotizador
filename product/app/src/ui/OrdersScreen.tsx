@@ -35,6 +35,10 @@ export function PendingOrder({ order, onRetry, neutral }: { order: OrderRecord; 
   </View>;
 }
 
+// The day of the Agenda is already 51 px, larger than any other title reaches with its cap (36 px), so it does not grow:
+// «Próximos días» would break its words at 320 px. On the web it is a fixed size already (#256, r3).
+const DAY_MAX_SCALE = 1;
+
 const DAYS: Record<AgendaTab, string> = {
   hoy: 'Hoy',
   manana: 'Mañana',
@@ -104,6 +108,7 @@ export function OrdersScreen({ api, onSale, onOpen, onRecover }: {
           names={DAYS}
           onSelect={(option) => { setTab(option); setMenuOpen(false); }}
           titleStyle={styles.day}
+          titleMaxScale={DAY_MAX_SCALE}
           iconSize={20}
         />
         <SearchBox focusFrame value={query} onChangeText={setQuery} placeholder="Clienta o ramo" />

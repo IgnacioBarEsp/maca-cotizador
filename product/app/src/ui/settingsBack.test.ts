@@ -36,15 +36,16 @@ vi.mock('react-native', () => ({
 vi.mock('./kit', async () => ({
   useBack: (await import('./back')).useBack,
   BackBar: 'back-bar', Screen: 'main', Body: 'span', Empty: 'empty-view',
-  Title: 'h1', SearchBox: 'input', Notice: 'span', Tap: 'button', Toggle: 'qa-switch',
+  Title: 'h1', SearchBox: 'input', Notice: 'span', Tap: 'button', Toggle: 'qa-switch', scalableSize: (size: number) => size,
 }));
 vi.mock('./art', () => ({ Icon: 'i' }));
 vi.mock('./CatalogScreen', () => ({}));
-vi.mock('./textScale', () => ({ useTextScale: () => 1 }));
+vi.mock('./textScale', () => ({ LARGE_TEXT: 1.5, useTextScale: () => 1 }));
 vi.mock('./OrderKit', () => ({ BowRule: 'bow-rule' }));
 vi.mock('./DeviceScreen', () => ({}));
 vi.mock('./HelpScreen', () => ({}));
 vi.mock('./SettingsScreen', () => ({}));
+vi.mock('./SpecialDates', () => ({ SpecialDates: 'special-dates' }));
 vi.mock('./QuoteRulesScreen', () => ({}));
 vi.mock('../shell/useSession', () => ({ LOCAL_AUTHOR: 'local' }));
 vi.mock('./useImage', () => ({}));

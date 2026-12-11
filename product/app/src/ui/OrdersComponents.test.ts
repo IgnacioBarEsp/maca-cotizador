@@ -64,7 +64,7 @@ vi.mock('./kit', () => {
   return {
     AmountPanel: ({ label, amount, children, stacked }: { label: string; amount: string; children?: ReactNode; stacked?: boolean }) =>
       createElement('section', { 'data-stacked': stacked }, createElement('h2', null, label), createElement('p', null, amount), children),
-    Body: block, Eyebrow: block, Heading: block, Title: block,
+    Body: block, Eyebrow: block, Heading: block, Title: block, displayTitle: {},
     scalableSize: (size: number) => size,
     Notice: ({ tone, children }: { tone?: string; children?: ReactNode }) => createElement('aside', { 'data-tone': tone }, children),
     Row: block, StateText: block,

@@ -40,11 +40,6 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
         try {
           const url = 'http://127.0.0.1:' + server.address().port;
           await page.route('**/*', (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
-          await page.goto(url + '/?sin-fechas');
-          await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
-          await page.getByRole('button', { name: 'Restaurar fechas de México' }).click();
-          await page.getByRole('button', { name: 'Ver tus 7 fechas' }).waitFor();
-
           await page.goto(url);
           await page.getByRole('tab', { name: 'Ajustes', exact: true }).click();
           const reminders = page.getByRole('switch', { name: 'Fechas especiales' });
@@ -60,16 +55,16 @@ test('Fechas especiales en Edge', { timeout: 120_000 }, async (suite) => {
           await reminders.and(page.locator('[aria-checked=true]')).waitFor();
 
           await page.getByRole('button', { name: 'Agregar fecha especial' }).click();
-          await page.getByRole('textbox', { name: 'Nombre de la fecha' }).fill('Fecha ficticia');
-          await page.getByRole('textbox', { name: 'Día', exact: true }).fill('31');
-          await page.getByRole('textbox', { name: 'Mes (1 a 12)' }).fill('2');
-          await page.getByRole('button', { name: 'Guardar fecha' }).click();
-          await page.getByText('Revisa el día y el mes de esa fecha.', { exact: true }).waitFor();
-          await page.getByRole('textbox', { name: 'Día', exact: true }).fill('28');
-          await page.getByRole('button', { name: 'Guardar fecha' }).click();
-          await page.getByRole('button', { name: 'Ver tus 8 fechas' }).click();
+          const sheet = page.getByRole('dialog', { name: 'Fecha nueva' });
+          await sheet.getByRole('textbox', { name: 'Nombre' }).fill('Fecha ficticia');
+          await sheet.getByRole('textbox', { name: 'Día' }).fill('31 de febrero');
+          await sheet.getByRole('button', { name: 'Guardar fecha' }).click();
+          await sheet.getByText('Febrero no tiene día 31.', { exact: true }).waitFor();
+          await sheet.getByRole('textbox', { name: 'Día' }).fill('28 de febrero');
+          await sheet.getByRole('button', { name: 'Guardar fecha' }).click();
           await page.getByRole('button', { name: 'Fecha ficticia, 28 de febrero' }).click();
           await page.getByRole('button', { name: 'Quitar fecha' }).click();
+          await page.getByRole('button', { name: 'Deshacer: volver a poner Fecha ficticia' }).waitFor();
           await page.getByRole('button', { name: 'Fecha ficticia, 28 de febrero' }).waitFor({ state: 'hidden' });
           await reminders.click();
           await reminders.and(page.locator('[aria-checked=false]')).waitFor();

@@ -1,5 +1,5 @@
 import { randomUUID } from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Pressable, StyleSheet, Text, View, type ScrollView } from 'react-native';
 import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
@@ -15,16 +15,26 @@ import { beyondPreview, previewRows } from './longList';
 import { PriceCalculator } from './PriceCalculator';
 import { PriceEditor } from './PriceEditor';
 import { PriceRuler } from './PriceRuler';
-import { compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, type PriceDraft } from './pricingPreview';
+import { baseFirst, compilePriceDraft, failedPricingDraft, firstPricingExample, invalidPricingPriceNames, priceName, pricingMoney, proposedPricing, withPriceBack, type PriceDraft } from './pricingPreview';
 import { color, radius, space, TARGET, type } from './theme';
+import { UndoLine, useControlFocus } from './UndoLine';
 import { useImage } from './useImage';
 
 type Edit = PriceDraft & { seen: WorkshopPricing; initialPrices: WorkshopPrice[]; conflictId?: string; failedId?: string };
 type Removed = { price: WorkshopPrice; index: number };
+/** What «Descartar cambios» took away, whole, until she leaves the screen or starts another change. */
+type Discarded = { edit: Edit; touched: string[]; removed: Removed | null; notice: string; text: string };
 
 const makeEdit = (pricing: WorkshopPricing, seen = pricing): Edit => ({ pricing, seen, initialPrices: pricing.prices, newIds: [] });
 const hasPriceChanges = (edit: Edit, compiled = compilePriceDraft(edit)) => JSON.stringify(compiled.prices) !== JSON.stringify(edit.initialPrices);
-const baseFirst = (left: WorkshopPrice, right: WorkshopPrice) => Number(right.isBase) - Number(left.isBase);
+const changeCount = ({ initialPrices }: Edit, prices: readonly WorkshopPrice[]) => {
+  const before = new Map(initialPrices.map((row) => [row.id, row]));
+  const kept = prices.filter(({ id }) => before.has(id));
+  return prices.length - kept.length + before.size - kept.length + kept.filter((row) => {
+    const old = before.get(row.id)!;
+    return old.label !== row.label || old.multiplier !== row.multiplier || old.isPromo !== row.isPromo;
+  }).length;
+};
 
 export function SettingsScreen({ api, onDone, active = true, preparedPromo = null, onConsumePreparedPromo, onDirtyChange }: {
   api: SessionApi;
@@ -44,7 +54,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
   const [removed, setRemoved] = useState<Removed | null>(null);
+  const [discarded, setDiscarded] = useState<Discarded | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const { control, focus } = useControlFocus();
   const [reveal, setReveal] = useState<{ id: string; flash?: boolean } | null>(null);
   const scroll = useRef<ScrollView>(null);
   const content = useRef<View>(null);
@@ -118,6 +130,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
   }
 
   useBack(back, sessionVisible);
+  // A real change takes the place of the discarded ones; an empty row is not one yet. Leaving the tab is leaving Precios.
+  const written = !!withoutEmptyPriceRows(edit, null) && (!!edit?.conflictId || !!edit?.failedId || hasPriceChanges(withoutEmptyPriceRows(edit, null)!));
+  useEffect(() => { if (written || !active) setDiscarded(null); }, [written, active]);
   useEffect(() => { if (!sessionVisible) Keyboard.dismiss(); }, [sessionVisible]);
   useEffect(() => {
     if (!flashId) return;
@@ -231,6 +246,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     const price: WorkshopPrice = { id: randomUUID(), label, multiplier, percent: '100', isBase: false, isPromo: false };
     prices.push(price);
     prices.sort((left, right) => baseFirst(left, right) || Number(right.multiplier) - Number(left.multiplier));
+    // The list was sorted again, and a removed price goes back by that order too.
+    if (removed && prices.length < MAX_PRICES) setRemoved({ price: removed.price,
+      index: prices.filter((row) => row.isBase || Number(row.multiplier) >= Number(removed.price.multiplier)).length });
     setEdit({ ...draft, pricing: { ...draft.pricing, prices }, newIds: [...draft.newIds, price.id] });
     setSelectedId(null);
     setFocusRequest(0);
@@ -250,18 +268,38 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
       setFocusRequest(0);
       Keyboard.dismiss();
     }
+    focus('removed');
+  }
+
+  function discard() {
+    if (!edit || !compiled) return;
+    const count = changeCount(edit, compiled.prices);
+    setDiscarded({ edit, touched, removed, notice,
+      text: edit.conflictId || edit.failedId || !count ? 'Dejaste esos precios sin guardar.' : `Descartaste ${count === 1 ? 'un cambio' : `${count} cambios`}.` });
+    setEdit(null);
+    setSelectedId(null);
+    setFocusRequest(0);
+    setTouched([]);
+    setRemoved(null);
+    setNotice('');
+    api.setMessage('');
+    focus('discard');
+  }
+
+  function bringBackChanges() {
+    if (!discarded) return;
+    setEdit(discarded.edit);
+    setTouched(discarded.touched);
+    setRemoved(discarded.removed);
+    setNotice(discarded.notice);
+    setDiscarded(null);
+    focus('discard');
   }
 
   function undo() {
     if (!removed || !pricing || pricing.prices.length >= MAX_PRICES) return;
-    const { index, price } = removed;
-    function restore(rows: WorkshopPrice[]) {
-      const prices = [...rows];
-      prices.splice(index, 0, price);
-      return prices;
-    }
-    patch((draft) => ({ ...draft, pricing: { ...draft.pricing, prices: restore(draft.pricing.prices) } }));
-    revealPrice(restore(pricing.prices), price.id);
+    patch((draft) => ({ ...draft, pricing: { ...draft.pricing, prices: withPriceBack(draft.pricing.prices, removed).prices } }));
+    revealPrice(withPriceBack(pricing.prices, removed).prices, removed.price.id);
     setRemoved(null);
   }
 
@@ -288,6 +326,10 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
     }
   }
 
+  // «Deshacer» takes the line the price had.
+  const removedAt = removed ? Math.min(withPriceBack(pricing.prices, removed).row, shown.rows.length) : -1;
+  const undoRemoved = removed && <View style={styles.undoPrice}><UndoLine text={`Quitaste ${priceName(removed.price)}.`}
+    spoken={`volver a poner ${priceName(removed.price)}`} controlRef={control('removed')} onUndo={undo} /></View>;
   const base = pricing.prices.find((row) => row.isBase);
   if (calculatorOpen && base) return <PriceCalculator base={base} prices={pricing.prices} totals={example?.totals}
     editable={editable} vibration={api.preferences.vibration} onBack={back} onAdd={addCalculatedPrice} />;
@@ -320,8 +362,9 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
               }} />)}
         </ActionRows>
         <View style={styles.table}>
-          {shown.rows.map((price) => (
-            <View key={price.id} collapsable={false} ref={reveal?.id === price.id ? revealRow : undefined}
+          {shown.rows.map((price, row) => (<Fragment key={price.id}>
+            {removedAt === row && undoRemoved}
+            <View collapsable={false} ref={reveal?.id === price.id ? revealRow : undefined}
               onLayout={reveal?.id === price.id ? scrollToReveal : undefined}>
               <PriceEditor name={priceName(price)} multiplier={price.multiplier}
                 price={example?.totals.references.find(({ factorId }) => factorId === price.id)?.priceCents}
@@ -333,27 +376,29 @@ export function SettingsScreen({ api, onDone, active = true, preparedPromo = nul
                 onEditName={() => select(price.id, true)} onName={(label) => changePrice(price.id, { label })}
                 onRemove={price.isBase || !editable ? undefined : () => removePrice(price)} />
             </View>
-          ))}
+          </Fragment>))}
+          {removedAt >= shown.rows.length && undoRemoved}
         </View>
         {shown.collapsed && <ChevronRow label={`Ver tus ${ordered.length} precios`} expanded={false} onPress={() => setExpanded(true)} />}
         {editable && pricing.prices.length < MAX_PRICES && <Tap instant accessibilityLabel="Agregar precio" style={styles.plus} onPress={addPrice}>
-          <Icon name="plus" size={22} weight={1.65} />
+          <Icon name="plus" size={18} tint={color.ink} />
+          <Text style={type.strong}>Agregar precio</Text>
         </Tap>}
         {editable && selected && <PriceRuler priceId={selected.id} name={priceName(selected)} value={selected.multiplier}
           reduced={reduced} vibration={api.preferences.vibration}
           onTouch={() => setTouched((ids) => ids.includes(selected.id) ? ids : [...ids, selected.id])}
           onChange={(multiplier) => changePrice(selected.id, { multiplier })}
           onRemove={selected.isBase ? undefined : () => removePrice(selected)} />}
-        {removed && <Button compact variant="quiet" label="Deshacer" onPress={undo} />}
         {invalidNames.length > 0 && <Notice tone="error">Revisa el precio de {invalidNames.join(', ')}.</Notice>}
         {edit && (edit.conflictId || edit.failedId || (changed && !incomplete)) && <View style={styles.actions}>
-          {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />}
+          {!selected?.isPromo && <Button label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} variant="outline" wrapLabel onPress={() => void save()} />}
           <ActionRows>
             {selected?.isPromo && <ActionRow label={saving ? 'Guardando…' : 'Guardar precios'} disabled={saving || !valid} onPress={() => void save()} />}
-            <ActionRow tone={selected?.isPromo ? 'blue' : 'ink'} label="Descartar cambios" disabled={saving}
-              onPress={() => { setEdit(null); setSelectedId(null); setFocusRequest(0); setTouched([]); setRemoved(null); setNotice(''); api.setMessage(''); }} />
+            <ActionRow ref={control('discard')} tone={selected?.isPromo ? 'blue' : 'ink'} label="Descartar cambios" disabled={saving} onPress={discard} />
           </ActionRows>
         </View>}
+        {!written && discarded && editable && <UndoLine text={discarded.text} spoken="recuperar los cambios de precios"
+          controlRef={control('discard')} onUndo={bringBackChanges} />}
         {selected && <Pressable accessible={false} focusable={false} style={styles.dismissArea} onPress={() => select(null)} />}
         <ChevronRow label="Calcular porcentaje" onPress={() => {
           select(null);
@@ -381,7 +426,8 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: 120, borderRadius: radius.lg, backgroundColor: color.photo },
   caption: { ...type.small, textAlign: 'center', marginBottom: space.sm },
   table: { marginHorizontal: -space.xl, borderTopColor: color.line, borderTopWidth: StyleSheet.hairlineWidth },
-  plus: { minHeight: TARGET, width: TARGET, justifyContent: 'center' },
+  undoPrice: { paddingHorizontal: space.xl },
+  plus: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dismissArea: { minHeight: TARGET },
   actions: { gap: space.sm },
 });
