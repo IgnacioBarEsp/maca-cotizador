@@ -380,9 +380,9 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const subScreen = open?.kind === 'ramo'
     ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
     : open?.kind === 'insumo'
-      ? <InsumoScreen api={api} material={open.material} initialName={open.name} onDone={finish} />
+      ? <InsumoScreen api={api} material={open.material} initialName={open.name} onDone={finish} onGuardChange={onGuardChange} />
       : open?.kind === 'importar'
-        ? <ImportScreen api={api} start={open.start} onDone={finish} />
+        ? <ImportScreen api={api} start={open.start} onDone={finish} onGuardChange={onGuardChange} />
         : null;
 
   return (
