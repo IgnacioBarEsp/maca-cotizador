@@ -1,6 +1,6 @@
 ## Why
 
-La auditoría de F-02 en [10 Flujos](../../../docs/residencia/ux/10-flujos.md) encontró los precios de la florista escondidos en «Precios de temporada · No» y «Quitar» al final del panel «Cambiar». [#241](https://github.com/IgnacioBarEsp/maca-cotizador/issues/241) lleva P-03 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127). Se eligió por delegación la variante A con los ajustes de la ronda 2.
+La auditoría de F-02 en [10 Flujos](../../../../docs/residencia/ux/10-flujos.md) encontró los precios de la florista escondidos en «Precios de temporada · No» y «Quitar» al final del panel «Cambiar». [#241](https://github.com/IgnacioBarEsp/maca-cotizador/issues/241) lleva P-03 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127). Se eligió por delegación la variante A con los ajustes de la ronda 2.
 
 ## What Changes
 

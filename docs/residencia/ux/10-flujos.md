@@ -19,7 +19,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | Flujo | Pestaña | Pantallas, en orden | Toques usual · largo | Termina en |
 |---|---|---|---|---|
 | F-01 Cotizar desde un ramo | Cotizar | Cotizar → Desde un ramo → Ajustar la cotización → Lista para enviar | 10 | Cotización aceptada |
-| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 10 | Precio final escrito |
+| F-02 Ajustar la receta y fijar el precio | Cotizar | Ajustar la cotización | 6 · 15 | Precio final escrito |
 | F-05 Enviar y dar seguimiento | Cotizar | Tarjeta → Cotizar → Todas las cotizaciones → Tarjeta | 3 · 11 | Aceptada, rechazada, cancelada o versión nueva |
 | F-06 Apartar el pedido | Cotizar | Apartar → Detalle del pedido | 6 · 22 | Pedido apartado con fecha elegida |
 | F-06b Venta en tienda | Pedidos | Pedidos → Ramos → Venta en tienda → Detalle | 3 · 8 | Venta pagada y entregada |
@@ -40,7 +40,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
 
-La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7).
+La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7). Con P-03 (#241), ajustar la cotización (F-02) se mide en 6 toques en el caso usual y 15 en el largo, antes 10.
 
 ## Pasos por flujo
 
@@ -63,9 +63,10 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 
 **F-02 Ajustar la receta y fijar el precio.** Todo ocurre en el editor, sobre el dato:
 - − y + por flor;
-- «Cambiar o quitar», con «Deshacer»;
-- «Precios de temporada», que guarda los precios de la regla;
-- el precio final y su motivo.
+- «Quitar» en la línea, con «Deshacer» en su lugar, y «Cambiar» con el nombre;
+- los precios de la regla y el costo, siempre a la vista bajo el precio final;
+- «Precios de temporada», un interruptor;
+- el precio final escrito y su motivo, bajo los precios.
 
 **F-05 Enviar y dar seguimiento.** En la tarjeta, «Ya la envié» o «Compartir». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro. Cada cambio de estado se confirma en su lugar:
 - «Ya aceptó»;
@@ -167,7 +168,7 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 2. **F-07, cobrar.** P-01 cierra la hoja tras guardar y deja el nuevo saldo junto a la ficha.
 3. **F-06b, venta en tienda.** La auditoría midió 7 toques más 4 para cerrar. P-02 cierra la venta en 3 toques con efectivo desde Pedidos.
 4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
-5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final.
+5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final. P-03 deja los precios de la regla a la vista bajo el precio final y «Quitar» en cada línea, con 6 toques en el caso usual y 15 en el largo.
 
 Los siguientes por toques son F-11 (21) y F-10 (15).
 

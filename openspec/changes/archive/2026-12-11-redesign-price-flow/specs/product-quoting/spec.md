@@ -80,6 +80,10 @@ The quote SHALL show, directly under the final price and without a disclosure, t
 - **WHEN** the final price is below the cost of the lines charged at their own price
 - **THEN** the product warns the florist and requires a reason.
 
+#### Scenario: Independent references in a new quote
+- **WHEN** a florist starts a quote for a bouquet costing $200 entirely subject to the factor, with base × 2.6 and the legacy «80 %» price at × 1.8
+- **THEN** the renamed «Al 69 %» reference is $360 and its initial final price is $520.
+
 ### Requirement: Quote edits stay in place
 
 The catalog quote editor SHALL keep material search, client search and creation, size, reason, season prices and the customer card name inside the editor. Season prices SHALL be a switch that applies or removes them in one tap. Each material line SHALL offer «Quitar» on the line itself while the recipe has more than one line, and replacing a line SHALL stay behind its editable name. After a removal, «Quitaste … Deshacer» SHALL take the place of the removed line for the undo window and SHALL receive focus. It SHALL preserve cent-exact quote prices, reference amounts, cost and discount validation.

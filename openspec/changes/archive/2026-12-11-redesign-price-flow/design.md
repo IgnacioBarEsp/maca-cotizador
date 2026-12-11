@@ -69,7 +69,7 @@ Preguntas:
 
 ## Ediciones compartidas pendientes
 
-P-02 (#238) edita los cuatro archivos compartidos. Estas ediciones se aplican después de fusionarlo.
+P-02 (#238) edita los cuatro archivos compartidos. Estas ediciones se aplican después de fusionarlo. Se aplicaron al cerrar, sobre `a68ae5a`, y el contrato de flujos pasa.
 
 1. `product/app/src/flows/registry.ts`: en `F-02`, `steps`, `taps: { usual: 6, long: 15, source: 'recorrido' }` y `exit`; en `guarded`, cambiar la fila «Quitar … de esta cotización» por «Quitar» y «Quitar …» de `QuoteFlow.tsx` con `guard: 'deshacer'`. Con esa edición pasan 610 de 610 pruebas.
 2. `docs/residencia/ux/10-flujos.md`: F-02 con 6 · 15 toques en la tabla y en la auditoría, y su descripción con «Quitar» en la línea y los precios de la regla a la vista.
@@ -82,9 +82,12 @@ Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-241-price-flow`,
 
 | Validación | Resultado |
 |---|---|
-| Vitest y TypeScript | Tras la revisión, 613 de 614 en 56 archivos (antes 609 de 610). La que falla es el contrato de flujos, pendiente de la edición 1. Con la edición 1 aplicada, pasan todas. TypeScript sin errores. |
+| Vitest y TypeScript | Al cerrar, con main y las ediciones compartidas aplicadas, 629 de 629 en 56 archivos (tras la revisión, 613 de 614; antes, 609 de 610, con el contrato de flujos pendiente). TypeScript sin errores. |
 | Recorrido del editor en Edge | PASS. `test-quote-editor.mjs`, 12 de 12 a 360 × 800, sin errores ni avisos de consola. |
 | Recorrido P-03 en Edge | PASS. `test-price-flow.mjs`, 6 de 6 tras la revisión (antes 5 de 5). Los precios de la regla caben en la primera pantalla, sin bordes entre ellos, con un solo check. Elegir otro precio no los mueve. «Deshacer» queda entre la línea anterior y la siguiente y recibe el foco. Objetivos de 48 px. Sin desplazamiento lateral a 360 y a 320. Sin palabras partidas a 320 × 640 con el texto al 200 % del navegador. Cero errores y avisos de consola. |
 | Toques medidos | Caso usual 6: + tres veces, «Quitar», un precio de la regla y «Ver tarjeta». Caso largo 15: el usual sin elegir precio, temporada, cambiar una flor, agregar un insumo con búsqueda, precio escrito, motivo y «Ver tarjeta». La clienta se asigna antes de medir. La estimación de la ronda 1 era 7 · 16 y el registro vigente dice 10. |
 | Texto al 200 % en Android | SKIP. En web solo crece el texto en rem; la prueba con TalkBack y el Galaxy S21 queda para el lote de APK. |
-| Revisión adversarial | Pendiente, desde un contexto limpio, con sus dos mitades. |
+| Revisión adversarial | PASS. Contexto limpio, código y diseño: 0 Blocker, 1 Major, 7 Minor y 3 Question. M1 corregido en `8d88fa2`; Minor 4 y 5 aceptados con su razón en [Revisión adversarial y respuestas](#revisión-adversarial-y-respuestas) y en [E-051](../../../../docs/residencia/evidence/E-051-price-flow-p03-archive.md). |
+| Rollback | PASS. Copia aislada de la base `a68ae5a` con 622 pruebas en 56 archivos. El cambio no añade campos guardados; un borrador con un precio de la regla elegido se reabre con el editor anterior con el mismo precio, fijo como antes. |
+| Documentación | PASS. Enlaces y anclas relativos del cambio, E-051, la galería, 10 Flujos y el registro de actualizaciones; protocolo 08, flujos 10 y galería 11 a dos saltos del README; revisión de las seis guías. |
+| Secretos y dependencias | PASS. Barrido del diff contra `main` sin firmas de credenciales ni claves privadas. `package.json` y los lockfiles no cambian. |
