@@ -1,17 +1,17 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
-import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
+import { orderLabel, type PaymentMethod } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
 import type { OrderRecord, OrderSource } from '../order/repository';
-import { canRegisterStoreSale, registerStoreSale } from '../order/storeSale';
+import { canRegisterStoreSale, continueStoreSale, recoverableStoreSales, registerStoreSale } from '../order/storeSale';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, BackCopy, Body, Button, ConfirmWindow, Notice, Screen, Tap, Title, useBack } from './kit';
-import { OrderDisclosure, OrderWrite, PaperRow } from './OrderKit';
+import { ActionRow, BackBar, BackCopy, Body, Button, ConfirmWindow, Notice, Screen, Tap, Title, useBack } from './kit';
+import { OrderDisclosure, OrderPaymentMethods, OrderWrite } from './OrderKit';
 import { color, space, TARGET, type } from './theme';
 
 export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished }: {
@@ -24,12 +24,21 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [methodsOpen, setMethodsOpen] = useState(false);
+  const [section, setSection] = useState<'methods' | 'note' | null>(null);
+  const [newSale, setNewSale] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
-  const recorded = api.orderData?.orders.find((order) => order.id === orderId && order.quoteId === source.id);
-  const locked = busy || Boolean(recorded);
+  const book = api.orderData;
+  const recorded = book?.orders.find((order) => order.id === orderId && order.quoteId === source.id);
+  const candidates = recorded
+    ? [{ order: recorded, payment: book?.payments.find((payment) => payment.orderId === recorded.id) }]
+    : !newSale && book ? recoverableStoreSales(source.draft, book.orders, book.payments) : [];
+  const toggle = (next: NonNullable<typeof section>) => setSection((current) => current === next ? null : next);
+  const closeMethods = () => {
+    setSection(null);
+    methodControl.current?.focus();
+  };
 
   const leave = () => {
     api.setMessage('');
@@ -50,13 +59,14 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
   };
   useBack(back, api.phase === 'lista');
 
-  const save = async () => {
-    if (saving.current || !api.ordersEnabled || !canRegisterStoreSale(total)) return;
+  const save = async (previous?: OrderRecord) => {
+    if (saving.current || !api.ordersEnabled || (!previous && !canRegisterStoreSale(total))) return;
     saving.current = true;
     setBusy(true);
     setConfirmLeave(false);
     try {
-      const order = await api.change((deps) => registerStoreSale(deps, orderId, source, { method, name, note }));
+      const order = await api.change((deps) => previous ? continueStoreSale(deps, previous)
+        : registerStoreSale(deps, orderId, source, { method, name, note }));
       if (order) {
         successHaptic();
         playSound('liston');
@@ -79,36 +89,46 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
         <Body muted>{title}</Body>
       </View>
       {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-      <View>
+      {candidates.length > 0 ? <>
+        {candidates.map(({ order, payment }) => <View key={order.id}>
+          <Body>{order.folio} · {orderLabel(order.state, order.modality)}</Body>
+          {payment && <Body muted>{formatMoney(payment.amountCents)} · {PAYMENT_NAMES[payment.method]}</Body>}
+          <ActionRow label={busy ? 'Guardando…' : 'Continuar la venta anterior'}
+            accessibilityLabel={busy ? 'Guardando…' : candidates.length > 1 ? 'Continuar la venta anterior · ' + order.folio : undefined}
+            disabled={busy || !api.ordersEnabled} onPress={() => void save(order)} />
+        </View>)}
+        {!recorded && <ActionRow label="Venta nueva" tone="blue" disabled={busy} onPress={() => {
+          api.setMessage('');
+          setNewSale(true);
+        }} />}
+      </> : <>
+        <View>
         <Body muted>Total</Body>
         <Text style={type.bigPrice}>{total === null ? 'Sin precio' : formatMoney(total)}</Text>
-      </View>
-      <View style={styles.row}>
-        <Body>Pago recibido</Body>
-        <Body>Todo</Body>
-      </View>
-      <Tap ref={methodControl} wide instant disabled={locked} expanded={methodsOpen} style={styles.row}
-        accessibilityLabel={`Forma de pago: ${PAYMENT_NAMES[method]}`} onPress={() => setMethodsOpen((open) => !open)}>
-        <Body>Forma de pago</Body>
-        <Text style={styles.method}>{PAYMENT_NAMES[method]}</Text>
-      </Tap>
-      {methodsOpen && !recorded && <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
-        {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={item === method} disabled={busy}
-          onPress={() => { setMethod(item); setMethodsOpen(false); methodControl.current?.focus(); }} />)}
-      </View>}
-      <View style={styles.row}>
-        <Body>Entrega</Body>
-        <Body>Ya entregado</Body>
-      </View>
-      <OrderDisclosure label="Agregar nombre o nota de pago" inkSign>
-        <OrderWrite plainLabel label="Nombre de quien recibe" emphasis="name" maxLength={SHORT_TEXT_MAX}
-          editable={!locked} value={name} onChangeText={setName} />
-        <OrderWrite plainLabel label="Nota del pago" multiline maxLength={NOTE_MAX} editable={!locked} value={note} onChangeText={setNote} />
-      </OrderDisclosure>
-      {recorded && <Notice tone="warn">El pago quedó guardado. Puedes completar la entrega o volver al detalle.</Notice>}
+        </View>
+        <View style={styles.row}>
+          <Body>Pago recibido</Body>
+          <Body>Todo</Body>
+        </View>
+        <Tap ref={methodControl} wide instant disabled={busy} expanded={section === 'methods'} style={styles.row}
+          accessibilityLabel={`Forma de pago: ${PAYMENT_NAMES[method]}`} onPress={() => toggle('methods')}>
+          <Body>Forma de pago</Body>
+          <Text style={styles.method}>{PAYMENT_NAMES[method]}</Text>
+        </Tap>
+        {section === 'methods' && <OrderPaymentMethods value={method} onChange={setMethod} onClose={closeMethods} disabled={busy} />}
+        <View style={styles.row}>
+          <Body>Entrega</Body>
+          <Body>Ya entregado</Body>
+        </View>
+        <OrderDisclosure label="Agregar nombre o nota de pago" inkSign expanded={section === 'note'} onToggle={() => toggle('note')}>
+          <OrderWrite plainLabel label="Nombre de quien recibe" emphasis="name" maxLength={SHORT_TEXT_MAX}
+            editable={!busy} value={name} onChangeText={setName} />
+          <OrderWrite plainLabel label="Nota del pago" multiline maxLength={NOTE_MAX} editable={!busy} value={note} onChangeText={setNote} />
+        </OrderDisclosure>
+        <Button variant="outline" wrapLabel label={busy ? 'Guardando…' : 'Registrar venta pagada y entregada'}
+          disabled={busy || !api.ordersEnabled || !canRegisterStoreSale(total)} onPress={() => void save()} />
+      </>}
       {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-      <Button variant="outline" wrapLabel label={busy ? 'Guardando…' : 'Registrar venta pagada y entregada'}
-        disabled={busy || !api.ordersEnabled || !canRegisterStoreSale(total)} onPress={() => void save()} />
     </Screen>
   </View>;
 }

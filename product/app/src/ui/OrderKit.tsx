@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type
 import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
 import { formatShopDate, parseShopDate } from '../catalog/format';
+import { PAYMENT_NAMES } from '../order/payments';
 import { Icon } from './art';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
 import { pathLength } from './pathLength';
@@ -156,15 +158,19 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, inkControl, on
 export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<ComponentProps<typeof OrderWrite>, 'value' | 'onChangeText'> & {
   value: string; onDate: (value: string) => void; now: Date;
 }) {
-  const [text, setText] = useState(() => formatShopDate(value, now));
+  const display = () => {
+    if (!value || parseShopDate(value, now) !== value) return value;
+    const short = formatShopDate(value, now);
+    return parseShopDate(short, now) === value ? short : `${short} de ${value.slice(0, 4)}`;
+  };
+  const [text, setText] = useState(display);
   useEffect(() => {
-    if (parseShopDate(text, now) !== value && text !== value) setText(formatShopDate(value, now));
+    if (parseShopDate(text, now) !== value && text !== value) setText(display());
     // Only an outside change of the value rewrites what she is typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   const formatEnteredDate = () => {
-    const iso = parseShopDate(text, now);
-    if (iso) setText(formatShopDate(iso, now));
+    setText(display());
   };
   return <OrderWrite {...props} accessibilityHint="Día y mes, como 8 de diciembre" inputMode="text" value={text}
     onChangeText={(next) => {
@@ -190,6 +196,39 @@ export function PaperRow({ label, detail, selected, onPress, plain, disabled, co
     </View>
     <Text aria-hidden style={[styles.disclosureSign, plain && styles.paperRowInk]}>{selected === undefined ? '›' : selected ? '✓' : ''}</Text>
   </Tap>;
+}
+
+function radioArrowOffset(key: string): number {
+  return key === 'ArrowDown' || key === 'ArrowRight' ? 1 : key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 0;
+}
+
+export function OrderPaymentMethods({ value, onChange, onClose, disabled }: {
+  value: PaymentMethod; onChange: (method: PaymentMethod) => void; onClose?: () => void; disabled?: boolean;
+}) {
+  const rows = useRef<(View | null)[]>([]);
+  const initialFocus = useRef(onClose ? PAYMENT_METHODS.indexOf(value) : -1);
+  useLayoutEffect(() => {
+    if (Platform.OS === 'web') rows.current[initialFocus.current]?.focus();
+  }, []);
+  return <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
+    {PAYMENT_METHODS.map((method, index) => <PaperRow key={method} plain label={PAYMENT_NAMES[method]}
+      selected={method === value} disabled={disabled} tabIndex={method === value ? 0 : -1}
+      controlRef={(node) => { rows.current[index] = node; }}
+      onKeyDown={(event) => {
+        const delta = radioArrowOffset(event.key);
+        if (delta) {
+          event.preventDefault();
+          const next = (index + delta + PAYMENT_METHODS.length) % PAYMENT_METHODS.length;
+          onChange(PAYMENT_METHODS[next]!);
+          rows.current[next]?.focus();
+        } else if (onClose && event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+      onPress={() => { onChange(method); onClose?.(); }} />)}
+  </View>;
 }
 
 export function TitleFilter<T extends string>({ label, accessibilityLabel, groupLabel, open, onToggle, options, value, names, onSelect, titleStyle, iconSize = 18 }: {
@@ -243,8 +282,7 @@ export function TitleFilter<T extends string>({ label, accessibilityLabel, group
             controlRef={(node) => { items.current[index] = node; }}
             tabIndex={index === active ? 0 : -1}
             onKeyDown={(event) => {
-              const delta = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1
-                : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0;
+              const delta = radioArrowOffset(event.key);
               if (delta) {
                 event.preventDefault();
                 setActive((index + delta + options.length) % options.length);
@@ -261,12 +299,13 @@ export function TitleFilter<T extends string>({ label, accessibilityLabel, group
   </>;
 }
 
-export function OrderDisclosure({ label, children, openByDefault = false, inkSign }: {
-  label: string; children: ReactNode; openByDefault?: boolean; inkSign?: boolean;
+export function OrderDisclosure({ label, children, openByDefault = false, inkSign, expanded, onToggle }: {
+  label: string; children: ReactNode; openByDefault?: boolean; inkSign?: boolean; expanded?: boolean; onToggle?: () => void;
 }) {
-  const [open, setOpen] = useState(openByDefault);
+  const [internalOpen, setOpen] = useState(openByDefault);
+  const open = expanded ?? internalOpen;
   return <View style={styles.disclosure}>
-    <Tap wide instant accessibilityLabel={label} expanded={open} style={styles.disclosureTap} onPress={() => setOpen(!open)}>
+    <Tap wide instant accessibilityLabel={label} expanded={open} style={styles.disclosureTap} onPress={onToggle ?? (() => setOpen(!open))}>
       <Text style={styles.disclosureLabel}>{label}</Text><Text aria-hidden style={[styles.disclosureSign, inkSign && styles.paperRowInk]}>{open ? '−' : '+'}</Text>
     </Tap>
     {open && <View style={styles.disclosureContent}>{children}</View>}

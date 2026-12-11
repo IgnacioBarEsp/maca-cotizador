@@ -1,20 +1,22 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
+import type { PaymentMethod } from '../../../shared/src/domain/order';
+import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, keepTogether, moneyInput, parseMoney } from '../catalog/format';
 import { shiftHours } from '../order/agenda';
-import { PAYMENT_NAMES, suggestedAdvance } from '../order/payments';
+import { suggestedAdvance } from '../order/payments';
 import { convertOrder, defaultDelivery, type DeliveryInput, type OrderRecord, type OrderSource } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, BackCopy, Body, Button, ConfirmWindow, Heading, Notice, Row, Screen, Tap, TextAction, Title, Toggle, useBack } from './kit';
-import { OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
+import { OrderPaymentMethods, OrderWrite, PaperRow, ShopDateWrite } from './OrderKit';
 import { color, fontAssets, space, TARGET, type } from './theme';
 import { LARGE_TEXT } from './textScale';
 
 const MODES = { envio: 'A domicilio', recoleccion: 'Recoger en tienda' } as const;
+const PAST_DATE = 'Elige una fecha de entrega de hoy en adelante.';
 type Section = 'when' | 'delivery' | 'shift' | 'address' | 'recipient' | 'card' | 'payment' | 'withoutAdvance';
 type FocusTarget = Section | 'back';
 
@@ -93,10 +95,7 @@ export function OrderDepositFields({ deposit, onDeposit, total, advance, method,
         disabled={disabled} onPress={() => onDeposit(moneyInput(advance))} />}
       <TextAction label="Pagó todo" disabled={disabled || total <= 0} onPress={() => onDeposit(moneyInput(total))} />
     </Row>
-    {(parseMoney(deposit) ?? 0) > 0 && <View accessibilityRole="radiogroup" accessibilityLabel="Forma de pago">
-      {PAYMENT_METHODS.map((item) => <PaperRow key={item} plain label={PAYMENT_NAMES[item]} selected={method === item}
-        disabled={disabled} onPress={() => onMethod(item)} />)}
-    </View>}
+    {(parseMoney(deposit) ?? 0) > 0 && <OrderPaymentMethods value={method} onChange={onMethod} disabled={disabled} />}
   </View>;
 }
 
@@ -141,6 +140,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const client = api.quoteData?.clients.find((entry) => entry.id === quote?.clientId);
 
   const validDate = isValidCalendarDate(input.deliveryDate);
+  const pastDate = validDate && input.deliveryDate < localDate(new Date());
   const day = validDate ? new Date(input.deliveryDate + 'T12:00:00Z').getUTCDay() : -1;
   const availableShifts = day >= 0 ? (api.orderData?.shifts ?? []).filter(({ weekdays }) => weekdays.includes(day)) : [];
   const selectedShift = availableShifts.find(({ id }) => id === input.shiftId);
@@ -154,7 +154,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const invalidDeposit = deposit.trim() !== '' && (paid === null || paid <= 0);
   const validShipping = !shippingOrder || Boolean(input.address?.trim() && selectedShift && shippingAmount !== null);
   const validAdvance = !invalidDeposit && (!withoutAdvance || Boolean(input.advanceReason?.trim()));
-  const canConfirm = Boolean(quote && quote.finalPriceCents !== null) && Number.isSafeInteger(total) && validDate && validShipping && validAdvance;
+  const canConfirm = Boolean(quote && quote.finalPriceCents !== null) && Number.isSafeInteger(total) && validDate && !pastDate && validShipping && validAdvance;
 
   const dirty = input.modality !== initialInput.modality
     || input.deliveryDate !== initialInput.deliveryDate
@@ -196,6 +196,12 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 
   const save = async () => {
     if (saving.current || !api.ordersEnabled || !canConfirm) return;
+    const effectiveDate = localDate(new Date());
+    if (input.deliveryDate < effectiveDate) {
+      api.setMessage('');
+      setDateBlurred(true);
+      return;
+    }
     saving.current = true;
     setBusy(true);
     setConfirmLeave(false);
@@ -207,7 +213,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
         withoutAdvance,
         paid,
         method,
-        effectiveDate: defaultDelivery(new Date()).deliveryDate,
+        effectiveDate,
       });
       const result = await api.change((deps) => convertOrder(deps, orderId, source, cleanInput));
       if (result) {
@@ -253,6 +259,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
             setInput((old) => date === old.deliveryDate ? old : { ...old, deliveryDate: date, shiftId: undefined });
           }} />
         {dateBlurred && !!input.deliveryDate.trim() && !validDate && <Notice tone="error">Escribe la fecha como 8 de diciembre.</Notice>}
+        {pastDate && <Notice tone="error">{PAST_DATE}</Notice>}
 
         {openSection === 'payment' ? (
           <InPlaceRow controlRef={refOf('delivery')} label="Entrega" value={deliverySummary} placeholder="Configurar entrega" disabled={busy}
@@ -444,7 +451,7 @@ const styles = StyleSheet.create({
   stackedLabel: { width: 'auto' },
   stackedValue: { flexGrow: 0, flexBasis: 'auto' },
   amountSummary: { flexGrow: 1, flexBasis: 112, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: space.sm },
-  amountValue: { fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },
+  amountValue: { maxWidth: '100%', flexShrink: 1, fontFamily: fontAssets.serif, fontSize: 22, lineHeight: 28, color: color.ink, borderBottomWidth: 1, borderBottomColor: color.clientEditable, paddingBottom: 2 },
   panel: { gap: space.sm, paddingVertical: space.xs, borderTopWidth: 1, borderColor: color.line },
   panelHeader: { minHeight: TARGET, justifyContent: 'center' },
   depositBlock: { gap: space.sm },

@@ -2,7 +2,7 @@ import { validateRecord } from '../../../shared/src/domain/dictionary';
 import { orderQuoteSnapshot, type DeliveryMode, type OrderState, type StateChange } from '../../../shared/src/domain/order';
 import { localDate, type QuoteSnapshotLine } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
-import type { Conflict, FailedOp, LocalRecord } from '../../../shared/src/protocol/store';
+import type { Conflict, FailedOp, LocalRecord, PendingOp } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import { counterQuoteFields, type QuoteDraft } from '../quote/repository';
@@ -59,8 +59,9 @@ export type OrderSource =
 type Shift = { id: string; label: string; start: string; end: string; weekdays: number[] };
 type Zone = { id: string; name: string; suggestedCents: number };
 
-export function readOrders(records: LocalRecord[]) {
+export function readOrders(records: LocalRecord[], outbox: readonly PendingOp[] = []) {
   const settings = records.find((record) => record.entity === 'setting' && record.id === SETTING_ID && !record.deleted)?.fields;
+  const queuedOrders = new Set(outbox.filter(({ op }) => op.entity === 'order').map(({ op }) => op.entityId));
   let unreadable = 0;
   const gaps = clientReadGaps();
   const orders = records.flatMap((record) => {
@@ -69,6 +70,7 @@ export function readOrders(records: LocalRecord[]) {
       unreadable += 1;
       addClientReadGap(gaps, record.fields.clientId);
     }
+    if (order && queuedOrders.has(order.id)) order.pending = true;
     return order ? [order] : [];
   });
   const payments = readPayments(records);

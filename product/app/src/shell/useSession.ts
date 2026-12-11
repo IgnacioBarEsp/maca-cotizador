@@ -87,7 +87,7 @@ async function readSessionSnapshot(session: Session) {
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(),
   ]);
   return {
-    session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records),
+    session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
   };
 }
