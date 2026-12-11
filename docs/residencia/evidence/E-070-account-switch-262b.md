@@ -48,6 +48,7 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 - shared: `tsc` sin errores; 12 archivos y 118 pruebas.
 - server: `tsc` sin errores; `npm test` 18 archivos y 171 pruebas, más 7 de `node --test`.
 - `engine.ts` y `quote_not_accepted` sin tocar.
+- Tras fusionar `nube/262a-avisos` con `main` (`465f043`): app 778 pruebas, shared 118, server 171, los mismos `node --test`, y los gates de project-os (sync, opsx, doctor, deuda) y `openspec:validate` en verde.
 
 ## Límites
 
