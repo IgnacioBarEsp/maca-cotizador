@@ -134,6 +134,29 @@ Clase: B = Blocker, M = Major, m = Minor, Q = Question, OK = sin pérdida.
 
 Las pruebas describen el resultado esperado, no una implementación: quien arregle puede ajustar el detalle (por ejemplo, retener el alta o reintentarla) mientras no se pierdan pedido ni anticipo.
 
+## Arreglos (rama `nube/sync-perdidas-arreglo`, 11 dic)
+
+Parte de `main` en 1bd5eb6 (no del 715a1b0 original), porque `main` ya había cambiado el motor, los avisos y los pagos. Un commit por pérdida. Sin PR, sin fusionar, sin tocar QA ni producción.
+
+| Hallazgo | Estado | Qué cambió |
+|---|---|---|
+| B1 pedido `invalid` borrado | Ya resuelto en `main` (P-07) | `isRejectedOrder` guarda la captura con su anticipo en «Pedidos por revisar». Mi idea de retener el alta tras la aceptación era errónea: el servidor aplica el lote en orden, y `quote.test.ts` exige a propósito que el pedido se rechace. Quité ese arreglo y la prueba ahora revisa la captura. |
+| B1 venta en tienda sobre borrador | Descartado | `createOrder` nunca arma una venta en tienda sobre una cotización existente; no se puede dar. Se quitó la prueba. |
+| M1 aviso sin folio | Arreglado (af04a4b) | El aviso dice «Pedido D1-0007.». |
+| M2 pago `invalid` | Arreglado (460a180) | Todo pago rechazado entra a «Pagos por revisar» y su aviso dice que no se sumó. |
+| M3 recuperados | Arreglado (2b8fcba) | Ajustes › Tu cuenta y este teléfono muestra «Por volver a capturar» con folio, descripción y entrega de cada pedido, e importe y fecha de cada pago. Solo lectura. |
+| m1 anticipo de `gone` | Ya resuelto en `main` | `paymentReviews` lo incluye con `rejectedOrder`. |
+| m5 clienta borrada | Arreglado (807e067) | El motor no borra una clienta usada; el Worker rechaza una cotización con clienta borrada (`bad_fields:clientId:borrada`). |
+
+Decisiones tomadas por seguridad de datos:
+- «Por volver a capturar» no tiene botón para quitarlo: nada se pierde por un toque. Falta decidir si conviene un «Ya lo capturé».
+- El Worker solo rechaza clientas borradas, no clientas que nunca vio: las pruebas y teléfonos anteriores mandan cotizaciones con clientas que solo existen en el teléfono.
+- La revisión de clienta cuesta una lectura: «cotización: enviar» pasa de 8 a 9 sentencias (reserva 12). La lectura y la escritura no van en la misma transacción: un borrado justo al mismo tiempo todavía puede colarse.
+
+Pruebas en la rama: shared 127, app 820 y Worker 165 pasan; `tsc --noEmit` limpio en las tres.
+
+Choque posible: el PR borrador #282 (`nube/268-retencion-hora-servidor`) también cambia `server/src/sync.ts` (cerca de `readRow`). Quien fusione segundo puede tener un conflicto pequeño.
+
 ## Lo que no pude revisar
 - No corrí el simulador ni probé en teléfono.
 - `http-transport.ts`: no verifiqué uno por uno qué códigos convierte en `NetworkError`.
