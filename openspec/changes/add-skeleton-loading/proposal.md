@@ -1,3 +1,5 @@
+Issue: [#269](https://github.com/IgnacioBarEsp/maca-cotizador/issues/269)
+
 ## Why
 Ignacio pidió (11 dic 2026, chat) que la landing deje de mostrar «texto raro» los 1 a 4 s que tardan las publicaciones
 de Instagram, y llevar la idea de skeleton loading a toda la landing y a la app de cotizaciones. Orquestador fijó
