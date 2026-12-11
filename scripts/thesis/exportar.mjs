@@ -114,7 +114,7 @@ export function normalizeLinks(markdown) {
 function chapter(markdown, sourceDir) {
   return normalizeLinks(markdown
     .replace(/^(#[^\n]+\n\n)> \*\*(?:Capítulo aprobado|Aprobado por|Pendiente de aprobación)[^\n]*\n(?:>[^\n]*\n)*\n?/u, "$1")
-    .replace(/^(\*\*(Tabla|Figura) \d+\.\d+\.?\*\*)(?:[ \t]+([^\n]+)|\n\n(\*[^\n]+\*))$/gm,
+    .replace(/^(\*\*(Tabla|Figura) (?:\d+|[A-Z])\.\d+\.?\*\*)(?:[ \t]+([^\n]+)|\n\n(\*[^\n]+\*))$/gm,
       (_, label, type, inline, separate) => style(type === "Tabla" ? "Thesis Table Caption" : "Thesis Figure Caption", label + " " + (inline ?? separate)))
     .replace(/(!\[[^\]\n]*\]\((figuras\/[-\w.]+\.png)\))(?=\n|$)/gi, (match, image, file) => {
       const bytes = readFileSync(path.join(sourceDir, file));

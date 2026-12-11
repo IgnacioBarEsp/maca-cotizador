@@ -1,10 +1,10 @@
 # CAPÍTULO VI. RESULTADOS
 
-> **Nota de lectura.** Las cifras de este capítulo corresponden al avance al 8 de diciembre de 2026 y proceden de evidencias y ejecuciones registradas. Los resultados que dependen de la medición con MACA no se estiman.
+> **Nota de lectura.** Las cifras de este capítulo corresponden al avance al 10 de diciembre de 2026 y proceden de evidencias y ejecuciones registradas. Los resultados que dependen de la medición con MACA no se estiman: el texto los señala con una marca de medición pendiente, entre corchetes, y describe cómo se obtendrán.
 
 ## Introducción
 
-En este capítulo se presentan los resultados de la residencia que corresponden al rubro 12 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I. La sección 6.5 añade las opiniones que expresaron las floristas, que no son resultados medidos.
+En este capítulo se presentan los resultados de la residencia que corresponden al rubro 12 del Anexo XXVIII (Tecnológico Nacional de México, 2015, p. 217). Se distinguen tres clases de resultado. Los **verificados** cuentan con una prueba automatizada o con un recorrido registrado. Los **parciales** cuentan con una parte de los registros que exige su protocolo. Los **pendientes** dependen de actividades con MACA que no se habían realizado al corte: la segunda tanda de la medición, el piloto y la capacitación. El capítulo V describe cómo se construyó cada bloque; aquí se reúnen las cifras que permiten evaluar el sistema frente a los objetivos y la hipótesis del capítulo I. La sección 6.5 añade las opiniones que expresaron las floristas, que no son resultados medidos, y la sección 6.6 reporta el costo en toques de las tareas principales.
 
 ## 6.1 Verificación técnica del sistema
 
@@ -20,18 +20,21 @@ Cada bloque del sistema se cerró con pruebas automatizadas en sus tres paquetes
 | Cotizador, después de su revisión adversarial | E-015 | 74 | 100 | 163 |
 | Pedidos, pagos y comprobante | E-017 | 93 | 115 | 267 + 9 |
 | Clientes, al iniciar su primera parte (#134) | E-021 | 103 | No registrado | 397 + 9 |
-| Corte del 8 de diciembre (versión e22c405 de la rama principal) | Ejecución de este capítulo | 111 | 128 | 537 + 9 |
+| Corte del 8 de diciembre (versión e22c405 de la rama principal) | Ejecución del 8 de diciembre | 111 | 128 | 537 + 9 |
+| Corte del 10 de diciembre (versión a68ae5a de la rama principal) | Ejecución de este capítulo | 115 | 146 + 7 | 622 + 9 |
 
-*Nota.* Elaboración propia. En la aplicación, el primer número corresponde a pruebas de Vitest y el segundo a pruebas de Node. E-021 no registró el Worker en su línea base. La última fila se obtuvo al ejecutar las pruebas de los tres paquetes el 8 de diciembre de 2026: 11 archivos en el código compartido, 15 en el Worker y 51 en la aplicación, todos aprobados.
+*Nota.* Elaboración propia. En el Worker y en la aplicación, el primer número corresponde a pruebas de Vitest y el segundo a pruebas de Node. Las 7 pruebas de Node del Worker comprueban el script de respaldo (E-038) y se agregaron después del corte del 8 de diciembre. E-021 no registró el Worker en su línea base. Las dos últimas filas se obtuvieron al ejecutar las pruebas de los tres paquetes. El 10 de diciembre de 2026 se ejecutaron 12 archivos en el código compartido, 17 en el Worker y 56 en la aplicación, todos aprobados.
 
-Al corte, los tres conjuntos de pruebas suman 785 pruebas aprobadas y ninguna fallida. En solicitudes que modifican el producto, el flujo de producto ejecuta tipos, pruebas y exportación web en Ubuntu con Node 24.18.0. El flujo de gobernanza se activa para sus rutas declaradas y comprueba, entre otros aspectos, las especificaciones y la paridad de instrucciones en Ubuntu, Windows y macOS con Node 22.22.0 y 24. Las pruebas cubren los riesgos que el capítulo I asignó al sistema:
+Al corte del 10 de diciembre, los tres conjuntos de pruebas suman 899 pruebas aprobadas y ninguna fallida, frente a 785 del 8 de diciembre. El aumento corresponde al respaldo cifrado, la retención de datos personales, el mapa de flujos y los rediseños del detalle del pedido y de apartar. En solicitudes que modifican el producto, el flujo de producto ejecuta tipos, pruebas y exportación web en Ubuntu con Node 24.18.0. El flujo de gobernanza se activa para sus rutas declaradas y comprueba, entre otros aspectos, las especificaciones y la paridad de instrucciones en Ubuntu, Windows y macOS con Node 22.22.0 y 24. Las pruebas cubren los riesgos que el capítulo I asignó al sistema:
 
 - **Exactitud del cálculo.** El motor reprodujo al centavo cinco casos privados y un caso diagnóstico (E-013). El editor en el lugar conservó el precio y la ganancia al centavo en siete casos de ajuste (E-022).
 - **Privacidad de lo que se comparte.** La tarjeta y el comprobante se generan con los campos autorizados para compartir; las pruebas con datos de control ficticios comprobaron que no salieran costos, notas ni teléfonos. La tarjeta excluye la imagen de referencia del cliente; el comprobante la excluye salvo que exista permiso y la florista active la casilla, inicialmente desmarcada (E-015, E-017 y E-031).
 - **Trabajo sin conexión.** Dos pedidos creados en modo avión en el Galaxy S21 conservaron sus folios al sincronizar con QA, y los borradores se recuperaron en Edge y Chrome después de cerrar y reabrir sin conexión (E-017 y E-018).
-- **Integridad de los pedidos.** Con fallos inyectados, la conversión de una cotización en pedido no dejó filas parciales y el reintento devolvió el mismo resultado (E-017).
+- **Integridad de los pedidos.** Con fallos inyectados, la conversión de una cotización en pedido no dejó filas parciales y el reintento devolvió el mismo resultado (E-017). Una venta en tienda interrumpida se retoma al reiniciar la app, en lugar de registrar el pago dos veces (E-050).
+- **Respaldo y restauración.** Un ensayo automatizado con dos dispositivos y datos ficticios generó un respaldo cifrado, simuló la pérdida de la base y la restauró. Los borrados se conservaron, los dos dispositivos recibieron el aviso de restauración y los cambios que no habían llegado al servidor se recuperaron. Ningún valor respaldado contenía nombres ni teléfonos legibles (E-038).
+- **Retención de datos personales.** Con los plazos provisionales, un pedido vencido perdió la dirección, la destinataria, la tarjeta y sus imágenes, y conservó el folio, el monto y el estado; un pedido dentro del plazo no se modificó. El servidor rechazó un cambio que volvía a escribir un dato personal en un registro anonimizado (E-041).
 
-Estos resultados acreditan el comportamiento probado en los entornos indicados. No acreditan el funcionamiento con los datos y los dispositivos definitivos de MACA, que se comprobará en el piloto.
+Estos resultados acreditan el comportamiento probado en los entornos indicados. No acreditan el funcionamiento con los datos y los dispositivos definitivos de MACA, que se comprobará en el piloto. El ensayo de restauración en el Galaxy S21 y en la web, y la retención en las cuentas de MACA, se realizarán con el despliegue y después de que la empresa confirme sus plazos de retención (E-038 y E-041).
 
 ## 6.2 Comparación del cálculo con la hoja del taller
 
@@ -55,9 +58,9 @@ La pestaña principal acopla sus tres columnas de precio. Se fijó un factor a l
 
 La accesibilidad se verificó con mediciones en el navegador y en el teléfono de prueba, no con usuarias. En Edge a 360 × 800 se revisaron 166 observaciones de controles en 21 vistas del recorrido de Pedidos, cotizaciones y clientes, todas con un objetivo táctil de al menos 48 × 48 px (E-017); el catálogo con pestañas mantuvo esa medida en sus pestañas, su buscador y sus controles, y en el Galaxy S21 las opciones de foto del insumo midieron 48 dp (E-034). El subrayado que marca la opción elegida en Precios y descuentos alcanzó un contraste de 4.16:1 (E-020). Con el texto del navegador al 200 % en Edge, ninguna palabra se parte en las pantallas revisadas a 320 y 360 px, y una prueba del contrato de diseño impide reintroducir el problema. A 320 × 560 y con texto al 200 %, la cuadrícula de Ramos e Insumos ocupó el 36 % de la altura útil; se registró como advertencia (E-034). Queda otra advertencia abierta: con el texto al 130 % a 320 px, la palabra «presupuesto» todavía se parte en la fila «Muy pronto» de Cotizar, porque el apilado empieza al 150 % (E-035).
 
-El protocolo de diseño descrito en el capítulo V se aplicó con registros desiguales. Las evidencias de la ficha del ramo (E-026), la vista previa y el comprobante (E-030 y E-031), el inicio de Cotizar (E-032), las fechas especiales (E-033), el catálogo con pestañas (E-034), el texto grande (E-035) y las confirmaciones junto al control (E-036) registran la alternativa elegida, mientras que E-028 y E-029 no registran alternativas. La crítica externa consta como omitida en E-036 y no consta en E-026 ni en E-035. La auditoría heredada de E-027 corresponde al arreglo del cálculo, no a la crítica del rediseño de la ficha. Las pruebas en frío con un modelo local que solo ve la captura se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño ya elegido, la falla quedó registrada como aceptada (E-030 y E-034 a E-036).
+El protocolo de diseño descrito en el capítulo V se aplicó con registros desiguales. Las evidencias de la ficha del ramo (E-026), la vista previa y el comprobante (E-030 y E-031), el inicio de Cotizar (E-032), las fechas especiales (E-033), el catálogo con pestañas (E-034), el texto grande (E-035) y las confirmaciones junto al control (E-036) registran la alternativa elegida, mientras que E-028 y E-029 no registran alternativas. La crítica externa consta como omitida en E-036 y no consta en E-026 ni en E-035. Después del 8 de diciembre, el detalle del pedido (E-048) y las pantallas de apartar y de venta en tienda (E-050) se rediseñaron con el mismo protocolo: su alternativa se eligió por delegación después de críticas de modelos externos y locales, y pasaron en Edge las revisiones de teclado, foco y texto ampliado. El detalle del pedido expuso además sus avisos a la tecnología asistiva, y la venta en tienda se guardó sin conexión. El mismo 10 de diciembre se rediseñó el precio de la cotización: su alternativa se eligió por delegación después de críticas de modelos locales, y pasó en Edge las revisiones de teclado, foco y texto ampliado (E-051). La escucha con TalkBack en el Galaxy S21 quedó pendiente en los tres. La auditoría heredada de E-027 corresponde al arreglo del cálculo, no a la crítica del rediseño de la ficha. Las pruebas en frío con un modelo local que solo ve la captura se registran como señales y no como validación con usuarias; cuando una señal falló en un diseño ya elegido, la falla quedó registrada como aceptada (E-030 y E-034 a E-036).
 
-En el sitio web del catálogo para clientes (sección 1.1.5), las mismas pruebas mostraron tres límites (E-042). El modelo produjo todas las respuestas descritas a continuación. El primero es que las dos señales pueden contradecirse. En la primera ronda del botón «Cómo llegar», ninguna de las cuatro versiones pasó ambas. Con el botón de contorno, la florista simulada veía primero la dirección, pero tomaba «Cotizar mi envío» como la acción principal. Con el botón relleno, entendía la acción, pero la veía antes que la dirección. Se eligió el contorno. Al retirar la foto de esa sección se repitió la ronda, el contorno volvió a fallar y se conservó el botón dorado, la única versión que pasó ambas señales. El segundo límite es que el veredicto depende de cómo se redacta la acción esperada. Con «filtrar», las capturas de los filtros de redes fallaron porque la florista respondió «abrir la publicación», que es la acción real. Con «seguir bajando», la sección «Nosotras» falló aunque tocar los nombres del índice también era correcto. El tercer límite es que una captura con una foto distinta recibió otro veredicto del modelo para la misma acción. Con una sola corrida por captura quedó sin medir la repetibilidad. Por eso las pruebas orientan la elección entre alternativas, pero no la sustituyen. En la app interna queda pendiente el recorrido completo con TalkBack del catálogo (E-034); la prueba de usabilidad con las floristas también sigue pendiente.
+En el sitio web del catálogo para clientes (sección 1.1.5), las mismas pruebas mostraron tres límites (E-042). El modelo produjo todas las respuestas descritas a continuación. El primero es que las dos señales pueden contradecirse. En la primera ronda del botón «Cómo llegar», ninguna de las cuatro versiones pasó ambas. Con el botón de contorno, la florista simulada veía primero la dirección, pero tomaba «Cotizar mi envío» como la acción principal. Con el botón relleno, entendía la acción, pero la veía antes que la dirección. Se eligió el contorno. Al retirar la foto de esa sección se repitió la ronda, el contorno volvió a fallar y se conservó el botón dorado, la única versión que pasó ambas señales. El segundo límite es que el veredicto depende de cómo se redacta la acción esperada. Con «filtrar», las capturas de los filtros de redes fallaron porque la florista respondió «abrir la publicación», que es la acción real. Con «seguir bajando», la sección «Nosotras» falló aunque tocar los nombres del índice también era correcto. El tercer límite es que una captura con una foto distinta recibió otro veredicto del modelo para la misma acción. Con una sola corrida por captura quedó sin medir la repetibilidad. Por eso las pruebas orientan la elección entre alternativas, pero no la sustituyen. Ya publicado el sitio, Lighthouse 12.8.2, la herramienta de Google para auditar páginas web (Google, 2025), se ejecutó tres veces con su perfil móvil y la caché vacía. La mediana fue de 92 sobre 100 en rendimiento, con 100 en accesibilidad, buenas prácticas y optimización para buscadores en las tres corridas (E-049). En la app interna queda pendiente el recorrido completo con TalkBack del catálogo (E-034); la prueba de usabilidad con las floristas también sigue pendiente.
 
 ## 6.4 Línea base del tiempo de cotización
 
@@ -78,13 +81,30 @@ Son dos registros preliminares, todavía sin pares completos. Por eso no se repo
 
 La misma florista estimó que, en la práctica, la florería tarda de 30 minutos a una hora y media en contestar y atribuyó esa demora a que posponen la cotización (florista de MACA, comunicación personal, 6 de diciembre de 2026). Esa cifra es una estimación autoinformada del tiempo de respuesta, no un tiempo cronometrado, y se reporta aparte como indicador complementario. El tiempo de respuesta se estimará de nuevo después del piloto, sin atribuir causalidad a esa comparación autoinformada.
 
-**Resultado de la hipótesis:** se reportará al completar la segunda tanda de la medición (por revisar).
+**Método para completar el resultado.** Cuando ambas floristas registren sus dos tandas, los tiempos se emparejan por florista y por caso, y se descartan los pares incompletos o con extremos distintos de los del protocolo. Con los pares restantes se calculan la mediana con la hoja de cálculo y la mediana con el sistema. El umbral de la hipótesis es la mitad de la mediana con la hoja, y la reducción se expresa como la diferencia entre ambas medianas dividida entre la mediana con la hoja. La regla de decisión de la sección 1.4 se aplica sin inferencia estadística: si la mediana con el sistema es igual o menor que el umbral, se sostiene la hipótesis de investigación; si es igual o mayor que la mediana con la hoja, la nula; en otro caso, la alternativa. La Tabla 6.4 queda preparada para esos valores.
+
+**Tabla 6.4**
+
+*Tiempo activo de cotización por método*
+
+| Indicador | Valor |
+|---|---|
+| Pares completos | [pendiente de medición: número de pares por florista y en total, máximo diez] |
+| Mediana con la hoja de cálculo | [pendiente de medición: segundos] |
+| Mediana con el sistema | [pendiente de medición: segundos] |
+| Umbral de la hipótesis (mitad de la mediana con la hoja) | [pendiente de medición: segundos] |
+| Reducción de la mediana | [pendiente de medición: porcentaje] |
+| Hipótesis que se sostiene | [pendiente de medición: investigación, nula o alternativa] |
+
+*Nota.* Elaboración propia. Los valores se llenarán con los registros del formulario de ambas tandas (D-050).
+
+**Resultado de la hipótesis:** [pendiente de medición: hipótesis que se sostiene según la Tabla 6.4, con la mediana de cada método].
 
 ## 6.5 Opiniones de las floristas sobre la propuesta y las demostraciones
 
-Las floristas todavía no usan el sistema en su trabajo, por lo que esta sección no mide su aceptación. Registra, como opiniones, lo que la titular y la socia expresaron por WhatsApp al recibir la propuesta y las demostraciones (Tabla 6.4). Son un antecedente de la evaluación de usabilidad pendiente (sección 6.6), no su resultado.
+Las floristas todavía no usan el sistema en su trabajo, por lo que esta sección no mide su aceptación. Registra, como opiniones, lo que la titular y la socia expresaron por WhatsApp al recibir la propuesta y las demostraciones (Tabla 6.5). Son un antecedente de la evaluación de usabilidad pendiente (sección 6.7), no su resultado.
 
-**Tabla 6.4**
+**Tabla 6.5**
 
 *Opiniones expresadas por las floristas antes de usar el sistema*
 
@@ -99,15 +119,39 @@ Las floristas todavía no usan el sistema en su trabajo, por lo que esta secció
 
 Las opiniones coinciden en valorar el aspecto y la facilidad aparente del sistema, pero ninguna proviene de una tarea real. Una florista explicó que posponen las cotizaciones porque les resultan poco atractivas (sección 6.4). La segunda tanda comparará el tiempo activo; la estimación del tiempo de respuesta se recogerá de nuevo después del piloto, sin atribuir una causa a su variación.
 
-## 6.6 Resultados por obtener con MACA
+## 6.6 Costo en toques de las tareas principales
+
+El mapa de flujos de la aplicación registra cuántos toques cuesta cada tarea de las floristas (E-045). Cada toque, selección o campo llenado suma uno. Las cifras no tienen todas el mismo origen, y la Tabla 6.6 indica el de cada fila. El mapa se levantó con un recorrido automatizado de la versión web a 360 × 800, con el catálogo y una clienta ficticios, la mañana del 9 de diciembre de 2026; se repitió esa noche con los mismos toques y sin errores en la consola. El 10 de diciembre, los rediseños de apartar, de la venta en tienda y del precio de la cotización se recorrieron de nuevo en Edge (E-050 y E-051). El cobro conserva una estimación hecha con el rediseño del detalle del pedido, y armar y entregar se contó en el código, sin recorrido.
+
+**Tabla 6.6**
+
+*Toques por tarea en el caso usual y en el caso largo*
+
+| Tarea | Caso usual | Caso largo | Origen de la cifra |
+|---|---:|---:|---|
+| Cotizar desde un ramo | 10 | 10 | Recorrido automatizado del 9 de diciembre (E-045) |
+| Ajustar la receta y fijar el precio | 6 | 15 | Recorrido automatizado en Edge del 10 de diciembre (E-051) |
+| Enviar la cotización y darle seguimiento | 3 | 11 | Recorrido automatizado del 9 de diciembre (E-045) |
+| Apartar el pedido | 6 | 22 | Recorrido automatizado del 9 de diciembre, repetido en Edge el 10 de diciembre (E-045 y E-050) |
+| Venta en tienda | 3 | 8 | Recorrido en Edge del 10 de diciembre (E-050) |
+| Cobrar | 3 | 6 | Estimación del rediseño del detalle del pedido (E-048) |
+| Consultar la agenda y el detalle | 2 | 5 | Recorrido automatizado del 9 de diciembre (E-045) |
+| Armar, entregar y emitir el comprobante | 4 | 8 | Conteo en el código (E-045) |
+
+*Nota.* Elaboración propia con el mapa de flujos del proyecto (E-045) y las evidencias de cada rediseño. El caso usual es el camino corto; el largo recorre todos los pasos, por ejemplo, un apartado con envío, domicilio, destinataria y tarjeta. El rediseño del precio se integró el 10 de diciembre, después de la versión a68ae5a de la Tabla 6.1; antes costaba 10 toques en el caso usual (E-051). La estimación del cobro y el conteo de armar y entregar se confirmarán al repetir el recorrido.
+
+Antes de los rediseños, la suma de las tareas de una venta completa por WhatsApp, sin registrar a una clienta nueva, daba 25 toques y un dato escrito (E-045). Con el rediseño del detalle del pedido, la misma suma da 23 toques: 10 para cotizar, 6 para apartar, 3 para cobrar el resto y 4 para armar y entregar. Ambas cifras suman tareas y no provienen de un recorrido de la venta completa; incluyen una estimación y un conteo del código, y se confirmarán al repetir ese recorrido. Los toques describen el esfuerzo de la interfaz, no el tiempo de las floristas, que se mide con el protocolo de la sección 6.4.
+
+## 6.7 Resultados por obtener con MACA
 
 Los siguientes resultados dependen de actividades que no se habían realizado al corte. Se reportarán solo a partir de sus registros:
 
-- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de medición, después de la entrega y una demostración breve.
-- **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda.
-- **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4.
-- **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones.
+- **Tiempo de cotización con el sistema y prueba de la hipótesis:** la segunda tanda del protocolo de medición, después de la entrega y una demostración breve. [pendiente de medición: Tabla 6.4 completa]
+- **Usabilidad y autonomía:** la prueba con tareas reales y la capacidad de las floristas para cotizar y registrar pedidos sin ayuda. Se reportará el número de tareas principales que cada florista completa sin ayuda, frente a la meta de todas (CA-CAP-02). [pendiente de medición: tareas completadas sin ayuda por florista]
+- **Pedidos olvidados durante el piloto:** el indicador complementario definido en la sección 1.4, que cuenta los pedidos registrados que llegan a su fecha de entrega sin haberse preparado. [pendiente de medición: pedidos registrados y pedidos olvidados durante el piloto]
+- **Tiempo de respuesta después del piloto:** la estimación de las floristas, comparada sin atribuir causalidad con la de la línea base. [pendiente de medición: estimación posterior al piloto]
+- **Impacto económico y social:** cualquier ahorro de tiempo o efecto en la atención a las clientas se calculará desde las mediciones anteriores y no desde estimaciones. [pendiente de medición: ahorro de tiempo por cotización, a partir de la Tabla 6.4]
 
 ## Conclusiones del capítulo
 
-Al 8 de diciembre de 2026, los resultados verificados son técnicos: 785 pruebas automatizadas aprobadas, la exactitud del cálculo al centavo frente a la hoja del taller en tres configuraciones, la privacidad de lo que se comparte y el trabajo sin conexión en los entornos de prueba. La línea base del tiempo de cotización empezó con dos tiempos de una florista, insuficientes para calcular una mediana. La hipótesis, la usabilidad, el piloto y el impacto se evaluarán con los registros de MACA, sin sustituirlos por las pruebas técnicas.
+Al 10 de diciembre de 2026, los resultados verificados son técnicos: 899 pruebas automatizadas aprobadas, la exactitud del cálculo al centavo frente a la hoja del taller en tres configuraciones, la privacidad de lo que se comparte, el trabajo sin conexión, el respaldo con su restauración y la retención de datos personales en los entornos de prueba. El mapa de flujos registra el costo en toques de cada tarea: seis de las ocho filas de la Tabla 6.6 provienen de recorridos, una es una estimación y otra un conteo del código. La línea base del tiempo de cotización empezó con dos tiempos de una florista, insuficientes para calcular una mediana. La hipótesis, la usabilidad, el piloto y el impacto se evaluarán con los registros de MACA, sin sustituirlos por las pruebas técnicas.

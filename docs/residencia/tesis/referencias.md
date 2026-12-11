@@ -381,3 +381,13 @@ Tecnológico Nacional de México. (2015). *Manual de lineamientos académico-adm
 | #134-A | Aprobación de la ficha y de la lista A de Clientes | [Ficha aprobada](https://github.com/IgnacioBarEsp/maca-cotizador/issues/134#issuecomment-7272471965) y [decisión de la lista A](https://github.com/IgnacioBarEsp/maca-cotizador/issues/134#issuecomment-7297681105) |
 | Especificaciones OpenSpec | Alcance del cotizador, pedidos, experiencia y entrega continua | [Cotizador](../../../openspec/specs/product-quoting/spec.md), [pedidos](../../../openspec/specs/product-orders/spec.md), [experiencia](../../../openspec/specs/product-experience/spec.md) y [entrega continua](../../../openspec/specs/release-pipeline/spec.md) |
 | Entrega continua y versión declarada | Sondas de QA, ensayo de restauración, versiones privadas 0.2.0 y 0.2.1 y versión declarada al corte | [Tareas 6 a 8 del flujo de entrega](../../../openspec/changes/archive/2026-11-29-add-release-pipeline/tasks.md) y [configuración de la aplicación](../../../product/app/app.json) |
+
+## Referencias del capítulo VI
+
+Google. (2025). *Lighthouse* (Versión 12.8.2) [Software]. GitHub. https://github.com/GoogleChrome/lighthouse
+
+### Verificación del capítulo VI
+
+| Fuente | Qué sustenta | Ubicación consultada |
+|---|---|---|
+| Google (2025) | Versión de la herramienta con que se auditó el sitio en la sección 6.3 | Publicación de la versión `v12.8.2` en GitHub, del 28 de agosto de 2025, consultada el 10 dic 2026; versión registrada en [E-049](../evidence/E-049-landing-publicada.md) |
