@@ -34,4 +34,18 @@ Las respuestas son las de la ronda 2 de [P-11](../ux/propuestas/P-11/README.md#8
 - Una escritura de turnos de la app nueva hace que un guardado de precios pendiente en la app anterior llegue como conflicto y quede para revisar.
 - Las operaciones se guardan en el teléfono antes de encolar la escritura; si la app se cierra entre los dos pasos, queda una entrada sin uso que no cambia nada.
 - La app anterior no conoce las fechas sin envío y puede ofrecer un turno en un festivo; el Worker solo avisa (D-018).
-- Las preguntas de conflicto se guardan, pero todavía no hay pantalla que las muestre: llega con la parte 2.
+- Deshacer horas nuevas con pedidos devuelve las horas, pero el turno viejo queda apagado.
+- El texto de la pregunta no dice «hace un momento»: el teléfono no sabe cuándo escribió el otro.
+
+## Parte 2: pantallas
+
+Rama `nube/p11-pantallas` (parte 1 más `sdd/issue-262-account-switch`).
+
+| Prueba | Resultado | Detalle |
+|---|---|---|
+| Textos de la pantalla | PASS · Vitest | `deliveryRules.test.ts`, 10 pruebas: horas, días, resúmenes, fechas sin envío y avisos. |
+| Contrato de flujos | PASS | F-18 en `flows/registry.ts`; «Quitar», «Quitar turno» y «Quitar zona» con «Deshacer». |
+| Regresión | PASS | App 890 pruebas en 74 archivos y 15 de scripts; Shared 145; Worker 177 en 19. TypeScript sin errores en los tres. OpenSpec estricto 21 de 21; `residency:state:check`, `residency:state:test` 33 y `design:test` 19. |
+| Recorrido en Edge | SKIP | `scripts/test-delivery-rules.mjs` a 360 y 320 px, también con texto al 200 %: un día que se queda sin turnos, un turno con 3 pedidos que se apaga, copiar días, la pregunta entre dos teléfonos y zonas. Escrito en la nube sin navegador; le toca a Orquestador. |
+| Capturas y revisión adversarial | SKIP | Orquestador. |
+| `sdd:ready:propose` | SKIP | GraphQL bloqueado en la nube. |

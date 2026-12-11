@@ -31,9 +31,14 @@ Los planes (`planShiftEdit`, `planShiftAdd`, `planShiftRemove`, `planEqualizeDay
 
 Ninguna llave nueva de primer nivel. La app anterior filtra por `weekdays` y un turno apagado tiene `weekdays: []`, así que nunca lo ofrece. El validador de la app anterior tampoco rechaza llaves extra dentro de la fila. Un turno apagado con días es inválido, para que la app anterior nunca lo ofrezca.
 
-## Lo que queda para la parte 2
+## Parte 2: pantallas
 
-Las pantallas «Días y horas de envío» y «Zonas de envío», sus hojas, el aviso de pedidos apartados, la pregunta bajo la fila cuando la hoja ya se cerró y F-18 en `10-flujos.md` y `flows/registry.ts`. `registry.ts` también lo cambia `nube/262b-cambio-cuenta` (P-13), así que no se toca hasta que Orquestador lo coordine.
+- `QuoteRulesScreen` abre dos filas: «Días y horas de envío» (`DeliveryScreen`) y «Zonas de envío» (`ZonesScreen`), con su resumen («Lunes a sábado · 2 fechas sin envío», «4 zonas, de $90 a $250»).
+- La semana va primero (B′). Cada día abre su hoja con un interruptor por turno, «Agregar turno» y «Copiar a otros días»; igualar días reemplaza (ronda 2b) y dice qué se pierde. Si un día se queda sin turnos, la hoja lo dice en ese momento.
+- La hoja del turno guarda horas, apaga o enciende y solo ofrece «Quitar turno» si ningún pedido lo usa. Con pedidos apartados, cambiar horas crea un turno nuevo y apagar avisa cuántos pedidos lo conservan, con «Ver pedidos» y «Deshacer».
+- Fechas sin envío y zonas se quitan con «Deshacer» en su lugar.
+- La pregunta entre dos teléfonos (`deliveryQuestions` en la sesión) se muestra bajo la fila del turno o la zona y arriba de su hoja.
+- F-18 en `flows/registry.ts` y `10-flujos.md`; la pantalla de prueba `settings-routes.tsx` siembra `?turnos` en el mismo commit.
 
 ## Evidencia local
 

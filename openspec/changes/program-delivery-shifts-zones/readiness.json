@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones.",
+      "evidence": "openspec validate --all --strict: 21 de 21, incluido program-delivery-shifts-zones (parte 2).",
       "justification": null,
       "profileCondition": null
     },
@@ -103,28 +103,28 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "product/app/src/order/offeredShifts.test.ts y App 817 pruebas con flowContract en verde.",
+      "evidence": "product/app/src/order/offeredShifts.test.ts, product/app/src/ui/deliveryRules.test.ts (10) y App 890 pruebas en 74 archivos con flowContract en verde (F-18 registrado).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
       "status": "pending",
-      "evidence": "",
+      "evidence": "product/app/scripts/test-delivery-rules.mjs mide controles de 48 px, palabras partidas y desborde a 360 y 320 px, también con texto al 200 %. Escrito en la nube sin navegador: falta correrlo (Orquestador).",
       "justification": "Sin pantallas nuevas en la parte 1; se mide con la parte 2.",
       "profileCondition": null
     },
     {
       "id": "visual-check-when-configured",
       "status": "pending",
-      "evidence": "",
+      "evidence": "Capturas con MACA_DELIVERY_CAPTURE_DIR en test-delivery-rules.mjs a 360, 320 y 200 % (Orquestador).",
       "justification": "Capturas a 360, 320 y 200 % con la parte 2 (Orquestador).",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
       "status": "pending",
-      "evidence": "",
+      "evidence": "test-delivery-rules.mjs a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador).",
       "justification": "Con la parte 2.",
       "profileCondition": null
     },

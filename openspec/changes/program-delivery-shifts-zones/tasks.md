@@ -11,10 +11,10 @@
 
 ## 2. Parte 2 (pantallas)
 
-- [ ] 2.1 Agregar F-18 a `10-flujos.md` y a `flows/registry.ts` cuando `nube/262b-cambio-cuenta` deje `registry.ts`.
-- [ ] 2.2 Programar «Días y horas de envío» y «Zonas de envío» con sus hojas, según `prototipo-b-ronda2.html`.
-- [ ] 2.3 Mostrar el aviso de pedidos apartados con «Ver pedidos» y «Deshacer», y la pregunta bajo la fila.
-- [ ] 2.4 Actualizar las pantallas de prueba (`scripts/fixtures/settings-routes.tsx`) en el mismo commit que lea campos nuevos.
+- [x] 2.1 Agregar F-18 a `10-flujos.md` y a `flows/registry.ts` cuando `nube/262b-cambio-cuenta` deje `registry.ts`.
+- [x] 2.2 Programar «Días y horas de envío» y «Zonas de envío» con sus hojas, según `prototipo-b-ronda2.html`.
+- [x] 2.3 Mostrar el aviso de pedidos apartados con «Ver pedidos» y «Deshacer», y la pregunta bajo la fila.
+- [x] 2.4 Actualizar las pantallas de prueba (`scripts/fixtures/settings-routes.tsx`) en el mismo commit que lea campos nuevos.
 
 ## 3. Evidencia
 
