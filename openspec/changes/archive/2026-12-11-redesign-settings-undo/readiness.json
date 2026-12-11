@@ -46,7 +46,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 777 pruebas en 61 archivos con flowContract en verde tras fusionar main 7ca944e, Shared 125, scripts 9; TypeScript sin errores; recorrido P-07 en Edge antes de las rondas 2 y 3, lo repite Orquestador antes del PR.",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 769 pruebas en 61 archivos con flowContract en verde tras la ronda 4 y la fusión con main 465f043, Shared 125, scripts 9; TypeScript sin errores; recorrido P-07 en Edge antes de las rondas 2 a 4, lo repite Orquestador antes del PR.",
       "justification": null,
       "profileCondition": null
     },
@@ -88,14 +88,14 @@
     {
       "id": "migration-forward-test",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts y Edge: lo guardado por la versión anterior conserva día y aviso; lo quitado vuelve apagado.",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts: lo guardado por la versión anterior se importa una vez, conserva día y aviso, también con más de 30; lo quitado vuelve apagado; esa clave no se vuelve a escribir.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "migration-rollback-test",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · El código de main leyó 37 fechas escritas por esta versión, vio 30, guardó, y la vuelta conservó las 37: las seis de México encendidas siguen encendidas y la apagada, apagada.",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Revertir el PR antes de publicar deja intacto lo que guardó la versión anterior: dates.test.ts comprueba que maca-special-dates-v1 nunca se escribe. Volver a la versión anterior en un teléfono no está soportado (Android exige desinstalar; la web anterior no tiene avisos), decisión anotada en «Una sola clave para las fechas».",
       "justification": null,
       "profileCondition": null
     },
@@ -192,7 +192,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-      "justification": "Las fechas viven solo en el teléfono y no se sincronizan. Ensayo de ida y vuelta con la versión anterior y escritura cortada en cada paso, sin perder fechas.",
+      "justification": "Las fechas viven solo en el teléfono y no se sincronizan. Una sola clave y una sola escritura; lo guardado por la versión anterior se importa una vez; una escritura fallida no cambia nada y una clave dañada se rescata sin escribir.",
       "profileCondition": null
     },
     {
@@ -205,10 +205,10 @@
     }
   ],
   "rollback": {
-    "strategy": "Revertir el PR. La versión anterior lee la misma clave de fechas, maca-special-dates-v1, que esta versión mantiene como copia; todas las fechas, con las apagadas y las que pasan de 30, quedan en maca-special-dates-v2, que no toca. Vuelta ensayada con main b1174c2: 37 → 30 → 37.",
+    "strategy": "Revertir el PR antes de publicar. Volver a la versión anterior en un teléfono no está soportado: Android exige desinstalar la app, lo que borra sus datos, y la web anterior no tiene avisos de fechas. Esta versión no escribe maca-special-dates-v1, así que lo que la versión anterior guardó sigue intacto.",
     "status": "verified",
     "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-    "justification": "Copia de main en b1174c2, con P-06: el código anterior leyó lo escrito por esta versión, guardó, y la vuelta conservó todas las fechas y su estado. El ajuste de precios ya no se borra al quitar su aviso, así que no hay ficha que reponer."
+    "justification": "Decisión de la ronda 4: la copia para la versión anterior y su conciliación causaban los tres Major de la cuarta revisión. El ajuste de precios ya no se borra al quitar su aviso, así que no hay ficha que reponer."
   },
   "adversarialReview": {
     "status": "passed",

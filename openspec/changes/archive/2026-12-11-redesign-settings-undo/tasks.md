@@ -3,7 +3,7 @@
 ## 1. Implementación
 
 - [x] 1.1 Registrar la línea base, el delta de `product-experience` y el diseño «C en Ajustes» con los ajustes de la ronda 2.
-- [x] 1.2 Dar a cada fecha su interruptor y leer sin pérdida las fechas ya guardadas, también al volver a la versión anterior.
+- [x] 1.2 Dar a cada fecha su interruptor y traer sin pérdida, una sola vez, las fechas que guardó la versión anterior.
 - [x] 1.3 Llevar las fechas al final del tablero, con la hoja corta y «Deshacer» en la línea de la fecha propia.
 - [x] 1.4 Dar «Deshacer» a «Descartar cambios» y al precio quitado, en su lugar.
 - [x] 1.5 Decir el efecto real de cada aviso de Tu cuenta y escribirlo solo al salir de la pantalla.

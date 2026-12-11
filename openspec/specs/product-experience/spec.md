@@ -381,7 +381,7 @@ The general switch SHALL rule every reminder. While it is on, each date SHALL sh
 
 Adding or changing a date SHALL open a short sheet with its name and its day written as «15 de mayo», «15 may» or «15/5», and SHALL write nothing until «Guardar fecha». An impossible day SHALL say why under its field. A Mexican date SHALL never be deleted; when its name or day was changed, its sheet SHALL offer to bring back the original. A date the florist added SHALL be removable from its sheet, and its line SHALL become «Quitaste <fecha>.» with «Deshacer», without a timer, until she leaves «Ajustes», while the list has room for it; with the list full again «Deshacer» SHALL NOT be offered. The lock SHALL keep the sheet's text and the «Deshacer».
 
-Dates saved by an earlier version SHALL keep their name, day and reminder. A Mexican date the florist had removed SHALL come back turned off. Every date SHALL be saved in one write, apart from the copy that an earlier version reads. An earlier version of the app that opens the saved dates SHALL NOT remind about a date that was turned off, and SHALL NOT lose it. When the earlier version changed its copy, what it received SHALL count as it left it, and a date that did not fit in the copy SHALL come back with its name, day and switch. A Mexican date that sends a reminder and did not fit SHALL stay as it was, unless the copy shows that the earlier version restored the Mexican dates and the date is not there, in which case it SHALL come back turned off. A write interrupted at any step SHALL NOT lose a date, change its name or day, or turn it on or off. If the saved reminders cannot be read, a Mexican date that was turned off SHALL stay off. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count, and at the limit «Ajustes» SHALL say why another does not fit.
+Dates saved by an earlier version SHALL be brought in once, only while this version has saved nothing, and SHALL keep their name, day and reminder, even beyond 30. A Mexican date the florist had removed SHALL come back turned off. The key an earlier version wrote SHALL NOT be written again. Every date SHALL be saved in one write; if it fails, nothing SHALL change. If the saved dates are damaged, every date that can still be read SHALL be kept; with none, the Mexican dates SHALL come back with the general switch off. Either way «Ajustes» SHALL say that the dates need a review, and nothing SHALL be written until the florist saves a change. Going back to an earlier version is not supported: on Android it requires uninstalling the app, and on the web an earlier version has no reminders. The florist SHALL be able to keep 30 dates of her own; the Mexican ones SHALL NOT count. The limit SHALL apply only when adding: more saved dates SHALL all be kept, and at the limit «Ajustes» SHALL say in one line why another does not fit.
 
 When enabled, the app SHALL schedule local device notifications (`maca-fechas-` prefix, separate from order reminders `maca-pedidos-`) 7 days before each date that is turned on at `09:00` (`America/Mexico_City`), and tapping a notification — including cold start — SHALL open «Ajustes → Precios y descuentos» with a draft promotional price prefilled and selected without auto-saving (`Aviso A`).
 
@@ -408,9 +408,10 @@ When enabled, the app SHALL schedule local device notifications (`maca-fechas-` 
 - **WHEN** the saved list has «Día de las Madres» moved to 9 May, one date of her own and no «Navidad»
 - **THEN** the first two keep their day and their reminder, and «Navidad» appears turned off.
 
-#### Scenario: Coming back after an earlier version changed the dates
-- **WHEN** the florist has 30 dates of her own and «Navidad del taller» on 20 December, and an earlier version renames one of her dates
-- **THEN** «Navidad del taller» comes back on 20 December with its reminder, and the renamed date keeps its new name.
+#### Scenario: Damaged saved dates
+- **WHEN** the saved dates were cut while being written, after one date of her own
+- **THEN** that date appears, the list asks her to review it and nothing is written
+- **AND** with nothing readable, the Mexican dates appear with the general switch off and the same request.
 
 #### Scenario: Tapping a special date reminder opens Precios y descuentos without saving automatically
 - **WHEN** the florist enables «Fechas especiales», receives a scheduled reminder 7 days before an active date, and taps it
