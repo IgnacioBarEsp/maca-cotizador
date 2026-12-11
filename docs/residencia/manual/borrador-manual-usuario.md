@@ -4,12 +4,10 @@ Borrador para el issue #68. Está escrito según el código de `main` del 11 de 
 
 - Los nombres de botones y pantallas están copiados del código.
 - Todos los nombres de clientas, ramos y precios son inventados.
-- **[VERIFICAR]** marca lo que no se pudo confirmar en el código. Hay que revisarlo en el teléfono. Son cinco:
-  1. 2.1: qué hacer si «Pedidos está en pausa» no se quita.
-  2. 2.2: dónde se configuran los turnos de envío.
-  3. 6: cómo se avisa de una versión nueva y desde dónde se instala.
-  4. 6: a quién avisar si la app falla.
-  5. Notas finales, punto 7: si salir de la ficha de un insumo cambiando de pestaña pregunta antes de perder lo escrito.
+- **[VERIFICAR]** marca lo que no se pudo confirmar en el código. Hay que revisarlo en el teléfono. Son tres:
+  1. 6: cómo se avisa de una versión nueva y desde dónde se instala (lo deciden Ignacio y MACA).
+  2. 6: a quién avisar si la app falla (lo deciden Ignacio y MACA).
+  3. Notas finales, punto 7: si salir de la ficha de un insumo cambiando de pestaña pregunta antes de perder lo escrito.
 - **[CAPTURA]** marca dónde va una foto de pantalla. Según #144: capturas reales de la v0.4.0 o posterior, con datos ficticios.
 - **Cotizar** y la mayor parte de **Ajustes** quedan como **pendientes**, porque están cambiando. Solo se escribió su índice.
 
@@ -151,7 +149,11 @@ Toca una fila para ver su detalle.
 **Si no ves nada:**
 - «Hoy no hay entregas.» quiere decir que no hay pedidos para hoy. Revisa «Mañana» o «Próximos días».
 - Una venta en tienda ya entregada no sale en Hoy. Búscala con su folio.
-- Si dice **«Pedidos está en pausa un momento; tus cotizaciones siguen funcionando»**, espera un poco y vuelve a entrar. [VERIFICAR qué hacer si no se quita.]
+- Si dice **«Pedidos está en pausa un momento; tus cotizaciones siguen funcionando»**, tu teléfono todavía no termina de recibir lo de tu cuenta. Mientras tanto no puedes apartar pedidos, anotar pagos ni registrar ventas, pero sí cotizar. Pasa sobre todo justo después de entrar con tu cuenta. Para que se quite:
+  1. Revisa que tengas internet.
+  2. Deja MACA abierta un momento. Se pone al día sola cada pocos segundos, al abrirla y cuando regresa el internet.
+  3. Si no se quita, ve a Ajustes › **«Tu cuenta y este teléfono»** y toca **«Guardar todo ahora»**.
+  4. Si sigue igual, avisa a Ignacio: puede ser un problema del servidor de la cuenta.
 
 ### 2.2 Apartar un pedido desde una cotización aceptada
 
@@ -190,7 +192,8 @@ Se abre el detalle del pedido con el aviso **«Pedido apartado.»**.
 - «Escribe la fecha como 8 de diciembre.» → revisa cómo escribiste la fecha.
 - «Elige una fecha de entrega de hoy en adelante.» → la fecha ya pasó.
 - «Confirmar pedido» no se activa → falta la fecha. A domicilio, revisa también la dirección y el turno.
-- «No hay turnos de envío para esta fecha.» → ese día no hay envíos. Cambia el día o elige «Recoger en tienda». [VERIFICAR dónde se configuran los turnos.]
+- «No hay turnos de envío para esta fecha.» → ese día no hay envíos. Con los turnos que trae la app hay envíos de lunes a sábado, y los domingos no. Cambia el día o elige «Recoger en tienda». Los turnos todavía no se pueden cambiar desde la app.
+- Si en «Dirección» no ves zonas, escribe el **«Costo del envío»** a mano. La app todavía no trae zonas ni deja agregarlas.
 - Si te sales sin confirmar, la app pregunta **«¿Salir sin guardar este pedido?»**. Toca **«Seguir aquí»** para no perderlo.
 
 [CAPTURA: Apartar el pedido con la fecha escrita]
@@ -683,3 +686,9 @@ Versión de la app y **«Revisar que todo guarde bien»**.
 5. **Sin vuelta atrás:** «Descartar cambios» de Precios, «Quitar fecha», «Restaurar fechas de México», borrar un insumo o un ramo, y cancelar un pedido. El manual advierte en cada uno.
 6. **Clientes:** no hay borrar ni unir fichas (134-C). El manual lo dice.
 7. **[VERIFICAR]** en Catálogo, no se confirmó si salir de la ficha de un insumo o de la carga cambiando de pestaña pregunta antes de perder lo escrito. En el código, solo la ficha del ramo tiene esa protección registrada.
+8. **Turnos y zonas de envío sin pantalla (hueco del producto).** Ninguna pantalla los configura:
+   - Los turnos salen solo de la precarga: `product/shared/src/domain/seed.ts:21` (Turno 1, Turno 1 lunes y Turno 2, de lunes a sábado; domingo sin turnos).
+   - Las zonas vienen vacías: `seed.ts:32`.
+   - La app solo los lee: `product/app/src/order/repository.ts:101-102`. Apartar los filtra por día en `product/app/src/ui/OrderWizard.tsx:145`, avisa en `OrderWizard.tsx:306` y solo muestra la lista de zonas si hay alguna (`OrderWizard.tsx:331`).
+   - D-018 dice que turnos y zonas son «ajustes editables». Hoy no lo son. Solo cambiarían editando el registro `setting` del servidor; no confirmé si la cuenta de MACA tiene otros valores.
+9. **«Pedidos está en pausa»:** sale cuando un teléfono vinculado no tiene guardado que la cuenta acepta pedidos (`product/shared/src/protocol/engine.ts:141-146`). Ese dato llega en cada descarga desde la cuenta (`engine.ts:366`; el servidor siempre lo manda en `product/server/src/sync.ts:119`). El modo local sin cuenta (código L0) nunca se pausa. La app descarga cada 12 segundos con la app abierta, al volver a ella y al regresar el internet (`product/app/src/shell/useSession.ts:41`, `:401-415`).
