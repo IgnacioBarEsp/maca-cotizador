@@ -12,7 +12,7 @@ import { failedChangeNotice } from '../ui/deviceNotices';
 
 const orderFields = {
   quoteId: 'quote', folio: 'D1-0007', origin: 'propio', description: 'Ramo de prueba',
-  lines: '[]', itemsCents: 1500, shippingCents: 500, totalCents: 2000, state: 'confirmado', stateHistory: '[]',
+  lines: '[{"type":"ajuste","label":"Ajuste ficticio","amountCents":1500,"applyFactor":false}]', itemsCents: 1500, shippingCents: 500, totalCents: 2000, state: 'confirmado', stateHistory: '[]',
   modality: 'envio', shiftId: 't1', deliveryDate: '2026-12-12', deliveryTime: '12:15',
   address: 'DOMICILIO_FICTICIO', recipientName: 'DESTINATARIO_FICTICIO',
   createdBy: 'ficticia', createdAt: '2026-12-11T04:00:00Z',
