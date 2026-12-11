@@ -39,6 +39,12 @@ describe('Ramo especial: lo elegido y el saldo (#49)', () => {
     expect(pickedIds(typed(['0']).picks)).toEqual([]);
   });
 
+  // Re-revisión nube #49, m-N1: con la misma flor dos veces en la lista, + le ponía la cantidad nueva a las dos.
+  it('una flor que llega dos veces queda una sola vez con la cantidad nueva, en su primer lugar', () => {
+    const twice = [{ materialId: 'rosa', qty: '2' }, { materialId: 'eucalipto', qty: '1' }, { materialId: 'rosa', qty: '3' }];
+    expect(setPick(twice, 'rosa', '6')).toEqual([{ materialId: 'rosa', qty: '6' }, { materialId: 'eucalipto', qty: '1' }]);
+  });
+
   it('con el monto de Por presupuesto el pie dice cuánto queda o cuánto se pasa', () => {
     expect(scratchBalance(90000, 77480)).toBe('Quedan $125.20');
     expect(scratchBalance(30000, 39320)).toBe('Te pasas $93.20');

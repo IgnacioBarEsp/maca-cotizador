@@ -388,6 +388,7 @@ function Shell({ api }: { api: SessionApi }) {
           onBack={() => { api.setMessage(''); setPickingBouquet(null); }} />
       ) : special ? (
         <SpecialScreen api={api} picks={special.picks} query={special.query} budgetCents={special.budgetCents}
+          useSeasonPrices={savedDraft(special.draftId)?.useSeasonPrices ?? false}
           backLabel={budget ? 'Por presupuesto' : 'Cotizar'}
           onChangePicks={(picks) => setSpecial({ ...special, picks })} onChangeQuery={(query) => setSpecial({ ...special, query })}
           onBack={() => { api.setMessage(''); setSpecial(null); }}

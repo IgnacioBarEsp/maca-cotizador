@@ -292,9 +292,14 @@ export function scratchLines(materials: readonly Material[], picks: readonly Scr
   });
 }
 
-/** What «Ramo especial» costs at 100 % while the florist picks, or null before the first flower (#49). */
-export function scratchFullCents(materials: readonly Material[], factors: Factor[], picks: readonly ScratchPick[]): number | null {
-  const lines = scratchLines(materials, picks);
+/**
+ * What «Ramo especial» costs at 100 % while the florist picks, or null before the first flower (#49). With the draft
+ * open in season prices, the flowers count at their season price, as the editor shows (re-revisión nube #49, m-N2).
+ */
+export function scratchFullCents(
+  materials: readonly Material[], factors: Factor[], picks: readonly ScratchPick[], useSeasonPrices = false,
+): number | null {
+  const lines = scratchLines(materials, picks, useSeasonPrices);
   if (lines.length === 0) return null;
   return storedNumbers(lines, orderedQuoteFactors(factors), null).references[0]?.priceCents ?? null;
 }
@@ -318,9 +323,23 @@ export function openScratchQuote(
   }, factors, mode);
 }
 
-/** What a «Ramo especial» draft has, as picks: its flowers and supplies counted by unit, in the order of its recipe. */
+/**
+ * What a «Ramo especial» draft has, as picks: its flowers and supplies counted by unit, in the order of its recipe. A
+ * flower the editor has in more than one line by unit («Agregar» adds another) is one pick with their sum, so its row
+ * shows what the draft has and + adds one (re-revisión nube #49, m-N1).
+ */
 export function scratchPicks(lines: readonly QuoteSnapshotLine[]): ScratchPick[] {
-  return lines.flatMap((line) => line.type === 'material' && line.measure === 'unidad' ? [{ materialId: line.materialId, qty: line.qty }] : []);
+  const sums = new Map<string, Rational>();
+  for (const line of lines) {
+    if (line.type !== 'material' || line.measure !== 'unidad') continue;
+    sums.set(line.materialId, (sums.get(line.materialId) ?? Rational.of(0)).add(Rational.fromDecimal(line.qty)));
+  }
+  return [...sums].map(([materialId, sum]) => ({ materialId, qty: trimDecimal(sum.toFixed(7)) }));
+}
+
+/** The amount by unit of each flower in a recipe, summed over its lines, to compare with what the list asks. */
+function unitSums(lines: readonly QuoteSnapshotLine[]): Map<string, string> {
+  return new Map(scratchPicks(lines).map(({ materialId, qty }) => [materialId, qty]));
 }
 
 /** Whether two lists of picks hold the same flowers in the same amounts (2 and 2.0 are the same). */
@@ -345,10 +364,19 @@ export function reopenScratchQuote(record: QuoteRecord, materials: readonly Mate
     const amount = pickQty(qty);
     return amount === null ? [] : [[materialId, amount] as const];
   }));
+  // A flower whose amount did not change keeps its lines as they are. One that changed is left in its first line by unit
+  // with the new amount, so two lines do not both take it (re-revisión nube #49, m-N1).
+  const had = unitSums(record.lines);
+  const placed = new Set<string>();
   const kept = record.lines.flatMap((line): QuoteSnapshotLine[] => {
     if (line.type !== 'material' || line.measure !== 'unidad') return [line];
     const qty = wanted.get(line.materialId);
-    return qty === undefined ? [] : [{ ...line, qty }];
+    if (qty === undefined) return [];
+    const before = had.get(line.materialId);
+    if (before !== undefined && Number(before) === Number(qty)) return [line];
+    if (placed.has(line.materialId)) return [];
+    placed.add(line.materialId);
+    return [{ ...line, qty }];
   });
   // Only lines by unit come from the list: a flower the editor counts by package stays, and picking it by unit adds a
   // line by unit beside it instead of being lost (revisión nube #49, m2).

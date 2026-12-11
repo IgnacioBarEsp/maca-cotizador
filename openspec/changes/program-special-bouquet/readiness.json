@@ -45,14 +45,14 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "product/app/src/quote/scratch.test.ts: líneas, precio al 100 %, cotización cero sin ramo con budgetCents y lista de la tarjeta sin costos ni insumos. Tras la revisión nube #49: transitionQuote('enviada') de una cotización cero guarda la lista de la tarjeta; reopenScratchQuote respeta temporada y líneas por paquete.",
+      "evidence": "product/app/src/quote/scratch.test.ts: líneas, precio al 100 %, cotización cero sin ramo con budgetCents y lista de la tarjeta sin costos ni insumos. Tras la revisión nube #49: transitionQuote('enviada') de una cotización cero guarda la lista de la tarjeta; reopenScratchQuote respeta temporada y líneas por paquete. Tras la re-revisión: scratchPicks suma las líneas por unidad de una flor y reopenScratchQuote no las cambia si su cantidad no cambia (m-N1); scratchFullCents cuenta la temporada del borrador (m-N2).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "scratch.test.ts: sin elección lanza error; material inactivo, faltante o cantidad 0 se salta; lista topada en 500 caracteres. Cantidades «0.», «.» no cuentan; «.5» y «5.» sí (pickQty, stepQuantity).",
+      "evidence": "scratch.test.ts: sin elección lanza error; material inactivo, faltante o cantidad 0 se salta; lista topada en 500 caracteres. Cantidades «0.», «.» no cuentan; «.5» y «5.» sí (pickQty, stepQuantity). Una cantidad que no cuenta («1.23456789», «1234567890», letras, «-1», «1,5») se marca; vacío, 0 y «.» no (unreadableQty, re-revisión m-N3).",
       "justification": null,
       "profileCondition": null
     },
@@ -101,7 +101,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "App con flowContract en verde (F-03 registrado), SpecialScreen.test.ts (saldo, elección y cantidades escritas como «0.5» o «.5»), QuoteFlow.test.ts (lista escrita al volver y lista que pasa al enviar) y scratch.test.ts (enviar un Ramo especial guarda la lista de la tarjeta). El envío en Edge sigue pendiente.",
+      "evidence": "App con flowContract en verde (F-03 registrado), SpecialScreen.test.ts (saldo, elección, cantidades escritas como «0.5» o «.5» y una flor que llega dos veces), SpecialScreen.render.test.ts (pantalla dibujada: pie y saldo con temporada, marca de la cantidad que no cuenta), QuoteShareScreen.send.test.ts (monta la pantalla de la tarjeta, toca «Ya la mandé» y lee la lista guardada; falla sin el arreglo de B1), QuoteFlow.test.ts (lista escrita al volver) y scratch.test.ts (enviar un Ramo especial guarda la lista de la tarjeta). El envío en Edge sigue pendiente.",
       "justification": null,
       "profileCondition": null
     },
@@ -163,7 +163,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "docs/residencia/evidence/E-074-special-bouquet-p09.md",
-      "justification": "Revisión adversarial nube #49 (1 Blocker, 1 Major, 5 Minor, 3 Question): B1, M1, m1 y m2 corregidos con pruebas, m3 en parte; m4, m5 y Q1–Q3 anotados en E-074. Falta la re-revisión, Codex y la mitad de diseño en Edge (Orquestador).",
+      "justification": "Revisión adversarial nube #49 (1 Blocker, 1 Major, 5 Minor, 3 Question): B1, M1, m1 y m2 corregidos con pruebas, m3 en parte; m4, m5 y Q1–Q3 anotados en E-074. Re-revisión nube #49: APROBADO con 0/0/3/2 nuevos; m-N1, m-N2, m-N3 y Q-b corregidos con pruebas, Q-a queda para Edge. Falta Codex y la mitad de diseño en Edge (Orquestador).",
       "profileCondition": null
     }
   ],

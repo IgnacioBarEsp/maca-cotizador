@@ -207,4 +207,57 @@ describe('Ramo especial (#49)', () => {
     const papers = reopened.lines.flatMap((line) => line.type === 'material' && line.materialId === paper.id ? [[line.measure, line.qty]] : []);
     expect(papers).toEqual([['paquete', '1'], ['unidad', '3']]);
   });
+
+  // Re-revisión nube #49, m-N1: «Agregar» del editor pone otra línea por unidad de una flor que ya está. La lista de
+  // «Ramo especial» mostraba la última (3) aunque el borrador tenía 2 + 3, y agregar otra flor dejaba 3 + 3.
+  it('una flor que el editor tiene en dos líneas sale con su suma, y agregar otra flor no la cambia', async () => {
+    const { deps, catalog, rose, leaf } = await fixture();
+    const saved = await saveDraft(deps, roseTwice(catalog, rose.id));
+    const picks = scratchPicks(saved.lines);
+    expect(picks).toEqual([{ materialId: rose.id, qty: '5' }]);
+    const reopened = reopenScratchQuote(saved, catalog.materials, [...picks, { materialId: leaf.id, qty: '1' }]);
+    expect(unitQtys(reopened.lines, rose.id)).toEqual(['2', '3']);
+    expect(unitQtys(reopened.lines, leaf.id)).toEqual(['1']);
+  });
+
+  // Re-revisión nube #49, m-N1: con + la fila de 5 rosas pasa a 6, el pie sube una rosa ($26.00) y el borrador
+  // queda con 6 rosas en una línea, no con 4 + 4.
+  it('con dos líneas de rosa, + suma una rosa y no cuatro, y la rosa queda en una línea', async () => {
+    const { deps, catalog, rose } = await fixture();
+    const saved = await saveDraft(deps, roseTwice(catalog, rose.id));
+    const picks = scratchPicks(saved.lines);
+    const more = [{ materialId: rose.id, qty: '6' }];
+    expect(scratchFullCents(catalog.materials, catalog.factors, more)! - scratchFullCents(catalog.materials, catalog.factors, picks)!).toBe(2600);
+    const reopened = reopenScratchQuote(saved, catalog.materials, more);
+    expect(unitQtys(reopened.lines, rose.id)).toEqual(['6']);
+    // Medio tallo y uno y medio suman 2, sin decimales de punto flotante.
+    const halves = editDraft(draftFromRecord(saved), { lines: saved.lines.map((line, index) => line.type === 'material' ? { ...line, qty: index === 0 ? '0.5' : '1.5' } : line) });
+    expect(scratchPicks(halves.lines)).toEqual([{ materialId: rose.id, qty: '2' }]);
+  });
+
+  // Re-revisión nube #49, m-N2: con temporada encendida en el borrador, el pie y el saldo seguían a precio normal.
+  it('el pie de Ramo especial suma lo mismo que el borrador con precios de temporada', async () => {
+    const { deps } = await fixture();
+    const lily = await saveMaterial(deps, null, { ...base, name: 'Lirio ficticio', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 1000, seasonPriceCents: 2000 });
+    const catalog = await loadCatalog(deps.store);
+    const opened = openScratchQuote(catalog.materials, catalog.factors, [{ materialId: lily.id, qty: '10' }]);
+    const saved = await saveDraft(deps, toggleSeasonPrices(opened, catalog.materials, true));
+    const picks = scratchPicks(saved.lines);
+    const reopened = reopenScratchQuote(saved, catalog.materials, picks);
+    expect(reopened.references[0]?.priceCents).toBe(52000);
+    expect(scratchFullCents(catalog.materials, catalog.factors, picks, saved.useSeasonPrices)).toBe(52000);
+    // Sin temporada, el mismo lirio suma a precio normal.
+    expect(scratchFullCents(catalog.materials, catalog.factors, picks)).toBe(26000);
+  });
+});
+
+// Un Ramo especial con 2 rosas al que el editor le agregó otra línea de rosa y la subió a 3 (re-revisión nube #49, m-N1).
+function roseTwice(catalog: Awaited<ReturnType<typeof loadCatalog>>, roseId: string) {
+  const opened = openScratchQuote(catalog.materials, catalog.factors, [{ materialId: roseId, qty: '2' }]);
+  return editDraft(opened, { lines: [...opened.lines, scratchLines(catalog.materials, [{ materialId: roseId, qty: '3' }])[0]!] });
+}
+
+const unitQtys = (lines: readonly { type: string }[], id: string) => lines.flatMap((line) => {
+  const material = line as { type: string; materialId?: string; measure?: string; qty?: string };
+  return material.type === 'material' && material.materialId === id && material.measure === 'unidad' ? [material.qty!] : [];
 });

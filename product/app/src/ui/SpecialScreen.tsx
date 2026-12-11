@@ -26,8 +26,19 @@ export function scratchBalance(budgetCents: number, fullCents: number | null): s
  * count in the recipe nor in the sum, and + brings it back in its place (revisión nube #49, M1).
  */
 export function setPick(picks: readonly ScratchPick[], materialId: string, qty: string): ScratchPick[] {
-  if (!picks.some((pick) => pick.materialId === materialId)) return qty.trim() === '' ? [...picks] : [...picks, { materialId, qty }];
-  return picks.map((pick) => (pick.materialId === materialId ? { materialId, qty } : pick));
+  const first = picks.findIndex((pick) => pick.materialId === materialId);
+  if (first === -1) return qty.trim() === '' ? [...picks] : [...picks, { materialId, qty }];
+  // A flower that came twice stays once, in its first place: the new amount is not given to each (re-revisión nube #49, m-N1).
+  return picks.flatMap((pick, index) => pick.materialId !== materialId ? [pick] : index === first ? [{ materialId, qty }] : []);
+}
+
+/**
+ * Whether the box shows an amount that does not count and is not on its way to one: «1.23456789», «1234567890», letters.
+ * Empty, 0 and «.» while typing are not marked (re-revisión nube #49, m-N3), as the editor marks its own (QuoteFlow).
+ */
+export function unreadableQty(qty: string): boolean {
+  const typed = qty.trim();
+  return typed !== '' && typed !== '.' && Number(typed) !== 0 && pickQty(typed) === null;
 }
 
 /** The flowers that count: picked with an amount above 0, in the order picked. */
@@ -45,8 +56,10 @@ export function listOrder<T extends { id: string }>(materials: readonly T[], ris
   return materials.slice().sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity));
 }
 
-export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onChangePicks, onChangeQuery, onBack, onNext }: {
-  api: SessionApi; picks: readonly ScratchPick[]; query: string; budgetCents: number | null; backLabel: string;
+export function SpecialScreen({ api, picks, query, budgetCents, useSeasonPrices = false, backLabel, onChangePicks, onChangeQuery, onBack, onNext }: {
+  api: SessionApi; picks: readonly ScratchPick[]; query: string; budgetCents: number | null;
+  /** The draft «Seguir» reopens is in season prices: the sum and the balance count them, as the editor (m-N2). */
+  useSeasonPrices?: boolean; backLabel: string;
   onChangePicks: (picks: ScratchPick[]) => void; onChangeQuery: (query: string) => void; onBack: () => void; onNext: () => void;
 }) {
   useBack(onBack, api.phase === 'lista');
@@ -61,7 +74,7 @@ export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onCha
   const active = catalog.materials.filter((material) => material.active);
   const amounts = new Map(picks.map((pick) => [pick.materialId, pick.qty]));
   const shown = listOrder(searchMaterials(active, query), risen);
-  const fullCents = scratchFullCents(catalog.materials, catalog.factors, picks);
+  const fullCents = scratchFullCents(catalog.materials, catalog.factors, picks, useSeasonPrices);
   const ready = fullCents !== null;
 
   return (
@@ -101,7 +114,7 @@ export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onCha
                 <RecipeRow key={material.id} plain first={index === 0} name={material.name}
                   detail={`${formatMoney(unitPriceCents(material))} ${theUnit(material.recipeUnit)}`}
                   stepper={<Stepper allowZero value={qty} step={1} name={material.name} unit={unitWord(material.recipeUnit, Number(qty))}
-                    onChange={(next) => onChangePicks(setPick(picks, material.id, next))} />} />
+                    invalid={unreadableQty(qty)} onChange={(next) => onChangePicks(setPick(picks, material.id, next))} />} />
               );
             })}
           </View>
