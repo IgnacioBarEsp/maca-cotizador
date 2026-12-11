@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +13,10 @@ const baseline = process.env.MACA_EDITOR_BASELINE;
 const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
   ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-const photo = resolve(root, 'landing/assets/fotos/demo-rosas-rojas.webp');
+const landingPhoto = resolve(root, 'landing/assets/fotos/demo-rosas-rojas.webp');
+// The landing photo is not versioned in every checkout; a synthetic 16 × 16 WebP keeps the walkthrough independent of it.
+const photo = await access(landingPhoto).then(() => landingPhoto, () => undefined);
+const syntheticPhoto = Buffer.from('UklGRhwAAABXRUJQVlA4TA8AAAAvD8ADAAcQ9Y/+ByKi/wEA', 'base64');
 
 test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
   const folder = await mkdtemp(join(tmpdir(), 'maca-quote-editor-'));
@@ -22,10 +25,12 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
   try {
     server = await serveRouteFixture(await buildRouteFixture(folder, {
       fixture: 'quote-editor', wrapper: 'QuoteEditorFixture', photo,
-      customize: baseline ? async (project) => {
+      customize: async (project) => {
+        if (!photo) await writeFile(join(project, 'public/fixture-bouquet.webp'), syntheticPhoto);
+        if (!baseline) return;
         const previous = execFileSync('git', ['show', '5fb02cd:product/app/src/quote/repository.ts'], { cwd: root });
         await writeFile(join(project, 'src/quote/repository.ts'), previous);
-      } : undefined,
+      },
     }));
     browser = await chromium.launch({ executablePath: edge, headless: true });
     const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
@@ -135,8 +140,9 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
         button('Tamaño, Original'), button('Para, Sin asignar'), button('Ver tarjeta'), add]) {
         await target(control);
       }
-      const box = await add.boundingBox();
-      assert.ok(box && box.height >= 48 && box.y >= 0 && box.y + box.height <= 752, JSON.stringify(box));
+      // P-03: the rule prices and the cost are in sight without opening anything; the recipe follows below.
+      const rules = await page.getByRole('radiogroup', { name: 'Precios de tu regla' }).boundingBox();
+      assert.ok(rules && rules.y >= 0 && rules.y + rules.height <= 752, JSON.stringify(rules));
       const more = button('Ver las 5 flores e insumos');
       await more.click();
       await quantity('Listón de satén').waitFor();
@@ -144,7 +150,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       assert.equal(await page.getByRole('textbox', { name: /^Cantidad/ }).count(), 3);
       await button('Agregar uno de Rosas rojas').click();
       await cents('step');
-      await button('Cambiar o quitar Rosas rojas').click();
+      await button('Cambiar Rosas rojas').click();
       await materials.fill('blanca');
       await title.waitFor();
       await page.getByRole('button', { name: /^Rosa blanca/ }).click();
@@ -156,11 +162,14 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await page.getByRole('button', { name: /^Papel de muestra/ }).click();
       await cents('add');
       await button('Ver las 6 flores e insumos').click();
-      await button('Cambiar o quitar Papel de muestra').click();
-      await button('Quitar Papel de muestra de esta cotización').click();
+      // P-03: «Quitar» vive en la fila y «Deshacer» ocupa el lugar de la línea, con el foco.
+      await button('Quitar Papel de muestra').click();
       await cents('replace');
-      await button('Deshacer: volver a poner Papel de muestra').click();
+      const undo = button('Deshacer: volver a poner Papel de muestra');
+      await focused(undo);
+      await undo.click();
       await cents('add');
+      await focused(button('Cambiar Papel de muestra'));
     });
 
     await suite.test('tamaño, temporada, precio y motivo con check', async () => {
@@ -171,8 +180,10 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await capture('edge-tamano');
       await option('Grande').click();
       await cents('size');
-      await button('Precios de temporada, No').click();
-      await option('Precios de temporada').click();
+      const season = page.getByRole('switch', { name: 'Precios de temporada' });
+      assert.equal(await season.getAttribute('aria-checked'), 'false');
+      await season.click();
+      assert.equal(await season.getAttribute('aria-checked'), 'true');
       await cents('season');
       await price.fill('480.15');
       await button('Ver tarjeta').click();
@@ -181,9 +192,11 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await cents('manual');
       await button('Motivo, Cliente recurrente').click();
       assert.equal(await option('Cliente recurrente').locator('svg').count(), 1);
+      // P-03: the reason lives below the rule prices and above the season switch, so choosing a price never moves them.
       const lastReason = await option('Otro').boundingBox();
-      const season = await button('Precios de temporada, Sí').boundingBox();
-      assert.ok(Math.abs(season.y - (lastReason.y + lastReason.height) - 12) < 1);
+      const rules = await page.getByRole('radiogroup', { name: 'Precios de tu regla' }).boundingBox();
+      const switchBox = await season.boundingBox();
+      assert.ok(rules.y + rules.height <= lastReason.y && lastReason.y + lastReason.height <= switchBox.y, JSON.stringify({ rules, lastReason, switchBox }));
       await capture('edge-motivo');
     });
 
@@ -358,7 +371,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       }
       assert.equal(await disabledQuantity.inputValue(), '13');
       assert.equal(await disabledPrice.inputValue(), '511.64');
-      assert.equal(await page.getByRole('radiogroup').count(), 0);
+      assert.equal(await page.getByRole('radiogroup', { name: 'Tamaño' }).count(), 0);
       await keep.click();
       await focused(back);
       assert.equal(await editor.getAttribute('inert'), null);
@@ -368,7 +381,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
 
     await suite.test('R-06 el teclado restaura el origen, cierra con Escape y recorre las opciones', async () => {
       await enter();
-      const first = button('Cambiar o quitar Rosas rojas');
+      const first = button('Cambiar Rosas rojas');
       await first.press('Enter');
       await focused(materials);
       await searchFrame(materials);
@@ -377,7 +390,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await first.press('Enter');
       await materials.fill('blanca');
       await page.getByRole('button', { name: /^Rosa blanca/ }).press('Enter');
-      await focused(button('Cambiar o quitar Rosa blanca'));
+      await focused(button('Cambiar Rosa blanca'));
       await add.press('Enter');
       await focused(materials);
       await button('Cancelar').press('Enter');
