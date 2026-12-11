@@ -3,7 +3,7 @@
 Runbook para #65 y #234, escrito por Claude (nube) a pedido del Orquestador. Base: `main` en `715a1b0` (merge de #257, 10 de diciembre de 2026, 23:41 MX).
 Los secretos aparecen solo por nombre. No ejecuta el traspaso: lo describe.
 
-**Actualización del 11 de diciembre:** alineada con la rama `nube/65-deploy-prod` (commit `17af3da`, todavía sin fusionar en main), que agrega `.github/workflows/deploy-produccion.yml`, `.github/workflows/vigilar-respaldo-produccion.yml`, `.github/workflows/apk-produccion.yml` y `product/server/scripts/produccion.mjs`, y permite que `product.yml` se llame desde otro flujo. Incluye las correcciones de la revisión del Orquestador. Lo que depende de esa rama dice **(nube/65)**: deja de ser propuesta cuando se fusione.
+**Actualización del 11 de diciembre:** alineada con la rama `nube/65-deploy-prod` (commit `17af3da`, todavía sin fusionar en main), que agrega `.github/workflows/deploy-produccion.yml`, `.github/workflows/vigilar-respaldo-produccion.yml`, `.github/workflows/apk-produccion.yml` y `product/server/scripts/produccion.mjs`, y permite que `product.yml` se llame desde otro flujo. Incluye las correcciones de la revisión del Orquestador. Lo que depende de esa rama dice **(nube/65)**: deja de ser propuesta cuando se fusione. La separación de paquetes de QA está en la rama `nube/65-paquete-qa` (commit `6f71c69`, sobre `17af3da`) y dice **(nube/65-paquete-qa)**.
 
 **Fuentes en main:** [`deploy-qa.yml`](../../../.github/workflows/deploy-qa.yml), [`release-apk.yml`](../../../.github/workflows/release-apk.yml), [`wrangler.jsonc`](../../../product/server/wrangler.jsonc), [`wrangler.app.jsonc`](../../../product/server/wrangler.app.jsonc), [`backup.ts`](../../../product/server/src/backup.ts), [`env.ts`](../../../product/server/src/env.ts), [`respaldo.mjs`](../../../product/server/scripts/respaldo.mjs), [06 Respaldo y restauración](06%20RESPALDO%20Y%20RESTAURACION.md), [Activar el despliegue y las Releases](../../engineering/ACTIVAR_DESPLIEGUE_Y_RELEASES.md), [README de la landing](../../../landing/README.md), [ADR-001 §13](../08-architecture-decision.md), [decisiones](../03-decisions.md) D-019, D-023, D-036, D-039, D-041 y D-051, issues #65 y #234.
 
@@ -134,7 +134,12 @@ El orden importa: primero el entorno y su regla de ramas, después los secretos.
   gh workflow run apk-produccion.yml --ref main -f tag=vX.Y.Z -f confirmar=produccion
   ```
 
-- **Mismo paquete, otra firma.** QA y producción comparten el identificador `com.residencia.maca` (`app.json`). Con otra llave de firma, el APK de producción no instala encima del de QA: hay que desinstalar, y eso borra lo local. Sincronizar antes (inferido del comportamiento de Android; el doc de activación lo advierte para «otra firma»).
+- **(nube/65-paquete-qa) Paquetes separados.** Producción conserva `com.residencia.maca`. El APK de vista previa (`release-apk.yml`) se compila con `APP_VARIANT=qa` y sale como `com.residencia.maca.qa`, con el nombre «MACA pruebas» y un ícono oscuro con la banda PRUEBAS. Los dos flujos revisan el paquete del APK antes de firmarlo. Las dos apps conviven en el mismo teléfono, cada una con sus datos, su llave de SQLCipher y sus avisos.
+  - El APK de QA ya instalado (`com.residencia.maca` con firma de QA) no se actualiza solo. La app de pruebas nueva aparece aparte y empieza vacía: hay que vincularla con la cuenta de QA.
+  - Ese APK viejo bloquea el de producción, porque tiene el mismo paquete con otra firma. Antes de instalar producción, sincronizarlo y desinstalarlo. Desinstalar borra lo local (inferido del comportamiento de Android).
+  - Firebase no depende del paquete: la app usa la API REST con la llave web y no trae `google-services.json`. No hay que registrar nada en Firebase. Solo fallaría si en Google Cloud la llave tuviera restricción «Apps de Android» (inferido: hoy QA entra sin enviar paquete ni huella, así que no la tiene).
+  - La firma de QA sirve igual para el paquete nuevo: no hace falta otro keystore.
+  - Las dos apps declaran el esquema `exp+maca` del cliente de desarrollo. Si se abre un enlace así, Android pregunta con cuál (inferido; no afecta el uso normal).
 
 ### 2.5 Landing (Pages) **[Ignacio + MACA]**
 
