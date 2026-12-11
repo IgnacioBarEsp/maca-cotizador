@@ -50,6 +50,7 @@ const qaRaw = () => ({
   QA_KV_NAMESPACE_ID: 'd'.repeat(32),
   QA_FIREBASE_PROJECT_ID: 'firebase-ficticio-qa',
   QA_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-qa.subdominio-ficticio.workers.dev',
+  QA_EXPO_PUBLIC_FIREBASE_API_KEY: 'LlaveFicticiaWebQa',
 });
 /** QA_SHA256_* como los sacaría el job del entorno «qa» con el mismo script. */
 const qaHashes = (raw = qaRaw()) => {
@@ -192,6 +193,7 @@ describe('separación de QA (Major 2)', () => {
       QA_KV_NAMESPACE_ID: prod.PROD_KV_NAMESPACE_ID.toUpperCase(),
       QA_FIREBASE_PROJECT_ID: prod.PROD_FIREBASE_PROJECT_ID.toUpperCase(),
       QA_EXPO_PUBLIC_API_URL: `${prod.PROD_EXPO_PUBLIC_API_URL.replace('https://worker', 'HTTPS://WORKER')}/`,
+      QA_EXPO_PUBLIC_FIREBASE_API_KEY: 'LlaveFicticiaWebQa',
     };
     const message = await problems({ ...prod, ...qaHashes(same) });
     for (const name of ['CLOUDFLARE_ACCOUNT_ID', 'WORKER_NAME', 'D1_DATABASE_NAME', 'D1_DATABASE_ID', 'KV_NAMESPACE_ID', 'FIREBASE_PROJECT_ID', 'EXPO_PUBLIC_API_URL']) {

@@ -14,9 +14,21 @@ Producción vive en la cuenta de Cloudflare de MACA y QA en la de desarrollo. El
 - **0.6.0.** Se sube la versión en vez de mover `v0.5.0`, que ya apunta a otro commit.
 - **Paquete de pruebas.** `release-apk.yml` firma `com.residencia.maca.qa`; por eso el primer APK de pruebas se instala aparte y no como actualización.
 
+- **Cada huella del mismo lugar que la usa.** El despliegue toma las de QA del entorno `qa`, como `deploy-qa.yml`. El APK toma la URL y la llave web de los secretos del repositorio (job sin entorno), como el job `build` de `release-apk.yml`, y la huella del certificado del entorno `qa`, como su job de firma.
+- **Llave de Firebase frente a QA y al Worker.** `revisar-firebase` falla si la llave de producción es la de QA o si Firebase dice que es de otro proyecto que `PROD_FIREBASE_PROJECT_ID`. Consulta `GET identitytoolkit.googleapis.com/v1/projects?key=…` con el origen de producción como `Referer`.
+- **Subdominio antes de D1.** `revisar-subdominio` lee `GET /accounts/{id}/workers/subdomain` con el token de despliegue y exige que el origen sea `<Worker>.<subdominio>.workers.dev`, antes de revisar y aplicar migraciones.
+- **Aviso con marca fija.** El issue real lleva `<!-- maca-aviso-respaldo-produccion -->` y se busca por esa marca. `probar_aviso` abre y cierra un issue de prueba con otra marca, sin entorno ni secretos, antes de encender `PRODUCCION_ACTIVA`.
+
 ## Risks / Trade-offs
 - La llave web de Firebase podría estar restringida por paquete (inferido que no): se confirma al iniciar sesión en «MACA pruebas» (guía 07, 2.4).
 - `actionlint` y `shellcheck` no se pudieron instalar: los pasos se revisaron con `bash -n` y pruebas de texto (SKIP no cuenta como PASS).
+
+## Known Limits
+- Que Identity Toolkit devuelva `projectId` a una llamada con solo la llave web es inferido de la referencia de Google; si no lo devuelve, `revisar-firebase` falla con un mensaje fijo y la guía 07 explica la comprobación a mano. No se probó contra Google.
+- Que el token de despliegue pueda leer el subdominio sale de la referencia de Cloudflare (Workers Scripts Write lo permite); no se probó contra Cloudflare.
+- Las respuestas de Google y Cloudflare se simulan en las pruebas; ningún flujo se ha ejecutado.
+- El generador de los íconos de prueba (Python con Pillow) no está en el repositorio; los PNG sí, y su contraste tiene prueba.
+- Los demás Minor de la segunda revisión (4) y de la tercera (6) quedan como límites conocidos, por decisión del Orquestador: no se corrigen en este change. Su lista está en las revisiones del Orquestador.
 
 ## Migration Plan
 1. Fusionar el PR. 2. Ignacio crea el entorno `produccion` y sus secretos (guía 07, 2.3). 3. Etiqueta `v0.6.0` en el commit de `main`. 4. `deploy-produccion.yml` y luego `apk-produccion.yml`.

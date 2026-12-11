@@ -28,3 +28,36 @@ Los otros cuatro Minor no se tocaron en esta ronda.
 
 ## Pendiente
 Revisión del Orquestador sobre la rama completa, primer despliegue, ensayo de reversa y la comprobación de la llave de Firebase en «MACA pruebas».
+
+## Tercera revisión
+Revisión del Orquestador sobre `f02d288`: 0 Blocker, 4 Major, 10 Minor.
+
+| Hallazgo | Arreglo |
+|---|---|
+| Major: llave de Firebase | `revisar-firebase`: distinta de QA y del proyecto del Worker (`PROD_FIREBASE_PROJECT_ID`), en el despliegue y en el APK |
+| Major: lugar de cada huella | Despliegue: entorno `qa`. APK: URL y llave de los secretos del repositorio (como `release-apk.yml` compila), certificado del entorno `qa` |
+| Major: subdominio | `revisar-subdominio` antes de revisar y aplicar migraciones |
+| Major: huellas en local | Guía 07, sección 2.3 |
+| Minor: marca del issue | `<!-- maca-aviso-respaldo-produccion -->`; búsqueda por la marca |
+| Minor: prueba del aviso | `probar_aviso` abre y cierra un issue de prueba sin leer producción |
+| Minor: contraste | Banda #BF4926: 5.0:1 (antes 4.02:1) |
+| Minor: «verificado» sin evidencia | Cinco evidencias pasan a pendiente; la PR ya no dice «verificados» |
+
+Los otros seis Minor quedan como límites conocidos (design.md).
+
+Pruebas de la tercera revisión: con el código de `f02d288`, 14 pruebas nuevas, **14 fallan**. Después pasan todas (resultados de la suite abajo).
+
+Resultados después del arreglo (copia local, datos ficticios):
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas nuevas de la tercera revisión | 14 de 14 pasan (antes 14 de 14 fallaban) |
+| Servidor: tsc, vitest | PASS, 155 de 155 |
+| Servidor: node --test | PASS, 102 de 102 |
+| App: tsc, vitest | PASS, 675 de 675 |
+| App: node --test | PASS, 16 de 16 |
+| YAML de los 3 flujos y `bash -n` de sus 25 pasos `run` | PASS |
+| `npm run openspec:validate` | PASS, 19 de 19 |
+| actionlint, shellcheck | SKIP: no instalados en la copia |
+| `sdd:ready:propose -- --issue 65` | SKIP: no se pudo leer el issue remoto |
+| Llamadas reales a Firebase y Cloudflare | SKIP: solo con respuestas simuladas; se prueban en el primer despliegue |

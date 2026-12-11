@@ -47,6 +47,7 @@ jobs:
     timeout-minutes: 5
     # Lee los valores de QA solo para sacar su SHA-256; producción nunca ve los valores. Si falta uno, es ERROR:
     # sin esa referencia no se puede saber si producción apunta a QA. IDs y nombres se comparan sin mayúsculas.
+    # Mismo lugar del que los toma deploy-qa.yml: el entorno «qa» (incluida la llave web con la que exporta la web).
     environment: qa
     defaults:
       run:
@@ -59,6 +60,7 @@ jobs:
       kv: ${{ steps.hash.outputs.kv_namespace_id }}
       firebase_project_id: ${{ steps.hash.outputs.firebase_project_id }}
       url: ${{ steps.hash.outputs.expo_public_api_url }}
+      firebase_key: ${{ steps.hash.outputs.expo_public_firebase_api_key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,6 +78,7 @@ jobs:
           QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
           QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
         run: |
           set -euo pipefail
           # Imprime solo «nombre=sha256»; si falta un valor de QA, falla y nombra la variable.
@@ -154,6 +157,17 @@ jobs:
           # Solo comprueba; el archivo se vuelve a armar en el paso de publicación y se borra al terminar.
           trap 'rm -f -- "$RUNNER_TEMP/validacion.jsonc"' EXIT
           node scripts/produccion.mjs configurar --salida "$RUNNER_TEMP/validacion.jsonc" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Comprobar la llave web de Firebase (distinta de QA y del proyecto del Worker)
+        working-directory: product/server
+        env:
+          PROD_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ needs.qa-huellas.outputs.firebase_key }}
+        run: |
+          set -euo pipefail
+          # Pregunta a Firebase de qué proyecto es la llave; imprime solo PASS o FAIL con mensajes fijos.
+          node scripts/produccion.mjs revisar-firebase | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Exportar web para producción
         working-directory: product/app
         env:
@@ -203,6 +217,12 @@ jobs:
           fi
           produccion() { node scripts/produccion.mjs "$@" --config "$config"; }
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
+
+          # Sin subdominio workers.dev, el Worker no se puede publicar: se comprueba antes de tocar D1.
+          if ! node scripts/produccion.mjs revisar-subdominio | tee -a "$GITHUB_STEP_SUMMARY"; then
+            echo "::error::La cuenta de producción no tiene el subdominio workers.dev del origen. No se migró nada."
+            exit 1
+          fi
 
           if ! wrangler deploy --dry-run >"$temporary/dry-run" 2>&1; then
             echo "::error::Wrangler no pudo empaquetar el Worker y la web."

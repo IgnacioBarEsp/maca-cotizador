@@ -9,9 +9,11 @@ name: Publicar APK de PRODUCCIÓN (MACA)
 # Secretos del entorno «produccion» (solo nombres):
 #   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL,
 #   PROD_ANDROID_KEYSTORE_BASE64, PROD_ANDROID_KEYSTORE_PASSWORD, PROD_ANDROID_KEY_ALIAS, PROD_ANDROID_KEY_PASSWORD
-# Para no compilar producción con valores de QA, el job «qa-huellas» (entorno «qa») saca el SHA-256 de la URL y de
-# la llave web de Firebase de QA y la huella del certificado de firma de QA; producción nunca ve los valores de QA.
-# Si falta una referencia de QA, es ERROR.
+# Para no compilar producción con valores de QA, cada huella sale del mismo lugar del que la toma release-apk.yml:
+# «qa-huellas-repositorio» (sin entorno, secretos del repositorio) saca el SHA-256 de la URL y de la llave web de
+# Firebase con las que compila el APK de QA, y «qa-huellas» (entorno «qa») la huella del certificado con el que lo
+# firma. Producción nunca ve los valores de QA. Si falta una referencia de QA, es ERROR. Además, la llave web de
+# producción tiene que ser del proyecto de Firebase del Worker (PROD_FIREBASE_PROJECT_ID).
 # Publica la Release «produccion-vX.Y.Z» (no es vista previa) con MACA-produccion-vX.Y.Z-arm64.apk y su SHA-256.
 
 on:
@@ -39,19 +41,46 @@ jobs:
     if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/product.yml
 
-  qa-huellas:
-    name: Huellas de QA para no compilar producción con ellas
+  qa-huellas-repositorio:
+    name: Huellas de la URL y la llave de QA (secretos del repositorio, como release-apk.yml)
     if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Lee los valores de QA solo para sacar huellas; los valores no salen de este job.
-    environment: qa
+    # Sin entorno a propósito: el job «build» de release-apk.yml compila con los secretos del repositorio.
     defaults:
       run:
         shell: bash
     outputs:
       expo_public_api_url: ${{ steps.huellas.outputs.expo_public_api_url }}
       expo_public_firebase_api_key: ${{ steps.huellas.outputs.expo_public_firebase_api_key }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - id: huellas
+        working-directory: product/server
+        env:
+          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+        run: |
+          set -euo pipefail
+          # Falla nombrando lo que falte; imprime solo «nombre=sha256».
+          node scripts/produccion.mjs huellas-qa --tipo apk >> "$GITHUB_OUTPUT"
+
+  qa-huellas:
+    name: Huella del certificado de firma de QA (entorno qa, como release-apk.yml)
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # El job «sign-and-release» de release-apk.yml firma con el almacén del entorno «qa».
+    environment: qa
+    defaults:
+      run:
+        shell: bash
+    outputs:
       firma: ${{ steps.huellas.outputs.firma }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -67,8 +96,6 @@ jobs:
       - id: huellas
         working-directory: product/server
         env:
-          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
-          QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           MACA_ALMACEN_CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           MACA_ALMACEN_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -77,8 +104,6 @@ jobs:
           umask 077
           temp=$(mktemp -d)
           trap 'rm -rf -- "$temp"' EXIT
-          # Falla nombrando lo que falte; imprime solo «nombre=sha256».
-          node scripts/produccion.mjs huellas-qa --tipo apk >> "$GITHUB_OUTPUT"
           if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/qa.p12" || [[ ! -s "$temp/qa.p12" ]]; then
             echo "::error::Falta el almacén de firma de QA (ANDROID_KEYSTORE_BASE64) o no es base64 válido. No se compiló nada."
             exit 1
@@ -87,7 +112,7 @@ jobs:
 
   configuration:
     name: Comprobar etiqueta y configuración de producción (error si falta)
-    needs: qa-huellas
+    needs: [qa-huellas-repositorio, qa-huellas]
     if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -148,9 +173,10 @@ jobs:
           PROD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
           PROD_ANDROID_KEY_ALIAS: ${{ secrets.PROD_ANDROID_KEY_ALIAS }}
           PROD_ANDROID_KEY_PASSWORD: ${{ secrets.PROD_ANDROID_KEY_PASSWORD }}
-          # Solo huellas de QA, del job «qa-huellas»; producción nunca ve los valores de QA.
-          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.expo_public_api_url }}
-          QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ needs.qa-huellas.outputs.expo_public_firebase_api_key }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          # Solo huellas de QA, de los jobs «qa-huellas-repositorio» y «qa-huellas»; producción nunca ve los valores.
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas-repositorio.outputs.expo_public_api_url }}
+          QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ needs.qa-huellas-repositorio.outputs.expo_public_firebase_api_key }}
           QA_FIRMA_SHA256: ${{ needs.qa-huellas.outputs.firma }}
         run: |
           set -euo pipefail
@@ -178,6 +204,8 @@ jobs:
             exit 1
           fi
           PROD_FIRMA_SHA256=${firma#firma=} node product/server/scripts/produccion.mjs revisar-apk | tee -a "$GITHUB_STEP_SUMMARY"
+          # La llave web tiene que ser del proyecto de Firebase del Worker de producción.
+          node product/server/scripts/produccion.mjs revisar-firebase | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Compilar APK arm64 de producción sin firmar

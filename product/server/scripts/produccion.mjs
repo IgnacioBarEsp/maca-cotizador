@@ -13,12 +13,17 @@
 //   node scripts/produccion.mjs configurar-lectura --salida <archivo>
 //       Copia mínima (nombre, cuenta y KV) para leer respaldo/estado con un token que solo lee KV.
 //   node scripts/produccion.mjs huellas-qa --tipo despliegue|apk
-//       En el entorno «qa»: imprime «nombre=sha256» de cada valor de QA normalizado; falla si falta alguno.
+//       Imprime «nombre=sha256» de cada valor de QA normalizado; falla si falta alguno. Corre donde QA usa
+//       esos valores: despliegue en el entorno «qa» (deploy-qa.yml), apk con los del repositorio (release-apk.yml).
 //   node scripts/produccion.mjs huella-firma --archivo <almacen.p12>
 //       Imprime «firma=<sha256 del certificado>» con MACA_ALMACEN_CLAVE y MACA_ALMACEN_ALIAS del entorno.
 //   node scripts/produccion.mjs revisar-apk
 //       Falla si la URL, la llave web de Firebase o el certificado de firma de producción son los de QA, o si
 //       falta una referencia de QA.
+//   node scripts/produccion.mjs revisar-firebase
+//       Falla si PROD_EXPO_PUBLIC_FIREBASE_API_KEY es la de QA o es de otro proyecto que PROD_FIREBASE_PROJECT_ID.
+//   node scripts/produccion.mjs revisar-subdominio
+//       Con el token de despliegue: la cuenta tiene subdominio workers.dev y el origen es el Worker en él.
 //   node scripts/produccion.mjs revisar-exportacion --dist <carpeta>
 //       Antes de migrar: index.html con la raíz y el paquete de JavaScript, y ese archivo existe. Imprime la ruta.
 //   node scripts/produccion.mjs version-anterior --config <archivo>
@@ -87,6 +92,8 @@ export const QA_SOURCES = {
     ['kv_namespace_id', 'QA_KV_NAMESPACE_ID', 'id'],
     ['firebase_project_id', 'QA_FIREBASE_PROJECT_ID', 'id'],
     ['expo_public_api_url', 'QA_EXPO_PUBLIC_API_URL', 'url'],
+    // La web de QA se exporta con la llave del entorno qa (deploy-qa.yml).
+    ['expo_public_firebase_api_key', 'QA_EXPO_PUBLIC_FIREBASE_API_KEY', 'firebase_key'],
   ],
   apk: [
     ['expo_public_api_url', 'QA_EXPO_PUBLIC_API_URL', 'url'],
@@ -122,6 +129,8 @@ const ALLOWED_OPTIONS = {
   'huella-firma': ['archivo'],
   'revisar-apk': [],
   'revisar-exportacion': ['dist'],
+  'revisar-firebase': [],
+  'revisar-subdominio': [],
   'confirmar-version': ['config', 'registro'],
   'estado-respaldo': ['config', 'max-horas'],
   'lista-cuentas': ACCOUNT_OPTIONS,
@@ -227,6 +236,95 @@ export function exportBundle(dist) {
   const file = normalize(join(dist, bundle));
   if (!file.startsWith(normalize(dist) + sep) || !existsSync(file)) throw new Error('exportacion_invalida: falta el archivo del paquete de JavaScript');
   return bundle;
+}
+
+/** Reads a JSON answer without trusting it; returns null when it is not JSON. */
+async function jsonOrNull(answer) {
+  try {
+    return JSON.parse(await answer.text());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Problems with the production Firebase web key: missing values, the same key as QA, or a key of another
+ * project than the Worker's. Asks Identity Toolkit which project the key belongs to (inferred from Google's
+ * reference: GET /v1/projects returns projectId). Never prints the key or Google's text.
+ */
+export async function firebaseProblems(env, fetchImpl) {
+  const problems = [];
+  for (const name of ['PROD_EXPO_PUBLIC_FIREBASE_API_KEY', 'PROD_FIREBASE_PROJECT_ID', 'PROD_EXPO_PUBLIC_API_URL']) {
+    if (!filled(env[name])) problems.push(`falta ${name}`);
+  }
+  const qa = env.QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY;
+  if (!filled(qa)) problems.push('falta la huella de QA QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY');
+  else if (!normalFingerprint(qa)) problems.push('QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY no es una huella SHA-256');
+  if (problems.length) return problems;
+  const key = normalizeForQa('firebase_key', env.PROD_EXPO_PUBLIC_FIREBASE_API_KEY);
+  if (sha256(key) === normalFingerprint(qa)) return ['PROD_EXPO_PUBLIC_FIREBASE_API_KEY es el mismo valor que QA'];
+  let origin;
+  try {
+    origin = new URL(env.PROD_EXPO_PUBLIC_API_URL.trim()).origin;
+  } catch {
+    return ['PROD_EXPO_PUBLIC_API_URL debe ser un origen HTTPS'];
+  }
+  let answer;
+  try {
+    // El Referer es el origen de producción: si la llave tiene restricción por sitio web, se respeta.
+    answer = await fetchImpl(`https://identitytoolkit.googleapis.com/v1/projects?key=${encodeURIComponent(key)}`, {
+      headers: { Referer: `${origin}/` },
+    });
+  } catch {
+    return ['no se pudo consultar Firebase (red); no se sabe de qué proyecto es la llave'];
+  }
+  if (answer.status !== 200) {
+    return [`Firebase rechazó la llave PROD_EXPO_PUBLIC_FIREBASE_API_KEY (HTTP ${Number(answer.status) || 0}); revisa la llave y sus restricciones (guía 07, 2.4)`];
+  }
+  const body = await jsonOrNull(answer);
+  const project = typeof body?.projectId === 'string' ? body.projectId : '';
+  if (!project.trim()) return ['Firebase no dijo a qué proyecto pertenece la llave; compruébalo a mano (guía 07, 2.4)'];
+  if (normalizeForQa('id', project) !== normalizeForQa('id', env.PROD_FIREBASE_PROJECT_ID)) {
+    return ['PROD_EXPO_PUBLIC_FIREBASE_API_KEY es de otro proyecto de Firebase que PROD_FIREBASE_PROJECT_ID (el del Worker)'];
+  }
+  return [];
+}
+
+/**
+ * Problems with the account's workers.dev subdomain: it must exist and the production origin must be the
+ * Worker on it. Asks Cloudflare's API (GET /accounts/{id}/workers/subdomain) with the deploy token.
+ */
+export async function subdomainProblems(env, fetchImpl) {
+  const problems = [];
+  for (const name of ['CLOUDFLARE_API_TOKEN', 'PROD_CLOUDFLARE_ACCOUNT_ID', 'PROD_WORKER_NAME', 'PROD_EXPO_PUBLIC_API_URL']) {
+    if (!filled(env[name])) problems.push(`falta ${name}`);
+  }
+  if (problems.length) return problems;
+  const account = env.PROD_CLOUDFLARE_ACCOUNT_ID.trim();
+  if (!HEX32.test(account)) return ['PROD_CLOUDFLARE_ACCOUNT_ID no parece un ID de cuenta (32 hexadecimales)'];
+  let host;
+  try {
+    host = new URL(env.PROD_EXPO_PUBLIC_API_URL.trim()).hostname.toLowerCase();
+  } catch {
+    return ['PROD_EXPO_PUBLIC_API_URL debe ser un origen HTTPS'];
+  }
+  let answer;
+  try {
+    answer = await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${account}/workers/subdomain`, {
+      headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN.trim()}` },
+    });
+  } catch {
+    return ['no se pudo consultar Cloudflare (red); no se sabe si la cuenta tiene subdominio workers.dev'];
+  }
+  const body = answer.status === 200 ? await jsonOrNull(answer) : null;
+  const subdomain = body?.success === true && typeof body.result?.subdomain === 'string' ? body.result.subdomain.trim().toLowerCase() : '';
+  if (!subdomain) {
+    return [`la cuenta no tiene subdominio workers.dev registrado o el token no puede leerlo (HTTP ${Number(answer.status) || 0}); regístralo en Workers & Pages (guía 07, 2.1)`];
+  }
+  if (host !== `${env.PROD_WORKER_NAME.trim().toLowerCase()}.${subdomain}.workers.dev`) {
+    return ['PROD_EXPO_PUBLIC_API_URL no es el subdominio workers.dev de la cuenta con PROD_WORKER_NAME'];
+  }
+  return [];
 }
 
 /**
@@ -544,7 +642,7 @@ function required(parsed, name) {
   return parsed[name];
 }
 
-export async function main(argv, { env = process.env, print = console.log, run = runWrangler, now = new Date(), cwd = process.cwd() } = {}) {
+export async function main(argv, { env = process.env, print = console.log, run = runWrangler, now = new Date(), cwd = process.cwd(), fetch: fetchImpl = globalThis.fetch } = {}) {
   const [command, ...rest] = argv;
   if (!Object.hasOwn(ALLOWED_OPTIONS, command ?? '')) throw new Error(`comando_desconocido: usa ${Object.keys(ALLOWED_OPTIONS).join(', ')}`);
   const parsed = options(rest, ALLOWED_OPTIONS[command]);
@@ -610,6 +708,24 @@ export async function main(argv, { env = process.env, print = console.log, run =
       return 1;
     }
     print('PASS APK de producción: URL, llave web de Firebase y certificado de firma distintos de QA.');
+    return 0;
+  }
+  if (command === 'revisar-firebase') {
+    const problems = await firebaseProblems(env, fetchImpl);
+    if (problems.length) {
+      print(`FAIL llave web de Firebase de producción:\n- ${problems.join('\n- ')}`);
+      return 1;
+    }
+    print('PASS llave web de Firebase: distinta de QA y del mismo proyecto que el Worker (PROD_FIREBASE_PROJECT_ID).');
+    return 0;
+  }
+  if (command === 'revisar-subdominio') {
+    const problems = await subdomainProblems(env, fetchImpl);
+    if (problems.length) {
+      print(`FAIL subdominio workers.dev:\n- ${problems.join('\n- ')}`);
+      return 1;
+    }
+    print('PASS subdominio workers.dev registrado y origen de producción en él.');
     return 0;
   }
   if (command === 'revisar-exportacion') {

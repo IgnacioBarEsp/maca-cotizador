@@ -6,10 +6,12 @@
 - [x] 1.4 Vigilante del respaldo con token de solo lectura, avisos fijos y búsqueda en todas las páginas.
 - [x] 1.5 Compuerta de migraciones con `UPDATE` con espacios y `ON CONFLICT DO UPDATE`; exportación revisada antes de D1.
 - [x] 1.6 `sdkmanager` con `pipefail`; etiqueta existente comprobada; versión 0.6.0.
+- [x] 1.7 Llave de Firebase comparada con QA y con el proyecto del Worker; huellas de QA del mismo lugar que las usa; subdominio comprobado antes de D1.
+- [x] 1.8 Aviso con marca fija y prueba del aviso antes de encenderlo; banda PRUEBAS con contraste 5.0:1.
 
 ## 2. Pruebas
 
-- [x] 2.1 Pruebas nuevas que fallan antes del arreglo (29 de 34) y pasan después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
+- [x] 2.1 Pruebas nuevas que fallan antes del arreglo (29 de 34 en la segunda revisión, 14 de 14 en la tercera) y pasan después ([E-069](../../../docs/residencia/evidence/E-069-produccion-segunda-revision.md)).
 - [x] 2.2 Servidor: Vitest 155 de 155 y node --test 90 de 90; app: 675 de 675, `tsc` sin errores.
 
 ## 3. Cierre

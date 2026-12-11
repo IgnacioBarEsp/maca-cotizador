@@ -105,7 +105,7 @@
       "id": "configuration-validation",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Pruebas de separación de QA y revisar-configuracion; YAML de los flujos parseado.",
+      "justification": "Pruebas de separación de QA, llave de Firebase y subdominio con respuestas simuladas; YAML de los flujos parseado. Sin llamadas reales a Google ni Cloudflare.",
       "profileCondition": null
     },
     {
@@ -133,14 +133,14 @@
       "id": "component-or-interaction-tests",
       "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "App: Vitest 675 de 675 (incluye la versión 0.6.0 en Ayuda) y tsc sin errores.",
+      "justification": "App: Vitest 675 de 675 y tsc sin errores; contraste de la banda PRUEBAS 5.0:1 (prueba qa-icon-contrast).",
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
+      "status": "passed",
       "evidence": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "El ícono y el nombre de «MACA pruebas» se revisan en el S21 (guion #254).",
+      "justification": "Banda PRUEBAS: texto blanco sobre #BF4926, 5.0:1 (mínimo 4.5:1), medido en los dos PNG por qa-icon-contrast.test.mjs.",
       "profileCondition": null
     },
     {
@@ -178,33 +178,33 @@
     {
       "id": "product-surface-review",
       "kind": "manual",
-      "status": "verified",
+      "status": "pending",
       "ref": "openspec/changes/prepare-production-deployment/tasks.md",
-      "justification": "Superficies cubiertas por las tareas 1.1 a 3.2.",
+      "justification": "Las tareas 1.1 a 3.2 cubren las superficies; falta que otra persona lo confirme en la revisión de la rama.",
       "profileCondition": null
     },
     {
       "id": "threat-model",
       "kind": "manual",
-      "status": "verified",
+      "status": "pending",
       "ref": "openspec/changes/prepare-production-deployment/design.md",
-      "justification": "Riesgo principal: producción apuntando a QA o un aviso con texto de producción.",
+      "justification": "Riesgos escritos en design.md (producción apuntando a QA, texto de producción en un issue); sin revisión aparte.",
       "profileCondition": null
     },
     {
       "id": "privilege-review",
       "kind": "manual",
-      "status": "verified",
+      "status": "pending",
       "ref": "openspec/changes/prepare-production-deployment/design.md",
-      "justification": "Vigilante con token de solo lectura de KV.",
+      "justification": "El vigilante pide un token de solo lectura de KV; no se ha creado ni probado con Cloudflare.",
       "profileCondition": null
     },
     {
       "id": "recovery-path-verification",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
-      "justification": "Baja repetible tras un corte.",
+      "ref": "product/server/scripts/produccion-correcciones.test.mjs",
+      "justification": "Prueba con D1 local: repetir la baja tras un corte revoca los dispositivos que quedaron.",
       "profileCondition": null
     },
     {
@@ -234,9 +234,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "verified",
+      "status": "pending",
       "ref": "docs/residencia/guia/07 PRODUCCION Y TRASPASO.md",
-      "justification": "La guía marca qué hace Ignacio y qué hace MACA.",
+      "justification": "La guía marca qué hace Ignacio y qué hace MACA; nadie más la ha leído todavía.",
       "profileCondition": null
     },
     {
@@ -244,15 +244,15 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/prepare-production-deployment/design.md",
-      "justification": "Versión 0.6.0 en vez de mover v0.5.0; paquete de pruebas aparte.",
+      "justification": "Las decisiones están escritas en design.md: 0.6.0 en vez de mover v0.5.0, paquete de pruebas aparte y límites conocidos.",
       "profileCondition": null
     },
     {
       "id": "budget-and-license-approval",
       "kind": "manual",
-      "status": "verified",
+      "status": "pending",
       "ref": "openspec/changes/prepare-production-deployment/proposal.md",
-      "justification": "Sin servicios de pago ni dependencias nuevas.",
+      "justification": "Sin servicios de pago ni dependencias nuevas; MACA no lo ha aprobado.",
       "profileCondition": null
     },
     {
@@ -306,7 +306,7 @@
     "status": "pending",
     "ref": "docs/residencia/evidence/E-069-produccion-segunda-revision.md",
     "blockers": 0,
-    "majors": 5
+    "majors": 4
   },
   "exceptions": []
 }

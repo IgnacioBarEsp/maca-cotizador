@@ -30,16 +30,18 @@ describe('APK de producción', () => {
     assert.ok(!/PROD_ANDROID_KEYSTORE_BASE64" == "\$QA_ANDROID_KEYSTORE_BASE64/.test(text));
     const qa = job(text, 'qa-huellas');
     assert.match(qa, /environment: qa/);
-    assert.match(qa, /produccion\.mjs huellas-qa --tipo apk/);
     assert.match(qa, /produccion\.mjs huella-firma/);
     assert.match(qa, /ANDROID_KEYSTORE_BASE64: \$\{\{ secrets\.ANDROID_KEYSTORE_BASE64 \}\}/);
-    assert.match(qa, /QA_EXPO_PUBLIC_FIREBASE_API_KEY: \$\{\{ secrets\.EXPO_PUBLIC_FIREBASE_API_KEY \}\}/);
+    // Tercera revisión: la URL y la llave salen de los secretos del repositorio, como en release-apk.yml.
+    const repo = job(text, 'qa-huellas-repositorio');
+    assert.match(repo, /produccion\.mjs huellas-qa --tipo apk/);
+    assert.match(repo, /QA_EXPO_PUBLIC_FIREBASE_API_KEY: \$\{\{ secrets\.EXPO_PUBLIC_FIREBASE_API_KEY \}\}/);
     const configuration = job(text, 'configuration');
-    assert.match(configuration, /needs: qa-huellas/);
+    assert.match(configuration, /needs: \[qa-huellas-repositorio, qa-huellas\]/);
     assert.match(configuration, /produccion\.mjs huella-firma/);
     assert.match(configuration, /produccion\.mjs revisar-apk/);
     assert.match(configuration, /QA_FIRMA_SHA256: \$\{\{ needs\.qa-huellas\.outputs\.firma \}\}/);
-    assert.match(configuration, /QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: \$\{\{ needs\.qa-huellas\.outputs\.expo_public_firebase_api_key \}\}/);
+    assert.match(configuration, /QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: \$\{\{ needs\.qa-huellas-repositorio\.outputs\.expo_public_firebase_api_key \}\}/);
     assert.ok(!/secrets\.ANDROID_KEYSTORE_BASE64/.test(configuration), 'producción no lee el almacén de QA');
   });
 

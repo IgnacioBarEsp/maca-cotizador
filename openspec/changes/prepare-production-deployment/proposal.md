@@ -8,6 +8,7 @@ MACA necesita un camino de producción separado de QA, manual y reversible, ante
 - Vigilante del respaldo con un token que solo lee KV y avisos de texto fijo; busca el issue de aviso en todas las páginas.
 - Compuerta de migraciones: también detecta `UPDATE` con espacios alrededor del punto y `ON CONFLICT ... DO UPDATE`; la exportación web se revisa antes de tocar D1.
 - APK: el resultado de `sdkmanager` se conserva con `pipefail`; una etiqueta `produccion-vX.Y.Z` que ya existe en otro commit detiene el flujo.
+- Tercera revisión (0 Blocker, 4 Major, 10 Minor): la llave web de Firebase se compara con QA y con el proyecto del Worker; cada huella de QA sale del mismo lugar que la usa (entorno `qa` o repositorio); el subdominio `workers.dev` se comprueba antes de migrar D1; el aviso tiene marca fija y se puede probar antes de encenderlo; la banda PRUEBAS pasa a 5.0:1.
 - La app pasa a 0.6.0 (la etiqueta `v0.5.0` ya existe en otro commit) y el APK de pruebas usa `com.residencia.maca.qa` («MACA pruebas»).
 
 ## Capabilities
