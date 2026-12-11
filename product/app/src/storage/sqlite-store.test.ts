@@ -45,6 +45,18 @@ describe('contrato de RecordStore: adaptador SQLite (lógica SQL en Node, sin SQ
     });
   }
 
+  it('#262: el borrado de una app vieja no alcanza lo apartado', async () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(SCHEMA);
+    const store = new SqliteRecordStore(expoLike(db) as never);
+    await store.setMeta({ deviceId: 'D-nueva' });
+    await store.setAside('apartado');
+    // The wipe of the app before #262 part B, as it ran on a sign-in with another account.
+    for (const table of ['records', 'outbox', 'failed', 'conflicts', 'meta']) db.exec(`DELETE FROM ${table}`);
+    expect(await store.getMeta('deviceId')).toBeNull();
+    expect(await store.getAside()).toBe('apartado');
+  });
+
   it('una escritura que falla a la mitad deja la base como estaba (ROLLBACK)', async () => {
     const store = openStore();
     await store.setMeta({ cursor: '1' });

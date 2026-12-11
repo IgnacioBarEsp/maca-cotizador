@@ -23,6 +23,26 @@ import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
 import { createLastPullStore } from '../../src/shell/syncRefresh';
+import { maskEmail, switchWarning } from '../../src/shell/accountLink';
+import type { RecoveredEntry } from '../../src/sync/recovered';
+
+// «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
+// account kept aside, and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
+// link() does; ?cambio=lento answers after LINK_DELAY, to leave the screen before it ends. Fictitious data only (D-031).
+const screenFlags = new URL(location.href).searchParams;
+const RECOVERED: RecoveredEntry[] = [
+  { entity: 'order', id: 'pedido-ficticio', label: 'Pedido D1-0007' },
+  { entity: 'payment', id: 'pago-ficticio', label: 'Pago de $350.00' },
+];
+type Parked = { uid: string; account: string | null; canSignIn: boolean; parkedAt: string; unsent: string };
+const PARKED: Parked[] = [{
+  uid: 'cuenta-ficticia-b', account: maskEmail('bety.ficticia@floreria-con-un-dominio-largo-ficticio.com'), canSignIn: true,
+  parkedAt: '2026-12-08T18:00:00Z', unsent: '2 pedidos y 1 pago',
+}];
+const SWITCH_PROMPT = { account: maskEmail('ana.ficticia@floreria-con-un-dominio-largo-ficticio.com'), needsEmail: false, unsent: '2 pedidos y 1 pago' };
+const LINK_DELAY = 1500;
+// The password the fixture takes as another account's, to walk «Esa contraseña es de otra cuenta».
+const OTHER_PASSWORD = 'otra-cuenta';
 
 const transport = new UnlinkedTransport();
 // With ?guardado the records live in the browser's own store, the one of the web app, so a reload is a closed app.
@@ -173,6 +193,14 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
+  const [recovered, setRecovered] = useState<RecoveredEntry[]>(screenFlags.has('recuperado') ? RECOVERED : []);
+  const [parked, setParked] = useState<Parked[]>(screenFlags.has('apartado') ? PARKED : []);
+  const [switchPrompt, setSwitchPrompt] = useState<typeof SWITCH_PROMPT | null>(null);
+  // What the screen asked of the session, so the walkthrough checks the keep went with the e-mail she typed.
+  const [links, setLinks] = useState<{ email: string; keepUnsent: boolean }[]>([]);
+  browser.accountFixture = () => ({
+    recovered: recovered.map(({ label }) => label), parked: parked.map(({ uid }) => uid), switchPrompt: switchPrompt !== null, links,
+  });
   const specialDates = useSyncExternalStore(dateStore.subscribe, dateStore.getSnapshot);
   useEffect(() => { void dateStore.load(); }, []);
   // With ?avisos, the rejected changes and the conflict of the store; without it, the lists the other walkthroughs fill.
@@ -224,6 +252,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   };
   if (!fonts || !data) return null;
   const api = {
+    busy: false, report: null, web: null,
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
@@ -235,6 +264,51 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
     erasingFailed: new Map(),
     lastPull,
+    // Every session field «Tu cuenta y este teléfono» reads (DeviceScreen), so its walkthrough draws what the app draws.
+    sync: async () => true,
+    link: async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}) => {
+      setLinks((current) => [...current, { email, keepUnsent }]);
+      if (!screenFlags.has('cambio') || !email || !password) {
+        setMessage('En esta prueba no se entra a ninguna cuenta.');
+        return false;
+      }
+      if (screenFlags.get('cambio') === 'lento') await new Promise((resolve) => setTimeout(resolve, LINK_DELAY));
+      // As the app: another account with this phone's unsent work opens the decision and refuses until she answers it.
+      if (!keepUnsent) {
+        setSwitchPrompt(SWITCH_PROMPT);
+        setMessage(switchWarning(3));
+        return false;
+      }
+      setSwitchPrompt(null);
+      setMessage('');
+      return true;
+    },
+    recovered,
+    dismissRecovered: async (entity: string, id: string) => {
+      setRecovered((current) => current.filter((entry) => entry.entity !== entity || entry.id !== id));
+      return true;
+    },
+    switchPrompt,
+    clearSwitchPrompt: () => setSwitchPrompt(null),
+    returnToPrevious: async (password: string) => {
+      if (!password) return false;
+      setSwitchPrompt(null);
+      return true;
+    },
+    parked,
+    signInParked: async (uid: string, password: string) => {
+      if (!password) return false;
+      setParked((current) => current.filter((entry) => entry.uid !== uid));
+      return true;
+    },
+    discardParked: async (uid: string, password: string) => {
+      if (password === OTHER_PASSWORD) {
+        setMessage('Esa contraseña es de otra cuenta. No se borró nada.');
+        return false;
+      }
+      setParked((current) => current.filter((entry) => entry.uid !== uid));
+      return true;
+    },
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {

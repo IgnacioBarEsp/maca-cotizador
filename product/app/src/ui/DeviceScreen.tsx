@@ -1,13 +1,16 @@
 // Account access, saving state and changes that need review.
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { changesPricing } from '../../../shared/src/protocol/types';
+import { formatShopDate } from '../catalog/format';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
+import { recoveredSection } from '../sync/recovered';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, conflictNoticeAction, failedGroupNotice, failedGroups, failedNoticeAction } from './deviceNotices';
-import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
+import { SWITCH_COPY } from './switchCopy';
+import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Title, useBack, styles as kit } from './kit';
 import { color, space, type } from './theme';
 import { UndoLine, useControlFocus } from './UndoLine';
 import { useDeferredNotices } from './useDeferredNotices';
@@ -21,16 +24,63 @@ const STATE_NAMES: Record<string, string> = {
   update_required: 'hay que actualizar la app',
 };
 
+
+function focusOn(control: View | null) {
+  if (!control) return;
+  control.focus();
+  if (Platform.OS !== 'web') {
+    const tag = findNodeHandle(control);
+    if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
+  }
+}
+
+/** Who asked for the switch decision on this screen: the sign-in form, or the owner of some parked work (#262). */
+type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
+
 export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPrices }: {
   api: SessionApi; active?: boolean; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenPrices: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // P-13: «Volver a la cuenta anterior» opens its password here; its e-mail stays hidden (#262, Codex).
+  const [returning, setReturning] = useState(false);
+  const [previousEmail, setPreviousEmail] = useState('');
+  const [previousPassword, setPreviousPassword] = useState('');
+  // P-13: the parked work whose owner is signing in, to send it or to erase it with that account's password.
+  const [owner, setOwner] = useState<string | null>(null);
+  const [ownerPassword, setOwnerPassword] = useState('');
+  const [confirmParked, setConfirmParked] = useState<string | null>(null);
+  const parkedRows = useRef(new Map<string, View>()).current;
+  const decision = useRef<View>(null);
   useBack(onDone, api.phase === 'lista');
   const linked = api.session?.linkedCode ?? null;
-  const needsLink = !linked || api.report?.state === 'needs_password';
+  // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
+  // the form, or a parked account's password. A decision this screen did not ask for, because she left «Tu cuenta» and
+  // came back, or a sign-in ended after the screen closed, has none of them here, so «Dejar pendiente y entrar» could not
+  // work. The screen closes it, as «Usar otra cuenta» does, and shows the form: nothing is erased or linked.
+  const [asker, setAsker] = useState<DecisionAsker | null>(null);
+  const stray = api.switchPrompt !== null && asker === null;
+  const prompt = stray ? null : api.switchPrompt;
+  const keepReady = asker?.kind === 'parked' ? ownerPassword !== '' : email.trim() !== '' && password !== '';
+  // When the decision appears the sign-in form folds and the focus moves to the decision (#262, Codex).
+  const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
+  const lost = recoveredSection(api.recovered);
+  // The switch question is drawn below with what waits; the same words on top would say it twice.
+  const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
+  const today = new Date();
+
+  useLayoutEffect(() => {
+    if (!stray) return;
+    api.clearSwitchPrompt();
+    if (api.message.startsWith(SWITCH_COPY.heading)) api.setMessage('');
+  }, [stray]);
+
+  useLayoutEffect(() => {
+    if (prompt) focusOn(decision.current);
+    else setReturning(false);
+  }, [prompt]);
 
   const dataScope = api.session?.dataScope;
   const inOrders = (entry: (typeof api.failed)[number]) => !!rejectedOrderCapture(entry) || paymentsToReview.has(entry.op.opId);
@@ -42,7 +92,9 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
     const opIds = entries.map(({ op }) => op.opId);
     return { key, entries, erased, opIds, about: [erased ? 'borra' : 'quita', ...opIds].join() };
   });
-  const { notices, take, undo } = useDeferredNotices({ active, locked: api.phase !== 'lista', shown: new Map(failed.map(({ key, about }) => [key, about])) });
+  // #262 (M3): its rows go away like any other notice here, with «Deshacer» until she leaves the screen (P-07).
+  const shown = new Map([...failed.map(({ key, about }): [string, string] => [key, about]), ...(lost?.rows ?? []).map(({ key }): [string, string] => [key, key])]);
+  const { notices, take, undo } = useDeferredNotices({ active, locked: api.phase !== 'lista', shown });
   const { control, focus } = useControlFocus();
   const takeAway = (key: string, notice: NonNullable<Parameters<typeof take>[1]>) => { take(key, notice); focus(key); };
   const undoLine = (key: string) => {
@@ -50,9 +102,32 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
     return notice && <UndoLine key={key} text={notice.text} spoken={notice.spoken} controlRef={control(key)} onUndo={() => { undo(key); focus(key); }} />;
   };
 
-  const link = async () => {
-    const ok = await api.link(email, password);
+  const link = async (keepUnsent = false) => {
+    setAsker({ kind: 'form' });
+    const ok = await api.link(email, password, { keepUnsent });
     if (ok) setPassword('');
+  };
+  const goBack = async () => {
+    const ok = await api.returnToPrevious(previousPassword, previousEmail);
+    if (ok) {
+      setPreviousPassword('');
+      setPassword('');
+    }
+  };
+  const enterParked = async (uid: string, keepUnsent = false) => {
+    setAsker({ kind: 'parked', uid });
+    const ok = await api.signInParked(uid, ownerPassword, { keepUnsent });
+    if (ok) {
+      setOwnerPassword('');
+      setOwner(null);
+    }
+  };
+  const eraseParked = async (uid: string) => {
+    const ok = await api.discardParked(uid, ownerPassword);
+    if (ok) {
+      setOwnerPassword('');
+      setOwner(null);
+    }
   };
 
   return (
@@ -60,7 +135,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
       <BackBar label="Ajustes" onPress={onDone} />
       <Screen>
         <Title>Tu cuenta y este teléfono</Title>
-        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+        {showMessage && <Notice tone="error">{api.message}</Notice>}
         <View style={styles.account}>
           <Heading>Tu cuenta</Heading>
           {linked ? (
@@ -74,16 +149,101 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
             </>
-          ) : (
+          ) : !prompt && (
             <ActionRows>
               <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
             </ActionRows>
+          )}
+          {/* #262, P-13 (alternative C with Codex's changes): another account never erases the previous account's work. The
+              account signing in has not proved it is the previous one, so the decision shows only how much waits. */}
+          {prompt && (
+            <View style={styles.decision}>
+              {/* The focus lands on the question and what waits; the rows below stay reachable one by one. */}
+              <View ref={decision} style={styles.decision} tabIndex={-1} accessible accessibilityRole="header"
+                accessibilityLabel={`${SWITCH_COPY.heading}. ${SWITCH_COPY.waiting(prompt.unsent, prompt.account)}`}>
+                <Heading>{SWITCH_COPY.heading}</Heading>
+                <Body>{SWITCH_COPY.waiting(prompt.unsent, prompt.account)}</Body>
+              </View>
+              <ActionRows>
+                <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.back} disabled={api.busy} onPress={() => setReturning(true)} />
+                <ActionRow tone="blue" label={SWITCH_COPY.keep} disabled={api.busy || !keepReady}
+                  onPress={() => void (asker?.kind === 'parked' ? enterParked(asker.uid, true) : link(true))} />
+              </ActionRows>
+              <Body muted>{SWITCH_COPY.keepNote}</Body>
+              {returning && (
+                <>
+                  {prompt.needsEmail && <Field label="Correo de la cuenta anterior" value={previousEmail} onChangeText={setPreviousEmail} autoCapitalize="none" keyboardType="email-address" />}
+                  <Field label={SWITCH_COPY.backPassword} value={previousPassword} onChangeText={setPreviousPassword} secureTextEntry autoFocus
+                    onSubmitEditing={() => void goBack()} />
+                  <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.backEnter} onPress={() => void goBack()}
+                    disabled={api.busy || previousPassword === '' || (prompt.needsEmail && previousEmail.trim() === '')} />
+                </>
+              )}
+              <ActionRows>
+                <ActionRow label={SWITCH_COPY.other} disabled={api.busy} onPress={() => { api.clearSwitchPrompt(); api.setMessage(''); }} />
+              </ActionRows>
+            </View>
           )}
           <Body muted>
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
             {api.report ? ` Estado: ${STATE_NAMES[api.report.state] ?? api.report.state}.` : ''}
           </Body>
         </View>
+
+        {/* P-13: work of other accounts kept on this phone. Only that account can send it or erase it: both ask for its
+            password, and erasing asks again in the house window with «Conservar» first (#262, Codex). */}
+        {api.parked.length > 0 && (
+          <View style={styles.section}>
+            <Heading>{SWITCH_COPY.parkedHeading}</Heading>
+            {api.parked.map((entry) => (
+              <View key={entry.uid} style={styles.entry}>
+                <Body>{SWITCH_COPY.parked(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>
+                {owner === entry.uid ? (
+                  <>
+                    <Field label={SWITCH_COPY.parkedPassword} value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry autoFocus
+                      onSubmitEditing={() => void enterParked(entry.uid)} />
+                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.parkedEnter} onPress={() => void enterParked(entry.uid)}
+                      disabled={api.busy || ownerPassword === ''} />
+                    <ActionRows>
+                      <ActionRow tone="danger" label={SWITCH_COPY.erase} disabled={api.busy || ownerPassword === ''}
+                        ref={(row) => { if (row) parkedRows.set(entry.uid, row); }} onPress={() => setConfirmParked(entry.uid)} />
+                    </ActionRows>
+                    <ConfirmWindow open={confirmParked === entry.uid} anchor={() => parkedRows.get(entry.uid)} side="above" disabled={api.busy}
+                      label={SWITCH_COPY.eraseQuestion(entry.unsent)}
+                      raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>{SWITCH_COPY.erase}</Text></View>}
+                      choices={[
+                        { label: SWITCH_COPY.keepChoice, onPress: () => undefined },
+                        { label: SWITCH_COPY.eraseChoice, danger: true, onPress: () => void eraseParked(entry.uid) },
+                      ]}
+                      onClose={() => setConfirmParked(null)} />
+                  </>
+                ) : (
+                  <ActionRows>
+                    <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.parkedOpen} disabled={api.busy || !entry.canSignIn}
+                      onPress={() => { setOwner(entry.uid); setOwnerPassword(''); }} />
+                  </ActionRows>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* #262 (M3): what a restore of the account took away, kept here to capture again. */}
+        {lost && (
+          <View style={styles.section}>
+            <Heading>{lost.heading}</Heading>
+            <Body muted>{lost.intro}</Body>
+            {lost.rows.map((row) => undoLine(row.key) ?? (
+              <View key={row.key} style={styles.entry}>
+                <Body>{row.label}</Body>
+                <ActionRows>
+                  <ActionRow ref={control(row.key)} label={row.action}
+                    onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id) })} />
+                </ActionRows>
+              </View>
+            ))}
+          </View>
+        )}
 
         {/* #204, alternative A: the sections sit on the cream like «Tu cuenta»; their title and rows order them. */}
         {api.failed.length > 0 && (
@@ -92,11 +252,12 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             {failed.map(({ key, entries, erased, opIds, about }) => {
               const entry = entries[0]!;
               const action = failedNoticeAction(entries, erased);
+              const notice = failedGroupNotice(entries);
               return undoLine(key) ?? (
               <View key={key} style={styles.entry}>
-                <Body>{failedGroupNotice(entries)}</Body>
+                <Body>{notice}</Body>
                 {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
-                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                  : paymentsToReview.has(entry.op.opId) ? (notice.includes('en Pedidos.') ? null : <Body muted>Revisa este pago en Pedidos.</Body>)
                   : action.datum !== '' ? <Text style={type.small}>{action.datum}</Text> : null}
                 <ActionRows>
                   {entries.some(({ op }) => changesPricing(op.entity, op.fields)) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
@@ -143,4 +304,5 @@ const styles = StyleSheet.create({
   account: { gap: space.md },
   section: { gap: space.md },
   entry: { gap: space.sm },
+  decision: { gap: space.md },
 });

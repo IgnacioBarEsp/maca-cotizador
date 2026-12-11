@@ -171,6 +171,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     draftStaleLines({ ...current, status: 'borrador' }, catalog.materials).length,
   ) : null;
   const toReview = draft && staleNotice !== null;
+  // #262 (q1): without the catalog loaded nobody compared the prices. Sending stays possible, but the screen says so.
+  const unchecked = wasWaiting.current && !catalog;
+  const UNCHECKED_NOTICE = 'No pude revisar si cambiaron tus precios porque tu catálogo no ha cargado. Puedes enviarla igual.';
   const shareable = Boolean(current.clientId && shared && canShareQuote(current, now));
   const prepared = photoSettled && image && image.content === shared && image.layout === cardLayout && image.photo === cardPhoto
     ? image.result
@@ -379,7 +382,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     restoreFallbackFocus.current = true;
     setSentNote(null);
     setUnsent(current);
-    if (staleNotice === null) setFeedback({ tone: 'info', message: expired ? 'Quedó lista para enviar, con vigencia nueva.' : 'Quedó lista para enviar.' });
+    if (staleNotice === null && !unchecked) setFeedback({ tone: 'info', message: expired ? 'Quedó lista para enviar, con vigencia nueva.' : 'Quedó lista para enviar.' });
   });
 
   const copyForEditing = () => perform(async () => {
@@ -573,6 +576,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         )}
         {primaryAction}
         {toReview && <Text accessibilityLiveRegion="polite" style={type.body}>{staleNotice}</Text>}
+        {draft && unchecked && <Text accessibilityLiveRegion="polite" style={type.body}>{UNCHECKED_NOTICE}</Text>}
         {undo && (
           <View style={styles.undoLine}>
             <Text style={styles.undoText} accessibilityLiveRegion="polite">{undo.text}</Text>

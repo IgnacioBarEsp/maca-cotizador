@@ -3,7 +3,7 @@ import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dicti
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
-  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND,
+  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND, ACCEPTED_VERSION,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -14,6 +14,7 @@ import { normalizePhone, type Fields, type FieldValue } from '../../../shared/sr
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
 import { completePhone, looksLikePhone, visibleText } from './phone';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
+import { unwatchUnsent, watchUnsent } from './unsentWatch';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -635,7 +636,10 @@ export async function transitionQuote(
     patch.acceptedAt = now;
     // Repeats what sending wrote: if the other phone took the quote back meanwhile, the server can tell what the client
     // accepted and keeps the answer, with the order and the payment that follow it (P-06).
-    if (quote.status === 'enviada') for (const field of WRITTEN_BY_SEND) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
+    // #262 (n1): and the version the client answered, so a quote sent again with another price does not take her answer.
+    if (quote.status === 'enviada') {
+      for (const field of [...WRITTEN_BY_SEND, ...ACCEPTED_VERSION]) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
+    }
   } else {
     patch.closedAt = now;
   }
@@ -650,6 +654,9 @@ export async function transitionQuote(
       throw new Error(changed);
     }
   });
+  // #262 (n2): after «No la mandé» this phone watches the quote, to tell if the partner's answer brings it back accepted.
+  if (status === 'borrador' && quote.status === 'enviada') await watchUnsent(deps.store, id);
+  if (restore) await unwatchUnsent(deps.store, id);
   return candidate;
 }
 

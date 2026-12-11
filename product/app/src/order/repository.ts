@@ -136,6 +136,17 @@ export function rejectedOrderCapture(failed: FailedOp): OrderRecord | null {
     : null;
 }
 
+/**
+ * Orders in the account that look like a refused capture: same description, delivery day and total (#262). When two
+ * phones got the same refusal, the other may have recovered it already; the screen says so and still lets her go on.
+ */
+export function similarOrders(capture: OrderRecord, orders: readonly OrderRecord[]): OrderRecord[] {
+  const name = (text: string) => text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  return orders.filter((order) => order.id !== capture.id && order.state !== 'cancelado' && !order.practice
+    && order.deliveryDate === capture.deliveryDate && order.totalCents === capture.totalCents
+    && name(order.description) === name(capture.description));
+}
+
 export function quoteOrder(
   id: string, orders: readonly OrderRecord[], conflicts: readonly Conflict[], failed: readonly FailedOp[] = [],
 ): { order: OrderRecord | null; blocked: boolean; recovered: boolean } {

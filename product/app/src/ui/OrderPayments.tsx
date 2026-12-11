@@ -4,7 +4,10 @@ import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/
 import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
-import { PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, suggestedAdvance, type Payment, type RecoveredPaymentInfo } from '../order/payments';
+import {
+  futurePaymentDate, PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
+  type Payment, type RecoveredPaymentInfo,
+} from '../order/payments';
 import type { OrderRecord } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { paymentCue, playSound, type SoundCue } from '../platform/sounds';
@@ -139,6 +142,8 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
+  // #262: the day she writes when the refused payment carried a future one.
+  const [fixedDate, setFixedDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [recoveredState, setRecoveredState] = useState<{ scope: string | undefined; items: Record<string, CachedRecovered> }>({
     scope: dataScope, items: {},
@@ -234,6 +239,11 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
     {entries.map((entry) => {
       const recoveredInfo = entry.recoveredPayment ?? recovered[entry.opId] ?? null;
       const realOrder = recoveredInfo ? orders.find((item) => item.id === recoveredInfo.orderId) : undefined;
+      // #262: two phones with the same refusal: the other may have captured it already. Only a warning.
+      const similar = recoveredInfo || entry.collisionPending ? [] : similarPayments(entry.fields, payments, [entry.paymentId]);
+      const future = futurePaymentDate(entry.fields, today);
+      const methodName = 'method' in entry.fields ? PAYMENT_NAMES[entry.fields.method as PaymentMethod] : undefined;
+      const dateWrong = future && (!/^\d{4}-\d{2}-\d{2}$/.test(fixedDate) || fixedDate > localDate(today));
       return (
         <View key={entry.opId} style={styles.reviewItem}>
           {recoveredInfo ? (
@@ -274,13 +284,19 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
             <View style={styles.recovered}>
               <View style={styles.amountRow}>
                 <Text style={type.title}>{formatMoney(Number(entry.fields.amountCents))}</Text>
-                <Body muted>{formatShopDate(String(entry.fields.effectiveDate), today)}</Body>
+                {/* #262: what she tried to save, so she can tell which payment it is. */}
+                <Body muted>{formatShopDate(String(entry.fields.effectiveDate), today)}{methodName ? ' · ' + methodName : ''}</Body>
               </View>
               <Body muted>{entry.rejectedOrder
                 ? `Es el anticipo de ${entry.rejectedOrder.folio} · ${entry.rejectedOrder.description}. Recupera ese pedido y anótalo en el nuevo.`
+                : futurePaymentDate(entry.fields, today) ? 'No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.'
                 : 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.'}</Body>
+              {similar.length > 0 && <Notice>{similarNotice(similar, orders)}</Notice>}
               {reviewing !== entry.opId ? <Button compact variant="quiet" label="Revisar pago" disabled={busy}
-                onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); }} /> : <>
+                onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); setFixedDate(localDate(today)); }} /> : <>
+                {future && <ShopDateWrite plainLabel inkControl label="Fecha en que se recibió" now={today} editable={!busy}
+                  value={fixedDate} onDate={setFixedDate} />}
+                {future && dateWrong && <Notice tone="error">Escribe un día de hoy o anterior.</Notice>}
                 {Number(entry.fields.amountCents) > 0 ? <>
                   <View accessibilityRole="radiogroup" accessibilityLabel="Elige el pedido">
                     {orders.filter((order) => order.state !== 'cancelado').map((order) => (
@@ -291,12 +307,12 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                   {chosen && <Toggle label="Ya revisé que este pago sigue sin anotarse" value={confirmed} onChange={setConfirmed} disabled={busy} />}
                 </> : <Body muted>Abre el pedido correcto y revisa el pago original antes de anularlo.</Body>}
                 <ActionRows>
-                  {Number(entry.fields.amountCents) > 0 && <ActionRow label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy} onPress={() => {
+                  {Number(entry.fields.amountCents) > 0 && <ActionRow label="Anotar en el pedido elegido" disabled={!chosen || !confirmed || busy || dateWrong} onPress={() => {
                     if (!chosen || writing.current) return;
                     const callScope = dataScope;
                     writing.current = true;
                     setBusy(true);
-                    void api.change((deps) => reconcilePayment(deps, entry, chosen, confirmed), callScope)
+                    void api.change((deps) => reconcilePayment(deps, entry, chosen, confirmed, future ? fixedDate : undefined), callScope)
                       .then((outcome) => {
                         if (!outcome || scopeRef.current !== callScope) return;
                         if (outcome.status === 'already_recorded') {

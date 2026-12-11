@@ -1028,7 +1028,8 @@ export function ConfirmWindow({ open, anchor, raised, side = 'below', label, cho
     : { opacity: grow.value, transform: [{ scale: 0.6 + 0.4 * grow.value }] }), [reduced]);
 
   const width = Math.min(PHOTO_MENU_WIDTH, screen.width - 2 * space.xl);
-  const height = choices.length * TARGET + 2 * space.xs;
+  // Large text makes each answer taller; the window is placed with that height so it does not cover its control.
+  const height = choices.length * TARGET * Math.max(1, screen.fontScale) + 2 * space.xs;
   let at: ViewStyle | null = null;
   if (place !== null) {
     const left = Math.min(Math.max(space.lg, place.x), screen.width - width - space.lg);
@@ -1131,7 +1132,8 @@ export const styles = StyleSheet.create({
   photoMenu: { position: 'absolute', backgroundColor: color.paper, borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.xs, ...shadow },
   photoMenuRow: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.md },
   photoMenuDivider: { borderTopWidth: 1, borderTopColor: color.line },
-  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink },
+  // flexShrink: at 320 px with text at 200 % a long answer wraps inside the window instead of leaving it (#262, Codex).
+  photoMenuText: { fontFamily: fontAssets.serif, fontSize: 16.5, lineHeight: 21, color: color.ink, flexShrink: 1 },
   photoMenuDanger: { color: color.danger },
   confirmRaised: { position: 'absolute', justifyContent: 'center', backgroundColor: color.cream, borderRadius: radius.md },
   textAction: { minHeight: TARGET, minWidth: TARGET, justifyContent: 'center' },
