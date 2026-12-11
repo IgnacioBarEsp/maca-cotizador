@@ -27,10 +27,10 @@ import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
 import {
-  countUnsent, EMAIL_META, parkedMeta, parkUnsent, planLink, readLocalLink, readParked, restoreParked, summarizeUnsent, switchWarning, tokenEmail,
-  tokenUid, UID_META, type ParkedWork, type UnsentSummary,
+  countUnsent, describeUnsent, discardParkedWork, EMAIL_META, finishSwitch, maskEmail, planLink, readLocalLink, readParked, summarizeUnsent,
+  switchAccount, switchWarning, tokenEmail, tokenUid, UID_META,
 } from './accountLink';
-import { dismissRecovered, readRecovered, recoveredMeta } from '../sync/recovered';
+import { dismissRecovered, readRecovered } from '../sync/recovered';
 import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
@@ -68,7 +68,22 @@ export interface WebInfo {
   serviceWorker: string;
 }
 
+/** Signs in to the account and returns its token. */
+async function signIn(email: string, password: string): Promise<string> {
+  if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
+  return signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
+}
+
+/** The credential vault of this platform, as the account switch uses it. */
+const switchVault = (store: RecordStore) => ({
+  clearCredential: () => clearCredential(store),
+  saveCredential: (credential: string) => saveCredential(store, credential),
+});
+
 async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
+  // An account switch cut by a crash or a closed app carries on from its mark before anything reads the store (#262).
+  // If it still cannot finish, the mark stays and the next opening tries again; nothing unsent is erased meanwhile.
+  await finishSwitch(store, switchVault(store)).catch(() => undefined);
   const local = await readLocalLink(store, readCredential);
   const newId = () => Crypto.randomUUID();
   if (local.kind !== 'local') {
@@ -93,9 +108,12 @@ async function readSessionSnapshot(session: Session) {
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
   ]);
-  // Work of other accounts kept aside on this phone (P-13): only what the account screen shows.
+  // Work of other accounts kept aside on this phone (P-13). Whoever holds the phone has not proved it is that account,
+  // so the screen gets only how much waits and a masked e-mail: no folios, names nor full address (#262, Codex).
   const recovered = await readRecovered(store);
-  const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({ uid, email, parkedAt, summary }));
+  const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({
+    uid, account: maskEmail(email), canSignIn: email !== null, parkedAt, unsent: describeUnsent(summary),
+  }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered,
@@ -116,8 +134,11 @@ export function useSession() {
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
-  /** Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. */
-  const [switchPrompt, setSwitchPrompt] = useState<{ email: string | null; summary: UnsentSummary } | null>(null);
+  /**
+   * Unsent work of the previous account when another account signs in (#262, P-13): the florist chooses what to do. Only
+   * how much waits and a masked e-mail: the account signing in has not proved it is the previous one (#262, Codex).
+   */
+  const [switchPrompt, setSwitchPrompt] = useState<{ account: string | null; needsEmail: boolean; unsent: string } | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
   const specialDateReminderVersion = useRef(0);
@@ -346,10 +367,15 @@ export function useSession() {
   );
 
   const syncing = useRef(false);
+  /** The sync under way, photos included: an account switch waits for it before it decides what is unsent (#262). */
+  const syncRun = useRef<Promise<void> | null>(null);
+  const linking = useRef(false);
   const sync = useCallback(async () => {
-    // Concurrent triggers (timer, foreground, a fresh change) share one run.
-    if (syncing.current) return;
+    // Concurrent triggers (timer, foreground, a fresh change) share one run; none starts while an account signs in.
+    if (syncing.current || linking.current) return;
     syncing.current = true;
+    let finished = () => {};
+    syncRun.current = new Promise<void>((resolve) => { finished = resolve; });
     try {
       await run(async (current) => {
         const result = await current.engine.sync();
@@ -377,6 +403,8 @@ export function useSession() {
       }, { background: true });
     } finally {
       syncing.current = false;
+      syncRun.current = null;
+      finished();
     }
   }, [run, adopt, refreshReminders]);
 
@@ -445,7 +473,6 @@ export function useSession() {
     };
   }, [session, phase, sync, refreshReminders]);
 
-  const linking = useRef(false);
   const link = useCallback(
     async (email: string, password: string, { keepUnsent = false }: { keepUnsent?: boolean } = {}): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
@@ -455,8 +482,7 @@ export function useSession() {
       try {
         return await run(async (current) => {
           current.engine.assertWritable();
-          if (!FIREBASE_API_KEY) throw new Error('No pude abrir tu cuenta en esta versión. Pide ayuda para actualizar MACA.');
-          const idToken = await signInWithPassword(FIREBASE_API_KEY, email.trim(), password);
+          const idToken = await signIn(email, password);
           const deviceId = await current.store.getMeta('deviceId');
           // One random id per installation, saved before the request: a retry after a lost response
           // gets the same device back instead of leaving an orphan one on the server.
@@ -467,7 +493,7 @@ export function useSession() {
           }
           const signedInUid = tokenUid(idToken);
           const accountEmail = tokenEmail(idToken) ?? email.trim();
-          const plan = planLink({
+          const planNow = async () => planLink({
             deviceId,
             syncState: await current.store.getMeta(META.syncState),
             canRenew: Boolean(current.renewCredential),
@@ -477,16 +503,13 @@ export function useSession() {
             keepUnsent,
             parkedUids: (await readParked(current.store)).map((entry) => entry.uid),
           });
-          if (plan.kind === 'confirm-switch') {
-            // Nothing is linked or erased yet: the florist goes back to the previous account or keeps its work aside.
-            setSwitchPrompt({ email: await current.store.getMeta(EMAIL_META), summary: await summarizeUnsent(current.store) });
-            throw new Error(switchWarning(plan.unsent));
-          }
-          setSwitchPrompt(null);
-          // Renew on the same engine so neither a sync with the old credential nor a new queue can race it.
-          if (plan.kind === 'renew' && current.renewCredential) {
+          // Renew on the same engine so neither a sync with the old credential nor a new queue can race it. The same
+          // account keeps its data, so nothing has to stop first.
+          const first = await planNow();
+          if (first.kind === 'renew' && current.renewCredential) {
+            setSwitchPrompt(null);
             await current.renewCredential(async () => {
-              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: plan.deviceId, installId });
+              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: first.deviceId, installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
               current.engine.assertWritable();
               await saveCredential(current.store, linked.credential);
@@ -496,44 +519,45 @@ export function useSession() {
             syncSoon();
             return;
           }
-          // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
-          const waiting = plan.kind === 'first-link' && plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
-          const linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
-          if (sessionRef.current !== current) throw new LocalWriteScopeError();
-          current.engine.assertWritable();
-          if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
-          // Local-mode data are fictitious and never synchronized: a first link starts from a clean store. Another
-          // account's unsent work is never erased here: it is kept aside first (#262, P-13).
-          let dataScope = current.dataScope;
+          // Another account: writes, the sync and the photo upload stop before anything decides what is unsent, so no
+          // change, conflict or photo arrives after the count and is left out of the copy (#262, Codex).
           await current.engine.retire();
+          await syncRun.current;
+          let dataScope = current.dataScope;
           try {
             if (sessionRef.current !== current) throw new LocalWriteScopeError();
-            // Read after retire, so no change made meanwhile is left out.
-            const aside = plan.kind === 'first-link' && plan.park ? await parkUnsent(current.store, new Date().toISOString()) : null;
-            const others = (await readParked(current.store)).filter((entry) => entry.uid !== signedInUid && entry.uid !== aside?.uid);
-            const keep: ParkedWork[] = aside ? [...others, aside] : others;
-            // What a server restore took from the account belongs to the business, not to one account (M3).
-            const lostInRestore = await recoveredMeta(current.store);
-            await current.store.wipe();
-            await current.store.setMeta(lostInRestore);
-            // The parked work is written right after the wipe, and this account's leaves the list only once restored.
-            await current.store.setMeta(parkedMeta(waiting ? [...keep, waiting] : keep));
-            dataScope = Crypto.randomUUID();
-            await saveCredential(current.store, linked.credential);
-            await current.store.setMeta({
-              installId,
-              deviceId: linked.deviceId,
-              deviceCode: linked.deviceCode,
-              [UID_META]: linked.uid,
-              [META.syncState]: null,
-              [META.epoch]: linked.epoch,
-              [META.folioServerHigh]: String(linked.folioHighWater),
-              [EMAIL_META]: accountEmail,
-            });
-            if (waiting) {
-              await restoreParked(current.store, waiting);
-              await current.store.setMeta(parkedMeta(keep));
+            const plan = await planNow();
+            if (plan.kind === 'confirm-switch') {
+              // Nothing is linked or erased: the florist goes back to the previous account or keeps its work aside.
+              const previous = await current.store.getMeta(EMAIL_META);
+              setSwitchPrompt({ account: maskEmail(previous), needsEmail: previous === null, unsent: describeUnsent(await summarizeUnsent(current.store)) });
+              throw new Error(switchWarning(plan.unsent));
             }
+            setSwitchPrompt(null);
+            if (plan.kind === 'renew') throw new Error('No pude volver a abrir tu cuenta. Vuelve a intentarlo.');
+            // This account's own work kept aside earlier goes back to its device, so the server accepts it as that device's.
+            const waiting = plan.restore ? (await readParked(current.store)).find((entry) => entry.uid === signedInUid) : undefined;
+            const linked = await linkDevice(API_BASE, idToken, waiting ? { relinkDeviceId: waiting.deviceId, installId } : { installId });
+            if (sessionRef.current !== current) throw new LocalWriteScopeError();
+            if (waiting && linked.deviceId !== waiting.deviceId) throw new Error('No pude volver a abrir el teléfono de esa cuenta. Lo que no se envió sigue aquí.');
+            // Local-mode data are fictitious and never synchronized: a first link starts from a clean store. Another
+            // account's unsent work is never erased here: it is kept aside first, and the switch survives a cut (#262).
+            dataScope = Crypto.randomUUID();
+            await switchAccount(current.store, {
+              park: plan.park,
+              enteringUid: signedInUid,
+              restore: Boolean(waiting),
+              credential: linked.credential,
+              deviceMeta: {
+                installId,
+                deviceId: linked.deviceId,
+                deviceCode: linked.deviceCode,
+                [UID_META]: linked.uid,
+                [META.epoch]: linked.epoch,
+                [META.folioServerHigh]: String(linked.folioHighWater),
+                [EMAIL_META]: accountEmail,
+              },
+            }, { ...switchVault(current.store), newId: () => Crypto.randomUUID(), now: () => new Date().toISOString() });
           } catch (error) {
             if (sessionRef.current === current) await adopt(await startSession(current.store, dataScope), current);
             throw error;
@@ -550,10 +574,35 @@ export function useSession() {
     [run, adopt, syncSoon],
   );
 
-  /** Erases one account's work kept aside, after the florist confirmed it in the house window (P-13). */
-  const discardParked = useCallback((uid: string) => run(async (current) => {
-    await current.store.setMeta(parkedMeta((await readParked(current.store)).filter((entry) => entry.uid !== uid)));
-  }), [run]);
+  /** Goes back to the account whose work waits on this phone, with its password (P-13): its e-mail stays hidden. */
+  const returnToPrevious = useCallback(async (password: string, typedEmail = '') => {
+    const current = sessionRef.current;
+    const email = current ? await current.store.getMeta(EMAIL_META) : null;
+    return link(email ?? typedEmail, password);
+  }, [link]);
+
+  /** Signs in as the account of some parked work, which restores it to its outbox (P-13). */
+  const signInParked = useCallback(async (uid: string, password: string) => {
+    const current = sessionRef.current;
+    const email = current ? (await readParked(current.store)).find((entry) => entry.uid === uid)?.email : null;
+    if (!email) return false;
+    return link(email, password);
+  }, [link]);
+
+  /**
+   * Erases one account's parked work, only after that account's password proves it is the owner (#262, Codex). The
+   * florist confirmed it first in the house window.
+   */
+  const discardParked = useCallback(async (uid: string, password: string) => {
+    if (linking.current) return false;
+    return run(async (current) => {
+      const email = (await readParked(current.store)).find((entry) => entry.uid === uid)?.email;
+      if (!email) throw new Error('No pude comprobar de quién es esto. No se borró nada.');
+      const idToken = await signIn(email, password);
+      if (tokenUid(idToken) !== uid) throw new Error('Esa contraseña es de otra cuenta. No se borró nada.');
+      await discardParkedWork(current.store, uid);
+    });
+  }, [run]);
 
   const discardFailed = useCallback((opId: string) => run((current) => current.engine.discardFailed(opId)), [run]);
   const dismissConflict = useCallback((opId: string) => run((current) => current.store.clearConflict(opId)), [run]);
@@ -643,6 +692,9 @@ export function useSession() {
     lockNote,
     busy,
     switchPrompt,
+    clearSwitchPrompt: () => setSwitchPrompt(null),
+    returnToPrevious,
+    signInParked,
     parked: snapshot?.parked ?? [],
     recovered: snapshot?.recovered ?? [],
     dismissRecovered: (entity: EntityName, id: string) => run((current) => dismissRecovered(current.store, entity, id)),

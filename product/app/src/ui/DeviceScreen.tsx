@@ -1,14 +1,15 @@
 // Account access, saving state and changes that need review.
-import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { changesPricing } from '../../../shared/src/protocol/types';
+import { formatShopDate } from '../catalog/format';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
-import { describeUnsent } from '../shell/accountLink';
 import { recoveredSection } from '../sync/recovered';
 import type { SessionApi } from '../shell/useSession';
 import type { QuoteRecord } from '../quote/repository';
 import { conflictNotice, failedChangeNotice } from './deviceNotices';
+import { SWITCH_COPY } from './switchCopy';
 import { ActionRow, ActionRows, BackBar, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, Title, useBack, styles as kit } from './kit';
 import { color, space } from './theme';
 
@@ -21,43 +22,73 @@ const STATE_NAMES: Record<string, string> = {
   update_required: 'hay que actualizar la app',
 };
 
+
+function focusOn(control: View | null) {
+  if (!control) return;
+  control.focus();
+  if (Platform.OS !== 'web') {
+    const tag = findNodeHandle(control);
+    if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
+  }
+}
+
 export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
   api: SessionApi; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenPrices: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  // P-13: the previous account's password, to go back to it and send its work.
+  // P-13: «Volver a la cuenta anterior» opens its password here; its e-mail stays hidden (#262, Codex).
+  const [returning, setReturning] = useState(false);
   const [previousEmail, setPreviousEmail] = useState('');
   const [previousPassword, setPreviousPassword] = useState('');
-  // P-13: a linked phone shows the sign-in again when the florist chooses to send work kept aside.
-  const [switching, setSwitching] = useState(false);
+  // P-13: the parked work whose owner is signing in, to send it or to erase it with that account's password.
+  const [owner, setOwner] = useState<string | null>(null);
+  const [ownerPassword, setOwnerPassword] = useState('');
   const [confirmParked, setConfirmParked] = useState<string | null>(null);
   const parkedRows = useRef(new Map<string, View>()).current;
+  const decision = useRef<View>(null);
   useBack(onDone, api.phase === 'lista');
   const linked = api.session?.linkedCode ?? null;
-  const needsLink = !linked || api.report?.state === 'needs_password' || switching;
   const prompt = api.switchPrompt;
-  // The switch question is drawn below with what waits; the same words on top would say it twice.
+  // When the decision appears the sign-in form folds and the focus moves to the decision (#262, Codex).
+  const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
   const lost = recoveredSection(api.recovered);
-  const showMessage = api.message !== '' && !(prompt && api.message.startsWith('Esta cuenta es otra'));
+  // The switch question is drawn below with what waits; the same words on top would say it twice.
+  const showMessage = api.message !== '' && !(prompt && api.message.startsWith(SWITCH_COPY.heading));
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
+  const today = new Date();
+
+  useLayoutEffect(() => {
+    if (prompt) focusOn(decision.current);
+    else setReturning(false);
+  }, [prompt]);
 
   const link = async (keepUnsent = false) => {
     const ok = await api.link(email, password, { keepUnsent });
-    if (ok) {
-      setPassword('');
-      setSwitching(false);
-    }
+    if (ok) setPassword('');
   };
   const goBack = async () => {
-    const ok = await api.link(prompt?.email ?? previousEmail, previousPassword);
+    const ok = await api.returnToPrevious(previousPassword, previousEmail);
     if (ok) {
       setPreviousPassword('');
       setPassword('');
     }
   };
-  const since = (iso: string) => new Date(iso).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
+  const enterParked = async (uid: string) => {
+    const ok = await api.signInParked(uid, ownerPassword);
+    if (ok) {
+      setOwnerPassword('');
+      setOwner(null);
+    }
+  };
+  const eraseParked = async (uid: string) => {
+    const ok = await api.discardParked(uid, ownerPassword);
+    if (ok) {
+      setOwnerPassword('');
+      setOwner(null);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: color.cream }}>
@@ -77,28 +108,40 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
-              {/* #262, P-13 (alternative C): another account never erases the previous account's work. The main way out goes
-                  back to that account and sends it; the other keeps it on this phone, apart, until that account signs in. */}
-              {prompt && (
-                <View style={styles.section}>
-                  <Heading>Esta cuenta es otra</Heading>
-                  <Body>En este teléfono hay trabajo de la cuenta anterior que no llegó a la nube:</Body>
-                  <UnsentList summary={prompt.summary} />
-                  <Body muted>{prompt.email ? `De ${prompt.email}. ` : ''}Solo esa cuenta puede enviarlo.</Body>
-                  {!prompt.email && <Field label="Correo de esa cuenta" value={previousEmail} onChangeText={setPreviousEmail} autoCapitalize="none" keyboardType="email-address" />}
-                  <Field label="Contraseña de esa cuenta" value={previousPassword} onChangeText={setPreviousPassword} secureTextEntry onSubmitEditing={() => void goBack()} />
-                  <Button variant="outline" label={api.busy ? 'Entrando…' : 'Volver a esa cuenta y enviarlo'} onPress={() => void goBack()}
-                    disabled={api.busy || previousPassword === '' || (!prompt.email && previousEmail.trim() === '')} />
-                  <ActionRows>
-                    <ActionRow tone="blue" label="Dejarlo aquí y entrar con esta cuenta" onPress={() => void link(true)} disabled={api.busy || email.trim() === '' || password === ''} />
-                  </ActionRows>
-                </View>
-              )}
             </>
-          ) : (
+          ) : !prompt && (
             <ActionRows>
               <ActionRow icon="cloud" label="Guardar todo ahora" onPress={() => void api.sync()} />
             </ActionRows>
+          )}
+          {/* #262, P-13 (alternative C with Codex's changes): another account never erases the previous account's work. The
+              account signing in has not proved it is the previous one, so the decision shows only how much waits. */}
+          {prompt && (
+            <View style={styles.decision}>
+              {/* The focus lands on the question and what waits; the rows below stay reachable one by one. */}
+              <View ref={decision} style={styles.decision} tabIndex={-1} accessible accessibilityRole="header"
+                accessibilityLabel={`${SWITCH_COPY.heading}. ${SWITCH_COPY.waiting(prompt.unsent, prompt.account)}`}>
+                <Heading>{SWITCH_COPY.heading}</Heading>
+                <Body>{SWITCH_COPY.waiting(prompt.unsent, prompt.account)}</Body>
+              </View>
+              <ActionRows>
+                <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.back} disabled={api.busy} onPress={() => setReturning(true)} />
+                <ActionRow tone="blue" label={SWITCH_COPY.keep} disabled={api.busy || email.trim() === '' || password === ''} onPress={() => void link(true)} />
+              </ActionRows>
+              <Body muted>{SWITCH_COPY.keepNote}</Body>
+              {returning && (
+                <>
+                  {prompt.needsEmail && <Field label="Correo de la cuenta anterior" value={previousEmail} onChangeText={setPreviousEmail} autoCapitalize="none" keyboardType="email-address" />}
+                  <Field label={SWITCH_COPY.backPassword} value={previousPassword} onChangeText={setPreviousPassword} secureTextEntry autoFocus
+                    onSubmitEditing={() => void goBack()} />
+                  <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.backEnter} onPress={() => void goBack()}
+                    disabled={api.busy || previousPassword === '' || (prompt.needsEmail && previousEmail.trim() === '')} />
+                </>
+              )}
+              <ActionRows>
+                <ActionRow label={SWITCH_COPY.other} disabled={api.busy} onPress={() => { api.clearSwitchPrompt(); api.setMessage(''); }} />
+              </ActionRows>
+            </View>
           )}
           <Body muted>
             {api.pending === 0 ? 'No hay nada pendiente.' : `${api.pending} ${api.pending === 1 ? 'cambio' : 'cambios'} por enviar.`}
@@ -106,26 +149,39 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
           </Body>
         </View>
 
-        {/* P-13: work of other accounts kept on this phone. Only that account can send it; erasing it asks first. */}
+        {/* P-13: work of other accounts kept on this phone. Only that account can send it or erase it: both ask for its
+            password, and erasing asks again in the house window with «Conservar» first (#262, Codex). */}
         {api.parked.length > 0 && (
           <View style={styles.section}>
-            <Heading>Sin enviar, solo en este teléfono</Heading>
+            <Heading>{SWITCH_COPY.parkedHeading}</Heading>
             {api.parked.map((entry) => (
               <View key={entry.uid} style={styles.entry}>
-                <Body>
-                  {`De ${entry.email ?? 'otra cuenta'}, desde el ${since(entry.parkedAt)}: ${describeUnsent(entry.summary)}. Solo esa cuenta puede enviarlo.`}
-                </Body>
-                <ActionRows>
-                  <ActionRow tone="blue" icon="chevron" label="Entrar con esa cuenta para enviarlo"
-                    onPress={() => { setEmail(entry.email ?? ''); setPassword(''); setSwitching(true); }} />
-                  <ActionRow tone="danger" label="Borrar lo que no se envió" disabled={api.busy}
-                    ref={(row) => { if (row) parkedRows.set(entry.uid, row); }} onPress={() => setConfirmParked(entry.uid)} />
-                </ActionRows>
-                <ConfirmWindow open={confirmParked === entry.uid} anchor={() => parkedRows.get(entry.uid)} side="above" disabled={api.busy}
-                  label={`¿Borrar ${describeUnsent(entry.summary)}? No llegan a ninguna cuenta.`}
-                  raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>Borrar lo que no se envió</Text></View>}
-                  choices={[{ label: 'Borrar de este teléfono', danger: true, onPress: () => void api.discardParked(entry.uid) }]}
-                  onClose={() => setConfirmParked(null)} />
+                <Body>{SWITCH_COPY.parked(entry.unsent, entry.account, formatShopDate(entry.parkedAt, today))}</Body>
+                {owner === entry.uid ? (
+                  <>
+                    <Field label={SWITCH_COPY.parkedPassword} value={ownerPassword} onChangeText={setOwnerPassword} secureTextEntry autoFocus
+                      onSubmitEditing={() => void enterParked(entry.uid)} />
+                    <Button variant="outline" wrapLabel label={api.busy ? 'Entrando…' : SWITCH_COPY.parkedEnter} onPress={() => void enterParked(entry.uid)}
+                      disabled={api.busy || ownerPassword === ''} />
+                    <ActionRows>
+                      <ActionRow tone="danger" label={SWITCH_COPY.erase} disabled={api.busy || ownerPassword === ''}
+                        ref={(row) => { if (row) parkedRows.set(entry.uid, row); }} onPress={() => setConfirmParked(entry.uid)} />
+                    </ActionRows>
+                    <ConfirmWindow open={confirmParked === entry.uid} anchor={() => parkedRows.get(entry.uid)} side="above" disabled={api.busy}
+                      label={SWITCH_COPY.eraseQuestion(entry.unsent)}
+                      raised={<View style={kit.actionRow}><Text style={[kit.actionRowText, kit.actionRowDanger]}>{SWITCH_COPY.erase}</Text></View>}
+                      choices={[
+                        { label: SWITCH_COPY.keepChoice, onPress: () => undefined },
+                        { label: SWITCH_COPY.eraseChoice, danger: true, onPress: () => void eraseParked(entry.uid) },
+                      ]}
+                      onClose={() => setConfirmParked(null)} />
+                  </>
+                ) : (
+                  <ActionRows>
+                    <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.parkedOpen} disabled={api.busy || !entry.canSignIn}
+                      onPress={() => { setOwner(entry.uid); setOwnerPassword(''); }} />
+                  </ActionRows>
+                )}
               </View>
             ))}
           </View>
@@ -196,31 +252,9 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
   );
 }
 
-/** What waits, by kind, with the folios and names that let the florist recognize it (P-13). */
-function UnsentList({ summary }: { summary: SessionApi['parked'][number]['summary'] }) {
-  const named = (names: string[]) => names.filter(Boolean).join(', ');
-  const lines: [string, string][] = [
-    [summary.orders.length === 1 ? '1 pedido' : `${summary.orders.length} pedidos`, named(summary.orders)],
-    [summary.payments === 1 ? '1 pago' : `${summary.payments} pagos`, ''],
-    [summary.clients.length === 1 ? '1 clienta' : `${summary.clients.length} clientas`, named(summary.clients)],
-    [summary.quotes === 1 ? '1 cotización' : `${summary.quotes} cotizaciones`, ''],
-    [summary.catalog === 1 ? '1 cambio de precios' : `${summary.catalog} cambios de precios`, ''],
-    [summary.photos === 1 ? '1 foto' : `${summary.photos} fotos`, ''],
-  ].filter(([label]) => !(label ?? '').startsWith('0 ')) as [string, string][];
-  return (
-    <View style={styles.entry}>
-      {lines.map(([label, detail]) => (
-        <View key={label}>
-          <Body>{label}</Body>
-          {detail !== '' && <Body muted>{detail}</Body>}
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   account: { gap: space.md },
   section: { gap: space.md },
   entry: { gap: space.sm },
+  decision: { gap: space.md },
 });
