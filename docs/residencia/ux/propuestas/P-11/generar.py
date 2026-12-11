@@ -25,7 +25,7 @@ def aviso(t, warn=False): return f'<p class="aviso{" warn" if warn else ""}">{t}
 def undo(t): return f'<div class="undo"><span class="body">{t}</span>{link("Deshacer")}</div>'
 def tg(name, sub, on): return row(name, sub, f'<span class="tg{" on" if on else ""}" role="switch" aria-checked="{str(on).lower()}"></span>')
 DAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
-def chips(on): return '<div class="days">' + ''.join(f'<span class="chip{" on" if d in on else ""}">{d}</span>' for d in DAYS) + '</div>'
+def chips(on, skip=()): return '<div class="days">' + ''.join(f'<span class="chip{" on" if d in on else ""}">{d}</span>' for d in DAYS if d not in skip) + '</div>'
 def sheet(inner): return f'<div class="scrim"></div><div class="sheet" role="dialog"><div class="grip"></div>{inner}</div>'
 def scr(*xs): return f'<div class="scr">{"".join(xs)}</div>'
 
@@ -33,8 +33,14 @@ def phone(body, x2=False, scroll_to=None):
     sid = f' data-scroll="{scroll_to}"' if scroll_to else ''
     return f'<div class="phone{" x2" if x2 else ""}"{sid}>{body}</div>'
 
+import re
+def nb(html):
+    # «4:00 p. m.» never splits: hour, «p.» and «m.» stay together (as formatShopClockTime does with U+00A0).
+    return re.sub(r'(\d) ([ap])\. m\.', r'\1&nbsp;\2.&nbsp;m.', html)
+
 def page(letter, name, lede, frames):
-    figs = ''.join(f'<figure><figcaption>{cap}</figcaption>{ph}</figure>' for cap, ph in frames)
+    figs = nb(''.join(f'<figure><figcaption>{cap}</figcaption>{ph}</figure>' for cap, ph in frames))
+    lede = nb(lede)
     return f'''<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>P-11 · Variante {letter} · {name}</title>
@@ -183,11 +189,13 @@ C = page('C', 'Una pantalla por regla',
 # ---------- Variante B, ronda 2: los días de un turno solo en la hoja del día ----------
 def lines(*xs): return list(xs)
 WEEK2 = [('Lunes', lines('Mañana de lunes · 12:00 a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.'))] + \
-        [(d, lines('Mañana · 11:00 a. m. a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.')) for d in ('Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado')] + \
+        [(d, lines('Mañana · 11:00 a. m. a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.')) for d in ('Martes', 'Miércoles', 'Jueves', 'Viernes')] + \
+        [('Sábado', lines('Sábado temprano · 9:00 a 11:00 a. m.', 'Mañana · 11:00 a. m. a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.'))] + \
         [('Domingo', lines('Sin envío'))]
 TURNOS2 = [('Mañana', '11:00 a. m. a 2:00 p. m.', 'Sale de martes a sábado'),
            ('Mañana de lunes', '12:00 a 2:00 p. m.', 'Sale el lunes'),
-           ('Tarde', '4:00 a 7:00 p. m.', 'Sale de lunes a sábado')]
+           ('Tarde', '4:00 a 7:00 p. m.', 'Sale de lunes a sábado'),
+           ('Sábado temprano', '9:00 a 11:00 a. m.', 'Sale el sábado')]
 
 def b2_envios(after=False):
     tur = []
@@ -221,8 +229,17 @@ def b2_day_new():
 def b2_day_copy():
     return sheet(day_head('Martes', link('Cancelar'))
         + '<p class="sub">Mañana, Tarde y Noche</p>'
-        + '<div class="field"><label>Copiar a</label></div>' + chips(['Mié', 'Jue', 'Vie', 'Sáb'])
-        + btn('Copiar a 4 días'))
+        + '<div class="field"><label>Dejar igual que el martes</label></div>' + chips(['Mié', 'Jue', 'Vie', 'Sáb'], skip=('Mar',))
+        + aviso('El sábado deja de tener Sábado temprano. Sus 2 pedidos apartados lo conservan.', warn=True)
+        + btn('Igualar 4 días'))
+
+def b2_after_copy():
+    week = [(d, subs) for d, subs in WEEK2]
+    same = lines('Mañana · 11:00 a. m. a 2:00 p. m.', 'Tarde · 4:00 a 7:00 p. m.', 'Noche · 7:00 a 9:00 p. m.')
+    week = [(d, same if d in ('Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado') else subs) for d, subs in week]
+    return bar('Reglas') + scr(title('Días y horas de envío'),
+        '<div class="undo"><span class="body">Miércoles a sábado quedaron igual que el martes.</span>' + link('Deshacer') + '</div>',
+        rows([row(d, subs, '', 'off' if subs == ['Sin envío'] else '') for d, subs in week], div=True))
 
 def b2_shift_conflict():
     return sheet(day_head('Tarde', link('Cancelar'))
@@ -237,7 +254,8 @@ B2 = page('B · ronda 2', 'La semana primero',
  [('<b>R1 · Días y horas de envío.</b> Cada día nombra sus turnos; el domingo dice «Sin envío».', phone(b2_envios())),
   ('<b>R2 · Hoja del lunes.</b> Un interruptor por turno; el cruce se avisa aquí, donde ocurre.', phone(b2_envios() + b2_day_lunes())),
   ('<b>R3 · Turno nuevo desde el martes.</b> La misma hoja cambia de contenido; no se abre otra encima.', phone(b2_envios() + b2_day_new())),
-  ('<b>R4 · Copiar el martes a otros días.</b> En la misma hoja del día.', phone(b2_envios() + b2_day_copy())),
+  ('<b>R4 · Igualar otros días al martes.</b> Reemplaza sus turnos; antes de tocar, dice qué se va.', phone(b2_envios() + b2_day_copy())),
+  ('<b>R4b · Después de igualar.</b> Un toque lo deshace.', phone(b2_after_copy())),
   ('<b>R5 · Dos teléfonos, el mismo turno.</b> Solo pregunta si los dos cambiaron la misma fila.', phone(b2_envios() + b2_shift_conflict())),
   ('<b>R6 · Después de guardar.</b> Los pedidos apartados conservan su horario.', phone(b2_envios(after=True), scroll_to='tur')),
   ('<b>R7 · Texto al 200 %.</b> La semana.', phone(b2_envios(), x2=True)),

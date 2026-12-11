@@ -222,7 +222,7 @@ Tres límites mientras haya teléfonos con la versión anterior:
 
 | P | Pantalla y flujo | Variantes | Elegida | Quién y por qué | Críticas externas | Regla que rompe | Estado |
 |---|---|---|---|---|---|---|---|
-| P-11 | Turnos, días sin envío y zonas (F-18) | A casa: todo en Reglas · B la semana primero · C una pantalla por regla | B′ | Delegación (orquestador). Responde «¿qué sale el sábado?», hace visible el día sin envío y los cruces, y cierra un día en 6 toques (estimados). Ronda 2: los días de un turno se cambian solo en la hoja del día, y cada día nombra sus turnos. | Pendiente. | [Local] Fichas de días para copiar un día a otros. | prototipo |
+| P-11 | Turnos, días sin envío y zonas (F-18) | A casa: todo en Reglas · B la semana primero · C una pantalla por regla | B′ | Delegación (orquestador). Responde «¿qué sale el sábado?», hace visible el día sin envío y los cruces, y cierra un día en 6 toques (estimados). Ronda 2: los días de un turno se cambian solo en la hoja del día, y cada día nombra sus turnos. | Pendiente. | [Local] Fichas de días para igualar otros días a uno. | prototipo |
 
 ## 8. Ronda 2 de B (elegida)
 
@@ -240,10 +240,20 @@ pidió el nombre del turno en cada fila de la semana y el caso de dos teléfonos
   hoja cambia de contenido a nombre y horas; no se abre otra hoja encima (R3, regla 10). Al guardar, el turno sale ese
   día y vuelve encendido a la lista de la hoja. En la lista de Turnos de la pantalla ya no hay «Agregar turno», para
   que no nazca un turno sin días.
-- **Copiar un día.** «Copiar a otros días», en la misma hoja, pone los turnos de ese día en los días que se elijan
-  (R4). Reemplaza los turnos de esos días y se deshace en el aviso que deja. Es lo que evita abrir seis hojas para un
-  turno de lunes a sábado. Si el orquestador prefiere quitarlo, el turno nuevo de martes a sábado sube de 17 a 23
-  toques.
+- **Igualar otros días a uno (decidido en la ronda 2b).** «Copiar a otros días», en la misma hoja, deja los días que
+  se elijan **iguales** a ese día: **reemplaza** sus turnos, no los suma (R4 y R4b). Antes del toque, la hoja dice lo
+  que se va («El sábado deja de tener Sábado temprano. Sus 2 pedidos apartados lo conservan.»). El botón lo dice
+  con su verbo, «Igualar 4 días», y después queda «Miércoles a sábado quedaron igual que el martes» con «Deshacer».
+  Por qué reemplazar y no sumar:
+  - El resultado se lee de un vistazo: las filas de esos días quedan idénticas a la del día de origen. Sumar deja
+    cada día distinto, y hay que revisar fila por fila qué quedó.
+  - Sumar puede meter cruces sin que se note. Si se suma el martes al lunes, el lunes queda con Mañana y Mañana de
+    lunes, que se cruzan.
+  - Lo que se pierde no se esconde: se nombra antes del toque, se deshace en uno, y los pedidos apartados conservan su
+    turno, porque el turno sigue existiendo; solo deja de ofrecerse ese día.
+  - Para agregar un turno a días que ya tienen otros, el camino corto sigue siendo el interruptor de cada día.
+
+  Sin esta acción, un turno nuevo de martes a sábado sube de 17 a 23 toques.
 - **El cruce se avisa en la hoja del día,** que es donde ocurre: «Mañana y Mañana de lunes se cruzan de 12:00 a
   2:00 p. m.» (R2). Se puede guardar igual.
 
@@ -253,7 +263,7 @@ pidió el nombre del turno en cada fila de la semana y el caso de dos teléfonos
 |---|---|---|
 | Cambiar la hora en que termina un turno | 6 | 6 |
 | Cerrar el lunes | 6 | 6 |
-| Turno nuevo de martes a sábado | 14 | 17 (con «Copiar a otros días») |
+| Turno nuevo de martes a sábado | 14 | 17 (con «Igualar 4 días») |
 | Largo: un turno, una fecha y una zona | 16 | 16 |
 
 El turno nuevo cuesta 3 toques más; a cambio, los días de un turno se ven y se cambian en un solo sitio.
@@ -287,8 +297,8 @@ operación sobre la lista nueva y reenvía, sin preguntar:
   - La hoja del turno captura 3 datos.
   - «Copiar a otros días» captura uno solo (los días), por debajo de los 2 a 4 de la hoja corta; se acepta porque
     vive dentro de la hoja del día y no abre otra.
-  - Las fichas de días quedan solo para copiar: `[Local]`.
-- **Un símbolo, dos significados:** no. El interruptor dice «sale este día»; la ficha dice «copiar a este día».
+  - Las fichas de días quedan solo para igualar días: `[Local]`.
+- **Un símbolo, dos significados:** no. El interruptor dice «sale este día»; la ficha dice «dejar este día igual».
 - **Familia:** igual que en la ronda 1.
 
 Reglas: no rompe ninguna. La hoja que cambia de contenido cumple la regla 10, porque no se apila.
@@ -297,3 +307,14 @@ Reglas: no rompe ninguna. La hoja que cambia de contenido cumple la regla 10, po
 
 Los casos difíciles de la sección 3, los cambios del servidor y la compatibilidad de la sección 4, y las zonas (B6 de
 la ronda 1).
+
+### Horas que no se parten
+
+Una hora nunca se parte entre líneas: «4:00», «p.» y «m.» van unidos por espacio duro (U+00A0). Los prototipos ya lo
+hacen en todas las horas. En la app basta con armar cada hora con `formatShopClockTime`
+(`product/app/src/catalog/format.ts`), que ya usa ese espacio. Un rango («4:00 a 7:00 p. m.») solo puede partirse
+después de la «a».
+
+### Cuándo se programa
+
+Cuando P-07 esté en `main`; todavía no. La variante y esta ronda quedan en `nube/95-turnos-zonas`, sin PR.
