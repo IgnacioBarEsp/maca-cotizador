@@ -155,13 +155,14 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, inkControl, on
  * A date the florist reads and writes as «8 de diciembre» (A-04). It hands back the ISO date, or what she wrote while it
  * is not a date yet, so the caller's own check still says the date is missing.
  */
-export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<ComponentProps<typeof OrderWrite>, 'value' | 'onChangeText'> & {
-  value: string; onDate: (value: string) => void; now: Date;
+export function ShopDateWrite({ value, onDate, now, future = false, onBlur, ...props }: Omit<ComponentProps<typeof OrderWrite>, 'value' | 'onChangeText'> & {
+  /** A field that only takes today onwards: a day and month without a year is the next occurrence. */
+  value: string; onDate: (value: string) => void; now: Date; future?: boolean;
 }) {
-  const display = () => shopDateText(value, now);
+  const display = () => shopDateText(value, now, future);
   const [text, setText] = useState(display);
   useEffect(() => {
-    if (parseShopDate(text, now) !== value && text !== value) setText(display());
+    if (parseShopDate(text, now, future) !== value && text !== value) setText(display());
     // Only an outside change of the value rewrites what she is typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
@@ -172,7 +173,7 @@ export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<Com
     onChangeText={(next) => {
       const dateText = props.multiline ? next.replace(/\s*[\r\n]+\s*/g, ' ') : next;
       setText(dateText);
-      onDate(parseShopDate(dateText, now) ?? dateText);
+      onDate(parseShopDate(dateText, now, future) ?? dateText);
     }}
     onSubmitEditing={props.multiline ? formatEnteredDate : props.onSubmitEditing}
     onBlur={(event) => { formatEnteredDate(); onBlur?.(event); }} />;

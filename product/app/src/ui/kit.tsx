@@ -189,10 +189,13 @@ export function BrandBar({ status, onPress }: { status: SaveStatus; onPress: () 
 export function BackBar({ label, onPress, right, controlRef }: { label: string; onPress: () => void; right?: ReactNode; controlRef?: Ref<View> }) {
   return (
     <View style={styles.backBar}>
-      <Tap ref={controlRef} onPress={onPress} accessibilityLabel={`Regresar a ${label}`} style={styles.backTap}>
-        <Icon name="back" size={22} />
-        <Text style={[type.strong, styles.backText]}>{label}</Text>
-      </Tap>
+      {/* The pressable itself takes no style, so this box lets the way back shrink and wrap with the text at 200 %. */}
+      <View style={styles.backShrink}>
+        <Tap ref={controlRef} onPress={onPress} accessibilityLabel={`Regresar a ${label}`} style={styles.backTap}>
+          <Icon name="back" size={22} />
+          <Text style={[type.strong, styles.backText]}>{label}</Text>
+        </Tap>
+      </View>
       {right}
     </View>
   );
@@ -1108,6 +1111,7 @@ export const styles = StyleSheet.create({
   backBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm, minHeight: TARGET + 8 },
   backTap: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 4, minHeight: TARGET, paddingRight: space.md },
   backText: { flexShrink: 1 },
+  backShrink: { flexShrink: 1, minWidth: 0, alignItems: 'flex-start' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, alignItems: 'center' },
   noticeLine: { ...type.small, fontFamily: fontAssets.sansSemibold },
   centered: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.md, padding: space.xxl, backgroundColor: color.cream },

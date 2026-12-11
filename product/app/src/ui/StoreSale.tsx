@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { orderLabel, type PaymentMethod } from '../../../shared/src/domain/order';
+import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDateTime } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
@@ -33,7 +34,7 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
   const recorded = book?.orders.find((order) => order.id === orderId && order.quoteId === source.id);
   const candidates = recorded
     ? [{ order: recorded, payment: book?.payments.find((payment) => payment.orderId === recorded.id) }]
-    : !newSale && book ? recoverableStoreSales(source.draft, book.orders, book.payments) : [];
+    : !newSale && book ? recoverableStoreSales(source.draft, book.orders, book.payments, book.openStoreSales ?? [], localDate(new Date())) : [];
   const toggle = (next: NonNullable<typeof section>) => setSection((current) => current === next ? null : next);
   const closeMethods = () => {
     setSection(null);

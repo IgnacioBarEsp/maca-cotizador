@@ -254,7 +254,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
           {names && <Text style={type.small}>{names}</Text>}
         </View>
         {!api.ordersEnabled && <Notice>{ORDERS_PAUSED}</Notice>}
-        <ShopDateWrite plainLabel inkControl multiline label="Fecha de entrega · obligatoria" emphasis="when" now={today}
+        <ShopDateWrite plainLabel inkControl multiline label="Fecha de entrega · obligatoria" emphasis="when" now={today} future
           placeholder="Elegir fecha" editable={!busy} value={input.deliveryDate}
           onFocus={() => setDateBlurred(false)} onBlur={() => setDateBlurred(true)}
           onDate={(date) => {

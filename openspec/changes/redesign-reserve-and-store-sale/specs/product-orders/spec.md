@@ -63,6 +63,11 @@ The app SHALL render quote conversion and counter sale on one screen each, with 
 - **WHEN** an order conversion or counter sale write is in progress
 - **THEN** Back navigation and repeated confirmation taps are ignored, and an unsuccessful write keeps entered inputs intact for retry.
 
+#### Scenario: Resume only a counter sale interrupted today
+- **WHEN** the florist opens «Venta en tienda» for a bouquet with a paid pickup order that this device's counter-sale flow did not start today
+- **THEN** the screen does not offer «Continuar la venta anterior» for it and the order keeps its state and agenda place
+- **AND** a counter sale this device started and interrupted on the same shop day is offered once, and is no longer offered after it is delivered or on a later day.
+
 #### Scenario: Correct a completed counter sale
 - **WHEN** the florist corrects a delivered counter sale from its detail
 - **THEN** the detail requires a reason to return to an earlier state and offers payment reversal through payment history with confirmation.

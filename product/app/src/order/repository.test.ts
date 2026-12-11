@@ -1,12 +1,12 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
-import { storedNumbers } from '../../../shared/src/domain/quote';
+import { localDate, storedNumbers } from '../../../shared/src/domain/quote';
 import { META, NetworkError, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type OpResult, type RemoteRecord } from '../../../shared/src/protocol/types';
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { IndexedDbRecordStore } from '../storage/indexeddb-store';
-import { convertOrder, defaultDelivery, quoteOrder, readOrders } from './repository';
+import { convertOrder, defaultDelivery, quoteOrder, readOrders, STORE_SALE_META } from './repository';
 import { paymentReviews, paymentSummary, reversePayment } from './payments';
 import { agendaOrders } from './agenda';
 import { moveOrder } from './state';
@@ -22,6 +22,7 @@ const draft: QuoteDraft = {
 };
 const source = { kind: 'counter', id: 'quote-ficticia', draft } as const;
 const delivery = defaultDelivery(new Date(now));
+const today = localDate(new Date(now));
 const remote = (op: Operation, patch = {}): RemoteRecord => ({
   entity: op.entity, id: op.entityId, fields: { ...op.fields, ...patch },
   revision: 1, lastOpId: op.opId, updatedBy: 'D3', seq: 1, deleted: false,
@@ -118,17 +119,22 @@ describe('durable order conversion', () => {
     // The screen opens again with fresh IDs, as Root does on each entry: nothing carries the old order ID.
     const restored = await reopen();
     const freshSource = { ...source, id: 'quote-otra-entrada' } as const;
-    let book = readOrders(await restored.store.listRecords(), await restored.store.listPending());
-    const offered = recoverableStoreSales(freshSource.draft, book.orders, book.payments);
+    const readBook = async () => readOrders(await restored.store.listRecords(), await restored.store.listPending(),
+      await restored.store.getMeta(STORE_SALE_META));
+    let book = await readBook();
+    const offered = recoverableStoreSales(freshSource.draft, book.orders, book.payments, book.openStoreSales, today);
     expect(offered.map(({ order }) => [order.id, order.state])).toEqual([['venta-original', 'en_produccion']]);
-    expect(recoverableStoreSales({ ...draft, title: 'Otro ramo ficticio' }, book.orders, book.payments)).toEqual([]);
+    expect(recoverableStoreSales({ ...draft, title: 'Otro ramo ficticio' }, book.orders, book.payments, book.openStoreSales, today)).toEqual([]);
+    // MI-5: the next shop day the interruption is no longer offered; it stays on the agenda to be resolved in P-01.
+    expect(recoverableStoreSales(freshSource.draft, book.orders, book.payments, book.openStoreSales, '2026-11-29')).toEqual([]);
 
     const continued = await continueStoreSale(restored, offered[0]!.order);
-    book = readOrders(await restored.store.listRecords());
+    book = await readBook();
     expect(continued).toMatchObject({ id: 'venta-original', state: 'entregado' });
     expect(book.orders).toHaveLength(1);
     expect(book.payments).toHaveLength(1);
-    expect(recoverableStoreSales(freshSource.draft, book.orders, book.payments)).toEqual([]);
+    expect(book.openStoreSales).toEqual([]);
+    expect(recoverableStoreSales(freshSource.draft, book.orders, book.payments, book.openStoreSales, today)).toEqual([]);
     expect(await continueStoreSale(restored, continued)).toMatchObject({ id: 'venta-original', state: 'entregado' });
     expect(readOrders(await restored.store.listRecords()).payments).toHaveLength(1);
 
@@ -139,6 +145,25 @@ describe('durable order conversion', () => {
     expect(second.folio).not.toBe(continued.folio);
     expect(book.orders).toHaveLength(2);
     expect(book.payments.map(({ orderId }) => orderId).sort()).toEqual(['venta-nueva', 'venta-original']);
+  });
+
+  it('never offers a paid pickup order saved by another flow as an interrupted store sale (MA-1)', async () => {
+    const { deps } = await fixture(fakeTransport(() => null));
+    // The previous «Guardar venta»: a counter sale paid in full that waits on the agenda for its pickup day.
+    const later = await convertOrder(deps, 'mostrador-anterior', source, {
+      modality: 'recoleccion', deliveryDate: '2026-12-01', shippingCents: 0,
+      payment: { amountCents: 500, method: 'efectivo', effectiveDate: today },
+    });
+    const sameDay = await convertOrder(deps, 'mostrador-hoy', { ...source, id: 'quote-ficticia-hoy' }, {
+      ...delivery, payment: { amountCents: 500, method: 'efectivo', effectiveDate: today },
+    });
+    expect([later.state, sameDay.state]).toEqual(['confirmado', 'confirmado']);
+    // Even a stray mark cannot pull in an order whose pickup day is not the day it was sold.
+    await deps.store.setMeta({ [STORE_SALE_META]: JSON.stringify([{ orderId: later.id, day: today }]) });
+    const book = readOrders(await deps.store.listRecords(), [], await deps.store.getMeta(STORE_SALE_META));
+    expect(recoverableStoreSales(draft, book.orders, book.payments, book.openStoreSales, today)).toEqual([]);
+    expect(recoverableStoreSales(draft, book.orders, book.payments, [], today)).toEqual([]);
+    expect(agendaOrders(book.orders, 'proximos', new Date(now), '', new Map(), []).orders.map(({ id }) => id)).toContain(later.id);
   });
 
   it('keeps an order pending while its transitions wait in the queue after the creation was confirmed', async () => {

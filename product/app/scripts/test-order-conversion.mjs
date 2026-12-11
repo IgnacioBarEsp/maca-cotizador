@@ -62,7 +62,7 @@ async function customize(project) {
     `        setMessage(String(error));
         return null;`,
     `        setMessage(String(error));
-        const failedOrders = readOrders(await store.listRecords());
+        const failedOrders = readOrders(await store.listRecords(), [], await store.getMeta('storeSalesOpen'));
         setData((current) => current && { ...current, orderData: failedOrders });
         return null;`,
   );
@@ -79,7 +79,7 @@ async function customize(project) {
   );
   const updatedOrdersPatched = patched.replace(
     /const quoteData = await loadQuotes\(store\);\r?\n\s+setData\(\(current\) => current && \{ \.\.\.current, catalog, quoteData \}\);/,
-    'const quoteData = await loadQuotes(store);\n        const nextOrders = readOrders(await store.listRecords());\n        setData((current) => current && { ...current, catalog, quoteData, orderData: nextOrders });',
+    'const quoteData = await loadQuotes(store);\n        const nextOrders = readOrders(await store.listRecords(), [], await store.getMeta(\'storeSalesOpen\'));\n        setData((current) => current && { ...current, catalog, quoteData, orderData: nextOrders });',
   );
   assert.notEqual(updatedOrdersPatched, patched);
   patched = updatedOrdersPatched;
@@ -129,7 +129,7 @@ try {
     };
     const scaleText = async () => {
       await page.evaluate(() => {
-        const nodes = [...document.querySelectorAll('div, input, textarea')].filter((node) =>
+        const nodes = [...document.querySelectorAll('div, h1, h2, h3, h4, h5, h6, input, textarea')].filter((node) =>
           node.matches('input, textarea') || [...node.childNodes].some((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim()));
         const measurements = nodes.map((node) => {
           const { fontSize, lineHeight } = getComputedStyle(node);
@@ -181,6 +181,9 @@ try {
     assert.equal(await date.inputValue(), '18 de diciembre de 2027');
     await assertUnclipped(date);
     await assertUnclipped(button('Regresar a Cotización aceptada'));
+    // MI-2: the way back wraps inside the screen instead of running past its edge.
+    const backLabelRect = await text('Cotización aceptada').first().boundingBox();
+    assert.ok(backLabelRect && backLabelRect.x + backLabelRect.width <= width, 'Regreso cortado: ' + JSON.stringify(backLabelRect));
     await capture('apartar-texto-200', date);
     // The longest amount word keeps the 20 px side margin with the text at 200 %.
     const noAdvance = text('Sin anticipo');
@@ -206,6 +209,11 @@ try {
       await pastNotice.waitFor();
       assert(await confirm.isDisabled());
     }
+    // MI-1: a day and month more than a month behind is next year's, not a past date.
+    await date.fill('15 de junio');
+    await date.blur();
+    assert.equal(await date.inputValue(), '15 de junio de 2027');
+    assert.equal(await pastNotice.count(), 0);
     await write(date, '30 de noviembre');
     await date.blur();
     assert.equal(await pastNotice.count(), 0);

@@ -100,9 +100,13 @@ export function formatShopDate(value: string | Date, now: Date): string {
 /**
  * What the florist writes in a date field → «YYYY-MM-DD», or null. Takes «8 de diciembre», «8 dic», «8/12», each with an
  * optional year, and the stored ISO form. Without a year it picks the occurrence nearest to `now`, so «3 de enero» in
- * December is next January and «28 de noviembre» is last month.
+ * December is next January and «28 de noviembre» is last month. With `future`, for a field that only takes today onwards,
+ * a date more than a month behind is the next occurrence instead, so «15 de junio» written in December is next June
+ * (P-02, MI-1). A date of the last month stays in the past, so «ayer» is still refused and not moved a year ahead.
  */
-export function parseShopDate(text: string, now: Date): string | null {
+const RECENT_PAST_MS = 31 * 86_400_000;
+
+export function parseShopDate(text: string, now: Date, future = false): string | null {
   const clean = text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
   if (CALENDAR_DATE.test(clean)) return validCalendar(clean);
   const named = /^(\d{1,2}) (?:de )?([a-z]{3,})\.?(?: (?:de |del )?(\d{4}))?$/.exec(clean);
@@ -118,7 +122,9 @@ export function parseShopDate(text: string, now: Date): string | null {
   const year = Number(today.slice(0, 4));
   const candidates = [year - 1, year, year + 1].map(pad).filter((iso) => validCalendar(iso) !== null);
   const distance = (iso: string) => Math.abs(Date.parse(iso + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z'));
-  return candidates.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  const nearest = candidates.sort((a, b) => distance(a) - distance(b))[0] ?? null;
+  if (!future || !nearest || nearest >= today || distance(nearest) <= RECENT_PAST_MS) return nearest;
+  return candidates.filter((iso) => iso >= today).sort((a, b) => distance(a) - distance(b))[0] ?? nearest;
 }
 
 /**
@@ -126,10 +132,10 @@ export function parseShopDate(text: string, now: Date): string | null {
  * same date, so leaving the field again never moves the date to another year. Anything that is not a valid date stays as
  * written.
  */
-export function shopDateText(value: string, now: Date): string {
+export function shopDateText(value: string, now: Date, future = false): string {
   if (!value || parseShopDate(value, now) !== value) return value;
   const short = formatShopDate(value, now);
-  if (parseShopDate(short, now) === value) return short;
+  if (parseShopDate(short, now, future) === value) return short;
   const day = short.replace(/ de \d{4}$/, '');
   return `${day} de ${value.slice(0, 4)}`;
 }

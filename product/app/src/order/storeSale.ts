@@ -1,8 +1,11 @@
 import { deliveriesOf, nextOrderState, type PaymentMethod } from '../../../shared/src/domain/order';
+import { localDate } from '../../../shared/src/domain/quote';
 import type { CatalogDeps } from '../catalog/repository';
 import type { QuoteDraft } from '../quote/repository';
 import { paymentSummary, readPayments, type Payment } from './payments';
-import { convertOrder, defaultDelivery, readOrder, type OrderRecord, type OrderSource } from './repository';
+import {
+  convertOrder, defaultDelivery, readOpenStoreSales, readOrder, STORE_SALE_META, type OpenStoreSale, type OrderRecord, type OrderSource,
+} from './repository';
 import { deliverOrder, moveOrder, shopTime } from './state';
 
 export function canRegisterStoreSale(total: number | null): total is number {
@@ -13,7 +16,28 @@ function wasCorrected(order: OrderRecord): boolean {
   return deliveriesOf(order.fields).length > 0 || order.stateHistory.some(({ reason }) => Boolean(reason));
 }
 
-export function recoverableStoreSales(draft: QuoteDraft, orders: readonly OrderRecord[], payments: readonly Payment[]) {
+/** Marks a sale before its first write and keeps only today's marks, so an old interruption is never offered again. */
+async function markStoreSale(store: CatalogDeps['store'], orderId: string, day: string) {
+  const open = readOpenStoreSales(await store.getMeta(STORE_SALE_META)).filter((sale) => sale.day === day && sale.orderId !== orderId);
+  await store.setMeta({ [STORE_SALE_META]: JSON.stringify([...open, { orderId, day }]) });
+}
+
+async function unmarkStoreSale(store: CatalogDeps['store'], orderId: string) {
+  const open = readOpenStoreSales(await store.getMeta(STORE_SALE_META));
+  if (!open.some((sale) => sale.orderId === orderId)) return;
+  const rest = open.filter((sale) => sale.orderId !== orderId);
+  await store.setMeta({ [STORE_SALE_META]: rest.length ? JSON.stringify(rest) : null });
+}
+
+/**
+ * Sales this screen started today (shop day) and could not deliver (MA-1, MI-5). A paid pickup order saved by another
+ * flow, or an interruption from an earlier day, has no mark for today and stays on the agenda untouched.
+ */
+export function recoverableStoreSales(
+  draft: QuoteDraft, orders: readonly OrderRecord[], payments: readonly Payment[],
+  open: readonly OpenStoreSale[], today: string,
+) {
+  const marked = new Set(open.filter((sale) => sale.day === today).map((sale) => sale.orderId));
   const completePayments = new Map<string, Payment>();
   const multiplePayments = new Set<string>();
   for (const payment of payments) {
@@ -21,6 +45,7 @@ export function recoverableStoreSales(draft: QuoteDraft, orders: readonly OrderR
     completePayments.set(payment.orderId, payment);
   }
   return orders.flatMap((order) => {
+    if (!marked.has(order.id) || localDate(new Date(order.createdAt)) !== today || order.deliveryDate !== today) return [];
     if (order.origin !== 'mostrador' || order.modality !== 'recoleccion'
       || !['confirmado', 'en_produccion', 'listo'].includes(order.state) || wasCorrected(order)) return [];
     if (order.modelId !== draft.modelId || (order.fields.variantId ?? null) !== draft.variantId || order.clientId !== draft.clientId) return [];
@@ -42,6 +67,9 @@ export async function registerStoreSale(
 
   const recordedAt = deps.now();
   const delivery = defaultDelivery(new Date(recordedAt));
+  // A retry of the same attempt keeps its first mark; an already delivered sale needs none.
+  const saved = readOrder(await deps.store.getRecord('order', id));
+  if (!saved) await markStoreSale(deps.store, id, delivery.deliveryDate);
   const order = await convertOrder({ ...deps, now: () => recordedAt }, id, source, {
     ...delivery,
     recipientName: input.name,
@@ -62,7 +90,10 @@ export async function continueStoreSale(deps: CatalogDeps, sale: Pick<OrderRecor
   if (order.origin !== 'mostrador' || order.modality !== 'recoleccion' || paymentSummary(order.totalCents, payments).balance !== 0n) {
     throw new Error('Revisa el pedido y el pago que quedaron guardados antes de completar la venta.');
   }
-  if (order.state === 'entregado') return order;
+  if (order.state === 'entregado') {
+    await unmarkStoreSale(deps.store, id);
+    return order;
+  }
   if (wasCorrected(order)) {
     throw new Error('El pedido ya se corrigió. Ábrelo para revisar su estado.');
   }
@@ -84,5 +115,6 @@ export async function continueStoreSale(deps: CatalogDeps, sale: Pick<OrderRecor
   });
   const delivered = await readCurrent();
   if (delivered.state !== 'entregado') throw new Error('Abre el pedido para revisar cómo quedó la venta.');
+  await unmarkStoreSale(deps.store, id);
   return delivered;
 }

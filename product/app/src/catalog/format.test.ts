@@ -96,6 +96,25 @@ describe('cifras enteras y una sola forma de fecha (#208)', () => {
     expect(parseShopDate(formatShopDate('2027-03-01', now), now)).toBe('2027-03-01');
   });
 
+  it('en un campo de hoy en adelante, una fecha sin año a más de un mes atrás es la siguiente (MI-1)', () => {
+    const december = new Date('2026-12-10T18:00:00Z');
+    expect(parseShopDate('15 de junio', december)).toBe('2026-06-15');
+    expect(parseShopDate('15 de junio', december, true)).toBe('2027-06-15');
+    expect(parseShopDate('9 de junio', december, true)).toBe('2027-06-09');
+    expect(parseShopDate('3 de enero', december, true)).toBe('2027-01-03');
+    expect(parseShopDate('10 de diciembre', december, true)).toBe('2026-12-10');
+    // Yesterday and the last month stay in the past, so the field still refuses them instead of moving a year ahead.
+    expect(parseShopDate('9 de diciembre', december, true)).toBe('2026-12-09');
+    expect(parseShopDate('15 de noviembre', december, true)).toBe('2026-11-15');
+    expect(parseShopDate('15 de junio de 2026', december, true)).toBe('2026-06-15');
+    for (const iso of ['2027-06-15', '2026-06-15', '2026-12-09', '2027-01-03']) {
+      const once = shopDateText(iso, december, true);
+      expect(parseShopDate(once, december, true)).toBe(iso);
+      expect(shopDateText(parseShopDate(once, december, true)!, december, true)).toBe(once);
+    }
+    expect(shopDateText('2026-06-15', december, true)).toBe('15 de junio de 2026');
+  });
+
   it('el texto del campo de fecha se lee de vuelta como la misma fecha, también tras salir dos veces', () => {
     const january = new Date('2027-01-05T18:00:00Z');
     // In January, a December delivery of the same year would read back as last December without its year.
