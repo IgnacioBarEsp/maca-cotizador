@@ -1,0 +1,71 @@
+name: Vigilar respaldo de producción
+
+# Aviso de respaldo sin llave o viejo (#65), sin servicios de pago y sin publicar nada en /health.
+# Cada día, después del cron del Worker (09:00 UTC), lee la llave KV respaldo/estado de producción.
+# Si dice sin_llave o error, si falta, o si la última copia buena tiene más de 48 horas, el job FALLA:
+# GitHub avisa por correo de un flujo programado fallido (a quien editó el cron por última vez, según
+# su configuración de notificaciones). El resumen muestra solo el estado, la fecha y la edad, nunca filas.
+#
+# No corre hasta que alguien crea la variable de repositorio PRODUCCION_ACTIVA = true; así, al fusionarse,
+# no falla cada día ni crea el entorno «produccion» antes de tiempo. Usa los mismos nombres que
+# deploy-produccion.yml; no necesita la llave de Firebase ni la web.
+
+on:
+  schedule:
+    # 14:17 UTC = 08:17 en la Ciudad de México: cinco horas después del cron del respaldo.
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maca-produccion-respaldo
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Revisar respaldo/estado de producción
+    if: vars.PRODUCCION_ACTIVA == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: produccion
+    env:
+      CI: 'true'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+          cache: npm
+          cache-dependency-path: product/server/package-lock.json
+      - run: npm ci
+        working-directory: product/server
+      - name: Leer respaldo/estado (falla si está viejo, sin llave o con error)
+        working-directory: product/server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
+          PROD_WORKER_NAME: ${{ secrets.PROD_WORKER_NAME }}
+          PROD_D1_DATABASE_NAME: ${{ secrets.PROD_D1_DATABASE_NAME }}
+          PROD_D1_DATABASE_ID: ${{ secrets.PROD_D1_DATABASE_ID }}
+          PROD_KV_NAMESPACE_ID: ${{ secrets.PROD_KV_NAMESPACE_ID }}
+          PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
+          PROD_BACKUP_PUBLIC_JWK: ${{ vars.PROD_BACKUP_PUBLIC_JWK }}
+          PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+        shell: bash
+        run: |
+          umask 077
+          config="$RUNNER_TEMP/wrangler.deploy.jsonc"
+          trap 'rm -f -- "$config"' EXIT
+          # También avisa si la llave pública dejó de estar configurada en GitHub: el próximo despliegue la perdería.
+          node scripts/produccion.mjs configurar --salida "$config" >/dev/null
+          if node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48 | tee -a "$GITHUB_STEP_SUMMARY"; then
+            exit 0
+          fi
+          echo "::error::El respaldo de producción necesita atención. Runbook 06, sección de comprobación, y guía de producción, sección 4."
+          exit 1
