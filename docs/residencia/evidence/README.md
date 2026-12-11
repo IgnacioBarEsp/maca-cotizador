@@ -67,5 +67,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-060 — Landing: vista previa al compartir, 404 y datos para Google, L-02](E-060-landing-share-seo-l02-archive.md) — #259: imagen opaca de 1200 × 630, 404 en cualquier ruta, lo esencial sin JavaScript, pausa de la franja, JSON-LD sin horario, dos revisiones adversariales y pendientes de direcciones propias y horario.
 - [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
 - [E-062 — Tesis sin cronometraje y agradecimientos](E-062-thesis-without-timing.md) — #266: el cronometraje se canceló (D-052), la línea base queda como la respuesta de una florista, la hipótesis sin contrastar y la capacitación pendiente.
+- [E-067 — Teléfono de quien recibe y costo de envío, P-12 A](E-067-order-recipient-contact-p12-archive.md) — #260: «Llamar» y «Escribir» en «Datos del envío», el número en su propia línea que no se parte con letra grande, costo de envío, rollback ensayado y revisión adversarial.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.
