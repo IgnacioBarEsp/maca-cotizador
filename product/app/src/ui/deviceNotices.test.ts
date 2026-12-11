@@ -125,3 +125,37 @@ it('un ajuste nunca se borra: su aviso solo se quita, aunque no haya llegado a l
   expect(action.label).toBe('Quitar aviso');
   expect(action.text).toMatch(/^Quitaste el aviso de /);
 });
+
+// Revisión nube #262a (m2): el «Deshacer» de un aviso de pedido dice qué pedido es, en minúscula a media frase.
+const orderRecord: RemoteRecord = {
+  entity: 'order', id: 'o1', revision: 2, seq: 16, lastOpId: null, updatedBy: 'D1', deleted: false,
+  fields: { folio: 'D1-0007', description: 'Ramo ficticio', deliveryDate: '2026-12-12', totalCents: 2000, state: 'confirmado' },
+};
+const orderOp: Operation = { ...op, entity: 'order', entityId: 'o1', kind: 'update', fields: { state: 'entregado' } };
+
+it('#262 (m2): el «Deshacer» del aviso de un cambio de pedido rechazado dice qué pedido es', () => {
+  const entry = { localSeq: 1, op: orderOp, record: orderRecord, reason: 'advance_reason_required' };
+  expect(failedChangeNotice(entry)).toContain('D1-0007');
+  expect(failedNoticeAction([entry], undefined)).toMatchObject({
+    text: 'Quitaste el aviso de pedido D1-0007.', spoken: 'volver a poner el aviso de pedido D1-0007',
+  });
+});
+
+it('#262 (m2): el «Deshacer» de un conflicto de pedido dice qué pedido es', () => {
+  expect(conflictNoticeAction({ opId: 'op', op: orderOp, current: orderRecord })).toEqual({
+    text: 'Quitaste el aviso de pedido D1-0007.', spoken: 'volver a poner el aviso de pedido D1-0007',
+  });
+});
+
+it('#262 (m3): una anulación rechazada no se anuncia como un pago que «no se sumó»', () => {
+  const now = new Date('2026-12-10T18:00:00Z');
+  const reversal: Operation = { ...op, entity: 'payment', entityId: 'rev-1', kind: 'append', fields: {
+    orderId: 'o1', amountCents: -35000, method: 'efectivo', effectiveDate: '2026-12-08', reverses: 'pay-1',
+  } };
+  const refused = (reason: string) => failedChangeNotice({ localSeq: 1, op: reversal, record: null, reason }, now);
+  expect(refused('reversal_mismatch')).toBe(
+    'Anulación de $350.00, del 8 de diciembre, en efectivo. No se aplicó: el pago original sigue contando. Revísala en Pedidos.');
+  expect(refused('unknown_payment')).toBe(
+    'Anulación de $350.00, del 8 de diciembre, en efectivo. No se aplicó: el pago original sigue contando. Revísala en Pedidos.');
+  expect(refused('id_in_use')).toBe('Anulación de $350.00, del 8 de diciembre, en efectivo. Esta anulación ya quedó anotada. Revísala en Pedidos.');
+});

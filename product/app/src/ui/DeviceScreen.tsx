@@ -246,7 +246,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
           </View>
         )}
 
-        {/* #262 (M3): what a restore of the account took away, kept here to capture again. */}
+        {/* #262 (M3): what a restore of the account took away, kept here to capture again. P-18: with what she needs for
+            it, and «Borrar …» because this copy is the only one left. */}
         {lost && (
           <View style={styles.section}>
             <Heading>{lost.heading}</Heading>
@@ -254,8 +255,10 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             {lost.rows.map((row) => undoLine(row.key) ?? (
               <View key={row.key} style={styles.entry}>
                 <Body>{row.label}</Body>
+                {row.detail.map((line) => <Body key={line} muted>{line}</Body>)}
+                <Text style={type.small}>{row.datum}</Text>
                 <ActionRows>
-                  <ActionRow ref={control(row.key)} label={row.action}
+                  <ActionRow ref={control(row.key)} label={row.action} tone={row.tone}
                     onPress={() => takeAway(row.key, { text: row.text, spoken: row.spoken, about: row.key, write: () => api.dismissRecovered(row.entity, row.id) })} />
                 </ActionRows>
               </View>

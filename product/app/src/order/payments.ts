@@ -98,6 +98,22 @@ export function futurePaymentDate(fields: Fields, now: Date): boolean {
 }
 
 /**
+ * A reversal cancels a payment: it has `reverses`, or a negative amount. Refused, it took nothing away and the original
+ * payment still counts, so it is never announced as a payment that «no se sumó» (revisión nube 262a, m3).
+ */
+export function isReversal(fields: Fields): boolean {
+  return (typeof fields.reverses === 'string' && fields.reverses.trim() !== '') || Number(fields.amountCents) < 0;
+}
+
+/** The line under a payment that waits in «Pagos por revisar»: why it is there, in her words (#262). */
+export function paymentReviewLine(entry: Pick<PaymentReviewEntry, 'fields' | 'rejectedOrder'>, now: Date): string {
+  if (entry.rejectedOrder) return `Es el anticipo de ${entry.rejectedOrder.folio} · ${entry.rejectedOrder.description}. Recupera ese pedido y anótalo en el nuevo.`;
+  if (isReversal(entry.fields)) return 'Esta anulación no se aplicó: el pago original sigue contando.';
+  if (futurePaymentDate(entry.fields, now)) return 'No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.';
+  return 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.';
+}
+
+/**
  * Payments already in the account with the same amount, day and method (#262). When two phones got the same refusal,
  * one may have captured it again already; the review says so before she captures it, and never blocks her.
  */

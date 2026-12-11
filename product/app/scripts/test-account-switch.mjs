@@ -87,18 +87,18 @@ test('Tu cuenta y este teléfono en Edge (#262)', { timeout: 300_000 }, async (s
       const focusedLabel = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '');
       const step = (name, run) => suite.test(`${name} (${size})`, run);
 
-      await step('M3: «Ya lo volví a capturar» deja «Deshacer» y se escribe al salir', async () => {
+      await step('M3: «Borrar pedido D1-0007» deja «Deshacer» y se escribe al salir (P-18)', async () => {
         await account('?recuperado');
         await text('Se perdió al restaurar tu cuenta').waitFor();
         await text('Pedido D1-0007').waitFor();
         await fits('se perdió al restaurar');
         await shot('recuperado');
-        await button('Ya lo volví a capturar').first().click();
-        await text('Quitaste el aviso de pedido D1-0007.').waitFor();
+        await button('Borrar pedido D1-0007').first().click();
+        await text('Pedido D1-0007 se borra al salir de aquí.').waitFor();
         assert.deepEqual((await state()).recovered, ['Pedido D1-0007', 'Pago de $350.00'], 'nada se escribe con la pantalla abierta');
         await button(/^Deshacer/).first().click();
         await text('Pedido D1-0007').waitFor();
-        await button('Ya lo volví a capturar').first().click();
+        await button('Borrar pedido D1-0007').first().click();
         await button('Regresar a Ajustes').click();
         await page.waitForFunction(() => globalThis.accountFixture().recovered.length === 1);
       });

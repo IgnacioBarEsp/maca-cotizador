@@ -253,10 +253,11 @@ export const FLOWS: FlowRegistry = {
     },
     {
       id: 'F-16', name: 'Recuperar lo que no se guardó', tab: 'pedidos',
-      trigger: 'Un pedido que el servidor rechazó, un aviso de Tu cuenta o un pedido que ya no existe',
+      trigger: 'Un pedido que el servidor rechazó, un aviso de Tu cuenta, lo que la cuenta perdió al restaurar o un pedido que ya no existe',
       steps: [
         { screen: 'OrdersScreen', action: '«Recuperar en una cotización» o «Descartar captura»', result: 'La captura recuperada o descartada tras «Sí, descartar»', place: 'dato' },
         { screen: 'DeviceScreen', action: 'Revisar el aviso y «Quitar aviso»; «Borrar …» en su lugar solo si la cuenta nunca lo tuvo, no tiene otro aviso ni cambio por enviar, nada lo usa y no es Precios ni reglas', result: 'El aviso resuelto, o el registro borrado de este teléfono', place: 'dato' },
+        { screen: 'DeviceScreen', action: 'Leer en «Se perdió al restaurar tu cuenta» con qué recapturar cada registro y, ya capturado, «Borrar …» su copia', result: 'La copia borrada de este teléfono al salir de Tu cuenta', place: 'dato' },
         { screen: 'Shell', action: 'Abrir un pedido que ya no existe', result: 'El aviso y «Volver»', place: 'pantalla' },
       ],
       taps: { usual: 2, long: null, source: 'codigo' },
@@ -283,6 +284,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Borrar lo de este navegador', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de «Olvidé mi clave»; «Cancelar» lo deja todo' },
     { label: 'Quitar fecha', file: 'src/ui/SpecialDateSheet.tsx', kind: 'borra', guard: 'deshacer', how: 'Solo en las fechas que ella agregó; «Deshacer» ocupa su línea hasta salir de Ajustes, mientras haya lugar para la fecha. Las de México se apagan con su interruptor' },
     { label: 'Borrar …', file: 'src/ui/deviceNotices.ts', kind: 'borra', guard: 'deshacer', how: 'Solo cuando la ficha nunca llegó a la cuenta y nada más la nombra; «Deshacer» ocupa el lugar del aviso y nada se borra hasta salir de Tu cuenta' },
+    { label: 'Borrar …', file: 'src/sync/recovered.ts', kind: 'borra', guard: 'deshacer', how: 'Lo que la cuenta perdió al restaurar: la copia de este teléfono es la única. Dice «Solo está en este teléfono.» y muestra con qué recapturarlo; «Deshacer» ocupa su lugar y nada se borra hasta salir de Tu cuenta (P-18)' },
     { label: 'Quitar aviso', file: 'src/ui/deviceNotices.ts', kind: 'borra', guard: 'deshacer', how: 'La cuenta conserva lo ya guardado; «Deshacer» devuelve el aviso hasta salir de Tu cuenta. Precios y reglas nunca se borran' },
     { label: 'Borrar sin enviarlo', file: 'src/ui/switchCopy.ts', kind: 'borra', guard: 'confirmar', how: 'Solo aparece después de escribir la contraseña de la cuenta dueña; abre la ventana de la casa con «Conservar» primero y nombra cuánto se borra. Borra solo si esa contraseña es de la cuenta dueña. El trabajo apartado nunca se borra al entrar con otra cuenta (P-13, #262)', issue: 262 },
     { label: 'Borrar de este teléfono', file: 'src/ui/switchCopy.ts', kind: 'borra', guard: 'confirmar', how: 'Es la respuesta de la ventana de «Borrar sin enviarlo», debajo de «Conservar»; «Conservar», tocar fuera, volver o Escape la cierran sin borrar (P-13, #262)', issue: 262 },

@@ -5,7 +5,7 @@ import { localDate } from '../../../shared/src/domain/quote';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
 import { formatMoney, formatShopDate, moneyInput, parseMoney } from '../catalog/format';
 import {
-  futurePaymentDate, PAYMENT_NAMES, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
+  futurePaymentDate, PAYMENT_NAMES, paymentReviewLine, paymentReviews, paymentSummary, reconcilePayment, reversePayment, savePayment, similarNotice, similarPayments, suggestedAdvance,
   type Payment, type RecoveredPaymentInfo,
 } from '../order/payments';
 import type { OrderRecord } from '../order/repository';
@@ -287,10 +287,7 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
                 {/* #262: what she tried to save, so she can tell which payment it is. */}
                 <Body muted>{formatShopDate(String(entry.fields.effectiveDate), today)}{methodName ? ' · ' + methodName : ''}</Body>
               </View>
-              <Body muted>{entry.rejectedOrder
-                ? `Es el anticipo de ${entry.rejectedOrder.folio} · ${entry.rejectedOrder.description}. Recupera ese pedido y anótalo en el nuevo.`
-                : futurePaymentDate(entry.fields, today) ? 'No se sumó porque la fecha es futura. Al revisarlo, escribe el día en que lo recibiste.'
-                : 'No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.'}</Body>
+              <Body muted>{paymentReviewLine(entry, today)}</Body>
               {similar.length > 0 && <Notice>{similarNotice(similar, orders)}</Notice>}
               {reviewing !== entry.opId ? <Button compact variant="quiet" label="Revisar pago" disabled={busy}
                 onPress={() => { setReviewing(entry.opId); setChosen(null); setConfirmed(false); setFixedDate(localDate(today)); }} /> : <>

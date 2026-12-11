@@ -35,7 +35,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-13b Volver a entrar y Tu cuenta | Arranque | Hola de nuevo → Tu cuenta | 1 · 5 | Dentro de la app |
 | F-14 Fechas especiales | Ajustes | Ajustes → Precios y descuentos | 4 (código) | Fecha guardada |
 | F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
-| F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta, aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
+| F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta (avisos y lo perdido al restaurar), aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
 | F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 2 (código) | Ramo nuevo en el Catálogo |
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
@@ -124,7 +124,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-15 Reglas, Preferencias y Ayuda.** Son filas de Ajustes que llevan a su pantalla y vuelven con ‹ Atrás.
 
-**F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada ficha tiene un solo aviso. Se quita con «Quitar aviso». «Borrar …» toma su lugar solo cuando la cuenta nunca tuvo ese registro, no le queda otro aviso ni cambio por enviar y nada más lo usa, como una cotización que nombra a esa clienta; entonces se borra de este teléfono. Las dos dejan «Deshacer» hasta salir de Tu cuenta. Precios y reglas nunca se borran. Un pedido que ya no existe muestra un aviso y «Volver».
+**F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada ficha tiene un solo aviso. Se quita con «Quitar aviso». «Borrar …» toma su lugar solo cuando la cuenta nunca tuvo ese registro, no le queda otro aviso ni cambio por enviar y nada más lo usa, como una cotización que nombra a esa clienta; entonces se borra de este teléfono. Las dos dejan «Deshacer» hasta salir de Tu cuenta. Precios y reglas nunca se borran. Si la cuenta volvió a una copia anterior, «Se perdió al restaurar tu cuenta» lista lo que solo quedó en este teléfono, cada registro con lo necesario para recapturarlo: un pedido, su descripción, clienta, entrega, envío y total; un pago, su día, forma y pedido; una cotización, su clienta y precio. Su acción dice «Borrar …» con su nombre y «Solo está en este teléfono.», porque borra la única copia, y deja «Deshacer» hasta salir de Tu cuenta ([P-18](11-galeria.md), #262). Un pedido que ya no existe muestra un aviso y «Volver».
 
 **F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
 
