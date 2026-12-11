@@ -243,7 +243,7 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 
 ## 5. Estados y transiciones
 
-**Cotización:** `borrador` → `enviada` → `aceptada` o `rechazada`; `borrador` o `enviada` → `cancelada`. En mostrador, `borrador` → `aceptada` en un solo paso (D-017). Al pasar a `enviada` los precios se congelan.
+**Cotización:** `borrador` → `enviada` → `aceptada` o `rechazada`; `borrador` o `enviada` → `cancelada`. En mostrador, `borrador` → `aceptada` en un solo paso (D-017). Al pasar a `enviada` los precios se congelan. `enviada` → `borrador` es «No la mandé»: limpia `sentAt`, `validUntil`, `shareDescription`, `shareDepositPercent` y `sharePhotoKey`, y el servidor la acepta solo si nada más de lo congelado cambia (#253). La aceptación repite esos cinco campos: si llega de un teléfono que estaba sin conexión y lo único que cambió en medio fue ese regreso, vale sobre el borrador; cualquier otro cambio es conflicto.
 
 **Vencida** es la etiqueta de una cotización `enviada` cuando la fecha local es posterior a `validUntil`. La etiqueta se calcula al consultar y la cotización todavía puede pasar a `aceptada`.
 

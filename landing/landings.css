@@ -1957,8 +1957,38 @@ details[open] > summary .ledger-chevron {
   overflow: hidden;
   border-block: 1px solid var(--chroma-rule);
   padding-block: 10px;
+  padding-inline-end: max(16px, calc((100% - 1088px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* La franja y su pausa (#259, WCAG 2.2.2): el botón va fuera de las frases para que «Mover» no quede detenido por el ratón. */
+.marquee-lanes {
   display: grid;
   gap: 8px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
+  mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+
+.marquee-toggle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cielo-card-ink, var(--color-ink));
+  cursor: pointer;
+}
+
+.dual-marquee:not(.is-paused) .marquee-toggle-seguir,
+.dual-marquee.is-paused .marquee-toggle-pausa {
+  display: none;
 }
 
 .marquee-lane {
@@ -1978,9 +2008,13 @@ details[open] > summary .ledger-chevron {
 
 /* Auditoría de craft (CR-06): en táctil un toque dejaba la marquesina pausada; la pausa queda para el puntero fino. */
 @media (hover: hover) and (pointer: fine) {
-  .dual-marquee:hover .marquee-lane {
+  .marquee-lanes:hover .marquee-lane {
     animation-play-state: paused;
   }
+}
+
+.dual-marquee.is-paused .marquee-lane {
+  animation-play-state: paused;
 }
 
 .marquee-item {
@@ -3106,26 +3140,6 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   color: #D4E0EB;
 }
 
-.ig-bar-link {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 8px;
-  font-size: 0.875rem;
-  font-weight: 700;
-  color: #F3D27A;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: transform 180ms var(--ease-enter), color 160ms ease-out;
-}
-
-.ig-bar-link::after {
-  content: "";
-  position: absolute;
-  inset: -6px -8px;
-}
-
 .ig-fallback-cta:active,
 .dark-profile-item a:active {
   transform: scale(0.97);
@@ -3271,6 +3285,14 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+
+#view-redes .redes-sigue.redes-privacidad {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 0.875rem;
 }
 
 /* =====================================================================
@@ -3463,10 +3485,6 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
 
   .ig-embed-card:hover::after {
     opacity: 1;
-  }
-
-  .ig-embed-card:hover .ig-bar-link {
-    transform: translateX(2px);
   }
 
   .lookbook-tile:hover,
@@ -3690,6 +3708,20 @@ body[data-active-view="nosotras"] .brand-wordmark { opacity: 0; }
   .proof-dialog[open] {
     animation: none !important;
     transform: none !important;
+  }
+
+  .marquee-toggle {
+    display: none;
+  }
+
+  .dual-marquee {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline-end: 0;
+  }
+
+  .marquee-lanes {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
   .policy-faq::details-content,

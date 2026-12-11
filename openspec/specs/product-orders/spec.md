@@ -8,7 +8,7 @@ Convertir una cotización aceptada o una venta en tienda en un pedido con folio 
 The product SHALL let the florist capture order details in a guided flow without re-capturing an accepted quote's recipe, frozen item price or client. It SHALL derive/copy the inherited lines, client, bouquet/model/size and internal image references from the accepted quote on the server, and reject any mismatching client-supplied snapshot. Delivery, schedule, recipient/card, shipping and payment are order-specific inputs. The final «Registrar venta pagada y entregada» SHALL create a durable idempotent local intent: quote acceptance for a counter sale, order, full initial payment, folio and outbox commit in one local transaction. The Worker SHALL apply conversion and its idempotency marker, quote/order records, `order_quote`, `folios` and folio high-water in one D1 `batch()` transaction; a failure SHALL roll back all writes and a retry with the same operation ID SHALL return the same canonical order. No partial prefix SHALL be presented as a completed sale. If remote sync is pending, the product SHALL show a durable pending/recovery state. A quote SHALL produce at most one order, including after soft deletion; the reservation SHALL remain. If two offline devices convert the same quote, the loser SHALL show «Ver pedido» with the winner's canonical folio, schedule, instructions and agenda link. Any losing-device payment SHALL remain in human review and SHALL NOT be automatically relinked. A counter sale SHALL create and accept a `mostrador` quote, even without a client, and complete the existing in-store pickup transitions before reporting the sale as registered.
 
 #### Scenario: Converting an accepted quote
-- **WHEN** the florist taps «Convertir en pedido» on an accepted quote, picks delivery date, shift, address and initial deposit, and saves
+- **WHEN** the florist taps «Apartar el pedido» on an accepted quote, picks delivery date, shift, address and initial deposit, and saves
 - **THEN** an order is created with `origin` `propio`, the quote's frozen lines and total plus shipping, and an assigned folio
 - **AND** the florist does not re-enter the recipe or the price.
 - **AND** the server derives or exactly matches the inherited snapshot against that quote.
@@ -19,6 +19,12 @@ The product SHALL let the florist capture order details in a guided flow without
 - **AND** the order records a single payment for the full total using the selected method and ends in `entregado`.
 - **AND** the detail opens with zero balance, and the sale is excluded from pending agenda results while remaining searchable.
 - **AND** quote acceptance, order, folio and outbox intent are one local transaction and one idempotent Worker conversion.
+
+#### Scenario: The account does not take an offline order
+- **WHEN** an offline order reaches the account after the partner rejected, cancelled or changed its quote, or the server refuses the order for another reason
+- **THEN** the phone keeps the complete order with its payment under «Pedidos por revisar», across restarts, says why, and offers «Recuperar en una cotización» or discarding it after a question
+- **AND** «Tu cuenta y este teléfono» names the bouquet and says whether a payment stays with it
+- **AND** its advance appears under «Pagos por revisar», naming that order, and recording it in another order keeps the capture; discarding the capture while the advance is unrecorded names its amount in the question.
 
 #### Scenario: Conversion batch fails and retries
 - **WHEN** one statement in the Worker conversion batch fails, or its response is lost and the same operation is retried
@@ -350,12 +356,12 @@ The app SHALL identify an order by its saved bouquet title, client, folio, deliv
 The app SHALL render quote conversion and counter sale on one screen each, with their primary outline action next to the data. Quote conversion SHALL show «Apartar el pedido» with the bouquet and assigned client below, a blank required date in the house format, and the deposit next to the total. The app SHALL preserve in-place editing of the applicable delivery, card and payment data, with at most one optional section open at a time. Options for modality, shift, zone, and payment method SHALL use ink-check rows. The counter-sale screen SHALL show the bouquet, total, full payment, payment method and «Ya entregado» before «Registrar venta pagada y entregada».
 
 #### Scenario: Reserve an accepted quote with an explicit date
-- **WHEN** the florist opens «Convertir en pedido» on an accepted quote
+- **WHEN** the florist opens «Apartar el pedido» on an accepted quote
 - **THEN** «Confirmar pedido» stays disabled until a valid date is entered in «Fecha de entrega»
 - **AND** a successful save opens the order detail with a success notice.
 
 #### Scenario: Convert an accepted quote or record a counter sale on one screen
-- **WHEN** the florist opens «Convertir en pedido» on an accepted quote or «Venta en tienda»
+- **WHEN** the florist opens «Apartar el pedido» on an accepted quote or «Venta en tienda»
 - **THEN** all applicable fields and the confirmation action («Confirmar pedido» or «Registrar venta pagada y entregada») appear on one screen without step navigation or «Continuar»
 - **AND** when the florist chooses «Recoger en tienda» or turns off card inclusion, the address, shift, zone, shipping cost and recipient phone are hidden for pickup, and the card message input is hidden when disabled.
 

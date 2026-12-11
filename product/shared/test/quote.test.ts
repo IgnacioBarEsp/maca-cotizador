@@ -158,7 +158,8 @@ describe('estados y vigencia', () => {
     expect(transitionAllowed('borrador', 'cancelada', 'modelo')).toBe(true);
     expect(transitionAllowed('borrador', 'aceptada', 'modelo')).toBe(false);
     expect(transitionAllowed('borrador', 'aceptada', 'mostrador')).toBe(true);
-    expect(transitionAllowed('aceptada', 'borrador', 'modelo')).toBe(false);
+    expect(transitionAllowed('enviada', 'borrador', 'modelo')).toBe(true);
+    for (const closed of ['aceptada', 'rechazada', 'cancelada'] as const) expect(transitionAllowed(closed, 'borrador', 'modelo')).toBe(false);
     expect(transitionAllowed('rechazada', 'enviada', 'modelo')).toBe(false);
     expect(transitionAllowed('cancelada', 'enviada', 'modelo')).toBe(false);
   });

@@ -15,7 +15,7 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
-import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
+import { FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
@@ -261,6 +261,7 @@ async function planOperation(
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
       const pricing = changesPricing(op.entity, op.fields);
+      let before = parseFields(current);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
       if (pricing && (op.protocolVersion !== PROTOCOL_VERSION || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
@@ -272,9 +273,12 @@ async function planOperation(
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
         const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
-        if (current.revision !== op.baseRevision && !chained) return conflict(op, current, 'stale_revision');
+        if (current.revision !== op.baseRevision && !chained) {
+          const answered = acceptedBeforeUnsend(op, current, before, Date.parse(nowIso));
+          if (!answered) return conflict(op, current, 'stale_revision');
+          before = answered;
+        }
       }
-      const before = parseFields(current);
       const immutable = changedImmutableField(op.entity, before, op.fields);
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
       // The retention cleared it: no device may write a personal datum back (D-019, #97).
@@ -620,7 +624,9 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
   // Only a draft can change its snapshot: a sent, accepted (also at the counter), rejected or cancelled quote is frozen.
   // `sentAt` is also frozen so a closed quote cannot shed the marker that keeps its snapshot frozen.
   if (previous !== 'borrador' || before.sentAt != null) {
-    const changed = [...FROZEN_AFTER_SEND, 'sentAt', 'clientId'].find((field) => before[field] !== merged[field]);
+    // «No la mandé» (P-06) clears only what sending wrote; the rest of the snapshot stays frozen in that same operation.
+    const cleared: readonly string[] = previous === 'enviada' && next === 'borrador' ? WRITTEN_BY_SEND.filter((field) => merged[field] == null) : [];
+    const changed = [...FROZEN_AFTER_SEND, 'sentAt', 'clientId'].find((field) => before[field] !== merged[field] && !cleared.includes(field));
     if (changed) return `frozen_quote:${changed}`;
   }
   if (next !== 'enviada' && before.sentAt == null && (merged.sentAt != null || merged.validUntil != null)) {
@@ -631,10 +637,28 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
   return quoteShareSnapshot(merged, previous) ?? quoteDates(merged, previous, now);
 }
 
+/**
+ * One phone accepted the quote without internet and the other tapped «No la mandé» meanwhile (P-06): the client did
+ * answer, so the answer stands, with the order and the payment queued behind it. It is proven, not guessed: the
+ * phone accepted from a revision that was `enviada` (nothing of its own was queued before), the only change since then left
+ * a `borrador`, which is «No la mandé», and the acceptance carries what sending wrote. Returns the quote as that phone saw
+ * it; anything else is a conflict.
+ */
+function acceptedBeforeUnsend(op: Operation, current: RecordRow, draft: Fields, now: number): Fields | null {
+  const { fields } = op;
+  if (op.entity !== 'quote' || op.prevOpId != null || current.revision !== (op.baseRevision ?? 0) + 1) return null;
+  if (draft.status !== 'borrador' || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
+  const repeated: readonly string[] = WRITTEN_BY_SEND;
+  if (fields.sentAt == null || Object.keys(fields).some((key) => key !== 'status' && key !== 'acceptedAt' && !repeated.includes(key))) return null;
+  const sent: Fields = { ...draft, status: 'enviada' };
+  for (const key of repeated) if (fields[key] !== undefined) sent[key] = fields[key];
+  return validateRecord('quote', sent) ?? validateQuoteUpdate(draft, sent, now) ? null : sent;
+}
+
 function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {
   const photoKey = fields.sharePhotoKey;
   const snapshotField = ['sharePhotoKey', 'shareDescription', 'shareDepositPercent'].find((field) => fields[field] != null);
-  if (snapshotField && (!previous || previous === 'borrador') && fields.status !== 'enviada') {
+  if (snapshotField && (!previous || previous === 'borrador' || fields.status === 'borrador') && fields.status !== 'enviada') {
     return `bad_fields:${snapshotField}:estado`;
   }
   // The dictionary already checked that imageKeys is JSON with an array of keys.
