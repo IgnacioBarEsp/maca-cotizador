@@ -30,8 +30,8 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
 
-  const link = async () => {
-    const ok = await api.link(email, password);
+  const link = async (discardUnsent = false) => {
+    const ok = await api.link(email, password, { discardUnsent });
     if (ok) setPassword('');
   };
 
@@ -53,6 +53,12 @@ export function DeviceScreen({ api, onDone, onOpenQuote, onOpenPrices }: {
               <Field label="Correo de tu cuenta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
               <Field label="Contraseña" value={password} onChangeText={setPassword} secureTextEntry onSubmitEditing={() => void link()} />
               <Button variant="outline" label={api.busy ? 'Entrando…' : 'Entrar con mi cuenta'} onPress={() => void link()} disabled={api.busy || email.trim() === '' || password === ''} />
+              {/* #262: another account erases the previous account's unsent work only on this explicit tap. */}
+              {api.discardPrompt !== null && (
+                <ActionRows>
+                  <ActionRow tone="danger" label="Borrar lo pendiente y entrar" onPress={() => void link(true)} disabled={api.busy || email.trim() === '' || password === ''} />
+                </ActionRows>
+              )}
             </>
           ) : (
             <ActionRows>
