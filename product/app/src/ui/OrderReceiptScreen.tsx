@@ -181,7 +181,15 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
           <Body center>{receipt.delivery}</Body>
           {receiptBreakdownLines(receipt).length > 0 && (
             <View testID="receipt-breakdown">
-              {receiptBreakdownLines(receipt).map((line) => <Body key={line}>{line.replace(/ · /g, '\u00a0·\u00a0')}</Body>)}
+              {receiptBreakdownLines(receipt).map((line) => {
+                const [label, amount] = line.split(' · ');
+                return (
+                  <View key={line} accessible style={styles.sumRow}>
+                    <Body>{label}</Body>
+                    <Body>{amount}</Body>
+                  </View>
+                );
+              })}
             </View>
           )}
           <AmountPanel plain label="Total" amount={receipt.total} />
@@ -225,6 +233,8 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.md },
   brand: { ...type.heading, textAlign: 'center', color: color.ink, fontFamily: fontAssets.serif },
   photo: { width: '100%', height: 126, borderRadius: radius.md },
+  // The amounts line up with the total below, so the card reads as a sum (P-15).
+  sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.sm },
   paymentRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
   checkboxRow: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md,

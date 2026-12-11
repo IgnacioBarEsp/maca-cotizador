@@ -465,8 +465,8 @@ describe('Pedidos en el árbol renderizado', () => {
     const api15 = { ...api, quoteData: { ...api.quoteData, quotes: [] } } as unknown as SessionApi;
     const markup = renderToStaticMarkup(createElement(OrderReceiptScreen, { api: api15, order, onBack() {} }));
     const card = markup.slice(markup.indexOf('Ramo ficticio de envío'));
-    const ramo = card.indexOf('Ramo\u00a0·\u00a0$8.00');
-    const envio = card.indexOf('Envío\u00a0·\u00a0$2.00');
+    const ramo = card.search(/>Ramo<[^$]*>\$8\.00</);
+    const envio = card.search(/>Envío<[^$]*>\$2\.00</);
     const total = card.indexOf('$10.00');
     expect(ramo).toBeGreaterThan(-1);
     expect(envio).toBeGreaterThan(ramo);
@@ -480,8 +480,8 @@ describe('Pedidos en el árbol renderizado', () => {
       api: api15, order: { ...order, itemsCents: 1000, shippingCents: 0 }, onBack() {},
     }));
     for (const plain of [pickup, free]) {
-      expect(plain).not.toContain('Ramo\u00a0·');
-      expect(plain).not.toContain('Envío\u00a0·\u00a0$');
+      expect(plain).not.toMatch(/>Ramo</);
+      expect(plain).not.toMatch(/>Envío</);
       expect(plain).toContain('$10.00');
     }
   });
