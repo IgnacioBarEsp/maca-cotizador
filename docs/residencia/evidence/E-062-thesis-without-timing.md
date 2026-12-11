@@ -12,17 +12,18 @@ El capítulo VI separa el tiempo activo, que es corto, del tiempo de respuesta, 
 
 El giro que pidió Ignacio entra como aporte por comprobar: que cotizar con la app les pese menos. Lo apoyan varias decisiones de diseño, como el cálculo desde la receta, los 10 toques y los sonidos de E-040, y las opiniones sobre las demostraciones. Su efecto con uso real se evalúa en la prueba de uso, con una marca pendiente.
 
-La capacitación y su prueba de uso siguen pendientes. Los agradecimientos nombran a Daniela y a Stephanie por su nombre de pila, y al asesor interno, cuyo nombre se toma de la portada privada.
+El objetivo 8 queda no cumplido, como eligió Ignacio: no hubo tanda con el sistema, y la tesis conserva el protocolo, los dos tiempos y el motivo. La capacitación y su prueba de uso siguen pendientes. Los agradecimientos nombran a Daniela y a Stephanie por su nombre de pila, y al asesor interno, cuyo nombre se toma de la portada privada.
 
 ## Revisiones
 
-Cuatro revisiones de solo lectura, cada una en contexto limpio. Los informes completos se conservan fuera del repositorio.
+Cinco revisiones de solo lectura, cada una en contexto limpio. Los informes completos se conservan fuera del repositorio.
 
 | Revisión | Alcance | Hallazgos | Cierre |
 |---|---|---|---|
 | Revisión adversarial | Diff contra `19cc08f`, criterios de #266, #23 y el primer mensaje de Ignacio | 0 Blockers, 5 Majors, 11 Minors y 3 preguntas | Majors 2 a 5 corregidos. El 1 (motivo de la cancelación) se cerró con la respuesta de Ignacio |
 | Revisión de las correcciones | El diff corregido | 0 Blockers, 1 Major (faltaban esta evidencia y `readiness.json`) y 7 Minors | Major cerrado con este archivo; Minors corregidos |
 | Revisión del giro | Diff contra `4d4173b`: motivo, giro, «Daniela» y respaldo de la demora | 0 Blockers, 3 Majors, 7 Minors y 2 preguntas | Majors corregidos. La sección 6.4 ya no da por respaldado lo que E-007 no dice. La tesis ya no atribuye a las floristas una «resistencia» que no expresaron. Esta evidencia está al día. Minors corregidos |
+| Revisión del objetivo 8 | Diff que marca el objetivo 8 como no cumplido | 0 Blockers, 0 Majors, 5 Minors y 2 preguntas | Minors corregidos, salvo que la Tabla 1.3 conserva el estado porque así se pidió. La elección de Ignacio quedó citada en D-052 |
 | Comprobación final | El diff completo antes de archivar | Ver «Comprobaciones» | — |
 
 ## Comprobaciones
@@ -39,7 +40,6 @@ Cuatro revisiones de solo lectura, cada una en contexto limpio. Los informes com
 - **SKIP, versión en Word:** se genera, pero no se revisó.
 - **Evidencia pendiente:** no hay en el repositorio versionado una cita textual de las floristas que diga que cotizar no les gusta o se les dificulta. Esa cita estaría en los chats de WhatsApp o en las transcripciones privadas de E-007 (F4). La tesis usa solo las descripciones resumidas de E-007 y la razón del 6 de diciembre en #23.
 - **Ignacio:**
-  - si el objetivo 8 queda «Parcial» o «No cumplido»;
   - la lectura final de los agradecimientos y posibles agradecimientos nuevos;
   - si quiere, con su asesor, reformular la hipótesis en un cambio aparte.
 - **Pregunta abierta de la revisión:** si el corte «al 10 de diciembre» del resumen y la introducción debe mencionar la cancelación del 11.
