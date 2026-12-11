@@ -339,6 +339,75 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       assert.equal((await last()).status, 'enviada');
     });
 
+    /** Taps twice, or more, on the same point of the glass, as a finger does: the second tap gets whatever is there. */
+    const tapsInPlace = async (control, waits, x = 0.25) => {
+      await control.scrollIntoViewIfNeeded();
+      const box = await control.boundingBox();
+      const point = [box.x + box.width * x, box.y + box.height / 2];
+      await page.mouse.click(...point);
+      for (const wait of waits) { await page.waitForTimeout(wait); await page.mouse.click(...point); }
+      await page.waitForTimeout(300);
+    };
+
+    await suite.test('varios toques en «No la mandé» la dejan en borrador, también vencida y aunque sean lentos', async () => {
+      for (const [expired, waits] of [[false, [120]], [false, [250]], [false, [700]], [true, [150]], [true, [700]], [true, [150, 500, 700]]]) {
+        await page.clock.setSystemTime(new Date('2026-12-10T18:00:00Z'));
+        await sent();
+        await button('Regresar a Cotizar').click();
+        if (expired) {
+          await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
+          await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        }
+        await button('Ver todas las cotizaciones').click();
+        await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
+        await heading(expired ? 'Vencida' : 'Por responder').waitFor();
+        await settle();
+        await scrollTo(true);
+        await tapsInPlace(button('No la mandé'), waits);
+        const quote = await last();
+        assert.deepEqual([quote.status, quote.sentAt, quote.validUntil], ['borrador', null, null], JSON.stringify({ expired, waits }));
+        await heading('Lista para enviar').waitFor();
+      }
+      // Right after sending, under the button.
+      await sent();
+      await settle();
+      await tapsInPlace(button('No la mandé'), [150, 600]);
+      assert.equal((await last()).status, 'borrador');
+      assert.equal(await page.evaluate(() => globalThis.sheets.length), 1);
+    });
+
+    await suite.test('tras «No la mandé», volver a anotarla pide decirlo', async () => {
+      await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
+      await sent();
+      await settle();
+      await button('No la mandé').click();
+      await heading('Lista para enviar').waitFor();
+      await settle();
+      await button('Ya la mandé').click();
+      await text('¿Sí la mandaste? Contará desde hoy.').waitFor();
+      await button('Sí, la mandé').scrollIntoViewIfNeeded();
+      for (const name of ['Sí, la mandé', 'No, volver']) await target(button(name));
+      await noSideScroll();
+      await capture('14-ya-la-mande-pregunta');
+      await button('No, volver').click();
+      assert.equal((await last()).status, 'borrador');
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Ya la mandé');
+      await button('Ya la mandé').click();
+      await button('Sí, la mandé').click();
+      await heading('Por responder').waitFor();
+      assert.equal((await last()).validUntil, '2026-12-17');
+    });
+
+    await suite.test('un doble toque en «Ya la mandé» no la regresa a borrador', async () => {
+      for (const [wait, x] of [[60, 0.25], [300, 0.9], [700, 0.9], [700, 0.25]]) {
+        await openCard();
+        await tapsInPlace(button('Ya la mandé'), [wait], x);
+        assert.equal((await last()).status, 'enviada', JSON.stringify([wait, x]));
+        await heading('Por responder').waitFor();
+      }
+      await page.clock.setSystemTime(new Date());
+    });
+
     await suite.test('un doble toque no salta un paso y «Deshacer» no escribe', async () => {
       await sent();
       await settle();
@@ -395,6 +464,7 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       await sheet(true);
       await heading('Por responder').waitFor();
       await page.evaluate(() => globalThis.failNextQuoteEditorChange());
+      await settle();
       await button('No la mandé').click();
       await ready('No la mandé');
       await heading('Por responder').waitFor();

@@ -9,7 +9,7 @@ import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import { onShareSheetOpen, prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
-import { cancelQuoteAction, canShareQuote, quoteAnswers, STEP_SETTLE_MS, type QuoteAnswer } from '../quote/actions';
+import { cancelQuoteAction, canShareQuote, quoteAnswers, sentAfterAllAction, STEP_SETTLE_MS, type QuoteAnswer } from '../quote/actions';
 import { sendDraft } from '../quote/send';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
@@ -64,7 +64,13 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const [cancelling, setCancelling] = useState(false);
   const [busy, setBusy] = useState(false);
   // Right after sending, «No la mandé» sits under the button. Later it is a quiet row, for as long as nobody answered (P-06).
-  const [sentNote, setSentNote] = useState<string | null>(null);
+  const [sentNote, setSentNote] = useState<{ text: string; undo: boolean } | null>(null);
+  // After «No la mandé», its opposite takes its place under the finger: in this visit it asks before dating the quote again (P-06).
+  const [unsent, setUnsent] = useState(false);
+  const [askingSent, setAskingSent] = useState(false);
+  const askSentButton = useRef<View>(null);
+  const sentAction = useRef<View>(null);
+  const restoreSentFocus = useRef(false);
   // The model cannot go back from an answer, so it waits here, with «Deshacer», until the florist moves on (P-06).
   const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
   const answerToWrite = useRef<QuoteAnswer | null>(null);
@@ -97,6 +103,14 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       cancelAction.current?.focus();
     }
   }, [cancelling, busy]);
+
+  useLayoutEffect(() => {
+    if (askingSent) askSentButton.current?.focus();
+    else if (restoreSentFocus.current) {
+      restoreSentFocus.current = false;
+      sentAction.current?.focus();
+    }
+  }, [askingSent]);
 
   useLayoutEffect(() => {
     if (restoreFallbackFocus.current && copyName === null && !cancelling && !busy) {
@@ -160,6 +174,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       setCopyFocused(false);
       closedConcurrently = true;
     }
+    if (!draft && askingSent) setAskingSent(false);
     if (!waiting && cancelling) {
       restoreCancelFocus.current = false;
       setCancelling(false);
@@ -168,7 +183,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     if (closedConcurrently) {
       restoreFallbackFocus.current = true;
     }
-  }, [draft, waiting, copyName, cancelling]);
+  }, [draft, waiting, copyName, cancelling, askingSent]);
 
   // The partner changed this quote while an answer was waiting to be written: her change stands and the florist is told.
   useEffect(() => {
@@ -186,7 +201,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     shownStatus.current = status;
     changedAt.current = Date.now();
   }, [status]);
-  /** The main button is always the next step: the second tap of a double tap never skips one. */
+  /** Where an action is replaced by the next one in the same place, the second tap of a double tap does nothing. */
   const step = (task: () => void) => () => {
     if (Date.now() - changedAt.current >= STEP_SETTLE_MS) task();
   };
@@ -301,11 +316,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     };
   }, []);
 
-  // It sounds once the florist is back, never under the share sheet (#116).
-  const markSent = (note: string) => {
-    successHaptic();
-    playSound('firma');
-    setSentNote(note);
+  const markSent = (text: string, undo: boolean) => {
+    setUnsent(false);
+    setSentNote({ text, undo });
   };
 
   // No platform tells that the message went out, and Android does not even tell that its sheet was closed: every return
@@ -326,19 +339,25 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     if (typeof result === 'object') setFeedback({ tone: 'error', message });
     else if (result === 'cancelled') setFeedback({ tone: 'info', message: draft ? 'No se envió. Sigue lista.' : 'No se envió otra vez.' });
     else if (draft) {
-      if (written) markSent(message || SENT_NOTE);
+      if (written) markSent(message || SENT_NOTE, true);
     }
     else if (message) setFeedback({ tone: 'ok', message });
   });
 
   const sentElsewhere = () => perform(async () => {
-    if (shareable && await changeStatus('enviada')) markSent(SENT_NOTE);
+    if (!shareable || !await changeStatus('enviada')) return;
+    // Only her word is an achievement: the return of the share sheet tells nothing, so it stays silent (#116, P-06).
+    successHaptic();
+    playSound('firma');
+    // «No la mandé» waits in its row below, not here, where her finger just was.
+    markSent(SENT_NOTE, false);
   });
 
   const unsend = () => perform(async () => {
     if (!await changeStatus('borrador')) return;
     restoreFallbackFocus.current = true;
     setSentNote(null);
+    setUnsent(true);
     setFeedback({ tone: 'info', message: 'Quedó lista para enviar.' });
   });
 
@@ -368,14 +387,19 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           ) : api.ordersEnabled ? nextStep('Apartar el pedido', convert) : <Notice>{ORDERS_PAUSED}</Notice>;
 
   // What was just done and its way back, next to the button that did it.
-  const undo = answer ? { text: quoteAnswers[answer].done, label: 'Deshacer', onPress: undoAnswer }
-    : waiting && !expired && sentNote !== null ? { text: sentNote, label: 'No la mandé', onPress: unsend } : null;
+  const undo: { text: string; label?: string; onPress?: () => void } | null = answer ? { text: quoteAnswers[answer].done, label: 'Deshacer', onPress: undoAnswer }
+    : waiting && !expired && sentNote !== null
+      ? { text: sentNote.text, ...(sentNote.undo ? { label: 'No la mandé', onPress: step(unsend) } : {}) } : null;
 
   const closeCancel = () => {
     restoreCancelFocus.current = true;
     setCancelling(false);
   };
-  const closeCancelOnEscape = (event: { key: string }) => { if (event.key === 'Escape' && !writing.current) closeCancel(); };
+
+  const closeAskSent = () => {
+    restoreSentFocus.current = true;
+    setAskingSent(false);
+  };
 
   const secondaryRows: Array<{ key: string; node: React.ReactNode }> = [];
   const addRow = (key: string, label: string, onPress: () => void, options: { ref?: React.Ref<View>; danger?: boolean; disabled?: boolean } = {}) => {
@@ -388,8 +412,30 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       ),
     });
   };
+  const addQuestion = (key: string, words: { question: string; confirm: string; danger?: boolean }, ref: React.Ref<View>, onConfirm: () => void, onClose: () => void) => {
+    const closeOnEscape = (event: { key: string }) => { if (event.key === 'Escape' && !writing.current) onClose(); };
+    secondaryRows.push({
+      key,
+      node: (
+        <View style={styles.inlinePanel}>
+          <Body>{words.question}</Body>
+          <Row style={styles.inlineButtons}>
+            <Tap ref={ref} instant style={styles.inlineBtn} disabled={busy} accessibilityLabel={words.confirm}
+              onKeyDown={closeOnEscape} onPress={onConfirm}>
+              <Text style={[styles.inlineBtnStrong, words.danger && styles.actionRowDanger]}>{words.confirm}</Text>
+            </Tap>
+            <Tap instant style={styles.inlineBtn} disabled={busy} accessibilityLabel="No, volver"
+              onKeyDown={closeOnEscape} onPress={onClose}>
+              <Text style={styles.inlineBtnMuted}>No, volver</Text>
+            </Tap>
+          </Row>
+        </View>
+      ),
+    });
+  };
   if (draft) {
-    if (shareable) addRow('sent', 'Ya la mandé', sentElsewhere);
+    if (shareable && askingSent) addQuestion('confirm-sent', sentAfterAllAction, askSentButton, sentElsewhere, closeAskSent);
+    else if (shareable) addRow('sent', sentAfterAllAction.label, unsent ? step(() => setAskingSent(true)) : sentElsewhere, { ref: sentAction });
     if (copyName === null) {
       addRow('save-model', 'Guardar como ramo nuevo', () => setCopyName(current.title), { ref: copyAction });
     } else {
@@ -442,28 +488,11 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       if (shareable) addRow('again', imageProblem ? 'Enviar texto otra vez' : 'Enviar otra vez', send, { disabled: !prepared });
       addRow('another-version', 'Hacer otra versión', copyForEditing);
     }
-    if (undo?.onPress !== unsend) addRow('unsent', 'No la mandé', unsend);
+    if (undo?.label !== 'No la mandé') addRow('unsent', 'No la mandé', step(unsend));
     if (!cancelling) {
       addRow('cancel', cancelQuoteAction.label, () => setCancelling(true), { ref: cancelAction, danger: true });
     } else {
-      secondaryRows.push({
-        key: 'confirm-cancel',
-        node: (
-          <View style={styles.inlinePanel}>
-            <Body>{cancelQuoteAction.question}</Body>
-            <Row style={styles.inlineButtons}>
-              <Tap ref={confirmButtonRef} instant style={styles.inlineBtn} disabled={busy} accessibilityLabel={cancelQuoteAction.confirm}
-                onKeyDown={closeCancelOnEscape} onPress={() => perform(async () => { await changeStatus('cancelada'); })}>
-                <Text style={[styles.inlineBtnStrong, styles.actionRowDanger]}>{cancelQuoteAction.confirm}</Text>
-              </Tap>
-              <Tap instant style={styles.inlineBtn} disabled={busy} accessibilityLabel="No, volver"
-                onKeyDown={closeCancelOnEscape} onPress={closeCancel}>
-                <Text style={styles.inlineBtnMuted}>No, volver</Text>
-              </Tap>
-            </Row>
-          </View>
-        ),
-      });
+      addQuestion('confirm-cancel', { ...cancelQuoteAction, danger: true }, confirmButtonRef, () => perform(async () => { await changeStatus('cancelada'); }), closeCancel);
     }
   } else {
     addRow('another-version', 'Hacer otra versión', copyForEditing);
@@ -525,7 +554,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {undo && (
           <View style={styles.undoLine}>
             <Text style={styles.undoText} accessibilityLiveRegion="polite">{undo.text}</Text>
-            <TextAction label={undo.label} disabled={busy} onPress={undo.onPress} />
+            {undo.label && undo.onPress ? <TextAction label={undo.label} disabled={busy} onPress={undo.onPress} /> : null}
           </View>
         )}
         {draft && imageProblem && (

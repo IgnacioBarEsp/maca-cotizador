@@ -61,7 +61,7 @@ export const FLOWS: FlowRegistry = {
       id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'cotizar',
       trigger: '«Ver tarjeta» en el editor; «Pendientes» y «Ver todas las cotizaciones» en Cotizar',
       steps: [
-        { screen: 'QuoteShareScreen', action: '«Enviar» y elegir la app; «Ya la mandé» si salió por otro medio', result: '«Por responder», con «No la mandé» a la vista; si la hoja no abrió, sigue lista', place: 'dato' },
+        { screen: 'QuoteShareScreen', action: '«Enviar» y elegir la app; «Ya la mandé» si salió por otro medio', result: '«Por responder», con «No la mandé» disponible; si la hoja no abrió, sigue lista', place: 'dato' },
         { screen: 'HomeScreen', action: 'Abrir una pendiente o «Ver todas las cotizaciones»', result: 'La lista con el título como filtro', place: 'pantalla' },
         { screen: 'QuoteHistoryScreen', action: 'Filtrar y abrir una cotización', result: 'La tarjeta por responder', place: 'pantalla' },
         { screen: 'QuoteShareScreen', action: '«Ya aceptó», «No le interesó», «Cancelar cotización» o «Hacer otra versión»', result: 'El estado de la cotización cambia; la respuesta ofrece «Deshacer» y cancelar pide confirmar', place: 'dato' },

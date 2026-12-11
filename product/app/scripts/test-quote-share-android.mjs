@@ -1,6 +1,6 @@
 // P-06 (#253): the quote card with the real share.native.ts, in Edge. react-native-share is replaced by a sheet that
 // answers what version 12.3.1 answers on Android: CANCELED, also after WhatsApp was chosen. It checks that the quote is
-// written when the sheet covers the app, that it stays «Por responder» and that the image is not deleted at once.
+// written when the sheet covers the app, that it stays «Por responder», that the image is not deleted at once and that no sound celebrates an unknown return.
 // It is not a phone: the real sheet, WhatsApp and Android closing the app belong to the S21 batch (#254).
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -37,6 +37,16 @@ async function androidShare(project) {
     'const releaseCapture = (uri: string) => { phone.released.push(uri); };',
     imports.reduce((text, line) => text.replace(line, ''), source).replaceAll('Platform.OS', "('android' as string)"), // Metro writes 'web' there.
   ].join('\n'));
+  const cues = await readFile(join(project, 'src/platform/sounds.ts'), 'utf8');
+  assert.ok(cues.includes('export function playSound('));
+  await writeFile(join(project, 'src/platform/sounds.ts'), [
+    "export { paymentCue, type SoundCue } from './sound-cues';",
+    'export const soundsSupported = true;',
+    'const played: string[] = (globalThis as any).sounds = [];',
+    'export function playSound(cue: string): void { played.push(cue); }',
+  ].join('\n'));
+  await writeFile(join(project, 'src/platform/haptics.ts'),
+    'const felt: string[] = (globalThis as any).haptics = [];\nexport function successHaptic(): void { felt.push(\'logro\'); }\n');
 }
 
 test('Android contesta CANCELED aunque se elija WhatsApp (P-06) en Edge', { timeout: 300_000 }, async (suite) => {
@@ -75,7 +85,10 @@ test('Android contesta CANCELED aunque se elija WhatsApp (P-06) en Edge', { time
       await button('Lía Ficticia, Nueva').click();
       await heading('Lista para enviar').waitFor();
       await ready(captureFails ? 'Enviar texto' : 'Enviar');
+      await page.evaluate(() => { globalThis.sounds.length = 0; }); // The page of the bouquet card.
     };
+    const celebrated = () => page.evaluate(() => [...globalThis.sounds, ...globalThis.haptics]);
+    const settle = () => page.waitForTimeout(450); // STEP_SETTLE_MS plus a margin.
     const canceled = { success: false, message: 'CANCELED', dismissedAction: true };
 
     await suite.test('con imagen: queda por responder desde que abre la hoja y la imagen sigue viva', async () => {
@@ -92,7 +105,10 @@ test('Android contesta CANCELED aunque se elija WhatsApp (P-06) en Edge', { time
       await page.getByText('Quedó por responder.', { exact: true }).waitFor();
       assert.equal(await page.getByText(/No se envió/).count(), 0);
       assert.equal(await page.evaluate(() => globalThis.released.length), before);
+      // The return tells nothing, so nothing celebrates it (#116, P-06).
+      assert.deepEqual(await celebrated(), []);
       await ready('No la mandé');
+      await settle();
       await button('No la mandé').click();
       await heading('Lista para enviar').waitFor();
       assert.equal((await last()).status, 'borrador');
@@ -120,6 +136,14 @@ test('Android contesta CANCELED aunque se elija WhatsApp (P-06) en Edge', { time
       await covered(false);
       await page.getByText('Quedó por responder.', { exact: true }).waitFor();
       await button('No la mandé').waitFor();
+      assert.deepEqual(await celebrated(), []);
+    });
+
+    await suite.test('el logro suena solo cuando ella dice «Ya la mandé»', async () => {
+      await openCard();
+      await button('Ya la mandé').click();
+      await heading('Por responder').waitFor();
+      assert.deepEqual(await celebrated(), ['firma', 'logro']);
     });
 
     await suite.test('la hoja no abrió: sigue lista y sin escribir', async () => {

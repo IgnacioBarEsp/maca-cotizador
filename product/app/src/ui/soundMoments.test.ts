@@ -26,10 +26,10 @@ describe('momentos con sonido (#116)', () => {
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
     const share = source('.', 'QuoteShareScreen.tsx');
     expect(share).toMatch(/successHaptic\(\);\n\s+playSound\('firma'\);/);
-    // The pluck sounds only when «Por responder» is already written and the florist is back from the share sheet (P-06).
-    expect(share).toMatch(/const \{ result, quote: written \} = draft\n\s+\? await sendDraft\(/);
-    expect(share).toMatch(/if \(written\) markSent\(/);
-    expect(share).toMatch(/if \(shareable && await changeStatus\('enviada'\)\) markSent\(/);
+    // The return of the share sheet tells nothing, so the pluck belongs to «Ya la mandé» alone, once it is written (P-06).
+    expect(share.match(/playSound\(/g)).toHaveLength(1);
+    expect(share).toMatch(/const sentElsewhere = [^}]*changeStatus\('enviada'\)\) return;[^}]*successHaptic\(\);\n\s+playSound\('firma'\);/);
+    expect(share.match(/successHaptic\(\)/g)).toHaveLength(2); // The other one is «Ya aceptó».
   });
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {
