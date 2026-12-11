@@ -61,7 +61,7 @@ issue -> propose -> redacción -> verificación de fuentes -> revisión adversar
 
   Una cifra que solo aparece en un blog no se usa.
 - Las fuentes de MACA (audios, videos, hoja de cálculo y entrevistas) se citan como comunicación personal o como evidencia del repositorio (E-007, E-013), sin copiar precios, recetas ni datos personales.
-  Las comunicaciones personales no van en [referencias.md](referencias.md), como indica APA 7. Se citan por el rol de la persona y la fecha, y su respaldo queda en la carpeta privada.
+  Las comunicaciones personales no van en [referencias.md](referencias.md), como indica APA 7. Se citan por el rol de la persona y la fecha, y su respaldo queda en la carpeta privada. Las citas textuales de las floristas se usan con su permiso y sin identificarlas (E-007, corrección de fecha de F11).
 - En la tesis las personas de MACA se mencionan por su rol («la titular», «la socia»). Los nombres completos y los datos de contacto no se versionan; la versión que se entrega los toma de un archivo privado donde el formato los exige (portada, agradecimientos, comunicaciones personales).
 - Tablas y figuras numeradas por capítulo (Tabla 1.1, Figura 3.2): número en negritas, título en cursivas y «*Nota.*» con la fuente. El texto las menciona antes de mostrarlas; una prueba del exportador lo comprueba.
 
