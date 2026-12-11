@@ -2,11 +2,11 @@
 
 ### Requirement: Quote a special bouquet
 
-«Ramo especial» SHALL list every active material with a search box. What was picked when the screen opened or the search last changed SHALL come first, in the order it was picked, and no row SHALL change place while the florist taps − or +; each row SHALL show its name, its price per unit and − and + controls, aligned with the title and the search box. From 150 % text, − amount + SHALL go under the name and its price, and no name or unit SHALL be cut or broken inside a word. Pressing − at the lowest quantity SHALL remove the material from the picks. A footer SHALL add up the 100 % price of the picks with the same numbers as the quote editor, and «Seguir» SHALL stay disabled until at least one material is picked.
+«Ramo especial» SHALL list every active material with a search box. What was picked when the screen opened or the search last changed SHALL come first, in the order it was picked, and no row SHALL change place while the florist taps − or +; each row SHALL show its name, its price per unit and − and + controls, aligned with the title and the search box. From 150 % text, − amount + SHALL go under the name and its price, and no name or unit SHALL be cut or broken inside a word. Pressing − at the lowest quantity SHALL leave the material out of the recipe and the sum, and + SHALL bring it back in its place. An amount typed in the box SHALL count as it reads, also below 1 («0.5», «.5»), and an amount of 0 SHALL count for nothing. A footer SHALL add up the 100 % price of the picks with the same numbers as the quote editor, and «Seguir» SHALL stay disabled until at least one material is picked.
 
-When «Ramo especial» opens from «Por presupuesto» through «Armar uno desde cero», the amount SHALL travel with it and the footer SHALL say «Quedan $X», «Justo en $X» or «Te pasas $X». «Seguir» SHALL open the quote editor with a draft whose `entry` is `cero`, with no bouquet, titled «Ramo especial» and linked to the 100 % price; the amount, when there is one, SHALL be saved as `budgetCents`. Back from the editor SHALL return to «Ramo especial» showing what the draft holds. «Seguir» again SHALL reopen the same draft: unchanged, with its price and client; with other flowers, with its recipe updated and its price following the editor's rule for a recipe change. In «Por presupuesto», picking the same bouquet and size with the same amount SHALL reopen its draft, and another bouquet SHALL open a new one.
+When «Ramo especial» opens from «Por presupuesto» through «Armar uno desde cero», the amount SHALL travel with it and the footer SHALL say «Quedan $X», «Justo en $X» or «Te pasas $X». «Seguir» SHALL open the quote editor with a draft whose `entry` is `cero`, with no bouquet, titled «Ramo especial» and linked to the 100 % price; the amount, when there is one, SHALL be saved as `budgetCents`. Back from the editor SHALL return to «Ramo especial» showing what the draft holds. «Seguir» again SHALL reopen the same draft: unchanged, with its price and client; with other flowers, with its recipe updated and its price following the editor's rule for a recipe change. A flower added then SHALL take the season price when the draft uses season prices, and a flower the editor counts by package SHALL keep that line. In «Por presupuesto», picking the same bouquet and size with the same amount SHALL reopen its draft, and another bouquet SHALL open a new one.
 
-The card of a special bouquet SHALL carry, as its description, one line per flower, mix or foliage with its quantity and unit, and SHALL NOT show costs, prices per unit or supplies. The florist SHALL be able to change that list before sending; a change in the recipe SHALL rebuild it. The list SHALL fit the 500-character description limit.
+The card of a special bouquet SHALL carry, as its description, one line per flower, mix or foliage with its quantity and unit, and SHALL NOT show costs, prices per unit or supplies. The florist SHALL be able to change that list before sending; a change in the recipe SHALL rebuild it. The list SHALL fit the 500-character description limit. Sending, or «Ya la mandé», SHALL leave the quote waiting for an answer and SHALL store as its description exactly the list the card showed.
 
 #### Scenario: Picking flowers adds up the price
 - **WHEN** the florist picks 2 stems of one flower, 1 stem of another, 1 sprig of foliage and 1 sheet of paper
@@ -24,6 +24,15 @@ The card of a special bouquet SHALL carry, as its description, one line per flow
 - **THEN** the card lists the flowers and foliage with their quantities
 - **AND** it shows no supplies, no costs and no price per unit
 - **AND** the florist can change the list before sending.
+
+#### Scenario: Sending a special bouquet
+- **WHEN** the florist sends the card of a special bouquet, with the list as generated or as she wrote it
+- **THEN** the quote is waiting for an answer
+- **AND** its stored description is that list.
+
+#### Scenario: Half a meter
+- **WHEN** the florist types «0.5» or «.5» in the box of a ribbon sold by the meter
+- **THEN** the box keeps what she typed and the footer adds half a meter.
 
 #### Scenario: Nothing picked
 - **WHEN** no material is picked

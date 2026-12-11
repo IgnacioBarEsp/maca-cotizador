@@ -10,11 +10,13 @@
 - [x] 1.6 F-03 en `flows/registry.ts` y `10-flujos.md`; pantalla de prueba (`?especial`) y `scripts/test-special-flow.mjs`.
 - [x] 1.7 Ganancia con tope 1.2× al 200 %.
 - [x] 1.8 Revisión de Orquestador en Edge: filas quietas al tocar, − cantidad + debajo al 200 %, mismo borrador al volver y filas alineadas.
+- [x] 1.9 Revisión adversarial nube #49 (1 Blocker, 1 Major, 5 Minor, 3 Question): enviar un Ramo especial guarda la lista de la tarjeta (B1); el cuadro guarda lo escrito y «0.5» o «.5» cuentan (M1); temporada al reabrir (m1); flor por paquete (m2); la lista escrita dura mientras la app está abierta (m3, en parte). Quedan m4, m5 y Q1–Q3 (ver E-074).
 
 ## 2. Evidencia
 
 - [x] 2.1 Demostrar que las pruebas nuevas fallan con el código anterior: se escribieron después del código, y con 76ac84cc fallan 7 de 7 y `SpecialScreen` no existe.
 - [x] 2.2 TypeScript y Vitest en App, Shared y Worker, `node --test` y OpenSpec estricto.
+- [x] 2.2b Correcciones de 1.9 con pruebas primero: con el código sin arreglar (54655d2) fallan 9 pruebas nuevas en `scratch.test.ts`, `SpecialScreen.test.ts` y `QuoteFlow.test.ts`, y 1 aserción nueva en `format.test.ts`; después pasan. App: TypeScript sin errores y 923 pruebas en 78 archivos.
 - [ ] 2.3 `sdd:ready:propose` (no corre en la nube: GraphQL bloqueado).
 - [ ] 2.4 Recorrido de Edge, capturas a 360, 320 y 200 %, y revisión adversarial de código y diseño (Orquestador).
 - [ ] 2.5 Gate de archivo.

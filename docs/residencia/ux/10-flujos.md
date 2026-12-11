@@ -81,8 +81,8 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 | Ajustar la cotización | «Para» y «Ver tarjeta» | dato | La tarjeta con la lista de flores |
 
 - La app no elige flores ni propone cantidades. Desde Por presupuesto, el pie dice «Quedan $…» o «Te pasas $…» y el monto viaja hasta la cotización guardada.
-- La tarjeta lleva lo que la clienta ve en el ramo (flores, surtidos y follaje) con su cantidad, sin precios ni insumos. «Cambiar la lista de flores» la corrige antes de enviar.
-- Salida: ‹ Ramo especial conserva lo elegido; − baja hasta 0 y saca la flor. Nada se guarda antes de «Seguir». Sin foto (#92) ni cargos libres.
+- La tarjeta lleva lo que la clienta ve en el ramo (flores, surtidos y follaje) con su cantidad, sin precios ni insumos. «Cambiar la lista de flores» la corrige antes de enviar, y al enviar se guarda la lista que vio la clienta (revisión nube #49, B1).
+- Salida: ‹ Ramo especial conserva lo elegido; − baja hasta 0 y la flor deja de contar; + la devuelve en su lugar. Nada se guarda antes de «Seguir». Sin foto (#92) ni cargos libres.
 - Toques estimados con el código: 15 en el caso usual y 19 en el largo, que suma cambiar el nombre y «Guardar como ramo nuevo». Falta medirlos con el recorrido.
 
 **F-04 Cotizar por presupuesto.** Empieza en Cotizar › «Por presupuesto» (#48, P-09 variante A).

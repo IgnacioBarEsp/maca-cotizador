@@ -286,6 +286,8 @@ export function QuoteShareScreen({ api, quote, description, onChangeDescription,
       expected,
       at,
       restore,
+      // A «Ramo especial» has no bouquet: what is stored is the list the card showed (revisión nube #49, B1).
+      description: sharedDescription,
       checkPreview: status === 'enviada' && shared && !restore ? (candidate) => {
         const { title, finalPriceCents, validUntil, references } = candidate;
         const candidatePromo = activeQuotePromo({ references, finalPriceCents });

@@ -72,7 +72,7 @@ export const FLOWS: FlowRegistry = {
       ],
       taps: { usual: 15, long: 19, source: 'codigo' },
       remember: 'Las flores y sus cantidades; el monto de Por presupuesto, hasta la cotización guardada',
-      exit: '‹ Ramo especial conserva lo elegido; − baja hasta 0 y saca la flor; nada se guarda antes de «Seguir»',
+      exit: '‹ Ramo especial conserva lo elegido; − baja hasta 0 y la flor deja de contar, + la devuelve en su lugar; nada se guarda antes de «Seguir»',
       endState: 'Un borrador sin ramo detrás, con la lista de flores en su tarjeta',
     },
     {

@@ -1,10 +1,15 @@
 // Ramo especial (#49, P-09 A, F-03): una cotización desde cero con flores del catálogo. Datos ficticios.
 import { describe, expect, it } from 'vitest';
+import { activeQuotePromo } from '../../../shared/src/domain/quote';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import { loadCatalog, saveMaterial, type CatalogDeps } from '../catalog/repository';
 import { UnlinkedTransport } from '../sync/http-transport';
-import { anotherVersion, draftFromRecord, editDraft, loadQuotes, openScratchQuote, reopenScratchQuote, saveDraft, scratchCardList, scratchFullCents, scratchLines, scratchPicks, samePicks } from './repository';
+import {
+  anotherVersion, draftFromRecord, draftStaleLines, editDraft, loadQuotes, openScratchQuote, reopenScratchQuote, saveClient, saveDraft, scratchCardList,
+  scratchFullCents, scratchLines, scratchPicks, samePicks, toggleSeasonPrices, transitionQuote, type QuoteRecord,
+} from './repository';
+import { buildSharedQuote } from './share';
 
 function dependencies(): CatalogDeps {
   const store = new MemoryRecordStore();
@@ -16,6 +21,19 @@ function dependencies(): CatalogDeps {
     author: 'uid-ficticio',
     now: () => '2026-12-11T10:00:00.000Z',
     newId,
+  };
+}
+
+// La tarjeta que vio la florista contra la que resulta de lo guardado, como QuoteShareScreen.changeStatus (revisión nube #49, B1).
+function cardCheck(description: string | null) {
+  const card = (quote: QuoteRecord, text: string | null) => buildSharedQuote(
+    { title: quote.title, finalPriceCents: quote.finalPriceCents!, validUntil: quote.validUntil! },
+    { description: text, depositPercent: quote.shareDepositPercent ?? 0, promo: activeQuotePromo({ references: quote.references, finalPriceCents: quote.finalPriceCents }) },
+  );
+  return (candidate: QuoteRecord) => {
+    if (JSON.stringify(card(candidate, candidate.shareDescription)) !== JSON.stringify(card(candidate, description))) {
+      throw new Error('Esta cotización cambió mientras la enviabas. Revísala y envíala otra vez.');
+    }
   };
 }
 
@@ -124,5 +142,69 @@ describe('Ramo especial (#49)', () => {
     const followed = reopenScratchQuote(linked, catalog.materials, changed);
     expect(followed.id).toBe(linked.id);
     expect(followed.finalPriceCents).toBe(scratchFullCents(catalog.materials, catalog.factors, changed));
+  });
+
+  // Revisión nube #49, B1: la tarjeta lleva la lista, pero enviar escribía la descripción del ramo (ninguno) y lanzaba.
+  it('marcar como enviado un Ramo especial guarda la lista que vio la clienta, y la escrita a mano también', async () => {
+    const { deps, catalog, rose, leaf } = await fixture();
+    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'whatsapp', phone: '', notes: '' });
+    if (client.status !== 'saved') throw new Error('sin clienta');
+    const picks = [{ materialId: rose.id, qty: '12' }, { materialId: leaf.id, qty: '2' }];
+    const saved = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, picks), { clientId: client.id }));
+    const list = scratchCardList(saved.lines);
+    const sent = await transitionQuote(deps, saved.id, 'enviada', { expected: saved, description: list, checkPreview: cardCheck(list) });
+    expect(sent).toMatchObject({ status: 'enviada', shareDescription: list });
+    expect((await loadQuotes(deps.store)).quotes[0]).toMatchObject({ status: 'enviada', shareDescription: list });
+
+    // «No la mandé» y la florista cambia la lista antes de mandarla otra vez: se guarda la que escribió.
+    const unsent = await transitionQuote(deps, saved.id, 'borrador', { expected: sent });
+    const written = 'Doce rosas ficticias\nY follaje';
+    const again = await transitionQuote(deps, saved.id, 'enviada', { expected: unsent, description: written, checkPreview: cardCheck(written) });
+    expect(again.shareDescription).toBe(written);
+  });
+
+  it('sin la lista de la tarjeta, enviar un Ramo especial guarda la que se arma con su receta', async () => {
+    const { deps, catalog, rose } = await fixture();
+    const client = await saveClient(deps, null, { name: 'Clienta ficticia', channel: 'whatsapp', phone: '', notes: '' });
+    if (client.status !== 'saved') throw new Error('sin clienta');
+    const saved = await saveDraft(deps, editDraft(openScratchQuote(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '12' }]), { clientId: client.id }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada', { expected: saved });
+    expect(sent.shareDescription).toBe('Rosa ficticia, 12 tallos');
+  });
+
+  // Revisión nube #49, M1: «.5» se veía en el cuadro pero no entraba a la receta; «5.» (escribiendo) tampoco.
+  it('una cantidad escrita «.5» o «5.» entra a la receta y al pie', async () => {
+    const { catalog, rose } = await fixture();
+    const lines = scratchLines(catalog.materials, [{ materialId: rose.id, qty: '.5' }]);
+    expect(lines.map((line) => line.qty)).toEqual(['0.5']);
+    expect(scratchLines(catalog.materials, [{ materialId: rose.id, qty: '5.' }]).map((line) => line.qty)).toEqual(['5']);
+    // 0.5 × $10 × 2.6 = $13.00
+    expect(scratchFullCents(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '.5' }])).toBe(1300);
+    expect(scratchLines(catalog.materials, [{ materialId: rose.id, qty: '0.' }, { materialId: rose.id, qty: '.' }])).toEqual([]);
+  });
+
+  // Revisión nube #49, m1: al reabrir con temporada encendida, la flor nueva entraba a precio normal.
+  it('al reabrir con precios de temporada, una flor nueva entra con precio de temporada', async () => {
+    const { deps, rose } = await fixture();
+    const lily = await saveMaterial(deps, null, { ...base, name: 'Lirio ficticio', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 1500, seasonPriceCents: 3000 });
+    const catalog = await loadCatalog(deps.store);
+    const opened = openScratchQuote(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '1' }]);
+    const saved = await saveDraft(deps, toggleSeasonPrices(opened, catalog.materials, true));
+    const reopened = reopenScratchQuote(saved, catalog.materials, [{ materialId: rose.id, qty: '1' }, { materialId: lily.id, qty: '1' }]);
+    expect(reopened.lines.at(-1)).toMatchObject({ materialId: lily.id, seasonApplied: true, packagePriceCents: 3000 });
+    expect(draftStaleLines({ ...reopened, status: 'borrador' }, catalog.materials)).toEqual([]);
+  });
+
+  // Revisión nube #49, m2: una flor que el editor pasó a «paquete» no sale en la lista; elegirla por unidad se perdía.
+  it('elegir por unidad una flor que el borrador tiene por paquete la agrega por unidad y deja el paquete', async () => {
+    const { deps, catalog, rose, paper } = await fixture();
+    const opened = openScratchQuote(catalog.materials, catalog.factors, [{ materialId: rose.id, qty: '1' }, { materialId: paper.id, qty: '2' }]);
+    const byPackage = editDraft(opened, { lines: opened.lines.map((line) => line.type === 'material' && line.materialId === paper.id ? { ...line, measure: 'paquete' as const, qty: '1' } : line) });
+    const saved = await saveDraft(deps, byPackage);
+    const picks = scratchPicks(saved.lines);
+    expect(picks).toEqual([{ materialId: rose.id, qty: '1' }]);
+    const reopened = reopenScratchQuote(saved, catalog.materials, [...picks, { materialId: paper.id, qty: '3' }]);
+    const papers = reopened.lines.flatMap((line) => line.type === 'material' && line.materialId === paper.id ? [[line.measure, line.qty]] : []);
+    expect(papers).toEqual([['paquete', '1'], ['unidad', '3']]);
   });
 });

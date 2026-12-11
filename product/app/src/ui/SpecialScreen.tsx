@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
-import { scratchFullCents, type ScratchPick } from '../quote/repository';
+import { pickQty, scratchFullCents, type ScratchPick } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Empty, Notice, RecipeRow, Screen, SearchBox, Stepper, Tap, Title, useBack } from './kit';
 import { theUnit, unitPriceCents, unitWord } from './labels';
@@ -20,12 +20,19 @@ export function scratchBalance(budgetCents: number, fullCents: number | null): s
   return total < budgetCents ? `Quedan ${formatMoney(budgetCents - total)}` : `Te pasas ${formatMoney(total - budgetCents)}`;
 }
 
-/** The picks with a new amount for one flower: it goes to the end the first time, keeps its place after, and 0 leaves it. */
+/**
+ * The picks with a new amount for one flower, as typed: it goes to the end the first time and keeps its place after.
+ * What the box shows is kept as written («0», «0.», «.5»), so typing 0.5 does not end in 5; an amount of 0 does not
+ * count in the recipe nor in the sum, and + brings it back in its place (revisión nube #49, M1).
+ */
 export function setPick(picks: readonly ScratchPick[], materialId: string, qty: string): ScratchPick[] {
-  const zero = qty.trim() === '' || Number(qty) === 0;
-  if (!picks.some((pick) => pick.materialId === materialId)) return zero ? [...picks] : [...picks, { materialId, qty }];
-  return zero && qty.trim() !== '' ? picks.filter((pick) => pick.materialId !== materialId)
-    : picks.map((pick) => (pick.materialId === materialId ? { materialId, qty } : pick));
+  if (!picks.some((pick) => pick.materialId === materialId)) return qty.trim() === '' ? [...picks] : [...picks, { materialId, qty }];
+  return picks.map((pick) => (pick.materialId === materialId ? { materialId, qty } : pick));
+}
+
+/** The flowers that count: picked with an amount above 0, in the order picked. */
+export function pickedIds(picks: readonly ScratchPick[]): string[] {
+  return picks.flatMap((pick) => pickQty(pick.qty) === null ? [] : [pick.materialId]);
 }
 
 /**
@@ -44,9 +51,9 @@ export function SpecialScreen({ api, picks, query, budgetCents, backLabel, onCha
 }) {
   useBack(onBack, api.phase === 'lista');
   // Rows only move when the screen opens or the search changes, never under the finger.
-  const [risen, setRisen] = useState(() => picks.map((pick) => pick.materialId));
+  const [risen, setRisen] = useState(() => pickedIds(picks));
   const search = (next: string) => {
-    setRisen(picks.map((pick) => pick.materialId));
+    setRisen(pickedIds(picks));
     onChangeQuery(next);
   };
   const catalog = api.catalog;

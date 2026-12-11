@@ -39,6 +39,12 @@ const REASON_NAMES: Record<Reason, string> = {
   Otro: 'Otro',
 };
 
+/**
+ * The list of flowers the florist wrote for the card of a «Ramo especial», by quote, while the app is open: leaving the
+ * editor for the list behind it and coming back keeps it (revisión nube #49, m3). Once sent, the quote stores it.
+ */
+const writtenLists = new Map<string, { key: string; text: string }>();
+
 /** The draft the editor left saved: enough for the list behind it to reopen the same one (#49). */
 export type SavedDraft = Pick<QuoteRecord, 'id' | 'lines'>;
 
@@ -55,7 +61,7 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
   const [wasSent, setWasSent] = useState(initial.status !== 'borrador');
-  const [writtenList, setWrittenList] = useState<{ key: string; text: string } | null>(null);
+  const [, setListWritten] = useState(0);
   const exit = wasSent ? { label: sentBackLabel, go: onSentBack } : { label: backLabel, go: onBack };
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
@@ -66,7 +72,12 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
   // before sending (#49). A change to the flowers in the editor writes the list again.
   const scratch = current.entry === 'cero' && !model;
   const listKey = JSON.stringify(current.lines);
+  const writtenList = writtenLists.get(current.id);
   const cardList = scratch ? (writtenList?.key === listKey ? writtenList.text : scratchCardList(current.lines)) : null;
+  const writeList = (text: string) => {
+    writtenLists.set(current.id, { key: listKey, text });
+    setListWritten((count) => count + 1);
+  };
   const edit = () => {
     if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
     else exit.go();
@@ -76,7 +87,7 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
       api={api}
       quote={current}
       description={scratch ? cardList : model?.description}
-      onChangeDescription={scratch ? (text) => setWrittenList({ key: listKey, text }) : undefined}
+      onChangeDescription={scratch ? writeList : undefined}
       photoKey={model?.photoKey}
       backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : exit.label}
       onBack={edit}

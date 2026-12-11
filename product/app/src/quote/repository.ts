@@ -266,13 +266,29 @@ export function openBudgetQuote(
 /** A flower or supply picked in «Ramo especial» (#49) and how many, as the florist wrote it. */
 export interface ScratchPick { materialId: string; qty: string }
 
-/** The quote lines of «Ramo especial», in the order picked; a pick without a positive amount or out of the catalog is left out. */
-export function scratchLines(materials: readonly Material[], picks: readonly ScratchPick[]): QuoteMaterialLine[] {
+/**
+ * The amount of a pick as a recipe line takes it, or null when it does not count. What is still being typed counts as
+ * written: «.5» is 0.5 and «5.» is 5, so what the box shows is what the recipe and the sum use (revisión nube #49, M1).
+ */
+export function pickQty(qty: string): string | null {
+  let amount = qty.trim();
+  if (amount.startsWith('.')) amount = `0${amount}`;
+  if (amount.endsWith('.')) amount = amount.slice(0, -1);
+  amount = amount.replace(/^0+(?=\d)/, '');
+  return QUOTE_LINE_QTY.test(amount) && Number(amount) > 0 ? amount : null;
+}
+
+/**
+ * The quote lines of «Ramo especial», in the order picked; a pick without a positive amount or out of the catalog is left
+ * out. With season prices on, a flower enters with its season price, as in the editor (revisión nube #49, m1).
+ */
+export function scratchLines(materials: readonly Material[], picks: readonly ScratchPick[], useSeasonPrices = false): QuoteMaterialLine[] {
   const byId = new Map(materials.map((material) => [material.id, material]));
   return picks.flatMap(({ materialId, qty }) => {
     const material = byId.get(materialId);
-    if (!material || !material.active || !QUOTE_LINE_QTY.test(qty) || !(Number(qty) > 0)) return [];
-    return [lineFromMaterial(material, 'unidad', qty, false)];
+    const amount = pickQty(qty);
+    if (!material || !material.active || amount === null) return [];
+    return [lineFromMaterial(material, 'unidad', amount, useSeasonPrices)];
   });
 }
 
@@ -309,7 +325,10 @@ export function scratchPicks(lines: readonly QuoteSnapshotLine[]): ScratchPick[]
 
 /** Whether two lists of picks hold the same flowers in the same amounts (2 and 2.0 are the same). */
 export function samePicks(a: readonly ScratchPick[], b: readonly ScratchPick[]): boolean {
-  const amounts = (picks: readonly ScratchPick[]) => picks.filter(({ qty }) => Number(qty) > 0).map(({ materialId, qty }) => `${materialId}:${Number(qty)}`).join('|');
+  const amounts = (picks: readonly ScratchPick[]) => picks.flatMap(({ materialId, qty }) => {
+    const amount = pickQty(qty);
+    return amount === null ? [] : [`${materialId}:${Number(amount)}`];
+  }).join('|');
   return amounts(a) === amounts(b);
 }
 
@@ -322,14 +341,19 @@ export function samePicks(a: readonly ScratchPick[], b: readonly ScratchPick[]):
 export function reopenScratchQuote(record: QuoteRecord, materials: readonly Material[], picks: readonly ScratchPick[]): QuoteDraft {
   const draft = draftFromRecord(record);
   if (samePicks(scratchPicks(record.lines), picks)) return draft;
-  const wanted = new Map(picks.filter(({ qty }) => QUOTE_LINE_QTY.test(qty) && Number(qty) > 0).map(({ materialId, qty }) => [materialId, qty]));
+  const wanted = new Map(picks.flatMap(({ materialId, qty }) => {
+    const amount = pickQty(qty);
+    return amount === null ? [] : [[materialId, amount] as const];
+  }));
   const kept = record.lines.flatMap((line): QuoteSnapshotLine[] => {
     if (line.type !== 'material' || line.measure !== 'unidad') return [line];
     const qty = wanted.get(line.materialId);
     return qty === undefined ? [] : [{ ...line, qty }];
   });
-  const present = new Set(kept.flatMap((line) => line.type === 'material' ? [line.materialId] : []));
-  const added = scratchLines(materials, picks.filter(({ materialId }) => !present.has(materialId)));
+  // Only lines by unit come from the list: a flower the editor counts by package stays, and picking it by unit adds a
+  // line by unit beside it instead of being lost (revisión nube #49, m2).
+  const present = new Set(kept.flatMap((line) => line.type === 'material' && line.measure === 'unidad' ? [line.materialId] : []));
+  const added = scratchLines(materials, picks.filter(({ materialId }) => !present.has(materialId)), record.useSeasonPrices);
   const lines = [...kept, ...added];
   if (lines.length === 0) throw new Error('Elige al menos una flor o un insumo.');
   return editDraft(draft, { lines });
@@ -748,6 +772,11 @@ export async function transitionQuote(
     at?: string;
     /** «No la mandé» was a mistake: the quote goes back to exactly this one, with the dates the client has. */
     restore?: QuoteRecord;
+    /**
+     * The text the card showed, for a quote with no bouquet behind it («Ramo especial»): its list of flowers, as
+     * generated or as the florist wrote it. Without it, sending stores the list its recipe makes (revisión nube #49, B1).
+     */
+    description?: string | null;
   } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
@@ -771,7 +800,10 @@ export async function transitionQuote(
     const { validDays, depositPercent } = settingValues(settings?.deleted ? undefined : settings?.fields);
     patch.sentAt = now;
     patch.validUntil = validUntilFor(new Date(now), validDays);
-    patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
+    patch.shareDescription = quote.modelId
+      ? optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null
+      : (options.description !== undefined ? options.description?.trim() || null
+        : quote.entry === 'cero' ? scratchCardList(quote.lines) || null : null);
     patch.shareDepositPercent = depositPercent;
     patch.sharePhotoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
   } else if (status === 'borrador') {
