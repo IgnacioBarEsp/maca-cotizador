@@ -6,7 +6,21 @@
 //       Antes de subir la llave a GitHub: comprueba que es pública y que el Worker la acepta; imprime la huella
 //       y la forma limpia ({kty, n, e, alg}) para pegar. Si trae una parte privada, falla sin mostrarla.
 //   node scripts/produccion.mjs configurar [--salida wrangler.deploy.jsonc]
-//       Arma la copia de despliegue desde wrangler.app.jsonc con las variables PROD_* del entorno.
+//       Arma la copia de despliegue desde wrangler.app.jsonc con las variables PROD_* del entorno. Exige las
+//       huellas QA_SHA256_* de QA y se niega si producción repite un valor de QA.
+//   node scripts/produccion.mjs revisar-configuracion
+//       Valida las variables PROD_* (sin comparar con QA) y no escribe nada. Lo usa el vigilante del respaldo.
+//   node scripts/produccion.mjs configurar-lectura --salida <archivo>
+//       Copia mínima (nombre, cuenta y KV) para leer respaldo/estado con un token que solo lee KV.
+//   node scripts/produccion.mjs huellas-qa --tipo despliegue|apk
+//       En el entorno «qa»: imprime «nombre=sha256» de cada valor de QA normalizado; falla si falta alguno.
+//   node scripts/produccion.mjs huella-firma --archivo <almacen.p12>
+//       Imprime «firma=<sha256 del certificado>» con MACA_ALMACEN_CLAVE y MACA_ALMACEN_ALIAS del entorno.
+//   node scripts/produccion.mjs revisar-apk
+//       Falla si la URL, la llave web de Firebase o el certificado de firma de producción son los de QA, o si
+//       falta una referencia de QA.
+//   node scripts/produccion.mjs revisar-exportacion --dist <carpeta>
+//       Antes de migrar: index.html con la raíz y el paquete de JavaScript, y ese archivo existe. Imprime la ruta.
 //   node scripts/produccion.mjs version-anterior --config <archivo>
 //       Imprime «anterior=<id>» (una sola versión activa al 100 %) o «nuevo» solo si Cloudflare responde que el
 //       Worker no existe [code: 10007]. Cualquier otro error o reparto de tráfico: sale con 1.
@@ -24,10 +38,10 @@
 //       Comunes: --local si y --persistir-en <carpeta> para probar contra una D1 local.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { importPublicKey, keyThumbprint } from '../src/backup-format.ts';
+import { importPublicKey, isBackupId, keyThumbprint } from '../src/backup-format.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SERVER = join(HERE, '..');
@@ -55,8 +69,34 @@ export const QA_HASHES = {
   PROD_D1_DATABASE_NAME: 'QA_SHA256_D1_DATABASE_NAME',
   PROD_D1_DATABASE_ID: 'QA_SHA256_D1_DATABASE_ID',
   PROD_KV_NAMESPACE_ID: 'QA_SHA256_KV_NAMESPACE_ID',
+  PROD_FIREBASE_PROJECT_ID: 'QA_SHA256_FIREBASE_PROJECT_ID',
   PROD_EXPO_PUBLIC_API_URL: 'QA_SHA256_EXPO_PUBLIC_API_URL',
 };
+
+/**
+ * Valores de QA que lee «huellas-qa» en el entorno «qa», con cómo se normalizan antes del SHA-256. Los IDs y
+ * nombres de Cloudflare y Firebase no distinguen mayúsculas; el origen se compara como origen; la llave web de
+ * Firebase sí distingue mayúsculas y solo se recorta.
+ */
+export const QA_SOURCES = {
+  despliegue: [
+    ['cloudflare_account_id', 'QA_CLOUDFLARE_ACCOUNT_ID', 'id'],
+    ['worker_name', 'QA_WORKER_NAME', 'id'],
+    ['d1_database_name', 'QA_D1_DATABASE_NAME', 'id'],
+    ['d1_database_id', 'QA_D1_DATABASE_ID', 'id'],
+    ['kv_namespace_id', 'QA_KV_NAMESPACE_ID', 'id'],
+    ['firebase_project_id', 'QA_FIREBASE_PROJECT_ID', 'id'],
+    ['expo_public_api_url', 'QA_EXPO_PUBLIC_API_URL', 'url'],
+  ],
+  apk: [
+    ['expo_public_api_url', 'QA_EXPO_PUBLIC_API_URL', 'url'],
+    ['expo_public_firebase_api_key', 'QA_EXPO_PUBLIC_FIREBASE_API_KEY', 'firebase_key'],
+  ],
+};
+const PROD_KIND = { PROD_EXPO_PUBLIC_API_URL: 'url', PROD_EXPO_PUBLIC_FIREBASE_API_KEY: 'firebase_key' };
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+/** Valores de wrangler.app.jsonc que el vigilante necesita para leer KV. */
+const READ_ONLY_REQUIRED = ['PROD_CLOUDFLARE_ACCOUNT_ID', 'PROD_WORKER_NAME', 'PROD_KV_NAMESPACE_ID'];
 
 const PLACEHOLDERS = new Set(['local-only', 'maca-product-sync', 'maca-producto-ficticio']);
 const HEX32 = /^[0-9a-f]{32}$/i;
@@ -76,6 +116,12 @@ const ALLOWED_OPTIONS = {
   configurar: ['salida'],
   'version-anterior': ['config'],
   'revisar-migraciones': ['config'],
+  'revisar-configuracion': [],
+  'configurar-lectura': ['salida'],
+  'huellas-qa': ['tipo'],
+  'huella-firma': ['archivo'],
+  'revisar-apk': [],
+  'revisar-exportacion': ['dist'],
   'confirmar-version': ['config', 'registro'],
   'estado-respaldo': ['config', 'max-horas'],
   'lista-cuentas': ACCOUNT_OPTIONS,
@@ -101,6 +147,87 @@ export function options(args, allowed) {
 const filled = (value) => typeof value === 'string' && value.trim().length > 0;
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 const normalUrl = (text) => text.trim().replace(/\/$/, '');
+
+/** Normalizes a value before its SHA-256 is compared with QA's. */
+export function normalizeForQa(kind, text) {
+  const value = String(text ?? '').trim();
+  if (kind === 'firebase_key') return value;
+  if (kind === 'url') {
+    try {
+      return new URL(value).origin.toLowerCase();
+    } catch {
+      return normalUrl(value).toLowerCase();
+    }
+  }
+  return value.toLowerCase();
+}
+
+/** A certificate fingerprint as lowercase hex without separators, or null. */
+export function normalFingerprint(text) {
+  const hex = String(text ?? '').trim().replace(/:/g, '').toLowerCase();
+  return SHA256_HEX.test(hex) ? hex : null;
+}
+
+/** SHA-256 certificate fingerprint from `keytool -list -v`, or null. */
+export function certificateFingerprint(output) {
+  const match = /^\s*SHA256:\s*([0-9A-Fa-f:]+)\s*$/m.exec(String(output ?? ''));
+  return match ? normalFingerprint(match[1]) : null;
+}
+
+/** Problems that make a production APK look like QA's; every QA reference is required. */
+export function apkProblems(env) {
+  const problems = [];
+  for (const name of ['PROD_EXPO_PUBLIC_FIREBASE_API_KEY', 'PROD_EXPO_PUBLIC_API_URL', 'PROD_FIRMA_SHA256']) {
+    if (!filled(env[name])) problems.push(`falta ${name}`);
+  }
+  const references = ['QA_SHA256_EXPO_PUBLIC_API_URL', 'QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY', 'QA_FIRMA_SHA256'];
+  for (const name of references) {
+    if (!filled(env[name])) problems.push(`falta la huella de QA ${name}`);
+    else if (!normalFingerprint(env[name])) problems.push(`${name} no es una huella SHA-256`);
+  }
+  if (filled(env.PROD_EXPO_PUBLIC_API_URL) && !/^https:\/\//.test(env.PROD_EXPO_PUBLIC_API_URL.trim())) {
+    problems.push('PROD_EXPO_PUBLIC_API_URL debe empezar con https://');
+  }
+  if (filled(env.PROD_FIRMA_SHA256) && !normalFingerprint(env.PROD_FIRMA_SHA256)) problems.push('PROD_FIRMA_SHA256 no es una huella SHA-256');
+  const same = (name, qa) => filled(env[name]) && normalFingerprint(env[qa])
+    && sha256(normalizeForQa(PROD_KIND[name], env[name])) === normalFingerprint(env[qa]);
+  if (same('PROD_EXPO_PUBLIC_API_URL', 'QA_SHA256_EXPO_PUBLIC_API_URL')) problems.push('PROD_EXPO_PUBLIC_API_URL es el mismo origen que QA');
+  if (same('PROD_EXPO_PUBLIC_FIREBASE_API_KEY', 'QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY')) problems.push('PROD_EXPO_PUBLIC_FIREBASE_API_KEY es el mismo valor que QA');
+  const prodCert = normalFingerprint(env.PROD_FIRMA_SHA256);
+  if (prodCert && prodCert === normalFingerprint(env.QA_FIRMA_SHA256)) problems.push('el certificado de firma de producción es el mismo que el de QA');
+  return problems;
+}
+
+/** Minimal config to read KV with a read-only token: no D1, no vars, nothing to deploy. */
+export function readOnlyConfig(env) {
+  const missing = READ_ONLY_REQUIRED.filter((name) => !filled(env[name]));
+  if (missing.length) throw new Error(`configuracion_invalida:\n- ${missing.map((name) => `falta ${name}`).join('\n- ')}`);
+  const value = (name) => env[name].trim();
+  if (!HEX32.test(value('PROD_CLOUDFLARE_ACCOUNT_ID')) || !HEX32.test(value('PROD_KV_NAMESPACE_ID')) || !WORKER_NAME.test(value('PROD_WORKER_NAME'))) {
+    throw new Error('configuracion_invalida:\n- la cuenta, el Worker o el KV de producción no tienen la forma esperada');
+  }
+  return {
+    name: value('PROD_WORKER_NAME'),
+    account_id: value('PROD_CLOUDFLARE_ACCOUNT_ID'),
+    kv_namespaces: [{ binding: 'KV', id: value('PROD_KV_NAMESPACE_ID') }],
+  };
+}
+
+/** Path of the JavaScript bundle of an Expo web export, after checking it exists. Throws exportacion_invalida. */
+export function exportBundle(dist) {
+  let html;
+  try {
+    html = readFileSync(join(dist, 'index.html'), 'utf8');
+  } catch {
+    throw new Error('exportacion_invalida: no hay index.html');
+  }
+  if (!/id="root"/.test(html)) throw new Error('exportacion_invalida: index.html no tiene la raíz de la app');
+  const bundle = /\/_expo\/static\/js\/web\/[A-Za-z0-9._-]+\.js/.exec(html)?.[0];
+  if (!bundle) throw new Error('exportacion_invalida: index.html no enlaza el paquete de JavaScript');
+  const file = normalize(join(dist, bundle));
+  if (!file.startsWith(normalize(dist) + sep) || !existsSync(file)) throw new Error('exportacion_invalida: falta el archivo del paquete de JavaScript');
+  return bundle;
+}
 
 /**
  * Checks MACA's public key and rebuilds it from kty, n and e only. Returns { publicJwk, thumbprint }.
@@ -146,7 +273,7 @@ export async function checkPublicJwk(text) {
  * Builds the production deploy config from wrangler.app.jsonc. Returns { config, thumbprint }.
  * Collects every problem and throws one error that names variables only, never their values.
  */
-export async function productionConfig(baseText, env) {
+export async function productionConfig(baseText, env, { compareWithQa = true } = {}) {
   const problems = REQUIRED.filter((name) => !filled(env[name])).map((name) => `falta ${name}`);
   const value = (name) => env[name]?.trim();
   const check = (name, test, message) => {
@@ -175,10 +302,18 @@ export async function productionConfig(baseText, env) {
       problems.push('PROD_EXPO_PUBLIC_API_URL no es el workers.dev de PROD_WORKER_NAME');
     }
   }
-  for (const [name, qaHash] of Object.entries(QA_HASHES)) {
-    if (!filled(env[name]) || !filled(env[qaHash])) continue;
-    const mine = name === 'PROD_EXPO_PUBLIC_API_URL' ? normalUrl(value(name)) : value(name);
-    if (sha256(mine) === value(qaHash).toLowerCase()) problems.push(`${name} es el mismo valor que QA`);
+  // Sin la huella de QA no se puede saber si producción apunta a QA: es error, no un salto.
+  for (const [name, qaHash] of compareWithQa ? Object.entries(QA_HASHES) : []) {
+    if (!filled(env[qaHash])) {
+      problems.push(`falta la huella de QA ${qaHash}`);
+      continue;
+    }
+    if (!SHA256_HEX.test(value(qaHash))) {
+      problems.push(`${qaHash} no es una huella SHA-256`);
+      continue;
+    }
+    if (!filled(env[name])) continue;
+    if (sha256(normalizeForQa(PROD_KIND[name] ?? 'id', value(name))) === value(qaHash)) problems.push(`${name} es el mismo valor que QA`);
   }
 
   let key;
@@ -269,7 +404,10 @@ const DESTRUCTIVE = [
   ['DROP', /\bDROP\s+(?:TABLE|VIEW|INDEX|TRIGGER|COLUMN)\b/i],
   ['ALTER TABLE con DROP o RENAME', /\bALTER\s+TABLE\b[^;]*\b(?:DROP|RENAME)\b/i],
   ['DELETE', /\bDELETE\s+FROM\b/i],
-  ['UPDATE', /\bUPDATE\s+(?:OR\s+\w+\s+)?[\w.]+\s+SET\b/i],
+  // Tras sqlWithoutCommentsOrStrings, un nombre entre comillas queda como «x»; «main . t» y alias también cuentan.
+  // ON UPDATE SET NULL de una llave foránea no es un UPDATE.
+  ['UPDATE', /(?<!\bON\s)\bUPDATE\s+(?:OR\s+\w+\s+)?\w+(?:\s*\.\s*\w+)?(?:\s+(?:AS\s+)?\w+)?\s+SET\b/i],
+  ['ON CONFLICT DO UPDATE', /\bON\s+CONFLICT\b[^;]*?\bDO\s+UPDATE\b/i],
   ['REPLACE', /\b(?:REPLACE\s+INTO|INSERT\s+OR\s+REPLACE)\b/i],
   ['TRUNCATE', /\bTRUNCATE\b/i],
 ];
@@ -296,10 +434,21 @@ export function deployedVersion(log) {
   return VERSION_LINE.exec(log)?.[1] ?? null;
 }
 
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
+
+/** Milliseconds of a strict toISOString() instant, or null (no other formats, no impossible dates). */
+function isoInstant(text) {
+  if (typeof text !== 'string' || !ISO_INSTANT.test(text)) return null;
+  const at = Date.parse(text);
+  if (!Number.isFinite(at)) return null;
+  return new Date(at).toISOString() === (text.length === 20 ? text.replace('Z', '.000Z') : text) ? at : null;
+}
+
 /**
  * Decides whether the backup status needs attention.
- * `read` is { kind: 'valor' | 'no_encontrado' | 'no_legible', text }. Returns { alerta, mensaje } with
- * the state, date and age only.
+ * `read` is { kind: 'valor' | 'no_encontrado' | 'no_legible', text }. Returns { alerta, mensaje }. Every message
+ * is a fixed template; the only data in it are a backup id that passes isBackupId and an age computed from a
+ * strict ISO date, so nothing written in KV reaches the step summary or the issue as free text.
  */
 export function backupAlert(read, now = new Date(), maxHours = 48) {
   if (read.kind === 'no_legible') return { alerta: true, mensaje: 'no se pudo leer respaldo/estado (credenciales, red o configuración); no se sabe si hay respaldo' };
@@ -310,16 +459,26 @@ export function backupAlert(read, now = new Date(), maxHours = 48) {
   } catch {
     return { alerta: true, mensaje: 'respaldo/estado no se puede interpretar (no es JSON)' };
   }
-  const at = Date.parse(status?.en ?? '');
-  const minutes = Number.isFinite(at) ? Math.floor((now.getTime() - at) / 60_000) : null;
-  const age = minutes === null ? 'sin fecha' : `hace ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-  if (status?.estado === 'sin_llave') return { alerta: true, mensaje: `sin_llave (${age}): el Worker desplegado no tiene BACKUP_PUBLIC_JWK válida; no hay respaldo` };
-  if (status?.estado === 'error') return { alerta: true, mensaje: `error en la copia ${status.id ?? '?'} (${age}): revisar el Workflow maca-respaldo` };
-  if (status?.estado !== 'ok') return { alerta: true, mensaje: `estado desconocido (${age})` };
-  if (minutes === null) return { alerta: true, mensaje: 'ok pero sin fecha legible' };
+  if (!status || typeof status !== 'object' || Array.isArray(status)) return { alerta: true, mensaje: 'respaldo/estado tiene un estado desconocido' };
+  const at = isoInstant(status.en);
+  const minutes = at === null ? null : Math.floor((now.getTime() - at) / 60_000);
+  const age = minutes === null ? null : `hace ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  const id = typeof status.id === 'string' && isBackupId(status.id) ? status.id : null;
+  if (status.estado === 'sin_llave') {
+    return { alerta: true, mensaje: `sin_llave (${age ?? 'sin fecha válida'}): el Worker desplegado no tiene BACKUP_PUBLIC_JWK válida; no hay respaldo` };
+  }
+  if (status.estado === 'error') {
+    return id && age && minutes >= 0
+      ? { alerta: true, mensaje: `error en la copia ${id} (${age}): revisar el Workflow maca-respaldo` }
+      : { alerta: true, mensaje: 'error en una copia sin fecha o identificador válidos: revisar el Workflow maca-respaldo' };
+  }
+  if (status.estado !== 'ok') return { alerta: true, mensaje: 'respaldo/estado tiene un estado desconocido' };
+  if (minutes === null) return { alerta: true, mensaje: 'ok pero sin fecha válida' };
   if (minutes < -5) return { alerta: true, mensaje: 'ok con fecha en el futuro: reloj o estado inconsistente' };
-  if (minutes > maxHours * 60) return { alerta: true, mensaje: `la última copia buena (${status.id ?? '?'}) es de ${age}, más de ${maxHours} h` };
-  return { alerta: false, mensaje: `ok: copia ${status.id ?? '?'} de ${age}` };
+  if (!id) return { alerta: true, mensaje: 'ok pero sin un identificador de copia válido' };
+  const shown = `hace ${Math.floor(Math.max(minutes, 0) / 60)} h ${Math.max(minutes, 0) % 60} min`;
+  if (minutes > maxHours * 60) return { alerta: true, mensaje: `la última copia buena (${id}) es de ${shown}, más de ${maxHours} h` };
+  return { alerta: false, mensaje: `ok: copia ${id} de ${shown}` };
 }
 
 /** Maps a `wrangler kv key get --text` run to a read for backupAlert. */
@@ -410,6 +569,51 @@ export async function main(argv, { env = process.env, print = console.log, run =
     const { config, thumbprint } = await productionConfig(readFileSync(join(SERVER, 'wrangler.app.jsonc'), 'utf8'), env);
     writeFileSync(output, JSON.stringify(config), { mode: 0o600 });
     print(`Configuración de producción lista. Huella de la llave pública de respaldo: ${thumbprint}`);
+    return 0;
+  }
+  if (command === 'revisar-configuracion') {
+    const { thumbprint } = await productionConfig(readFileSync(join(SERVER, 'wrangler.app.jsonc'), 'utf8'), env, { compareWithQa: false });
+    print(`PASS configuración de producción completa. Huella de la llave pública de respaldo: ${thumbprint}`);
+    return 0;
+  }
+  if (command === 'configurar-lectura') {
+    const output = resolvePath(required(parsed, 'salida'));
+    writeFileSync(output, JSON.stringify(readOnlyConfig(env)), { mode: 0o600 });
+    print('Configuración de solo lectura de KV lista.');
+    return 0;
+  }
+  if (command === 'huellas-qa') {
+    const sources = QA_SOURCES[required(parsed, 'tipo')];
+    if (!sources) throw new Error('opcion_invalida:--tipo solo acepta despliegue o apk');
+    const missing = sources.filter(([, name]) => !filled(env[name])).map(([, name]) => name);
+    if (missing.length) throw new Error(`falta_valor_qa:${missing.join(',')}`);
+    for (const [key, name, kind] of sources) print(`${key}=${sha256(normalizeForQa(kind, env[name]))}`);
+    return 0;
+  }
+  if (command === 'huella-firma') {
+    const file = resolvePath(required(parsed, 'archivo'));
+    if (!filled(env.MACA_ALMACEN_CLAVE) || !filled(env.MACA_ALMACEN_ALIAS)) throw new Error('falta_valor:MACA_ALMACEN_CLAVE o MACA_ALMACEN_ALIAS');
+    // La contraseña va por variable de entorno (-storepass:env), nunca en la línea de comandos.
+    const listed = spawnSync('keytool', ['-list', '-v', '-keystore', file, '-alias', env.MACA_ALMACEN_ALIAS.trim(), '-storepass:env', 'MACA_ALMACEN_CLAVE'], {
+      encoding: 'utf8',
+      env: { ...process.env, MACA_ALMACEN_CLAVE: env.MACA_ALMACEN_CLAVE },
+    });
+    const fingerprint = listed.status === 0 ? certificateFingerprint(listed.stdout) : null;
+    if (!fingerprint) throw new Error('almacen_ilegible: revisa el almacén, el alias y la contraseña');
+    print(`firma=${fingerprint}`);
+    return 0;
+  }
+  if (command === 'revisar-apk') {
+    const problems = apkProblems(env);
+    if (problems.length) {
+      print(`FAIL APK de producción:\n- ${problems.join('\n- ')}`);
+      return 1;
+    }
+    print('PASS APK de producción: URL, llave web de Firebase y certificado de firma distintos de QA.');
+    return 0;
+  }
+  if (command === 'revisar-exportacion') {
+    print(`paquete=${exportBundle(resolvePath(required(parsed, 'dist')))}`);
     return 0;
   }
 
@@ -509,28 +713,43 @@ export async function main(argv, { env = process.env, print = console.log, run =
       print(shown(sql.insert));
       return 0;
     }
+    // Una baja que quitó la cuenta y no revocó deja dispositivos activos: darla de alta los reviviría.
+    if (countFromJson(query(sql.check, 'comprobacion')) === 0) {
+      const leftover = countFromJson(query(sql.devices, 'dispositivos'));
+      if (leftover > 0) {
+        print(`FAIL alta: la cuenta no está en el allowlist pero tiene ${leftover} dispositivo(s) activo(s) de una baja a medias. Termina antes la baja con baja-cuenta; no se insertó nada.`);
+        return 1;
+      }
+    }
     succeed(run([...base, '--yes', '--command', sql.insert]), 'alta');
     const n = countFromJson(query(sql.check, 'comprobacion'));
     print(n === 1 ? 'PASS alta: la cuenta está en el allowlist (1 fila).' : `FAIL alta: se esperaba 1 fila y hay ${n}.`);
     return n === 1 ? 0 : 1;
   }
   // baja-cuenta: al salir del allowlist, sus dispositivos borran lo local, incluido lo no sincronizado (A18).
-  if (countFromJson(query(sql.check, 'comprobacion')) === 0) {
-    print('La cuenta no está en el allowlist; no hay nada que dar de baja.');
+  // Se revisan las dos cosas aunque la cuenta ya no esté: una baja anterior pudo quitarla sin revocar.
+  const listed = countFromJson(query(sql.check, 'comprobacion'));
+  const devices = countFromJson(query(sql.devices, 'dispositivos'));
+  if (listed === 0 && devices === 0) {
+    print('La cuenta no está en el allowlist y no tiene dispositivos activos; no hay nada que dar de baja.');
     return 0;
   }
-  const devices = countFromJson(query(sql.devices, 'dispositivos'));
-  print(`La cuenta tiene ${devices} dispositivo(s) activo(s). Al darla de baja se revocan, y borran sus datos locales, incluido lo no sincronizado.`);
+  if (listed === 0) {
+    print(`La cuenta ya no está en el allowlist pero tiene ${devices} dispositivo(s) activo(s): una baja anterior quedó a medias. Hay que revocarlos.`);
+  } else {
+    print(`La cuenta tiene ${devices} dispositivo(s) activo(s). Al darla de baja se revocan, y borran sus datos locales, incluido lo no sincronizado.`);
+  }
+  // Una sola escritura: primero revoca, luego quita. Si se detuviera a la mitad, la cuenta sigue en el allowlist
+  // con sus dispositivos revocados (se puede repetir la baja), nunca fuera de él con dispositivos vivos.
+  const both = `${sql.revoke}; ${sql.remove}`;
   if (!execute || parsed['dispositivos-sincronizados'] !== 'si') {
     print('No se ejecutó. Sincroniza antes cada dispositivo de la cuenta y repite con --ejecutar si --dispositivos-sincronizados si.');
-    print(`Comandos: ${shown(sql.remove)}`);
-    print(`          ${shown(sql.revoke)}`);
+    print(`Comando: ${shown(both)}`);
     return 0;
   }
   // Guía 07, sección 7: quitarla del allowlist y revocar sus dispositivos, para que no vuelvan a entrar si la
   // cuenta se da de alta otra vez.
-  succeed(run([...base, '--yes', '--command', sql.remove]), 'baja');
-  succeed(run([...base, '--yes', '--command', sql.revoke]), 'revocacion');
+  succeed(run([...base, '--yes', '--command', both]), 'baja');
   const n = countFromJson(query(sql.check, 'comprobacion'));
   const active = countFromJson(query(sql.devices, 'dispositivos'));
   if (n !== 0) print(`FAIL baja: la cuenta sigue en el allowlist (${n}).`);

@@ -10,6 +10,8 @@ name: Vigilar respaldo de producción
 #      mismo job comenta y cierra el issue.
 # El issue y el resumen muestran solo el estado, la fecha y la edad, nunca filas ni valores de secretos.
 # Usa el GITHUB_TOKEN de la corrida, así que sigue funcionando después del traspaso sin tokens personales.
+# Para leer KV usa PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV, un token que solo puede leer Workers KV de la cuenta de
+# producción (guía 07); nunca el token de despliegue. El issue solo lleva los mensajes fijos de produccion.mjs.
 #
 # No corre hasta que alguien crea la variable de repositorio PRODUCCION_ACTIVA = true; así, al fusionarse,
 # no falla cada día ni crea el entorno «produccion» antes de tiempo.
@@ -58,7 +60,7 @@ jobs:
         id: estado
         working-directory: product/server
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
           PROD_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_ACCOUNT_ID }}
           PROD_WORKER_NAME: ${{ secrets.PROD_WORKER_NAME }}
@@ -80,13 +82,21 @@ jobs:
             exit 1
           }
           # También avisa si la configuración o la llave pública dejaron de estar en GitHub: el próximo despliegue fallaría.
-          if ! node scripts/produccion.mjs configurar --salida "$config" >/dev/null 2>&1; then
-            alert 'La configuración de producción en GitHub está incompleta o la llave pública no es válida.'
+          # Solo valida; no arma la copia de despliegue.
+          if ! node scripts/produccion.mjs revisar-configuracion >/dev/null 2>&1; then
+            alert 'ALERTA respaldo: la configuración de producción en GitHub está incompleta o la llave pública no es válida'
+          fi
+          if [[ -z "${CLOUDFLARE_API_TOKEN//[[:space:]]/}" ]]; then
+            alert 'ALERTA respaldo: falta el secreto PROD_CLOUDFLARE_API_TOKEN_LECTURA_KV'
+          fi
+          # Copia mínima: nombre, cuenta y KV. Sin D1 ni variables.
+          if ! node scripts/produccion.mjs configurar-lectura --salida "$config" >/dev/null 2>&1; then
+            alert 'ALERTA respaldo: no se pudo armar la configuración de lectura de KV'
           fi
           line=$(node scripts/produccion.mjs estado-respaldo --config "$config" --max-horas 48)
           status=$?
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
-          if (( status != 0 )); then alert "${line:-No se pudo revisar el respaldo.}"; fi
+          if (( status != 0 )); then alert "${line:-ALERTA respaldo: no se pudo revisar el respaldo}"; fi
           echo "alerta=false" >> "$GITHUB_OUTPUT"
           echo "mensaje=$line" >> "$GITHUB_OUTPUT"
 
@@ -111,17 +121,23 @@ jobs:
         run: |
           set -euo pipefail
           title='Respaldo de producción necesita atención'
-          number=$(gh api "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
-            --jq "[.[] | select(.pull_request == null and .title == \"$title\")][0].number // empty")
+          # Todas las páginas: con más de 100 issues abiertos del bot, el aviso podría estar en otra.
+          number=$(gh api --paginate "repos/$REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq ".[] | select(.pull_request == null and .title == \"$title\") | .number" | head -n 1)
+          # Solo los mensajes fijos de produccion.mjs llegan al issue; cualquier otra cosa se cambia por un texto fijo.
+          pattern='^(ALERTA|PASS) respaldo: '
+          if [[ ! "$MENSAJE" =~ $pattern || "$MENSAJE" == *[@\<\>\[\]\`]* || "$MENSAJE" == *http* ]]; then
+            MENSAJE=''
+          fi
           if [[ "$RESULT" == success && "$ALERTA" == false ]]; then
             if [[ -n "$number" ]]; then
-              gh api "repos/$REPO/issues/$number/comments" -f body="Resuelto: ${MENSAJE}. Corrida: $RUN_URL" >/dev/null
+              gh api "repos/$REPO/issues/$number/comments" -f body="Resuelto: ${MENSAJE:-el respaldo volvió a estar bien}. Corrida: $RUN_URL" >/dev/null
               gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed -f state_reason=completed >/dev/null
               echo "Issue #$number cerrado: el respaldo volvió a estar bien." >> "$GITHUB_STEP_SUMMARY"
             fi
             exit 0
           fi
-          reason=${MENSAJE:-La revisión falló antes de leer el estado; abre la corrida para ver el paso que falló.}
+          reason=${MENSAJE:-La revisión falló o dio un mensaje inesperado; abre la corrida para ver el paso que falló.}
           body=$(printf '%s\n\n%s\n\n%s\n' \
             "Estado: $reason" \
             "Qué hacer: guía 07 (sección del respaldo) y runbook 06. Mientras siga así, puede no haber copia reciente de los datos de producción." \

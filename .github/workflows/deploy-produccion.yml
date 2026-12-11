@@ -45,45 +45,41 @@ jobs:
     if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Lee los valores de QA solo para sacar su SHA-256; producción nunca ve los valores.
+    # Lee los valores de QA solo para sacar su SHA-256; producción nunca ve los valores. Si falta uno, es ERROR:
+    # sin esa referencia no se puede saber si producción apunta a QA. IDs y nombres se comparan sin mayúsculas.
     environment: qa
-    outputs:
-      account: ${{ steps.hash.outputs.account }}
-      worker: ${{ steps.hash.outputs.worker }}
-      d1_name: ${{ steps.hash.outputs.d1_name }}
-      d1_id: ${{ steps.hash.outputs.d1_id }}
-      kv: ${{ steps.hash.outputs.kv }}
-      url: ${{ steps.hash.outputs.url }}
-    steps:
-      - id: hash
+    defaults:
+      run:
         shell: bash
+    outputs:
+      account: ${{ steps.hash.outputs.cloudflare_account_id }}
+      worker: ${{ steps.hash.outputs.worker_name }}
+      d1_name: ${{ steps.hash.outputs.d1_database_name }}
+      d1_id: ${{ steps.hash.outputs.d1_database_id }}
+      kv: ${{ steps.hash.outputs.kv_namespace_id }}
+      firebase_project_id: ${{ steps.hash.outputs.firebase_project_id }}
+      url: ${{ steps.hash.outputs.expo_public_api_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - id: hash
+        working-directory: product/server
         env:
           QA_CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           QA_WORKER_NAME: ${{ secrets.QA_WORKER_NAME }}
           QA_D1_DATABASE_NAME: ${{ secrets.QA_D1_DATABASE_NAME }}
           QA_D1_DATABASE_ID: ${{ secrets.QA_D1_DATABASE_ID }}
           QA_KV_NAMESPACE_ID: ${{ secrets.QA_KV_NAMESPACE_ID }}
+          QA_FIREBASE_PROJECT_ID: ${{ secrets.QA_FIREBASE_PROJECT_ID }}
           QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
         run: |
           set -euo pipefail
-          trim() { local value=$1; value=${value#"${value%%[![:space:]]*}"}; printf '%s' "${value%"${value##*[![:space:]]}"}"; }
-          digest() {
-            local value
-            value=$(trim "$2")
-            if [[ -z "$value" ]]; then
-              echo "::warning::QA no tiene $3; no se puede comparar con producción."
-              echo "$1=" >> "$GITHUB_OUTPUT"
-              return
-            fi
-            echo "$1=$(printf '%s' "$value" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          }
-          digest account "$QA_CLOUDFLARE_ACCOUNT_ID" CLOUDFLARE_ACCOUNT_ID
-          digest worker "$QA_WORKER_NAME" QA_WORKER_NAME
-          digest d1_name "$QA_D1_DATABASE_NAME" QA_D1_DATABASE_NAME
-          digest d1_id "$QA_D1_DATABASE_ID" QA_D1_DATABASE_ID
-          digest kv "$QA_KV_NAMESPACE_ID" QA_KV_NAMESPACE_ID
-          url=$(trim "$QA_EXPO_PUBLIC_API_URL")
-          digest url "${url%/}" EXPO_PUBLIC_API_URL
+          # Imprime solo «nombre=sha256»; si falta un valor de QA, falla y nombra la variable.
+          node scripts/produccion.mjs huellas-qa --tipo despliegue >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Publicar Worker y web de producción
@@ -150,6 +146,7 @@ jobs:
           QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
           QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
           QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
+          QA_SHA256_FIREBASE_PROJECT_ID: ${{ needs.qa-huellas.outputs.firebase_project_id }}
           QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
         run: |
           set -euo pipefail
@@ -163,6 +160,13 @@ jobs:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
         run: npm run export:web
+      - name: Revisar la exportación web antes de tocar D1
+        id: exportacion
+        working-directory: product/server
+        run: |
+          set -euo pipefail
+          # Raíz de la app, paquete de JavaScript enlazado y su archivo. Si falla, no se migra nada.
+          node scripts/produccion.mjs revisar-exportacion --dist ../app/dist >> "$GITHUB_OUTPUT"
       - name: Configurar, migrar y publicar
         working-directory: product/server
         env:
@@ -176,7 +180,15 @@ jobs:
           PROD_FIREBASE_PROJECT_ID: ${{ secrets.PROD_FIREBASE_PROJECT_ID }}
           PROD_BACKUP_PUBLIC_JWK: ${{ secrets.PROD_BACKUP_PUBLIC_JWK }}
           PROD_EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          QA_SHA256_CLOUDFLARE_ACCOUNT_ID: ${{ needs.qa-huellas.outputs.account }}
+          QA_SHA256_WORKER_NAME: ${{ needs.qa-huellas.outputs.worker }}
+          QA_SHA256_D1_DATABASE_NAME: ${{ needs.qa-huellas.outputs.d1_name }}
+          QA_SHA256_D1_DATABASE_ID: ${{ needs.qa-huellas.outputs.d1_id }}
+          QA_SHA256_KV_NAMESPACE_ID: ${{ needs.qa-huellas.outputs.kv }}
+          QA_SHA256_FIREBASE_PROJECT_ID: ${{ needs.qa-huellas.outputs.firebase_project_id }}
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.url }}
           FIRST_DEPLOY: ${{ inputs.primer_despliegue }}
+          BUNDLE: ${{ steps.exportacion.outputs.paquete }}
         run: |
           set -uo pipefail
           umask 077
@@ -184,6 +196,11 @@ jobs:
           config=wrangler.deploy.jsonc
           trap 'rm -f -- "$config"; rm -rf -- "$temporary"' EXIT
           node scripts/produccion.mjs configurar --salida "$config" >/dev/null || exit 1
+          bundle=$BUNDLE
+          if [[ -z "$bundle" ]]; then
+            echo "::error::Falta la ruta del paquete de JavaScript de la exportación. No se migró nada."
+            exit 1
+          fi
           produccion() { node scripts/produccion.mjs "$@" --config "$config"; }
           wrangler() { ./node_modules/.bin/wrangler "$@" --config "$config"; }
 
@@ -220,11 +237,6 @@ jobs:
           fi
 
           origin=${PROD_EXPO_PUBLIC_API_URL%/}
-          bundle=$(grep -oE '/_expo/static/js/web/[^"]+\.js' ../app/dist/index.html | head -n 1)
-          if [[ -z "$bundle" ]]; then
-            echo "::error::La exportación web no tiene el paquete de JavaScript esperado. No se publicó."
-            exit 1
-          fi
           probe() {
             local path=$1 output=$2
             [[ $(curl --silent --max-time 15 --header 'Cache-Control: no-cache' --output "$output" --write-out '%{http_code}' "$origin$path") == 200 ]]

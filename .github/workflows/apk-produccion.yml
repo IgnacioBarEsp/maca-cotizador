@@ -9,6 +9,9 @@ name: Publicar APK de PRODUCCIÓN (MACA)
 # Secretos del entorno «produccion» (solo nombres):
 #   PROD_EXPO_PUBLIC_FIREBASE_API_KEY, PROD_EXPO_PUBLIC_API_URL,
 #   PROD_ANDROID_KEYSTORE_BASE64, PROD_ANDROID_KEYSTORE_PASSWORD, PROD_ANDROID_KEY_ALIAS, PROD_ANDROID_KEY_PASSWORD
+# Para no compilar producción con valores de QA, el job «qa-huellas» (entorno «qa») saca el SHA-256 de la URL y de
+# la llave web de Firebase de QA y la huella del certificado de firma de QA; producción nunca ve los valores de QA.
+# Si falta una referencia de QA, es ERROR.
 # Publica la Release «produccion-vX.Y.Z» (no es vista previa) con MACA-produccion-vX.Y.Z-arm64.apk y su SHA-256.
 
 on:
@@ -36,8 +39,55 @@ jobs:
     if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/product.yml
 
+  qa-huellas:
+    name: Huellas de QA para no compilar producción con ellas
+    if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Lee los valores de QA solo para sacar huellas; los valores no salen de este job.
+    environment: qa
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      expo_public_api_url: ${{ steps.huellas.outputs.expo_public_api_url }}
+      expo_public_firebase_api_key: ${{ steps.huellas.outputs.expo_public_firebase_api_key }}
+      firma: ${{ steps.huellas.outputs.firma }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - id: huellas
+        working-directory: product/server
+        env:
+          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+          QA_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.EXPO_PUBLIC_FIREBASE_API_KEY }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MACA_ALMACEN_CLAVE: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MACA_ALMACEN_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
+          # Falla nombrando lo que falte; imprime solo «nombre=sha256».
+          node scripts/produccion.mjs huellas-qa --tipo apk >> "$GITHUB_OUTPUT"
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/qa.p12" || [[ ! -s "$temp/qa.p12" ]]; then
+            echo "::error::Falta el almacén de firma de QA (ANDROID_KEYSTORE_BASE64) o no es base64 válido. No se compiló nada."
+            exit 1
+          fi
+          node scripts/produccion.mjs huella-firma --archivo "$temp/qa.p12" >> "$GITHUB_OUTPUT"
+
   configuration:
     name: Comprobar etiqueta y configuración de producción (error si falta)
+    needs: qa-huellas
     if: inputs.confirmar == 'produccion' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -76,6 +126,20 @@ jobs:
             echo "::error::La etiqueta debe coincidir con expo.version en product/app/app.json."
             exit 1
           fi
+          # gh release create ignora --target si la etiqueta de la Release ya existe: tiene que ser este commit.
+          if release_commit=$(git rev-parse --verify --quiet "refs/tags/produccion-$TAG^{commit}"); then
+            if [[ "$release_commit" != "$GITHUB_SHA" ]]; then
+              echo "::error::La etiqueta produccion-$TAG ya existe en otro commit. Prepara una versión nueva; no se compiló nada."
+              exit 1
+            fi
+          fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.18.0'
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Comprobar valores de producción (error si faltan o son los de QA)
         env:
           PROD_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
@@ -84,10 +148,15 @@ jobs:
           PROD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.PROD_ANDROID_KEYSTORE_PASSWORD }}
           PROD_ANDROID_KEY_ALIAS: ${{ secrets.PROD_ANDROID_KEY_ALIAS }}
           PROD_ANDROID_KEY_PASSWORD: ${{ secrets.PROD_ANDROID_KEY_PASSWORD }}
-          # Los de QA del repositorio, solo para negarse a compilar producción con ellos.
-          QA_EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
-          QA_ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          # Solo huellas de QA, del job «qa-huellas»; producción nunca ve los valores de QA.
+          QA_SHA256_EXPO_PUBLIC_API_URL: ${{ needs.qa-huellas.outputs.expo_public_api_url }}
+          QA_SHA256_EXPO_PUBLIC_FIREBASE_API_KEY: ${{ needs.qa-huellas.outputs.expo_public_firebase_api_key }}
+          QA_FIRMA_SHA256: ${{ needs.qa-huellas.outputs.firma }}
         run: |
+          set -euo pipefail
+          umask 077
+          temp=$(mktemp -d)
+          trap 'rm -rf -- "$temp"' EXIT
           missing=()
           for name in PROD_EXPO_PUBLIC_FIREBASE_API_KEY PROD_EXPO_PUBLIC_API_URL PROD_ANDROID_KEYSTORE_BASE64 \
             PROD_ANDROID_KEYSTORE_PASSWORD PROD_ANDROID_KEY_ALIAS PROD_ANDROID_KEY_PASSWORD; do
@@ -98,18 +167,17 @@ jobs:
             echo "FAIL APK de producción. Falta: ${missing[*]}." >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          if [[ ! "$PROD_EXPO_PUBLIC_API_URL" =~ ^https:// ]]; then
-            echo "::error::PROD_EXPO_PUBLIC_API_URL debe empezar con https://."
+          if ! printf '%s' "$PROD_ANDROID_KEYSTORE_BASE64" | base64 --decode >"$temp/produccion.p12"; then
+            echo "::error::El almacén de firma de producción no es base64 válido. No se compiló nada."
             exit 1
           fi
-          if [[ -n "$QA_EXPO_PUBLIC_API_URL" && "${PROD_EXPO_PUBLIC_API_URL%/}" == "${QA_EXPO_PUBLIC_API_URL%/}" ]]; then
-            echo "::error::PROD_EXPO_PUBLIC_API_URL es el mismo origen que QA. No se compiló nada."
+          # Compara el certificado, no el texto del almacén: el mismo certificado puede venir en otro archivo.
+          if ! firma=$(MACA_ALMACEN_CLAVE="$PROD_ANDROID_KEYSTORE_PASSWORD" MACA_ALMACEN_ALIAS="$PROD_ANDROID_KEY_ALIAS" \
+            node product/server/scripts/produccion.mjs huella-firma --archivo "$temp/produccion.p12"); then
+            echo "::error::No se pudo leer el certificado del almacén de producción (alias o contraseña). No se compiló nada."
             exit 1
           fi
-          if [[ -n "$QA_ANDROID_KEYSTORE_BASE64" && "$PROD_ANDROID_KEYSTORE_BASE64" == "$QA_ANDROID_KEYSTORE_BASE64" ]]; then
-            echo "::error::La llave de firma de producción es la misma que la de QA. No se compiló nada."
-            exit 1
-          fi
+          PROD_FIRMA_SHA256=${firma#firma=} node product/server/scripts/produccion.mjs revisar-apk | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Compilar APK arm64 de producción sin firmar
@@ -136,7 +204,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Preparar SDK de Expo y React Native
-        run: yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+        run: |
+          # Con pipefail, yes muere por SIGPIPE (141) cuando sdkmanager termina; se conserva el resultado de sdkmanager.
+          { yes || true; } | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
       - name: Generar Android y compilar release con valores de producción
         working-directory: product/app
         env:
@@ -235,7 +305,9 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Preparar herramientas de firma Android
-        run: yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
+        run: |
+          # Con pipefail, yes muere por SIGPIPE (141) cuando sdkmanager termina; se conserva el resultado de sdkmanager.
+          { yes || true; } | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" 'build-tools;36.0.0'
       - name: Alinear, firmar y verificar APK
         env:
           PROD_ANDROID_KEYSTORE_BASE64: ${{ secrets.PROD_ANDROID_KEYSTORE_BASE64 }}
@@ -276,6 +348,15 @@ jobs:
           if gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json tagName >/dev/null 2>&1; then
             echo "::error::La Release $RELEASE ya existe. No se sobrescribe."
             exit 1
+          fi
+          # gh release create ignora --target si la etiqueta ya existe: si existe, tiene que ser este commit.
+          matches=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$RELEASE" --jq "map(select(.ref == \"refs/tags/$RELEASE\")) | length")
+          if [[ "$matches" != 0 ]]; then
+            tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE" --jq .sha)
+            if [[ "$tagged" != "$GITHUB_SHA" ]]; then
+              echo "::error::La etiqueta $RELEASE ya existe en otro commit. No se publicó nada."
+              exit 1
+            fi
           fi
           sha256=$(cut -d ' ' -f 1 "MACA-$RELEASE-arm64.apk.sha256")
           {

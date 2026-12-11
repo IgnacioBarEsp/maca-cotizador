@@ -59,6 +59,8 @@ const fakeEnv = () => ({
   PROD_FIREBASE_PROJECT_ID: 'firebase-ficticio-produccion',
   PROD_BACKUP_PUBLIC_JWK: publicJwk,
   PROD_EXPO_PUBLIC_API_URL: 'https://worker-ficticio-produccion.subdominio-ficticio.workers.dev',
+  // Huellas de valores de QA ficticios y distintos; productionConfig las exige.
+  ...Object.fromEntries(Object.values(QA_HASHES).map((hash) => [hash, createHash('sha256').update(`qa-ficticio-${hash}`).digest('hex')])),
 });
 
 async function problems(env) {
@@ -199,7 +201,7 @@ describe('configuración de producción', () => {
   it('rechaza cuenta, Worker, D1, KV u origen iguales a QA, comparando solo huellas SHA-256', async () => {
     const env = fakeEnv();
     const qa = {};
-    for (const [name, hash] of Object.entries(QA_HASHES)) qa[hash] = sha256(env[name]);
+    for (const [name, hash] of Object.entries(QA_HASHES)) qa[hash] = sha256(name === 'PROD_EXPO_PUBLIC_API_URL' ? env[name] : env[name].toLowerCase());
     const message = await problems({ ...env, ...qa, PROD_EXPO_PUBLIC_API_URL: `${env.PROD_EXPO_PUBLIC_API_URL}/` });
     for (const name of Object.keys(QA_HASHES)) assert.match(message, new RegExp(`${name} es el mismo valor que QA`));
     const different = Object.fromEntries(Object.values(QA_HASHES).map((hash) => [hash, sha256('otro-valor-de-qa')]));
@@ -315,7 +317,7 @@ describe('compuerta de migraciones', () => {
       '-- UPDATE records SET total = 0\nCREATE TABLE x (id TEXT);',
       '/* DELETE FROM records */ CREATE INDEX i ON x (id);',
       "INSERT INTO notas VALUES ('DROP TABLE records; it''s texto');",
-      'INSERT INTO x (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET id = 1;',
+      'INSERT INTO x (id) VALUES (1) ON CONFLICT (id) DO NOTHING;',
     ]) {
       assert.deepEqual(migrationReview(sql).reasons, [], sql);
     }
@@ -368,16 +370,16 @@ describe('aviso de respaldo', () => {
     assert.equal(result.alerta, true);
     assert.match(result.mensaje, /hace 48 h 1 min, más de 48 h/);
     assert.ok(!result.mensaje.includes('99'));
-    assert.equal(backupAlert(value({ estado: 'ok', id: 'x', en: '2026-12-09T15:00:00Z' }), now).alerta, false);
+    assert.equal(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-09T15:00:00Z' }), now).alerta, false);
   });
 
   it('avisa con una fecha en el futuro', () => {
-    assert.match(backupAlert(value({ estado: 'ok', id: 'x', en: '2026-12-12T09:00:00Z' }), now).mensaje, /fecha en el futuro/);
-    assert.equal(backupAlert(value({ estado: 'ok', id: 'x', en: '2026-12-11T15:03:00Z' }), now).alerta, false);
+    assert.match(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-12T09:00:00Z' }), now).mensaje, /fecha en el futuro/);
+    assert.equal(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-11T15:03:00Z' }), now).alerta, false);
   });
 
   it('respeta otro límite de horas', () => {
-    assert.equal(backupAlert(value({ estado: 'ok', id: 'x', en: '2026-12-11T09:05:00Z' }), now, 4).alerta, true);
+    assert.equal(backupAlert(value({ estado: 'ok', id: '2026-12-11', en: '2026-12-11T09:05:00Z' }), now, 4).alerta, true);
   });
 
   it('distingue no encontrado, no legible e ilegible', () => {
@@ -385,9 +387,9 @@ describe('aviso de respaldo', () => {
     assert.match(backupAlert({ kind: 'no_legible' }, now).mensaje, /no se pudo leer/);
     assert.match(backupAlert({ kind: 'valor', text: 'no-json' }, now).mensaje, /no es JSON/);
     assert.match(backupAlert(value({ estado: 'sin_llave', en: '2026-12-11T09:00:00Z' }), now).mensaje, /^sin_llave/);
-    assert.match(backupAlert(value({ estado: 'error', id: 'x', en: '2026-12-11T09:00:00Z' }), now).mensaje, /^error/);
+    assert.match(backupAlert(value({ estado: 'error', id: '2026-12-11', en: '2026-12-11T09:00:00Z' }), now).mensaje, /^error/);
     assert.match(backupAlert(value({ estado: 'raro' }), now).mensaje, /desconocido/);
-    assert.match(backupAlert(value({ estado: 'ok', id: 'x' }), now).mensaje, /sin fecha/);
+    assert.match(backupAlert(value({ estado: 'ok', id: '2026-12-11' }), now).mensaje, /sin fecha/);
   });
 
   it('interpreta la salida real de Wrangler: «Value not found» con 0, 404 con error, otro error', () => {
@@ -413,7 +415,7 @@ describe('aviso de respaldo', () => {
       now,
       run: (received) => {
         args = received;
-        return { status: 0, stdout: JSON.stringify({ estado: 'ok', id: 'x', en: '2026-12-11T09:05:00Z' }) };
+        return { status: 0, stdout: JSON.stringify({ estado: 'ok', id: '2026-12-11', en: '2026-12-11T09:05:00Z' }) };
       },
     });
     assert.equal(good, 0);
@@ -470,7 +472,9 @@ describe('cuentas autorizadas', () => {
     });
     assert.equal(ok, 0);
     assert.deepEqual(calls[0].slice(0, 4), ['d1', 'execute', 'DB', '--remote']);
-    assert.ok(calls[0].includes('--yes'));
+    const writes = calls.filter((args) => !args.includes('--json'));
+    assert.equal(writes.length, 1);
+    assert.ok(writes[0].includes('--yes'));
     assert.equal(await main(['alta-cuenta', '--config', config, '--uid', uid, '--ejecutar', 'si'], { print: silent, run: d1(0) }), 1);
     await assert.rejects(main(['alta-cuenta', '--config', config, '--uid', uid, '--ejecutar', 'yes']), /--ejecutar solo acepta si/);
     assert.throws(() => countFromJson('[{"results":[]}]'), /salida_inesperada/);
@@ -505,8 +509,8 @@ describe('cuentas autorizadas', () => {
     let revoked = false;
     const run = (args) => {
       const statement = args.at(-1);
-      if (statement.startsWith('DELETE')) removed = true;
-      if (statement.startsWith('UPDATE devices')) revoked = true;
+      if (!args.includes('--json') && statement.includes('DELETE FROM allowlist')) removed = true;
+      if (!args.includes('--json') && statement.includes('UPDATE devices')) revoked = true;
       if (!args.includes('--json')) return { status: 0, stdout: '' };
       return d1(removed ? 0 : 1, revoked ? 0 : 2)(args);
     };
