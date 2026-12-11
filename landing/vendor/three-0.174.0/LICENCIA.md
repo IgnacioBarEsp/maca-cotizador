@@ -5,5 +5,6 @@
 servía jsDelivr. Alojados aquí el 10 dic 2026 por la auditoría de seguridad X-02 (#247). Los usa `<model-viewer>` para
 abrir los `.glb` comprimidos con Draco (`DRACO_DECODER_SRC` en `app.js`).
 
-Licencias: three.js es MIT ([LICENSE](LICENSE)); el decodificador Draco es de Google, Apache-2.0
-(https://github.com/google/draco/blob/main/LICENSE), como en el paquete de three.
+Licencias: three.js es MIT ([LICENSE](LICENSE)); el decodificador Draco es de Google, Apache-2.0,
+como en el paquete de three. El texto completo de Apache-2.0 viaja en
+[../model-viewer-4.0.0/LICENSE](../model-viewer-4.0.0/LICENSE) y es el mismo que publica Draco.

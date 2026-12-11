@@ -4,6 +4,7 @@ import { PROTOCOL_VERSION } from '../../shared/src/protocol/types';
 import type { Env } from '../src/env';
 import { PUSH_JSON_MAX_BYTES, SMALL_JSON_MAX_BYTES } from '../src/http';
 import worker from '../src/index';
+import { ipKey } from '../src/rate-limit';
 import { BASE_URL, linkDevice } from './helpers';
 
 /** Hardening after the final security audit (X-02, #247): body caps, rate limit and diagnostics headers. */
@@ -92,6 +93,16 @@ describe('límite de tasa (X-02 m3)', () => {
     // Another IP, same account: the account key is already spent.
     expect((await call(pull('198.51.100.2'), { RATE_LIMITER: limiter })).status).toBe(429);
     expect(keys).toEqual(['ip:198.51.100.1', `uid:${device.uid}`, 'ip:198.51.100.2', `uid:${device.uid}`]);
+  });
+
+  it('IPv6 cuenta por /64, para que cambiar de dirección no estrene límite', () => {
+    expect(ipKey('2001:db8:1:2:aaaa::1')).toBe('ip:2001:db8:1:2::/64');
+    expect(ipKey('2001:0DB8:0001:0002:ffff:1:2:3')).toBe(ipKey('2001:db8:1:2::9'));
+    expect(ipKey('2001:db8::1')).toBe('ip:2001:db8:0:0::/64');
+    expect(ipKey('2001:db8:1:3::1')).not.toBe(ipKey('2001:db8:1:2::1'));
+    expect(ipKey('::1')).toBe('ip:0:0:0:0::/64');
+    expect(ipKey('203.0.113.7')).toBe('ip:203.0.113.7');
+    expect(ipKey(null)).toBe('ip:desconocida');
   });
 
   it('/health no se limita y un limitador que falla deja pasar la petición', async () => {

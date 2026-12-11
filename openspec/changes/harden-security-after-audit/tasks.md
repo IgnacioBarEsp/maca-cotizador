@@ -10,7 +10,7 @@
 - [x] 2.1 Alojar model-viewer 4.0.0 y Draco de three 0.174.0 en `landing/vendor/` con su licencia y comprobar sus SHA-256.
 - [x] 2.2 Quitar jsDelivr y `'unsafe-inline'` de `script-src`, con hashes para los scripts en línea.
 - [x] 2.3 Rechazar en `qa-paquete.mjs` los archivos internos y los scripts en línea sin hash; documentar el paquete en `landing/README.md`.
-- [x] 2.4 Verificar en Edge el 3D con texturas, la consola sin errores de CSP, la comparación visual y Lighthouse ([E-053](../../../docs/residencia/evidence/E-053-security-hardening.md)).
+- [x] 2.4 Verificar en Edge el 3D con texturas, la consola sin errores de CSP, la comparación visual y Lighthouse ([E-054](../../../docs/residencia/evidence/E-054-security-hardening.md)).
 
 ## 3. Cierre
 

@@ -1,4 +1,4 @@
-# E-053 — Endurecimiento tras la auditoría X-02
+# E-054 — Endurecimiento tras la auditoría X-02
 
 Evidencia local del [cambio #247](https://github.com/IgnacioBarEsp/maca-cotizador/issues/247), 10 de diciembre de 2026, sobre la base `f4652ee`. Nada se desplegó: la comprobación en producción queda pendiente.
 

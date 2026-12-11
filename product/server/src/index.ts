@@ -5,6 +5,7 @@ import { QueryBudget, countingDb } from './db-budget';
 import type { Env } from './env';
 import { HttpError, PUSH_JSON_MAX_BYTES, errorResponse, json, readJson } from './http';
 import { getImage, putImage } from './images';
+import { ipKey } from './rate-limit';
 import { pullBody, push } from './sync';
 
 const REVOKE_PATH = /^\/api\/v1\/devices\/([0-9a-f-]{36})\/revoke$/;
@@ -19,6 +20,7 @@ export default {
 
   async fetch(request, rawEnv): Promise<Response> {
     const url = new URL(request.url);
+    // /health stays outside the rate limit: it reads nothing, so a 429 would save no work, and the deploy check needs it.
     if (request.method === 'GET' && url.pathname === '/health') {
       return new Response('ok', { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
     }
@@ -32,8 +34,9 @@ export default {
     try {
       if (!url.pathname.startsWith('/api/v1/')) return new Response('No encontrado', { status: 404 });
 
-      // Before any D1 read: a caller without a credential cannot spend the daily quota faster than this (X-02 m3).
-      await limit(rawEnv, `ip:${request.headers.get('cf-connecting-ip') ?? 'desconocida'}`);
+      // Before any D1 read: bounds the D1 reads, CPU and token checks one address can cause (X-02 m3, partial). It does
+      // not protect the daily request quota: a request answered with 429 already invoked this Worker and counts.
+      await limit(rawEnv, ipKey(request.headers.get('cf-connecting-ip')));
 
       if (request.method === 'POST' && url.pathname === '/api/v1/link') {
         return json(await link(env, await readJson(request)));

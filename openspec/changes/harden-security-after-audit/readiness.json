@@ -12,7 +12,7 @@
     {
       "id": "openspec-strict",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "openspec validate harden-security-after-audit --strict: válido (OpenSpec 1.6.0 local).",
       "profileCondition": null
     },
@@ -82,7 +82,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "3D con texturas, fuentes diferidas y redes en Edge headless.",
       "profileCondition": null
     },
@@ -96,28 +96,28 @@
     {
       "id": "visual-check-when-configured",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "Portada sin píxeles distintos frente a origin/main en cuatro combinaciones.",
       "profileCondition": null
     },
     {
       "id": "responsive-check-when-configured",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "360 x 800 y 1280 x 800.",
       "profileCondition": null
     },
     {
       "id": "configuration-validation",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "qa-paquete.mjs y wrangler deploy --dry-run en verde.",
       "profileCondition": null
     },
     {
       "id": "deployment-dry-run-or-preview",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "Dry-run del Worker y wrangler pages dev del paquete; sin despliegue real.",
       "profileCondition": null
     },
@@ -138,21 +138,21 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "Vitest del Worker, 154 de 154.",
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "hardening.test.ts: 413, 429, 400 y limitador caído.",
       "profileCondition": null
     },
     {
       "id": "compatibility-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-053-security-hardening.md",
+      "evidence": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "El cliente trata 413 y 429 como backoff; protocolo sin cambios y suite previa en verde.",
       "profileCondition": null
     },
@@ -225,7 +225,7 @@
       "id": "ground-truth-comparison",
       "kind": "manual",
       "status": "verified",
-      "ref": "docs/residencia/evidence/E-053-security-hardening.md",
+      "ref": "docs/residencia/evidence/E-054-security-hardening.md",
       "justification": "Comparación con origin/main en el mismo servidor local.",
       "profileCondition": null
     },
