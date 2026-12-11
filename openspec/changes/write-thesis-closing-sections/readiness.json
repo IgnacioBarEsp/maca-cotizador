@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 243,
+  "change": "write-thesis-closing-sections",
+  "surfaces": [
+    "documentation"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "npm run openspec:validate: 19 passed y 0 failed; write-thesis-closing-sections válido en modo estricto (10 dic 2026, sobre a68ae5a).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Capítulo VI, conclusiones, anexos, glosario, resumen, tesis/README.md, 04-history.md y la guía 04 existen y se actualizaron. node --test scripts/thesis/exportar.test.mjs: 9 pass y 0 fail; node scripts/thesis/exportar.mjs --cover con el archivo privado generó dist/tesis.pdf de 161 páginas, ignorado por Git (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "Comprobador Markdown de solo lectura sobre los archivos Markdown cambiados o nuevos: 118 enlaces relativos y anclas, 0 rotos (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "README.md llega a docs/residencia/README.md (1 salto) y de ahí a tesis/README.md (2 saltos), que enlaza el capítulo VI, las conclusiones y los anexos. AGENTS.md no llega: condición previa registrada como debt-bf0200baa373.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": null,
+      "justification": "Las 13 marcas «[pendiente de medición: …]» son intencionales en el borrador (D2); la pasada de neutralidad final se hace cuando se llenen, junto con la revisión adversarial.",
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/243",
+      "justification": "Issue con historia original, enriquecida y bloque pre-propose; npm run sdd:ready:propose -- --issue 243: 13 PASS y 0 FAIL (10 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": null,
+      "justification": "Pendiente: revisión independiente en contexto limpio antes del archivo.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-closing-sections/proposal.md",
+      "justification": "Change de documentación: solo la superficie documentation y una expresión del exportador de la tesis; no toca producto.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-closing-sections/residency-state-review.json",
+      "justification": "Seis guías revisadas el 10 de diciembre de 2026; se actualizó la guía 04.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/write-thesis-closing-sections/brownfield-baseline.md",
+      "justification": "Dos derivas registradas: la guía 04 listaba el rubro 13 como pendiente en una sección retirada, y la especificación pedía solo «(por revisar)» donde la tarea pide marcas «[pendiente de medición: …]»; la delta lo resuelve.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el commit del change; solo hay documentación y una expresión del exportador de la tesis.",
+    "status": "pending",
+    "evidence": null,
+    "justification": "Se verifica al archivar."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": null,
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

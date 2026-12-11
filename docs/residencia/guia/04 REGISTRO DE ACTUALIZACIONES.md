@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: cierre de la tesis para el F7
+
+- **Capítulo VI, anexos y conclusión general (#243).** El [capítulo VI](../tesis/capitulo-6-resultados.md) pasa al corte del 10 de diciembre: 892 pruebas aprobadas, respaldo y retención con datos ficticios, Lighthouse del sitio y toques por tarea. Las medianas, la hipótesis, la usabilidad, los olvidos y el impacto quedan con su método y marcas «[pendiente de medición: …]». Las [conclusiones](../tesis/conclusiones.md) suman la conclusión general y el trabajo futuro, y los [Anexos](../tesis/anexos.md) B a E sustituyen las líneas pendientes. Los agradecimientos siguen siendo de Ignacio.
+
 ## 10 de diciembre de 2026: apartar y vender en tienda, rediseñados por su flujo
 
 - **Apartar y Venta en tienda P-02 (#238).** Apartar pide la fecha de entrega, que llega vacía, rechaza una fecha pasada y muestra el anticipo junto al total; al confirmar abre el detalle del pedido. La venta en tienda se registra pagada y entregada con una sola acción y, si se interrumpe, se retoma el mismo día sin duplicar el pago. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-050](../evidence/E-050-reserve-and-store-sale-p02-archive.md).
@@ -25,7 +29,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 - **Tesis al día (#205).** El capítulo V describe el sistema al 8 de diciembre y el [capítulo VI](../tesis/capitulo-6-resultados.md) reúne la verificación técnica, la comparación con la hoja y la línea base parcial. Los resultados con MACA siguen pendientes.
 - La portada de la versión de avance toma el número de control, los nombres de los asesores y los logotipos de un archivo privado, fuera de Git.
 - **Formato del ITESZ.** El PDF sigue la tesis de ejemplo: portada con etiquetas y logotipos, cada capítulo en su propia página, sangría de primera línea y pies de tabla en 10 puntos. Las citas siguen en APA 7. La portada al estilo de las portadas de clase queda para después.
-- **Por completar con Ignacio o MACA:** agradecimientos, actividades sociales (§6.6), manual de usuario, carta de autorización de la empresa y registros de productos (Anexos B a D).
+- **Por completar con Ignacio o MACA:** agradecimientos, manual de usuario y carta de autorización de la empresa (Anexos B y C). Desde el 10 de diciembre (#243), el rubro 13 se declara no aplicable y el Anexo D declara que no constan registros de productos.
 
 ## 7 de diciembre de 2026: extremos de la medición de la hipótesis
 
