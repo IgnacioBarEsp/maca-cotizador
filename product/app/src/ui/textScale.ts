@@ -15,6 +15,13 @@ export function cappedSize(size: number, maxScale: number): number {
   return Platform.OS === 'web' ? (`min(${size / 16}rem, ${size * maxScale}px)` as unknown as number) : size;
 }
 
+/** What a web size written by `cappedSize` or `scalableSize` measures now; a number is already in pixels. */
+export function pixelsOf(size: number | string, scale: number): number {
+  if (typeof size === 'number') return size;
+  const [rem, most] = (size.match(/[\d.]+/g) ?? []).map(Number);
+  return Math.min((rem ?? 0) * 16 * scale, most ?? Infinity);
+}
+
 export function readRootScale(root: { fontSize: string } | null): number {
   const size = root ? Number.parseFloat(root.fontSize) : Number.NaN;
   return Number.isFinite(size) && size > 0 ? size / 16 : 1;

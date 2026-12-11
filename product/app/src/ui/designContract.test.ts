@@ -366,15 +366,19 @@ function clientRelationshipViolations(text: string): string[] {
     }
     position = next;
   }
-  if (!['listName', 'profileName', 'note', 'historyName'].every((style) =>
+  if (!['listName', 'profileName', 'historyName'].every((style) =>
     new RegExp(`^\\s*${style}:\\s*\\{[^}]*fontFamily: fontAssets\\.serif`, 'm').test(text))) violations.push('serif');
   // One underline for what is edited in place (A-07, #208): the kit's line while reading and while writing, never 1.5 px.
   if (/borderBottomWidth: 1\.5|textDecorationLine/.test(text)
-    || !text.includes('style={[typography, editableInputLine, styles.inlineInput,')
+    || !text.includes('<View pointerEvents="none" style={[editableInputLine, styles.writingLine, { top: height - inset + 3 }]} />')
     || !/<EditableUnderline accessibilityRole=\{field === 'name' \? 'header' : undefined\} style=\{typography\}/.test(text)
     || !profile.includes('<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>')) {
     violations.push('subrayado de edición');
   }
+  // P-05 (#250): every input of the file is itself the 48 px target, and the note the florist wrote reads in sans (08).
+  if (!text.includes('const height = Math.max(text, TARGET);')
+    || !text.includes('style={[typography, styles.inlineInput, { height, paddingVertical: inset },')) violations.push('campo de 48');
+  if (!/^\s*note: \{ \.\.\.type\.body,/m.test(text)) violations.push('nota en sans');
   if ((text.match(/<GoldDrawing kind="bow"/g) ?? []).length !== 1
     || (profile.match(/<RelationshipBow\b/g) ?? []).length !== 1
     || !profile.includes("{atHome && <RelationshipBow />}") || !profile.includes("const atHome = level === 'Clienta de casa'")
@@ -392,8 +396,8 @@ function clientRelationshipViolations(text: string): string[] {
     || !text.includes('style={[styles.historyDetail, styles.historyType]}>{label}')) violations.push('dato de una línea');
   if (!/^\s*listName:\s*\{[^}]*\bflex:\s*1\b[^}]*\bminWidth:\s*0\b/m.test(text)
     || !text.includes("native: { numberOfLines: 2, ellipsizeMode: 'clip' as const }")
-    || !text.includes("web: { maxHeight: listNameLineHeight * 2, overflow: 'hidden' as const }")
-    || !text.includes('<Text style={styles.listName} {...nativeListNameLimit}>')) violations.push('nombre hasta dos líneas');
+    || !text.includes("web: { maxHeight: scalableSize(listNameLineHeight * 2), overflow: 'hidden' as const }")
+    || !text.includes('<Text style={[styles.listName, stacked && styles.stackedName]} {...nativeListNameLimit}>')) violations.push('nombre hasta dos líneas');
   return violations;
 }
 
@@ -459,7 +463,7 @@ describe('contrato visual', () => {
   it('Clientes conserva la ficha aprobada y su subrayado se distingue sobre crema', () => {
     expect(clientRelationshipViolations(source('ClientRelationships.tsx'))).toEqual([]);
     expect(source('ClientsScreen.tsx')).toContain('<ClientList title="Clientes"');
-    expect(source('ClientRelationships.tsx')).toMatch(/<Text accessibilityRole="header" style=\{styles\.listTitle\}>\{title\}<\/Text>\s*\{add\}/);
+    expect(source('ClientRelationships.tsx')).toMatch(/<Text maxFontSizeMultiplier=\{LARGE_TEXT\} accessibilityRole="header" style=\{styles\.listTitle\}>\{title\}<\/Text>\s*\{add\}/);
     expect(source('SettingsScreen.tsx')).toMatch(/<ChevronRow label=\{.*Ver tus.*\}[\s\S]*<ChevronRow label="Calcular porcentaje"/);
     expect(clientFormViolations(source('ClientsScreen.tsx') + source('ClientRelationships.tsx'))).toBe(false);
     expect(contrast(color.clientEditable, color.cream)).toBeGreaterThanOrEqual(3);
@@ -469,12 +473,14 @@ describe('contrato visual', () => {
   it.each([
     ['serif', 'listName: { fontFamily: fontAssets.serif', 'listName: { fontFamily: fontAssets.sans'],
     ['moño único', '<RelationshipBow />', '<RelationshipBow /><RelationshipBow />'],
-    ['subrayado de edición', 'typography, editableInputLine, styles.inlineInput', 'typography, styles.inlineInput'],
-    ['subrayado de edición', 'paddingTop: 0, paddingBottom: 3,', 'paddingTop: 0, paddingBottom: 3, borderBottomWidth: 1.5,'],
+    ['subrayado de edición', 'style={[editableInputLine, styles.writingLine,', 'style={[styles.writingLine,'],
+    ['campo de 48', 'Math.max(text, TARGET)', 'text + 4'],
+    ['nota en sans', 'note: { ...type.body,', 'note: { ...type.heading,'],
+    ['subrayado de edición', 'writingLine: { position:', 'writingLine: { borderBottomWidth: 1.5, position:'],
     ['subrayado de edición', '<EditableUnderline style={styles.detail}>{channelLabel}</EditableUnderline>', "<Text style={[styles.detail, { textDecorationLine: 'underline' }]}>{channelLabel}</Text>"],
     ['orden de la ficha', 'styles.ribbon} aria-hidden', 'styles.conversion} aria-hidden'],
     ['acciones retiradas de la ficha', '<Tap accessibilityLabel="Cotizar"', '<Icon name="plus" /><Tap accessibilityLabel="Cotizar"'],
-    ['acciones retiradas de la ficha', '{client && history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{client && history.map'],
+    ['acciones retiradas de la ficha', '{history.map', '<ChevronRow label="Ver sus 9 ramos" onPress={() => {}} />{history.map'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{formatMoney(price)}</Text>'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{paymentSummary(order.total)}</Text>'],
     ['datos o controles fuera de Clientes', '{listDatum}</Text>', '{order.folio} {order.state}</Text>'],
@@ -485,12 +491,12 @@ describe('contrato visual', () => {
     ['color no sólido', 'divider: { borderBottomWidth: 1, borderBottomColor: color.line }', "divider: { borderBottomWidth: 1, borderBottomColor: 'rgba(46,74,99,0.5)' }"],
     ['interletrado negativo', 'listName: { fontFamily:', 'listName: { letterSpacing: -1, fontFamily:'],
     ['título con punto', '{value || example}</EditableUnderline>', '<Title>Clientes.</Title></EditableUnderline>'],
-    ['texto cortado', '<Text style={styles.listName}', '<Text numberOfLines={1} style={styles.listName}'],
+    ['texto cortado', '<Text style={[styles.listName,', '<Text numberOfLines={1} style={[styles.listName,'],
     ['dato de una línea', "gap: space.xs, flexShrink: 0 },", "gap: space.xs, maxWidth: '52%', flexShrink: 1 },"],
     ['dato de una línea', 'historyType: { flexShrink: 0 }', 'historyType: { flexShrink: 1 }'],
     ['nombre hasta dos líneas', 'numberOfLines: 2, ellipsizeMode:', 'numberOfLines: 3, ellipsizeMode:'],
     ['nombre hasta dos líneas', "ellipsizeMode: 'clip' as const", "ellipsizeMode: 'tail' as const"],
-    ['nombre hasta dos líneas', 'maxHeight: listNameLineHeight * 2', 'maxHeight: listNameLineHeight * 3'],
+    ['nombre hasta dos líneas', 'scalableSize(listNameLineHeight * 2)', 'scalableSize(listNameLineHeight * 3)'],
   ])('Clientes detecta %s en una copia modificada', (rule, before, after) => {
     withMutatedCopy('ClientRelationships.tsx', before, after, (read) =>
       expect(clientRelationshipViolations(read('ClientRelationships.tsx'))).toContain(rule));
@@ -814,6 +820,25 @@ describe('contrato visual', () => {
     expect(ramo).toMatch(/style=\{styles\.titlePrice\}[\s\S]{0,400}\{showQuote && \(/);
     expect(ramo).toContain('footer={dirty ? <View style={styles.footer}>');
     expect(ramo).not.toMatch(/label="Cotizar este ramo" onPress/);
+  });
+
+  it('P-05 B: buscar encuentra o crea, y la clienta nueva va en una hoja de dos datos con un solo contorno', () => {
+    const list = source('ClientRelationships.tsx');
+    expect(list).toContain('placeholder="Nombre o teléfono"');
+    const screen = source('ClientsScreen.tsx').split('export function ClientsScreen')[1] ?? '';
+    expect(screen).toContain('createName={clientToAdd(clients, query)}');
+    expect(screen).not.toContain('saveClient(');
+    const sheet = source('NewClientSheet.tsx');
+    expect(reorganizedViolations(sheet)).toEqual([]);
+    expect(sheet.match(/<SheetField\b/g)).toHaveLength(2);
+    expect(sheet.match(/<Button variant="outline"/g)).toHaveLength(2);
+    expect(sheet).toMatch(/\{owner\s*\? <Button variant="outline" label="Usar esa ficha"[^\n]*\s*: <Button variant="outline"/);
+    expect(sheet).not.toMatch(/<Button(?! variant="outline")|color\.(?:gold|paper)\b/);
+    // The only button lives outside the scroll, so the keyboard never hides it.
+    expect(sheet.indexOf('</ScrollView>')).toBeLessThan(sheet.indexOf('<Button'));
+    expect(styleOf('NewClientSheet.tsx', 'input')).toContain('...textInputTarget');
+    // Minimum personal data: never the phone or the note of somebody else's file.
+    expect(sheet).not.toMatch(/(?:owner|client)\.(?:phone|notes)|phoneForDisplay/);
   });
 
   it('el borde del buscador de Catálogo contrasta al menos 3:1 con crema y papel', () => {
