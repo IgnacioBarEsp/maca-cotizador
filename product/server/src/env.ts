@@ -9,6 +9,13 @@ export interface Env {
   BACKUP_WORKFLOW: Workflow<BackupParams>;
   /** MACA's RSA-OAEP public key as a JWK; public, not a secret. Without it no backup is written. */
   BACKUP_PUBLIC_JWK?: string;
+  /**
+   * Workers Rate Limiting binding (X-02 m3), keyed by client IP before authentication and by account after it.
+   * Optional: without the binding (local tests, or a plan that refuses it) requests are not limited.
+   */
+  RATE_LIMITER?: RateLimit;
+  /** "1" adds the x-d1-statements and x-batch-retries headers (QA checks only, X-02 m7). */
+  DIAGNOSTICS?: string;
 }
 
 export interface DeviceContext {

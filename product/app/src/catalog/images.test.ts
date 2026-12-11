@@ -17,7 +17,7 @@ function metaStore(): RecordStore {
 
 const tiny = { type: 'image/jpeg', base64: btoa('foto ficticia') };
 
-function transport(outcomes: ('ok' | 'retry' | 'rejected')[], remote: Record<string, { type: string; base64: string }> = {}): ImageTransport & { sent: string[] } {
+function transport(outcomes: ('ok' | 'retry' | 'rejected' | 'limited')[], remote: Record<string, { type: string; base64: string }> = {}): ImageTransport & { sent: string[] } {
   const sent: string[] = [];
   return {
     sent,
@@ -57,6 +57,17 @@ describe('fotos de los ramos en el dispositivo', () => {
     expect(await uploadQueued(store, transport(['retry']))).toEqual({ uploaded: 0, rejected: 0 });
     expect(await pendingImages(store)).toBe(1);
     expect(await uploadQueued(store, transport(['ok']))).toEqual({ uploaded: 1, rejected: 0 });
+    expect(await pendingImages(store)).toBe(0);
+  });
+
+  it('con 429 deja de subir el resto y todas las pendientes siguen en la cola', async () => {
+    const store = metaStore();
+    for (const letter of ['1', '2', '3']) await keepImage(store, letter.repeat(32), tiny);
+    const limited = transport(['ok', 'limited']);
+    expect(await uploadQueued(store, limited)).toEqual({ uploaded: 1, rejected: 0 });
+    expect(limited.sent).toHaveLength(2);
+    expect(await pendingImages(store)).toBe(2);
+    expect(await uploadQueued(store, transport([]))).toEqual({ uploaded: 2, rejected: 0 });
     expect(await pendingImages(store)).toBe(0);
   });
 

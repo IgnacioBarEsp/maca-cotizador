@@ -57,7 +57,7 @@
   <link rel="preload" as="image" href="assets/maca-wordmark-440.webp" type="image/webp" fetchpriority="high">
   <link rel="preload" as="font" type="font/woff2" href="assets/fuentes/tipografia-web/DdT878IGsGw1aF1JU10PUbTvNNaDMfq41-JJHRO0.woff2" crossorigin>
   <link rel="preload" as="font" type="font/woff2" href="assets/fuentes/tipografia-web/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yygg_vb.woff2" crossorigin>
-  <link rel="stylesheet" href="fuentes.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="fuentes.css" media="print" id="fuentes-diferidas">
   <noscript><link rel="stylesheet" href="fuentes.css"></noscript>
   <link rel="stylesheet" href="styles.css?v=20261208t3">
   <link rel="stylesheet" href="landings.css?v=20261210co">
@@ -66,6 +66,15 @@
   <link rel="stylesheet" href="luz-cielo.css?v=20261209a">
   <link rel="stylesheet" href="tanda-2.css?v=20261210p10">
   <script>
+    (() => {
+      // Fuentes sin bloquear el primer pintado: antes era onload="this.media='all'", ahora aquí para que la CSP no
+      // necesite 'unsafe-inline' (X-02, #247).
+      const fuentes = document.getElementById("fuentes-diferidas");
+      if (fuentes) {
+        const aplicar = () => { fuentes.media = "all"; };
+        if (fuentes.sheet) aplicar(); else fuentes.addEventListener("load", aplicar, { once: true });
+      }
+    })();
     (() => {
       try {
         const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
@@ -734,7 +743,7 @@
     </div>
   </dialog>
 
-  <script src="app.js?v=20261210rt" defer></script>
+  <script src="app.js?v=20261210x02" defer></script>
   <script src="landings.js?v=20261210co" defer></script>
   <script src="luz-de-tarde.js?v=20261210l01p" defer></script>
   <script src="luz-cielo.js?v=20261210l01p" defer></script>

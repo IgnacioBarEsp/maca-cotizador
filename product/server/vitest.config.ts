@@ -30,6 +30,8 @@ export default defineConfig(async () => {
             TEST_SIGNING_JWK: JSON.stringify(privateJwk),
             BACKUP_PUBLIC_JWK: JSON.stringify(backupPublicJwk),
             TEST_BACKUP_PRIVATE_JWK: JSON.stringify(backupPrivateJwk),
+            // The budget checks read the per-request D1 statement count (X-02 m7: off unless DIAGNOSTICS=1).
+            DIAGNOSTICS: '1',
           },
           // No test reaches the network: only the JWKS URL answers, everything else fails.
           outboundService(request: Request) {
