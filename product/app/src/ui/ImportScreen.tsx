@@ -4,7 +4,7 @@
 // pegado se revisa con «Revisar la lista», para que el plan no cambie mientras se escribe.
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
 import { normalizeName } from '../../../shared/src/domain/catalog';
@@ -166,11 +166,25 @@ export function needsExcelFix(result: ImportResult): boolean {
   return Boolean(result.fatal) || (result.drafts.length === 0 && result.rows > 0);
 }
 
-/** #264: a read file, a pasted list or a reviewed catalog would be lost by touching another tab. */
-export function importHasProgress({ source, pasteText, packageReview }: {
-  source: SheetSource; pasteText: string; packageReview: boolean;
+/**
+ * #264: what touching another tab or «‹ Catálogo» would lose. Rows ready to load, or a list being pasted by hand.
+ * After a failed load, «Corrige el archivo en Excel» or a rejected catalog there is nothing to lose (review M1, m1),
+ * and text left in the paste field only counts while that field is on screen (review m2).
+ */
+export function importHasProgress({ canLoad, failed, pasting, pasteText }: {
+  canLoad: boolean; failed: boolean; pasting: boolean; pasteText: string;
 }): boolean {
-  return source.kind !== 'none' || pasteText.trim() !== '' || packageReview;
+  if (pasting) return pasteText.trim() !== '';
+  return canLoad && !failed;
+}
+
+/** #264: «‹ Catálogo» stays still while loading, closes an open window, asks with progress, else leaves. */
+export function importBack({ writing, leaving, progress }: {
+  writing: boolean; leaving: boolean; progress: boolean;
+}): 'quedarse' | 'cerrar' | 'preguntar' | 'salir' {
+  if (writing) return 'quedarse';
+  if (leaving) return 'cerrar';
+  return progress ? 'preguntar' : 'salir';
 }
 
 export function ImportScreen({ api, start, onDone, onGuardChange }: {
@@ -218,7 +232,7 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
   };
 
   // #264: touching another tab or «‹ Catálogo» with a plan in progress asks first, like the bouquet and supply sheets.
-  const progress = importHasProgress({ source, pasteText, packageReview: packageReview !== null });
+  const progress = importHasProgress({ canLoad: Boolean(canLoad), failed, pasting, pasteText });
   const backControl = useRef<View>(null);
   const [leaving, setLeaving] = useState(false);
   const progressRef = useRef(progress);
@@ -236,14 +250,27 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
     return () => onGuardChange?.(null);
   }, [onGuardChange, requestTabLeave]);
 
+  // Review M2: closing the window gives the focus back to «‹ Catálogo», like the bouquet and supply sheets.
+  const focusBack = () => {
+    const node = backControl.current;
+    if (!node) return;
+    node.focus();
+    if (Platform.OS !== 'web') {
+      const tag = findNodeHandle(node);
+      if (tag !== null) AccessibilityInfo.setAccessibilityFocus(tag);
+    }
+  };
+
   const back = () => {
-    if (writing.current) return;
-    if (leaving) {
+    const next = importBack({ writing: writing.current, leaving, progress: progressRef.current });
+    if (next === 'quedarse') return;
+    if (next === 'cerrar') {
       setLeaving(false);
+      focusBack();
       return;
     }
     // #264: with a plan in progress, «‹ Catálogo» asks the same as touching another tab.
-    if (progressRef.current) {
+    if (next === 'preguntar') {
       leaveTo.current = null;
       setLeaving(true);
       return;
@@ -385,7 +412,10 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
           },
           { label: 'Seguir con la carga', onPress: () => { leaveTo.current = null; } },
         ]}
-        onClose={() => setLeaving(false)} />
+        onClose={() => {
+          setLeaving(false);
+          focusBack();
+        }} />
       <Screen scrollKey={isRecovery ? 'corregir' : 'plan'} footer={footer} contentStyle={styles.content}>
         <Title>{isRecovery ? 'Corrige el archivo en Excel' : 'Cargar desde Excel'}</Title>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
