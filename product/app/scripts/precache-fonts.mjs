@@ -24,3 +24,14 @@ export function fontsMissingFromPrecache(fonts, manifestUrls) {
   const cached = new Set(manifestUrls.map((url) => url.replace(/^\//, '')));
   return fonts.filter((font) => !cached.has(font));
 }
+
+// Cloudflare's static assets answer a path with a character such as "@" by redirecting (307) to its encoded form
+// (/@expo-google-fonts/ goes to /%40expo-google-fonts/), so the QA test sees 307, not 200 (#231). Checked locally
+// with wrangler dev: "@" and "+" give 307. The rule is stricter on purpose: every shipped path keeps to ASCII
+// letters, digits and . _ ~ / -.
+const PLAIN_PATH = /^[A-Za-z0-9._~/-]+$/;
+
+/** The paths that Cloudflare would answer with a redirect instead of the file. */
+export function pathsServedWithRedirect(paths) {
+  return paths.map((path) => path.replace(/^\//, '')).filter((path) => !PLAIN_PATH.test(path));
+}

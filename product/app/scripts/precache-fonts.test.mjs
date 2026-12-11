@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { getManifest } from 'workbox-build';
-import { exportedFonts, fontsMissingFromPrecache } from './precache-fonts.mjs';
+import { exportedFonts, fontsMissingFromPrecache, pathsServedWithRedirect } from './precache-fonts.mjs';
 
 const dist = mkdtempSync(join(tmpdir(), 'maca-fuentes-'));
 after(() => rmSync(dist, { recursive: true, force: true }));
@@ -32,5 +32,20 @@ describe('fuentes en la copia sin conexión (#233)', () => {
 
   it('no señala nada cuando todas están precargadas', () => {
     assert.deepEqual(fontsMissingFromPrecache(['a/b.woff2'], ['/a/b.woff2']), []);
+  });
+});
+
+describe('rutas que Cloudflare redirige (#231, #233)', () => {
+  it('señala la ruta con @ que QA respondía con 307', () => {
+    assert.deepEqual(pathsServedWithRedirect([
+      'assets/node_modules/@expo-google-fonts/x/X.def.ttf',
+      '/assets/assets/fonts/web/PlusJakartaSans_400Regular.abc.woff2',
+      '_expo/static/js/web/index-0a1b.js',
+      'index.html',
+    ]), ['assets/node_modules/@expo-google-fonts/x/X.def.ttf']);
+  });
+
+  it('es conservadora: señala cualquier carácter fuera de letras, dígitos y . _ ~ / -', () => {
+    assert.deepEqual(pathsServedWithRedirect(['a b.png', 'a+b.png', 'ñ.png']), ['a b.png', 'a+b.png', 'ñ.png']);
   });
 });
