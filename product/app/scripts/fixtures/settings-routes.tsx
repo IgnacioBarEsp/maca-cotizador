@@ -15,7 +15,7 @@ import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
 import { loadCatalog, readWorkshopPricing, saveMaterial, saveModel, type CatalogDeps } from '../../src/catalog/repository';
 import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
-import { selectQuoteReference } from '../../src/quote/repository';
+import { editDraft as editBudgetDraft, selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
 import { createSpecialDatesStore, saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
 import { planSpecialDateReminders } from '../../src/specialDates/notifications';
@@ -160,6 +160,20 @@ async function seed() {
     name: 'Ramo ficticio', description: '', variants: [], active: true, photoKey,
     recipe: [{ materialId: id, measure: 'unidad', qty: '2', alternatives: [] }],
   });
+  // «Por presupuesto» (#48, F-04): ?presupuesto adds bouquets at $780, $1,040 and $1,560 al 100 % (Luna also in «Grande»),
+  // and an accepted Luna at $750.00 for «último». Fictitious data only (D-031).
+  const budgetModels: Record<string, string> = {};
+  if (flags.has('presupuesto')) {
+    for (const [name, qty, variants] of [
+      ['Ramo Luna', '3', [{ id: 'grande', label: 'Grande', multiplier: '2' }]], ['Ramo Sol', '4', []], ['Ramo Atardecer', '6', []],
+    ] as const) {
+      const saved = await saveModel(deps, null, {
+        name, description: '', variants: [...variants], active: true, photoKey,
+        recipe: [{ materialId: id, measure: 'unidad', qty, alternatives: [] }],
+      });
+      budgetModels[name] = saved.id;
+    }
+  }
   const catalog = await loadCatalog(store);
   const client = await saveClient(deps, null, { name: 'Florista ficticia', channel: 'whatsapp', phone: '', notes: '' });
   if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
@@ -171,6 +185,13 @@ async function seed() {
     if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
   }
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
+  const luna = catalog.models.find((model) => model.id === budgetModels['Ramo Luna']);
+  if (luna) {
+    const charged = await saveDraft(deps, editBudgetDraft(openBouquetQuote(luna, catalog.materials, catalog.factors, null, false, catalog.pricing.mode), { clientId, finalPriceCents: 75000 }));
+    const record = (await store.getRecord('quote', charged.id))!;
+    await store.applyPullPage([{ ...record, revision: record.revision + 1, seq: record.seq + 1, fields: { ...record.fields, status: 'aceptada',
+      sentAt: '2026-11-20T10:00:00Z', acceptedAt: '2026-11-20T11:00:00Z', validUntil: '2099-12-31', shareDepositPercent: 50, shareImage: false } }], {});
+  }
   const order = (id: string, folio: string, description: string, shiftId: string | null = null, deliveryDate = '2026-11-30'): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
     totalCents: 52000, state: 'confirmado', stateHistory: [], modality: shiftId ? 'envio' : 'recoleccion', deliveryDate, shiftId,

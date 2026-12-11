@@ -677,8 +677,19 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
           <Icon name="pencil" size={14} />
         </View>
         {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
+        {draft.budgetCents !== null && <BudgetLine budgetCents={draft.budgetCents} finalPriceCents={draft.finalPriceCents} />}
       </View>
     </View>
+  );
+}
+
+/** «Presupuesto $500.00 · te pasas $280.00»: what the client has, and how far the price goes over it (#48, P-09). */
+function BudgetLine({ budgetCents, finalPriceCents }: { budgetCents: number; finalPriceCents: number | null }) {
+  const over = finalPriceCents === null ? 0 : finalPriceCents - budgetCents;
+  return (
+    <Text style={[type.body, styles.gain]} testID="quote-budget" accessibilityLiveRegion="polite">
+      Presupuesto {formatMoney(budgetCents)}{over > 0 && <Text style={styles.over}> · te pasas {formatMoney(over)}</Text>}
+    </Text>
   );
 }
 
@@ -831,5 +842,6 @@ const styles = StyleSheet.create({
   priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   priceUnderline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   gain: { marginTop: space.xs },
+  over: { fontFamily: fontAssets.sansSemibold },
   error: { ...type.small, color: color.danger },
 });

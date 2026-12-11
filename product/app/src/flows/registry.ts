@@ -8,6 +8,7 @@ export const FLOWS: FlowRegistry = {
     Shell: { file: 'src/shell/Root.tsx', name: 'Pedido que ya no está disponible' },
     HomeScreen: { file: 'src/ui/HomeScreen.tsx', name: 'Cotizar' },
     BouquetPicker: { file: 'src/ui/QuoteLists.tsx', name: 'Desde un ramo y Venta en tienda' },
+    BudgetScreen: { file: 'src/ui/BudgetScreen.tsx', name: 'Por presupuesto' },
     DraftEditor: { file: 'src/ui/QuoteFlow.tsx', name: 'Ajustar la cotización' },
     QuoteShareScreen: { file: 'src/ui/QuoteShareScreen.tsx', name: 'Lista para enviar, por responder y aceptada' },
     QuoteHistoryScreen: { file: 'src/ui/QuoteLists.tsx', name: 'Todas las cotizaciones' },
@@ -58,6 +59,20 @@ export const FLOWS: FlowRegistry = {
       remember: 'Las cantidades, el precio elegido y el motivo',
       exit: '«Deshacer» en el lugar de la línea quitada; − y + se revierten entre sí; otro precio de la regla reemplaza al elegido',
       endState: 'El precio final queda escrito en el borrador',
+    },
+    {
+      id: 'F-04', name: 'Cotizar por presupuesto', tab: 'cotizar',
+      trigger: 'Cotizar › «Por presupuesto»',
+      steps: [
+        { screen: 'HomeScreen', action: 'Por presupuesto', result: 'El monto, vacío y con el teclado abierto', place: 'pantalla' },
+        { screen: 'BudgetScreen', action: 'Escribir el monto', result: 'Debajo, los ramos que entran del más cercano al más lejano; si ninguno entra, los 3 más cercanos', place: 'dato' },
+        { screen: 'BudgetScreen', action: 'Elegir el ramo', result: 'El editor con el monto o el 100 %, lo que sea menor, y «Presupuesto»; si no entraba, al 100 % con «te pasas»', place: 'pantalla' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver tarjeta»', result: 'La tarjeta lista para enviar', place: 'dato' },
+      ],
+      taps: { usual: 8, long: 10, source: 'codigo' },
+      remember: 'El monto viaja hasta la cotización guardada y a «Hacer otra versión»; el ramo y su tamaño',
+      exit: '‹ Por presupuesto conserva el monto y la lista; − y + se revierten entre sí y «Quitar» ofrece «Deshacer»',
+      endState: 'Un borrador con su tarjeta y el presupuesto guardado',
     },
     {
       id: 'F-05', name: 'Enviar y dar seguimiento', tab: 'cotizar',
