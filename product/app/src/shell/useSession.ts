@@ -25,7 +25,7 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
-import { planLink, readLocalLink, UID_META } from './accountLink';
+import { countUnsent, discardWarning, planLink, readLocalLink, tokenUid, UID_META } from './accountLink';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
@@ -65,9 +65,11 @@ export interface WebInfo {
 async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
   const local = await readLocalLink(store, readCredential);
   const newId = () => Crypto.randomUUID();
-  if (local.kind === 'linked') {
+  if (local.kind !== 'local') {
     const { deviceId, deviceCode } = local;
-    let deviceCredential = local.credential;
+    // Without its credential the device keeps its account and its outbox: it asks for the password (#262).
+    let deviceCredential: string | null = local.kind === 'linked' ? local.credential : null;
+    if (local.kind === 'needs-password') await store.setMeta({ [META.syncState]: 'needs_password' });
     const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
     const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
@@ -105,6 +107,8 @@ export function useSession() {
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Unsent changes of the previous account that a sign-in with another account would erase (#262). */
+  const [discardPrompt, setDiscardPrompt] = useState<number | null>(null);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
   const specialDateReminderVersion = useRef(0);
@@ -430,7 +434,7 @@ export function useSession() {
 
   const linking = useRef(false);
   const link = useCallback(
-    async (email: string, password: string): Promise<boolean> => {
+    async (email: string, password: string, { discardUnsent = false }: { discardUnsent?: boolean } = {}): Promise<boolean> => {
       // A second tap while linking is ignored; on the spike device tests a double tap created two devices.
       if (linking.current) return false;
       linking.current = true;
@@ -453,10 +457,16 @@ export function useSession() {
             syncState: await current.store.getMeta(META.syncState),
             canRenew: Boolean(current.renewCredential),
             storedUid: await current.store.getMeta(UID_META),
-            signedInUid: null,
-            unsent: 0,
-            discardUnsent: false,
+            signedInUid: tokenUid(idToken),
+            unsent: await countUnsent(current.store),
+            discardUnsent,
           });
+          if (plan.kind === 'confirm-discard') {
+            // Nothing is linked or erased yet: the florist decides on the account screen.
+            setDiscardPrompt(plan.unsent);
+            throw new Error(discardWarning(plan.unsent));
+          }
+          setDiscardPrompt(null);
           // Renew on the same engine so neither a sync with the old credential nor a new queue can race it.
           if (plan.kind === 'renew' && current.renewCredential) {
             await current.renewCredential(async () => {
@@ -472,7 +482,8 @@ export function useSession() {
           const linked = await linkDevice(API_BASE, idToken, { installId });
           if (sessionRef.current !== current) throw new LocalWriteScopeError();
           current.engine.assertWritable();
-          // Local-mode data is fictitious and never synchronized: a first link starts from a clean store.
+          // Local-mode data are fictitious and never synchronized, and another account's unsent work is erased only
+          // after the florist confirmed it (#262): a first link starts from a clean store.
           let dataScope = current.dataScope;
           await current.engine.retire();
           try {
@@ -592,6 +603,7 @@ export function useSession() {
     message,
     lockNote,
     busy,
+    discardPrompt,
     setMessage,
     submitPassphrase,
     forgetPassphrase,

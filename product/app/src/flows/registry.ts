@@ -281,6 +281,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Borrar lo de este navegador', file: 'src/shell/Root.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de «Olvidé mi clave»; «Cancelar» lo deja todo' },
     { label: 'Quitar fecha', file: 'src/ui/AjustesScreen.tsx', kind: 'borra', guard: 'pendiente', how: 'Borra la fecha especial al tocarla, sin confirmar ni «Deshacer»', issue: 141 },
     { label: 'Restaurar fechas de México', file: 'src/ui/AjustesScreen.tsx', kind: 'borra', guard: 'pendiente', how: 'Reemplaza las fechas de México editadas por las originales, sin confirmar ni «Deshacer»', issue: 141 },
+    { label: 'Borrar lo pendiente y entrar', file: 'src/ui/DeviceScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Aparece solo después de que «Entrar con mi cuenta» avisa que es otra cuenta y cuántos cambios sin enviar se borran; tocarla es la confirmación', issue: 262 },
     { label: 'Quitar aviso', file: 'src/ui/DeviceScreen.tsx', kind: 'borra', guard: 'pendiente', how: 'Descarta el cambio que no se guardó, sin confirmar ni «Deshacer»', issue: 141 },
     { label: 'Deshacer la carga de …', file: 'src/ui/CatalogScreen.tsx', kind: 'borra', guard: 'inverso', how: 'Quita solo lo que entró en esa carga y sigue igual a la hoja; lo que cambiaste después o ya usa un ramo se queda como está y el aviso lo nombra. Lo quitado es idéntico a su fila: cargar el mismo archivo otra vez lo devuelve' },
     { label: 'Borrar', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con la confirmación' },
