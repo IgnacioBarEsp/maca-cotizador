@@ -53,4 +53,4 @@ La retención (#97) es el único proceso que borra datos personales, y decide co
 4. Codex (CX-268R2), otro asiento, sobre `5c65a41`: 0 Blocker, 5 Major y 2 Minor. Tres Major y los dos Minor se corrigieron con prueba (D3, D11, D12, D13, D14); los dos Major de un Worker anterior y de la 0004 sin marcador quedan como riesgo aceptado, con la regla de las guías y la pausa de D14.
 5. Claude (nube), en un contexto limpio, sobre `bc6377b`: **aprobado**, 0 Blocker, 0 Major, 3 Minor y 2 Question. Se corrigieron los textos de reversa y de estado de este change y se agregó la reparación de `sin_marcador` a la guía 06, con prueba; el Minor del rollback automático queda anotado sin tocar los workflows.
 
-El detalle queda en [E-063](../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#revisión-adversarial).
+El detalle queda en [E-063](../../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#revisión-adversarial).

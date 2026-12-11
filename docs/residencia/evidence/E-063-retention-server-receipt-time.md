@@ -1,6 +1,6 @@
 # E-063 — La retención cuenta desde la hora en que llegó cada fecha
 
-El 11 de diciembre de 2026, Claude (nube) corrigió [#268](https://github.com/IgnacioBarEsp/maca-cotizador/issues/268) en la rama `nube/268-retencion-hora-servidor`, sobre `main` en `b1174c2` (P-06 integrado). El cambio es [retention-server-receipt-time](../../../openspec/changes/retention-server-receipt-time/design.md). Solo datos ficticios y pruebas locales en workerd; nada se desplegó.
+El 11 de diciembre de 2026, Claude (nube) corrigió [#268](https://github.com/IgnacioBarEsp/maca-cotizador/issues/268) en la rama `nube/268-retencion-hora-servidor`, sobre `main` en `b1174c2` (P-06 integrado). El cambio es [retention-server-receipt-time](../../../openspec/changes/archive/2026-12-11-retention-server-receipt-time/design.md). Solo datos ficticios y pruebas locales en workerd; nada se desplegó.
 
 ## Prueba que falla antes
 
@@ -20,7 +20,7 @@ Después de la revisión adversarial se agregaron tres casos más, que pasan: ve
 
 Dos mutaciones hacen fallar las pruebas: dar siempre la hora actual a cada fecha (falla «plazo vencido» y «datos de antes») y no guardar la hora en la venta en tienda (falla su caso).
 
-## Qué se corrió
+## Qué se corrió (primera entrega y revisión de Orquestador)
 
 | Comprobación | Veredicto | Evidencia observada |
 |---|---|---|
@@ -42,7 +42,7 @@ Claude (nube), en un contexto limpio, sobre `954c48a`: 0 Blocker, 1 Major, 4 Min
 
 | Hallazgo | Cierre |
 |---|---|
-| Major: revertir el commit completo borraba la migración 0004 y la restauración del runbook 06 fallaría con respaldos que ya traen `received` | Corregido: la reversa conserva 0004 y revierte solo el código ([diseño](../../../openspec/changes/retention-server-receipt-time/design.md#migration-plan)); la migración lo dice. |
+| Major: revertir el commit completo borraba la migración 0004 y la restauración del runbook 06 fallaría con respaldos que ya traen `received` | Corregido: la reversa conserva 0004 y revierte solo el código ([diseño](../../../openspec/changes/archive/2026-12-11-retention-server-receipt-time/design.md#migration-plan)); la migración lo dice. |
 | Minor: tras «No la mandé», una aceptación sin conexión que llega después toma una hora nueva para `sentAt` | Aceptado: se equivoca del lado de conservar y es raro; queda en el diseño. |
 | Minor: una fecha con forma válida pero imposible, que `julianday` no lee, antes no vencía nunca; ahora vence por su hora de llegada | Aceptado en la primera entrega; Orquestador pidió conservar el comportamiento anterior y se corrigió (ver abajo). |
 | Minor: faltaban casos de cancelado, «No la mandé», pull y borrado | Corregido: tres pruebas nuevas. |
@@ -115,3 +115,32 @@ Mutaciones detectadas: no excluir las listas de los candidatos al elegir la pág
 | Pruebas nuevas sobre `5c65a41` | PASS (fallan como se espera) | 7 de 7 fallan con el código anterior. |
 | App | SKIP | No usa las funciones cambiadas. |
 | Guía de producción `07 PRODUCCION Y TRASPASO.md` | SKIP | Solo existe en la rama `nube/234-produccion`, fuera de `main` y de esta rama; la regla queda en la guía 06 y en la de despliegue. |
+
+## Cierre
+
+Quinta revisión: Claude (nube), en un contexto limpio, sobre `bc6377b`. **Aprobado**: 0 Blocker, 0 Major, 3 Minor y 2 Question. Confirmó los siete arreglos de la cuarta revisión y que sus 7 pruebas fallan sobre `5c65a41`.
+
+| Hallazgo | Cierre |
+|---|---|
+| Minor: el rollback automático de `deploy-qa.yml` (`wrangler rollback "$previous"`, y el de producción en `nube/65-deploy-prod`) regresa a un Worker anterior a #268 si una sonda falla en el despliegue que aplica 0004 | **Anotado, sin cambiar los workflows** (fuera de este cambio). En ese despliegue la versión anterior es siempre anterior a #268, así que el rollback rompería la regla de las guías: la retención vieja volvería a contar desde la fecha del teléfono y a ignorar las `imageKeys` ajenas mientras dure. En QA los datos son ficticios (D-039). Si pasa, se publica de nuevo un Worker con #268 en cuanto la sonda responda; está escrito en `ACTIVAR_DESPLIEGUE_Y_RELEASES.md` y en el diseño. El guard que propone la revisión (no hacer rollback si `0004_record_received.sql` estaba pendiente en esa corrida) queda para #65. |
+| Minor: la propuesta y `readiness.json` decían «se revierte el código» y que `retencion/estado` no cambiaba; la propuesta no nombraba `backup.ts` ni `dictionary.ts` | Corregido: una sola reversa (corregir hacia adelante, sin volver a un Worker anterior, conservar 0004), el estado `sin_marcador` y los dos archivos. |
+| Minor: `sin_marcador` sin procedimiento ni aviso | Corregido: la guía 06 dice cómo leer `retencion/estado` en la revisión semanal (es el único aviso) y trae el SQL que repone `received_since_seq` con el último `seq` escrito antes de aplicar 0004 según `d1_migrations`. La prueba «la reparación de la guía 06…» corre ese SQL: una clienta escrita antes de 0004 se anonimiza y una escrita después sin hora se conserva. Con `MAX(seq)` sin filtro, la que sugería la revisión, la prueba falla: la clienta escrita después se borra por la fecha del teléfono. |
+| Question: quién garantiza que #268 llegue a `main` antes del primer despliegue a producción | Abierta para Ignacio y #65 / #234. Si producción ya tuviera un Worker anterior, el primer hallazgo sería Major. |
+| Question: una foto reutilizada en un borrador que aún no se sincroniza | Abierta como condición para #92: hoy ninguna pantalla escribe `imageKeys`. |
+
+El comentario en #268 con la nueva regla de reversión queda para quien abra el PR.
+
+| Comprobación (cierre, árbol fusionado con `main` en `1bd5eb6`) | Veredicto | Evidencia observada |
+|---|---|---|
+| Merge de `main` | PASS | Merge normal; un solo conflicto, textual, en el índice de evidencia: se conservan E-062, E-065, E-067, E-068 y E-063. |
+| Servidor | PASS | `tsc --noEmit` sin errores; Vitest 19 archivos, 193 pruebas (192 más la de la reparación); `respaldo.test.mjs` 7 de 7. |
+| Shared | PASS | `tsc --noEmit` sin errores; Vitest 12 archivos, 127 pruebas (118 de esta rama más las de `main`). |
+| App | PASS (solo tipos) | `tsc --noEmit` sin errores. Vitest y los recorridos de navegador no se corrieron: el cambio no toca `product/app`. |
+| Mutación de la reparación | PASS | `MAX(seq)` sin filtro hace fallar la prueba nueva (1 de 1). |
+| Aviso de workerd «code had hung» | WARN, clasificado | El mismo de [E-054](E-054-security-hardening.md), sin fallar pruebas. |
+| `sdd:ready:archive -- --change retention-server-receipt-time --run-local` | PASS | 17 de 17, más `residency-state-review` PASS, sobre el commit anterior al archivo. |
+| Archivo | PASS | OpenSpec local fijado: el change pasó a `openspec/changes/archive/2026-12-11-retention-server-receipt-time` y `product-data-model` se sincronizó (1 requisito modificado). |
+| `openspec:validate` | PASS | 20 de 20, ya archivado. |
+| `project-os:check` | PASS | Salida 0, incluido `debt:check` (39 items, plan 4 de 5). |
+| `residency:state:test` | PASS | 33 de 33. |
+| Despliegue, migración remota y Galaxy S21 | SKIP | Fuera de este trabajo. |

@@ -1,6 +1,6 @@
 ## 1. Prueba que falla antes
 
-- [x] 1.1 `product/server/test/retention-clock.test.ts` con reloj atrasado (clienta, pedido entregado y cotización que ocupa a su clienta), registro que sube semanas después, plazo vencido con edición no personal, reloj adelantado y datos de antes del cambio. Sobre `b1174c2` más la migración: 5 de 7 fallan ([E-063](../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#prueba-que-falla-antes)).
+- [x] 1.1 `product/server/test/retention-clock.test.ts` con reloj atrasado (clienta, pedido entregado y cotización que ocupa a su clienta), registro que sube semanas después, plazo vencido con edición no personal, reloj adelantado y datos de antes del cambio. Sobre `b1174c2` más la migración: 5 de 7 fallan ([E-063](../../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#prueba-que-falla-antes)).
 
 ## 2. Servidor
 
@@ -49,6 +49,6 @@
 - [x] 7.2 Propuesta y readiness con una sola reversa (corregir hacia adelante, conservar 0004) y con el estado `sin_marcador`; la propuesta nombra `backup.ts` y `dictionary.ts`.
 - [x] 7.3 Guía 06: cómo leer `retencion/estado` y el SQL que repone `received_since_seq`, con una prueba que corre ese SQL y falla con `MAX(seq)` sin filtro.
 - [x] 7.4 Riesgo del rollback automático de `deploy-qa.yml` en el despliegue que aplica 0004, anotado en E-063 y en la guía de despliegue, sin cambiar los workflows.
-- [x] 7.5 Suites, `tsc` y gates sobre el árbol fusionado; archivar el change y sincronizar `openspec/specs` ([E-063](../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#cierre)).
+- [x] 7.5 Suites, `tsc` y gates sobre el árbol fusionado; archivar el change y sincronizar `openspec/specs` ([E-063](../../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#cierre)).
 
 El PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.
