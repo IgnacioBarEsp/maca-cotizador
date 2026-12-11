@@ -161,7 +161,9 @@ export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], p
           ...(rejected && { rejectedOrder: { folio: String(op.fields.folio ?? ''), description: String(op.fields.description ?? '') } }),
         }];
       }
-      if (op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order' || reason === 'id_in_use')) {
+      // Every payment the account did not take stays to review, whatever the reason: the engine already took it off the
+      // order, and a notice alone could be dismissed with the amount (sync-perdidas, M2).
+      if (op.entity === 'payment' && op.kind === 'append') {
         const paymentId = op.entityId;
         const recoveredPayment = resolveRecoveredPayment(record, [paymentId, op.opId], payments);
         return [{

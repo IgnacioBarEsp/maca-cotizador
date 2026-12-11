@@ -118,7 +118,7 @@ export function failedChangeNotice(entry: FailedOp): string {
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
   }
-  if ((op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order'))
+  if ((op.entity === 'payment' && op.kind === 'append')
     || (op.initialPayment && reason === 'missing_order_payment')) {
     return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
   }
