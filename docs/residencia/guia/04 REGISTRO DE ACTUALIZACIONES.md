@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: seguridad reforzada tras la auditoría final
+
+- **Endurecimiento tras la auditoría X-02 (#247).** La auditoría no halló nada que bloquee la entrega. El servidor rechaza cuerpos demasiado grandes y limita las solicitudes por dirección y por cuenta; la app conserva lo pendiente y lo reenvía una sola vez. La landing sirve su visor 3D sin depender de un CDN y deja de publicar sus archivos internos. Nada de esto está publicado todavía. Queda un riesgo aceptado: alguien puede agotar las solicitudes diarias del plan gratuito, y mientras tanto la app sigue sin conexión. Falta que Ignacio decida si una cuenta puede seguir revocando el dispositivo de otra cuando haya más de dos. Evidencia: [E-054](../evidence/E-054-security-hardening.md).
+
 ## 10 de diciembre de 2026: Catálogo y la carga desde Excel, rediseñados por su flujo
 
 - **Catálogo P-04 (#245).** «Cargar desde Excel» abre el selector y llega a una sola pantalla con lo que entra y lo que falta corregir. Lo cargado queda primero y marcado «Nuevo», con «Deshacer», que respeta lo que la florista cambió después, y «Agregar» para la fila que quedó fuera. En la ficha del ramo, «Cotizar este ramo» vive junto al precio. El caso usual baja de 8 a 3 toques. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-053](../evidence/E-053-catalog-flow-p04-archive.md).

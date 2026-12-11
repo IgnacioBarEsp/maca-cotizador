@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "harden-security-after-audit",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Endurecimiento tras la auditoría X-02 (#247). Sin deuda nueva: la cuota diaria de solicitudes (m3 parcial) y la foto que recibe 429 al bajar quedan como riesgos aceptados en E-054 y en el diseño; los avisos de npm audit vienen de herramientas de compilación y están documentados. Revisión independiente: 0 Blocker y 1 Major, corregido."
+}
