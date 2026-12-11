@@ -28,4 +28,4 @@ Superficies:
 - datos: una columna nueva en `records` de D1, que también entra en los respaldos;
 - documentación.
 
-No cambian el protocolo de sincronización, la app, las dependencias ni la configuración de wrangler. Para retroceder, se revierte el commit; la columna queda sin uso.
+No cambian el protocolo de sincronización, la app, las dependencias ni la configuración de wrangler. Para retroceder, se revierte el código y se conserva la migración 0004: la columna queda sin uso y los respaldos que ya la traen se siguen restaurando.

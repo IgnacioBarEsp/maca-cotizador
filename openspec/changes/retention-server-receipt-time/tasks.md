@@ -13,7 +13,7 @@
 ## 3. Documentación y cierre
 
 - [x] 3.1 Sección 6 de `docs/residencia/10-data-model.md`, E-063 y su entrada en el índice de evidencia.
-- [ ] 3.2 Revisión adversarial en contexto limpio: hallazgos clasificados en E-063.
-- [ ] 3.3 `openspec:validate`, `project-os:check` y `sdd:ready:archive -- --change retention-server-receipt-time --run-local`, con sus resultados reales en E-063.
+- [x] 3.2 Revisión adversarial en contexto limpio: hallazgos clasificados en E-063.
+- [x] 3.3 `openspec:validate`, `project-os:check` y `sdd:ready:archive -- --change retention-server-receipt-time --run-local`, con sus resultados reales en E-063.
 
 El archivo de OpenSpec, el PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.

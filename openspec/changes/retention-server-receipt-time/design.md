@@ -20,14 +20,17 @@ La retención (#97) es el único proceso que borra datos personales, y decide co
 
 - **Respaldo y restauración:** la columna entra en los respaldos diarios y mensuales porque se copian con `SELECT *`. Un respaldo anterior al cambio se restaura con `received` nulo (regla de hoy). Restaurar un respaldo nuevo exige la migración 0004 aplicada antes, como ya indica el runbook 06 al aplicar las migraciones.
 - **Retención más lenta:** cada comparación lee dos `json_extract`; el número de consultas por página no cambia (2 lecturas y 4 sentencias por registro).
+- **«No la mandé» y una aceptación que llega después (P-06):** al quitar `sentAt`, su hora se pierde; si luego llega la aceptación sin conexión con el mismo `sentAt`, toma la hora de esa llegada. El grupo de la clienta queda ocupado, como mucho, el tiempo entre el envío original y esa llegada. Se acepta porque se equivoca del lado de conservar y es un caso raro.
+- **Borrados:** un borrado o una fusión dejan `received` en nulo, igual que `fields`.
 - **Datos existentes:** un registro viejo subido con el reloj atrasado antes de este cambio no queda protegido. El issue lo acepta («no se conserva nada de más») y los datos de hoy son ficticios (D-039).
 
 ## Migration Plan
 
 1. Aplicar `0004_record_received.sql` con `wrangler d1 migrations apply` (el despliegue a QA ya lo hace) antes de desplegar el Worker.
 2. Desplegar el Worker. Desde ahí, cada escritura guarda su hora de llegada.
-3. Reversa: revertir el commit del Worker. La columna queda sin uso y no hace falta quitarla; la retención vuelve a contar desde la fecha del teléfono.
+3. Reversa: revertir solo el código (`product/server/src/` y la prueba) y **conservar** `migrations/0004_record_received.sql`. La columna queda sin uso y la retención vuelve a contar desde la fecha del teléfono. No se debe borrar la migración: los respaldos hechos con el cambio ya traen `received`, y la restauración del runbook 06 crea la base con las migraciones del repositorio, así que sin 0004 fallaría con «no column named received».
+4. Si después se vuelve a desplegar, las fechas que cambiaron mientras el código estaba revertido conservan su hora anterior o ninguna. Como el plazo usa la más reciente de las dos, eso nunca adelanta un borrado; solo deja esas horas inexactas.
 
 ## Revisión adversarial
 
-Pendiente al escribir este diseño; el resultado queda en [E-063](../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#revisión-adversarial).
+Claude (nube), en un contexto limpio, el 11 dic 2026: 0 Blocker, 1 Major corregido (el plan de reversa) y 5 Minor o preguntas, corregidos o aceptados con su razón; el detalle queda en [E-063](../../../docs/residencia/evidence/E-063-retention-server-receipt-time.md#revisión-adversarial).

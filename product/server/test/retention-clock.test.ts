@@ -7,7 +7,7 @@ import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/
 import { runRetention } from '../src/backup';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
-import { push } from '../src/sync';
+import { pullBody, push } from '../src/sync';
 import { deviceOf, newClient, orderFields, paymentFields, quoteFields, serverRecord, type TestClient } from './helpers';
 
 const step = { do: async (_name: string, callback: () => Promise<unknown>) => callback() } as unknown as WorkflowStep;
@@ -208,5 +208,46 @@ describe('retención con la hora del servidor (#268)', () => {
     expect((await send(device, 'quote', 'q-268-borrador-tienda', 'create', draft, earlier))?.status).toBe('applied');
     await sale('q-268-borrador-tienda', 1);
     expect(await receivedOf('quote', 'q-268-borrador-tienda')).toEqual({ createdAt: new Date(earlier).toISOString(), acceptedAt: at });
+  });
+
+  it('reloj atrasado: un pedido cancelado hoy con fecha de hace 40 días conserva a la destinataria', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('order', 'p-268-cancelado', onTheWay(device.link.uid, ago(45, now)));
+    const by = device.link.uid;
+    const cancel = {
+      state: 'cancelado', cancelledAt: ago(40, now), cancelOutcome: 'ninguno',
+      stateHistory: JSON.stringify([{ from: 'en_camino', to: 'cancelado', at: ago(40, now), by }]),
+    };
+    const result = await send(device, 'order', 'p-268-cancelado', 'update', cancel, now, 1);
+    expect(result?.status).toBe('applied');
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('order', 'p-268-cancelado')).toMatchObject({ recipientName: 'Destinataria Ficticia Reloj', cancelledAt: ago(40, now) });
+    expect(await receivedOf('order', 'p-268-cancelado')).toMatchObject({ cancelledAt: new Date(now).toISOString() });
+  });
+
+  it('«No la mandé» quita la hora del envío, borrar limpia todas, y la hora de llegada nunca viaja al teléfono', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const created = now - 2 * DAY;
+    const fields = quoteFields(device, 1000, { createdAt: new Date(created).toISOString(), clientId: 'cl-268-p06' });
+    expect((await send(device, 'quote', 'q-268-p06', 'create', fields, created))?.status).toBe('applied');
+    const sentAt = new Date(now - DAY).toISOString().slice(0, 19) + 'Z';
+    const validUntil = new Date(now + 3 * DAY).toISOString().slice(0, 10);
+    expect((await send(device, 'quote', 'q-268-p06', 'update', { status: 'enviada', sentAt, validUntil }, now - DAY, 1))?.status).toBe('applied');
+    expect(await receivedOf('quote', 'q-268-p06')).toEqual({ createdAt: new Date(created).toISOString(), sentAt: new Date(now - DAY).toISOString() });
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null };
+    expect((await send(device, 'quote', 'q-268-p06', 'update', unsent, now, 2))?.status).toBe('applied');
+    expect(await receivedOf('quote', 'q-268-p06')).toEqual({ createdAt: new Date(created).toISOString() });
+
+    const body = await pullBody(env, deviceOf(device), 0, 'epoca-ficticia');
+    expect(body).toContain('q-268-p06');
+    expect(body).not.toContain('"received"');
+
+    expect((await send(device, 'client', 'cl-268-borrada', 'create', client(device, ago(1, now)), now))?.status).toBe('applied');
+    expect((await send(device, 'client', 'cl-268-borrada', 'delete', {}, now, 1))?.status).toBe('applied');
+    expect(await receivedOf('client', 'cl-268-borrada')).toBeNull();
   });
 });

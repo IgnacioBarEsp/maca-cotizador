@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 268,
+  "change": "retention-server-receipt-time",
+  "surfaces": [
+    "documentation",
+    "backend-api",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · OpenSpec en modo estricto con el change abierto: 19 de 19.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Propuesta, TLDR, línea base, diseño con la revisión adversarial, tareas, delta de product-data-model, readiness, revisión del estado de la residencia, sección 6 de 10-data-model y E-063 con su entrada en el índice.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Enlaces relativos de E-063 al diseño y a E-054, y de tasks.md a E-063.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · docs/residencia/evidence/README.md → E-063; docs/residencia/10-data-model.md sección 6 dice desde cuándo corre el plazo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Separa PASS, WARN y SKIP; app, shared, despliegue y S21 quedan en SKIP. Solo datos ficticios; la revisión de otro asiento queda pendiente.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 174 de 174.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha imposible que julianday no lee, registro sin hora de llegada y borrado que deja received en nulo, probados o razonados en la revisión.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Datos de antes del cambio vencen por su fecha y una edición no les agrega hora; un respaldo sin received se restaura (respaldo.test.mjs 7 de 7).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · retencion/estado no cambia: sigue con conteos, sin contenido; received solo guarda instantes.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · 0004 agrega la columna nula; la suite completa corre con las migraciones aplicadas por vitest-pool-workers.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Reversa del código conservando 0004: la línea base sin el código nuevo y con 0004 pasa los casos de datos de antes; la retención vuelve a la fecha del teléfono.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Las fechas del teléfono se conservan; received se mantiene en altas, ediciones, venta en tienda y pedido con pago inicial; anonimizar no lo toca.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · received se calcula de la misma lectura que protege la guarda por revisión; la venta en tienda aborta con revisión vieja; la suite de atomicidad y presupuesto sigue en verde.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/proposal.md",
+      "justification": "Issue #268, creado por Ignacio desde la segunda revisión de #222 (H3).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/proposal.md",
+      "justification": "Backend (sync.ts, retention.ts), datos (columna received) y documentación; sin cambios en app, protocolo ni dependencias.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
+      "justification": "E-063, TLDR, diseño y sección 6 de 10-data-model revisados.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/design.md",
+      "justification": "D4: los datos de antes no reciben hora reconstruida desde change_log; siguen la regla de hoy, como pide el issue.",
+      "profileCondition": null
+    },
+    {
+      "id": "contract-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/design.md",
+      "justification": "D6: received no se envía a los teléfonos; el contrato de sincronización no cambia.",
+      "profileCondition": null
+    },
+    {
+      "id": "operational-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
+      "justification": "Retención y respaldo probados en workerd local; el Worker desplegado queda en SKIP hasta publicar.",
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-decision",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/design.md",
+      "justification": "Sin cambio de protocolo; respaldos anteriores se restauran con received nulo.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/03-decisions.md",
+      "justification": "D-019, D-029 y D-044 siguen vigentes; los plazos no cambian. Ignacio delegó la entrega (D-051).",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
+      "justification": "respaldo.test.mjs 7 de 7; la columna viaja por SELECT * y la reversa conserva 0004 para no romper la restauración.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/design.md",
+      "justification": "Ningún plazo se acorta; un reloj adelantado alarga como mucho 6 horas; received no tiene datos personales.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/retention-server-receipt-time/design.md",
+      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido, 4 Minor y 1 pregunta corregidos o aceptados. Revisión de otro asiento pendiente antes de fusionar.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el código de product/server/src y la prueba, y conservar migrations/0004_record_received.sql.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
+    "justification": "La migración solo agrega una columna nula; sin el código la retención vuelve a contar desde la fecha del teléfono y los respaldos con received se siguen restaurando."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "openspec/changes/retention-server-receipt-time/design.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

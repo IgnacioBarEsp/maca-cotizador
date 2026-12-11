@@ -338,7 +338,7 @@ async function planOperation(
       const statements = [
         applied,
         env.DB.prepare(
-          "UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL",
+          "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL",
         ).bind(nowIso, op.opId, device.code, op.entity, op.entityId, current.revision),
         guard(),
         log(op.entity, op.entityId, 'delete'),
@@ -394,7 +394,7 @@ async function planOperation(
           applied,
           env.DB.prepare('INSERT INTO client_alias (alias_id, target_id) VALUES (?, ?)').bind(drop.id, keep.id),
           env.DB.prepare(
-            "UPDATE records SET deleted_at = ?, fields = '{}', revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
+            "UPDATE records SET deleted_at = ?, fields = '{}', received = NULL, revision = revision + 1, last_op_id = ?, updated_by = ? WHERE entity = 'client' AND id = ? AND revision = ? AND deleted_at IS NULL",
           ).bind(nowIso, op.opId, device.code, drop.id, drop.revision),
           guard(),
           log('client', drop.id, 'merge'),
