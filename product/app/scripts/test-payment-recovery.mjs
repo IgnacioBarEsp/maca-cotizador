@@ -9,7 +9,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_PAYMENT_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const photo = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp');
 const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-payment-recovery-'));
 
@@ -158,7 +158,7 @@ try {
   await plainSection('Pagos por revisar');
   await text('Pago ya anotado').waitFor();
   await text('$350.00').waitFor();
-  await text('2026-11-27').waitFor();
+  await text('27 de noviembre').waitFor();
   await text('Quedó en D1-0101 · Ramo de girasoles con follaje fresco.').waitFor();
   assert.equal(await page.getByText('$120.00').count(), 0);
   const verPedidoBtn = button('Ver el pedido');
@@ -166,6 +166,11 @@ try {
   assert((await verPedidoBtn.boundingBox())?.height >= 48);
   assert((await button('Entendido').first().boundingBox())?.height >= 48);
   await capture('pago-ya-anotado');
+
+  // El pago pendiente lleva la misma forma de fecha que el recuperado; ninguna fecha ISO queda a la vista (#249).
+  await text('$200.00').waitFor();
+  await text('30 de noviembre').waitFor();
+  assert.doesNotMatch(await page.locator('body').innerText(), /\d{4}-\d{2}-\d{2}/);
 
   // Revisar el segundo pago (genuinamente pendiente) y verificar selector PaperRow >= 48 px y reinicio de confirmación.
   const revisarBtn = button('Revisar pago');
@@ -194,7 +199,7 @@ try {
   await text('Pago ya anotado').waitFor();
   assert((await button('Ver el pedido').boundingBox())?.height >= 48);
   assert((await button('Entendido').first().boundingBox())?.height >= 48);
-  const dateRects = await text('2026-11-27').evaluate((el) => {
+  const dateRects = await text('27 de noviembre').evaluate((el) => {
     const r = document.createRange();
     r.selectNodeContents(el);
     return r.getClientRects().length;

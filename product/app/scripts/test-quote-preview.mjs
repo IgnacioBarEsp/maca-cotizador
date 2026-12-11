@@ -10,7 +10,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_PREVIEW_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const photo = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp');
 const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-quote-preview-'));
 
@@ -135,7 +135,7 @@ try {
     return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
   });
   const shareBox = await button('Compartir').boundingBox();
-  const cardBox = await page.getByText('Anticipo para reservar: 50 %', { exact: true }).boundingBox();
+  const cardBox = await page.getByText('Anticipo para reservar: $260.00', { exact: true }).boundingBox();
   assert(shareBox && shareBox.height >= 48, 'Botón Compartir debe medir al menos 48 px');
   assert(cardBox && shareBox.y >= cardBox.y + cardBox.height, 'Compartir debe ir debajo de la tarjeta');
   await capture('vista-previa-borrador');
@@ -317,7 +317,7 @@ try {
     const sixDigits = await priceFits('$125,000.00');
     console.log((sixDigits.fits ? 'PASS' : 'WARN') + ' Señal: «$125,000.00» al 200 % en ' + viewport.width + ' px mide ' + sixDigits.width + ' px'
       + (sixDigits.fits ? ' y cabe en el dorado.' : ' y no cabe en el dorado.'));
-    await page.getByText('Anticipo para reservar: 50 %', { exact: true }).scrollIntoViewIfNeeded();
+    await page.getByText('Anticipo para reservar: $260.00', { exact: true }).scrollIntoViewIfNeeded();
     await capture('vista-previa-200-' + viewport.width);
   }
   await setTextSize(page, 100);

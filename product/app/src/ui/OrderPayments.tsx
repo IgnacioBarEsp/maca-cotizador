@@ -267,7 +267,7 @@ export function PaymentReview({ api, orders, payments = [], lastOpenedOrder = nu
             <View style={styles.recovered}>
               <View style={styles.amountRow}>
                 <Text style={type.title}>{formatMoney(Number(entry.fields.amountCents))}</Text>
-                <Body muted>{String(entry.fields.effectiveDate)}</Body>
+                <Body muted>{formatShopDate(String(entry.fields.effectiveDate), today)}</Body>
               </View>
               <Body muted>No se sumó al pedido. Revisa si ya se anotó antes de elegir uno.</Body>
               {reviewing !== entry.opId ? <Button compact variant="quiet" label="Revisar pago" disabled={busy}
