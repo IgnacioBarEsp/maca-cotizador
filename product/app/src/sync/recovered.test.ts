@@ -1,5 +1,7 @@
 // Lo que la cuenta perdió al restaurar, como lo lee la florista (#262, revisión nube 262a, M1 y m3). Datos ficticios (D-031).
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { META, SyncEngine, type Transport } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Operation } from '../../../shared/src/protocol/types';
@@ -144,10 +146,11 @@ describe('re-revisión nube 262a: todo lo necesario para recapturar (N1)', () =>
     );
     const [row] = recoveredSection(await readRecovered(store, now))!.rows;
     expect(shown(row!.detail)).toBe(['Anticipo para reservar: 30 %', 'Las cotizaciones valen 15 días'].join('\n'));
-    // Sin la versión de la cuenta, todo lo que ella escribe en Ajustes.
+    // Sin la versión de la cuenta, todo lo que ella escribe en Ajustes; en #95, también sus turnos (m-B).
     const alone = await storeWith([{ entity: 'setting', id: 'global', deleted: false, fields: settingFields() }]);
     expect(shown(recoveredSection(await readRecovered(alone, now))!.rows[0]!.detail))
-      .toBe(['Precios: 100 % ×2.5', 'Anticipo para reservar: 50 %', 'Las cotizaciones valen 7 días'].join('\n'));
+      .toBe(['Precios: 100 % ×2.5', 'Anticipo para reservar: 50 %', 'Las cotizaciones valen 7 días',
+        'Turno «Mañana»: 9:00 a. m. a 1:00 p. m., sale de lunes a viernes'].join('\n'));
   });
 
   it('una cotización muestra su ramo de origen y su receta, además de la clienta y el precio', async () => {
@@ -379,5 +382,101 @@ describe('re-revisión 2 nube 262a: antes del primer pull completo tras restaura
     const carried = await recoveredMeta(store);
     expect(carried[META.recovered]).toBeDefined();
     expect(carried[META.restorePull]).toBe('1');
+  });
+});
+
+// Re-revisión 3 nube de #95 (m-B): tras fusionar la ronda 3 de 262a, en #95 los turnos, los días sin envío y las zonas sí
+// se escriben en la app. Las marcadas «revisor» son las de app-zz-rr3-95-recovered.test.ts.
+describe('re-revisión 3 nube de #95: lo perdido de Días y horas de envío y de Zonas de envío (m-B)', () => {
+  const shift = (o: Record<string, unknown> = {}) => ({ id: 'manana', label: 'Mañana', start: '09:00', end: '13:00', weekdays: [1, 2, 3, 4, 5], ...o });
+  const delivery = (o: Record<string, unknown> = {}) =>
+    setting({ shifts: JSON.stringify([shift()]), noDeliveryDates: JSON.stringify([]), zones: JSON.stringify([]), ...o });
+  const lostDelivery = (o: Record<string, unknown>) => settingRow(delivery(o), delivery());
+  const zone = JSON.stringify([{ id: 'z1', name: 'Zona Poniente ficticia', suggestedCents: 5500 }]);
+
+  it('revisor: una zona agregada después de la copia se muestra y la fila no dice que no hay nada que corregir', async () => {
+    const row = await lostDelivery({ zones: zone });
+    expect(row.datum).not.toMatch(/no hay nada que corregir/);
+    expect(row.detail.join('\n')).toContain('Zona Poniente ficticia');
+  });
+
+  it('revisor: un turno con otras horas y un día sin envío tampoco', async () => {
+    const row = await lostDelivery({ shifts: JSON.stringify([shift({ start: '10:00', end: '14:00' })]), noDeliveryDates: JSON.stringify(['2026-12-24']) });
+    expect(row.datum).not.toMatch(/no hay nada que corregir/);
+    expect(row.detail.length).toBeGreaterThan(0);
+  });
+
+  it('una zona se nombra con su costo y la fila manda a Zonas de envío; su acción solo quita la copia', async () => {
+    const row = await lostDelivery({ zones: zone });
+    expect(shown(row.detail)).toBe('Zona «Zona Poniente ficticia»: $55');
+    expect(row).toMatchObject({ label: 'Zonas de envío', action: 'Quitar la copia de este ajuste',
+      datum: 'Tu cuenta tiene otra versión, en Zonas de envío: compárala y corrige lo que falte.' });
+  });
+
+  it('un turno se nombra con sus horas y sus días, y un día sin envío con su fecha: la fila manda a Días y horas de envío', async () => {
+    const hours = await lostDelivery({ shifts: JSON.stringify([shift({ start: '10:00', end: '14:00' }), shift({ id: 'tarde', label: 'Tarde', start: '16:00', end: '19:00', weekdays: [], off: true })]) });
+    expect(shown(hours.detail)).toBe([
+      'Turno «Mañana»: 10:00 a. m. a 2:00 p. m., sale de lunes a viernes',
+      'Turno «Tarde»: 4:00 a 7:00 p. m., apagado: no se ofrece ningún día',
+    ].join('\n'));
+    expect(hours).toMatchObject({ label: 'Días y horas de envío', datum: 'Tu cuenta tiene otra versión, en Días y horas de envío: compárala y corrige lo que falte.' });
+    const dates = await lostDelivery({ noDeliveryDates: JSON.stringify(['2026-12-31', '2026-12-24', '2027-01-01']) });
+    expect(shown(dates.detail)).toBe('Días sin envío: 24 de diciembre, 31 de diciembre, 1 de enero de 2027');
+    expect(dates.label).toBe('Días y horas de envío');
+  });
+
+  it('lo que la copia quitó también se ve: su lista, aunque quede vacía', async () => {
+    const account = delivery({ zones: zone, noDeliveryDates: JSON.stringify(['2026-12-24']) });
+    const row = await settingRow(delivery(), account);
+    expect(shown(row.detail)).toBe(['Días sin envío: ninguno', 'Zonas: ninguna'].join('\n'));
+    // Días y zonas a la vez: las dos filas están en Reglas de tus cotizaciones.
+    expect(row.label).toBe('Reglas de tus cotizaciones');
+  });
+
+  it('con precios también, la fila va a Ajustes; un turno escondido detrás del que lo reemplazó no se muestra', async () => {
+    const both = await lostDelivery({ factors: prices(true), zones: zone });
+    expect(both.label).toBe('Ajustes');
+    const hidden = await lostDelivery({ shifts: JSON.stringify([shift(), shift({ id: 'antes', start: '08:00', weekdays: [], replacedBy: 'manana' })]) });
+    expect(hidden.detail).toEqual([]);
+    expect(hidden.label).toBe('Ajustes');
+  });
+});
+
+describe('re-revisión 3 nube 262a: lo que «Borrar …» se lleva y cómo leer la cuenta', () => {
+  // m-D: «Más» → «También le dicen» en InsumoScreen sí los escribe; la copia es lo único que los tiene.
+  it('un insumo perdido muestra los nombres que escribió en «También le dicen»', async () => {
+    const row = await rowOf(await storeWith([{ entity: 'material', id: 'm1', deleted: false, fields: {
+      name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 25,
+      synonyms: JSON.stringify(['SINONIMO_FICTICIO_UNO', 'SINONIMO_FICTICIO_DOS']),
+    } }]));
+    expect(row.detail).toContain('También le dicen: SINONIMO_FICTICIO_UNO, SINONIMO_FICTICIO_DOS');
+  });
+
+  it('sin sinónimos, o con una lista que no es lista, no agrega la línea', async () => {
+    for (const synonyms of [JSON.stringify([]), 'no es json', JSON.stringify([' ', 3])]) {
+      const row = await rowOf(await storeWith([{ entity: 'material', id: 'm1', deleted: false,
+        fields: { name: 'Rosa ficticia', kind: 'flor', recipeUnit: 'tallo', packagePriceCents: 30000, unitsPerPackage: 25, synonyms } }]));
+      expect(row.detail.join('\n')).not.toMatch(/También le dicen/);
+    }
+  });
+
+  it('el comentario del detalle ya no dice que los sinónimos no se escriben', () => {
+    const source = readFileSync(join(__dirname, 'recovered.ts'), 'utf8');
+    const comment = source.slice(source.indexOf('export interface RecoveredEntry'), source.indexOf('detail?: string[];'));
+    expect(comment).not.toMatch(/synonyms/);
+  });
+
+  // Nit: con la contraseña vencida o sin cuenta, «Tu cuenta» dibuja el formulario y no «Guardar todo ahora».
+  it('si hay que entrar con la cuenta, la fila sin leer la cuenta nombra «Entrar con mi cuenta», no «Guardar todo ahora»', () => {
+    const entry = { entity: 'order' as const, id: 'o1', label: 'Pedido D1-0007', unchecked: true };
+    expect(recoveredSection([entry], { signIn: true })!.rows[0]).toMatchObject({
+      datum: 'Falta revisar si tu cuenta lo tiene: escribe tu correo y contraseña y toca «Entrar con mi cuenta».', action: null });
+    expect(recoveredSection([entry])!.rows[0]!.datum).toBe('Falta revisar si tu cuenta lo tiene: conéctate y toca «Guardar todo ahora».');
+  });
+
+  it('«Tu cuenta» le dice a la sección cuándo dibuja el formulario en vez de «Guardar todo ahora»', () => {
+    const screen = readFileSync(join(__dirname, '../ui/DeviceScreen.tsx'), 'utf8');
+    expect(screen).toContain('recoveredSection(api.recovered, { signIn: needsLink })');
+    expect(screen).toMatch(/\{needsLink \? \(/);
   });
 });

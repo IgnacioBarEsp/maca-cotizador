@@ -26,6 +26,18 @@ export const DELIVERY_OPS_META = 'deliveryOps';
 /** Questions waiting for the florist: the other phone changed the same datum, or removed the row. */
 export const DELIVERY_QUESTIONS_META = 'deliveryQuestions';
 
+/**
+ * A delivery write refused for what it asks (the list is full, the validator, the list moved under the lock): the same
+ * operations get the same answer again. Any other failure (the engine retired by an account change, the store) says
+ * nothing about the write, so a retry keeps its operations for the next pass (third re-review of #95, m-C).
+ */
+export class DeliveryRefusedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DeliveryRefusedError';
+  }
+}
+
 export interface DeliveryDeps {
   store: RecordStore;
   engine: SyncEngine;
@@ -156,12 +168,12 @@ export async function saveDeliveryOps(
   const existing = await currentSetting(deps.store);
   const { rules, conflicts } = applyDeliveryOps(readDeliveryRules(existing.fields), ops);
   const full = conflicts.find((conflict) => conflict.kind === 'full');
-  if (full) throw new Error('La lista ya está llena: quita una fila para agregar otra.');
-  if (conflicts.length) throw new Error('Esto cambió en el otro teléfono mientras lo editabas. Ábrelo de nuevo para ver lo que quedó.');
+  if (full) throw new DeliveryRefusedError('La lista ya está llena: quita una fila para agregar otra.');
+  if (conflicts.length) throw new DeliveryRefusedError('Esto cambió en el otro teléfono mientras lo editabas. Ábrelo de nuevo para ver lo que quedó.');
   const patch = changedFields(existing.fields, deliveryFields(rules, today));
   if (Object.keys(patch).length === 0) return { op: null, rules };
   const problem = validateRecord('setting', { ...existing.fields, ...patch });
-  if (problem) throw new Error(`No se pudo guardar: ${problem}.`);
+  if (problem) throw new DeliveryRefusedError(`No se pudo guardar: ${problem}.`);
   const key = patchKey(patch);
   const ref = newRef();
   // Stored before the write is queued, so a sync that answers `stale_revision` right away still finds them.
@@ -171,7 +183,7 @@ export async function saveDeliveryOps(
     op = await deps.engine.update('setting', SETTING_ID, patch, (current) => {
       // The view may have moved between the read and the lock (a pull); the operations were planned on the earlier one.
       if (patchKey(changedFields(current.fields, deliveryFields(applyDeliveryOps(readDeliveryRules(current.fields), ops).rules, today))) !== key) {
-        throw new Error('Los turnos cambiaron mientras guardabas. Vuelve a intentarlo.');
+        throw new DeliveryRefusedError('Los turnos cambiaron mientras guardabas. Vuelve a intentarlo.');
       }
     });
   } catch (error) {
@@ -215,17 +227,20 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
   let rebased = 0;
   let asked = 0;
   for (const conflict of conflicts) {
+    // An engine retired by an account change (#262) writes nothing: stop before taking any entry out of the meta.
+    deps.engine.assertWritable();
     // Read each time: the write sent again below stores its own entry.
     const saved = await readSavedOps(deps.store);
     const index = entryOf(saved, conflict.op);
     // Written by an earlier version of this app or before the meta existed: it stays an ordinary conflict notice.
     if (index < 0) continue;
-    const [{ ops }] = saved.splice(index, 1) as [SavedOps];
+    const [entry] = saved.splice(index, 1) as [SavedOps];
     const existing = await currentSetting(deps.store);
-    const result = applyDeliveryOps(readDeliveryRules(existing.fields), ops);
-    const applied = ops.filter((op) => !result.conflicts.some((entry) => entry.op === op));
-    for (const entry of result.conflicts) {
-      questions.push({ conflict: entry, restore: rowSnapshot(conflict.op.fields, entry) });
+    const result = applyDeliveryOps(readDeliveryRules(existing.fields), entry.ops);
+    const applied = entry.ops.filter((op) => !result.conflicts.some((found) => found.op === op));
+    const questionsBefore = questions.length;
+    for (const found of result.conflicts) {
+      questions.push({ conflict: found, restore: rowSnapshot(conflict.op.fields, found) });
       asked += 1;
     }
     await deps.store.setMeta({ [DELIVERY_OPS_META]: saved.length ? JSON.stringify(saved) : null, [DELIVERY_QUESTIONS_META]: JSON.stringify(questions) });
@@ -233,10 +248,21 @@ export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string)
       try {
         const again = await saveDeliveryOps(deps, applied, today);
         if (again.op) rebased += 1;
-      } catch {
-        // Refused here (the validator, or the list moved under the lock): it stays an ordinary conflict notice, and the
-        // writes saved after it are still applied again (second re-review of #95, m-N2).
-        continue;
+      } catch (error) {
+        // Refused for what it asks: it stays an ordinary conflict notice, and the writes saved after it are still applied
+        // again (second re-review of #95, m-N2).
+        if (error instanceof DeliveryRefusedError) continue;
+        // Anything else (the engine retired mid-pass, the store) was not this write's answer: its operations go back
+        // where they were and its questions come off, so the next pass applies it again as if this one never ran (m-C).
+        const back = await readSavedOps(deps.store);
+        back.splice(Math.min(index, back.length), 0, entry);
+        asked -= questions.length - questionsBefore;
+        questions.splice(questionsBefore);
+        await deps.store.setMeta({
+          [DELIVERY_OPS_META]: JSON.stringify(back),
+          [DELIVERY_QUESTIONS_META]: questions.length ? JSON.stringify(questions) : null,
+        });
+        throw error;
       }
     }
     await deps.store.clearConflict(conflict.opId);

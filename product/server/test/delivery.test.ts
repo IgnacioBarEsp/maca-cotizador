@@ -10,7 +10,7 @@ import {
   rebaseDeliveryConflicts,
   saveDeliveryOps,
 } from '../../shared/src/protocol/delivery-sync';
-import { SyncEngine } from '../../shared/src/protocol/index';
+import { LocalWriteScopeError, SyncEngine } from '../../shared/src/protocol/index';
 import type { Conflict } from '../../shared/src/protocol/store';
 import { PROTOCOL_VERSION, type Operation, type PushResponse } from '../../shared/src/protocol/types';
 import { newClient, serverRecord, type TestClient } from './helpers';
@@ -261,22 +261,22 @@ describe('D-057: el Worker cuenta 10 turnos a la vista; las filas anteriores esc
   });
 });
 
+/** The Worker's store is shared by the file: the tests above leave other shifts. Starts again from the seeded ones. */
+async function seededDevice(): Promise<TestClient> {
+  const client = await device();
+  const op: Operation = {
+    opId: crypto.randomUUID(), deviceId: client.link.deviceId, entity: 'setting', entityId: SETTING_ID, kind: 'update',
+    protocolVersion: PROTOCOL_VERSION, baseRevision: (await readLocal(client))!.revision,
+    fields: { shifts: SEED_SETTINGS.shifts as string, zones: JSON.stringify([]) },
+  };
+  const response = await client.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [op] });
+  expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
+  await client.engine.sync();
+  return client;
+}
+
 describe('segunda re-revisión en la nube de #95: un «Deshacer» reaplicado que ya no cabe no corta el reintento', () => {
   const shownOf = async (client: TestClient) => (await rulesOf(client)).shifts.filter((shift) => !shift.replacedBy).length;
-
-  /** The Worker's store is shared by the file: the tests above leave other shifts. Starts again from the seeded ones. */
-  async function seededDevice(): Promise<TestClient> {
-    const client = await device();
-    const op: Operation = {
-      opId: crypto.randomUUID(), deviceId: client.link.deviceId, entity: 'setting', entityId: SETTING_ID, kind: 'update',
-      protocolVersion: PROTOCOL_VERSION, baseRevision: (await readLocal(client))!.revision,
-      fields: { shifts: SEED_SETTINGS.shifts as string, zones: JSON.stringify([]) },
-    };
-    const response = await client.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [op] });
-    expect((response.body as PushResponse).results[0]).toMatchObject({ status: 'applied' });
-    await client.engine.sync();
-    return client;
-  }
 
   it('m-N2: el otro teléfono quitó la fila nueva y volvió a 10 turnos; el «Deshacer» se pregunta y la zona guardada después sí entra', async () => {
     const first = await seededDevice();
@@ -338,5 +338,87 @@ describe('segunda re-revisión en la nube de #95: un «Deshacer» reaplicado que
     expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ start: '15:00', end: '18:00' });
     // La que no se pudo reaplicar sigue como aviso de conflicto común; no se pierde en silencio.
     expect((await second.store.listConflicts()).map(({ opId }) => opId)).toEqual([bad.opId]);
+  });
+});
+
+describe('re-revisión 3 en la nube de #95: el reintento no se come las operaciones si el motor ya no escribe (m-C)', () => {
+  /** Two writes of the second phone (a date, then a zone) answered `stale_revision` because the first phone won. */
+  async function twoStaleWrites(zoneId: string, mine: string, theirs: string) {
+    const first = await device();
+    const second = await device();
+    await saveDeliveryOps(second, [{ kind: 'date-add', date: mine }], today);
+    await saveDeliveryOps(second, [{ kind: 'zone-add', zone: { id: zoneId, name: 'Zona Poniente ficticia', suggestedCents: 5500 }, index: 0 }], today);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: theirs }], today);
+    await first.engine.sync();
+    const report = await second.engine.sync();
+    expect(report.conflicts).toBe(2);
+    expect(JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as unknown[]).toHaveLength(2);
+    return { first, second, dates: [mine, theirs] };
+  }
+
+  /** The account change did not finish (COPY_FAILED, no network): the session opens the same store with a new engine. */
+  const reopened = (client: TestClient): TestClient => ({
+    ...client,
+    engine: new SyncEngine(client.store, client.transport, { deviceId: client.link.deviceId, deviceCode: client.link.deviceCode }, () => crypto.randomUUID()),
+  });
+
+  async function nextPassLandsBoth(first: TestClient, second: TestClient, dates: string[]) {
+    const again = reopened(second);
+    expect(await rebaseDeliveryConflicts(again, today)).toEqual({ rebased: 2, questions: 0 });
+    await again.engine.sync();
+    await first.engine.sync();
+    // La fecha de la primera escritura tampoco se pierde: su entrada vuelve al meta.
+    expect((await rulesOf(first)).noDeliveryDates).toEqual(expect.arrayContaining(dates));
+    expect(await again.store.listConflicts()).toEqual([]);
+    expect(await readDeliveryQuestions(again.store)).toEqual([]);
+  }
+
+  it('con el motor ya retirado, la pasada lanza el error de alcance y no consume nada; la siguiente reaplica la fecha y la zona', async () => {
+    const { first, second, dates } = await twoStaleWrites('rr3-poniente', '2027-02-08', '2027-02-09');
+    await second.engine.retire();
+    await expect(rebaseDeliveryConflicts(second, today)).rejects.toBeInstanceOf(LocalWriteScopeError);
+    expect(JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as unknown[]).toHaveLength(2);
+    expect((await second.store.listConflicts())).toHaveLength(2);
+    await nextPassLandsBoth(first, second, dates);
+    expect((await rulesOf(first)).zones.map(({ id }) => id)).toContain('rr3-poniente');
+  });
+
+  it('si el motor se retira a media pasada, la escritura que no se reguardó vuelve al meta y la siguiente pasada la reaplica', async () => {
+    const { first, second, dates } = await twoStaleWrites('rr3-poniente-2', '2027-02-10', '2027-02-11');
+    // La sesión retira el motor justo cuando el reintento reguarda la primera escritura (un cambio de cuenta, #262).
+    const retiring = Object.create(second.engine) as SyncEngine;
+    retiring.update = async (...args: Parameters<SyncEngine['update']>) => {
+      await second.engine.retire();
+      return second.engine.update(...args);
+    };
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: retiring }, today)).rejects.toBeInstanceOf(LocalWriteScopeError);
+    expect(JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as unknown[]).toHaveLength(2);
+    await nextPassLandsBoth(first, second, dates);
+    expect((await rulesOf(first)).zones.map(({ id }) => id)).toContain('rr3-poniente-2');
+  });
+
+  it('si el motor se retira a media pasada, las preguntas de esa escritura no quedan: la siguiente pasada las hace una sola vez', async () => {
+    const first = await seededDevice();
+    const second = await device();
+    // Una sola escritura: otra hora de fin para «Turno 2» y una fecha sin envío. El otro teléfono cambia la misma hora.
+    await saveDeliveryOps(second, [...await endOfTurno2(second, '19:00'), { kind: 'date-add', date: '2027-02-12' }], today);
+    await saveDeliveryOps(first, await endOfTurno2(first, '20:00'), today);
+    await first.engine.sync();
+    expect((await second.engine.sync()).conflicts).toBe(1);
+    const retiring = Object.create(second.engine) as SyncEngine;
+    retiring.update = async (...args: Parameters<SyncEngine['update']>) => {
+      await second.engine.retire();
+      return second.engine.update(...args);
+    };
+    await expect(rebaseDeliveryConflicts({ store: second.store, engine: retiring }, today)).rejects.toBeInstanceOf(LocalWriteScopeError);
+    expect(await readDeliveryQuestions(second.store)).toEqual([]);
+    expect(JSON.parse((await second.store.getMeta(DELIVERY_OPS_META))!) as unknown[]).toHaveLength(1);
+    const again = reopened(second);
+    expect(await rebaseDeliveryConflicts(again, today)).toEqual({ rebased: 1, questions: 1 });
+    expect((await readDeliveryQuestions(again.store)).map(({ conflict }) => conflict.kind)).toHaveLength(1);
+    await again.engine.sync();
+    await first.engine.sync();
+    expect((await rulesOf(first)).noDeliveryDates).toContain('2027-02-12');
+    expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')).toMatchObject({ end: '20:00' });
   });
 });

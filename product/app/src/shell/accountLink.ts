@@ -407,8 +407,9 @@ export async function restoreParked(store: RecordStore, parked: ParkedWork): Pro
     ...Object.fromEntries(parked.photos.map((photo) => [imageMeta(photo.key), photo.value])),
     ...(parked.photos.length > 0 ? { [IMAGE_QUEUE_META]: JSON.stringify(parked.photos.map((photo) => photo.key)) } : {}),
     ...(parked.folioLocalHigh ? { [META.folioLocalHigh]: parked.folioLocalHigh } : {}),
-    // Its owner is back: what the restore took from her shows again (D-056).
-    ...(recovered ? { [META.recovered]: recovered } : {}),
+    // Its owner is back: what the restore took from her shows again (D-056). The wiped store has read nothing of her
+    // account yet, so the list waits for a pull to reach its last page before it says a record is only here (m3, m-A).
+    ...(recovered ? { [META.recovered]: recovered, [META.restorePull]: '1' } : {}),
   });
 }
 
