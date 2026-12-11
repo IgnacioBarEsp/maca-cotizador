@@ -217,7 +217,7 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
     api.setMessage('');
   };
 
-  // #264: touching another tab with a plan in progress asks first, like the bouquet and supply sheets.
+  // #264: touching another tab or «‹ Catálogo» with a plan in progress asks first, like the bouquet and supply sheets.
   const progress = importHasProgress({ source, pasteText, packageReview: packageReview !== null });
   const backControl = useRef<View>(null);
   const [leaving, setLeaving] = useState(false);
@@ -240,6 +240,12 @@ export function ImportScreen({ api, start, onDone, onGuardChange }: {
     if (writing.current) return;
     if (leaving) {
       setLeaving(false);
+      return;
+    }
+    // #264: with a plan in progress, «‹ Catálogo» asks the same as touching another tab.
+    if (progressRef.current) {
+      leaveTo.current = null;
+      setLeaving(true);
       return;
     }
     request.current += 1;
