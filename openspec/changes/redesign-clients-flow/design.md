@@ -51,11 +51,11 @@ Reglas que se rompen: ninguna intencional.
 
 ## Evidencia local
 
-Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-250-clients-flow`, con personas y teléfonos ficticios.
+Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-250-clients-flow`, con `main` (`4d37c89`) integrado y con personas y teléfonos ficticios.
 
 | Validación | Resultado |
 |---|---|
-| Vitest y TypeScript | PASS. App 655 de 655 en 58 archivos, contrato de flujos y de diseño incluidos; Shared 116 de 116. TypeScript sin errores. |
+| Vitest y TypeScript | PASS. App 659 de 659 en 59 archivos, contrato de flujos y de diseño incluidos; Shared 116 de 116. TypeScript sin errores. |
 | Recorrido P-05 en Edge | PASS. `test-clients-flow.mjs`, 12 de 12 pasos a 360 × 800 y a 320 × 640 con el texto al 200 %. Cero errores y avisos de consola. |
 | Toques medidos | Usual 4: pestaña, ficha, teléfono y escribir. Largo 13: suma la nota, buscar y abrir a quien ya existe, cotizar y volver. Antes 4 · 15. Una clienta nueva, 7 hasta cotizar. Fichas repetidas: 0. |
 | Altura de los campos al escribir | PASS. Nombre, teléfono y nota: 48 px (antes 41, 23 y 26). El texto no se mueve más de 2 px. |
