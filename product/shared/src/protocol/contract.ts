@@ -200,6 +200,52 @@ export const contractCases: ContractCase[] = [
     },
   },
   {
+    name: 'un registro anonimizado quita los datos personales de sus conflictos y rechazos, y los deja visibles',
+    async run(store) {
+      for (const id of ['op-1', 'op-2']) await store.saveLocalMutation(client('c1', 'Nombre ficticio'), { ...clientOp(id, 'c1'), fields: { name: 'Nombre ficticio', channel: 'whatsapp' } });
+      await store.saveLocalMutation(client('c2', 'Ajena ficticia'), { ...clientOp('op-3', 'c2'), fields: { name: 'Ajena ficticia' } });
+      await store.saveLocalMutation(client('c1', 'Nombre ficticio'), { ...clientOp('op-4', 'c1'), fields: { name: 'Sin enviar' } });
+      const pending = await store.listPending();
+      const entry = (opId: string) => {
+        const found = pending.find((item) => item.op.opId === opId);
+        check(found, 'falta la operación de prueba');
+        return found;
+      };
+      const current = remote('c1', { entity: 'client', fields: { name: 'Nombre ficticio', phone: '555 000 0001' } });
+      await store.applyPushResults({
+        removeOpIds: ['op-1'],
+        records: [],
+        conflicts: [{ opId: 'op-1', op: entry('op-1').op, current }],
+        failed: [{ ...entry('op-2'), reason: 'bad_fields:phone:telefono', record: current }, { ...entry('op-3'), reason: 'bad_fields:phone:telefono', record: null }],
+      });
+      await store.applyPullPage([{ ...client('c1', ''), seq: 30, fields: { channel: 'whatsapp', anonymizedAt: '2026-12-10T00:00:00.000Z' } }], { cursor: '30' });
+
+      const traces = JSON.stringify([await store.listConflicts(), (await store.listFailed()).filter(({ op: { entityId } }) => entityId === 'c1')]);
+      check(!/ficticio|555/.test(traces), 'quedaron datos personales en los conflictos o rechazos');
+      check((await store.listConflicts()).map(({ op: { fields } }) => fields.channel).join() === 'whatsapp', 'el conflicto dejó de verse o perdió lo que no es personal');
+      const failed = await store.listFailed();
+      check(failed.find(({ op: { entityId } }) => entityId === 'c1')?.reason === 'anonymized', 'el rechazo conserva un motivo que ya no se puede corregir');
+      check(failed.find(({ op: { entityId } }) => entityId === 'c2')?.op.fields.name === 'Ajena ficticia', 'tocó el rechazo de otra ficha');
+      check((await store.listPending()).map(({ op: { fields } }) => fields.name).join() === 'Sin enviar', 'tocó una operación que no se ha enviado');
+    },
+  },
+  {
+    name: 'un push guarda y borra metadatos en la misma transacción',
+    async run(store) {
+      await store.setMeta({ 'img:a': 'imagen', cursor: '1' });
+      let rejected = false;
+      try {
+        await store.applyPushResults({ removeOpIds: [], records: [], conflicts: [], meta: { 'img:a': null },
+          failed: [{ localSeq: 9, op: op('op-desconocida', 'm9'), reason: 'invalid', record: null }] });
+      } catch {
+        rejected = true;
+      }
+      check(rejected && (await store.getMeta('img:a')) === 'imagen', 'un push rechazado borró un metadato');
+      await store.applyPushResults({ removeOpIds: [], records: [], conflicts: [], failed: [], meta: { 'img:a': null, cursor: '2' } });
+      check((await store.getMeta('img:a')) === null && (await store.getMeta('cursor')) === '2', 'el push no aplicó sus metadatos');
+    },
+  },
+  {
     name: 'guarda una página de pull junto con el cursor',
     async run(store) {
       await store.applyPullPage([{ ...material('m1', 'Remota'), seq: 12 }], { cursor: '12' });

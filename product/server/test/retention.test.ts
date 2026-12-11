@@ -101,6 +101,28 @@ describe('retención y anonimización (#97)', () => {
     expect(await retentionChanges()).toBe(before);
   });
 
+  it('el teléfono se queda sin el dato: ni en el registro, ni en la edición rechazada, ni en la imagen descargada (#222)', async () => {
+    const fields = deliveredOrder(31);
+    const [image] = JSON.parse(String(fields.imageKeys)) as [string];
+    await put('order', 'p-telefono', fields);
+    await put('client', 'cl-telefono', clientRecord(800));
+    const device = await newClient();
+    await device.engine.sync();
+    await device.store.setMeta({ [`img:${image}`]: 'image/webp;imagen' });
+    // Written without a connection before the retention ran.
+    await device.engine.update('client', 'cl-telefono', { name: 'Clienta Ficticia Corregida', channel: 'llamada' });
+
+    await runRetention(env, step);
+    expect(await device.engine.sync()).toMatchObject({ state: 'synced', failed: 1, pending: 0 });
+
+    expect((await device.store.listFailed())[0]).toMatchObject({ reason: 'anonymized', op: { fields: { channel: 'llamada' } } });
+    expect(await device.store.getMeta(`img:${image}`)).toBeNull();
+    const records = (await device.store.listRecords()).filter(({ id }) => id.endsWith('-telefono'));
+    expect(records).toHaveLength(2);
+    const kept = JSON.stringify([records, await device.store.listFailed(), await device.store.listConflicts(), await device.store.listPending()]);
+    expect(kept).not.toMatch(/Ficticia|Portón|Feliz|Hermana|\+5235|tulipanes/);
+  });
+
   it('purga las imágenes de cotizaciones vencidas sin tocar una foto del catálogo', async () => {
     const [shared, rejected, sentOld, sentRecent, draft, accepted] = Array.from({ length: 6 }, imageKey) as [string, string, string, string, string, string];
     await put('model', 'ramo-catalogo', { ...author, createdAt: ago(400), name: 'Ramo del catálogo', recipe: '[]', active: true, photoKey: shared });

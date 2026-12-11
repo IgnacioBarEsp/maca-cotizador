@@ -1,0 +1,174 @@
+// #222 in Edge, with the real session, the encrypted IndexedDB and a fictitious server in page.route: the retention
+// reaches the phone, the account disconnects it, and «Olvidé mi clave» deletes this browser. Fictitious data only.
+// The app has no sign-out button: these are the ways in which the data of an account leaves this device.
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { serveRouteFixture } from './web-route-fixture.mjs';
+
+const { chromium } = await import(process.env.MACA_PLAYWRIGHT_MODULE
+  ? pathToFileURL(resolve(process.env.MACA_PLAYWRIGHT_MODULE)).href : 'playwright');
+const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const captureDir = process.env.MACA_RETENTION_CAPTURE_DIR;
+const app = resolve(import.meta.dirname, '..');
+const KEY = 'flores ficticias 222';
+const AT = '2026-12-10T00:00:00.000Z';
+const author = { createdBy: 'socia', createdAt: '2024-01-10T00:00:00.000Z' };
+
+/** Enough of the protocol for one phone; each step of the walkthrough changes what it answers. */
+function fictitiousServer() {
+  const state = { seq: 1, revoked: false, offline: false, anonymized: false, pushed: [] };
+  const record = (seq, fields) => ({ entity: 'client', id: 'clienta-222', revision: seq, lastOpId: null, updatedBy: 'D0', seq, deleted: false, fields });
+  const current = () => state.anonymized ? record(9, { ...author, channel: 'whatsapp', anonymizedAt: AT })
+    : record(2, { ...author, name: 'Alma Ficticia', phone: '+523510000222', channel: 'whatsapp', notes: 'Prefiere tulipanes' });
+  return { state, answer(url, body) {
+    if (url.pathname === '/api/v1/link') {
+      state.revoked = false;
+      return [200, { deviceId: '00000000-0000-4000-8000-000000000222', deviceCode: 'D7', uid: 'socia', credential: 'ficticia', epoch: 'e1', folioHighWater: 0, protocolVersion: 3 }];
+    }
+    if (state.revoked) return [401, { error: 'device_revoked' }];
+    if (url.pathname === '/api/v1/push') {
+      state.pushed.push(...body.ops);
+      return [200, { results: body.ops.map(({ opId }) => ({ opId, status: 'invalid', reason: 'anonymized', record: current() })) }];
+    }
+    const cursor = Number(url.searchParams.get('cursor'));
+    const records = [current()].filter(({ seq }) => seq > cursor);
+    return [200, { records, nextCursor: Math.max(cursor, ...records.map(({ seq }) => seq)), hasMore: false, folioHighWater: 0, epoch: 'e1', capabilities: [] }];
+  } };
+}
+
+/** Rows per store of the encrypted database, read from outside the app; null when the database does not exist. */
+const stored = (page) => page.evaluate(async () => {
+  if (!(await indexedDB.databases()).some(({ name }) => name === 'maca')) return null;
+  const db = await new Promise((done, fail) => {
+    const open = indexedDB.open('maca');
+    open.onsuccess = () => done(open.result);
+    open.onerror = () => fail(open.error);
+  });
+  const all = (name) => new Promise((done) => { const read = db.transaction(name).objectStore(name).getAll(); read.onsuccess = () => done(read.result); });
+  const rows = Object.fromEntries(await Promise.all(['records', 'outbox', 'failed', 'conflicts', 'meta'].map(async (name) => [name, await all(name)])));
+  db.close();
+  return { records: rows.records.length, outbox: rows.outbox.length, failed: rows.failed.length, conflicts: rows.conflicts.length, meta: rows.meta.map(({ key }) => key).sort() };
+});
+
+test('los datos personales salen de este dispositivo', { timeout: 600000 }, async (t) => {
+  const folder = await mkdtemp(join(await realpath(tmpdir()), 'maca-retention-'));
+  t.after(() => rm(folder, { recursive: true, force: true }));
+  await promisify(execFile)(process.execPath, [join(app, 'node_modules/expo/bin/cli'), 'export', '--platform', 'web', '--output-dir', join(folder, 'web')],
+    { cwd: app, windowsHide: true, maxBuffer: 1 << 26, env: { ...process.env, EXPO_NO_TELEMETRY: '1', EXPO_PUBLIC_FIREBASE_API_KEY: 'ficticia' } });
+  const server = await serveRouteFixture(join(folder, 'web'));
+  const browser = await chromium.launch({ executablePath: edge, headless: true });
+  t.after(async () => { await browser.close(); server.close(); });
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  page.setDefaultTimeout(20000);
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const api = fictitiousServer();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.route(/^https?:/, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname === 'identitytoolkit.googleapis.com') return route.fulfill({ json: { idToken: 'ficticio' } });
+    if (url.origin !== origin) return route.abort();
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    if (api.state.offline) return route.abort();
+    const [status, json] = api.answer(url, request.method() === 'POST' ? request.postDataJSON() : null);
+    return route.fulfill({ status, json });
+  });
+  const button = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true });
+  const field = (name) => page.getByRole('textbox', { name, exact: true }).filter({ visible: true });
+  const tab = (name) => page.getByRole('tab', { name }).filter({ visible: true }).click();
+  const text = () => page.evaluate(() => document.body.innerText);
+  const capture = async (name) => {
+    if (!captureDir) return;
+    await mkdir(captureDir, { recursive: true });
+    await page.screenshot({ path: join(captureDir, name + '.png') });
+  };
+  const openAccount = async () => {
+    await tab('Ajustes');
+    await page.getByRole('button', { name: /^Tu cuenta y este teléfono/ }).filter({ visible: true }).click();
+  };
+  const link = async () => {
+    await openAccount();
+    await field('Correo de tu cuenta').fill('socia@ejemplo.test');
+    await field('Contraseña').fill('ficticia');
+    await button('Entrar con mi cuenta').click();
+    // Entering opens the data of the account, so Ajustes starts again from its menu.
+    await page.getByRole('button', { name: /^Tu cuenta y este teléfono.*Todo guardado/s }).filter({ visible: true }).waitFor();
+  };
+
+  await page.goto(origin);
+  await field('Tu clave secreta').fill(KEY);
+  await field('Escríbela otra vez').fill(KEY);
+  await button('Crear clave y entrar').click();
+  await link();
+  await tab('Clientes');
+  await page.getByText('Alma Ficticia').first().waitFor();
+
+  await t.test('una edición sin enviar sobrevive, y al rechazarla la retención no deja el dato ni pide guardar otra vez', async () => {
+    api.state.offline = true;
+    await page.getByText('Alma Ficticia').first().click();
+    await button('Editar nombre, Alma Ficticia').click();
+    const name = page.locator(':is(input, textarea):focus');
+    await name.fill('Alma Ficticia Corregida');
+    await name.blur();
+    await button('Editar nombre, Alma Ficticia Corregida').waitFor();
+    assert.equal((await stored(page)).outbox, 1, 'la edición sin enviar sigue en la cola');
+
+    api.state.anonymized = true;
+    api.state.offline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => !document.body.innerText.includes('Alma Ficticia'));
+    assert.equal(api.state.pushed[0].fields.name, 'Alma Ficticia Corregida');
+    const rows = await stored(page);
+    assert.deepEqual([rows.outbox, rows.failed, rows.conflicts], [0, 1, 0]);
+    await page.reload();
+    await field('Tu clave secreta').fill(KEY);
+    await button('Abrir').click();
+    await openAccount();
+    await page.getByText('Ficha. Se quedó lo que ya estaba guardado.').waitFor();
+    assert.doesNotMatch(await text(), /Alma|Ficticia|vuelve a guardar/);
+    await page.getByText('Ficha. Se quedó lo que ya estaba guardado.').scrollIntoViewIfNeeded();
+    await capture('aviso-anonymized');
+    await button('Quitar aviso').click();
+    await page.getByText('Cambios que no se pudieron guardar').waitFor({ state: 'detached' });
+  });
+
+  await t.test('al desconectar el teléfono no queda nada de la cuenta, tampoco tras recargar', async () => {
+    api.state.revoked = true;
+    await button('Guardar todo ahora').click();
+    await page.getByText('Entra otra vez con tu cuenta').filter({ visible: true }).first().waitFor();
+    await capture('telefono-desconectado');
+    const expected = { records: 0, outbox: 0, failed: 0, conflicts: 0, meta: ['syncState'] };
+    assert.deepEqual(await stored(page), expected);
+    await page.reload();
+    await field('Tu clave secreta').fill(KEY);
+    await button('Abrir').click();
+    await tab('Clientes');
+    assert.doesNotMatch(await text(), /Alma|Ficticia/);
+    assert.deepEqual(await stored(page), expected);
+  });
+
+  await t.test('«Olvidé mi clave» avisa, «Cancelar» no borra y al confirmar se va la base', async () => {
+    api.state.anonymized = false;
+    await link();
+    assert.ok((await stored(page)).meta.includes('credential'));
+    await page.reload();
+    await button('Olvidé mi clave').click();
+    await page.getByText(/incluidos los cambios que aún no se enviaron/).waitFor();
+    await capture('olvide-mi-clave');
+    await button('Cancelar').click();
+    assert.ok((await stored(page)).records > 0);
+    await button('Olvidé mi clave').click();
+    await button('Borrar lo de este navegador').click();
+    await page.getByText(/^Se borró lo de este navegador/).waitFor();
+    assert.equal(await stored(page), null);
+    assert.deepEqual(await page.evaluate(async () => [(await indexedDB.databases()).length, sessionStorage.length]), [0, 0]);
+  });
+  assert.deepEqual(errors, []);
+});

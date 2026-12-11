@@ -39,6 +39,8 @@ export interface PushResultsCommit {
   conflicts: Conflict[];
   /** Ops the server rejected as invalid move from the outbox to the visible failed list. */
   failed: FailedOp[];
+  /** Applied in the same transaction; null deletes the entry. */
+  meta?: Record<string, string | null>;
 }
 
 /**
@@ -47,10 +49,13 @@ export interface PushResultsCommit {
  * Whenever a method writes a deleted record (tombstone), the same transaction also removes the
  * conflicts and failed ops of that record that existed before the call, so no personal data outlives
  * a deletion (D-019). The conflicts and failed ops a push commit adds itself stay visible.
+ * Whenever applyPushResults or applyPullPage writes an anonymized record, the same transaction takes the
+ * personal fields out of the conflicts and failed ops of that record that existed before the call; they stay
+ * visible, without the data (retention.ts, #222).
  */
 export interface RecordStore {
   /** Upserts all companion records, appends the op and applies meta in one transaction. */
-  saveLocalMutation(record: LocalRecord, op: Operation, meta?: Record<string, string>, companions?: LocalRecord[]): Promise<number>;
+  saveLocalMutation(record: LocalRecord, op: Operation, meta?: Record<string, string | null>, companions?: LocalRecord[]): Promise<number>;
   getRecord(entity: EntityName, id: string): Promise<LocalRecord | null>;
   listRecords(): Promise<LocalRecord[]>;
   listPending(limit?: number): Promise<PendingOp[]>;

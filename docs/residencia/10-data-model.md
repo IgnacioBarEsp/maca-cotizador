@@ -277,6 +277,7 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 - Los plazos de pedidos cancelados, cotizaciones sin pedido y borradores son propuestas de D-044 que MACA confirma junto con los de D-029.
 - En cada caso se pone `anonymizedAt`. Las imágenes se purgan porque pueden mostrar nombres o mensajes; la foto de catálogo copiada a un modelo no se purga (sección 4.3).
 - **Se conservan:** folio, fechas, montos, receta, origen y estado.
+- **En el teléfono:** al recibir el registro limpio, la misma escritura quita el dato de los cambios rechazados, los conflictos y los «recuperados», y borra las imágenes de referencia que nada más usa. Lo que no se ha enviado espera la respuesta del servidor ([E-058](evidence/E-058-device-personal-data.md)).
 - **Borrado a petición:** inmediato, como tombstone; el registro de borrados guarda solo entidad, id y fecha, para reaplicarlo tras una restauración (D-036).
 - **Datos reales:** no se cargan datos personales reales hasta que MACA confirme los plazos (D-039).
 

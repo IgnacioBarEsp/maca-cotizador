@@ -1,12 +1,12 @@
 // Bouquet photos (D-044, ADR-001 §5.1). A photo is compressed on the device to 400 KB or less, kept in the encrypted
 // local store under a random key, and uploaded to the server when there is a connection. The bouquet record only
 // stores the key (`photoKey`), so the other device downloads the photo the first time it shows it.
+import { IMAGE_META_PREFIX, IMAGE_QUEUE_META as QUEUE_META } from '../../../shared/src/protocol/retention';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 
 export const IMAGE_MAX_BYTES = 400 * 1024;
-const QUEUE_META = 'imageQueue';
 const REJECTED_META = 'rejectedPhotos';
-const imageMeta = (key: string) => `img:${key}`;
+const imageMeta = (key: string) => IMAGE_META_PREFIX + key;
 
 export interface StoredImage {
   type: string;

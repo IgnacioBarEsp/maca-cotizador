@@ -1,5 +1,6 @@
 import type { Conflict, FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
+import { ANONYMIZED } from '../../../shared/src/protocol/retention';
 import { describeProblem } from '../catalog/repository';
 
 const entityNames: Record<EntityName, string> = {
@@ -40,6 +41,8 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
     || (op.initialPayment && reason === 'missing_order_payment')) {
     return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
   }
+  // The retention cleared the record: it has no name to show and saving again is not possible (#222).
+  if (reason === ANONYMIZED && op.kind === 'update') return `${entityNames[op.entity]}. Se quedó lo que ya estaba guardado.`;
   const name = subject(op.entity, op.fields, record?.fields);
   const [, field, detail] = reason.split(':');
   let recovery = 'Abre lo que estabas editando, revisa tus cambios y vuelve a guardar.';
