@@ -74,7 +74,7 @@ Verificación del 10 de diciembre de 2026 en `sdd/issue-256-settings-undo`, con 
 | Validación | Resultado |
 |---|---|
 | TypeScript | PASS. App, Shared y Worker sin errores. |
-| Vitest | App: 701 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente; con el parche pasa completa. Shared 118 PASS. Worker 155 PASS. |
+| Vitest | App: 701 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente. En una copia con P-06 (`b31ffd4`) integrado y el parche aplicado: 718 de 718 en 61 archivos, y seis recorridos de Edge en PASS. Shared 118 PASS. Worker 155 PASS. |
 | Recorrido P-07 en Edge | PASS. `test-settings-undo.mjs`, 13 pasos a 360 × 800 y los mismos a 320 × 640 con texto al 200 %. Cero errores de consola. |
 | Toques medidos | F-14: 4 (antes 5). F-12: 3 hasta «Calcular porcentaje», igual que antes; cambiar un precio y guardarlo, 4 desde Ajustes. F-16: 2. |
 | Bloqueo y cambio de cuenta | PASS. Con «Deshacer» abierto nada se escribe, tampoco al cambiar de cuenta con MACA bloqueada. La fase y la cuenta se cambian en la fixture. |
