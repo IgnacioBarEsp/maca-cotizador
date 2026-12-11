@@ -8,7 +8,7 @@ Mejorar la vista previa, la 404, los textos y los datos públicos sin cambiar el
 
 ## Decisions
 
-Elegido por delegación; capturas en la carpeta L-02 y fila [L-02](../../../docs/residencia/ux/11-galeria.md#pantallas) de la galería. El gate acepta L-NN para la landing desde este cambio; P-10 es de #222. Las variantes están en `docs/residencia/private/diseno/galeria/L-02/`.
+Elegido por delegación; capturas en la carpeta L-02 y fila [L-02](../../../../docs/residencia/ux/11-galeria.md#pantallas) de la galería. El gate acepta L-NN para la landing desde este cambio; P-10 es de #222. Las variantes están en `docs/residencia/private/diseno/galeria/L-02/`.
 
 1. **Imagen para compartir: C, dorado sobre tinta con los tres ramos de la portada.** A, logotipo a la izquierda y un ramo, pierde el logotipo en la miniatura cuadrada de WhatsApp. B, sobre crema, se confunde con un chat blanco. La crítica local de gemma-26b prefirió A por limpia; se conserva C porque A no pasa la miniatura cuadrada.
 2. **Contenido sin JavaScript: C, dentro de cada apartado.** El HTML trae lo esencial en el contenedor de la vista, oculto hasta abrirla, y `landings.js` lo reemplaza. A, una sección de dudas en la portada, y B, los datos dentro de «Zamora y Jacona», repiten lo que ya dicen «¿Cómo pedir?» y el pie. Es el mismo texto que ve quien abre el apartado, no texto aparte para buscadores.
@@ -43,7 +43,7 @@ Recorrido del 11 de diciembre de 2026 en Edge, con un servidor que aplica la CSP
 - Pausa con ratón, toque y teclado: PASS. Movimiento reducido: franja quieta y sin botón.
 - Sin JavaScript se leen zonas, horarios, pagos y preguntas. Con JavaScript, la vista reemplaza lo estático.
 - `SKIP`: lector de pantalla real, teléfono real y lectura de la tarjeta por WhatsApp, que requiere publicar.
-- Tras `944dd4f` el orquestador revisó en fotos el paquete (7 de 7 PASS) y la imagen de 1200 × 630, sin texto ilegible. Resultados y revisión adversarial en [E-060](../../../docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md).
+- Tras `944dd4f` el orquestador revisó en fotos el paquete (7 de 7 PASS) y la imagen de 1200 × 630, sin texto ilegible. Resultados y revisión adversarial en [E-060](../../../../docs/residencia/evidence/E-060-landing-share-seo-l02-archive.md).
 
 ### Revisión visual
 
