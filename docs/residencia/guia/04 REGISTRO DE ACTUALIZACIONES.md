@@ -6,6 +6,14 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 - **Ajustes P-07 (#256).** Quitar una fecha, descartar los cambios de Precios, borrar una ficha rechazada y quitar un aviso ya no se pierden de un toque: cada uno ofrece «Deshacer» en la línea que cambió. Las fechas especiales viven al final de Ajustes, con un interruptor por fecha, y llegar a ellas baja de 5 a 4 toques. Quitar el aviso de un precio o una regla ya no los borra, y los títulos grandes dejan de crecer pasado el 130 % en todas las pantallas. Falta probar la barra de estado, TalkBack y un aviso real en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante C se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-059](../evidence/E-059-settings-undo-p07-archive.md).
 
+## 11 de diciembre de 2026: la tesis se cierra sin cronometraje
+
+- **Sin cronometraje (#266).** Ignacio canceló el cronometraje con las floristas ([D-052](../03-decisions.md#cierre-sin-cronometraje-11-de-diciembre-de-2026)). La línea base es la respuesta de una florista: dos cotizaciones con su hoja, de 60 y 87 segundos. La hipótesis queda sin contrastar, y la tesis no afirma que la app ahorre tiempo. El [capítulo VI](../tesis/capitulo-6-resultados.md) distingue el tiempo de cotizar, que es corto, del tiempo de respuesta, que según la florista va de 30 minutos a una hora y media porque posponen la cotización. La capacitación y la prueba de uso siguen pendientes. Los agradecimientos nombran a las dos floristas y al asesor interno. Revisión en [E-062](../evidence/E-062-thesis-without-timing.md).
+
+## 11 de diciembre de 2026: quien entrega puede llamar desde el pedido
+
+- **Teléfono de quien recibe y costo de envío (#260).** En un envío, «Datos del envío» muestra el teléfono de quien recibe, con «Llamar» y «Escribir», y cuánto se cobró de envío. El número va en su propia línea, para que no se parta con letra grande. Lo encontró la revisión del manual de usuario. La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-067](../evidence/E-067-order-recipient-contact-p12-archive.md).
+
 ## 11 de diciembre de 2026: la tesis deja de contradecirse
 
 - **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. El objetivo 7 también queda «Parcial»: faltan dos recorridos manuales sin conexión y entre equipos. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar. Las dos revisiones están en [E-061](../evidence/E-061-thesis-final-cut-review.md).

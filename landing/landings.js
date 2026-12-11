@@ -20,7 +20,7 @@
 
   const LINKS = {
     whatsappBase: "https://wa.me/523512035945",
-    instagram: "https://www.instagram.com/maca_dtallitos?jplx=emFhb3BqMW40amI0",
+    instagram: "https://www.instagram.com/maca_dtallitos/",
     facebook: "https://www.facebook.com/profile.php?id=61556287291037",
     tiktok: "https://www.tiktok.com/@maca.dtallitosflorales",
     maps: "https://maps.app.goo.gl/C8BBvnu9SMW4dmGR6"
@@ -499,6 +499,8 @@
     restoreShowcaseAfterDialog: NOOP
   });
   const appApi = () => window.MacaApp || FALLBACK_APP_API;
+  // Cuántos ramos se ven (#259). Si el catálogo no ha cargado, app.js escribe el número al terminar.
+  const totalRamosHtml = () => `<span data-total-ramos>${appApi().totalRamos?.() || ""}</span>`;
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -1316,7 +1318,7 @@
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span>
               <span class="chapter-next-kicker">Vista principal</span>
-              <span class="chapter-next-title">Volver al catálogo de ramos</span>
+              <span class="chapter-next-title">Volver a los ramos</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
@@ -1425,9 +1427,18 @@
           </div>
         </div>
 
-        <div class="dual-marquee" aria-hidden="true">
-          <div class="marquee-lane is-forward">${html1}</div>
-          <div class="marquee-lane is-reverse">${html2}</div>
+        <div class="dual-marquee">
+          <div class="marquee-lanes" aria-hidden="true">
+            <div class="marquee-lane is-forward">${html1}</div>
+            <div class="marquee-lane is-reverse">${html2}</div>
+          </div>
+          <!-- WCAG 2.2.2 (#259): la franja se pausa con toque, ratón o teclado. -->
+          <button type="button" id="marquee-toggle" class="marquee-toggle" aria-label="Pausar las frases">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <g class="marquee-toggle-pausa"><line x1="9" y1="6" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="18"/></g>
+              <path class="marquee-toggle-seguir" d="M9 6l9 6-9 6z"/>
+            </svg>
+          </button>
         </div>
       </section>
 
@@ -1452,7 +1463,7 @@
             <button type="button" id="toggle-all-reviews" class="btn-secondary" aria-expanded="false" aria-controls="reviews-all-gallery">
               Ver las 15 capturas reales
             </button>
-            <p class="reviews-privacy-note">Capturas recortadas para cuidar la privacidad; publicación sujeta a autorización de MACA.</p>
+            <p class="reviews-privacy-note">Capturas recortadas para cuidar la privacidad.</p>
           </div>
 
           <div id="reviews-all-gallery" class="reviews-all-gallery" hidden></div>
@@ -1470,8 +1481,8 @@
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span>
-              <span class="chapter-next-kicker">22 diseños</span>
-              <span class="chapter-next-title">Volver al catálogo de ramos</span>
+              <span class="chapter-next-kicker">${totalRamosHtml()} diseños</span>
+              <span class="chapter-next-title">Volver a los ramos</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
@@ -1488,7 +1499,7 @@
       native: [1035, 1035],
       oneX: [518, 518],
       crop: "M.05 0H.40C.46 0 .46 .17 .51 .19C.57 .23 .91 .18 1 .21V1H0V.07Q0 0 .05 0Z",
-      alt: "Mayra Daniela sonríe con un ramo de girasoles entre los brazos",
+      alt: "Daniela sonríe con un ramo de girasoles entre los brazos",
       quote: "Detrás de cada ramo hay un pedacito de mis sueños.",
       notes: [
         ["Formación", "Ingeniera industrial"],
@@ -1716,6 +1727,10 @@
     }
 
     igEmbedScriptPromise.then((ok) => {
+      if (!ok) {
+        // Sin el script de Instagram la tarjeta conserva su resumen y su enlace (#259).
+        document.querySelectorAll('[data-feed-network="instagram"] .ig-stage-underlay p').forEach((p) => { p.textContent = "La vista previa no cargó."; });
+      }
       if (ok && typeof window.instgrm?.Embeds?.process === "function") {
         try {
           window.instgrm.Embeds.process();
@@ -1821,9 +1836,6 @@
               data-instgrm-permalink="${escapeHtml(permalink)}?utm_source=ig_embed&amp;utm_campaign=loading"
               data-instgrm-version="14"
             >
-              <p class="ig-blockquote-fallback">
-                <a href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Ver publicación en Instagram ${flecha("fuera")}</a>
-              </p>
             </blockquote>
           </div>
         `;
@@ -1835,14 +1847,13 @@
               <!-- Fecha del carrusel (Ignacio, 9 dic: «C»): el ícono dice la red; el tipo y la fecha van en un renglón. -->
               <span class="origin-inline is-dark${isFb ? " is-fb" : ""}">${socialNetworkIcon(red)}<span><span class="sr-only">${escapeHtml(networkLabel)} · </span>${escapeHtml(tipoLabel)} · ${escapeHtml(fechaLabel)}</span></span>
             </div>
-            <a class="ig-bar-link" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir ${flecha("fuera")}</a>
           </div>
           ${stageMarkup}
           <div class="ig-card-summary">
             <span class="ig-fallback-kicker">${escapeHtml(fechaLabel)} · ${escapeHtml(networkLabel)} · ${escapeHtml(tipoLabel)}</span>
             <h3>${escapeHtml(post.titulo)}</h3>
             <p>${escapeHtml(fallbackText)}</p>
-            <a class="btn-secondary ig-fallback-cta" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir en ${escapeHtml(networkLabel)} ${flecha("fuera")}</a>
+            <a class="btn-secondary ig-fallback-cta" href="${escapeHtml(permalink)}" target="_blank" rel="noopener noreferrer">Abrir en ${escapeHtml(networkLabel)}<span class="sr-only">: ${escapeHtml(post.titulo)}</span> ${flecha("fuera")}</a>
           </div>
         </article>
       `;
@@ -1914,6 +1925,7 @@
 
           <div class="redes-more-bar">
             <p class="redes-sigue">Síguenos en ${REDES_MACA.map((r) => `<a href="${r.url}" target="_blank" rel="noopener noreferrer">${r.nombre}</a>`).join(" · ")}</p>
+            <p class="redes-sigue redes-privacidad">Las publicaciones se cargan desde Instagram y Facebook, que pueden usar cookies.</p>
           </div>
         </div>
       </section>
@@ -1922,15 +1934,15 @@
         <div class="container chapter-next-grid">
           <button type="button" class="chapter-next-link" data-switch-view="nosotras">
             <span>
-              <span class="chapter-next-kicker">Mayra y Stephanie</span>
+              <span class="chapter-next-kicker">Daniela y Stephanie</span>
               <span class="chapter-next-title">Conoce quiénes hacen MACA</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
           <button type="button" class="chapter-next-link" data-switch-view="home">
             <span>
-              <span class="chapter-next-kicker">22 diseños y 3D</span>
-              <span class="chapter-next-title">Volver al catálogo de ramos</span>
+              <span class="chapter-next-kicker">${totalRamosHtml()} diseños y 3D</span>
+              <span class="chapter-next-title">Volver a los ramos</span>
             </span>
             <span class="chapter-next-arrow" aria-hidden="true">${flecha("derecha")}</span>
           </button>
@@ -4553,6 +4565,14 @@
         snapToCard: false,
         tiltCards: false,
         maxPull: 42
+      });
+    }
+
+    const marqueeToggle = rootEl.querySelector("#marquee-toggle");
+    if (marqueeToggle) {
+      marqueeToggle.addEventListener("click", () => {
+        const pausada = marqueeToggle.closest(".dual-marquee").classList.toggle("is-paused");
+        marqueeToggle.setAttribute("aria-label", pausada ? "Mover las frases" : "Pausar las frases");
       });
     }
 

@@ -375,6 +375,7 @@ const GALLERY_ROWS = [
   '|---|---|---|---|---|---|---|---|',
   '| P-05 | Detalle del pedido, F-08 | A, B, C | B | Delegación: menos toques | Gemini y kimi | Ninguna | programada |',
   '| P-12 | Cobrar, F-07 | A, B | A | Delegación: la de la casa | ChatGPT y argon | Ninguna | prototipo |',
+  '| L-02 | Landing: vista previa | A, B, C | C | Delegación: la miniatura cuadrada | gemma-26b | Ninguna | programada |',
 ].join('\n');
 
 test('una elección por delegación pasa con su fila de galería y no pasa sin número, sin fila o sin decidir (#227)', () => {
@@ -388,6 +389,12 @@ test('una elección por delegación pasa con su fila de galería y no pasa sin n
   const noNumber = [];
   validateDesignAudit(['documentation', 'ui'], delegate('Elegido por delegación: estructura B'), noNumber, '2026-12-10', GALLERY_ROWS);
   assert.match(noNumber.join('\n'), /número de galería/);
+  const landing = [];
+  validateDesignAudit(['documentation', 'ui'], delegate('Elegido por delegación: imagen C, galería L-02'), landing, '2026-12-11', GALLERY_ROWS);
+  assert.deepEqual(landing, []);
+  const landingNoRow = [];
+  validateDesignAudit(['documentation', 'ui'], delegate('Elegido por delegación: imagen C, L-09'), landingNoRow, '2026-12-11', GALLERY_ROWS);
+  assert.match(landingNoRow.join('\n'), /L-09 no tiene su fila/);
   const noRow = [];
   validateDesignAudit(['documentation', 'ui'], delegate('Elegido por delegación: estructura B, P-99'), noRow, '2026-12-10', GALLERY_ROWS);
   assert.match(noRow.join('\n'), /P-99 no tiene su fila/);

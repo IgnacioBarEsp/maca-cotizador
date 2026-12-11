@@ -12,6 +12,7 @@ export const PRIVATE_SOURCE_DIRS = [
   'landing/assets/ramos-norm',
   'landing/assets/3d-web-v2',
   'landing/assets/resenas',
+  'landing/assets/compartir',
   'landing/assets/fotos/maca-ig',
   'landing/assets/3d-crudo',
   'landing/assets/3d-proyectado',
@@ -164,6 +165,7 @@ function validateDeclaredSurfaces(repositoryRoot, change, errors) {
 // Desde #216 (9 dic 2026) un change ui nuevo registra la «Revisión visual» del sistema de diseño (08): una tabla
 // con las cuatro preguntas respondidas y la elección. Desde #227 la elección puede ser de Ignacio o por delegación; la
 // segunda lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md) para que Ignacio la vea y la cambie.
+// Desde #259 las pantallas de la landing usan L-NN en la misma galería; P-NN queda para la app.
 // Los changes creados antes conservan la regla de la
 // prueba en frío y el primer vistazo (#150, #154), para no bloquear lo que ya estaba en curso.
 export const VISUAL_REVIEW_FROM = '2026-12-09';
@@ -171,16 +173,16 @@ const FOUR_QUESTIONS = [['huecos', /huecos?/i], ['alcance', /alcance/i], ['símb
 const VISUAL_REVIEW = /revisi[oó]n visual/i;
 const CHOSEN = /elegid[oa] por (Ignacio|delegaci[oó]n)/i;
 const DELEGATED = /elegid[oa] por delegaci[oó]n/i;
-const GALLERY = /\bP-\d{2,}\b/g;
+const GALLERY = /\b[PL]-\d{2,}\b/g;
 // #227, M2 de la revisión: sinónimos de «todavía no se eligió».
 const PENDING = /pendiente|por elegir|sin elegir|falta elegir|por decidir|sin decidir|por definir|a definir|\btbd\b/i;
 export const GALLERY_FILE = path.join('docs', 'residencia', 'ux', '11-galeria.md');
 
-// #227, M1 de la revisión: los números P-NN que tienen su fila en la galería.
+// #227, M1 de la revisión: los números P-NN (y L-NN de la landing, #259) que tienen su fila en la galería.
 export function galleryNumbers(galleryText) {
   const numbers = new Set();
   for (const line of String(galleryText ?? '').split(/\r?\n/)) {
-    const match = /^\|\s*(P-\d{2,})\s*\|/.exec(line.trim());
+    const match = /^\|\s*([PL]-\d{2,})\s*\|/.exec(line.trim());
     if (match) numbers.add(match[1]);
   }
   return numbers;
@@ -246,7 +248,7 @@ function visualReviewProblems(evidenceText, galleryText) {
   for (const text of delegated) {
     const numbers = String(text).match(GALLERY) ?? [];
     if (numbers.length === 0) {
-      problems.push('Una elección por delegación lleva su número de galería (P-NN, docs/residencia/ux/11-galeria.md), para que Ignacio pueda cambiarla (#227).');
+      problems.push('Una elección por delegación lleva su número de galería (P-NN, o L-NN en la landing; docs/residencia/ux/11-galeria.md), para que Ignacio pueda cambiarla (#227).');
     }
     for (const number of numbers.filter((value) => !listed.has(value))) {
       problems.push(`${number} no tiene su fila en docs/residencia/ux/11-galeria.md: una elección por delegación se registra en la galería antes de archivar (#227).`);

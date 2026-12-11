@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "polish-landing-share-and-seo",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Landing L-02 (#259): imagen para compartir de 1200 × 630, 404 con rutas desde la raíz, lo esencial de tres apartados en el HTML, pausa de la franja y JSON-LD sin horario. La revisión de código en 7bd9dd3 no encontró Blocker ni Major. Las direcciones propias por apartado, el contenido sin JavaScript que sigue oculto y el horario que MACA debe confirmar son alcance pendiente, anotado en E-060, no deuda técnica de este cambio."
+}
