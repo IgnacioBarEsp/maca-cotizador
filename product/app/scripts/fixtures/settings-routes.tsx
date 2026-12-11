@@ -17,7 +17,7 @@ import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
 import { selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
-import { createSpecialDatesStore, withDateOff, withoutSpecialDate, withSpecialDate, withSpecialDateBack, type SpecialDate } from '../../src/specialDates/dates';
+import { createSpecialDatesStore, saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../../src/specialDates/dates';
 import { planSpecialDateReminders } from '../../src/specialDates/notifications';
 import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
@@ -229,7 +229,8 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     saveSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDate(current, date)),
     turnSpecialDate: (id: string, on: boolean) => dateStore.save((current) => withDateOff(current, id, !on)),
     removeSpecialDate: (id: string) => dateStore.save((current) => withoutSpecialDate(current, id)),
-    bringBackSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDateBack(current, date)),
+    // True only when the date is in the list once saved, as in the app (r3).
+    bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
     erasingFailed: new Map(),
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,

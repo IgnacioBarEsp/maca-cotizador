@@ -142,7 +142,7 @@ El registro declara 38. Cada una tiene una vuelta atrás:
 | Inversa a la vista | 5 | − y +; «Deshacer la carga»; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
 | **Sin vuelta atrás** | 0 | — |
 
-Las cuatro que quedaban sin vuelta atrás para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) tienen «Deshacer» desde P-07 ([#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256)). «Restaurar fechas de México» ya no existe: cada fecha de México se apaga con su interruptor.
+De las cuatro que quedaban sin vuelta atrás para [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141), tres tienen «Deshacer» desde P-07 ([#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256)): «Quitar fecha», «Quitar aviso» y «Descartar cambios» de Precios. La cuarta, «Restaurar fechas de México», ya no existe: cada fecha de México se apaga con su interruptor. «Borrar …» de Tu cuenta es nueva en P-07 y nace con «Deshacer».
 
 ## Auditoría histórica del 9 de diciembre
 
@@ -174,6 +174,6 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final. P-03 deja los precios de la regla a la vista bajo el precio final y «Quitar» en cada línea, con 6 toques en el caso usual y 15 en el largo.
 
-Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta». P-06 (#253) lleva F-01 a 9 y F-05 a 3 · 10: el botón de la tarjeta es siempre el siguiente paso y nada afirma un envío que el teléfono no puede confirmar. P-07 (#256) lleva F-14 a 4 toques y da «Deshacer» a las cuatro acciones de F-12, F-14 y F-16 que no tenían vuelta atrás.
+Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo. P-05 (#250) lleva F-10 a 4 · 13 y ya no deja una ficha a medias: buscar encuentra o crea, y la ficha nace solo con «Guardar clienta». P-06 (#253) lleva F-01 a 9 y F-05 a 3 · 10: el botón de la tarjeta es siempre el siguiente paso y nada afirma un envío que el teléfono no puede confirmar. P-07 (#256) lleva F-14 a 4 toques y da «Deshacer» a tres de las cuatro acciones de F-12, F-14 y F-16 que no tenían vuelta atrás; la cuarta, «Restaurar fechas de México», desaparece.
 
 **Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).

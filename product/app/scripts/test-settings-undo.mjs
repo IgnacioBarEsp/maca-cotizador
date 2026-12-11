@@ -201,8 +201,9 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         assert.equal(await undo.count(), 0, 'al salir de Ajustes ya no hay «Deshacer»');
       });
 
-      await step('lo guardado por la versión anterior se conserva y lo quitado vuelve apagado', async () => {
+      await step('lo guardado por la versión anterior se importa una vez y lo quitado vuelve apagado', async () => {
         await page.goto(url + '/?fechas-guardadas');
+        await page.evaluate(() => localStorage.clear());
         await page.evaluate(() => localStorage.setItem('maca-special-dates-v1', JSON.stringify({ enabled: true, dates: [
           { id: 'dia-madres', name: 'Día de las Madres', month: 5, day: 9 },
           { id: 'propia', name: 'Boda ficticia', month: 12, day: 30, custom: true }] })));
@@ -218,8 +219,28 @@ test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 600_000 }, async (su
         await open('?fechas-guardadas');
         assert.equal(await toggle('Avisar de Navidad, 25 de diciembre').getAttribute('aria-checked'), 'true');
         assert.equal(await toggle('Avisar de Boda ficticia, 30 de diciembre').getAttribute('aria-checked'), 'false');
-        const old = await page.evaluate(() => JSON.parse(localStorage.getItem('maca-special-dates-v1')).dates.map(({ id }) => id));
-        assert.ok(old.includes('navidad') && !old.includes('propia'), 'la versión anterior no avisaría de la apagada');
+        const keys = await page.evaluate(() => ({
+          old: JSON.parse(localStorage.getItem('maca-special-dates-v1')).dates.map(({ id }) => id),
+          now: JSON.parse(localStorage.getItem('maca-special-dates-v2')),
+        }));
+        assert.deepEqual(keys.old, ['dia-madres', 'propia'], 'la clave vieja no se vuelve a escribir');
+        assert.equal(keys.now.version, 2);
+        assert.ok(keys.now.dates.some(({ id, off }) => id === 'propia' && off === true), 'la clave nueva guarda la apagada');
+      });
+
+      await step('una clave nueva dañada muestra lo rescatado y pide revisarlo', async () => {
+        await page.goto(url + '/?fechas-guardadas');
+        await page.evaluate(() => localStorage.clear());
+        await page.evaluate(() => localStorage.setItem('maca-special-dates-v2', '{"version":2,"enabled":true,"dates":[{"id":"propia","name":"Boda ficticia","month":12,"day":30,"custom":true},{"id":"rota","na'));
+        await open('?fechas-guardadas');
+        const review = text('No pude leer todas tus fechas guardadas. Revísalas: lo que cambies se guarda de nuevo.');
+        await review.waitFor();
+        await toggle('Avisar de Boda ficticia, 30 de diciembre').waitFor();
+        await shot('fechas-revisar', review);
+        assert.match(await page.evaluate(() => localStorage.getItem('maca-special-dates-v2')), /"na$/, 'abrir no la sobrescribe');
+        await toggle('Avisar de Navidad, 25 de diciembre').click();
+        await text(/^2 con aviso/).waitFor();
+        assert.equal(await review.count(), 0, 'al guardar desaparece el aviso');
       });
 
       await step('con 30 fechas suyas dice por qué no cabe otra, y quitar una deja agregar', async () => {

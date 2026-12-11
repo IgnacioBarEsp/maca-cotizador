@@ -85,6 +85,9 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
       <Toggle heading label="Fechas especiales" value={enabled} disabled={!supported}
         hint={!supported ? 'Solo en la app del teléfono' : api.specialDateReminderStatus === 'denied' && enabled ? undefined : specialDatesDatum(state, new Date())}
         onChange={(value) => void write(() => api.toggleSpecialDates(value))} />
+      {state.review && (
+        <Notice>No pude leer todas tus fechas guardadas. Revísalas: lo que cambies se guarda de nuevo.</Notice>
+      )}
       {enabled && api.specialDateReminderStatus === 'denied' && (
         <Notice>Permite los avisos de MACA en los ajustes del teléfono para recibirlos.</Notice>
       )}
@@ -115,8 +118,10 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
           onPress={() => setExpanded((current) => !current)} />
       )}
       {failed && <Notice tone="error">No pude guardar el cambio. Vuelve a intentarlo.</Notice>}
-      {noRoom !== '' && <Notice>No volvió {noRoom}: ya tienes {MAX_SPECIAL_DATES} fechas tuyas.</Notice>}
-      {!canAddSpecialDate(state) ? <Text style={styles.small}>Ya tienes {MAX_SPECIAL_DATES} fechas tuyas. Quita una para agregar otra.</Text> : (
+      {!canAddSpecialDate(state) ? (
+        // One line says why no other date fits, also when a «Deshacer» found the list full (r4).
+        <Text style={styles.small}>{noRoom !== '' ? `No volvió ${noRoom}: ya` : 'Ya'} tienes {MAX_SPECIAL_DATES} fechas tuyas. Quita una para agregar otra.</Text>
+      ) : (
         <Tap wide instant style={styles.add} accessibilityLabel="Agregar fecha especial" onPress={() => setEditing('new')}>
           <Icon name="plus" size={18} tint={color.ink} />
           <Text style={styles.name}>Agregar fecha</Text>
