@@ -27,12 +27,13 @@ import {
   type PushResponse,
 } from './types';
 import {
-  ANONYMIZED,
   IMAGE_META_PREFIX,
   IMAGE_QUEUE_META,
-  anonymizedKeys,
+  clearedRecords,
   imagesInUse,
   isAnonymized,
+  isSettled,
+  opRecords,
   redactConflict,
   redactFailed,
   referenceImages,
@@ -335,8 +336,9 @@ export class SyncEngine {
     // Push before pull. Ops behind a visible failed op of the same record are held, the rest continue.
     for (;;) {
       const pending = await this.store.listPending();
-      // A personal datum on an anonymized record is refused for good: there is nothing to correct first (#222).
-      const held = new Set((await this.store.listFailed()).filter((entry) => entry.reason !== ANONYMIZED || entry.op.kind !== 'update')
+      // Once the server anonymized the record there is nothing to correct first, and the answer to what waits is what
+      // finishes the cleanup of this device (#222).
+      const held = new Set((await this.store.listFailed()).filter((entry) => !isSettled(entry))
         .map((entry) => recordKey(entry.op.entity, entry.op.entityId)));
       const ordersEnabled = await this.ordersEnabled();
       const batch = pending.filter(({ op }) => (ordersEnabled || !isOrderWrite(op.entity)) && !held.has(recordKey(op.entity, op.entityId))).slice(0, PUSH_BATCH_LIMIT);
@@ -370,6 +372,8 @@ export class SyncEngine {
       // A record with pending local ops is not overwritten; its ack will carry the server state.
       const pendingKeys = new Set((await this.store.listPending()).flatMap(({ op }) => mutationKeys(op)));
       const records = body.records.filter((record) => !pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
+      // Anonymized meanwhile: the unsent ops stay, but a rejection must not keep them, nor its own data, waiting (#222).
+      const withheld = body.records.filter((record) => isAnonymized(record) && pendingKeys.has(recordKey(record.entity, record.id))).map(fromRemote);
       const serverHigh = Math.max(Number((await this.store.getMeta(META.folioServerHigh)) ?? '0'), body.folioHighWater);
       const meta: Record<string, string | null> = {
         [META.cursor]: String(body.nextCursor),
@@ -378,7 +382,7 @@ export class SyncEngine {
         ...(!body.hasMore && { [META.lastPullAt]: new Date().toISOString() }),
       };
       // A deletion or the retention also clears what is kept apart from the record, in the same transaction (D-019).
-      Object.assign(meta, await this.personalTraces(records));
+      Object.assign(meta, await this.personalTraces(records, withheld));
       const restored = body.records.find((record) => record.entity === 'setting' && record.id === SETTING_ID);
       const conflicts: Conflict[] = [];
       if (restored) {
@@ -408,7 +412,7 @@ export class SyncEngine {
         }
         if (proposals.length) meta[META.restoredPricingOps] = null;
       }
-      await this.store.applyPullPage(records, meta, conflicts);
+      await this.store.applyPullPage(records, meta, conflicts, withheld);
       report.conflicts += conflicts.length;
       report.pulled += records.length;
       cursor = body.nextCursor;
@@ -488,28 +492,29 @@ export class SyncEngine {
       );
     }
     // A rejected op takes its personal fields with it when the server already anonymized the record (#222).
-    const anonymized = new Set(results.flatMap(({ record }) =>
-      record && isAnonymized(record) ? [recordKey(record.entity, record.id)] : []));
+    const anonymized = clearedRecords([...latest.values()].filter(isAnonymized));
+    const withheld = [...anonymized].filter(([key]) => stillPending.has(key)).map(([, record]) => record);
     await this.store.applyPushResults({
       removeOpIds,
       records,
       conflicts: conflicts.map((conflict) => redactConflict(conflict, anonymized) ?? conflict),
       failed: failed.map((entry) => redactFailed(entry, anonymized) ?? entry),
-      meta: await this.personalTraces(records, batch.map(({ op }) => op)),
+      withheld,
+      meta: await this.personalTraces(records, withheld, batch.map(({ op }) => op)),
     });
   }
 
   /**
    * What must leave `meta` together with the given records when they arrive deleted or anonymized: the copy in
    * "recuperados" and the reference images that nothing else shows. A catalog photo, an image of another record and a
-   * photo still waiting to be uploaded stay.
+   * photo still waiting to be uploaded stay. A `withheld` record keeps what its unsent ops and its local view show.
    */
-  private async personalTraces(incoming: LocalRecord[], answered: Operation[] = []): Promise<Record<string, string | null>> {
+  private async personalTraces(incoming: LocalRecord[], withheld: LocalRecord[] = [], answered: Operation[] = []): Promise<Record<string, string | null>> {
     const deleted = tombstoneKeys(incoming);
-    const cleared = new Set([...deleted, ...anonymizedKeys(incoming)]);
+    const cleared = new Set([...clearedRecords([...incoming, ...withheld]).keys()]);
     if (cleared.size === 0) return {};
     const meta: Record<string, string | null> = {};
-    const anonymizedAt = new Map(incoming.filter(isAnonymized).map((record) =>
+    const anonymizedAt = new Map([...incoming, ...withheld].filter(isAnonymized).map((record) =>
       [recordKey(record.entity, record.id), String(record.fields.anonymizedAt)]));
     const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
     const kept = recovered
@@ -521,23 +526,26 @@ export class SyncEngine {
     if (JSON.stringify(kept) !== JSON.stringify(recovered)) meta[META.recovered] = JSON.stringify(kept);
 
     const before = await this.store.listRecords();
+    const conflicts = await this.store.listConflicts();
     const traces = [
       ...answered,
       ...(await this.store.listFailed()).map(({ op }) => op),
-      ...(await this.store.listConflicts()).flatMap(({ op, current }) => [op, { entity: current.entity, entityId: current.id, fields: current.fields }]),
-    ].map((op) => ({ key: recordKey(op.entity, op.entityId), fields: op.fields }));
-    const sources = [
-      ...before.map((record) => ({ key: recordKey(record.entity, record.id), fields: record.fields })),
+      ...conflicts.map(({ op }) => op),
+    ].flatMap(opRecords);
+    const shown = before.map((record) => ({ key: recordKey(record.entity, record.id), fields: record.fields }));
+    const apart = [
       ...recovered.map((entry) => ({ key: recordKey(entry.entity, entry.id), fields: entry.fields })),
       ...traces,
+      ...conflicts.map(({ current }) => ({ key: recordKey(current.entity, current.id), fields: current.fields })),
     ];
-    const leaving = new Set(sources.filter(({ key }) => cleared.has(key)).flatMap(({ fields }) => referenceImages(fields)));
+    const leaving = new Set([...shown, ...apart].filter(({ key }) => cleared.has(key)).flatMap(({ fields }) => referenceImages(fields)));
     if (leaving.size === 0) return meta;
     const arriving = new Set(incoming.map((record) => recordKey(record.entity, record.id)));
     const inUse = new Set([
       ...incoming.flatMap((record) => imagesInUse(record.fields)),
-      ...sources.filter(({ key }) => !arriving.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
-      ...(await this.store.listPending()).filter(({ op }) => !answered.some(({ opId }) => opId === op.opId)).flatMap(({ op }) => imagesInUse(op.fields)),
+      ...shown.filter(({ key }) => !arriving.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...apart.filter(({ key }) => !arriving.has(key) && !cleared.has(key)).flatMap(({ fields }) => imagesInUse(fields)),
+      ...(await this.store.listPending()).filter(({ op }) => !answered.some(({ opId }) => opId === op.opId)).flatMap(({ op }) => opRecords(op)).flatMap(({ fields }) => imagesInUse(fields)),
       ...referenceImages({ imageKeys: await this.store.getMeta(IMAGE_QUEUE_META) }),
     ]);
     for (const key of leaving) if (!inUse.has(key)) meta[IMAGE_META_PREFIX + key] = null;

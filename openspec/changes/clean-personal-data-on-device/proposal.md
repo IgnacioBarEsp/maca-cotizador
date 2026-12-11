@@ -6,7 +6,7 @@ El plazo de conservación solo se cumple si el dato sale de todos los lugares do
 
 - Al recibir un registro anonimizado, el teléfono quita sus datos personales también de los cambios rechazados, los conflictos y los «recuperados», en la misma transacción.
 - Al recibir un registro anonimizado o borrado, quita las imágenes de referencia que ya no usa ningún otro registro, operación pendiente, foto del catálogo ni cola de subida. Borrar desde el propio teléfono hace lo mismo.
-- Un cambio rechazado porque el registro ya está anonimizado se guarda sin el dato, no pide volver a guardar y no retiene las ediciones siguientes.
+- Un cambio rechazado porque el registro ya está anonimizado se guarda sin el dato, dice que pasó el plazo y no retiene las ediciones siguientes. Un rechazo anterior tampoco las retiene una vez vencido el registro.
 - Un pago o una venta sin guardar conserva su monto y su motivo.
 - Abrir la app sin un teléfono vinculado borra la credencial y las imágenes compartidas que una desconexión interrumpida haya dejado.
 - Las fotos en memoria se sueltan al cambiar de sesión. SQLite sobrescribe lo borrado (`secure_delete`).
@@ -20,7 +20,7 @@ El plazo de conservación solo se cumple si el dato sale de todos los lugares do
 
 ## Impact
 
-Protocolo compartido (motor, contrato y los tres almacenes), apertura de sesión y un aviso existente. No cambian el esquema, la versión del protocolo, el Worker, las dependencias ni ninguna pantalla. El texto del aviso reutiliza una frase que la app ya dice.
+Protocolo compartido (motor, contrato y los tres almacenes), apertura de sesión y un aviso existente. No cambian el esquema, la versión del protocolo, el Worker, las dependencias ni ninguna pantalla. Un aviso existente cambia de texto: dice que pasó el plazo.
 
 ## Non-Goals
 

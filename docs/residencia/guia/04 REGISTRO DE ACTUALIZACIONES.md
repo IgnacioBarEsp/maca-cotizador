@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 11 de diciembre de 2026: los datos personales vencidos también salen del teléfono
 
-- **Retención en el dispositivo (#222).** Cuando vence el plazo de una ficha, un pedido o una cotización, el teléfono quita también las copias que guardaba aparte: lo escrito en un cambio rechazado, los conflictos y las imágenes descargadas. Lo que no se ha enviado no se borra. Está en revisión; faltan la lectura adversarial y la prueba en Android. La evidencia está en [E-058](../evidence/E-058-device-personal-data.md).
+- **Retención en el dispositivo (#222).** Cuando vence el plazo de una ficha, un pedido o una cotización, el teléfono quita también las copias que guardaba aparte: lo escrito en un cambio rechazado, los conflictos y las imágenes descargadas. Lo que no se ha enviado no se borra. Falta la prueba en Android. La evidencia está en [E-058](../evidence/E-058-device-personal-data.md).
 
 ## 10 de diciembre de 2026: Clientas, rediseñada por su flujo
 

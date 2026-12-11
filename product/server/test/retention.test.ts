@@ -123,6 +123,19 @@ describe('retención y anonimización (#97)', () => {
     expect(kept).not.toMatch(/Ficticia|Portón|Feliz|Hermana|\+5235|tulipanes/);
   });
 
+  it('un pedido editado sin conexión y vencido llega al aviso del plazo, sin el dato (#222, revisión)', async () => {
+    await put('order', 'p-sin-red', deliveredOrder(31));
+    const device = await newClient();
+    await device.engine.sync();
+    await device.engine.update('order', 'p-sin-red', { recipientName: 'Destinataria Ficticia Corregida' });
+    await runRetention(env, step);
+    expect(await device.engine.sync()).toMatchObject({ state: 'synced', conflicts: 1, pending: 0 });
+    const [conflict] = await device.store.listConflicts();
+    // conflictNotice reads this field to say that the period ended.
+    expect(conflict?.current.fields.anonymizedAt).toBeTruthy();
+    expect(JSON.stringify([conflict, await device.store.getRecord('order', 'p-sin-red')])).not.toContain('Ficticia');
+  });
+
   it('purga las imágenes de cotizaciones vencidas sin tocar una foto del catálogo', async () => {
     const [shared, rejected, sentOld, sentRecent, draft, accepted] = Array.from({ length: 6 }, imageKey) as [string, string, string, string, string, string];
     await put('model', 'ramo-catalogo', { ...author, createdAt: ago(400), name: 'Ramo del catálogo', recipe: '[]', active: true, photoKey: shared });

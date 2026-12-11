@@ -230,6 +230,22 @@ export const contractCases: ContractCase[] = [
     },
   },
   {
+    name: 'un registro anonimizado que aún no puede reemplazar al local solo limpia su rechazo',
+    async run(store) {
+      await store.saveLocalMutation(client('c1', 'Nombre ficticio'), { ...clientOp('op-1', 'c1'), fields: { name: 'Nombre ficticio' } });
+      await store.saveLocalMutation(client('c1', 'Nombre ficticio'), { ...clientOp('op-2', 'c1'), fields: { name: 'Sin enviar' } });
+      const [first] = await store.listPending();
+      check(first, 'falta la operación de prueba');
+      await store.applyPushResults({ removeOpIds: [], records: [], conflicts: [], failed: [{ ...first, reason: 'bad_fields:name', record: null }] });
+      const clean = { ...client('c1', ''), seq: 30, fields: { anonymizedAt: '2026-12-10T00:00:00.000Z' } };
+      await store.applyPullPage([], { cursor: '30' }, [], [clean]);
+      const [failed] = await store.listFailed();
+      check(failed?.reason === 'anonymized' && failed.op.fields.name === undefined && failed.record?.seq === 30, 'el rechazo conserva el dato o no dice que el registro ya se limpió');
+      check((await store.getRecord('client', 'c1'))?.fields.name === 'Nombre ficticio', 'reemplazó un registro con cambios sin enviar');
+      check((await store.listPending()).map(({ op: { fields } }) => fields.name).join() === 'Sin enviar', 'tocó una operación que no se ha enviado');
+    },
+  },
+  {
     name: 'un push guarda y borra metadatos en la misma transacción',
     async run(store) {
       await store.setMeta({ 'img:a': 'imagen', cursor: '1' });

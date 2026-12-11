@@ -14,6 +14,6 @@
 - [x] 2.2 Recorrer en Edge la retención, la desconexión y «Olvidé mi clave» con la sesión real y un servidor simulado.
 - [x] 2.3 Ejecutar OpenSpec estricto.
 - [ ] 2.4 Probar en un teléfono Android la desconexión interrumpida y `secure_delete` sobre SQLCipher.
-- [ ] 2.5 Elegir el texto del aviso y registrarlo en la galería; sin eso `residency:state:check` da FAIL.
-- [ ] 2.6 Completar la revisión adversarial de código y diseño desde un contexto limpio.
+- [ ] 2.5 Registrar en la galería, al fusionar, la fila P-10 del aviso (variante A, elegida por delegación); sin eso `residency:state:check` da FAIL.
+- [x] 2.6 Completar la revisión adversarial en contexto limpio: 0 Blocker, 2 Major, 9 Minor y 2 Question. Corregir M1 con una prueba que falla antes; M2 pasa a #262.
 - [ ] 2.7 Ensayar el rollback y ejecutar el gate de archivo.

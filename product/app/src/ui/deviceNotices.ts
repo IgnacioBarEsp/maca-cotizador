@@ -33,6 +33,9 @@ export function quoteProblem(reason: string): string | undefined {
   }
 }
 
+/** The retention cleared the record: it has no name to show and saving again is not possible (#222). */
+const expired = (entity: EntityName) => `${entityNames[entity]}. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.`;
+
 export function failedChangeNotice({ op, reason, record }: FailedOp): string {
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return 'Pago. Este pago ya quedó anotado. Revísalo en Pedidos.';
@@ -41,8 +44,7 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
     || (op.initialPayment && reason === 'missing_order_payment')) {
     return 'Pago. Este pago no se sumó. Revísalo en Pedidos.';
   }
-  // The retention cleared the record: it has no name to show and saving again is not possible (#222).
-  if (reason === ANONYMIZED && op.kind === 'update') return `${entityNames[op.entity]}. Se quedó lo que ya estaba guardado.`;
+  if (reason === ANONYMIZED && op.kind === 'update') return expired(op.entity);
   const name = subject(op.entity, op.fields, record?.fields);
   const [, field, detail] = reason.split(':');
   let recovery = 'Abre lo que estabas editando, revisa tus cambios y vuelve a guardar.';
@@ -65,6 +67,8 @@ export function failedChangeNotice({ op, reason, record }: FailedOp): string {
 }
 
 export function conflictNotice({ op, current }: Conflict): string {
+  // The server compares revisions before it looks at the retention, so an order edited offline ends here.
+  if (op.kind === 'update' && op.entityId === current.id && current.fields.anonymizedAt) return expired(op.entity);
   const name = subject(op.entity, op.fields, current.fields);
   const recovery = op.entity === 'quote'
     ? 'Se guardó la versión que llegó primero. Ábrela para revisar qué quedó.'

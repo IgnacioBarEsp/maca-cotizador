@@ -39,6 +39,8 @@ export interface PushResultsCommit {
   conflicts: Conflict[];
   /** Ops the server rejected as invalid move from the outbox to the visible failed list. */
   failed: FailedOp[];
+  /** See applyPullPage. */
+  withheld?: LocalRecord[];
   /** Applied in the same transaction; null deletes the entry. */
   meta?: Record<string, string | null>;
 }
@@ -51,7 +53,7 @@ export interface PushResultsCommit {
  * a deletion (D-019). The conflicts and failed ops a push commit adds itself stay visible.
  * Whenever applyPushResults or applyPullPage writes an anonymized record, the same transaction takes the
  * personal fields out of the conflicts and failed ops of that record that existed before the call; they stay
- * visible, without the data (retention.ts, #222).
+ * visible, without the data (retention.ts, #222). The winner named by a conflict also loses it when it is deleted.
  */
 export interface RecordStore {
   /** Upserts all companion records, appends the op and applies meta in one transaction. */
@@ -65,8 +67,11 @@ export interface RecordStore {
   setMeta(entries: Record<string, string | null>): Promise<void>;
   /** Rejects the whole commit, writing nothing, when a failed op is not in the outbox. */
   applyPushResults(commit: PushResultsCommit): Promise<void>;
-  /** Stores a pull page, its cursor and any proposals attached to records restored on that page. */
-  applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts?: Conflict[]): Promise<void>;
+  /**
+   * Stores a pull page, its cursor and any proposals attached to records restored on that page. `withheld` are
+   * anonymized records that cannot replace the local one yet because it has unsent ops: only their traces are cleaned.
+   */
+  applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts?: Conflict[], withheld?: LocalRecord[]): Promise<void>;
   /**
    * Replaces every record with the given ones and drops the given op ids from the outbox, the failed
    * list and the conflicts; used after a dataset epoch change.

@@ -11,7 +11,7 @@ Every day, before the backup, the Worker SHALL clear these fields with the perio
 
 Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL delete the reference images from KV, never a catalog photo. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit or that budget leaves records for the next run. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
 
-When a device receives an anonymized record it SHALL remove, in the same write, the personal fields kept in the rejected changes, the conflicts and the recovered copy of that record. When it receives or makes a deletion, or receives an anonymized record, it SHALL remove the stored reference images of that record that no other record, operation, catalog photo or upload queue uses. It SHALL NOT remove an unsent operation, a photo waiting to be uploaded, or the amount and reason of an unsaved payment. A rejected change and a conflict SHALL stay visible without the personal data. If the write fails, nothing SHALL change and the next sync SHALL finish the cleanup. An update refused as `anonymized` SHALL NOT hold later updates of the same record, and its notice SHALL NOT ask to save it again.
+When a device receives an anonymized record it SHALL remove, in the same write, the personal fields kept in the rejected changes, the conflicts and the recovered copy of that record. When it receives or makes a deletion, or receives an anonymized record, it SHALL remove the stored reference images of that record that no other record, operation, catalog photo or upload queue uses. It SHALL NOT remove an unsent operation, a photo waiting to be uploaded, or the amount and reason of an unsaved payment. A rejected change and a conflict SHALL stay visible without the personal data. If the write fails, nothing SHALL change and the next sync SHALL finish the cleanup. Once the server anonymized a record, a rejected change of it SHALL NOT hold its later updates: the device SHALL send them on the next sync and finish the cleanup with the answer. The notice of an update refused or in conflict because the record is anonymized SHALL say that the retention period ended and that the change can no longer be saved. A downloaded image SHALL be stored only while a record uses it.
 
 #### Scenario: A delivered order passes its retention period
 - **WHEN** an order was delivered longer ago than the recipient retention period
@@ -46,6 +46,11 @@ When a device receives an anonymized record it SHALL remove, in the same write, 
 - **WHEN** a record is anonymized while the phone has an unsent change of it
 - **THEN** the unsent change stays until the server answers
 - **AND** once it is refused, the phone keeps neither the personal data nor the record as it was, and later changes are sent.
+
+#### Scenario: An unresolved rejection has another change behind it
+- **WHEN** the anonymized record arrives while the phone shows a rejected change of it and holds a later unsent one
+- **THEN** the rejected change loses its personal data and the unsent one stays
+- **AND** the next sync sends it, the server saves what it still accepts, and the phone keeps no personal data.
 
 #### Scenario: The cleanup is interrupted
 - **WHEN** the write that cleans the device fails halfway

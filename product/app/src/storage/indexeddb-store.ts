@@ -11,7 +11,7 @@ import {
   type PushResultsCommit,
   type RecordStore,
 } from '../../../shared/src/protocol/store';
-import { anonymizedKeys, redactConflict, redactFailed } from '../../../shared/src/protocol/retention';
+import { clearedRecords, redactConflict, redactFailed } from '../../../shared/src/protocol/retention';
 import type { EntityName, Fields, Operation, RemoteRecord } from '../../../shared/src/protocol/types';
 
 const VERSION = 1;
@@ -163,10 +163,10 @@ export class IndexedDbRecordStore implements RecordStore {
   }
 
   /** The conflicts and failed ops of anonymized records without their personal fields, sealed before the transaction opens. */
-  private async redactedTraces(keys: Set<string>): Promise<{ conflicts: Conflict[]; failed: StoredFailed[] }> {
-    if (keys.size === 0) return { conflicts: [], failed: [] };
-    const conflicts = (await this.listConflicts()).flatMap((conflict) => redactConflict(conflict, keys) ?? []);
-    const failed = (await this.listFailed()).flatMap((entry) => redactFailed(entry, keys) ?? []);
+  private async redactedTraces(cleared: Map<string, LocalRecord>): Promise<{ conflicts: Conflict[]; failed: StoredFailed[] }> {
+    if (cleared.size === 0) return { conflicts: [], failed: [] };
+    const conflicts = (await this.listConflicts()).flatMap((conflict) => redactConflict(conflict, cleared) ?? []);
+    const failed = (await this.listFailed()).flatMap((entry) => redactFailed(entry, cleared) ?? []);
     return {
       conflicts: await Promise.all(conflicts.map((conflict) => this.sealConflict(conflict))),
       failed: await Promise.all(failed.map((entry) => this.sealFailed(entry))),
@@ -242,7 +242,7 @@ export class IndexedDbRecordStore implements RecordStore {
     const conflicts = await Promise.all(commit.conflicts.map((conflict) => this.sealConflict(conflict)));
     const failed = await Promise.all(commit.failed.map((entry) => this.sealFailed(entry)));
     const meta = await this.sealMeta(commit.meta ?? {});
-    const redacted = await this.redactedTraces(anonymizedKeys(commit.records));
+    const redacted = await this.redactedTraces(clearedRecords([...commit.records, ...(commit.withheld ?? [])]));
     await this.run(['outbox', 'records', 'conflicts', 'failed', 'meta'], 'readwrite', async (tx) => {
       const outbox = tx.objectStore('outbox');
       const inOutbox = new Set<string>();
@@ -265,11 +265,11 @@ export class IndexedDbRecordStore implements RecordStore {
     });
   }
 
-  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = []): Promise<void> {
+  async applyPullPage(records: LocalRecord[], meta: Record<string, string | null>, conflicts: Conflict[] = [], withheld: LocalRecord[] = []): Promise<void> {
     const stored = await Promise.all(records.map((record) => this.sealRecord(record)));
     const sealedMeta = await this.sealMeta(meta);
     const restored = await Promise.all(conflicts.map((conflict) => this.sealConflict(conflict)));
-    const redacted = await this.redactedTraces(anonymizedKeys(records));
+    const redacted = await this.redactedTraces(clearedRecords([...records, ...withheld]));
     await this.run(['records', 'meta', 'conflicts', 'failed'], 'readwrite', async (tx) => {
       for (const record of stored) tx.objectStore('records').put(record);
       await purgeTraces(tx, tombstoneKeys(records));

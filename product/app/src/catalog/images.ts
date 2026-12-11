@@ -1,7 +1,7 @@
 // Bouquet photos (D-044, ADR-001 §5.1). A photo is compressed on the device to 400 KB or less, kept in the encrypted
 // local store under a random key, and uploaded to the server when there is a connection. The bouquet record only
 // stores the key (`photoKey`), so the other device downloads the photo the first time it shows it.
-import { IMAGE_META_PREFIX, IMAGE_QUEUE_META as QUEUE_META } from '../../../shared/src/protocol/retention';
+import { IMAGE_META_PREFIX, IMAGE_QUEUE_META as QUEUE_META, imagesInUse } from '../../../shared/src/protocol/retention';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 
 export const IMAGE_MAX_BYTES = 400 * 1024;
@@ -131,6 +131,8 @@ export async function resolveImage(store: RecordStore, key: string, transport: I
   const local = await readImage(store, key);
   if (local || !transport) return local;
   const remote = await transport.getImage(key).catch(() => null);
-  if (remote) await store.setMeta({ [imageMeta(key)]: `${remote.type};${remote.base64}` });
+  // The record can be deleted, anonymized or wiped while its photo downloads: nothing would ever remove it then (#222).
+  const used = remote && (await store.listRecords()).some((record) => imagesInUse(record.fields).includes(key));
+  if (used) await store.setMeta({ [imageMeta(key)]: `${remote.type};${remote.base64}` });
   return remote;
 }

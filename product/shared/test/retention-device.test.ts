@@ -149,6 +149,61 @@ describe('el teléfono después de la retención (#222)', () => {
     expect([await device.has('a'), await device.has('b')]).toEqual([false, true]);
   });
 
+  it('un aviso sin quitar no detiene la limpieza aunque haya otra edición detrás (revisión M1)', async () => {
+    const device = await phone([remote('order', 'p1', 1, { ...person, imageKeys: listed('a') })], ['a']);
+    await device.engine.update('order', 'p1', { recipientPhone: '555 000 0001' });
+    device.answer(invalid(null, 'bad_fields:recipientPhone:telefono'));
+    await device.receive([]);
+    await device.engine.update('order', 'p1', { recipientName: 'Alma Ficticia Corregida' });
+    await device.engine.update('order', 'p1', { notes: 'Sin espinas' });
+    const sent = device.pushed.length;
+    // The rejection still holds both edits, so nothing unsent may go with the page that brings the clean order.
+    const clean = remote('order', 'p1', 7, { folio: 'D1-0001', anonymizedAt: AT });
+    expect(await device.receive([clean])).toMatchObject({ pending: 2 });
+    expect(device.pushed).toHaveLength(sent);
+    expect((await device.store.listPending()).map(({ op }) => op.fields)).toEqual([{ recipientName: 'Alma Ficticia Corregida' }, { notes: 'Sin espinas' }]);
+    expect(JSON.stringify(await device.store.listFailed())).not.toMatch(/555|Alma/);
+    expect(await device.has('a')).toBe(true);
+    // Both are sent now: the server refuses the personal one and saves the other.
+    device.answer((ops) => ops.map((op) => ('notes' in op.fields
+      ? { opId: op.opId, status: 'applied', record: { ...clean, seq: 8, fields: { ...clean.fields, notes: 'Sin espinas' } } }
+      : { opId: op.opId, status: 'invalid', reason: 'anonymized', record: clean }) as OpResult));
+    expect(await device.receive([])).toMatchObject({ pushed: 1, pending: 0 });
+    expect(await device.kept()).not.toMatch(/555|Alma/);
+    expect((await device.store.getRecord('order', 'p1'))?.fields.notes).toBe('Sin espinas');
+    expect(await device.has('a')).toBe(false);
+  });
+
+  it('un rechazo que no era por un dato personal conserva su motivo', async () => {
+    const device = await phone([remote('quote', 'q1', 1, { title: 'Ramo', imageKeys: listed('a') })]);
+    await device.engine.update('quote', 'q1', { title: 'Otro ramo' });
+    device.answer(invalid(null, 'bad_fields:registro:tamaño'));
+    await device.receive([]);
+    await device.receive([remote('quote', 'q1', 7, { title: 'Ramo', anonymizedAt: AT })]);
+    expect((await device.store.listFailed())[0]).toMatchObject({ reason: 'bad_fields:registro:tamaño', op: { fields: { title: 'Otro ramo' } } });
+  });
+
+  it('la imagen de la cotización de una venta rechazada también sale', async () => {
+    const device = await phone([remote('quote', 'q1', 1, { title: 'Ramo', imageKeys: listed('a') })], ['a']);
+    const op: Operation = { opId: 'venta', deviceId: 'equipo', entity: 'order', entityId: 'p1', kind: 'create', protocolVersion: PROTOCOL_VERSION,
+      fields: { quoteId: 'q1', description: 'Ramo' }, counterQuote: { fields: { status: 'aceptada', imageKeys: listed('a') }, baseRevision: 1 } };
+    const localSeq = await device.store.saveLocalMutation({ ...remote('order', 'p1', 0, op.fields) }, op);
+    await device.store.applyPushResults({ removeOpIds: [], records: [], conflicts: [], failed: [{ localSeq, op, reason: 'invalid', record: null }] });
+    await device.receive([remote('quote', 'q1', 4, { title: 'Ramo', anonymizedAt: AT })]);
+    expect((await device.store.listFailed())[0]).toMatchObject({ reason: 'invalid', op: { fields: { description: 'Ramo' }, counterQuote: { fields: { status: 'aceptada' } } } });
+    expect(await device.kept()).not.toContain(image('a'));
+    expect(await device.has('a')).toBe(false);
+  });
+
+  it('al borrar el pedido que ganó un conflicto, su dato sale también del aviso', async () => {
+    const device = await phone([remote('order', 'p1', 1, person)]);
+    const op: Operation = { opId: 'otro', deviceId: 'equipo', entity: 'order', entityId: 'p2', kind: 'create', protocolVersion: PROTOCOL_VERSION, fields: { description: 'Ramo propio' } };
+    await device.store.applyPullPage([], {}, [{ opId: 'otro', op, current: remote('order', 'p1', 1, person) }]);
+    await device.receive([remote('order', 'p1', 4, {}, true)]);
+    expect(await device.kept()).not.toContain('Alma');
+    expect((await device.store.listConflicts())[0]?.op.fields).toEqual({ description: 'Ramo propio' });
+  });
+
   it('si la escritura falla a la mitad nada cambia, y el siguiente intento termina la limpieza', async () => {
     const device = await phone([remote('order', 'p1', 1, { ...person, imageKeys: listed('a') })], ['a']);
     const before = await device.kept();

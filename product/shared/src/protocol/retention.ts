@@ -15,9 +15,9 @@ export function isAnonymized(record: { deleted: boolean; fields: Fields } | null
   return Boolean(record && !record.deleted && record.fields.anonymizedAt);
 }
 
-/** Keys of the anonymized records among the given ones: their traces must lose the personal fields. */
-export function anonymizedKeys(records: LocalRecord[]): Set<string> {
-  return new Set(records.filter(isAnonymized).map((record) => recordKey(record.entity, record.id)));
+/** The records that arrive without personal data, by key: their traces must lose it too. */
+export function clearedRecords(records: LocalRecord[]): Map<string, LocalRecord> {
+  return new Map(records.filter((record) => record.deleted || isAnonymized(record)).map((record) => [recordKey(record.entity, record.id), record]));
 }
 
 /** A patch or a captured record without its personal fields; it does not gain an `anonymizedAt` it never had. */
@@ -26,31 +26,55 @@ function withoutPersonalFields(entity: EntityName, fields: Fields): Fields {
   return fields.anonymizedAt ? { ...rest, anonymizedAt: fields.anonymizedAt } : rest;
 }
 
-function redactOp(op: Operation): Operation {
-  return { ...op, fields: withoutPersonalFields(op.entity, op.fields) };
+/** The records an op carries: its own and, in a counter sale, the quote it accepts. */
+export function opRecords(op: Operation): { key: string; fields: Fields }[] {
+  return [
+    { key: opRecordKey(op), fields: op.fields },
+    ...(op.counterQuote ? [{ key: recordKey('quote', String(op.fields.quoteId)), fields: op.counterQuote.fields }] : []),
+  ];
+}
+
+/** The op without the personal fields of the cleared records it carries. */
+function redactOp(op: Operation, cleared: ReadonlyMap<string, LocalRecord>): Operation {
+  const own = cleared.has(opRecordKey(op));
+  const quote = op.counterQuote && cleared.has(recordKey('quote', String(op.fields.quoteId)));
+  return {
+    ...op,
+    ...(own && { fields: withoutPersonalFields(op.entity, op.fields) }),
+    ...(op.counterQuote && quote && { counterQuote: { ...op.counterQuote, fields: withoutPersonalFields('quote', op.counterQuote.fields) } }),
+  };
 }
 
 /**
- * The rejected op without personal data, or null when it does not belong to an anonymized record. What it asked for
- * can no longer be saved, so its reason becomes `anonymized`; a captured payment keeps its reason and its amount,
- * because the florist still reviews it in Pedidos.
+ * The rejected op without personal data, or null when it carries no cleared record. The server record it keeps becomes
+ * the cleared one, which also tells the engine to stop holding the edits behind it. Only an op that wrote a personal
+ * field becomes `anonymized`: any other reason can still be corrected, and a captured payment keeps its reason and its
+ * amount because the florist still reviews it in Pedidos.
  */
-export function redactFailed(entry: FailedOp, keys: ReadonlySet<string>): FailedOp | null {
-  if (!keys.has(opRecordKey(entry.op))) return null;
-  const { record } = entry;
+export function redactFailed(entry: FailedOp, cleared: ReadonlyMap<string, LocalRecord>): FailedOp | null {
+  if (!opRecords(entry.op).some(({ key }) => cleared.has(key))) return null;
+  const op = redactOp(entry.op, cleared);
+  const server = cleared.get(opRecordKey(entry.op));
+  const personal = JSON.stringify(op.fields) !== JSON.stringify(entry.op.fields);
   return {
     ...entry,
-    op: redactOp(entry.op),
-    reason: entry.op.initialPayment ? entry.reason : ANONYMIZED,
-    record: record && { ...record, fields: withoutPersonalFields(record.entity, record.fields) },
+    op,
+    reason: personal && !entry.op.initialPayment ? ANONYMIZED : entry.reason,
+    record: server ?? entry.record,
   };
 }
 
 /** A conflict also names the record that won, which can be another one (the order a quote already had). */
-export function redactConflict(conflict: Conflict, keys: ReadonlySet<string>): Conflict | null {
+export function redactConflict(conflict: Conflict, cleared: ReadonlyMap<string, LocalRecord>): Conflict | null {
   const { op, current } = conflict;
-  if (!keys.has(opRecordKey(op)) && !keys.has(recordKey(current.entity, current.id))) return null;
-  return { ...conflict, op: redactOp(op), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
+  if (!cleared.has(recordKey(current.entity, current.id)) && !opRecords(op).some(({ key }) => cleared.has(key))) return null;
+  return { ...conflict, op: redactOp(op, cleared), current: { ...current, fields: withoutPersonalFields(current.entity, current.fields) } };
+}
+
+/** Whether the server already cleared the record of a rejected op: what waits behind it has nothing to wait for. */
+export function isSettled({ op, reason, record }: FailedOp): boolean {
+  return (reason === ANONYMIZED && op.kind === 'update')
+    || Boolean(record && isAnonymized(record) && recordKey(record.entity, record.id) === opRecordKey(op));
 }
 
 /** Reference images a record or an op lists. Catalog photos (`photoKey`, `sharePhotoKey`) are never among them. */

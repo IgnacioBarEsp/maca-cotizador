@@ -47,7 +47,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · App 687, Worker 158 y Shared 127; recorrido en Edge.",
+      "evidence": "docs/residencia/evidence/E-058-device-personal-data.md · App 692, Worker 160 y Shared 132; recorrido en Edge.",
       "justification": null,
       "profileCondition": null
     },
@@ -75,7 +75,7 @@
     {
       "id": "authorization-tests",
       "status": "passed",
-      "evidence": "Suite del Worker sin cambios en la autorización: 158 pruebas.",
+      "evidence": "Suite del Worker sin cambios en la autorización: 160 pruebas.",
       "justification": null,
       "profileCondition": null
     },
@@ -237,9 +237,9 @@
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": null,
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+      "justification": "0 Blocker, 2 Major, 9 Minor y 2 Question. M1 corregido con prueba; M2, anterior al cambio, en #262.",
       "profileCondition": null
     }
   ],
@@ -250,10 +250,10 @@
     "justification": null
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": null,
-    "blockers": null,
-    "majors": null
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-058-device-personal-data.md",
+    "blockers": 0,
+    "majors": 0
   },
   "exceptions": []
 }

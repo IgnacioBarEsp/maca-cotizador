@@ -131,9 +131,9 @@ test('los datos personales salen de este dispositivo', { timeout: 600000 }, asyn
     await field('Tu clave secreta').fill(KEY);
     await button('Abrir').click();
     await openAccount();
-    await page.getByText('Ficha. Se quedó lo que ya estaba guardado.').waitFor();
+    await page.getByText('Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.').waitFor();
     assert.doesNotMatch(await text(), /Alma|Ficticia|vuelve a guardar/);
-    await page.getByText('Ficha. Se quedó lo que ya estaba guardado.').scrollIntoViewIfNeeded();
+    await page.getByText('Ficha. Pasó el plazo para guardar sus datos personales y se borraron. Este cambio ya no se puede guardar.').scrollIntoViewIfNeeded();
     await capture('aviso-anonymized');
     await button('Quitar aviso').click();
     await page.getByText('Cambios que no se pudieron guardar').waitFor({ state: 'detached' });
