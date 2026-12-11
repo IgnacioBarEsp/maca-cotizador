@@ -15,7 +15,7 @@ import {
 } from '../../shared/src/protocol/types';
 import { JSON_FIELD_MAX_BYTES, changedImmutableField, kindAllowed, serverOnlyField, validateRecord, writesPersonalField } from '../../shared/src/domain/dictionary';
 import { deliveriesOf, deliveryEvent, orderQuoteSnapshot, orderTransition, reversalMatches, type DeliveryMode, type OrderState, type StateChange } from '../../shared/src/domain/order';
-import { FROZEN_AFTER_SEND, QUOTE_STATUSES, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
+import { FROZEN_AFTER_SEND, QUOTE_STATUSES, WRITTEN_BY_SEND, localDate, transitionAllowed, type QuoteEntry, type QuoteStatus } from '../../shared/src/domain/quote';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
@@ -620,7 +620,9 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
   // Only a draft can change its snapshot: a sent, accepted (also at the counter), rejected or cancelled quote is frozen.
   // `sentAt` is also frozen so a closed quote cannot shed the marker that keeps its snapshot frozen.
   if (previous !== 'borrador' || before.sentAt != null) {
-    const changed = [...FROZEN_AFTER_SEND, 'sentAt', 'clientId'].find((field) => before[field] !== merged[field]);
+    // «No la mandé» (P-06) clears only what sending wrote; the rest of the snapshot stays frozen in that same operation.
+    const cleared: readonly string[] = previous === 'enviada' && next === 'borrador' ? WRITTEN_BY_SEND.filter((field) => merged[field] == null) : [];
+    const changed = [...FROZEN_AFTER_SEND, 'sentAt', 'clientId'].find((field) => before[field] !== merged[field] && !cleared.includes(field));
     if (changed) return `frozen_quote:${changed}`;
   }
   if (next !== 'enviada' && before.sentAt == null && (merged.sentAt != null || merged.validUntil != null)) {
@@ -634,7 +636,7 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
 function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {
   const photoKey = fields.sharePhotoKey;
   const snapshotField = ['sharePhotoKey', 'shareDescription', 'shareDepositPercent'].find((field) => fields[field] != null);
-  if (snapshotField && (!previous || previous === 'borrador') && fields.status !== 'enviada') {
+  if (snapshotField && (!previous || previous === 'borrador' || fields.status === 'borrador') && fields.status !== 'enviada') {
     return `bad_fields:${snapshotField}:estado`;
   }
   // The dictionary already checked that imageKeys is JSON with an array of keys.

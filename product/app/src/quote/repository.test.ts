@@ -495,6 +495,25 @@ describe('cotizaciones y clientes de la app', () => {
     expect((await deps.store.listPending()).filter(({ op }) => op.entity === 'setting')).toHaveLength(0);
   });
 
+  it('«No la mandé» deja un borrador común: sin envío ni vigencia, editable y con los precios de hoy a la vista (P-06)', async () => {
+    const { deps, draft, materialId, catalog } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    expect(sent).toMatchObject({ sentAt: deps.now(), shareDepositPercent: expect.any(Number) });
+    const unsent = await transitionQuote(deps, saved.id, 'borrador', { expected: sent });
+    expect(unsent).toEqual(saved);
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)).toEqual(saved);
+
+    const material = catalog.materials.find(({ id }) => id === materialId)!;
+    await saveMaterial(deps, materialId, { ...materialInputOf(material), packagePriceCents: 12000 });
+    expect(draftStaleLines(unsent, (await loadCatalog(deps.store)).materials)).toEqual([0]);
+    await expect(saveDraft(deps, editDraft(draftFromRecord(unsent), { title: 'Ramo corregido' }))).resolves.toMatchObject({ title: 'Ramo corregido', status: 'borrador' });
+
+    const again = await transitionQuote(deps, saved.id, 'enviada');
+    const accepted = await transitionQuote(deps, saved.id, 'aceptada', { expected: again });
+    await expect(transitionQuote(deps, saved.id, 'borrador', { expected: accepted })).rejects.toThrow('ya no se puede cambiar de estado');
+  });
+
   it('descarta un borrador sin borrarlo y lo saca de la lista de borradores', async () => {
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, draft);

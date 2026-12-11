@@ -104,6 +104,39 @@ describe('cotizaciones y clientes en el Worker', () => {
     });
   });
 
+  it('«No la mandé» regresa una enviada a borrador, limpia lo que escribió el envío y no deja pasar otro cambio (P-06)', async () => {
+    const client = await newClient();
+    const clientId = crypto.randomUUID();
+    expect(await pushOne(client, 'client', clientId, 'create', clientFields(client))).toMatchObject({ status: 'applied' });
+    const draft = await quoteDraft(client, { clientId });
+    const photo = 'd'.repeat(32);
+    const sent = { status: 'enviada', sentAt, validUntil, shareDescription: 'Descripción pública ficticia', shareDepositPercent: 35, sharePhotoKey: photo };
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null, shareDescription: null, shareDepositPercent: null, sharePhotoKey: null };
+    expect(await pushOne(client, 'quote', draft.id, 'update', sent, 1)).toMatchObject({ status: 'applied', record: { revision: 2 } });
+
+    for (const [patch, reason] of [
+      [{ status: 'borrador' }, 'bad_fields:sharePhotoKey:estado'],
+      [{ ...unsent, sentAt }, 'bad_fields:sentAt:estado'],
+      [{ ...unsent, validUntil }, 'bad_fields:sentAt:estado'],
+      [{ ...unsent, validUntil: '2026-12-31' }, 'frozen_quote:validUntil'],
+      [{ ...unsent, shareDepositPercent: 35 }, 'bad_fields:shareDepositPercent:estado'],
+      [{ ...unsent, ...quotePriceFields(1200) }, 'frozen_quote:finalPriceCents'],
+      [{ ...unsent, title: 'Otro ramo ficticio' }, 'frozen_quote:title'],
+      [{ ...unsent, clientId: 'otro-cliente-ficticio' }, 'frozen_quote:clientId'],
+    ] as const) {
+      expect(await pushOne(client, 'quote', draft.id, 'update', patch, 2)).toMatchObject({ status: 'invalid', reason, record: { revision: 2 } });
+    }
+
+    expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2))
+      .toMatchObject({ status: 'applied', record: { revision: 3, fields: { ...draft.fields, ...unsent } } });
+    // It is an ordinary draft again: it can be edited and sent with a new validity.
+    expect(await pushOne(client, 'quote', draft.id, 'update', { title: 'Ramo corregido' }, 3)).toMatchObject({ status: 'applied', record: { revision: 4 } });
+    expect(await pushOne(client, 'quote', draft.id, 'update', sent, 4)).toMatchObject({ status: 'applied', record: { revision: 5, fields: { title: 'Ramo corregido', ...sent } } });
+    // An answer written from the version that was still sent does not land on a later one without notice.
+    expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 5)).toMatchObject({ status: 'applied' });
+    expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'aceptada', acceptedAt: answeredAt }, 5)).toMatchObject({ status: 'conflict' });
+  });
+
   it('solo fija la foto pública al enviar y excluye las imágenes de referencia del cliente', async () => {
     const client = await newClient();
     const referenceKey = 'a'.repeat(32);

@@ -15,7 +15,6 @@ describe('momentos con sonido (#116)', () => {
       'OrderPayments.tsx: cue',
       "OrderWizard.tsx: 'liston'",
       "QuoteShareScreen.tsx: 'firma'",
-      "QuoteShareScreen.tsx: 'firma'",
       "StoreSale.tsx: 'liston'",
     ]);
   });
@@ -26,10 +25,10 @@ describe('momentos con sonido (#116)', () => {
     expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
     const share = source('.', 'QuoteShareScreen.tsx');
-    expect(share).toMatch(/if \(status === 'enviada' \|\| status === 'aceptada'\) successHaptic\(\);\n\s+setClosing/);
-    // The pluck waits for the share sheet to close, or sounds right away when she only marks it as sent.
-    expect(share).toMatch(/if \(manual\) \{\n\s+if \(draft\) playSound\('firma'\);/);
-    expect(share).toMatch(/if \(draft && \(result === 'shared' \|\| result === 'cancelled'\)\) playSound\('firma'\);/);
+    expect(share).toMatch(/if \(status === 'enviada'\) successHaptic\(\);/);
+    // The pluck sounds only when the quote is already marked as sent, after the share sheet: a closed sheet is silent (P-06).
+    expect(share).toMatch(/if \(!await changeStatus\('enviada'\)\) return;\n\s+playSound\('firma'\);/);
+    expect(share).toMatch(/else if \(draft\) await markSent\(/);
   });
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {

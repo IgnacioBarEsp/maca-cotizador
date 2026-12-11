@@ -2,13 +2,21 @@ import { LIST_MAX_ITEMS, SHORT_TEXT_MAX } from '../../../shared/src/domain/dicti
 import { isExpired, type QuoteSnapshotLine, type QuoteStatus } from '../../../shared/src/domain/quote';
 import type { QuoteRecord } from './repository';
 
-export const closeQuoteActions = {
-  aceptada: { label: 'Ya aceptó', question: '¿Marcar que ya aceptó? Ya no podrás cambiar la respuesta.', confirm: 'Sí, ya aceptó' },
-  rechazada: { label: 'No le interesó', question: '¿Marcar que no le interesó? Ya no podrás enviarla otra vez.', confirm: 'Sí, no le interesó' },
-  cancelada: { label: 'Cancelar cotización', question: '¿Cancelar esta cotización? Ya no podrás enviarla otra vez.', confirm: 'Sí, cancelar cotización' },
+/** What the client said. It is undone, never confirmed (P-06): the screen writes it when the florist moves on. */
+export const quoteAnswers = {
+  aceptada: { label: 'Ya aceptó', done: 'Marcaste que ya aceptó.' },
+  rechazada: { label: 'No le interesó', done: 'Marcaste que no le interesó.' },
 } as const;
 
-export type ClosingStatus = keyof typeof closeQuoteActions;
+export type QuoteAnswer = keyof typeof quoteAnswers;
+
+/** Cancelling has no way back, so it keeps its question. */
+export const cancelQuoteAction = {
+  label: 'Cancelar cotización', question: '¿Cancelar esta cotización? Ya no podrás enviarla otra vez.', confirm: 'Sí, cancelar cotización',
+} as const;
+
+/** The main button changes its name in the same place, so a tap this soon after a change is the end of a double tap. */
+export const STEP_SETTLE_MS = 400;
 export const QUOTE_LINE_UNDO_MS = 5000;
 
 export interface RemovedQuoteLine {
@@ -52,10 +60,6 @@ export function untrackRemoval<T extends RemovedQuoteLine & { id: number }>(pend
 export function quoteTitleForClient(input: string): string | null {
   const title = input.trim();
   return title.length > 0 && title.length <= SHORT_TEXT_MAX ? title : null;
-}
-
-export function confirmQuoteStatus(requested: ClosingStatus | null, status: QuoteStatus): ClosingStatus | null {
-  return status === 'enviada' ? requested : null;
 }
 
 export function canShareQuote(quote: Pick<QuoteRecord, 'status' | 'validUntil'>, now: Date): boolean {

@@ -1,12 +1,12 @@
 import type { View } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanShareCache, prepareQuoteImage } from './share.native';
+import { cleanShareCache, prepareQuoteImage, shareQuoteText } from './share.native';
 
 const file = 'file:///cache/comprobante-maca123.png';
 const mocks = vi.hoisted(() => ({
-  open: vi.fn(), setStringAsync: vi.fn(), captureRef: vi.fn(), releaseCapture: vi.fn(), secure: new Map<string, string>(),
+  open: vi.fn(), text: vi.fn(), setStringAsync: vi.fn(), captureRef: vi.fn(), releaseCapture: vi.fn(), secure: new Map<string, string>(),
 }));
-vi.mock('react-native', () => ({ Platform: { OS: 'android' }, Share: {} }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' }, Share: { share: mocks.text, sharedAction: 'sharedAction', dismissedAction: 'dismissedAction' } }));
 vi.mock('react-native-share', () => ({ default: { open: mocks.open } }));
 vi.mock('react-native-view-shot', () => ({ captureRef: mocks.captureRef, releaseCapture: mocks.releaseCapture }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: mocks.setStringAsync }));
@@ -64,6 +64,19 @@ describe('comprobante Android', () => {
     await expect(prepared.share('Texto público')).resolves.toBe('cancelled');
     expect(mocks.setStringAsync).not.toHaveBeenCalled();
     expect(mocks.releaseCapture).toHaveBeenCalledExactlyOnceWith(file);
+  });
+
+  it('Android cierra la hoja con el mensaje CANCELED y sin dismissedAction: también es cancelada (P-06)', async () => {
+    mocks.open.mockResolvedValue({ success: false, message: 'CANCELED' });
+    const prepared = await image();
+    await expect(prepared.share('Texto público')).resolves.toBe('cancelled');
+  });
+
+  it('el texto solo no distingue: Android siempre contesta que se compartió, y por eso existe «No la mandé» (P-06)', async () => {
+    mocks.text.mockResolvedValue({ action: 'sharedAction', activityType: null });
+    await expect(shareQuoteText('Texto público')).resolves.toBe('shared');
+    mocks.text.mockResolvedValue({ action: 'dismissedAction' });
+    await expect(shareQuoteText('Texto público')).resolves.toBe('cancelled');
   });
 
   it('distingue fallo de recaptura al volver a compartir para habilitar Compartir texto (#173)', async () => {

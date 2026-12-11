@@ -235,7 +235,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const names = [title, client?.name].filter(Boolean).join(' · ');
   const deliverySummary = keepTogether([MODES[input.modality], input.deliveryTime?.trim(), shippingOrder ? selectedShift?.label : null, shippingOrder ? input.address?.trim() : null]
     .filter(Boolean).join(' · '));
-  const backLabel = 'Cotización aceptada';
+  const backLabel = 'Cotización';
 
   return (
     <View style={styles.root}>

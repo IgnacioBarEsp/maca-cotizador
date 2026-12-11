@@ -105,6 +105,7 @@ try {
   const tab = (name) => page.getByRole('tab', { name, exact: true });
   const button = (name) => page.getByRole('button', { name, exact: true });
   const text = (name) => page.getByText(name, { exact: true }).filter({ visible: true });
+  const title = (name) => page.getByRole('heading', { name, exact: true }).filter({ visible: true });
   const capture = async (name) => {
     if (!captureDir) return;
     await mkdir(captureDir, { recursive: true });
@@ -129,27 +130,27 @@ try {
   await text('Lista para enviar').waitFor();
   await text('Para Florista ficticia').waitFor();
   await page.getByLabel('Foto del ramo del catálogo').waitFor();
-  await button('Compartir').waitFor();
+  await button('Enviar').waitFor();
   await page.waitForFunction(() => {
-    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent?.includes('Compartir'));
+    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent === 'Enviar' || b.textContent === 'Enviar otra vez');
     return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
   });
-  const shareBox = await button('Compartir').boundingBox();
+  const shareBox = await button('Enviar').boundingBox();
   const cardBox = await page.getByText('Anticipo para reservar: $260.00', { exact: true }).boundingBox();
-  assert(shareBox && shareBox.height >= 48, 'Botón Compartir debe medir al menos 48 px');
-  assert(cardBox && shareBox.y >= cardBox.y + cardBox.height, 'Compartir debe ir debajo de la tarjeta');
+  assert(shareBox && shareBox.height >= 48, 'Botón Enviar debe medir al menos 48 px');
+  assert(cardBox && shareBox.y >= cardBox.y + cardBox.height, 'Enviar debe ir debajo de la tarjeta');
   await capture('vista-previa-borrador');
 
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
   await page.waitForFunction(() => {
-    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent?.includes('Compartir'));
+    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent === 'Enviar' || b.textContent === 'Enviar otra vez');
     return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
   });
-  await button('Compartir').scrollIntoViewIfNeeded();
-  const shareBox320 = await button('Compartir').boundingBox();
+  await button('Enviar').scrollIntoViewIfNeeded();
+  const shareBox320 = await button('Enviar').boundingBox();
   assert(shareBox320 && shareBox320.height >= 48 && shareBox320.width > 120);
-  assert(shareBox320.y + shareBox320.height <= 560, 'Compartir debe ser alcanzable dentro de 320x560');
+  assert(shareBox320.y + shareBox320.height <= 560, 'Enviar debe ser alcanzable dentro de 320x560');
   await capture('vista-previa-320');
   await page.setViewportSize({ width: 360, height: 800 });
   await page.evaluate(() => {
@@ -174,11 +175,11 @@ try {
   const draftQuote = quotes.find((q) => q.title === 'Cotización de prueba');
   assert(draftQuote, 'Debe existir la cotización de prueba');
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2099-12-31' }), draftQuote.id);
-  await text('Cotización enviada').waitFor();
+  await title('Por responder').waitFor();
   assert.equal(await page.getByRole('textbox', { name: 'Nombre del ramo nuevo' }).count(), 0);
   await focused(page.getByRole('button', { name: /^Regresar a / }));
   await page.waitForFunction(() => {
-    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent?.includes('Compartir'));
+    const el = [...document.querySelectorAll('[role=button]')].find((b) => b.textContent === 'Enviar' || b.textContent === 'Enviar otra vez');
     return Boolean(el && el.getAttribute('aria-disabled') !== 'true' && !el.disabled);
   });
   await page.evaluate(() => {
@@ -186,62 +187,77 @@ try {
   });
   await capture('vista-previa-enviada');
 
-  // 4. Confirmación única en el lugar para enviada y «No, volver» regresa foco.
-  await button('Ya aceptó').click();
+  // 4. Cancelar conserva su confirmación en el lugar y «No, volver» regresa foco. La respuesta no pregunta: ofrece
+  // «Deshacer», que regresa a la espera sin escribir nada (#253).
+  await button('Cancelar cotización').click();
   await button('No, volver').click();
-  await focused(button('Ya aceptó'));
+  await focused(button('Cancelar cotización'));
+  await page.waitForTimeout(450);
+  await button('Ya aceptó').click();
+  await title('Aceptada').waitFor();
+  await button('Deshacer').click();
+  await title('Por responder').waitFor();
+  await focused(page.getByRole('button', { name: /^Regresar a / }));
+  assert.equal((await page.evaluate(() => globalThis.listPreviewQuotes())).find((q) => q.id === draftQuote.id).status, 'enviada');
 
-  // 5. Estado vencida: «No, volver» regresa foco, y confirmación única -> aceptada -> Convertir en pedido -> rechazada/cancelada.
-  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2026-01-01' }), draftQuote.id);
-  await text('Cotización vencida').waitFor();
-  await button('Hacer otra versión').waitFor();
+  // La socia cambió la cotización mientras la respuesta esperaba: vale el cambio de ella y se avisa.
   await button('No le interesó').click();
-  await button('No, volver').click();
-  await focused(button('No le interesó'));
+  await title('Rechazada').waitFor();
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'cancelada', closedAt: '2026-12-03T12:00:00Z' }), draftQuote.id);
+  await title('Cancelada').waitFor();
+  await text('Tu socia cambió esta cotización. Revísala.').waitFor();
+
+  // 5. Estado vencida: aceptar sin confirmación -> aceptada -> Apartar el pedido -> rechazada/cancelada.
+  await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2026-01-01' }), draftQuote.id);
+  await title('Vencida').waitFor();
+  await button('Hacer otra versión').waitFor();
+  assert.equal(await button('Enviar otra vez').count(), 0);
+  await button('No le interesó').waitFor();
   await button('Ya aceptó').click();
-  await button('Sí, ya aceptó').click();
-  await text('Cotización aceptada').waitFor();
-  await button('Convertir en pedido').waitFor();
+  await title('Aceptada').waitFor();
+  await button('Apartar el pedido').waitFor();
+  await button('Deshacer').click();
+  await title('Vencida').waitFor();
 
   // Cierre concurrente del panel de confirmación también devuelve foco al BackBar.
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'enviada', validUntil: '2099-12-31' }), draftQuote.id);
-  await text('Cotización enviada').waitFor();
+  await title('Por responder').waitFor();
   await button('Cancelar cotización').click();
   await button('No, volver').waitFor();
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'rechazada', closedAt: '2026-12-03T12:00:00Z' }), draftQuote.id);
-  await text('Cotización rechazada').waitFor();
+  await title('Rechazada').waitFor();
   assert.equal(await button('No, volver').count(), 0);
   await focused(page.getByRole('button', { name: /^Regresar a / }));
   await button('Hacer otra versión').waitFor();
-  assert.equal(await button('Compartir').count(), 0);
+  assert.equal(await button('Enviar otra vez').count(), 0);
 
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'cancelada', closedAt: '2026-12-03T12:00:00Z' }), draftQuote.id);
-  await text('Cotización cancelada').waitFor();
+  await title('Cancelada').waitFor();
   await button('Hacer otra versión').waitFor();
-  assert.equal(await button('Compartir').count(), 0);
+  assert.equal(await button('Enviar otra vez').count(), 0);
 
   // 6. Regresar a lista del cliente y abrir «Cotización con pedido» ya aceptada -> Ver pedido D1-0002.
   await page.getByRole('button', { name: /^Regresar a / }).click();
   const linkedQuote = (await page.evaluate(() => globalThis.listPreviewQuotes())).find((q) => q.title === 'Cotización con pedido');
   await page.evaluate((id) => globalThis.pullQuotePatch(id, { status: 'aceptada', validUntil: '2099-12-31' }), linkedQuote.id);
   await page.getByRole('button', { name: /Cotización con pedido/ }).click();
-  await text('Cotización aceptada').waitFor();
+  await title('Aceptada').waitFor();
   await button('Ver pedido D1-0002').waitFor();
 
-  // 7. Fallo de captura PNG con foto y descripción larga mantiene exactamente la posición vertical de Compartir -> Compartir texto.
+  // 7. Fallo de captura PNG con foto y descripción larga mantiene exactamente la posición vertical de Enviar -> Enviar texto.
   await page.goto(url + '/?photo&longdesc&failcapture');
   await tab('Clientes').click();
   await page.getByRole('button', { name: /Florista ficticia/ }).click();
   await page.getByRole('button', { name: /Cotización de prueba/ }).click();
   await button('Ver tarjeta').click();
   await text('No pude preparar la imagen.').waitFor();
-  const textShareBtn = button('Compartir texto');
+  const textShareBtn = button('Enviar texto');
   await textShareBtn.waitFor();
   assert.equal(await textShareBtn.isDisabled(), false);
   const textShareBox = await textShareBtn.boundingBox();
   const errBox = await text('No pude preparar la imagen.').boundingBox();
   assert(textShareBox && textShareBox.height >= 48);
-  assert(errBox && errBox.y >= textShareBox.y + textShareBox.height, 'El aviso de imagen debe quedar debajo de Compartir texto sin mover el botón');
+  assert(errBox && errBox.y >= textShareBox.y + textShareBox.height, 'El aviso de imagen debe quedar debajo de Enviar texto sin mover el botón');
 
   // Comparar que la posición vertical con captura normal (+ descripción larga) coincide exactamente con la del fallo PNG.
   await page.goto(url + '/?photo&longdesc');
@@ -249,14 +265,15 @@ try {
   await page.getByRole('button', { name: /Florista ficticia/ }).click();
   await page.getByRole('button', { name: /Cotización de prueba/ }).click();
   await button('Ver tarjeta').click();
-  await button('Compartir').waitFor();
-  const normalLongBox = await button('Compartir').boundingBox();
-  assert(normalLongBox && Math.abs(normalLongBox.y - textShareBox.y) <= 1, 'Compartir texto debe conservar el mismo sitio vertical que Compartir');
+  await button('Enviar').waitFor();
+  const normalLongBox = await button('Enviar').boundingBox();
+  assert(normalLongBox && Math.abs(normalLongBox.y - textShareBox.y) <= 1, 'Enviar texto debe conservar el mismo sitio vertical que Enviar');
 
-  // 8. Marcar con «Ya la envié» desde borrador actualiza a «Cotización enviada».
-  await button('Ya la envié').click();
-  await text('Cotización enviada').waitFor();
-  await text('La cotización quedó marcada como enviada.').waitFor();
+  // 8. Marcar con «Ya la mandé» desde borrador pasa a «Por responder» con «No la mandé».
+  await button('Ya la mandé').click();
+  await title('Por responder').waitFor();
+  await text('Quedó como enviada.').waitFor();
+  await button('No la mandé').waitFor();
 
   // 9. Texto al 200 % (#190, alternativa A): el total apila «Total», el precio y la vigencia; el precio crece hasta 1.2× y
   // queda en una línea dentro del dorado, también con un total de cinco cifras, en 320x560 y 360x800, sin palabras partidas.
@@ -325,7 +342,7 @@ try {
 
   assert.deepEqual(errors, []);
   console.log('PASS Vista previa al 200 % en Edge (#190): total apilado y precio en una línea en 320x560 y 360x800.');
-  console.log('PASS Vista previa de cotización en Edge (#172): 360x800 y 320x560 sin desborde, posición idéntica en Compartir texto, Escape/No-volver/cierre concurrente con retorno de foco y los 6 estados verificados.');
+  console.log('PASS Vista previa de cotización en Edge (#172): 360x800 y 320x560 sin desborde, posición idéntica en Enviar texto, Escape/No-volver/cierre concurrente con retorno de foco y los 6 estados verificados.');
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));
   console.error('ERRORS:', errors);

@@ -1,19 +1,20 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
+import { AppState, Image, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, isExpired, localDate, validUntilFor, type QuoteStatus } from '../../../shared/src/domain/quote';
 import { SEED_SETTINGS } from '../../../shared/src/domain/seed';
+import { formatShopDate, keepTogether } from '../catalog/format';
 import { quoteOrder } from '../order/repository';
 import { successHaptic } from '../platform/haptics';
 import { playSound } from '../platform/sounds';
 import { prepareQuoteImage, shareQuoteText } from '../platform/share';
 import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../platform/share-result';
-import { canShareQuote, closeQuoteActions, confirmQuoteStatus, type ClosingStatus } from '../quote/actions';
+import { cancelQuoteAction, canShareQuote, quoteAnswers, STEP_SETTLE_MS, type QuoteAnswer } from '../quote/actions';
 import { useQuoteClock } from '../quote/useQuoteClock';
 import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
-import { BackBar, Body, Button, Notice, Row, Screen, scalableSize, Tap, Title, useBack } from './kit';
+import { BackBar, Body, Button, Notice, Row, Screen, scalableSize, Tap, TextAction, Title, useBack } from './kit';
 import { Icon } from './art';
 import { webWriteStyle } from './OrderKit';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, useTextScale } from './textScale';
@@ -35,16 +36,22 @@ interface Props {
 
 const STATUS_TITLES: Record<QuoteStatus | 'vencida', string> = {
   borrador: 'Lista para enviar',
-  enviada: 'Cotización enviada',
-  vencida: 'Cotización vencida',
-  aceptada: 'Cotización aceptada',
-  rechazada: 'Cotización rechazada',
-  cancelada: 'Cotización cancelada',
+  enviada: 'Por responder',
+  vencida: 'Vencida',
+  aceptada: 'Aceptada',
+  rechazada: 'Rechazada',
+  cancelada: 'Cancelada',
 };
 
-const CLOSING_OPTIONS: readonly ClosingStatus[] = ['aceptada', 'rechazada', 'cancelada'];
 type Feedback = { tone: 'info' | 'ok' | 'error'; message: string };
+const SENT_NOTE = 'Quedó como enviada.';
 const DEFAULT_DEPOSIT = SEED_SETTINGS.depositPercent as number;
+
+/** «enviada hoy», «enviada el 6 de diciembre». */
+function onDay(instant: string | null, now: Date): string {
+  if (!instant) return '';
+  return localDate(new Date(instant)) === localDate(now) ? ' hoy' : ` el ${formatShopDate(new Date(instant), now)}`;
+}
 
 export function QuoteShareScreen({ api, quote, description, photoKey, backLabel, onBack, onUpdated, onVersion, onConvert, onOrder }: Props) {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -52,11 +59,15 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const [copyFocused, setCopyFocused] = useState(false);
   const copyAction = useRef<View>(null);
   const restoreCopyFocus = useRef(false);
-  const [closing, setClosing] = useState<ClosingStatus | null>(null);
+  const [cancelling, setCancelling] = useState(false);
   const [busy, setBusy] = useState(false);
-  const closeRefs = useRef(new Map<ClosingStatus, View>()).current;
-  const lastClosingTrigger = useRef<ClosingStatus | null>(null);
-  const restoreClosingFocus = useRef<ClosingStatus | null>(null);
+  // «No la mandé» stays in sight, without a timer, until the florist leaves the screen or takes the next step (P-06).
+  const [sentNote, setSentNote] = useState<string | null>(null);
+  // The model cannot go back from an answer, so it waits here, with «Deshacer», until the florist moves on (P-06).
+  const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
+  const answerToWrite = useRef<QuoteAnswer | null>(null);
+  const cancelAction = useRef<View>(null);
+  const restoreCancelFocus = useRef(false);
   const restoreFallbackFocus = useRef(false);
   const backControlRef = useRef<View>(null);
   const confirmButtonRef = useRef<View>(null);
@@ -75,23 +86,22 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   }, [copyName, busy]);
 
   useLayoutEffect(() => {
-    if (closing !== null) {
+    if (cancelling) {
       confirmButtonRef.current?.focus();
       return;
     }
-    const target = restoreClosingFocus.current;
-    if (target && !busy) {
-      restoreClosingFocus.current = null;
-      closeRefs.get(target)?.focus();
+    if (restoreCancelFocus.current && !busy) {
+      restoreCancelFocus.current = false;
+      cancelAction.current?.focus();
     }
-  }, [closing, busy, closeRefs]);
+  }, [cancelling, busy]);
 
   useLayoutEffect(() => {
-    if (restoreFallbackFocus.current && copyName === null && closing === null && !busy) {
+    if (restoreFallbackFocus.current && copyName === null && !cancelling && !busy) {
       restoreFallbackFocus.current = false;
       backControlRef.current?.focus();
     }
-  }, [copyName, closing, busy]);
+  }, [copyName, cancelling, busy, answer]);
 
   const writing = useRef(false);
   const card = useRef<View>(null);
@@ -114,16 +124,16 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const cardPhoto = photoLoad?.uri === photoUri && photoLoad?.failed ? null : photoUri;
 
   const client = api.quoteData?.clients.find((item) => item.id === current.clientId);
-  const draft = current.status === 'borrador';
-  const waiting = current.status === 'enviada';
+  const status: QuoteStatus = answer ?? current.status;
+  const draft = status === 'borrador';
+  const waiting = status === 'enviada';
   const conversion = current.status === 'aceptada'
     ? quoteOrder(current.id, api.orderData?.orders ?? [], api.conflicts, api.failed) : null;
   const linkedOrder = conversion?.order;
-  const confirming = confirmQuoteStatus(closing, current.status);
   const now = useQuoteClock(draft || waiting);
   // With 150 % text or more, the total stacks «Total», the price and the validity, so no word breaks (#190).
   const stackedTotal = useTextScale() >= LARGE_TEXT;
-  const expired = isExpired(current, now);
+  const expired = waiting && isExpired(current, now);
   const validDays = api.quoteData?.validDays ?? DEFAULT_QUOTE_VALID_DAYS;
   const depositPercent = (draft ? api.quoteData?.depositPercent : current.shareDepositPercent) ?? DEFAULT_DEPOSIT;
   const sharedDescription = draft ? description : current.shareDescription;
@@ -148,15 +158,36 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       setCopyFocused(false);
       closedConcurrently = true;
     }
-    if (!waiting && closing !== null) {
-      restoreClosingFocus.current = null;
-      setClosing(null);
+    if (!waiting && cancelling) {
+      restoreCancelFocus.current = false;
+      setCancelling(false);
       closedConcurrently = true;
     }
     if (closedConcurrently) {
       restoreFallbackFocus.current = true;
     }
-  }, [draft, waiting, copyName, closing]);
+  }, [draft, waiting, copyName, cancelling]);
+
+  // The partner changed this quote while an answer was waiting to be written: her change stands and the florist is told.
+  useEffect(() => {
+    if (answer === null || writing.current || current.status === 'enviada') return;
+    const same = current.status === answer;
+    answerToWrite.current = null;
+    setAnswer(null);
+    if (!same) setFeedback({ tone: 'info', message: 'Tu socia cambió esta cotización. Revísala.' });
+  }, [answer, current.status]);
+
+  const shownStatus = useRef(status);
+  const changedAt = useRef(0);
+  useLayoutEffect(() => {
+    if (shownStatus.current === status) return;
+    shownStatus.current = status;
+    changedAt.current = Date.now();
+  }, [status]);
+  /** The main button is always the next step: the second tap of a double tap never skips one. */
+  const step = (task: () => void) => () => {
+    if (Date.now() - changedAt.current >= STEP_SETTLE_MS) task();
+  };
 
   useEffect(() => {
     if (!shareable || !shared || !card.current || !cardLayout || !photoSettled) return;
@@ -179,7 +210,8 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       closeCopy();
       return;
     }
-    onBack();
+    if (answer === null) onBack();
+    else perform(async () => { if (await writeAnswer()) onBack(); });
   };
   useBack(back, api.phase !== 'bloqueada' && api.phase !== 'frase');
 
@@ -198,7 +230,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   };
 
   // Sharing as an image never touches `shareImage`: that field is the client's consent for her reference image (D-022).
-  const changeStatus = async (status: Exclude<QuoteStatus, 'borrador'>) => {
+  const changeStatus = async (status: QuoteStatus) => {
     const updated = await api.change((deps) => transitionQuote(deps, current.id, status, {
       expected: current,
       checkPreview: status === 'enviada' && shared ? (candidate) => {
@@ -210,110 +242,142 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         ) : null;
         if (JSON.stringify(next) !== JSON.stringify(shared)
           || (candidate.sharePhotoKey ?? null) !== (cardPhotoKey(current, photoKey) ?? null)) {
-          throw new Error('La tarjeta cambió. Revísala antes de compartir.');
+          throw new Error('Esta cotización cambió mientras la mandabas. Revísala y mándala otra vez.');
         }
       } : undefined,
     }));
     if (updated) {
       onUpdated(updated);
-      if (status === 'enviada' || status === 'aceptada') successHaptic();
-      setClosing(null);
+      if (status === 'enviada') successHaptic();
+      setCancelling(false);
     }
     return updated;
   };
 
-  const share = (manual = false) => perform(async () => {
-    if (!shareable || !shared || !canShareQuote(current, new Date())) return;
-    if (!manual && !prepared) return;
-    const updated = draft ? await changeStatus('enviada') : current;
-    if (!updated || updated.finalPriceCents === null || !updated.validUntil) return;
-    if (manual) {
-      if (draft) playSound('firma');
-      setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
-      return;
-    }
-    // The preview already matched the frozen record. When the browser loses
-    // activation during that write, the next tap can open sharing directly.
-    if (Platform.OS === 'web' && navigator.userActivation?.isActive === false) {
-      setFeedback({ tone: 'info', message: 'La cotización quedó guardada. Vuelve a tocar Compartir.' });
-      return;
-    }
+  const writeAnswer = async (): Promise<boolean> => {
+    const pending = answerToWrite.current;
+    if (!pending) return true;
+    answerToWrite.current = null;
+    const updated = await changeStatus(pending);
+    setAnswer(null);
+    return updated !== null;
+  };
+
+  const give = (next: QuoteAnswer) => {
+    if (writing.current) return;
+    setFeedback(null);
+    setCancelling(false);
+    api.setMessage('');
+    answerToWrite.current = next;
+    setAnswer(next);
+    if (next === 'aceptada') successHaptic();
+  };
+
+  const undoAnswer = () => {
+    if (writing.current) return;
+    answerToWrite.current = null;
+    restoreFallbackFocus.current = true;
+    setAnswer(null);
+  };
+
+  // The answer is also written when the phone sends the app to the background, where Android may close it.
+  const onBackground = useRef(() => {});
+  onBackground.current = () => { if (answerToWrite.current) perform(async () => { await writeAnswer(); }); };
+  const onLeave = useRef(() => {});
+  const dataScope = useRef(api.session?.dataScope).current;
+  onLeave.current = () => {
+    const pending = answerToWrite.current;
+    if (!pending) return;
+    answerToWrite.current = null;
+    void api.change((deps) => transitionQuote(deps, current.id, pending, { expected: current }), dataScope).catch(() => {});
+  };
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => { if (state === 'background') onBackground.current(); });
+    return () => {
+      subscription.remove();
+      onLeave.current();
+    };
+  }, []);
+
+  const markSent = async (note: string) => {
+    if (!await changeStatus('enviada')) return;
+    playSound('firma');
+    setSentNote(note);
+  };
+
+  // The state is written after the share sheet returns. The phone tells that an app was chosen, not that the message went
+  // out, and the text-only sheet of Android does not even tell that it was closed: «No la mandé» covers both (P-06).
+  const send = () => perform(async () => {
+    if (!shareable || !shared || !prepared || !canShareQuote(current, new Date())) return;
     const text = buildQuoteText(shared);
-    const result = prepared && 'share' in prepared ? await prepared.share(text) : await shareQuoteText(text);
+    const result = 'share' in prepared ? await prepared.share(text) : await shareQuoteText(text);
     const message = shareFeedback(result);
-    // The pluck waits for the share sheet to close: opening it pauses the app and would cut the sound (#116 review C2).
-    if (draft && (result === 'shared' || result === 'cancelled')) playSound('firma');
-    if (message) setFeedback({ tone: typeof result === 'object' ? 'error' : 'ok', message });
-    else if (result === 'shared' && draft) setFeedback({ tone: 'ok', message: 'La cotización quedó marcada como enviada.' });
-    else if (result === 'cancelled' && draft) setFeedback({ tone: 'info', message: 'La cotización quedó marcada como enviada. Puedes compartirla de nuevo.' });
+    if (typeof result === 'object') setFeedback({ tone: 'error', message });
+    else if (result === 'cancelled') setFeedback({ tone: 'info', message: draft ? 'No se envió. Sigue lista.' : 'No se envió otra vez.' });
+    else if (draft) await markSent(message || SENT_NOTE);
+    else if (message) setFeedback({ tone: 'ok', message });
+  });
+
+  const sentElsewhere = () => perform(async () => {
+    if (shareable) await markSent(SENT_NOTE);
+  });
+
+  const unsend = () => perform(async () => {
+    if (!await changeStatus('borrador')) return;
+    restoreFallbackFocus.current = true;
+    setSentNote(null);
+    setFeedback({ tone: 'info', message: 'Sigue lista para enviar.' });
   });
 
   const copyForEditing = () => perform(async () => {
+    if (!await writeAnswer()) return;
     const version = await api.change((deps) => anotherVersion(deps, current));
     if (version) onVersion(version);
   });
 
-  const displayTitle = STATUS_TITLES[waiting && expired ? 'vencida' : current.status];
-  const primaryAction = shareable ? (
-    <Button
-      variant="secondary"
-      style={styles.outlinePrimary}
-      label={imageProblem ? 'Compartir texto' : 'Compartir'}
-      onPress={() => share()}
-      disabled={busy || !prepared}
-    />
-  ) : conversion ? (
-    linkedOrder ? (
-      <Button
-        variant="secondary"
-        style={styles.outlinePrimary}
-        label={`Ver pedido ${linkedOrder.folio}`}
-        onPress={() => onOrder(linkedOrder.id)}
-        disabled={busy}
-      />
-    ) : conversion.blocked ? (
-      <Notice tone="info">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
-    ) : api.ordersEnabled ? (
-      <Button
-        variant="secondary"
-        style={styles.outlinePrimary}
-        label="Convertir en pedido"
-        onPress={() => onConvert(current.id)}
-        disabled={busy}
-      />
-    ) : (
-      <Notice>{ORDERS_PAUSED}</Notice>
-    )
-  ) : waiting && expired ? (
-    <Button
-      variant="secondary"
-      style={styles.outlinePrimary}
-      label="Hacer otra versión"
-      onPress={copyForEditing}
-      disabled={busy}
-    />
-  ) : null;
+  const displayTitle = STATUS_TITLES[expired ? 'vencida' : status];
+  const happened = waiting ? `enviada${onDay(current.sentAt, now)}`
+    : status === 'aceptada' ? `aceptó${onDay(answer ? now.toISOString() : current.acceptedAt, now)}`
+      : status === 'rechazada' ? `contestó${onDay(answer ? now.toISOString() : current.closedAt, now)}`
+        : `cancelada${onDay(current.closedAt, now)}`;
+  const context = draft ? (client ? `Para ${client.name}` : '') : [client?.name, keepTogether(happened)].filter(Boolean).join(' · ');
+  const nextStep = (label: string, onPress: () => void, disabled = busy) => (
+    <Button variant="secondary" style={styles.outlinePrimary} label={label} onPress={step(onPress)} disabled={disabled} />
+  );
+  const convert = () => perform(async () => { if (await writeAnswer()) onConvert(current.id); });
+  const primaryAction = draft ? (shareable ? nextStep(imageProblem ? 'Enviar texto' : 'Enviar', send, busy || !prepared) : null)
+    : waiting ? (expired ? nextStep('Hacer otra versión', copyForEditing) : nextStep(quoteAnswers.aceptada.label, () => give('aceptada')))
+      : status !== 'aceptada' ? null
+        : linkedOrder ? nextStep(`Ver pedido ${linkedOrder.folio}`, () => onOrder(linkedOrder.id))
+          : conversion?.blocked ? (
+            <Notice tone="info">Revisa el aviso de este pedido. Si necesitas otro, haz una nueva versión de la cotización.</Notice>
+          ) : api.ordersEnabled ? nextStep('Apartar el pedido', convert) : <Notice>{ORDERS_PAUSED}</Notice>;
+
+  // What was just done and its way back, next to the button that did it.
+  const undo = answer ? { text: quoteAnswers[answer].done, label: 'Deshacer', onPress: undoAnswer }
+    : waiting && sentNote !== null ? { text: sentNote, label: 'No la mandé', onPress: unsend } : null;
+
+  const closeCancel = () => {
+    restoreCancelFocus.current = true;
+    setCancelling(false);
+  };
+  const closeCancelOnEscape = (event: { key: string }) => { if (event.key === 'Escape' && !writing.current) closeCancel(); };
 
   const secondaryRows: Array<{ key: string; node: React.ReactNode }> = [];
-  if (draft) {
+  const addRow = (key: string, label: string, onPress: () => void, options: { ref?: React.Ref<View>; danger?: boolean; disabled?: boolean } = {}) => {
     secondaryRows.push({
-      key: 'sent',
+      key,
       node: (
-        <Tap wide instant style={styles.actionRow} disabled={busy} accessibilityLabel="Ya la envié" onPress={() => share(true)}>
-          <Text style={styles.actionRowText}>Ya la envié</Text>
+        <Tap ref={options.ref} wide instant style={styles.actionRow} disabled={busy || options.disabled} accessibilityLabel={label} onPress={onPress}>
+          <Text style={[styles.actionRowText, options.danger && styles.actionRowDanger]}>{label}</Text>
         </Tap>
       ),
     });
+  };
+  if (draft) {
+    if (shareable) addRow('sent', 'Ya la mandé', sentElsewhere);
     if (copyName === null) {
-      secondaryRows.push({
-        key: 'save-model',
-        node: (
-          <Tap ref={copyAction} wide instant style={styles.actionRow} disabled={busy} accessibilityLabel="Guardar como ramo nuevo"
-            onPress={() => setCopyName(current.title)}>
-            <Text style={styles.actionRowText}>Guardar como ramo nuevo</Text>
-          </Tap>
-        ),
-      });
+      addRow('save-model', 'Guardar como ramo nuevo', () => setCopyName(current.title), { ref: copyAction });
     } else {
       secondaryRows.push({
         key: 'save-model-inline',
@@ -357,88 +421,37 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         ),
       });
     }
-  } else if (!expired) {
-    secondaryRows.push({
-      key: 'another-version',
-      node: (
-        <Tap wide instant style={styles.actionRow} disabled={busy} accessibilityLabel="Hacer otra versión" onPress={copyForEditing}>
-          <Text style={styles.actionRowText}>Hacer otra versión</Text>
-        </Tap>
-      ),
-    });
-  }
-
-  if (waiting && confirming === null) {
-    for (const status of CLOSING_OPTIONS) {
+  } else if (waiting) {
+    if (expired) addRow('accepted', quoteAnswers.aceptada.label, () => give('aceptada'));
+    addRow('rejected', quoteAnswers.rechazada.label, () => give('rechazada'));
+    if (!expired) {
+      if (shareable) addRow('again', imageProblem ? 'Enviar texto otra vez' : 'Enviar otra vez', send, { disabled: !prepared });
+      addRow('another-version', 'Hacer otra versión', copyForEditing);
+    }
+    if (!cancelling) {
+      addRow('cancel', cancelQuoteAction.label, () => setCancelling(true), { ref: cancelAction, danger: true });
+    } else {
       secondaryRows.push({
-        key: `close-${status}`,
+        key: 'confirm-cancel',
         node: (
-          <Tap
-            ref={(node) => { if (node) closeRefs.set(status, node); else closeRefs.delete(status); }}
-            wide
-            instant
-            style={styles.actionRow}
-            disabled={busy}
-            accessibilityLabel={closeQuoteActions[status].label}
-            onPress={() => {
-              lastClosingTrigger.current = status;
-              setClosing(status);
-            }}
-          >
-            <Text style={[styles.actionRowText, status === 'cancelada' && styles.actionRowDanger]}>
-              {closeQuoteActions[status].label}
-            </Text>
-          </Tap>
+          <View style={styles.inlinePanel}>
+            <Body>{cancelQuoteAction.question}</Body>
+            <Row style={styles.inlineButtons}>
+              <Tap ref={confirmButtonRef} instant style={styles.inlineBtn} disabled={busy} accessibilityLabel={cancelQuoteAction.confirm}
+                onKeyDown={closeCancelOnEscape} onPress={() => perform(async () => { await changeStatus('cancelada'); })}>
+                <Text style={[styles.inlineBtnStrong, styles.actionRowDanger]}>{cancelQuoteAction.confirm}</Text>
+              </Tap>
+              <Tap instant style={styles.inlineBtn} disabled={busy} accessibilityLabel="No, volver"
+                onKeyDown={closeCancelOnEscape} onPress={closeCancel}>
+                <Text style={styles.inlineBtnMuted}>No, volver</Text>
+              </Tap>
+            </Row>
+          </View>
         ),
       });
     }
-  } else if (waiting && confirming) {
-    secondaryRows.push({
-      key: `confirm-${confirming}`,
-      node: (
-        <View style={styles.inlinePanel}>
-          <Body>{closeQuoteActions[confirming].question}</Body>
-          <Row style={styles.inlineButtons}>
-            <Tap
-              ref={confirmButtonRef}
-              instant
-              style={styles.inlineBtn}
-              disabled={busy}
-              accessibilityLabel={closeQuoteActions[confirming].confirm}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && !writing.current) {
-                  restoreClosingFocus.current = confirming;
-                  setClosing(null);
-                }
-              }}
-              onPress={() => perform(async () => { await changeStatus(confirming); })}
-            >
-              <Text style={[styles.inlineBtnStrong, confirming === 'cancelada' && styles.actionRowDanger]}>
-                {closeQuoteActions[confirming].confirm}
-              </Text>
-            </Tap>
-            <Tap
-              instant
-              style={styles.inlineBtn}
-              disabled={busy}
-              accessibilityLabel="No, volver"
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && !writing.current) {
-                  restoreClosingFocus.current = confirming;
-                  setClosing(null);
-                }
-              }}
-              onPress={() => {
-                restoreClosingFocus.current = confirming;
-                setClosing(null);
-              }}
-            >
-              <Text style={styles.inlineBtnMuted}>No, volver</Text>
-            </Tap>
-          </Row>
-        </View>
-      ),
-    });
+  } else {
+    addRow('another-version', 'Hacer otra versión', copyForEditing);
   }
 
   return (
@@ -447,7 +460,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       <Screen>
         <View style={styles.intro}>
           <Title>{displayTitle}</Title>
-          {client ? <Body muted>{`Para ${client.name}`}</Body> : null}
+          {context ? <Body muted>{context}</Body> : null}
         </View>
         {shared ? (
           <View ref={card} collapsable={false} style={styles.card}
@@ -494,7 +507,13 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <View style={styles.card}><Title size="title">{title}</Title></View>
         )}
         {primaryAction}
-        {imageProblem && (
+        {undo && (
+          <View style={styles.undoLine}>
+            <Text style={styles.undoText} accessibilityLiveRegion="polite">{undo.text}</Text>
+            <TextAction label={undo.label} disabled={busy} onPress={undo.onPress} />
+          </View>
+        )}
+        {draft && imageProblem && (
           <Text accessibilityLiveRegion="polite" style={styles.prepError}>No pude preparar la imagen.</Text>
         )}
         {feedback && <Notice animated tone={feedback.tone}>{feedback.message}</Notice>}
@@ -502,7 +521,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
         {secondaryRows.length > 0 && (
           <View style={styles.actionList}>
             {secondaryRows.map(({ key, node }, index) => (
-              <View key={key} style={index > 0 ? styles.actionDivider : undefined}>{node}</View>
+              <View key={key} style={index > 0 && secondaryRows.length > 3 ? styles.actionDivider : undefined}>{node}</View>
             ))}
           </View>
         )}
@@ -533,6 +552,8 @@ const styles = StyleSheet.create({
   totalLabel: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight), color: color.goldText },
   prepError: { ...type.small, color: color.danger },
   outlinePrimary: { minHeight: TARGET, borderRadius: radius.lg, borderWidth: 1.5, borderColor: color.ink, backgroundColor: 'transparent' },
+  undoLine: { minHeight: TARGET, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
+  undoText: { ...type.body, flexShrink: 1 },
   actionList: { width: '100%' },
   actionDivider: { borderTopWidth: 1, borderTopColor: color.line },
   actionRow: { minHeight: TARGET, justifyContent: 'center', width: '100%' },

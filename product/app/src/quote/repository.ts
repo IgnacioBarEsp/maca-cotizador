@@ -3,7 +3,7 @@ import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dicti
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
-  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor,
+  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -594,7 +594,7 @@ export function createQuoteAutosave(
 export async function transitionQuote(
   deps: CatalogDeps,
   id: string,
-  status: Exclude<QuoteStatus, 'borrador'>,
+  status: QuoteStatus,
   options: { expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
@@ -617,6 +617,9 @@ export async function transitionQuote(
     patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
     patch.shareDepositPercent = depositPercent;
     patch.sharePhotoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
+  } else if (status === 'borrador') {
+    // «No la mandé» (P-06): the quote is an ordinary draft again, so only what sending wrote goes away.
+    for (const field of WRITTEN_BY_SEND) patch[field] = null;
   } else if (status === 'aceptada') {
     patch.acceptedAt = now;
   } else {
