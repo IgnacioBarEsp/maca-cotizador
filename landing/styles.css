@@ -1095,9 +1095,10 @@ body[data-atmosphere] .showcase-card {
 
 /* Auditoría a11y (#230): el contenedor recorta lo que sale de él, así que el foco del visor se dibuja hacia adentro
    y solo con teclado (app.js marca html[data-teclado]). */
-html[data-teclado] .showcase-model-slot model-viewer:focus {
+html[data-teclado] :is(.showcase-model-slot, .dialog-3d-slot) model-viewer:focus {
   outline: 3px solid var(--color-ink);
   outline-offset: -3px;
+  border-radius: inherit;
 }
 
 .showcase-model-slot model-viewer {

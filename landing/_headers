@@ -10,12 +10,16 @@
 # script-src incluye 'wasm-unsafe-eval' (no 'unsafe-eval'): el visor 3D usa
 # <model-viewer>, que descarga el decodificador Draco de jsDelivr y compila su
 # WebAssembly. Sin esta palabra clave el navegador bloquea el wasm y los .glb
-# comprimidos no abren.
-# connect-src incluye blob: (10 dic): el cargador de three.js lee las texturas WebP del GLB con fetch(blob:); sin
-# blob: Chrome bloquea esa lectura y el ramo se ve blanco. blob: solo cubre objetos creados por la propia página. Comprobado en Chrome 158: sin ella, CompileError y
+# comprimidos no abren. Comprobado en Chrome 158: sin ella, CompileError y
 # violación "script-src wasm-eval"; con ella, compila. No se permite eval de JS.
+#
+# connect-src incluye blob: (10 dic): el cargador de three.js lee las texturas WebP
+# del GLB con fetch(blob:); sin blob: Chrome bloquea esa lectura y el ramo se ve
+# blanco. blob: solo cubre objetos creados por la propia página.
+#
+# Las fuentes son locales (fuentes.css, #230): no se permiten hosts de Google Fonts.
 /*
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.instagram.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; frame-src https://www.instagram.com https://www.facebook.com; manifest-src 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://www.instagram.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self'; connect-src 'self' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; frame-src https://www.instagram.com https://www.facebook.com; manifest-src 'self'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
