@@ -18,6 +18,37 @@ function subject(entity: EntityName, proposed: Fields, saved?: Fields): string {
   return typeof name === 'string' && name.trim() ? `${entityNames[entity]} «${name.trim()}»` : entityNames[entity];
 }
 
+/** Her own name for the record, or what it is: «Borrar Ramo Luna», «Borrar esta clienta». */
+const nameless: Record<EntityName, string> = {
+  quote: 'esta cotización', client: 'esta clienta', material: 'este insumo', model: 'este ramo',
+  setting: 'estos precios', order: 'este pedido', payment: 'este pago',
+};
+
+/**
+ * What taking a rejected change away really does (P-07, #256). `erased` holds the fields of the record that goes with it,
+ * when it never reached the account; without it, only the notice goes.
+ */
+export function failedNoticeAction({ op, record }: FailedOp, erased: Fields | undefined) {
+  const name = (fields: Fields | undefined) => {
+    const value = fields?.[op.entity === 'quote' ? 'title' : 'name'];
+    return typeof value === 'string' && value.trim() ? value.trim() : '';
+  };
+  if (erased) {
+    const title = name(erased);
+    const what = !title ? nameless[op.entity] : op.entity === 'quote' ? `la cotización ${title}` : title;
+    return { label: `Borrar ${what}`, datum: 'Solo está en este teléfono.', text: `Borraste ${what}.`, spoken: `conservar ${what}` };
+  }
+  const about = name(record?.fields) || name(op.fields) || subject(op.entity, op.fields);
+  return { label: 'Quitar aviso', datum: record ? 'Se quedó lo que ya estaba guardado.' : '',
+    text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
+}
+
+export function conflictNoticeAction({ op, current }: Conflict) {
+  const value = current.fields[op.entity === 'quote' ? 'title' : 'name'];
+  const about = typeof value === 'string' && value.trim() ? value.trim() : subject(op.entity, op.fields);
+  return { text: `Quitaste el aviso de ${about}.`, spoken: `volver a poner el aviso de ${about}` };
+}
+
 export function quoteProblem(reason: string): string | undefined {
   const [, field, detail] = reason.split(':');
   if (field === 'lines' && detail === 'tamaño') return 'La receta ocupa más de 16 KB. Quita algunas líneas o acorta las notas.';

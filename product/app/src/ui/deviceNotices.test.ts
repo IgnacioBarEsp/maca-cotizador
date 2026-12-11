@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Operation, RemoteRecord } from '../../../shared/src/protocol/types';
-import { conflictNotice, failedChangeNotice } from './deviceNotices';
+import { conflictNotice, conflictNoticeAction, failedChangeNotice, failedNoticeAction } from './deviceNotices';
 
 const op: Operation = {
   opId: 'op', deviceId: 'equipo', entity: 'quote', entityId: 'cotizacion', kind: 'update',
@@ -65,4 +65,16 @@ it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {
   expect(gone).toContain('Revísalo en Pedidos');
   expect(missingPayment).toContain('Revísalo en Pedidos');
   expect(collision + gone + initialCollision + missingPayment).not.toContain('volver a guardar');
+});
+
+it('la acción de un aviso dice lo que borra de verdad (#256)', () => {
+  const failed = { localSeq: 1, op: { ...op, entity: 'model' as const, fields: { name: 'Ramo Luna' } }, record: null, reason: 'bad_fields:name:texto' };
+  expect(failedNoticeAction(failed, { name: 'Ramo Luna' })).toEqual({
+    label: 'Borrar Ramo Luna', datum: 'Solo está en este teléfono.', text: 'Borraste Ramo Luna.', spoken: 'conservar Ramo Luna',
+  });
+  expect(failedNoticeAction({ ...failed, op: { ...failed.op, entity: 'client', fields: {} } }, {}).label).toBe('Borrar esta clienta');
+  expect(failedNoticeAction({ ...failed, op }, { title: 'Ramo de prueba' }).label).toBe('Borrar la cotización Ramo de prueba');
+  const kept = failedNoticeAction({ ...failed, op: { ...op, fields: { notes: 'x' } }, record }, undefined);
+  expect(kept).toMatchObject({ label: 'Quitar aviso', datum: 'Se quedó lo que ya estaba guardado.', text: 'Quitaste el aviso de Ramo de prueba.' });
+  expect(conflictNoticeAction({ opId: 'op', op, current: record }).text).toBe('Quitaste el aviso de Ramo de prueba.');
 });

@@ -56,7 +56,8 @@ export default function Root() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={['top', 'bottom', 'left', 'right']}>
-        <StatusBar style="light" />
+        {/* Every screen, the lock and the welcome included, leaves cream behind the clock: its icons are dark (P-07). */}
+        <StatusBar style="dark" />
         {/* Until the fonts load (or fail), the brand splash shows; a font error falls back to the system fonts. */}
         {fontsReady || fontError ? <Gate api={api} /> : <Loading label="Abriendo MACA…" />}
       </SafeAreaView>

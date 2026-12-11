@@ -528,18 +528,22 @@ export function scalableSize(size: number): number {
   return Platform.OS === 'web' ? (`${size / 16}rem` as unknown as number) : size;
 }
 
-export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact }: {
+export function Toggle({ label, value, onChange, hint, disabled, accessibilityLabel, compact, heading, bare }: {
   label: string; value: boolean; onChange: (value: boolean) => void; hint?: string; disabled?: boolean; accessibilityLabel?: string;
   compact?: boolean;
+  /** The switch is a row of the Ajustes board: its name in the serif of the other rows. */
+  heading?: boolean;
+  /** Only the switch, for a row whose name opens something else; the label is spoken. */
+  bare?: boolean;
 }) {
   return (
-    <Pressable style={({ pressed }) => [styles.toggle, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
+    <Pressable style={({ pressed }) => [styles.toggle, heading && styles.toggleHeading, bare && styles.toggleBare, pressed && styles.pressedInstant]} accessibilityRole="switch" aria-checked={value}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityHint={hint} disabled={disabled}
       onPress={() => onChange(!value)} {...(disabled ? {} : spaceKey(() => onChange(!value)))} {...immediatePress}>
-      <View style={styles.flexText}>
-        <Text style={[type.strong, compact && styles.toggleCompact]}>{label}</Text>
-        {hint ? <Text style={type.small}>{hint}</Text> : null}
-      </View>
+      {!bare && <View style={styles.flexText}>
+        <Text style={heading ? styles.toggleTitle : [type.strong, compact && styles.toggleCompact]}>{label}</Text>
+        {hint ? <Text style={heading ? styles.toggleDatum : type.small}>{hint}</Text> : null}
+      </View>}
       {/* The row is the control: the switch only shows the state, so it neither takes taps nor speaks on its own. */}
       <View pointerEvents="none" aria-hidden importantForAccessibility="no-hide-descendants">
         <Switch value={value} trackColor={{ true: compact ? color.ink : color.blue, false: color.switchOff }} thumbColor={color.paper} {...webThumb} />
@@ -1185,6 +1189,10 @@ export const styles = StyleSheet.create({
   segmentTextOn: { color: color.paper },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: TARGET },
   // Approved Catálogo B footer size: 14/20, the same step as «Cargar desde Excel» just above (D-08).
+  toggleHeading: { minHeight: 68 },
+  toggleTitle: { ...type.heading, fontSize: scalableSize(type.heading.fontSize), lineHeight: scalableSize(type.heading.lineHeight) },
+  toggleDatum: { ...type.small, fontSize: scalableSize(type.small.fontSize), lineHeight: scalableSize(type.small.lineHeight) },
+  toggleBare: { minWidth: 56, justifyContent: 'flex-end' },
   toggleCompact: { fontSize: scalableSize(14), lineHeight: scalableSize(20) },
   item: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingVertical: space.md, paddingHorizontal: space.lg, backgroundColor: color.paper, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line },
   itemIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: color.softBlue, alignItems: 'center', justifyContent: 'center' },

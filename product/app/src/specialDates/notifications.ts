@@ -37,7 +37,7 @@ export interface SpecialDateReminderPlatform {
   schedule(reminder: SpecialDateReminder): Promise<void>;
 }
 
-/** Plans one local notification at 09:00 CST exactly 7 days before each active date's next occurrence. */
+/** Plans one local notification at 09:00 CST exactly 7 days before the next occurrence of each date that is turned on. */
 export function planSpecialDateReminders(
   dates: readonly SpecialDate[],
   now: Date,
@@ -49,7 +49,7 @@ export function planSpecialDateReminders(
 
   for (const entry of dates) {
     const cleanName = entry.name.trim();
-    if (!cleanName || !isValidMonthDay(entry.month, entry.day)) continue;
+    if (entry.off || !cleanName || !isValidMonthDay(entry.month, entry.day)) continue;
     let targetDate = '';
     let reminderAt = 0;
     for (const year of [baseYear, baseYear + 1, baseYear + 2]) {

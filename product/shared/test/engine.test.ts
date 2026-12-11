@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LocalWriteScopeError, META, SyncEngine, type Transport } from '../src/protocol/engine';
+import { discardErases, LocalWriteScopeError, META, SyncEngine, type Transport } from '../src/protocol/engine';
 import { MemoryRecordStore } from '../src/protocol/memory-store';
 import { ORDERS_CAPABILITY, PROTOCOL_VERSION, type Operation, type RemoteRecord } from '../src/protocol/types';
 
@@ -161,5 +161,38 @@ describe('vigencia de las escrituras del motor', () => {
     expect(buildFields).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledTimes(1);
     expect(await store.listPending()).toEqual([]);
+  });
+});
+
+describe('quitar un cambio rechazado (#256)', () => {
+  const name = { name: 'Ramo Luna' };
+  async function rejected() {
+    const store = new MemoryRecordStore();
+    const { engine } = linkedEngine(store, async () => revoked);
+    await engine.create('model', 'ramo-luna', name);
+    const [entry] = await store.listPending();
+    return { store, engine, entry: entry! };
+  }
+  const failed = (entry: { localSeq: number; op: Operation }, reason = 'bad_fields:name:texto', record: RemoteRecord | null = null) => ({ ...entry, reason, record });
+
+  it('anuncia que borra la ficha solo si la cuenta no la tiene y nada suyo sigue en camino', async () => {
+    const { store, entry } = await rejected();
+    const local = (await store.getRecord('model', 'ramo-luna'))!;
+    expect(discardErases(failed(entry), local, [])).toBe(true);
+    expect(discardErases(failed(entry), local, [entry])).toBe(false);
+    expect(discardErases(failed(entry), { ...local, seq: 4 }, [])).toBe(false);
+    expect(discardErases(failed(entry, 'unknown_record'), { ...local, seq: 4 }, [])).toBe(true);
+    expect(discardErases(failed(entry), null, [])).toBe(false);
+    expect(discardErases(failed(entry), { ...local, deleted: true }, [])).toBe(false);
+  });
+  it('no borra la ficha si el aviso no lo decía, y la borra solo con ese aviso', async () => {
+    const { store, engine, entry } = await rejected();
+    await store.applyPushResults({ records: [], removeOpIds: [], failed: [failed(entry)], conflicts: [] });
+    await engine.discardFailed(entry.op.opId, false);
+    expect(await store.listFailed()).toHaveLength(1);
+    expect(await store.getRecord('model', 'ramo-luna')).toMatchObject({ deleted: false, fields: name });
+    await engine.discardFailed(entry.op.opId, true);
+    expect(await store.listFailed()).toEqual([]);
+    expect(await store.getRecord('model', 'ramo-luna')).toMatchObject({ deleted: true });
   });
 });

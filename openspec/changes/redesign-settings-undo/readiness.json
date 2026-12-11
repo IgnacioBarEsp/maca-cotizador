@@ -1,0 +1,196 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 256,
+  "change": "redesign-settings-undo",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "data-migration-sync"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate redesign-settings-undo --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta de product-experience, tareas y revisión de residencia.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "pending",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "pending",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "pending",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "pending",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 701 PASS y 1 FAIL en flowContract hasta aplicar el registro pendiente; Shared 118; Worker 155; TypeScript sin errores.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Edge: foco en «Deshacer», objetivos de 48 px y 200 % en web. Falta TalkBack y Android al 200 %.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Capturas a 360 × 800 y 320 × 640 revisadas frente a la ronda 2.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Sin desborde ni palabras partidas a 360 y a 320 con texto al 200 %.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "package.json y lockfiles sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Barrido local del diff por firmas de credenciales y claves privadas, sin coincidencias. Capturas fuera del repositorio.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts y Edge: lo guardado por la versión anterior conserva día y aviso; lo quitado vuelve apagado.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · El código de main leyó las fechas escritas por esta versión, guardó, y la vuelta conservó las ocho.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts: clave dañada, 30 fechas y «Deshacer» con los mismos datos; engine.test.ts: no borra una ficha sin haberlo dicho.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · dates.test.ts: escritura cortada en cada paso, al apagar y al encender, sin perder fechas.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #256.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/proposal.md",
+      "justification": "Interfaz, datos locales del teléfono y una función del motor compartido; Worker, esquema y protocolo vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md",
+      "justification": "Ajustes respecto de la maqueta y dependencia con P-06 documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR. La versión anterior lee la misma clave de fechas; las apagadas quedan en una clave aparte que no toca.",
+    "status": "pending",
+    "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+    "justification": null
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+    "blockers": null,
+    "majors": null
+  },
+  "exceptions": []
+}

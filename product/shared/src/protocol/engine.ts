@@ -105,6 +105,12 @@ export const META = {
   ordersCapability: 'ordersCapability',
 } as const;
 
+/** Whether dismissing a rejected op also deletes its local record: the server does not have it and nothing later is pending. */
+export function discardErases({ op, record, reason }: FailedOp, local: LocalRecord | null, pending: readonly PendingOp[]): boolean {
+  return !record && local !== null && !local.deleted && (local.seq === 0 || reason === 'unknown_record')
+    && !pending.some((entry) => entry.op.entity === op.entity && entry.op.entityId === op.entityId);
+}
+
 /**
  * Local-first engine: every mutation is durable in the store before any network call, sync pushes
  * before it pulls, and each server outcome has one explicit handling path.
@@ -290,18 +296,16 @@ export class SyncEngine {
    * state when the rejection arrived, and later pulls keep it current, so it is never restored from
    * the rejection (an older copy; review N2). A record the server does not have becomes a local
    * tombstone. When later ops of the record are still pending, their acknowledgements decide.
+   * `erases` is what the user was told: if this would delete the record and she was told it would not, nothing changes.
    */
-  discardFailed(opId: string): Promise<void> {
+  discardFailed(opId: string, erases = true): Promise<void> {
     return this.serializeMutation(async () => {
       const failed = (await this.store.listFailed()).find((entry) => entry.op.opId === opId);
       if (!failed) return;
       const { entity, entityId } = failed.op;
-      const key = recordKey(entity, entityId);
-      const laterPending = (await this.store.listPending()).some((entry) => recordKey(entry.op.entity, entry.op.entityId) === key);
-      const local = await this.store.getRecord(entity, entityId);
-      const missingOnServer = !failed.record && local !== null && (local.seq === 0 || failed.reason === 'unknown_record');
-      const replacement = !laterPending && missingOnServer ? tombstone(entity, entityId) : null;
-      await this.store.discardFailed(opId, replacement);
+      const erasing = discardErases(failed, await this.store.getRecord(entity, entityId), await this.store.listPending());
+      if (erasing && !erases) return;
+      await this.store.discardFailed(opId, erasing ? tombstone(entity, entityId) : null);
     });
   }
 

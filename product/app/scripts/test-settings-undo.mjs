@@ -1,0 +1,350 @@
+// Edge walkthrough of P-07 (#256): special dates inside Ajustes, «Descartar cambios» of Precios and the notices of «Tu
+// cuenta». It measures the taps of F-12, F-14 and F-16, checks every «Deshacer» in its place, what the lock, a closed app
+// and another account do with it, and the screens at 360 × 800 and at 320 with text at 200 %.
+// Run locally with node --test scripts/test-settings-undo.mjs; MACA_SETTINGS_UNDO_CAPTURE_DIR keeps the captures.
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { pathToFileURL } from 'node:url';
+import { brokenWords, setTextSize } from './large-text.mjs';
+import { buildRouteFixture, serveRouteFixture } from './web-route-fixture.mjs';
+
+const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
+const captureDir = process.env.MACA_SETTINGS_UNDO_CAPTURE_DIR;
+const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
+
+test('Ajustes con vuelta atrás en Edge (P-07)', { timeout: 240_000 }, async (suite) => {
+  const folder = await mkdtemp(join(tmpdir(), 'maca-ajustes-deshacer-'));
+  const taps = {};
+  let server;
+  let browser;
+  try {
+    server = await serveRouteFixture(await buildRouteFixture(folder, { fixture: 'settings-routes', wrapper: 'SettingsFixture' }));
+    browser = await chromium.launch({ executablePath: edge, headless: true });
+    if (captureDir) await mkdir(captureDir, { recursive: true });
+    const url = 'http://127.0.0.1:' + server.address().port;
+
+    for (const [width, height, percent] of [[360, 800, 100], [320, 640, 200]]) {
+      const size = `${width} × ${height}, texto al ${percent} %`;
+      const errors = [];
+      const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+      const page = await context.newPage();
+      page.setDefaultTimeout(8000);
+      page.on('pageerror', (error) => errors.push(error.message));
+      page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+      await page.route('**/*', (route) => route.request().url().startsWith(url + '/') ? route.continue() : route.abort());
+
+      const button = (name) => page.getByRole('button', { name, exact: typeof name === 'string' }).filter({ visible: true });
+      const toggle = (name) => page.getByRole('switch', { name, exact: true });
+      const field = (name) => page.getByRole('textbox', { name, exact: typeof name === 'string' });
+      const text = (name) => page.getByText(name, { exact: typeof name === 'string' }).filter({ visible: true }).first();
+      const reminders = () => page.evaluate(() => globalThis.remindersFixture());
+      const notices = () => page.evaluate(() => globalThis.noticesFixture());
+      const lock = async () => {
+        await page.evaluate(() => globalThis.lockFixture());
+        await button('Desbloquear').waitFor();
+      };
+      const open = async (query = '', tab = 'Ajustes') => {
+        await page.goto(url + '/' + query);
+        await setTextSize(page, percent);
+        await page.getByRole('tab', { name: tab, exact: true }).click();
+      };
+      const goTab = (name) => page.getByRole('tab', { name, exact: true }).click();
+      const focused = (control) => control.evaluate((node) => new Promise((done, fail) => {
+        const limit = performance.now() + 2000;
+        const check = () => node === document.activeElement ? done(true)
+          : performance.now() > limit ? fail(new Error('El foco quedó en ' + document.activeElement?.getAttribute('aria-label'))) : requestAnimationFrame(check);
+        check();
+      }));
+      // Every control at least 48 px tall, no broken word and nothing past the right edge.
+      const sound = async (name) => {
+        const small = await page.evaluate(() => [...document.querySelectorAll('[role=button],[role=switch],[role=tab],input')]
+          .filter((node) => node.getClientRects().length && !node.closest('[aria-hidden=true]') && node.getAttribute('aria-hidden') !== 'true')
+          .map((node) => [node.getAttribute('aria-label') ?? node.textContent, node.getBoundingClientRect().height])
+          .filter(([, tall]) => tall < 47.5));
+        assert.deepEqual(small, [], `${name}: controles de menos de 48 px`);
+        assert.deepEqual(await brokenWords(page), [], `${name}: palabras partidas`);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: desborde`);
+      };
+      const shot = async (name, target) => {
+        if (target) await target.scrollIntoViewIfNeeded();
+        await sound(name);
+        if (captureDir) await page.screenshot({ path: join(captureDir, `${name}-${width}.png`), animations: 'disabled' });
+      };
+      const step = (name, run) => suite.test(`${size}: ${name}`, async () => {
+        try {
+          await run();
+          assert.deepEqual(errors, []);
+        } catch (error) {
+          if (captureDir) await page.screenshot({ path: join(captureDir, `fallo-${width}.png`) });
+          throw error;
+        }
+      });
+
+      await step('F-14: una fecha nueva en 4 toques, al final del tablero', async () => {
+        await open();
+        const general = toggle('Fechas especiales');
+        await general.waitFor();
+        await shot('ajustes');
+        await text('Sin avisos').waitFor();
+        assert.equal(await page.getByRole('switch').count(), 1, 'con el general apagado no hay interruptores de fecha');
+        const help = await button(/^Ayuda/).boundingBox();
+        assert.ok((await general.boundingBox()).y > help.y, 'las fechas van después de las otras filas');
+        await shot('fechas-sin-avisos', button('Agregar fecha especial'));
+        await general.click();
+        await text(/^7 con aviso · próxima: /).waitFor();
+
+        let count = 0;
+        const tap = async (action) => { count += 1; await action; };
+        await tap(button('Agregar fecha especial').click());
+        const sheet = page.getByRole('dialog', { name: 'Fecha nueva' });
+        await focused(sheet.getByRole('textbox', { name: 'Nombre' }));
+        await shot('hoja-nueva');
+        await tap(field('Nombre').fill('Aniversario del taller'));
+        await tap(field('Día').fill('15 de mayo'));
+        await tap(button('Guardar fecha').click());
+        await button('Aniversario del taller, 15 de mayo').waitFor();
+        await focused(button('Aniversario del taller, 15 de mayo'));
+        taps['F-14'] = count;
+        assert.equal(count, 4);
+        assert.ok((await reminders()).includes('Aniversario del taller'));
+      });
+
+      await step('el día mal escrito dice qué pasa y la hoja sobrevive al bloqueo', async () => {
+        await button('Agregar fecha especial').click();
+        await button('Guardar fecha').click();
+        await text('Escribe un nombre para la fecha.').waitFor();
+        await field('Nombre').fill('Feria ficticia');
+        await field('Día').fill('31 de febrero');
+        await button('Guardar fecha').click();
+        await text('Febrero no tiene día 31.').waitFor();
+        await shot('hoja-error');
+        await lock();
+        assert.equal(await page.getByRole('dialog').count(), 0, 'la hoja no se dibuja sobre el bloqueo');
+        await button('Desbloquear').click();
+        assert.equal(await field('Nombre').inputValue(), 'Feria ficticia');
+        assert.equal(await field('Día').inputValue(), '31 de febrero');
+        await button('Cancelar').click();
+        await page.getByRole('dialog').waitFor({ state: 'detached' });
+        assert.ok(!(await reminders()).includes('Feria ficticia'));
+      });
+
+      await step('cada fecha se apaga sin borrarse y el general recuerda su elección', async () => {
+        const christmas = toggle('Avisar de Navidad');
+        await christmas.click();
+        await text('25 de diciembre · sin aviso').waitFor();
+        assert.ok(!(await reminders()).includes('Navidad'));
+        assert.equal((await reminders()).length, 7);
+        await shot('fecha-apagada', christmas);
+        await toggle('Fechas especiales').click();
+        await text('Sin avisos').waitFor();
+        assert.equal(await christmas.count(), 0);
+        assert.deepEqual(await reminders(), []);
+        await toggle('Fechas especiales').click();
+        assert.equal(await christmas.getAttribute('aria-checked'), 'false');
+        await christmas.click();
+        await page.waitForFunction(() => globalThis.remindersFixture().includes('Navidad'));
+      });
+
+      await step('una fecha de México se mueve y vuelve a su día; no ofrece quitarla', async () => {
+        await button('Navidad, 25 de diciembre').click();
+        assert.equal(await button('Quitar fecha').count(), 0);
+        await field('Día').fill('24/12');
+        await shot('hoja-mexico');
+        await button('Guardar fecha').click();
+        await button('Navidad, 24 de diciembre').click();
+        await button('Volver al 25 de diciembre').click();
+        assert.equal(await field('Día').inputValue(), '25 de diciembre');
+        await button('Guardar fecha').click();
+        await button('Navidad, 25 de diciembre').waitFor();
+      });
+
+      await step('una fecha propia se quita con «Deshacer» en su línea, también tras el bloqueo', async () => {
+        const own = button('Aniversario del taller, 15 de mayo');
+        const undo = button('Deshacer: volver a poner Aniversario del taller');
+        await own.click();
+        await button('Quitar fecha').click();
+        await focused(undo);
+        assert.ok(!(await reminders()).includes('Aniversario del taller'));
+        await shot('fecha-quitada', undo);
+        await lock();
+        await button('Desbloquear').click();
+        await undo.click();
+        await focused(own);
+        assert.ok((await reminders()).includes('Aniversario del taller'));
+        await own.click();
+        await button('Quitar fecha').click();
+        await undo.waitFor();
+        await goTab('Cotizar');
+        await goTab('Ajustes');
+        await toggle('Fechas especiales').waitFor();
+        assert.equal(await undo.count(), 0, 'al salir de Ajustes ya no hay «Deshacer»');
+      });
+
+      await step('lo guardado por la versión anterior se conserva y lo quitado vuelve apagado', async () => {
+        await page.goto(url + '/?fechas-guardadas');
+        await page.evaluate(() => localStorage.setItem('maca-special-dates-v1', JSON.stringify({ enabled: true, dates: [
+          { id: 'dia-madres', name: 'Día de las Madres', month: 5, day: 9 },
+          { id: 'propia', name: 'Boda ficticia', month: 12, day: 30, custom: true }] })));
+        await open('?fechas-guardadas');
+        await text('2 con aviso · próxima: Boda ficticia').waitFor();
+        assert.deepEqual((await reminders()).sort(), ['Boda ficticia', 'Día de las Madres']);
+        assert.equal(await toggle('Avisar de Navidad').getAttribute('aria-checked'), 'false');
+        await shot('fechas-anteriores', toggle('Avisar de Navidad'));
+        await toggle('Avisar de Navidad').click();
+        await text(/^3 con aviso/).waitFor();
+        await toggle('Avisar de Boda ficticia').click();
+        await text(/^2 con aviso/).waitFor();
+        await open('?fechas-guardadas');
+        assert.equal(await toggle('Avisar de Navidad').getAttribute('aria-checked'), 'true');
+        assert.equal(await toggle('Avisar de Boda ficticia').getAttribute('aria-checked'), 'false');
+        const old = await page.evaluate(() => JSON.parse(localStorage.getItem('maca-special-dates-v1')).dates.map(({ id }) => id));
+        assert.ok(old.includes('navidad') && !old.includes('propia'), 'la versión anterior no avisaría de la apagada');
+      });
+
+      await step('en la web el general no ofrece avisos que no existen', async () => {
+        await open('?web');
+        const general = toggle('Fechas especiales');
+        await general.waitFor();
+        assert.equal(await general.getAttribute('aria-disabled'), 'true');
+        await text('Solo en la app del teléfono').waitFor();
+      });
+
+      await step('F-12: 3 toques hasta Calcular porcentaje; «Descartar cambios» y «Quitar» tienen «Deshacer» en su lugar', async () => {
+        await open();
+        await button(/^Precios y descuentos/).click();
+        const price = button('Seleccionar Al 69 %');
+        await price.click();
+        await page.getByRole('slider').press('ArrowRight');
+        await text('1.85').waitFor();
+        await shot('precios-cambio', button('Descartar cambios'));
+        await button('Descartar cambios').click();
+        const undo = button('Deshacer: recuperar los cambios de precios');
+        await focused(undo);
+        await text('Descartaste un cambio.').waitFor();
+        assert.equal(await button('Guardar precios').count(), 0);
+        await shot('precios-descartados', undo);
+        assert.equal(await page.evaluate(() => globalThis.pricingPendingFixture()), 0);
+        await lock();
+        await button('Desbloquear').click();
+        await undo.click();
+        await text('1.85').waitFor();
+        await focused(button('Descartar cambios'));
+
+        await button('Seleccionar Al 67 %').click();
+        await button('Quitar Al 67 %').click();
+        const back = button('Deshacer: volver a poner Al 67 %');
+        await focused(back);
+        await shot('precio-quitado', back);
+        await back.click();
+        await button('Seleccionar Al 67 %').waitFor();
+
+        await button('Descartar cambios').click();
+        await undo.waitFor();
+        await button('Regresar a Ajustes').click();
+        await button(/^Precios y descuentos/).click();
+        assert.equal(await undo.count(), 0, 'al salir de Precios ya no hay «Deshacer»');
+
+        // The path of the registry: tab, Precios and «Calcular porcentaje». Changing a price and saving it is counted apart.
+        await goTab('Cotizar');
+        let count = 0;
+        const tap = async (action) => { count += 1; await action; };
+        await tap(goTab('Ajustes'));
+        if (await button('Regresar a Ajustes').count()) await button('Regresar a Ajustes').click();
+        await tap(button(/^Precios y descuentos/).click());
+        await tap(button('Calcular porcentaje').click());
+        taps['F-12'] = count;
+        assert.equal(count, 3);
+        await button('Regresar a Precios y descuentos').click();
+        await button('Regresar a Ajustes').click();
+        count = 0;
+        await tap(button(/^Precios y descuentos/).click());
+        await tap(price.click());
+        await tap(page.getByRole('slider').press('ArrowRight'));
+        await tap(button('Guardar precios').click());
+        await text('Guardé tus precios en este teléfono.').waitFor();
+        taps['F-12, cambiar un precio y guardarlo'] = count;
+        assert.equal(count, 4);
+      });
+
+      let noticeTaps = 0;
+      const account = async () => {
+        await open('?avisos');
+        noticeTaps = 1;
+        await button(/^Tu cuenta y este teléfono/).click();
+        await button('Borrar Ramo Luna').waitFor();
+      };
+
+      await step('F-16: cada aviso dice lo que hace, con «Deshacer», y se escribe al salir', async () => {
+        await account();
+        await text('Solo está en este teléfono.').waitFor();
+        await text('Se quedó lo que ya estaba guardado.').waitFor();
+        await shot('avisos', button('Borrar Ramo Luna'));
+        const before = await notices();
+        noticeTaps += 1;
+        await button('Borrar Ramo Luna').click();
+        taps['F-16'] = noticeTaps;
+        const keep = button('Deshacer: conservar Ramo Luna');
+        await focused(keep);
+        await text('Borraste Ramo Luna.').waitFor();
+        await button('Quitar aviso').click();
+        await text('Quitaste el aviso de Ramo Sol.').waitFor();
+        await button('Entendido').click();
+        await text('Quitaste el aviso de Florista ficticia.').waitFor();
+        await shot('avisos-quitados', keep);
+        assert.deepEqual(await notices(), before, 'nada se escribe mientras la pantalla sigue abierta');
+        await keep.click();
+        await focused(button('Borrar Ramo Luna'));
+
+        await button('Borrar Ramo Luna').click();
+        await lock();
+        assert.deepEqual(await notices(), before, 'el bloqueo no borra nada');
+        await button('Desbloquear').click();
+        await keep.waitFor();
+        await button('Regresar a Ajustes').click();
+        await page.waitForFunction(async () => (await globalThis.noticesFixture()).failed.length === 0);
+        const after = await notices();
+        assert.equal(after.conflicts, 0);
+        assert.ok(!after.models.includes('Ramo Luna') && after.models.includes('Ramo Sol'), 'solo se borra lo que dijo la etiqueta');
+      });
+
+      await step('cambiar de pestaña cuenta como salir', async () => {
+        await account();
+        await button('Quitar aviso').click();
+        await goTab('Cotizar');
+        await page.waitForFunction(async () => (await globalThis.noticesFixture()).failed.length === 1);
+        assert.ok((await notices()).models.includes('Ramo Sol'));
+      });
+
+      for (const [name, away] of [
+        ['cambiar de cuenta no borra nada', () => page.evaluate(() => globalThis.changeScopeFixture())],
+        ['cambiar de cuenta con MACA bloqueada no borra nada', async () => { await lock(); await page.evaluate(() => globalThis.changeScopeFixture()); }],
+      ]) {
+        await step(name, async () => {
+          await account();
+          const before = await notices();
+          await button('Borrar Ramo Luna').click();
+          await button('Deshacer: conservar Ramo Luna').waitFor();
+          await away();
+          await page.waitForTimeout(300);
+          assert.deepEqual(await notices(), before);
+        });
+      }
+      await step('el bloqueo usa la misma crema bajo la barra del teléfono', async () => {
+        await open();
+        await lock();
+        await shot('bloqueo');
+      });
+      await context.close();
+    }
+    console.log('toques medidos', JSON.stringify(taps));
+    if (captureDir) await writeFile(join(captureDir, 'toques.json'), JSON.stringify(taps, null, 2) + '\n');
+  } finally {
+    await browser?.close();
+    await new Promise((ready) => server ? server.close(ready) : ready());
+    await rm(folder, { recursive: true, force: true });
+  }
+});

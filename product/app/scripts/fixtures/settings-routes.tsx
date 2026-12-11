@@ -2,11 +2,12 @@
 import { LibreCaslonText_400Regular } from '@expo-google-fonts/libre-caslon-text';
 import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { useFonts } from 'expo-font';
-import { useEffect, useState, type ComponentType } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react';
 import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { SyncEngine } from '../../../shared/src/protocol/engine';
+import { discardErases, LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import { MemoryRecordStore } from '../../../shared/src/protocol/memory-store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { LEGACY_PRICING_V3 } from './legacy-pricing-v3';
@@ -15,7 +16,8 @@ import { readOrders, type OrderRecord } from '../../src/order/repository';
 import { loadQuotes, openBouquetQuote, saveClient, saveDraft } from '../../src/quote/repository';
 import { selectQuoteReference } from '../../src/quote/repository';
 import type { SessionApi } from '../../src/shell/useSession';
-import { DEFAULT_SPECIAL_DATES, DEFAULT_SPECIAL_DATES_STATE, type SpecialDatesState } from '../../src/specialDates/dates';
+import { createSpecialDatesStore, withDateOff, withoutSpecialDate, withSpecialDate, withSpecialDateBack, type SpecialDate } from '../../src/specialDates/dates';
+import { planSpecialDateReminders } from '../../src/specialDates/notifications';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
 
@@ -26,6 +28,14 @@ const deps: CatalogDeps = {
   store, newId, now: () => '2026-11-30T00:00:00Z', author: 'florista-ficticia',
   engine: new SyncEngine(store, transport, { deviceId: 'fixture', deviceCode: 'D1' }, newId),
 };
+// The app's own store of special dates. With ?fechas-guardadas it lives in localStorage, so it survives a reload.
+const memoryDates = new Map<string, string>();
+const keepsDates = new URL(location.href).searchParams.has('fechas-guardadas');
+const dateStore = createSpecialDatesStore({
+  read: async (key) => keepsDates ? localStorage.getItem(key) : memoryDates.get(key) ?? null,
+  write: async (key, json) => { if (keepsDates) localStorage.setItem(key, json); else memoryDates.set(key, json); },
+});
+let scope = 'taller-ficticio-A';
 const browser = globalThis as typeof globalThis & Record<string, unknown>;
 const backListeners: Array<Parameters<typeof BackHandler.addEventListener>[1]> = [];
 BackHandler.addEventListener = (_event, listener) => {
@@ -103,7 +113,36 @@ async function seed() {
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
+/** «Ramo Luna» never reached the account; «Ramo Sol» did, and only its last change was refused; a client was edited twice. */
+async function seedNotices() {
+  if (!new URL(location.href).searchParams.has('avisos')) return null;
+  await store.applyPushResults({ records: [], conflicts: [], failed: [], removeOpIds: (await store.listPending()).map(({ op }) => op.opId) });
+  const material = (await loadCatalog(store)).materials[0]!;
+  const recipe = [{ materialId: material.id, measure: 'unidad' as const, qty: '2', alternatives: [] }];
+  for (const name of ['Ramo Luna', 'Ramo Sol']) await saveModel(deps, null, { name, description: '', variants: [], active: true, recipe });
+  const [luna, sol] = await store.listPending();
+  const records = await store.listRecords();
+  const remote = (id: string) => ({ ...records.find((entry) => entry.id === id)!, revision: 2, seq: 9, updatedBy: null, lastOpId: null });
+  const client = records.find(({ entity }) => entity === 'client')!;
+  await store.applyPushResults({
+    records: [remote(sol!.op.entityId)], removeOpIds: [],
+    failed: [{ ...luna!, reason: 'bad_fields:name:texto', record: null },
+      { ...sol!, reason: 'bad_fields:name:texto', record: remote(sol!.op.entityId) }],
+    conflicts: [{ opId: 'op-clienta', current: remote(client.id), op: { ...luna!.op, opId: 'op-clienta', entity: 'client', entityId: client.id, kind: 'update', fields: { notes: 'Nota ficticia' } } }],
+  });
+  return { ...await readNotices(), catalog: await loadCatalog(store) };
+}
+
+async function readNotices() {
+  const [records, pending, failed, conflicts] = await Promise.all([store.listRecords(), store.listPending(), store.listFailed(), store.listConflicts()]);
+  return { failed, conflicts, erasingFailed: new Map(failed.flatMap((entry) => {
+    const local = records.find(({ id }) => id === entry.op.entityId) ?? null;
+    return local && discardErases(entry, local, pending) ? [[entry.op.opId, local.fields] as const] : [];
+  })) };
+}
+
 let initial: ReturnType<typeof seed> | null = null;
+let seededNotices: ReturnType<typeof seedNotices> | null = null;
 const session = { store, images: transport, linkedCode: null };
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
@@ -113,11 +152,25 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
-  const [specialDates, setSpecialDates] = useState<SpecialDatesState>(() => new URL(location.href).searchParams.has('sin-fechas')
-    ? { ...DEFAULT_SPECIAL_DATES_STATE, dates: [] } : DEFAULT_SPECIAL_DATES_STATE);
-  useEffect(() => { void (initial ??= seed()).then(setData); }, []);
+  const specialDates = useSyncExternalStore(dateStore.subscribe, dateStore.getSnapshot);
+  useEffect(() => { void dateStore.load(); }, []);
+  // With ?avisos, the rejected changes and the conflict of the store; without it, the lists the other walkthroughs fill.
+  const [notices, setNotices] = useState<Awaited<ReturnType<typeof seedNotices>>>(null);
+  useEffect(() => { void (initial ??= seed()).then(async (seeded) => { setNotices(await (seededNotices ??= seedNotices())); setData(seeded); }); }, []);
   browser.lockFixture = () => setPhase('bloqueada');
-  browser.changeScopeFixture = () => setDataScope('taller-ficticio-B');
+  browser.changeScopeFixture = () => { scope = 'taller-ficticio-B'; setDataScope(scope); };
+  browser.remindersFixture = () => dateStore.getSnapshot().enabled
+    ? planSpecialDateReminders(dateStore.getSnapshot().dates, new Date()).map(({ content }) => content.data.name) : [];
+  browser.noticesFixture = async () => ({
+    failed: (await store.listFailed()).map(({ op }) => String(op.fields.name)), conflicts: (await store.listConflicts()).length,
+    models: (await loadCatalog(store)).models.map(({ name }) => name),
+  });
+  const removeNotice = async (from: string | undefined, write: () => Promise<void>) => {
+    if (from !== undefined && from !== scope) throw new LocalWriteScopeError();
+    await write();
+    setNotices({ ...await readNotices(), catalog: await loadCatalog(store) });
+    return true;
+  };
   browser.pricingFixture = async () => (await loadCatalog(store)).pricing;
   browser.pricingPendingFixture = async () => (await store.listPending()).filter(({ op }) => op.entity === 'setting').length;
   browser.priceFromOtherPhone = async (base = false) => {
@@ -143,23 +196,13 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const api = {
     ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
-    specialDates, specialDateReminderStatus: 'ready',
-    toggleSpecialDates: async (enabled: boolean) => setSpecialDates((current) => ({ ...current, enabled })),
-    saveSpecialDate: async ({ id, ...input }: { id?: string; name: string; day: number; month: number }) => {
-      const key = id ?? newId();
-      setSpecialDates((current) => ({
-        ...current,
-        dates: id
-          ? current.dates.map((date) => date.id === id ? { ...date, ...input } : date)
-          : [...current.dates, { ...input, id: key, custom: true }],
-      }));
-    },
-    removeSpecialDate: async (id: string) => setSpecialDates((current) => ({
-      ...current, dates: current.dates.filter((date) => date.id !== id),
-    })),
-    restoreSpecialDates: async () => setSpecialDates((current) => ({
-      ...current, dates: [...DEFAULT_SPECIAL_DATES, ...current.dates.filter((date) => date.custom)],
-    })),
+    specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
+    toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
+    saveSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDate(current, date)),
+    turnSpecialDate: (id: string, on: boolean) => dateStore.save((current) => withDateOff(current, id, !on)),
+    removeSpecialDate: (id: string) => dateStore.save((current) => withoutSpecialDate(current, id)),
+    bringBackSpecialDate: (date: SpecialDate) => dateStore.save((current) => withSpecialDateBack(current, date)),
+    erasingFailed: new Map(),
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
@@ -175,6 +218,12 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         return null;
       }
     },
+    ...(notices && {
+      ...notices,
+      discardFailed: (opId: string, { dataScope: from, erases }: { dataScope?: string; erases?: boolean } = {}) =>
+        removeNotice(from, () => deps.engine.discardFailed(opId, erases)),
+      dismissConflict: (opId: string, from?: string) => removeNotice(from, () => store.clearConflict(opId)),
+    }),
   } as unknown as SessionApi;
   return <SafeAreaProvider><View style={{ flex: 1, backgroundColor: color.cream }}><Gate api={api} /></View></SafeAreaProvider>;
 }
