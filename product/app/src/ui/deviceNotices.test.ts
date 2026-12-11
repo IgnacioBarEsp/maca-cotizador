@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Operation, RemoteRecord } from '../../../shared/src/protocol/types';
 import { conflictNotice, failedChangeNotice } from './deviceNotices';
 
@@ -42,6 +43,20 @@ it.each([
   const current = { ...record, entity: 'setting' as const, id: 'global', fields: { factors: '[]', quoteValidDays: 10, depositPercent: 30 } };
   expect(failedChangeNotice({ localSeq: 3, op: settingOp, record: current, reason: 'bad_fields:' + field + ':entero' })).toContain(title + '.');
   expect(conflictNotice({ opId: settingOp.opId, op: settingOp, current })).toContain(title + '.');
+});
+
+it('un pedido que la cuenta no tomó dice por qué, que sigue aquí y si trae un pago', async () => {
+  const fields = {
+    createdAt: '2026-11-28T18:00:00Z', createdBy: 'uid-ficticio', quoteId: 'cotizacion-ficticia', origin: 'propio', description: 'Ramo ficticio',
+    lines: JSON.stringify([{ type: 'ajuste', label: 'Mano de obra', amountCents: 500, applyFactor: false }]), itemsCents: 500, shippingCents: 0, totalCents: 500,
+    modality: 'recoleccion', deliveryDate: '2026-11-30', state: 'confirmado', stateHistory: '[]', folio: 'D3-0001', folioReview: false,
+  };
+  const order: Operation = { ...op, entity: 'order', entityId: 'pedido-1', kind: 'create', fields, initialPayment: { id: 'pago-1', fields: { amountCents: 400 } } };
+  expect(validateRecord('order', fields)).toBeNull();
+  const notice = (reason: string, entry = order) => failedChangeNotice({ localSeq: 1, op: entry, record: null, reason });
+  expect(notice('quote_not_accepted')).toBe('Pedido «Ramo ficticio». Tu socia cambió la cotización de este pedido antes de que llegara a tu cuenta. El pedido y su pago siguen en este teléfono.');
+  expect(notice('gone', { ...order, initialPayment: undefined })).toBe('Pedido «Ramo ficticio». Se borró la cotización de este pedido. El pedido sigue en este teléfono.');
+  expect(notice('bad_folio')).toContain('Este pedido no se pudo guardar en tu cuenta. El pedido y su pago siguen');
 });
 
 it('dirige los rechazos de pago a Pedidos sin pedir volver a guardar', () => {

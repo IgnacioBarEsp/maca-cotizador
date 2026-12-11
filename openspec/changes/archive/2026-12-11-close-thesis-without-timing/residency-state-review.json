@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "close-thesis-without-timing",
+  "issue": 266,
+  "reviewedOn": "2026-12-11",
+  "evidenceRef": "docs/residencia/03-decisions.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "updated",
+      "rationale": "La sesión con MACA ya no dice que en ella se mide la línea base; remite a D-052.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian; la guía no anuncia el cronometraje.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "updated",
+      "rationale": "La fila de medir cinco cotizaciones queda cancelada por D-052 y las comprobaciones ya no esperan al cronometraje.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "El paso de cronometrar cinco cotizaciones dice que se canceló el 11 de diciembre de 2026.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del cierre sin cronometraje (#266).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/tesis/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La guía no menciona la medición; la hipótesis sigue sin resultado y el título registrado sigue pendiente del asesor interno.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

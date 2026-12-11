@@ -68,7 +68,9 @@ THESISFRONTSTART
 AGRADECIMIENTOS
 :::
 
-[pendiente: agradecimientos del autor]
+Agradezco a Mayra y a Stephanie, floristas de MACA D’tallitos, por mostrarme su forma de trabajar, por responder mis preguntas con paciencia y por revisar las propuestas y demostraciones del sistema. Este proyecto se construyó a partir de su proceso y de su tiempo.
+
+Agradezco a mi asesor interno, {{asesorInterno}}, por su guía y sus revisiones durante la residencia.
 
 ::: {custom-style="Thesis Front Heading"}
 RESUMEN
@@ -78,7 +80,7 @@ El proyecto analiza, diseña e implementa un sistema multiplataforma para gestio
 
 El desarrollo siguió un enfoque iterativo e incremental guiado por especificaciones: cada cambio parte de requisitos escritos con ejemplos verificables, se acompaña de pruebas automatizadas y pasa una revisión independiente. La interfaz se diseñó a partir del proceso de las floristas, el lenguaje de la florería y la identidad de la marca.
 
-Se construyeron el catálogo con recetas y fotografías, el motor de cálculo, la cotización desde un ramo con su versión para la clienta, el historial, la conversión en pedidos con pagos, agenda y avisos, y el trabajo sin conexión con datos cifrados, con un mismo código para la web y Android. El motor reprodujo al centavo los casos de validación y coincidió con la hoja del taller. Esta versión reporta el avance al 10 de diciembre de 2026; la línea base con la hoja de cálculo comenzó y la comparación con el sistema está pendiente [pendiente de medición: medianas de ambos métodos y resultado de la hipótesis]. El piloto y la capacitación están programados, y el efecto del sistema se reportará al concluirlos.
+Se construyeron el catálogo con recetas y fotografías, el motor de cálculo, la cotización desde un ramo con su versión para la clienta, el historial, la conversión en pedidos con pagos, agenda y avisos, y el trabajo sin conexión con datos cifrados, con un mismo código para la web y Android. El motor reprodujo al centavo los casos de validación y coincidió con la hoja del taller. Esta versión reporta el avance al 10 de diciembre de 2026. El cronometraje con las floristas se canceló: la línea base quedó como dos tiempos que una florista informó el 6 de diciembre y no hubo tanda con el sistema, por lo que la hipótesis no se contrastó y se entrega el protocolo para completarla. El efecto del sistema en el trabajo de la florería queda por medirse.
 
 **Palabras clave:** sistema multiplataforma; cotización; pedidos; floristería; desarrollo guiado por especificaciones; diseño centrado en las usuarias.
 

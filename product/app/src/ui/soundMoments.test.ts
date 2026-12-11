@@ -15,7 +15,6 @@ describe('momentos con sonido (#116)', () => {
       'OrderPayments.tsx: cue',
       "OrderWizard.tsx: 'liston'",
       "QuoteShareScreen.tsx: 'firma'",
-      "QuoteShareScreen.tsx: 'firma'",
       "StoreSale.tsx: 'liston'",
     ]);
   });
@@ -26,10 +25,11 @@ describe('momentos con sonido (#116)', () => {
     expect(source('.', 'OrderDetail.tsx')).toMatch(/if \(mode === 'delivery'\) \{\n\s+successHaptic\(\);\n\s+playSound\('agua'\);/);
     expect(source('.', 'OrderPayments.tsx')).toMatch(/successHaptic\(\);\n\s+if \(cue\) playSound\(cue\);/);
     const share = source('.', 'QuoteShareScreen.tsx');
-    expect(share).toMatch(/if \(status === 'enviada' \|\| status === 'aceptada'\) successHaptic\(\);\n\s+setClosing/);
-    // The pluck waits for the share sheet to close, or sounds right away when she only marks it as sent.
-    expect(share).toMatch(/if \(manual\) \{\n\s+if \(draft\) playSound\('firma'\);/);
-    expect(share).toMatch(/if \(draft && \(result === 'shared' \|\| result === 'cancelled'\)\) playSound\('firma'\);/);
+    expect(share).toMatch(/successHaptic\(\);\n\s+playSound\('firma'\);/);
+    // The return of the share sheet tells nothing, so the pluck belongs to «Ya la mandé» alone, once it is written (P-06).
+    expect(share.match(/playSound\(/g)).toHaveLength(1);
+    expect(share).toMatch(/const sentElsewhere = [^}]*changeStatus\('enviada'\)\) return;[^}]*successHaptic\(\);\n\s+playSound\('firma'\);/);
+    expect(share.match(/successHaptic\(\)/g)).toHaveLength(2); // The other one is «Ya aceptó».
   });
 
   it('el pago elige moneda o monedas y la anulación no suena', () => {

@@ -658,7 +658,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     async function prepareForLia() {
       await button('Ver tarjeta').click();
       await text('Para Lía Ficticia').waitFor();
-      await button('Compartir').waitFor();
+      await button('Enviar').waitFor();
       assert.equal(await text('¿Para quién es?').count(), 0);
       assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
     }
@@ -684,7 +684,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await button('Ver tarjeta').click();
       await lia.click();
       await text('Para Lía Ficticia').waitFor();
-      await button('Compartir').waitFor();
+      await button('Enviar').waitFor();
       assert.deepEqual(await page.evaluate(() => globalThis.externalShares), []);
     });
 

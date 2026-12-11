@@ -3,7 +3,7 @@ import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dicti
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
-  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor,
+  refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -595,19 +595,29 @@ export function createQuoteAutosave(
 export async function transitionQuote(
   deps: CatalogDeps,
   id: string,
-  status: Exclude<QuoteStatus, 'borrador'>,
-  options: { expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void } = {},
+  status: QuoteStatus,
+  options: {
+    expected?: QuoteRecord; checkPreview?: (candidate: QuoteRecord) => void;
+    /** When the florist tapped «Enviar»: the share sheet may return after midnight, and the client already has that date. */
+    at?: string;
+    /** «No la mandé» was a mistake: the quote goes back to exactly this one, with the dates the client has. */
+    restore?: QuoteRecord;
+  } = {},
 ): Promise<QuoteRecord> {
   const existing = await deps.store.getRecord('quote', id);
   const quote = existing && !existing.deleted ? readQuote(existing) : null;
   if (!existing || !quote) throw new Error('Esta cotización ya no está disponible.');
-  const changed = 'Esta cotización cambió. Ábrela otra vez para continuar.';
+  const { restore } = options;
+  const changed = status === 'enviada' && !restore ? 'Esta cotización cambió mientras la enviabas. Revísala y envíala otra vez.'
+    : 'Esta cotización cambió. Ábrela otra vez para continuar.';
   if (options.expected && JSON.stringify(options.expected) !== JSON.stringify(quote)) throw new Error(changed);
   if (quote.status === status) return quote;
   if (!transitionAllowed(quote.status, status, quote.entry)) throw new Error('Esta cotización ya no se puede cambiar de estado.');
-  const now = deps.now();
+  const now = options.at ?? deps.now();
   const patch: Fields = { status };
-  if (status === 'enviada') {
+  if (restore) {
+    for (const field of WRITTEN_BY_SEND) patch[field] = restore[field];
+  } else if (status === 'enviada') {
     const [settings, model] = await Promise.all([
       deps.store.getRecord('setting', SETTING_ID),
       quote.modelId ? deps.store.getRecord('model', quote.modelId) : Promise.resolve(null),
@@ -618,14 +628,21 @@ export async function transitionQuote(
     patch.shareDescription = optionalText(model && !model.deleted ? model.fields.description : null)?.trim() || null;
     patch.shareDepositPercent = depositPercent;
     patch.sharePhotoKey = model && !model.deleted ? optionalText(model.fields.photoKey) : null;
+  } else if (status === 'borrador') {
+    // «No la mandé» (P-06): the quote is an ordinary draft again, so only what sending wrote goes away.
+    for (const field of WRITTEN_BY_SEND) patch[field] = null;
   } else if (status === 'aceptada') {
     patch.acceptedAt = now;
+    // Repeats what sending wrote: if the other phone took the quote back meanwhile, the server can tell what the client
+    // accepted and keeps the answer, with the order and the payment that follow it (P-06).
+    if (quote.status === 'enviada') for (const field of WRITTEN_BY_SEND) if (existing.fields[field] !== undefined) patch[field] = existing.fields[field]!;
   } else {
     patch.closedAt = now;
   }
   const updated = { ...existing.fields, ...patch };
   quoteValidation('quote', updated);
   const candidate = presentQuote(id, updated);
+  if (restore && JSON.stringify(candidate) !== JSON.stringify(restore)) throw new Error(changed);
   if (status === 'enviada') options.checkPreview?.(candidate);
   await deps.engine.update('quote', id, patch, (current) => {
     if (Object.keys(fieldsChanged(current.fields, existing.fields)).length > 0
