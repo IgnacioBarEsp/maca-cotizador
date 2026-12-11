@@ -34,7 +34,7 @@ Los requisitos describen el resultado observable y no seleccionan una tecnologí
   - tres cotizaciones armadas con fichas técnicas.
 
   En los cinco, el sistema debe reproducir al centavo el costo y los precios de referencia que calcula la hoja. El precio cobrado del primer caso se compara y se documenta, pero no tiene que coincidir. La cotización de la pestaña copia es un caso de diagnóstico: tiene una fila con el precio unitario de otro insumo, así que el sistema debe calcular el costo correcto, y la diferencia con la hoja se documenta.
-- **Presupuesto (D-012):** una cotización por presupuesto debe ofrecer los modelos cuyo presupuesto cae entre su referencia mínima y la base, mostrando como dato el último precio cobrado por cada uno, o un camino para ajustar una propuesta.
+- **Presupuesto (D-012):** una cotización por presupuesto debe ofrecer los modelos y sus tamaños cuyo precio más bajo normal de la regla, sin promociones, no pasa del presupuesto, también los que al 100 % quedan por debajo, mostrando como dato el último precio cobrado por cada uno, o un camino para ajustar una propuesta. Se cobra el presupuesto o el 100 %, lo que sea menor, nunca menos que ese precio más bajo normal (CA-COT-05, #48).
 - **Snapshot (D-012):** una cotización conserva los precios con los que se creó. Si el catálogo cambia mientras es borrador, avisa y permite actualizar mostrando el nuevo factor efectivo. Al enviarse queda congelada.
 - **Cliente (D-013):** la cotización se liga a la ficha del cliente.
 - **Imagen de referencia (D-022):** se guarda para uso interno y no aparece en lo compartido salvo que la usuaria lo elija.

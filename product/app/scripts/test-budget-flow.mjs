@@ -1,10 +1,13 @@
 // Edge walkthrough of «Por presupuesto» (#48, P-09 A, F-04) at 360 × 800 and 320 × 640, and at both with every text at
-// 200 %. The fixture (?presupuesto) has four bouquets at $520, $780, $1,040 and $1,560 al 100 %, Luna also in «Grande»,
-// and an accepted Luna at $750.00. It measures:
+// 200 %. The fixture (?presupuesto) has five bouquets at $520, $780, $1,040, $1,560 and $10,400 al 100 %, Luna also in
+// «Grande», and an accepted Luna at $750.00. It measures:
 // - $900: the bouquets that fit, closest first, with «ganas» and «último» on one line; Sol shows what is charged, $900.00,
 //   and «normal $1,040.00» below;
 // - picking Sol: the editor at $900.00 with «Presupuesto $900.00» and no «cambió a» notice;
 // - ‹ Regresar a Por presupuesto keeps the amount and the list;
+// - $12,500: Jardín at $10,400.00 comes first and every figure fits on screen, also at 320 dp and 200 % (revisión nube
+//   #48, m2);
+// - «1.250»: the amount isn't understood, so it says so and lists nothing (m5);
 // - $300: none fits, the 3 closest with «desde», and the editor at 100 % with «te pasas $220.00».
 // In the editor the price is never cut and the budget line wraps between words, never inside an amount.
 // Fictitious data only (D-031). Run it with node --test scripts/test-budget-flow.mjs; MACA_BUDGET_CAPTURE_DIR keeps captures.
@@ -129,6 +132,27 @@ test('Por presupuesto en Edge (#48, F-04)', { timeout: 400_000 }, async () => {
       await text('Por presupuesto').waitFor();
       assert.equal(await amount().inputValue(), '900');
       assert.equal((await rows()).length, 3);
+
+      // 4b. $12,500: a five-figure bouquet first; no figure leaves the screen (revisión nube #48, m2).
+      await amount().fill('12,500');
+      await page.waitForFunction(() => document.querySelectorAll('[role=list] [role=button]').length >= 6);
+      const wide = await rows();
+      assert.equal(wide[0].split(',')[0], 'Ramo Jardín', `el más cercano a $12,500 (${size})`);
+      assert.match(wide[0], /\$10,400\.00, ganas \$6,400\.00$/);
+      const figuresOut = await page.evaluate(() => [...document.querySelectorAll('[role=list] [role=button] *')]
+        .filter((node) => node.childElementCount === 0 && /^\$[\d,]+\.\d\d$/.test(node.textContent ?? ''))
+        .filter((node) => { const box = node.getBoundingClientRect(); return box.right > innerWidth || node.scrollWidth > node.clientWidth + 1; })
+        .map((node) => node.textContent));
+      assert.deepEqual(figuresOut, [], `cifras fuera de la pantalla (${size})`);
+      await fits('Ramo de cinco cifras');
+      await capture('presupuesto-cinco-cifras');
+
+      // 4c. «1.250» is not an amount: the line says so and nothing is listed (m5).
+      await amount().fill('1.250');
+      await text('No entiendo ese monto. Escríbelo así: 1250 o 1,250.50.').waitFor();
+      assert.equal((await rows()).length, 0, `sin ramos con un monto que no se entiende (${size})`);
+      await fits('Monto que no se entiende');
+      await capture('presupuesto-monto-invalido');
 
       // 5. $300: none fits; the 3 closest by their lowest normal price, then the editor at 100 % with «te pasas».
       await amount().fill('300');

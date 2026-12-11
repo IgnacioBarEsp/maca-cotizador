@@ -102,14 +102,14 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "App con flowContract en verde (F-04 registrado) y budget.test.ts 8 de 8.",
+      "evidence": "App con flowContract en verde (F-04 registrado); src/quote/budget.test.ts 9 de 9 y src/ui/BudgetScreen.test.ts 7 de 7, con la fila apilada a 200 % y el monto que no se entiende (revisión nube).",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
       "status": "pending",
-      "evidence": "product/app/scripts/test-budget-flow.mjs mide controles de 48 px, palabras partidas y desborde a 360 y 320 px, también con texto al 200 %. Escrito en la nube sin navegador: falta correrlo (Orquestador).",
+      "evidence": "product/app/scripts/test-budget-flow.mjs mide controles de 48 px, palabras partidas, desborde y cifras fuera de la pantalla (Ramo Jardín a $10,400.00) a 360 y 320 px, también con texto al 200 %. Escrito sin navegador: falta correrlo (Orquestador).",
       "justification": "Recorrido de Edge a cargo de Orquestador.",
       "profileCondition": null
     },
@@ -164,7 +164,7 @@
       "kind": "manual",
       "status": "pending",
       "ref": "docs/residencia/evidence/E-073-quote-by-budget-p09.md",
-      "justification": "Revisión adversarial y Codex a cargo de Orquestador.",
+      "justification": "Revisión nube 0/0/5/2 (Blocker/Major/Minor/Question): 5 Minor corregidos y Q1/Q2 anotadas en design.md. Falta la revisión de diseño en Edge (Orquestador).",
       "profileCondition": null
     }
   ],

@@ -7,7 +7,7 @@ import { budgetChoices } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import { BackBar, Body, Empty, Notice, Photo, Screen, Tap, Title, useBack } from './kit';
-import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
+import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, useTextScale } from './textScale';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
 import { useImageSource } from './useImage';
 
@@ -55,6 +55,8 @@ export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, back
     : { fits: [], closest: [] };
   const names = new Map(catalog.models.map((model) => [model.id, model]));
   const written = budgetCents !== null && budgetCents > 0;
+  // Text that isn't an amount («1.250», eight figures) says so, like the price in the editor (revisión nube #48, m5).
+  const unreadable = amount.trim() !== '' && budgetCents === null;
 
   return (
     <View style={styles.page}>
@@ -68,7 +70,7 @@ export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, back
           <TextInput maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} value={amount} onChangeText={onChangeAmount} autoFocus keyboardType="decimal-pad" inputMode="decimal" enterKeyHint="done"
             selectTextOnFocus accessibilityLabel="Cuánto tiene la clienta" placeholder="0" placeholderTextColor={color.muted}
             style={[styles.amountType, styles.amountInput, { width: Math.max(TARGET, Math.min(AMOUNT_FIELD_MOST, Math.ceil(amountWidth) - 8)) }]} />
-          <View style={[styles.underline, { width: Math.min(AMOUNT_FIELD_MOST + 20, amountWidth + 2) }]} />
+          <View style={[styles.underline, unreadable && styles.invalid, { width: Math.min(AMOUNT_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />
         </View>
         {api.message !== '' && <Notice tone="warn">{api.message}</Notice>}
@@ -76,6 +78,8 @@ export function BudgetScreen({ api, amount, onChangeAmount, onBack, onPick, back
           <Empty title="Aún no hay ramos">
             <Body muted center>Agrega un ramo con su receta en «Catálogo» para cotizarlo aquí.</Body>
           </Empty>
+        ) : unreadable ? (
+          <Text accessibilityLiveRegion="polite" style={styles.error}>No entiendo ese monto. Escríbelo así: 1250 o 1,250.50.</Text>
         ) : !written ? (
           <Body muted>Escribe cuánto tiene la clienta. Debajo salen los ramos que entran, del más cercano al más lejano.</Body>
         ) : fits.length > 0 ? (
@@ -114,13 +118,17 @@ function BudgetRow({ api, photoKey, modelId, name, option, fits, first, onPress 
   const { uri, pending } = useImageSource(api, photoKey);
   const detail = budgetOptionDetail(option, fits);
   const figure = formatMoney(budgetOptionFigure(option, fits));
+  // From 150 % the photo goes above and the name and figure take the whole width, like the rows of Cotizar (#166, #190).
+  // The figure can't break, so it grows with a cap: 1.5× stacked and 1.2× beside the photo, enough for $9,999,999.99
+  // at 320 dp (revisión nube #48, m2).
+  const stacked = useTextScale() >= LARGE_TEXT;
   return (
-    <Tap onPress={onPress} accessibilityLabel={`${name}, ${figure}, ${detail}`} style={[styles.row, !first && styles.divider]}>
+    <Tap onPress={onPress} accessibilityLabel={`${name}, ${figure}, ${detail}`} style={[styles.row, stacked && styles.rowStacked, !first && styles.divider]}>
       <Photo uri={uri} pending={pending} fallback={bouquetFor(modelId)} height={56} style={styles.photo} />
-      <View style={styles.rowText}>
+      <View style={[styles.rowText, stacked && styles.rowTextStacked]}>
         <View style={styles.rowTop}>
           <Text style={[type.title, styles.name]}>{name}</Text>
-          <Text style={type.title}>{figure}</Text>
+          <Text maxFontSizeMultiplier={stacked ? LARGE_TEXT : ONE_LINE_MAX_SCALE} style={stacked ? styles.figureStacked : styles.figure}>{figure}</Text>
         </View>
         <Text style={type.small}>{detail}</Text>
       </View>
@@ -136,10 +144,16 @@ const styles = StyleSheet.create({
   amountInput: { ...textInputTarget, padding: 0, marginRight: space.xs },
   measure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   underline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
+  invalid: { borderBottomColor: color.danger },
+  error: { ...type.small, color: color.danger },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, minHeight: TARGET },
+  rowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: space.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   photo: { width: 56, borderRadius: 10 },
   rowText: { flex: 1, gap: 2 },
+  rowTextStacked: { flex: 0, alignSelf: 'stretch' },
   rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm },
   name: { flexShrink: 1 },
+  figure: { ...type.title, fontSize: cappedSize(type.title.fontSize, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.title.lineHeight, ONE_LINE_MAX_SCALE) },
+  figureStacked: { ...type.title, fontSize: cappedSize(type.title.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.title.lineHeight, LARGE_TEXT) },
 });
