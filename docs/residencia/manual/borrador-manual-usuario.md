@@ -4,10 +4,9 @@ Borrador para el issue #68. Está escrito según el código de `main` del 11 de 
 
 - Los nombres de botones y pantallas están copiados del código.
 - Todos los nombres de clientas, ramos y precios son inventados.
-- **[VERIFICAR]** marca lo que no se pudo confirmar en el código. Hay que revisarlo en el teléfono. Son tres:
+- **[VERIFICAR]** marca lo que no se pudo confirmar en el código. Hay que revisarlo en el teléfono. Son dos:
   1. 6: cómo se avisa de una versión nueva y desde dónde se instala (lo deciden Ignacio y MACA).
   2. 6: a quién avisar si la app falla (lo deciden Ignacio y MACA).
-  3. Notas finales, punto 7: si salir de la ficha de un insumo cambiando de pestaña pregunta antes de perder lo escrito.
 - **[CAPTURA]** marca dónde va una foto de pantalla. Según #144: capturas reales de la v0.4.0 o posterior, con datos ficticios.
 - **Cotizar** y la mayor parte de **Ajustes** quedan como **pendientes**, porque están cambiando. Solo se escribió su índice.
 
@@ -485,6 +484,8 @@ Si algún ramo lo lleva, la app no deja borrarlo: «No se puede borrar porque lo
 
 **Si te sales con cambios sin guardar**, la app pregunta **«¿Salir sin guardar los cambios?»**. Toca **«Seguir editando»** para no perderlos.
 
+**Ojo:** esa pregunta solo sale con **Atrás**. Si tocas otra pestaña de abajo (por ejemplo **Pedidos**) con la ficha abierta, **lo que escribiste se pierde sin avisar**. Toca **«Guardar insumo»** antes de cambiar de pestaña.
+
 ### 4.4 Cargar tu lista desde Excel
 
 Sirve para meter muchos insumos de una vez.
@@ -685,7 +686,12 @@ Versión de la app y **«Revisar que todo guarde bien»**.
 4. **Detalle del pedido:** no muestra el teléfono de quien recibe ni el costo del envío, aunque se capturan al apartar.
 5. **Sin vuelta atrás:** «Descartar cambios» de Precios, «Quitar fecha», «Restaurar fechas de México», borrar un insumo o un ramo, y cancelar un pedido. El manual advierte en cada uno.
 6. **Clientes:** no hay borrar ni unir fichas (134-C). El manual lo dice.
-7. **[VERIFICAR]** en Catálogo, no se confirmó si salir de la ficha de un insumo o de la carga cambiando de pestaña pregunta antes de perder lo escrito. En el código, solo la ficha del ramo tiene esa protección registrada.
+7. **Ficha del insumo: cambiar de pestaña pierde lo escrito sin avisar (hueco del producto).** Se probó con los datos ficticios de `scripts/fixtures/catalog-tabs.tsx`: con la ficha de «Eucalipto» abierta y el nombre cambiado, **Atrás** muestra «¿Salir sin guardar los cambios?», pero tocar **Pedidos** cambia de pestaña sin ventana y, al volver a Catálogo, la ficha y el cambio ya no están. Por qué:
+   - La barra de abajo sigue a la vista con la ficha abierta: `product/app/src/shell/Root.tsx:241-242` no cuenta las fichas de Catálogo.
+   - Al cambiar de pestaña, Catálogo se desmonta: `Root.tsx:293`.
+   - El aviso al cambiar de pestaña solo consulta `catalogGuard`: `Root.tsx:193-194`, y solo la ficha del ramo lo registra (`product/app/src/ui/RamoScreen.tsx:303-306`).
+   - `CatalogScreen.tsx:383` abre `InsumoScreen` sin `onGuardChange`, y `InsumoScreen.tsx:120-121` no lo recibe. Su aviso (`InsumoScreen.tsx:331-334` y `:355`) solo corre con Atrás (`useBack`, `InsumoScreen.tsx:338`).
+   - La carga desde Excel tampoco recibe esa protección (`CatalogScreen.tsx:385`). Eso no se probó.
 8. **Turnos y zonas de envío sin pantalla (hueco del producto).** Ninguna pantalla los configura:
    - Los turnos salen solo de la precarga: `product/shared/src/domain/seed.ts:21` (Turno 1, Turno 1 lunes y Turno 2, de lunes a sábado; domingo sin turnos).
    - Las zonas vienen vacías: `seed.ts:32`.
