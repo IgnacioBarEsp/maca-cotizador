@@ -884,7 +884,7 @@ describe('cotizaciones y clientes de la app', () => {
     }, 'unidad', '1', false);
     const initial = editDraft({
       entry: 'cero', modelId: null, variantId: null, clientId: null, title: 'Ramo promoción',
-      lines: [line], useSeasonPrices: false, costCents: 10000,
+      lines: [line], useSeasonPrices: false, costCents: 10000, budgetCents: null,
       references: [
         { factorId: 'base', label: 'Al 100 %', multiplier: '3', priceCents: 30000 },
         { factorId: 'habitual', label: 'Habitual', multiplier: '2', priceCents: 20000 },

@@ -103,7 +103,7 @@ describe('Por presupuesto (#48)', () => {
     const stored = (await deps.store.getRecord('quote', saved.id))!;
     await deps.store.applyPullPage([{
       ...stored, revision: stored.revision + 1, seq: stored.seq + 1,
-      fields: { ...stored.fields, status: 'aceptada', sentAt: '2026-12-01T10:00:00Z', acceptedAt: '2026-12-01T11:00:00Z', validUntil: '2099-12-31', shareDepositPercent: 50 },
+      fields: { ...stored.fields, clientId: 'cliente-ficticio', status: 'aceptada', sentAt: '2026-12-01T10:00:00Z', acceptedAt: '2026-12-01T11:00:00Z', validUntil: '2099-12-31', shareDepositPercent: 50 },
     }], {});
     const quotes = (await loadQuotes(deps.store)).quotes;
     const { fits, closest } = budgetChoices(catalog, quotes, 25000);

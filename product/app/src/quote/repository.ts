@@ -6,6 +6,7 @@ import {
   refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND, ACCEPTED_VERSION,
   type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
+import { budgetCharge, budgetOptions, lastChargedPrices, normalFloorCents, type BudgetResult } from '../../../shared/src/domain/budget';
 import { Rational } from '../../../shared/src/domain/rational';
 import { SEED_SETTINGS, SETTING_ID } from '../../../shared/src/domain/seed';
 import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
@@ -31,6 +32,8 @@ interface QuoteValues {
   effectiveFactor: string | null;
   finalReason: string | null;
   shareImage: boolean;
+  /** Monto de la clienta cuando se cotizó «Por presupuesto» (#48); viaja hasta la cotización guardada. */
+  budgetCents: number | null;
 }
 
 export interface QuoteRecord extends QuoteValues {
@@ -114,6 +117,7 @@ function presentQuote(id: string, fields: Fields): QuoteRecord {
     effectiveFactor: optionalText(fields.effectiveFactor),
     finalReason: optionalText(fields.finalReason),
     shareImage: fields.shareImage === true,
+    budgetCents: optionalNumber(fields.budgetCents),
     status: fields.status as QuoteStatus,
     createdBy: fields.createdBy as string,
     createdAt: fields.createdAt as string,
@@ -198,13 +202,15 @@ function editableFields(quote: QuoteValues): Fields {
   };
 }
 
-function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'>, factors: Factor[], mode: QuoteReference['pricingMode']): QuoteDraft {
-  const { lines } = values;
+function newDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'useSeasonPrices'> & { budgetCents?: number | null }, factors: Factor[], mode: QuoteReference['pricingMode']): QuoteDraft {
+  const { lines, budgetCents = null, ...rest } = values;
   const orderedFactors = orderedQuoteFactors(factors);
   const numbers = storedNumbers(lines, orderedFactors, null);
   const finalPriceCents = numbers.references[0]?.priceCents ?? null;
   return {
-    ...values,
+    ...rest,
+    lines,
+    budgetCents,
     id: null,
     status: 'borrador',
     base: null,
@@ -231,6 +237,39 @@ export function openBouquetQuote(
     entry: 'modelo', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices,
     lines,
   }, factors, mode);
+}
+
+/**
+ * «Por presupuesto» (#48, P-09 A): el ramo elegido por monto. Si entra, se cobra el monto o el 100 %, lo que sea
+ * menor; el monto escrito se queda fijo al cambiar la receta y el 100 % queda ligado a la regla. Si ninguno entra,
+ * abre al 100 % para ir quitando flores. Abrir el editor no escribe nada.
+ */
+export function openBudgetQuote(
+  model: ModelRecord,
+  materials: Material[],
+  factors: Factor[],
+  variantId: string | null,
+  budgetCents: number,
+  mode?: QuoteReference['pricingMode'],
+): QuoteDraft {
+  const lines = linesFromModel(model, new Map(materials.map((material) => [material.id, material])), variantId, false);
+  assertRepresentableLines(lines);
+  const draft = newDraft({
+    entry: 'presupuesto', modelId: model.id, variantId, clientId: null, title: model.name, useSeasonPrices: false, lines, budgetCents,
+  }, factors, mode);
+  const full = draft.references[0]?.priceCents ?? null;
+  const floor = normalFloorCents(draft.references);
+  if (full === null || floor === null || budgetCents < floor || budgetCents >= full) return draft;
+  return editDraft(draft, { finalPriceCents: budgetCharge(budgetCents, full) });
+}
+
+/** Los ramos que entran en el monto, o los 3 más cercanos, con su último precio cobrado (#48). */
+export function budgetChoices(
+  catalog: { models: ModelRecord[]; materials: Material[]; factors: Factor[] },
+  quotes: readonly QuoteRecord[],
+  budgetCents: number,
+): BudgetResult {
+  return budgetOptions(budgetCents, catalog.models, catalog.materials, orderedQuoteFactors(catalog.factors), lastChargedPrices(quotes));
 }
 
 export function recoverQuoteDraft(values: Pick<QuoteValues, 'entry' | 'modelId' | 'variantId' | 'clientId' | 'title' | 'lines' | 'finalPriceCents'>, factors: Factor[], mode?: QuoteReference['pricingMode']): QuoteDraft {
@@ -326,6 +365,8 @@ export function useSuggestedPrice(draft: QuoteDraft): QuoteDraft {
 
 export function changedPriceSuggestion(draft: QuoteDraft): number | null {
   const reference = draft.references[0]?.priceCents ?? null;
+  // Charging the client's budget is not an amount to correct: stay quiet while the 100 % still reaches it (#48).
+  if (draft.budgetCents !== null && draft.finalPriceCents === draft.budgetCents && reference !== null && reference >= draft.budgetCents) return null;
   return draft.manualPriceReferenceCents !== null && draft.manualPriceReferenceCents !== reference ? reference : null;
 }
 
@@ -465,6 +506,7 @@ export async function saveDraft(deps: CatalogDeps, draft: QuoteDraft): Promise<Q
     const fields = {
       createdBy: deps.author, createdAt: deps.now(), entry: draft.entry,
       modelId: draft.modelId, status: 'borrador', shareImage: false, ...values,
+      ...(draft.budgetCents === null ? {} : { budgetCents: draft.budgetCents }),
     };
     quoteValidation('quote', fields);
     const id = deps.newId();
@@ -665,7 +707,7 @@ export async function anotherVersion(deps: CatalogDeps, quote: QuoteRecord): Pro
   const lines = refreshLines(quote.lines, new Map(materials.map((material) => [material.id, material])), quote.useSeasonPrices);
   const draft = newDraft({
     entry: quote.entry, modelId: quote.modelId, variantId: quote.variantId, clientId: quote.clientId,
-    title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices,
+    title: quote.title, lines, useSeasonPrices: quote.useSeasonPrices, budgetCents: quote.budgetCents,
   }, factors, pricing.mode);
   const copy = quote.finalPriceCents === null ? draft : editDraft(draft, {
     finalPriceCents: quote.finalPriceCents, finalReason: quote.finalReason,
