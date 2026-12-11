@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 241,
+  "change": "redesign-price-flow",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate redesign-price-flow --strict: válido; OpenSpec local en modo estricto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta, tareas, revisión de residencia, E-051 y galería P-03.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-051, la galería, 10 Flujos y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local · README del repositorio → residencia → protocolo 08, flujos 10 y galería 11 con la fila P-03.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local · El diseño distingue lo medido de lo pendiente; E-051 separa PASS, SKIP y Minor aceptados y los recorridos usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local · App con 629 pruebas en 56 archivos, contrato de flujos incluido; TypeScript sin errores; recorridos test-quote-editor (12 de 12) y test-price-flow (6 de 6) en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-051-price-flow-p03-archive.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-051-price-flow-p03-archive.md · Revisión visual de P-03 A a 360 × 800 y 320 × 640 frente a la estructura A, los tokens y los patrones de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local · Edge a 360 × 800 y 320 × 640 con texto al 200 %, sin desplazamiento lateral ni palabras partidas.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles de App y Shared respecto de main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local · Barrido local del diff contra main por firmas de credenciales y claves privadas, sin coincidencias. Capturas e informes fuente fuera de Git.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-price-flow/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #241.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-price-flow/proposal.md",
+      "justification": "Interfaz, lógica cliente del borrador y documentación. Contrato de datos y Worker vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-price-flow/design.md#evidencia-local",
+      "justification": "El protocolo 08, la galería 11, el mapa 10 y el delta conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-price-flow/design.md",
+      "justification": "Ajustes respecto de la maqueta A y precio elegido unido a su regla documentados.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-051-price-flow-p03-archive.md",
+      "justification": "La estructura A se cotejó con las capturas de implementación y de la revisión a los dos tamaños.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-051-price-flow-p03-archive.md",
+      "justification": "Edge verificó roles radio y switch, foco de «Deshacer» al quitar, al deshacer y al vencer, flechas y Espacio. El lector de pantalla real queda en SKIP para el lote de APK, según E-037 y E-039.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-price-flow/design.md#evidencia-local",
+      "justification": "Los recorridos R-01 a R-06 del editor siguen en verde: borrador nuevo, receta vacía, precio escrito con motivo obligatorio y guardado local.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-051-price-flow-p03-archive.md",
+      "justification": "Contexto limpio, código y diseño: 0 Blocker, 1 Major, 7 Minor, 3 Question. M1 corregido en 8d88fa2; Minor 1, 2, 3, 6 y 7 y Q1 corregidos; Minor 4 y 5 aceptados con su razón.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y comprobar que el editor anterior abre los mismos borradores.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-price-flow/design.md#evidencia-local",
+    "justification": "Copia aislada de a68ae5a con 622 pruebas en 56 archivos. El cambio no añade campos guardados; un precio de la regla elegido se reabre fijo, como antes."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-051-price-flow-p03-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

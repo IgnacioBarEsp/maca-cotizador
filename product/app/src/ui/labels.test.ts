@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authorLabel, phoneForDisplay } from './labels';
+import { authorLabel, phoneForDisplay, theUnit } from './labels';
 
 describe('quién hizo la cotización', () => {
   it('distingue a quien usa el teléfono, a la socia y lo hecho antes de entrar con la cuenta', () => {
@@ -15,5 +15,13 @@ describe('teléfono legible', () => {
     expect(phoneForDisplay('+525550000001')).toBe('55 5000 0001');
     expect(phoneForDisplay('+523515550000')).toBe('351 555 0000');
     expect(phoneForDisplay('+14155550000')).toBe('+14155550000');
+  });
+});
+
+describe('unidad con su artículo', () => {
+  it('dice «la varita» y «la pieza», y «el» para las demás (regla 8)', () => {
+    expect(theUnit('varita')).toBe('la varita');
+    expect(theUnit('pieza')).toBe('la pieza');
+    expect(['tallo', 'manojo', 'pliego', 'cuadro', 'metro', 'paquete'].map(theUnit)).toEqual(['el tallo', 'el manojo', 'el pliego', 'el cuadro', 'el metro', 'el paquete']);
   });
 });

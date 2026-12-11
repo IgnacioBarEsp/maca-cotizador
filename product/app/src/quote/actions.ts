@@ -27,6 +27,28 @@ export function restoreQuoteLine(lines: QuoteSnapshotLine[], removed: RemovedQuo
   return [...lines.slice(0, index), removed.line, ...lines.slice(index)];
 }
 
+/**
+ * Pending «Deshacer» rows in recipe order. Each index counts the lines left on screen, so removing a line before a
+ * pending one moves it up, and several undos in any order put every line back where it was (P-03).
+ */
+export function trackRemoval<T extends RemovedQuoteLine>(pending: readonly T[], removed: T): T[] {
+  const at = pending.filter((item) => item.index <= removed.index).length;
+  const shifted = pending.map((item) => item.index > removed.index ? { ...item, index: item.index - 1 } : item);
+  return [...shifted.slice(0, at), removed, ...shifted.slice(at)];
+}
+
+/** Drops a pending row; when its line came back, the rows after it move down one place. */
+export function untrackRemoval<T extends RemovedQuoteLine & { id: number }>(pending: readonly T[], id: number, restored: boolean): T[] {
+  const at = pending.findIndex((item) => item.id === id);
+  const entry = pending[at];
+  if (!entry) return [...pending];
+  return pending.flatMap((item, position) => {
+    if (position === at) return [];
+    const after = item.index > entry.index || (item.index === entry.index && position > at);
+    return restored && after ? [{ ...item, index: item.index + 1 }] : [item];
+  });
+}
+
 export function quoteTitleForClient(input: string): string | null {
   const title = input.trim();
   return title.length > 0 && title.length <= SHORT_TEXT_MAX ? title : null;
