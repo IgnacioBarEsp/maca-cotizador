@@ -1,6 +1,6 @@
 # E-068 — Esqueleto de carga en la landing y en la app, L-03 y P-14
 
-El 11 de diciembre de 2026 se propuso el [cambio #269 `add-skeleton-loading`](../../../openspec/changes/add-skeleton-loading/design.md)
+El 11 de diciembre de 2026 se propuso el [cambio #269 `add-skeleton-loading`](../../../openspec/changes/archive/2026-12-11-add-skeleton-loading/design.md)
 en la rama `nube/skeleton-loading`, desde `main` `34edca9` (la landing publicada). Lo hizo un agente en la nube, sin
 navegador ni teléfono. El orquestador lo comprobó en Edge y lo cerró.
 

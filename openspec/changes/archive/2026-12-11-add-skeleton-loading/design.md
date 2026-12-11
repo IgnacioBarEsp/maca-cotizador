@@ -10,8 +10,8 @@ las tarjetas ni cómo se guarda o sincroniza. No se toca el arranque de la app.
 
 ## Decisions
 
-Elegido por delegación (agente en la nube). Galería: [L-03](../../../docs/residencia/ux/11-galeria.md#pantallas) para la
-landing y [P-14](../../../docs/residencia/ux/11-galeria.md#pantallas) para la app. Variantes descritas en texto: no hubo
+Elegido por delegación (agente en la nube). Galería: [L-03](../../../../docs/residencia/ux/11-galeria.md#pantallas) para la
+landing y [P-14](../../../../docs/residencia/ux/11-galeria.md#pantallas) para la app. Variantes descritas en texto: no hubo
 navegador para capturar a 360 × 800 desde la nube (ver «Pendientes»).
 
 1. **L-03 · B, esqueleto con la forma de la publicación.** A (la casa): texto «Cargando vista previa…»; es lo que hoy se
@@ -73,6 +73,6 @@ Nada que migrar. Para volver, revertir los commits de la rama y, en la landing, 
 
 ## Evidencia local
 
-Ver [E-068](../../../docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md): tipos y 714 pruebas de la app, 19 de 19
+Ver [E-068](../../../../docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md): tipos y 714 pruebas de la app, 19 de 19
 estados de Redes y 5 de 5 del catálogo con jsdom y Node, paquete de la landing igual que en `main` y OpenSpec válido.
 Capturas y lector, en SKIP.
