@@ -179,7 +179,7 @@ La Tabla 1.3 relaciona cada objetivo con sus problemas, su indicador y su eviden
 | 5 | P1, P5 | Los criterios de aceptación del cotizador y de la cotización compartible se cumplen | Criterios del cotizador |
 | 6 | P2, P4, P5, P7 | Los criterios de aceptación de pedidos, pagos y agenda se cumplen, y los olvidos durante el piloto se registran (definidos en 1.4) | Criterios de pedidos y registro del piloto |
 | 7 | P2, P4 | Las pruebas automatizadas de sincronización y cifrado pasan, y la prueba con dos dispositivos reales se completa | Evidencia del bloque de calidad |
-| 8 | P1 | Se previó medir la línea base y la medición posterior con el protocolo de medición por formulario; el cronometraje se canceló (D-052) | Criterios CA-SES-01 y CA-CAP-01 |
+| 8 | P1 | Se previó medir la línea base y la medición posterior con el protocolo de medición por formulario; el cronometraje se canceló (D-052) y el objetivo no se cumplió | Criterios CA-SES-01 y CA-CAP-01 |
 | 9 | Todos | El sistema está desplegado, la capacitación se realizó y los manuales se entregaron | Acta de entrega y manuales |
 
 *Nota.* Elaboración propia.
@@ -200,7 +200,7 @@ Cada florista registraría sus tiempos en un formulario, en dos tandas con los m
 - **línea base:** cronometraría con la hoja de cálculo cinco solicitudes reales de clientes y completaría con casos de práctica si le faltaban (CA-SES-01);
 - **medición con el sistema:** después de la entrega y una demostración breve, repetiría con la app los mismos cinco casos, en el mismo orden (CA-CAP-01).
 
-Los tiempos se emparejarían por florista y por caso, y la mediana de cada método se calcularía sobre los pares completos y equivalentes: hasta diez por método. Este protocolo sustituyó el 4 de diciembre de 2026 a la sesión presencial de medición. El 11 de diciembre de 2026 el autor canceló el cronometraje, antes de completar la línea base y sin la tanda con el sistema (D-052). La línea base quedó como la respuesta que una florista dio el 6 de diciembre de 2026, con dos tiempos que ella misma tomó con la hoja de cálculo, y la hipótesis quedó sin contrastar (sección 6.4).
+Los tiempos se emparejarían por florista y por caso, y la mediana de cada método se calcularía sobre los pares completos y equivalentes: hasta diez por método. Este protocolo sustituyó el 4 de diciembre de 2026 a la sesión presencial de medición. El 11 de diciembre de 2026 el autor canceló el cronometraje, antes de completar la línea base y sin la tanda con el sistema (D-052). Se había pedido a las dos floristas registrar los cinco casos, y solo llegó la respuesta de una de ellas. El autor interpretó la respuesta incompleta como señal de lo que les pesa la tarea y decidió no insistir, para no pedirles justamente la tarea que posponen (sección 6.4). La línea base quedó como la respuesta que una florista dio el 6 de diciembre de 2026, con dos tiempos que ella misma tomó con la hoja de cálculo, y la hipótesis quedó sin contrastar (sección 6.4).
 
 **Regla de decisión:**
 - Con dos usuarias y hasta diez cotizaciones por método, no se aplicaría una prueba estadística inferencial.

@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 264,
+  "change": "guard-tab-change-in-catalog",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate guard-tab-change-in-catalog --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta, tareas, revisión de residencia y E-066.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-tab-change-in-catalog/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-066, la galería y el registro de actualizaciones, contra la ruta de archivo.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-tab-change-in-catalog/design.md#evidencia-local · README del repositorio → residencia → índice de evidencia con la fila E-066.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-tab-change-in-catalog/design.md#evidencia-local · El diseño y E-066 separan PASS y SKIP; pruebas y recorrido con datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-tab-change-in-catalog/design.md#evidencia-local · 685 pruebas de la app, TypeScript sin errores, recorrido jsdom 16 de 16 a 360 × 800.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Edge: el foco vuelve al control que abrió la ventana y los botones miden al menos 44 px (E-066).",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Capturas de Edge a 360 × 800 revisadas por el orquestador (E-066).",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Edge a 320 × 640 con el texto de la página al 200 %; la ventana de la casa no crece en la web, límite previo anotado en E-066.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles respecto de main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/guard-tab-change-in-catalog/design.md#evidencia-local · Barrido local del diff contra main por firmas de credenciales y claves privadas, sin coincidencias.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-tab-change-in-catalog/proposal.md",
+      "justification": "Issue #264 enriquecido, con su bloque de readiness y en el Project.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-tab-change-in-catalog/proposal.md",
+      "justification": "CatalogScreen, InsumoScreen, ImportScreen, tabLeave.ts y registry.ts. Root.tsx sin cambios. Sin datos, esquema ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-tab-change-in-catalog/design.md#decisions",
+      "justification": "La spec viva, la galería 11, el mapa 10 y el protocolo 08 conservan sus funciones; sin P-NN nuevo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/guard-tab-change-in-catalog/design.md",
+      "justification": "El delta nombra #264 en cada línea nueva.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Recorrido jsdom en main (2 PASS, 6 FAIL) y en la rama (16 de 16).",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Teclado y foco en Edge. Lector de pantalla y S21 quedan para el lote de APK (#254), como anota E-066.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Carga vacía, lista lista, carga fallida, «Corrige el archivo en Excel», catálogo rechazado y guardando, en tabLeave.test.ts y en el recorrido.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+      "justification": "Contexto limpio: 0 Blocker, 2 Major, 6 Minor, 2 Question. Los 2 Major y m1, m2 corregidos; m3, m5 y m6 aceptados; m4 en parte.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni pantallas que recuperar.",
+    "status": "verified",
+    "evidence": "openspec/changes/guard-tab-change-in-catalog/design.md#evidencia-local",
+    "justification": "Copia aislada de 0d60ff6 con 675 pruebas. El cambio no añade campos guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}
