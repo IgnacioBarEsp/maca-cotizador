@@ -274,6 +274,7 @@ Las referencias nuevas guardan el modo vigente. El borrador compara el modo y lo
 | Cotización enviada sin respuesta | `retentionOpenQuoteDays` después de `sentAt` | Imágenes de referencia |
 | Borrador nunca enviado | `retentionOpenQuoteDays` después de `createdAt` | Imágenes de referencia |
 
+- **Desde cuándo corre el plazo (#268):** desde la más reciente entre la fecha del registro, tal como la escribió el teléfono, y la hora en que el servidor recibió esa fecha. Así, un teléfono con el reloj atrasado no adelanta el borrado, y un registro creado sin internet que sube semanas después conserva su fecha real. El servidor guarda esas horas en la columna `received` de `records`, que no viaja a los teléfonos; editar algo que no es una de esas fechas no las mueve. Los registros escritos antes de #268 no tienen esa hora y cuentan desde su fecha.
 - Los plazos de pedidos cancelados, cotizaciones sin pedido y borradores son propuestas de D-044 que MACA confirma junto con los de D-029.
 - En cada caso se pone `anonymizedAt`. Las imágenes se purgan porque pueden mostrar nombres o mensajes; la foto de catálogo copiada a un modelo no se purga (sección 4.3).
 - **Se conservan:** folio, fechas, montos, receta, origen y estado.

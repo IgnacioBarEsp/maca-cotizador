@@ -3,7 +3,7 @@
 // devices receive it on their next pull. Nothing personal leaves this module: the status holds counts only.
 import { anonymizeFields } from '../../shared/src/domain/dictionary';
 import { SETTING_ID } from '../../shared/src/domain/seed';
-import type { Fields } from '../../shared/src/protocol/types';
+import type { EntityName, Fields } from '../../shared/src/protocol/types';
 import type { Env } from './env';
 
 export const RETENTION_STATUS_KEY = 'retencion/estado';
@@ -56,6 +56,59 @@ interface Candidate {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The dates the retention counts from (#268). Each one comes from the phone, so the server also keeps, in the
+ * `received` column, the instant at which it received each of them; the period runs from the later of the two.
+ */
+export const RETENTION_DATE_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
+  client: ['createdAt'],
+  quote: ['createdAt', 'sentAt', 'acceptedAt', 'closedAt'],
+  order: ['createdAt', 'deliveredAt', 'cancelledAt'],
+};
+
+/**
+ * The `received` value of a record after a write accepted at `nowIso`: a date that is new or changed gets that
+ * instant, an unchanged one keeps the instant it already had, and a removed one loses it. A date the record already
+ * held before #268 (no instant) does not get one when another field changes, so an edit never stretches a period.
+ */
+export function receivedInstants(entity: EntityName, before: Fields | null, after: Fields, previous: string | null | undefined, nowIso: string): string | null {
+  const fields = RETENTION_DATE_FIELDS[entity];
+  if (!fields) return null;
+  const known = parseReceived(previous);
+  const next: Record<string, string> = {};
+  for (const field of fields) {
+    const value = after[field];
+    if (value === undefined || value === null) continue;
+    if (before && before[field] === value) {
+      if (known[field]) next[field] = known[field];
+    } else {
+      next[field] = nowIso;
+    }
+  }
+  return Object.keys(next).length ? JSON.stringify(next) : null;
+}
+
+function parseReceived(value: string | null | undefined): Record<string, string> {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * SQL for the day a retention date counts from: the later of the phone's date and the instant the server received
+ * it, as a julianday. A row without that instant (written before #268) uses the phone's date, as before.
+ */
+function since(row: string, field: string): string {
+  const phone = `julianday(json_extract(${row}.fields, '$.${field}'))`;
+  const server = `julianday(json_extract(${row}.received, '$.${field}'))`;
+  return `MAX(COALESCE(${phone}, ${server}), COALESCE(${server}, ${phone}))`;
+}
+
 /** The periods of setting/global, or null when they are missing or out of the dictionary range. */
 export async function readPeriods(env: Env): Promise<RetentionPeriods | null> {
   const row = await env.DB.prepare("SELECT fields FROM records WHERE entity = 'setting' AND id = ? AND deleted_at IS NULL")
@@ -90,8 +143,8 @@ async function orderCandidates(env: Env, cut: RetentionCutoffs, after: number): 
   const { results } = await env.DB.prepare(
     `SELECT rowid AS rowid__, id, revision, fields FROM records
      WHERE entity = 'order' AND ${NOT_ANONYMIZED} AND rowid > ?2
-       AND ((json_extract(fields, '$.state') = 'entregado' AND julianday(json_extract(fields, '$.deliveredAt')) < julianday(?1))
-         OR (json_extract(fields, '$.state') = 'cancelado' AND julianday(json_extract(fields, '$.cancelledAt')) < julianday(?1)))
+       AND ((json_extract(fields, '$.state') = 'entregado' AND ${since('records', 'deliveredAt')} < julianday(?1))
+         OR (json_extract(fields, '$.state') = 'cancelado' AND ${since('records', 'cancelledAt')} < julianday(?1)))
      ORDER BY rowid LIMIT ?3`,
   ).bind(cut.recipient, after, RETENTION_PAGE).all<Candidate>();
   return results;
@@ -102,15 +155,15 @@ async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): 
     `SELECT rowid AS rowid__, id, revision, fields FROM records AS quote
      WHERE entity = 'quote' AND ${NOT_ANONYMIZED} AND rowid > ?3
        AND json_array_length(json_extract(fields, '$.imageKeys')) > 0
-       AND ((json_extract(fields, '$.status') IN ('rechazada', 'cancelada') AND julianday(json_extract(fields, '$.closedAt')) < julianday(?1))
-         OR (json_extract(fields, '$.status') = 'enviada' AND julianday(json_extract(fields, '$.sentAt')) < julianday(?2))
-         OR (json_extract(fields, '$.status') = 'borrador' AND julianday(json_extract(fields, '$.createdAt')) < julianday(?2))
+       AND ((json_extract(fields, '$.status') IN ('rechazada', 'cancelada') AND ${since('quote', 'closedAt')} < julianday(?1))
+         OR (json_extract(fields, '$.status') = 'enviada' AND ${since('quote', 'sentAt')} < julianday(?2))
+         OR (json_extract(fields, '$.status') = 'borrador' AND ${since('quote', 'createdAt')} < julianday(?2))
          OR (json_extract(fields, '$.status') = 'aceptada' AND EXISTS (
            SELECT 1 FROM records AS ord WHERE ord.entity = 'order' AND json_extract(ord.fields, '$.quoteId') = quote.id
              AND json_extract(ord.fields, '$.anonymizedAt') IS NOT NULL))
          -- Accepted without a live order (never converted, or the order was deleted): the recipient period runs from acceptance.
          OR (json_extract(fields, '$.status') = 'aceptada'
-           AND julianday(COALESCE(json_extract(fields, '$.acceptedAt'), json_extract(fields, '$.createdAt'))) < julianday(?1)
+           AND COALESCE(${since('quote', 'acceptedAt')}, ${since('quote', 'createdAt')}) < julianday(?1)
            AND NOT EXISTS (
              SELECT 1 FROM records AS ord WHERE ord.entity = 'order' AND ord.deleted_at IS NULL
                AND json_extract(ord.fields, '$.quoteId') = quote.id AND json_extract(ord.fields, '$.anonymizedAt') IS NULL)))
@@ -139,14 +192,14 @@ async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number):
          LEFT JOIN group_root ON group_root.member = json_extract(work.fields, '$.clientId')
          WHERE work.entity IN ('order', 'quote') AND work.deleted_at IS NULL AND json_extract(work.fields, '$.clientId') IS NOT NULL
            AND ((work.entity = 'order' AND json_extract(work.fields, '$.state') NOT IN ('entregado', 'cancelado'))
-             OR julianday(json_extract(work.fields, '$.createdAt')) >= julianday(?1)
-             OR julianday(json_extract(work.fields, '$.sentAt')) >= julianday(?1)
-             OR julianday(json_extract(work.fields, '$.deliveredAt')) >= julianday(?1))
+             OR ${since('work', 'createdAt')} >= julianday(?1)
+             OR ${since('work', 'sentAt')} >= julianday(?1)
+             OR ${since('work', 'deliveredAt')} >= julianday(?1))
        )
      SELECT client.rowid AS rowid__, client.id, client.revision, client.fields FROM records AS client
      LEFT JOIN group_root ON group_root.member = client.id
      WHERE client.entity = 'client' AND client.deleted_at IS NULL AND json_extract(client.fields, '$.anonymizedAt') IS NULL
-       AND client.rowid > ?2 AND julianday(json_extract(client.fields, '$.createdAt')) < julianday(?1)
+       AND client.rowid > ?2 AND ${since('client', 'createdAt')} < julianday(?1)
        AND COALESCE(group_root.root, client.id) NOT IN (SELECT root FROM busy)
      ORDER BY client.rowid LIMIT ?3`,
   ).bind(cut.client, after, RETENTION_PAGE).all<Candidate>();
