@@ -149,13 +149,13 @@ Parte de `main` en 1bd5eb6 (no del 715a1b0 original), porque `main` ya había ca
 | m5 clienta borrada | Arreglado (807e067) | El motor no borra una clienta usada; el Worker rechaza una cotización con clienta borrada (`bad_fields:clientId:borrada`). |
 
 Decisiones tomadas por seguridad de datos:
-- «Por volver a capturar» no tiene botón para quitarlo: nada se pierde por un toque. Falta decidir si conviene un «Ya lo capturé».
+- «Por volver a capturar» tiene botón «Ya lo capturé» (decidido por Claude, Ignacio puede corregirlo): solo oculta la línea (`META.recoveredHidden`); el registro se queda en `META.recovered` y nada se borra. Si otra restauración vuelve a perder ese registro, la línea vuelve a salir.
 - El Worker solo rechaza clientas borradas, no clientas que nunca vio: las pruebas y teléfonos anteriores mandan cotizaciones con clientas que solo existen en el teléfono.
 - La revisión de clienta cuesta una lectura: «cotización: enviar» pasa de 8 a 9 sentencias (reserva 12). La lectura y la escritura no van en la misma transacción: un borrado justo al mismo tiempo todavía puede colarse.
 
-Pruebas en la rama: shared 127, app 820 y Worker 165 pasan; `tsc --noEmit` limpio en las tres.
+Pruebas en la rama: shared 128, app 821 y Worker 165 pasan; `tsc --noEmit` limpio en las tres.
 
-Choque posible: el PR borrador #282 (`nube/268-retencion-hora-servidor`) también cambia `server/src/sync.ts` (cerca de `readRow`). Quien fusione segundo puede tener un conflicto pequeño.
+Choque con el PR borrador #282 (`nube/268-retencion-hora-servidor`, último commit 52586b0): los dos cambian `server/src/sync.ts`. #282 toca `planOperation` (alta y edición de cotización y pedido), `prepareOrder`, `paymentProblem` y la consulta de `readRow`; esta rama agrega `deletedClientProblem` (usa `readRow`) y lo llama al crear o editar cotización en `planOperation`. Hoy `git merge-tree` los fusiona sin conflicto de texto. Quien fusione segundo debe correr las pruebas del Worker: `budget.test.ts` («cotización: enviar» pasa de 8 a 9 aquí) y `quote.test.ts` son las que pueden moverse.
 
 ## Lo que no pude revisar
 - No corrí el simulador ni probé en teléfono.

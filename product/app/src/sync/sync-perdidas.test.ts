@@ -8,7 +8,7 @@ import type { FailedOp } from '../../../shared/src/protocol/store';
 import { PROTOCOL_VERSION, type Operation } from '../../../shared/src/protocol/types';
 import { paymentReviews } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
-import { failedChangeNotice, readRecovered, recoveredNotice } from '../ui/deviceNotices';
+import { failedChangeNotice, readRecovered, recoveredNotice, visibleRecovered } from '../ui/deviceNotices';
 
 const orderFields = {
   quoteId: 'quote', folio: 'D1-0007', origin: 'propio', description: 'Ramo de prueba',
@@ -76,5 +76,15 @@ describe('pérdidas al sincronizar en la app', () => {
       'Pedido D1-0007, «Ramo de prueba», entrega 2026-12-12', 'Pago de $1,250.50 del 2026-12-11', null,
     ]);
     expect(readRecovered('no es json')).toEqual([]);
+  });
+
+  it('«Ya lo capturé»: la línea se va de la lista, pero el registro sigue en «recuperados»', () => {
+    const raw = JSON.stringify([
+      { entity: 'order', id: 'o5', deleted: false, fields: orderFields },
+      { entity: 'payment', id: 'pay-5', deleted: false, fields: { amountCents: 125050, effectiveDate: '2026-12-11' } },
+    ]);
+    expect(visibleRecovered(raw, JSON.stringify(['order:o5'])).map(({ id }) => id)).toEqual(['pay-5']);
+    expect(visibleRecovered(raw, 'no es json').map(({ id }) => id)).toEqual(['o5', 'pay-5']);
+    expect(readRecovered(raw)).toHaveLength(2);
   });
 });

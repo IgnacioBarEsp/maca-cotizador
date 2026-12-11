@@ -84,6 +84,16 @@ export interface RecoveredRecord {
   fields: Fields;
 }
 
+/** A stored list of record keys; an unreadable one counts as empty. */
+function readKeys(raw: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(raw ?? '[]');
+    return Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
 function tombstone(entity: EntityName, id: string): LocalRecord {
   return { entity, id, revision: 0, lastOpId: null, updatedBy: null, seq: 0, deleted: true, fields: {} };
 }
@@ -102,6 +112,8 @@ export const META = {
   syncState: 'syncState',
   lastPullAt: 'lastPullAt',
   recovered: 'recovered',
+  /** Keys of «recuperados» the florist marked as captured again: only hidden from the list, never erased (sync-perdidas). */
+  recoveredHidden: 'recoveredHidden',
   restoredPricingOps: 'restoredPricingOps',
   ordersCapability: 'ordersCapability',
 } as const;
@@ -272,6 +284,21 @@ export class SyncEngine {
       const meta: Record<string, string> = kept.length !== recovered.length ? { [META.recovered]: JSON.stringify(kept) } : {};
       await this.store.saveLocalMutation({ ...existing, deleted: true, fields: {} }, op, meta);
       return op;
+    });
+  }
+
+  /**
+   * «Ya lo capturé»: hides one of «recuperados» from the list. The copy stays in META.recovered, so nothing kept after a
+   * restore is erased by a tap (decided by Claude in sync-perdidas; Ignacio can change it).
+   */
+  hideRecovered(entity: EntityName, id: string): Promise<void> {
+    return this.serializeMutation(async () => {
+      const key = recordKey(entity, id);
+      const recovered = JSON.parse((await this.store.getMeta(META.recovered)) ?? '[]') as RecoveredRecord[];
+      if (!recovered.some((entry) => recordKey(entry.entity, entry.id) === key)) return;
+      const hidden = readKeys(await this.store.getMeta(META.recoveredHidden));
+      if (hidden.includes(key)) return;
+      await this.store.setMeta({ [META.recoveredHidden]: JSON.stringify([...hidden, key]) });
     });
   }
 
@@ -597,6 +624,8 @@ export class SyncEngine {
         [META.epoch]: epoch,
         [META.cursor]: '0',
         [META.recovered]: JSON.stringify(recovered),
+        // A record lost again in this restore shows again, even if it was marked as captured before.
+        [META.recoveredHidden]: JSON.stringify(readKeys(await this.store.getMeta(META.recoveredHidden)).filter((key) => !lostKeys.has(key))),
         [META.restoredPricingOps]: proposals.size ? JSON.stringify([...proposals.values()]) : null,
       },
       dropOpIds,

@@ -68,4 +68,30 @@ describe('pérdidas al sincronizar', () => {
     await expect(engine.remove('client', 'c1')).rejects.toThrow();
     expect((await store.getRecord('client', 'c1'))?.deleted).toBe(false);
   });
+
+  it('«Ya lo capturé» solo oculta un recuperado: la copia sigue en el teléfono y vuelve si otra restauración lo pierde', async () => {
+    // Decidido por Claude (Ignacio puede corregirlo): nada guardado tras una restauración se borra con un toque.
+    const store = await setup();
+    const order = { folio: 'D1-0007', description: 'Ramo ficticio' };
+    await store.applyPullPage([local('order', 'o5', order, 12, 1)], {});
+    const recovered = JSON.stringify([{ entity: 'order', id: 'o5', deleted: false, fields: order }]);
+    await store.setMeta({ [META.recovered]: recovered });
+    let pulls = 0;
+    const transport: Transport = {
+      push: async () => ({ status: 200, body: { epoch: 'e2', results: [] } }),
+      pull: async (cursor) => (pulls++ === 0
+        ? { status: 409, body: { error: 'epoch_changed', epoch: 'e2', restoredAtSeq: 10 } as never }
+        : emptyPull(cursor, 'e2')),
+    };
+    const engine = new SyncEngine(store, transport, DEVICE, () => 'x');
+
+    await engine.hideRecovered('order', 'o5');
+    await engine.hideRecovered('order', 'no-existe');
+    expect(await store.getMeta(META.recovered)).toBe(recovered);
+    expect(JSON.parse((await store.getMeta(META.recoveredHidden))!)).toEqual(['order:o5']);
+
+    await engine.sync();
+    expect(JSON.parse((await store.getMeta(META.recoveredHidden))!)).toEqual([]);
+    expect(JSON.parse((await store.getMeta(META.recovered))!).filter((entry: { id: string }) => entry.id === 'o5')).toHaveLength(2);
+  });
 });

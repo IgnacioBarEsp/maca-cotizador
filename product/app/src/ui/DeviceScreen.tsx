@@ -33,7 +33,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
   const recovered = api.recovered.flatMap((entry) => {
     const line = recoveredNotice(entry);
-    return line ? [{ key: `${entry.entity}:${entry.id}`, line }] : [];
+    return line ? [{ key: `${entry.entity}:${entry.id}`, entity: entry.entity, id: entry.id, line }] : [];
   });
 
   const dataScope = api.session?.dataScope;
@@ -138,8 +138,15 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
         {recovered.length > 0 && (
           <View style={styles.section}>
             <Heading>Por volver a capturar</Heading>
-            <Body muted>Tu cuenta se restauró a un punto anterior y esto ya no está en ella. Sigue guardado en este teléfono: vuelve a capturarlo si sigue vigente.</Body>
-            {recovered.map(({ key, line }) => <Body key={key}>{line}</Body>)}
+            <Body muted>Tu cuenta se restauró a un punto anterior y esto ya no está en ella. Sigue guardado en este teléfono: vuelve a capturarlo si sigue vigente. «Ya lo capturé» solo lo quita de esta lista.</Body>
+            {recovered.map(({ key, entity, id, line }) => (
+              <View key={key}>
+                <Body>{line}</Body>
+                <ActionRows>
+                  <ActionRow label="Ya lo capturé" onPress={() => { void api.hideRecovered(entity, id, dataScope).catch(() => undefined); }} />
+                </ActionRows>
+              </View>
+            ))}
           </View>
         )}
 

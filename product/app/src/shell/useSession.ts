@@ -7,13 +7,13 @@ import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
 import type { RecordStore } from '../../../shared/src/protocol/store';
-import type { Fields } from '../../../shared/src/protocol/types';
+import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type CatalogDeps } from '../catalog/repository';
 import { readOrders, STORE_SALE_META } from '../order/repository';
 import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
-import { readRecovered } from '../ui/deviceNotices';
+import { visibleRecovered } from '../ui/deviceNotices';
 import { lockSupported, unlock } from '../platform/lock';
 import { orderNotificationPlatform, specialDateNotificationPlatform } from '../platform/notifications';
 import { phonePreferences } from '../platform/preferences';
@@ -87,16 +87,16 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
 
 async function readSessionSnapshot(session: Session) {
   const { store, engine } = session;
-  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts, storeSales, recovered] = await Promise.all([
+  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts, storeSales, recovered, recoveredHidden] = await Promise.all([
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
-    store.getMeta(META.recovered),
+    store.getMeta(META.recovered), store.getMeta(META.recoveredHidden),
   ]);
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
     erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
-    recovered: readRecovered(recovered),
+    recovered: visibleRecovered(recovered, recoveredHidden),
   };
 }
 
@@ -608,6 +608,9 @@ export function useSession() {
   const discardFailed = useCallback((opId: string | readonly string[], { dataScope, erases }: { dataScope?: string; erases?: boolean } = {}) =>
     run((current) => current.engine.discardFailed(opId, erases), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
   const dismissConflict = useCallback((opId: string, dataScope?: string) => run((current) => current.store.clearConflict(opId), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
+  // «Ya lo capturé» only hides the line; the copy stays in «recuperados» (sync-perdidas).
+  const hideRecovered = useCallback((entity: EntityName, id: string, dataScope?: string) =>
+    run((current) => current.engine.hideRecovered(entity, id), { dataScope, background: true, failure: NOTICE_FAILED }), [run]);
   const savePhonePreferences = useCallback((patch: Partial<DevicePreferences>) => saveSessionPreferences(
     patch, phonePreferences, sessionRef.current, orderNotificationPlatform.supported, async (current, enabled) => {
       if (sessionRef.current !== current) return;
@@ -667,7 +670,7 @@ export function useSession() {
     conflicts: snapshot?.conflicts ?? [],
     /** The rejected changes whose record goes when all its notices do, because it never reached the account, with its fields. */
     erasingFailed: snapshot?.erasingFailed ?? NOTHING_ERASED,
-    /** What a restore of the account took away and the florist has to capture again (D-019, sync-perdidas M3). */
+    /** What a restore of the account took away and the florist has to capture again (D-019, sync-perdidas M3), minus what she marked as captured. */
     recovered: snapshot?.recovered ?? [],
     report,
     web,
@@ -683,6 +686,7 @@ export function useSession() {
     change,
     discardFailed,
     dismissConflict,
+    hideRecovered,
   };
 }
 

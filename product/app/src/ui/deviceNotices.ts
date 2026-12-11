@@ -1,4 +1,4 @@
-import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
+import { opRecordKey, recordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import type { RecoveredRecord } from '../../../shared/src/protocol/engine';
 import { describeProblem } from '../catalog/repository';
@@ -166,6 +166,21 @@ export function readRecovered(raw: string | null | undefined): RecoveredRecord[]
   } catch {
     return [];
   }
+}
+
+/**
+ * The «recuperados» still on the list: the ones marked «Ya lo capturé» are hidden, but stay in META.recovered (sync-perdidas).
+ * An unreadable list of hidden keys hides nothing.
+ */
+export function visibleRecovered(raw: string | null | undefined, hiddenRaw: string | null | undefined): RecoveredRecord[] {
+  let hidden: unknown = [];
+  try {
+    hidden = JSON.parse(hiddenRaw ?? '[]');
+  } catch {
+    hidden = [];
+  }
+  const keys = new Set(Array.isArray(hidden) ? hidden.filter((key): key is string => typeof key === 'string') : []);
+  return readRecovered(raw).filter(({ entity, id }) => !keys.has(recordKey(entity, id)));
 }
 
 /**
