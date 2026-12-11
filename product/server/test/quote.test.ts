@@ -195,9 +195,20 @@ describe('cotizaciones y clientes en el Worker', () => {
       }
     });
 
+    it('#262 (n1): «No la mandé» y enseguida «Ya la mandé» la dejan idéntica, y la respuesta de la clienta vale', async () => {
+      const { a, b, quoteId, orderId, paymentId, report } = await twoPhones({ ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent }]);
+      expect(report).toMatchObject({ state: 'synced', conflicts: 0, failed: 0, pending: 0 });
+      for (const phone of [a, b]) {
+        expect(await phone.store.getRecord('quote', quoteId)).toMatchObject({ deleted: false, fields: { ...quotePatch, ...sent } });
+        expect(await phone.store.getRecord('order', orderId)).toMatchObject({ deleted: false, fields: { quoteId, state: 'confirmado' } });
+        expect(await phone.store.getRecord('payment', paymentId)).toMatchObject({ deleted: false, fields: { orderId, amountCents: 400 } });
+      }
+    });
+
     it.each([
       ['la corrigió después', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200)]],
-      ['la envió otra vez', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent }]],
+      ['la envió otra vez con su propia fecha', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent, sentAt: answeredAt }]],
+      ['la regresó, la volvió a mandar y la corrigió', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200), { status: 'enviada', ...sent }]],
       ['anotó que no le interesó', { ...quotePatch, ...sent }, [{ status: 'rechazada', closedAt: answeredAt }]],
       ['la canceló', { ...quotePatch, ...sent }, [{ status: 'cancelada', closedAt: answeredAt }]],
       ['la regresó, y la app de este teléfono es anterior', quotePatch, [unsent]],

@@ -27,6 +27,7 @@ import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import type { EntityName } from '../../../shared/src/protocol/types';
 import { dismissRecovered, readRecovered, recoveredMeta } from '../sync/recovered';
+import { acceptedWhileUnsent, acceptedWhileUnsentNotice } from '../quote/unsentWatch';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
@@ -346,6 +347,10 @@ export function useSession() {
         const result = await current.engine.sync();
         if (sessionRef.current !== current) return;
         if (result.state === 'synced') void refreshReminders(current);
+        if (result.state === 'synced') {
+          const accepted = await acceptedWhileUnsent(current.store);
+          if (accepted.length > 0 && sessionRef.current === current) setMessage(acceptedWhileUnsentNotice(accepted));
+        }
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
         if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
         setReport(result);
