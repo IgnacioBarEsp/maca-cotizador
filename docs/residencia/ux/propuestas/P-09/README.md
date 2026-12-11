@@ -135,6 +135,9 @@ Variante **A**, por delegación. Se programa en dos cambios: primero #48, luego 
 4. Diseñar el monto vacío, el catálogo sin ramos, el tamaño en la fila («Ramo Luna · Grande») y la pantalla con el teclado abierto.
 5. El título al 200 %: «presupuesto» se parte en 360 px. La maqueta lo topa en 1.7×; el título de la app no tiene tope.
 6. Revisión en Edge de #48 (Orquestador, 11 dic): la cifra grande de la fila es lo que se cobra. Con $900, Sol dice «$900.00» y abajo «normal $1,040.00 · ganas $500.00 · último…». Si se cobra el 100 %, la fila queda como en el punto 1.
+7. Revisión en Edge de #48 (Orquestador, 11 dic): al 200 % la ganancia no debe verse más grande que el precio final. Topa en 1.2× (#49).
+
+Los puntos 2, 3 y 7 y la lista de flores de la tarjeta quedaron en #49 ([E-074](../../../evidence/E-074-special-bouquet-p09.md)).
 
 ### Antes de programar
 

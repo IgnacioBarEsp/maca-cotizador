@@ -1,10 +1,10 @@
 import { normalizeName, trimDecimal, type Material, type Variant } from '../../../shared/src/domain/catalog';
-import { SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
+import { NOTE_MAX, SHORT_TEXT_MAX, validateRecord } from '../../../shared/src/domain/dictionary';
 import type { Factor } from '../../../shared/src/domain/pricing';
 import {
   activeQuotePromo, DEFAULT_QUOTE_VALID_DAYS, factorsOf, lineFromMaterial, linesFromModel,
   refreshLines, staleLines, storedNumbers, transitionAllowed, validUntilFor, WRITTEN_BY_SEND, ACCEPTED_VERSION,
-  type ClientChannel, type QuoteEntry, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
+  type ClientChannel, type QuoteEntry, type QuoteMaterialLine, type QuoteReference, type QuoteSnapshotLine, type QuoteStatus,
 } from '../../../shared/src/domain/quote';
 import { budgetCharge, budgetOptions, lastChargedPrices, normalFloorCents, type BudgetResult } from '../../../shared/src/domain/budget';
 import { Rational } from '../../../shared/src/domain/rational';
@@ -262,6 +262,76 @@ export function openBudgetQuote(
   if (full === null || floor === null || budgetCents < floor || budgetCents >= full) return draft;
   return editDraft(draft, { finalPriceCents: budgetCharge(budgetCents, full) });
 }
+
+/** A flower or supply picked in «Ramo especial» (#49) and how many, as the florist wrote it. */
+export interface ScratchPick { materialId: string; qty: string }
+
+/** The quote lines of «Ramo especial», in the order picked; a pick without a positive amount or out of the catalog is left out. */
+export function scratchLines(materials: readonly Material[], picks: readonly ScratchPick[]): QuoteMaterialLine[] {
+  const byId = new Map(materials.map((material) => [material.id, material]));
+  return picks.flatMap(({ materialId, qty }) => {
+    const material = byId.get(materialId);
+    if (!material || !material.active || !QUOTE_LINE_QTY.test(qty) || !(Number(qty) > 0)) return [];
+    return [lineFromMaterial(material, 'unidad', qty, false)];
+  });
+}
+
+/** What «Ramo especial» costs at 100 % while the florist picks, or null before the first flower (#49). */
+export function scratchFullCents(materials: readonly Material[], factors: Factor[], picks: readonly ScratchPick[]): number | null {
+  const lines = scratchLines(materials, picks);
+  if (lines.length === 0) return null;
+  return storedNumbers(lines, orderedQuoteFactors(factors), null).references[0]?.priceCents ?? null;
+}
+
+/**
+ * «Ramo especial» (#49, P-09 A, F-03): a quote from zero, with no bouquet behind it. It opens at 100 %, linked to the
+ * rule, so the price follows the recipe. Coming from «Por presupuesto», the amount travels and the editor says how far
+ * the price goes over it. Opening the editor writes nothing; the first save needs at least one line.
+ */
+export function openScratchQuote(
+  materials: readonly Material[],
+  factors: Factor[],
+  picks: readonly ScratchPick[],
+  budgetCents: number | null = null,
+  mode?: QuoteReference['pricingMode'],
+): QuoteDraft {
+  const lines = scratchLines(materials, picks);
+  if (lines.length === 0) throw new Error('Elige al menos una flor o un insumo.');
+  return newDraft({
+    entry: 'cero', modelId: null, variantId: null, clientId: null, title: SCRATCH_TITLE, useSeasonPrices: false, lines, budgetCents,
+  }, factors, mode);
+}
+
+export const SCRATCH_TITLE = 'Ramo especial';
+const CLIENT_KINDS = new Set(['flor', 'surtido', 'follaje']);
+
+/**
+ * The list the card of a «Ramo especial» carries, one line each: «Rosas rojas, 12 tallos». Without it the client would
+ * see only a name and a total (P-09, Decisión). It lists what she sees in the bouquet (flowers, assortments and foliage),
+ * or every line when there is none of those. It fits the card's 500 characters; the rest is counted at the end.
+ */
+export function scratchCardList(lines: readonly QuoteSnapshotLine[]): string {
+  const materials = lines.filter((line): line is QuoteMaterialLine => line.type === 'material');
+  const seen = materials.filter((line) => CLIENT_KINDS.has(line.kind));
+  const shown = (seen.length > 0 ? seen : materials).map((line) => {
+    const amount = Number(line.qty);
+    const unit = line.measure === 'paquete' ? 'paquete' : line.recipeUnit;
+    return `${line.name}, ${trimDecimal(line.qty)} ${amount <= 1 ? unit : (UNIT_PLURAL[unit] ?? `${unit}s`)}`;
+  });
+  const kept: string[] = [];
+  for (const [index, entry] of shown.entries()) {
+    const rest = shown.length - index - 1;
+    const tail = rest > 0 ? `\ny ${rest} más` : '';
+    if ([...kept, entry].join('\n').length + tail.length > NOTE_MAX) {
+      kept.push(`y ${shown.length - index} más`);
+      break;
+    }
+    kept.push(entry);
+  }
+  return kept.join('\n');
+}
+
+const UNIT_PLURAL: Record<string, string> = { tallo: 'tallos', pieza: 'piezas', varita: 'varitas', manojo: 'manojos', pliego: 'pliegos', cuadro: 'cuadros', metro: 'metros', paquete: 'paquetes' };
 
 /** Los ramos que entran en el monto, o los 3 más cercanos, con su último precio cobrado (#48). */
 export function budgetChoices(

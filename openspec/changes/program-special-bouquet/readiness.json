@@ -1,0 +1,183 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 49,
+  "change": "program-special-bouquet",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate --all --strict, incluido program-special-bouquet.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, deltas de product-quoting y product-experience, tareas, revisión de residencia y E-074.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/program-special-bouquet/design.md#evidencia-local · Enlaces relativos a P-09 y E-074.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md → E-074 → change.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-074-special-bouquet-p09.md · Separa PASS, SKIP y límites conocidos; datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "contract-tests",
+      "status": "passed",
+      "evidence": "product/app/src/quote/scratch.test.ts: líneas, precio al 100 %, cotización cero sin ramo con budgetCents y lista de la tarjeta sin costos ni insumos.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "error-path-tests",
+      "status": "passed",
+      "evidence": "scratch.test.ts: sin elección lanza error; material inactivo, faltante o cantidad 0 se salta; lista topada en 500 caracteres.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "compatibility-tests",
+      "status": "passed",
+      "evidence": "Sin cambios en el diccionario: entry cero, modelId nulo y shareDescription ya existían; scratch.test.ts valida la cotización con el diccionario.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "observability-smoke",
+      "status": "not-applicable",
+      "evidence": "",
+      "justification": "Sin registros ni métricas nuevas.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-forward-test",
+      "status": "not-applicable",
+      "evidence": "",
+      "justification": "Sin migración: el diccionario de quote no cambia.",
+      "profileCondition": null
+    },
+    {
+      "id": "migration-rollback-test",
+      "status": "not-applicable",
+      "evidence": "",
+      "justification": "Sin migración. La app anterior lee una cotización cero sin ramo.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-integrity-test",
+      "status": "passed",
+      "evidence": "scratch.test.ts: openScratchQuote guarda entry cero, modelId nulo, título y budgetCents.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "concurrency-or-retry-tests",
+      "status": "not-applicable",
+      "evidence": "",
+      "justification": "Sin escrituras nuevas compartidas.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "App con flowContract en verde (F-03 registrado), SpecialScreen.test.ts (saldo y elección) y scratch.test.ts.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "pending",
+      "evidence": "product/app/scripts/test-special-flow.mjs mide controles de 48 px, palabras partidas y desborde a 360 y 320 px, también con texto al 200 %. Escrito en la nube sin navegador: falta correrlo (Orquestador).",
+      "justification": "Recorrido de Edge a cargo de Orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "pending",
+      "evidence": "Capturas con MACA_SPECIAL_CAPTURE_DIR en test-special-flow.mjs a 360, 320 y 200 % (Orquestador).",
+      "justification": "Capturas a cargo de Orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "pending",
+      "evidence": "test-special-flow.mjs a 360 × 800 y 320 × 640, con texto al 100 y al 200 % (Orquestador).",
+      "justification": "Recorrido de Edge a cargo de Orquestador.",
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "package.json y lockfiles sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "Diff sin credenciales ni claves; secretos solo por nombre.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/program-special-bouquet/proposal.md",
+      "justification": "Readiness del issue #49 a cargo de Orquestador; sdd:ready:propose no corre en la nube (GraphQL bloqueado).",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "openspec/changes/program-special-bouquet/proposal.md",
+      "justification": "Cotizar, editor de la cotización y tarjeta; sin Shared ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "pending",
+      "ref": "docs/residencia/evidence/E-074-special-bouquet-p09.md",
+      "justification": "Revisión adversarial y Codex a cargo de Orquestador.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir los commits. Las cotizaciones cero sin ramo siguen siendo válidas; «Ramo especial» vuelve a «Muy pronto».",
+    "status": "pending",
+    "evidence": "openspec/changes/program-special-bouquet/proposal.md",
+    "justification": "Sin ensayo en un entorno publicado."
+  },
+  "adversarialReview": {
+    "status": "pending",
+    "ref": "docs/residencia/evidence/E-074-special-bouquet-p09.md",
+    "blockers": null,
+    "majors": null
+  },
+  "exceptions": []
+}

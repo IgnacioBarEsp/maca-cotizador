@@ -599,18 +599,21 @@ export function StateText({ tone = 'neutral', children }: { tone?: StateTone; ch
  * Quantity with − and +: the frequent action answers at once, without animation (motion rule 1). The number can also
  * be typed, for amounts like 0.3 of a package.
  */
-export function Stepper({ value, onChange, step, unit, name, invalid, disabled, inputRef }: {
+export function Stepper({ value, onChange, step, unit, name, invalid, disabled, inputRef, allowZero }: {
   value: string; onChange: (value: string) => void; step: number; unit: string; name: string;
   invalid?: boolean; disabled?: boolean; inputRef?: Ref<TextInput>;
+  /** «Ramo especial» (#49): − goes down to 0, which leaves the flower out; a recipe line keeps at least one. */
+  allowZero?: boolean;
 }) {
+  const down = (current: string) => stepQuantity(current, step, -1) ?? (allowZero && Number(current) > 0 ? '0' : null);
   const bump = (direction: 1 | -1) => {
-    const next = stepQuantity(value, step, direction);
+    const next = direction === 1 ? stepQuantity(value, step, 1) : down(value);
     if (next !== null && next !== value) {
       onChange(next);
       selectionTick();
     }
   };
-  const canDecrease = stepQuantity(value, step, -1) !== null;
+  const canDecrease = down(value) !== null;
   // Light circles inside full 48 px targets and the unit under the number, as in direction B (screen 3). The whole
   // control stays 144 px wide so the name of the flower keeps the rest of the row.
   return (

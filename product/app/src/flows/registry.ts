@@ -9,6 +9,7 @@ export const FLOWS: FlowRegistry = {
     HomeScreen: { file: 'src/ui/HomeScreen.tsx', name: 'Cotizar' },
     BouquetPicker: { file: 'src/ui/QuoteLists.tsx', name: 'Desde un ramo y Venta en tienda' },
     BudgetScreen: { file: 'src/ui/BudgetScreen.tsx', name: 'Por presupuesto' },
+    SpecialScreen: { file: 'src/ui/SpecialScreen.tsx', name: 'Ramo especial' },
     DraftEditor: { file: 'src/ui/QuoteFlow.tsx', name: 'Ajustar la cotización' },
     QuoteShareScreen: { file: 'src/ui/QuoteShareScreen.tsx', name: 'Lista para enviar, por responder y aceptada' },
     QuoteHistoryScreen: { file: 'src/ui/QuoteLists.tsx', name: 'Todas las cotizaciones' },
@@ -59,6 +60,20 @@ export const FLOWS: FlowRegistry = {
       remember: 'Las cantidades, el precio elegido y el motivo',
       exit: '«Deshacer» en el lugar de la línea quitada; − y + se revierten entre sí; otro precio de la regla reemplaza al elegido',
       endState: 'El precio final queda escrito en el borrador',
+    },
+    {
+      id: 'F-03', name: 'Cotizar un ramo especial', tab: 'cotizar',
+      trigger: 'Cotizar › «Ramo especial», o «Armar uno desde cero» en Por presupuesto',
+      steps: [
+        { screen: 'HomeScreen', action: 'Ramo especial', result: 'Las flores e insumos del catálogo, con un buscador', place: 'pantalla' },
+        { screen: 'SpecialScreen', action: 'Buscar cada flor y poner su cantidad', result: 'Lo elegido sube; el pie suma al 100 % y, con monto, dice cuánto queda o cuánto se pasa', place: 'dato' },
+        { screen: 'SpecialScreen', action: '«Seguir»', result: 'El editor al 100 %, ligado a la regla, con su costo y los precios de la regla', place: 'pantalla' },
+        { screen: 'DraftEditor', action: 'Elegir la clienta en «Para» y «Ver tarjeta»', result: 'La tarjeta con la lista de flores, que se puede cambiar antes de enviar', place: 'dato' },
+      ],
+      taps: { usual: 15, long: 19, source: 'codigo' },
+      remember: 'Las flores y sus cantidades; el monto de Por presupuesto, hasta la cotización guardada',
+      exit: '‹ Ramo especial conserva lo elegido; − baja hasta 0 y saca la flor; nada se guarda antes de «Seguir»',
+      endState: 'Un borrador sin ramo detrás, con la lista de flores en su tarjeta',
     },
     {
       id: 'F-04', name: 'Cotizar por presupuesto', tab: 'cotizar',

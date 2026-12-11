@@ -11,7 +11,7 @@ import {
   QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval, type RemovedQuoteLine,
 } from '../quote/actions';
 import {
-  changedPriceSuggestion, createQuoteAutosave, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
+  changedPriceSuggestion, createQuoteAutosave, scratchCardList, discardDraft, draftFromRecord, draftPricesChanged, draftStaleLines, editDraft, repriceDraft, resizeDraft, saveDraft, selectQuoteReference, toggleSeasonPrices, useSuggestedPrice,
   type QuoteDraft, type QuoteRecord,
 } from '../quote/repository';
 import type { SessionApi } from '../shell/useSession';
@@ -50,12 +50,18 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     ? { kind: 'draft', quote: initial }
     : { kind: 'preview', quote: initial });
   const [wasSent, setWasSent] = useState(initial.status !== 'borrador');
+  const [writtenList, setWrittenList] = useState<{ key: string; text: string } | null>(null);
   const exit = wasSent ? { label: sentBackLabel, go: onSentBack } : { label: backLabel, go: onBack };
   const model = api.catalog?.models.find((item) => item.id === screen.quote.modelId);
   if (screen.kind === 'draft') {
     return <DraftEditor api={api} initial={screen.quote} model={model} backLabel={exit.label} onBack={exit.go} onCounter={onCounter} onPreview={(quote) => setScreen({ kind: 'preview', quote })} />;
   }
   const current = api.quoteData?.quotes.find((quote) => quote.id === screen.quote.id) ?? screen.quote;
+  // A «Ramo especial» has no bouquet to describe it: its card carries the list of flowers, which the florist can change
+  // before sending (#49). A change to the flowers in the editor writes the list again.
+  const scratch = current.entry === 'cero' && !model;
+  const listKey = JSON.stringify(current.lines);
+  const cardList = scratch ? (writtenList?.key === listKey ? writtenList.text : scratchCardList(current.lines)) : null;
   const edit = () => {
     if (current.status === 'borrador') setScreen({ kind: 'draft', quote: draftFromRecord(current) });
     else exit.go();
@@ -64,7 +70,8 @@ export function QuoteFlow({ api, initial, backLabel, onBack, sentBackLabel = bac
     <QuoteShareScreen
       api={api}
       quote={current}
-      description={model?.description}
+      description={scratch ? cardList : model?.description}
+      onChangeDescription={scratch ? (text) => setWrittenList({ key: listKey, text }) : undefined}
       photoKey={model?.photoKey}
       backLabel={current.status === 'borrador' ? 'Ajustar la cotización' : exit.label}
       onBack={edit}
@@ -680,7 +687,7 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
           <View testID="quote-price-underline" style={[styles.priceUnderline, invalid && styles.invalid, { width: Math.min(PRICE_FIELD_MOST + 20, amountWidth + 2) }]} />
           <Icon name="pencil" size={14} />
         </View>
-        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text style={type.title}>{formatMoney(gain)}</Text></Text>}
+        {gain !== null && <Text style={[type.small, styles.gain]} accessibilityLiveRegion="polite">ganas <Text maxFontSizeMultiplier={ONE_LINE_MAX_SCALE} style={styles.gainAmount}>{formatMoney(gain)}</Text></Text>}
         {draft.budgetCents !== null && <BudgetLine budgetCents={draft.budgetCents} finalPriceCents={draft.finalPriceCents} />}
       </View>
     </View>
@@ -850,6 +857,8 @@ const styles = StyleSheet.create({
   priceMeasure: { position: 'absolute', opacity: 0, left: 0, top: 0, pointerEvents: 'none' },
   priceUnderline: { position: 'absolute', bottom: 0, left: 0, borderBottomWidth: 1, borderBottomColor: color.clientEditable },
   gain: { marginTop: space.xs },
+  // The gain grows no more than the price (1.2×), so at 200 % the price stays the main figure (Orquestador, #49).
+  gainAmount: { ...type.title, fontSize: cappedSize(type.title.fontSize, ONE_LINE_MAX_SCALE), lineHeight: cappedSize(type.title.lineHeight, ONE_LINE_MAX_SCALE) },
   over: { fontFamily: fontAssets.sansSemibold },
   error: { ...type.small, color: color.danger },
 });

@@ -184,6 +184,17 @@ async function seed() {
       budgetModels[name] = saved.id;
     }
   }
+  // «Ramo especial» (#49, F-03): ?especial adds a flower, a foliage and a supply to pick from (Rosa ficticia is already
+  // there at $100.00 el tallo). Fictitious data only (D-031).
+  if (flags.has('especial')) {
+    for (const [name, kind, recipeUnit, packagePriceCents] of [
+      ['Lisianthus ficticio', 'flor', 'tallo', 1800], ['Eucalipto ficticio', 'follaje', 'varita', 1200], ['Papel kraft ficticio', 'insumo', 'pliego', 1600],
+    ] as const) {
+      await saveMaterial(deps, null, {
+        name, kind, recipeUnit, packagePriceCents, unitsPerPackage: 1, seasonPriceCents: null, applyFactor: true, synonyms: [], notes: '', active: true,
+      });
+    }
+  }
   const catalog = await loadCatalog(store);
   const client = await saveClient(deps, null, { name: 'Florista ficticia', channel: 'whatsapp', phone: '', notes: '' });
   if (client.status !== 'saved') throw new Error('No se creó la ficha de prueba.');
