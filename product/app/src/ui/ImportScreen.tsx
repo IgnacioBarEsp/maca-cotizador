@@ -3,7 +3,7 @@
 // Sin archivo (se canceló el selector o se cambió) ofrece elegir otro, el catálogo completo o pegar las celdas; lo
 // pegado se revisa con «Revisar la lista», para que el plan no cambie mientras se escribe.
 import * as Crypto from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { IMPORT_COLUMNS, importCatalog, parseDelimited, type ImportResult } from '../../../shared/src/domain/catalog-import';
 import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type CatalogPlan } from '../../../shared/src/domain/catalog-package';
@@ -13,8 +13,9 @@ import { importCatalogPackage } from '../catalog/package';
 import { importMaterialsWithIds, type ImportedMaterial } from '../catalog/repository';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
+import { ActionRow, ActionRows, BackBar, BackCopy, Body, Button, ConfirmWindow, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
 import { unitWord } from './labels';
+import { tabLeave } from './tabLeave';
 import { cappedSize, LARGE_TEXT } from './textScale';
 import { color, fontAssets, space, type } from './theme';
 
@@ -165,8 +166,16 @@ export function needsExcelFix(result: ImportResult): boolean {
   return Boolean(result.fatal) || (result.drafts.length === 0 && result.rows > 0);
 }
 
-export function ImportScreen({ api, start, onDone }: {
+/** #264: a read file, a pasted list or a reviewed catalog would be lost by touching another tab. */
+export function importHasProgress({ source, pasteText, packageReview }: {
+  source: SheetSource; pasteText: string; packageReview: boolean;
+}): boolean {
+  return source.kind !== 'none' || pasteText.trim() !== '' || packageReview;
+}
+
+export function ImportScreen({ api, start, onDone, onGuardChange }: {
   api: SessionApi; start: ImportStart; onDone: (notice: string, load?: SheetLoad) => void;
+  onGuardChange?: (guard: null | ((onLeave?: () => void) => boolean)) => void;
 }) {
   const [source, setSource] = useState<SheetSource>({ kind: 'none' });
   const [pasting, setPasting] = useState(false);
@@ -208,8 +217,31 @@ export function ImportScreen({ api, start, onDone }: {
     api.setMessage('');
   };
 
+  // #264: touching another tab with a plan in progress asks first, like the bouquet and supply sheets.
+  const progress = importHasProgress({ source, pasteText, packageReview: packageReview !== null });
+  const backControl = useRef<View>(null);
+  const [leaving, setLeaving] = useState(false);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+  const leaveTo = useRef<(() => void) | null>(null);
+  const requestTabLeave = useCallback((onLeave?: () => void) => {
+    const next = tabLeave(writing.current, progressRef.current);
+    if (next !== 'preguntar') return next === 'salir';
+    leaveTo.current = onLeave ?? null;
+    setLeaving(true);
+    return false;
+  }, []);
+  useEffect(() => {
+    onGuardChange?.(requestTabLeave);
+    return () => onGuardChange?.(null);
+  }, [onGuardChange, requestTabLeave]);
+
   const back = () => {
     if (writing.current) return;
+    if (leaving) {
+      setLeaving(false);
+      return;
+    }
     request.current += 1;
     api.setMessage('');
     onDone('');
@@ -331,7 +363,23 @@ export function ImportScreen({ api, start, onDone }: {
 
   return (
     <View style={styles.flex}>
-      <BackBar label="Catálogo" onPress={back} />
+      <BackBar label="Catálogo" onPress={back} controlRef={backControl} />
+      <ConfirmWindow open={leaving} anchor={() => backControl.current} label="¿Salir sin cargar la lista?"
+        raised={<BackCopy label="Catálogo" />}
+        choices={[
+          {
+            label: 'Descartar la carga', danger: true, onPress: () => {
+              const target = leaveTo.current;
+              leaveTo.current = null;
+              request.current += 1;
+              api.setMessage('');
+              onDone('');
+              target?.();
+            },
+          },
+          { label: 'Seguir con la carga', onPress: () => { leaveTo.current = null; } },
+        ]}
+        onClose={() => setLeaving(false)} />
       <Screen scrollKey={isRecovery ? 'corregir' : 'plan'} footer={footer} contentStyle={styles.content}>
         <Title>{isRecovery ? 'Corrige el archivo en Excel' : 'Cargar desde Excel'}</Title>
         {api.message !== '' && <Notice tone="error">{api.message}</Notice>}

@@ -171,7 +171,7 @@ export const FLOWS: FlowRegistry = {
       ],
       taps: { usual: 3, long: 9, source: 'recorrido' },
       remember: 'El plan de la carga; lo nuevo y «Deshacer» hasta salir de Catálogo o la siguiente carga; los cambios del ramo hasta «Guardar ramo»',
-      exit: 'Antes de cargar, ‹ Catálogo no guarda nada; después, «Deshacer» quita lo que entró; ‹ Atrás con cambios en una ficha pide «Descartar cambios» o «Seguir editando»',
+      exit: 'Antes de cargar, ‹ Catálogo no guarda nada; después, «Deshacer» quita lo que entró; ‹ Atrás con cambios en una ficha pide «Descartar cambios» o «Seguir editando»; tocar otra pestaña con una ficha o una carga a medias pregunta lo mismo (#264)',
       endState: 'Lo cargado en Insumos, marcado «Nuevo», o el ramo o el insumo en el catálogo',
     },
     {
@@ -285,6 +285,7 @@ export const FLOWS: FlowRegistry = {
     { label: 'Deshacer la carga de …', file: 'src/ui/CatalogScreen.tsx', kind: 'borra', guard: 'inverso', how: 'Quita solo lo que entró en esa carga y sigue igual a la hoja; lo que cambiaste después o ya usa un ramo se queda como está y el aviso lo nombra. Lo quitado es idéntico a su fila: cargar el mismo archivo otra vez lo devuelve' },
     { label: 'Borrar', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Ventana de la casa con la confirmación' },
     { label: 'Descartar cambios', file: 'src/ui/InsumoScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de salir sin guardar; «Seguir editando» la deja' },
+    { label: 'Descartar la carga', file: 'src/ui/ImportScreen.tsx', kind: 'borra', guard: 'confirmar', how: 'Es la confirmación de cambiar de pestaña con la carga a medias (#264); «Seguir con la carga» la deja' },
     { label: 'Quitar … de …', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'inverso', how: 'El + de al lado lo regresa' },
     { label: 'Quitar la foto', file: 'src/ui/kit.tsx', kind: 'borra', guard: 'sin-guardar', how: 'Cambia la ficha abierta; no se guarda hasta «Guardar»' },
     { label: 'Cancelar pedido', file: 'src/ui/OrderDetail.tsx', kind: 'dinero', guard: 'confirmar', how: 'Abre el formulario con «Confirmar cancelación»; «Volver a un estado anterior» lo regresa' },

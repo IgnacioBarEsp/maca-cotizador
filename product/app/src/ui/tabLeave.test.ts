@@ -34,7 +34,7 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(screen).toMatch(/onGuardChange\?: \(guard: null \| \(\(onLeave\?: \(\) => void\) => boolean\)\) => void/);
     expect(screen).toContain('onGuardChange?.(requestTabLeave);');
     expect(screen).toContain('return () => onGuardChange?.(null);');
-    expect(screen).toMatch(/tabLeave\(guardRef\.current\.writing, guardRef\.current\.progress\)/);
+    expect(screen).toMatch(/const requestTabLeave = useCallback\([\s\S]*tabLeave\(writing\.current, progressRef\.current\)/);
     expect(screen).toMatch(/<ConfirmWindow open=\{leaving\}/);
     expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
   });
