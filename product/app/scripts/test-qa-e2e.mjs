@@ -33,7 +33,7 @@ async function shell() {
   const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(scripts.length > 0, 'index.html no carga ningún script');
   const bundles = await Promise.all(scripts.map(async (src) => (await get(new URL(src, origin + '/').pathname)).text));
-  const fonts = [...new Set(bundles.join('\n').match(/\/assets\/[^"'\s]+\.ttf/g) ?? [])];
+  const fonts = [...new Set(bundles.join('\n').match(/\/assets\/[^"'\s]+\.(?:ttf|woff2)/g) ?? [])];
   return { html, scripts, fonts };
 }
 

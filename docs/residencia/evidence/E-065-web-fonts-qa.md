@@ -66,7 +66,7 @@ Comprobado por el orquestador el 11 de diciembre de 2026 sobre `b3e86bd` con `ma
 | `main` y la rama abiertas sin conexión a 360 × 800 | PASS: la rama conserva las letras de MACA; `main` cae a la letra del sistema |
 | Reversión ensayada en una copia aislada | PASS: sin conflictos y sin diferencias contra `main` |
 | Barrido de secretos en el diff | PASS: 0 hallazgos |
-| Prueba de punta a punta sobre QA | SKIP: se corre en #231 al fusionar |
+| Prueba de punta a punta sobre QA (#231) | PASS: 15 de 15 sobre el despliegue de `5332fde`, con `.woff2` aceptado: página, salud, API cerrada, cabeceras, instalación, fuentes, segunda pestaña y apertura sin conexión |
 
 **Revisión adversarial.** Codex revisó la rama dos veces. La primera encontró 3 Major y 1 Minor; la segunda, sobre `9f9e32b`, 1 Major (una prueba inestable por un temporizador que seguía vivo), 2 Minor y 1 Question. `b3e86bd` los corrige y el orquestador leyó ese delta: 0 Blocker y 0 Major abiertos.
 
@@ -85,8 +85,7 @@ Comprobado por el orquestador el 11 de diciembre de 2026 sobre `b3e86bd` con `ma
 
 ## Pendiente
 
-- En `nube/231-e2e-qa`, la expresión de `shell()` debe aceptar WOFF2: `/\/assets\/[^"'\s]+\.(?:ttf|woff2)/g`. Sin ese cambio, la prueba falla con la rama de #233 aunque las fuentes estén bien.
-- QA se actualiza solo al fusionar en `main`; hasta entonces, QA sigue sirviendo las TTF con `@` y los cuatro fallos se mantienen.
+- La prueba de QA solo cubre lo que se ve sin cuenta. Los flujos con cuenta siguen en #231.
 
 ## Rollback
 
