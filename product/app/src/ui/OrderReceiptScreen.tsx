@@ -185,7 +185,7 @@ export function OrderReceiptScreen({ api, order, onBack }: { api: SessionApi; or
                 const [label, amount] = line.split(' · ');
                 return (
                   <View key={line} accessible style={styles.sumRow}>
-                    <Body>{label}</Body>
+                    <Body muted>{label}</Body>
                     <Body>{amount}</Body>
                   </View>
                 );
@@ -233,8 +233,9 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', gap: space.xs, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.md },
   brand: { ...type.heading, textAlign: 'center', color: color.ink, fontFamily: fontAssets.serif },
   photo: { width: '100%', height: 126, borderRadius: radius.md },
-  // The amounts line up with the total below, so the card reads as a sum (P-15).
-  sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: space.sm },
+  // The amounts line up with the total below, so the card reads as a sum (P-15). The labels take the size of
+  // «Total» and share its baseline, so the parts never look stronger than the result (review of #281).
+  sumRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space.sm },
   paymentRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: space.sm },
   checkboxRow: {
     minHeight: TARGET, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md,

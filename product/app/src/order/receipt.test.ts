@@ -80,6 +80,20 @@ describe('P-15 A′: el comprobante suma Ramo y Envío cuando el envío tiene co
     }
   });
 
+  // Revisión #281: el costo de envío solo cuenta en un envío. Una recolección que cuadra con costo guardado
+  // no muestra la suma; sin esta prueba, quitar la condición de modalidad no rompía nada.
+  it('una recolección con costo de envío que cuadra no muestra «Ramo» ni «Envío · $…»', () => {
+    const pickup = { ...shipped, modality: 'recoleccion' as const };
+    const receipt = projectReceipt(pickup, deposit, 'Turno 1');
+    expect(receipt.items).toBeNull();
+    expect(receipt.shipping).toBeNull();
+    expect(receiptBreakdownLines(receipt)).toEqual([]);
+    const text = receiptText(receipt);
+    expect(text).not.toMatch(/^Ramo · /m);
+    expect(text).not.toMatch(/^Envío · \$/m);
+    expect(text.split('\n').slice(-3)).toEqual(['Total · $950.00', 'Pagado · $400.00', 'Saldo · $550.00']);
+  });
+
   it('no muestra una suma que no cuadre con el total guardado', () => {
     const broken = { ...order, itemsCents: 80000, shippingCents: 15000, totalCents: 99000 };
     const receipt = projectReceipt(broken, []);
