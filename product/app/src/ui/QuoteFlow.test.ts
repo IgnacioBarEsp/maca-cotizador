@@ -16,7 +16,7 @@ vi.mock('react-native', () => {
 vi.mock('./art', () => ({ Icon: () => null, bouquetFor: () => ({}) }));
 vi.mock('./ClientsScreen', () => ({ ClientPicker: () => null }));
 vi.mock('./QuoteShareScreen', () => ({ QuoteShareScreen: () => null }));
-vi.mock('./useImage', () => ({ useImage: () => null }));
+vi.mock('./useImage', () => ({ useImage: () => null, useImageSource: () => ({ uri: null, pending: false }) }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   const empty = () => null;

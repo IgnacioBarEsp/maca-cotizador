@@ -14,6 +14,8 @@ import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersR
 import type { SaveStatus } from './saveStatus';
 import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
+import { SkeletonBlock, useSkeletonDelay } from './Skeleton';
+import { photoView } from './skeletonState';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
 import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, useTextScale } from './textScale';
 
@@ -740,15 +742,25 @@ export function BouquetGrid({ children, columnsFor }: { children: ReactNode; col
  * A catalog picture: the stored photo or, until there is one, a bouquet's illustrated bouquet or a flower or supply
  * drawn loose by its kind (#120, D-06).
  */
-export function Photo({ uri, fallback, height, style }: {
-  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>;
+/**
+ * The photo of a bouquet or supply. While the photo is being read (`pending`) the frame stays plain and, past
+ * SKELETON_DELAY_MS, shows the skeleton block instead of the fallback drawing, so the drawing never flashes before the
+ * real photo (P-14).
+ */
+export function Photo({ uri, fallback, height, style, pending = false }: {
+  uri?: string | null; fallback: PhotoFallback; height: number; style?: StyleProp<ViewStyle>; pending?: boolean;
 }) {
+  const reduced = useReducedMotion();
+  const waited = useSkeletonDelay(!uri && pending);
+  const view = photoView({ uri, pending, waited });
   const art = 'material' in fallback
     ? <View style={styles.photoArt}><MaterialArt kind={fallback.material} compact={height < 120} /></View>
     : <Bouquet kind={fallback.kind} seed={fallback.seed} width={320} height={Math.round(320 * (height / 300))} />;
   return (
     <View style={[styles.photo, { height }, style]}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : art}
+      {view === 'foto' && uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
+      {view === 'esqueleto' ? <SkeletonBlock reduced={reduced} style={StyleSheet.absoluteFill} /> : null}
+      {view === 'dibujo' ? art : null}
     </View>
   );
 }
@@ -776,7 +788,8 @@ const photoMenuEasing = Easing.bezier(...motion.pressCurve);
 export const PhotoPicker = forwardRef<View, {
   uri?: string | null; fallback: PhotoFallback; height: number; open: boolean; hasPhoto: boolean; rejected: boolean;
   disabled?: boolean; onOpen: () => void; onClose: () => void; onTake: () => void; onPick: () => void; onRemove: () => void;
-}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove }, ref) {
+  pending?: boolean;
+}>(function PhotoPicker({ uri, fallback, height, open, hasPhoto, rejected, disabled, onOpen, onClose, onTake, onPick, onRemove, pending = false }, ref) {
   const reduced = useReducedMotion();
   const screen = useWindowDimensions();
   const camera = useRef<View>(null);
@@ -841,7 +854,7 @@ export const PhotoPicker = forwardRef<View, {
     <>
       <Tap ref={ref} instant disabled={disabled} expanded={open} accessibilityLabel={hasPhoto ? 'Cambiar la foto' : 'Agregar una foto'}
         onPress={onOpen} style={[styles.photoTap, { height }]}>
-        <Photo uri={uri} fallback={fallback} height={height} />
+        <Photo uri={uri} fallback={fallback} height={height} pending={pending} />
         <View ref={camera} collapsable={false} pointerEvents="none" style={styles.photoCamera}>
           <Icon name="camera" size={22} />
         </View>

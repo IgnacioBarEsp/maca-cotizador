@@ -22,7 +22,7 @@ vi.mock('react-native', () => ({
 vi.mock('expo-crypto', () => ({}));
 vi.mock('../platform/photo', () => ({ takePhoto: vi.fn() }));
 vi.mock('./art', () => ({ bouquetFor: () => ({ kind: 'blush', seed: 1 }), Icon: () => null }));
-vi.mock('./useImage', () => ({ useImage: () => 'data:image/png;base64,aW1hZ2U=', rememberImage: vi.fn() }));
+vi.mock('./useImage', () => ({ useImage: () => 'data:image/png;base64,aW1hZ2U=', useImageSource: () => ({ uri: 'data:image/png;base64,aW1hZ2U=', pending: false }), rememberImage: vi.fn() }));
 vi.mock('./kit', () => {
   const block = ({ children }: { children?: ReactNode }) => createElement('div', null, children);
   const empty = () => null;

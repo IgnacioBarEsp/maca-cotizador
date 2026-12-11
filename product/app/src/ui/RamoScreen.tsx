@@ -20,7 +20,7 @@ import {
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
-import { rememberImage, useImage } from './useImage';
+import { rememberImage, useImageSource } from './useImage';
 
 const MAX_ALTERNATIVES = 10;
 const MAX_SIZES = 10;
@@ -238,7 +238,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     }
   }, [controls, focusRequest]);
 
-  const storedPhotoUri = useImage(api, photoKey);
+  const { uri: storedPhotoUri, pending: storedPhotoPending } = useImageSource(api, photoKey);
   const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
 
   const materials = useMemo(() => catalog?.materials ?? [], [catalog]);
@@ -545,6 +545,7 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
           <PhotoPicker
             ref={control('photoButton')}
             uri={photoUri}
+            pending={!photoUri && storedPhotoPending}
             fallback={look}
             height={172}
             open={panel === 'photo'}
