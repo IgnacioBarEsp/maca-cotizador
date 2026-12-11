@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { maskEmail } from '../shell/accountLink';
+import { maskEmail, switchWarning } from '../shell/accountLink';
 import { SWITCH_COPY } from './switchCopy';
 
 const screen = readFileSync(join(__dirname, 'DeviceScreen.tsx'), 'utf8');
@@ -44,6 +44,28 @@ describe('#262 (Codex): the switch decision', () => {
     expect(session).toContain('uid, account: maskEmail(email), canSignIn: email !== null, parkedAt, unsent: describeUnsent(summary),');
     expect(screen).not.toMatch(/summary\.(orders|clients)/);
     expect(screen).not.toMatch(/entry\.email|prompt\.email/);
+  });
+});
+
+describe('#262 (Orquestador): a decision the screen did not ask for', () => {
+  it('closes a decision found when «Tu cuenta» opens, or one that ends after it closed, and shows the form', () => {
+    // Only this screen's own sign-in, from the form or from parked work, shows the decision.
+    expect(screen).toContain("const stray = api.switchPrompt !== null && asker === null;");
+    expect(screen).toContain('const prompt = stray ? null : api.switchPrompt;');
+    expect(screen).toMatch(/const link = async \(keepUnsent = false\) => \{\s*setAsker\(\{ kind: 'form' \}\);/);
+    expect(screen).toMatch(/const enterParked = async \(uid: string, keepUnsent = false\) => \{\s*setAsker\(\{ kind: 'parked', uid \}\);/);
+    // Closing it does what «Usar otra cuenta» does: nothing is erased or linked, and its notice goes with it.
+    expect(screen).toMatch(/if \(!stray\) return;\s*api\.clearSwitchPrompt\(\);\s*if \(api\.message\.startsWith\(SWITCH_COPY\.heading\)\) api\.setMessage\(''\);/);
+    expect(screen).toContain("onPress={() => { api.clearSwitchPrompt(); api.setMessage(''); }}");
+    expect(SWITCH_COPY.heading).toBe('Esta cuenta es otra');
+    expect(switchWarning(2).startsWith(SWITCH_COPY.heading)).toBe(true);
+  });
+
+  it('«Dejar pendiente y entrar» finishes with what asked: the form, or the parked account\'s password', () => {
+    expect(screen).toContain("const keepReady = asker?.kind === 'parked' ? ownerPassword !== '' : email.trim() !== '' && password !== '';");
+    expect(screen).toMatch(/label=\{SWITCH_COPY\.keep\} disabled=\{api\.busy \|\| !keepReady\}\s*onPress=\{\(\) => void \(asker\?\.kind === 'parked' \? enterParked\(asker\.uid, true\) : link\(true\)\)\}/);
+    expect(session).toContain('const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean } = {}) => {');
+    expect(session).toContain('return link(email, password, options);');
   });
 });
 

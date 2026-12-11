@@ -685,11 +685,12 @@ export function useSession() {
   }, [link]);
 
   /** Signs in as the account of some parked work, which restores it to its outbox (P-13). */
-  const signInParked = useCallback(async (uid: string, password: string) => {
+  const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean } = {}) => {
     const current = sessionRef.current;
     const email = current ? (await readParked(current.store)).find((entry) => entry.uid === uid)?.email : null;
     if (!email) return false;
-    return link(email, password);
+    // Another account's unsent work opens the switch decision here too; «Dejar pendiente y entrar» answers it (#262).
+    return link(email, password, options);
   }, [link]);
 
   /**

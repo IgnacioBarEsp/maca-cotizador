@@ -34,6 +34,9 @@ function focusOn(control: View | null) {
   }
 }
 
+/** Who asked for the switch decision on this screen: the sign-in form, or the owner of some parked work (#262). */
+type DecisionAsker = { kind: 'form' } | { kind: 'parked'; uid: string };
+
 export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPrices }: {
   api: SessionApi; active?: boolean; onDone: () => void; onOpenQuote: (quote: QuoteRecord) => void; onOpenPrices: () => void;
 }) {
@@ -51,7 +54,14 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const decision = useRef<View>(null);
   useBack(onDone, api.phase === 'lista');
   const linked = api.session?.linkedCode ?? null;
-  const prompt = api.switchPrompt;
+  // #262 (Orquestador): the decision lives in the session, but what finishes it lives here: the e-mail and password of
+  // the form, or a parked account's password. A decision this screen did not ask for, because she left «Tu cuenta» and
+  // came back, or a sign-in ended after the screen closed, has none of them here, so «Dejar pendiente y entrar» could not
+  // work. The screen closes it, as «Usar otra cuenta» does, and shows the form: nothing is erased or linked.
+  const [asker, setAsker] = useState<DecisionAsker | null>(null);
+  const stray = api.switchPrompt !== null && asker === null;
+  const prompt = stray ? null : api.switchPrompt;
+  const keepReady = asker?.kind === 'parked' ? ownerPassword !== '' : email.trim() !== '' && password !== '';
   // When the decision appears the sign-in form folds and the focus moves to the decision (#262, Codex).
   const needsLink = (!linked || api.report?.state === 'needs_password') && !prompt;
   const lost = recoveredSection(api.recovered);
@@ -60,6 +70,12 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   const quoteFor = (id: string) => api.quoteData?.quotes.find((item) => item.id === id);
   const paymentsToReview = new Set(paymentReviews(api.failed, api.conflicts).map(({ opId }) => opId));
   const today = new Date();
+
+  useLayoutEffect(() => {
+    if (!stray) return;
+    api.clearSwitchPrompt();
+    if (api.message.startsWith(SWITCH_COPY.heading)) api.setMessage('');
+  }, [stray]);
 
   useLayoutEffect(() => {
     if (prompt) focusOn(decision.current);
@@ -87,6 +103,7 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
   };
 
   const link = async (keepUnsent = false) => {
+    setAsker({ kind: 'form' });
     const ok = await api.link(email, password, { keepUnsent });
     if (ok) setPassword('');
   };
@@ -97,8 +114,9 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
       setPassword('');
     }
   };
-  const enterParked = async (uid: string) => {
-    const ok = await api.signInParked(uid, ownerPassword);
+  const enterParked = async (uid: string, keepUnsent = false) => {
+    setAsker({ kind: 'parked', uid });
+    const ok = await api.signInParked(uid, ownerPassword, { keepUnsent });
     if (ok) {
       setOwnerPassword('');
       setOwner(null);
@@ -148,7 +166,8 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
               </View>
               <ActionRows>
                 <ActionRow tone="blue" icon="chevron" label={SWITCH_COPY.back} disabled={api.busy} onPress={() => setReturning(true)} />
-                <ActionRow tone="blue" label={SWITCH_COPY.keep} disabled={api.busy || email.trim() === '' || password === ''} onPress={() => void link(true)} />
+                <ActionRow tone="blue" label={SWITCH_COPY.keep} disabled={api.busy || !keepReady}
+                  onPress={() => void (asker?.kind === 'parked' ? enterParked(asker.uid, true) : link(true))} />
               </ActionRows>
               <Body muted>{SWITCH_COPY.keepNote}</Body>
               {returning && (

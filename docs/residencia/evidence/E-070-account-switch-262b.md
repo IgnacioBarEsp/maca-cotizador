@@ -63,6 +63,18 @@ Fecha: 11 de diciembre de 2026. Issue: [#262](https://github.com/IgnacioBarEsp/m
 - `settingsFixture.test.ts` falla si la pantalla lee un campo de la sesión que la pantalla de prueba no da (regla de Orquestador).
 - `scripts/test-account-switch.mjs` recorre en Edge lo perdido con «Deshacer», la decisión con su orden y su foco, y lo apartado con «Conservar» primero, a 360 px y a 320 y 360 px con texto al 200 %. En la nube no hay navegador: solo se comprobó que el paquete web de la pantalla de prueba se construye.
 
+## Decisión al volver a «Tu cuenta» (`nube/262b-decision-al-volver`)
+
+Orquestador corrió el recorrido en Edge sobre `6bc3533` (9 pasos en verde) y lo fusionó con 262a en `sdd/issue-262-account-switch` (`255bd35`). Encontró esto:
+
+- La decisión vive en la sesión, pero el correo y la contraseña viven en la pantalla. Si la florista salía de «Tu cuenta» con la decisión abierta y volvía, los campos estaban vacíos, el formulario seguía plegado y «Dejar pendiente y entrar» quedaba apagado sin decir por qué.
+- Ahora la pantalla muestra la decisión solo si la pidió ella misma: desde el formulario o desde lo apartado. Una decisión que encuentra al abrirse, o que llega de una entrada que terminó con la pantalla cerrada, la cierra como «Usar otra cuenta» y muestra el formulario. No se borra ni se vincula nada, y el aviso «Esta cuenta es otra» se va con ella.
+- Salir con el botón de regresar o cambiar de pestaña desmonta la pantalla, así que esos casos pasan por esta regla. Con el bloqueo la pantalla se queda montada con sus campos, así que la decisión sigue completa.
+- El mismo botón tenía el mismo problema al entrar con la cuenta de algo apartado mientras hay trabajo de otra cuenta sin enviar: pedía el correo y la contraseña del formulario. Ahora termina con la contraseña de esa cuenta (`signInParked` acepta `keepUnsent`).
+- `?cambio` llega por el camino real: escribir correo y contraseña y pulsar «Entrar con mi cuenta». `?cambio=lento` responde a los 1.5 s para salir antes de que termine.
+- El recorrido comprueba que «Dejar pendiente y entrar» está activo y que entra con el correo escrito. También cubre salir y volver, y la entrada que termina con la pantalla cerrada. La captura de borrar lo apartado espera a que la ventana termine de abrir.
+- Comprobaciones: app 72 archivos y 873 pruebas, más 15 de `node --test`. `tsc` pasa en app, shared y server, y los gates de project-os y `openspec:validate` están en verde. El paquete web de la pantalla de prueba se construye. El recorrido en Edge lo corre Orquestador.
+
 ## Límites
 
 - Revocar sigue sin botón en la app: se hace con el endpoint o en D1 (guía 06). La advertencia de D-053 está en el procedimiento, no en una confirmación en pantalla.
