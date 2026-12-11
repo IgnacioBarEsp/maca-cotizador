@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: la tesis deja de contradecirse
+
+- **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. El objetivo 7 también queda «Parcial»: faltan dos recorridos manuales sin conexión y entre equipos. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar. Las dos revisiones están en [E-061](../evidence/E-061-thesis-final-cut-review.md).
+
 ## 10 de diciembre de 2026: Clientas, rediseñada por su flujo
 
 - **Clientas P-05 (#250).** El buscador muestra primero a quien ya existe y, si no está, la agrega en una hoja corta con nombre y teléfono. Nada se guarda hasta «Guardar clienta», y un teléfono repetido lleva a la ficha que ya hay, así que no quedan fichas a medias ni repetidas. El caso usual son 4 toques y el largo baja de 15 a 13. Además, ninguna ventana de la app queda sobre la pantalla de bloqueo, y lo escrito se borra si la cuenta sale del teléfono. Falta probar el teclado y el lector de pantalla en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante B se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-056](../evidence/E-056-clients-flow-p05-archive.md).

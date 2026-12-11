@@ -64,5 +64,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-054 — Endurecimiento tras la auditoría X-02](E-054-security-hardening.md) — #247: topes y límite de tasa del Worker, visor 3D propio, CSP sin CDN, paquete sin archivos internos, revisión adversarial y riesgo aceptado de la cuota diaria.
 - [E-056 — Clientas P-05 B](E-056-clients-flow-p05-archive.md) — #250: buscar encuentra o crea, ficha solo con «Guardar clienta», ninguna ventana sobre el bloqueo, dos revisiones adversariales y Minor aceptados.
 - [E-060 — Landing: vista previa al compartir, 404 y datos para Google, L-02](E-060-landing-share-seo-l02-archive.md) — #259: imagen opaca de 1200 × 630, 404 en cualquier ruta, lo esencial sin JavaScript, pausa de la franja, JSON-LD sin horario, dos revisiones adversariales y pendientes de direcciones propias y horario.
+- [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

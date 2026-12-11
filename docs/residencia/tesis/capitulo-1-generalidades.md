@@ -76,9 +76,11 @@ Como consecuencia, cotizar toma tiempo mientras el cliente espera la respuesta e
 
 ### 1.1.4 Problemas a resolver, priorizados
 
-Los problemas se identificaron en el levantamiento (E-007) y se priorizaron con una matriz de frecuencia por impacto. La prioridad es el producto de ambos criterios.
+Los problemas se identificaron en el levantamiento (E-007) y se priorizaron con una matriz de frecuencia por impacto. La prioridad es el producto de ambos criterios. La Tabla 1.1 define la escala de esa matriz y la Tabla 1.2 presenta los problemas priorizados.
 
-**Tabla 1.1.** Escala de la matriz de priorización.
+**Tabla 1.1**
+
+*Escala de la matriz de priorización*
 
 | Valor | Frecuencia | Impacto |
 |---|---|---|
@@ -86,9 +88,11 @@ Los problemas se identificaron en el levantamiento (E-007) y se priorizaron con 
 | 2 | Ocurre varias veces por semana | Pérdida de tiempo o de información |
 | 3 | Ocurre en cada cotización o en cada pedido | Riesgo de perder una venta, dinero o la confianza del cliente |
 
-Fuente: elaboración propia.
+*Nota.* Elaboración propia.
 
-**Tabla 1.2.** Problemas de MACA D'tallitos priorizados por frecuencia e impacto.
+**Tabla 1.2**
+
+*Problemas de MACA D'tallitos priorizados por frecuencia e impacto*
 
 | Núm. | Problema | Frecuencia | Impacto | Prioridad | Evidencia (E-007) |
 |---|---|---|---|---|---|
@@ -100,7 +104,7 @@ Fuente: elaboración propia.
 | P6 | El precio final se ajusta a criterio, con cálculos mentales, sobre referencias que no reflejan el precio de compra del momento; además, las fórmulas de la hoja contienen errores latentes | 3 | 2 | 6 | H2, H3 |
 | P7 | Las reglas de compra se envían en cada conversación y sus excepciones no quedan registradas | 3 | 1 | 3 | H6 |
 
-Fuente: elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g).
+*Nota.* Elaboración propia a partir de la evidencia E-007 (Barboza Espinoza, 2026g).
 
 La prioridad indica la importancia de cada problema. El orden de construcción la combina con las dependencias entre funciones, según el plan de cierre del proyecto (D-043):
 - el pedido nace de una cotización aceptada, y la cotización necesita el catálogo con sus recetas;
@@ -111,7 +115,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
 ### 1.1.5 Delimitación del problema
 
 - **Temporal:** del 14 de julio al 18 de diciembre de 2026, con 500 horas de residencia.
-- **Espacial:** MACA D'tallitos, en Zamora, Michoacán. El desarrollo se realiza de forma remota; las entrevistas, pruebas y capacitación se hacen con la empresa.
+- **Espacial:** MACA D'tallitos, en Zamora, Michoacán. El desarrollo se realiza de forma remota; el levantamiento, las pruebas con usuarias y la capacitación se hacen con la empresa.
 - **Usuarias:** la titular y la socia de la empresa, con cuentas separadas y los mismos permisos.
 - **Funcional:** el detalle está en el registro de promesas del proyecto. Comprende:
   - el catálogo de flores, insumos y modelos con su receta y fotografía;
@@ -124,7 +128,7 @@ La prioridad indica la importancia de cada problema. El orden de construcción l
   - En la etapa de arquitectura (ADR-001, aprobado el 3 de octubre de 2026) se decidió construir el sistema con un solo código que genera la aplicación web y, además, una aplicación instalable en Android (D-032). El motivo fue que las usuarias cotizan desde la tablet y el teléfono, que deben trabajar sin conexión y que sus datos deben quedar cifrados en el dispositivo.
   - Este ajuste amplía el alcance tecnológico registrado sin reducir el funcional, y se conserva el título registrado del proyecto (sección 2.8.2).
 - **Fuera del alcance de la aplicación interna:** punto de venta, procesamiento o cobro de pagos, facturación electrónica, inventario, compras, proveedores, producción y mensajes automáticos a clientes.
-- **Catálogo para clientes:** se planteó como posibilidad condicionada y se implementó en un sitio web separado de la aplicación interna. La comprobación local verificó que se pueden explorar los ramos y preparar una solicitud por WhatsApp. El registro de alcance del proyecto documenta por separado la revisión final, el permiso escrito de MACA y la publicación.
+- **Catálogo para clientes:** se planteó como posibilidad condicionada y se publicó en diciembre de 2026 como un sitio web separado de la aplicación interna, con la autorización de MACA. Permite explorar los ramos y preparar una solicitud por WhatsApp; no recibe pagos ni crea pedidos (sección 5.5.12; E-049).
 
 ## 1.2 Justificación
 
@@ -160,7 +164,11 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 8. Medir el tiempo de cotización con la hoja de cálculo y con el sistema siguiendo el mismo protocolo.
 9. Desplegar el sistema, capacitar a las usuarias y entregar los manuales.
 
-**Tabla 1.3.** Trazabilidad de los objetivos específicos.
+La Tabla 1.3 relaciona cada objetivo con sus problemas, su indicador y su evidencia.
+
+**Tabla 1.3**
+
+*Trazabilidad de los objetivos específicos*
 
 | Objetivo | Problemas | Indicador | Evidencia |
 |---|---|---|---|
@@ -174,7 +182,7 @@ Analizar, diseñar e implementar un sistema web multiplataforma para la gestión
 | 8 | P1 | Se miden la línea base y la medición posterior con el protocolo de medición por formulario | Criterios CA-SES-01 y CA-CAP-01 |
 | 9 | Todos | El sistema está desplegado, la capacitación se realizó y los manuales se entregaron | Acta de entrega y manuales |
 
-Fuente: elaboración propia.
+*Nota.* Elaboración propia.
 
 ## 1.4 Hipótesis
 
