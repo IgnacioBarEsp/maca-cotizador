@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 249,
+  "change": "refresh-quote-entry-checks",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate refresh-quote-entry-checks --strict: válido.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta, tareas, revisión de residencia y E-055.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-055, la galería y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local · README del repositorio → residencia → índice de evidencia con la fila E-055.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local · El diseño y E-055 separan PASS, FAIL conocido, WARN y SKIP; los recorridos usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local · App con 639 pruebas en 3 corridas; TypeScript sin errores; 7 recorridos tocados y 5 más en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md · Lo que cambia es texto sin acción. El alto de los campos de la ficha de la clienta es un FAIL conocido y ajeno, en #250.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md · Capturas de «Pagos por revisar» a 360 × 800 con las cuatro preguntas de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local · test-payment-recovery a 360 × 800 y 320 × 560, sin desplazamiento lateral.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles respecto de main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local · Barrido local del diff contra main por firmas de credenciales y claves privadas, sin coincidencias. Capturas e informe fuera de Git.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/refresh-quote-entry-checks/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #249.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/refresh-quote-entry-checks/proposal.md",
+      "justification": "Pruebas, documentación y una fecha visible en OrderPayments.tsx. Sin cambios en datos, esquema ni Worker.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local",
+      "justification": "La spec viva, la galería 11 y el protocolo 08 conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/refresh-quote-entry-checks/design.md",
+      "justification": "Cada espera nueva nombra el change que cambió la app.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md",
+      "justification": "La fecha se cotejó con la del pago recuperado de la misma lista y con la forma de #208.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md",
+      "justification": "La fecha no tiene foco ni acción; Edge comprobó nombres y objetivos de la sección. El lector de pantalla real queda en SKIP para el lote de APK, según E-037 y E-039.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md",
+      "justification": "OrdersComponents.test.ts cubre el pago recuperado, el pendiente y el que no tiene registro. La lista se muestra sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md",
+      "justification": "Contexto limpio: 0 Blocker, 1 Major, 5 Minor, 1 Question. El Major y los Minor quedaron corregidos. La fecha se corrigió después de la revisión.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; no hay datos ni pantallas que recuperar.",
+    "status": "verified",
+    "evidence": "openspec/changes/refresh-quote-entry-checks/design.md#evidencia-local",
+    "justification": "Copia aislada de 0b16203 con 636 pruebas. El cambio no añade campos guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-055-quote-entry-checks-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

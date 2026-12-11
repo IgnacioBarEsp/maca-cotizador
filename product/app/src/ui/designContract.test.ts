@@ -187,7 +187,16 @@ const SCREENS = [
   ...readdirSync(join(__dirname, '../shell')).filter((name) => name.endsWith('.tsx')).map((name) => `../shell/${name}`),
 ];
 
+// Parsing every screen once per mutation took over 5 s on a busy machine (#249); an unchanged screen is parsed only once.
+const boxedButtonsCache = new Map<string, string[]>();
 function boxedButtons(file: string, text: string): string[] {
+  const key = file + '\0' + text;
+  const known = boxedButtonsCache.get(key) ?? findBoxedButtons(file, text);
+  boxedButtonsCache.set(key, known);
+  return known;
+}
+
+function findBoxedButtons(file: string, text: string): string[] {
   const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const found: string[] = [];
   const visit = (node: ts.Node) => {
@@ -434,7 +443,9 @@ const DATE_SCREENS = ['OrderDetail.tsx', 'OrderWizard.tsx', 'OrderPayments.tsx',
 function waveOneViolations(read: (name: string) => string): string[] {
   const violations: string[] = [];
   for (const file of DATE_SCREENS) {
-    if (/\.toLocale(?:Date|Time)?String\(|\b(?:dateStyle|timeStyle)\b/.test(read(file))) violations.push(`fecha suelta en ${file}`);
+    // A stored date or instant printed as it is, inside a tag: «{String(entry.fields.effectiveDate)}» or «{order.deliveryDate}» (#249).
+    const raw = />\s*\{(?:String\()?[\w.!?]*(?:Date|At|validUntil)\)?\}/;
+    if (raw.test(read(file)) || /\.toLocale(?:Date|Time)?String\(|\b(?:dateStyle|timeStyle)\b/.test(read(file))) violations.push(`fecha suelta en ${file}`);
   }
   for (const file of ['PriceEditor.tsx', 'PriceCalculator.tsx']) {
     if (!read(file).includes("keepTogether(gain < 0 ? 'pierdes ' + pricingMoney(-gain) : 'ganas ' + pricingMoney(gain))")) violations.push(`cifra sola en ${file}`);
@@ -691,6 +702,8 @@ describe('contrato visual', () => {
   it.each([
     ['fecha suelta en OrderDetail.tsx', 'OrderDetail.tsx', 'export function OrderDetail(', "const legacy = new Date().toLocaleDateString('es-MX');\nexport function OrderDetail("],
     ['fecha suelta en QuoteLists.tsx', 'QuoteLists.tsx', 'export function BouquetPicker(', "const legacy = { dateStyle: 'short' };\nexport function BouquetPicker("],
+    ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(String(entry.fields.effectiveDate), today)}', '{String(entry.fields.effectiveDate)}'],
+    ['fecha suelta en OrderPayments.tsx', 'OrderPayments.tsx', '{formatShopDate(recoveredInfo.effectiveDate, today)}', '{recoveredInfo.effectiveDate}'],
     ['cifra sola en PriceEditor.tsx', 'PriceEditor.tsx', "{keepTogether(gain < 0 ? 'pierdes '", "{(gain < 0 ? 'pierdes '"],
     ['título partido en Cotizar', 'HomeScreen.tsx', "<Title>{keepTogether('¿Qué cotizamos hoy?')}</Title>", '<Title>¿Qué cotizamos hoy?</Title>'],
     ['margen de 20', 'OrderKit.tsx', 'minHeight: TARGET, gap: space.sm },', 'minHeight: TARGET, gap: space.sm, paddingHorizontal: space.xs },'],

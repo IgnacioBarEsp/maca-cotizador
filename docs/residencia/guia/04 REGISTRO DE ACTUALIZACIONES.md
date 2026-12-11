@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 10 de diciembre de 2026: las pruebas de Cotizar, al día
+
+- **Recorridos y spec (#249).** Siete recorridos automáticos y la descripción de Cotizar vuelven a coincidir con la app. Un pago pendiente de revisar ya escribe su fecha como «30 de noviembre». Los campos de la ficha de la clienta miden menos de 48 px al escribir: queda anotado como fallo conocido y se sigue en #250. La evidencia está en [E-055](../evidence/E-055-quote-entry-checks-archive.md).
+
 ## 10 de diciembre de 2026: seguridad reforzada tras la auditoría final
 
 - **Endurecimiento tras la auditoría X-02 (#247).** La auditoría no halló nada que bloquee la entrega. El servidor rechaza cuerpos demasiado grandes y limita las solicitudes por dirección y por cuenta; la app conserva lo pendiente y lo reenvía una sola vez. La landing sirve su visor 3D sin depender de un CDN y deja de publicar sus archivos internos. Nada de esto está publicado todavía. Queda un riesgo aceptado: alguien puede agotar las solicitudes diarias del plan gratuito, y mientras tanto la app sigue sin conexión. Falta que Ignacio decida si una cuenta puede seguir revocando el dispositivo de otra cuando haya más de dos. Evidencia: [E-054](../evidence/E-054-security-hardening.md).
