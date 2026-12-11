@@ -22,17 +22,20 @@ Objetivo: que nada de Ajustes se pierda por un toque y que las fechas se vean de
 | Todos los títulos de pantalla crecen hasta 130 % | A 320 px un título de 28 px más grande parte palabras. Es la alternativa A de #190 aplicada a los títulos: el resto del texto sí llega al 200 % (r2-1, r2-2). |
 | «Deshacer» una fecha solo con lugar para ella | Con la lista llena otra vez, «Deshacer» se iría sin devolver la fecha; por eso ya no se ofrece (r2-3). |
 
-### Dos claves para las fechas
+### Una clave nueva y la copia para la versión anterior
 
-`maca-special-dates-v1` guarda solo las fechas que avisan, con la forma de siempre. `maca-special-dates-off-v1` guarda las apagadas.
+`maca-special-dates-v2` guarda todas las fechas, con nombre, día e interruptor, en una sola escritura. Junto a ellas guarda el texto exacto que escribió en `maca-special-dates-v1` y el que había antes. `maca-special-dates-v1` queda como copia para la versión anterior: solo las que avisan, a lo más 30, las propias primero, con la forma de siempre y un sello `p07` que la versión anterior ignora al leer y quita al reescribir (r3).
 
-- **Versión anterior en el mismo teléfono:** lee la primera clave. Una fecha apagada no está ahí, así que no avisa. La segunda clave no la toca, y la fecha reaparece al volver a la versión nueva.
+- **Orden al guardar:** primero la clave nueva. Si esa escritura falla, el guardado falla y nada cambió. Después se escribe la copia, solo si cambió; si esa escritura falla, el guardado ya quedó.
+- **Al abrir:** si la copia es la que se escribió, o falta, o está dañada, manda la clave nueva. Si la copia es la de antes, la escritura se cortó: manda la clave nueva y la copia se vuelve a escribir. Si es otra, la editó la versión anterior.
+- **Versión anterior en el mismo teléfono:** lee la copia. Una fecha apagada no está ahí, así que no avisa. La clave nueva no la toca.
+- **Lo que editó la versión anterior:** lo que recibió vale como ella lo dejó. Una fecha que recibió y ya no está se quitó allá; si es de México, vuelve apagada. Lo que agregó o restauró avisa. Lo que no cabía en la copia vuelve de la clave nueva con su nombre, día e interruptor, como «Navidad del taller» el 20 de diciembre.
+- **Límite que no se puede saber:** una de México que avisaba y no cabía solo llega a la versión anterior con «Restaurar fechas de México». Si la copia muestra que restauró y esa fecha no está, la quitó después: vuelve apagada. Sin esa señal vuelve como estaba.
+- **Límite de la escritura cortada:** si la copia se cortó y la versión anterior edita la copia de antes sin que esta versión se abra en medio, lo que el guardado cortado puso en la copia se lee como quitado allá. Abrir esta versión primero reescribe la copia y cierra el hueco.
 - **Segundo teléfono:** cada uno guarda sus fechas. No hay nada que sincronizar ni que se contradiga.
-- **Lo ya guardado:** se lee igual. Una fecha de México que no está en ninguna clave fue quitada antes; vuelve apagada.
-- **Escritura cortada:** primero se escriben las apagadas, junto con las que se vuelven a encender, y después las que avisan. Al leer, la que avisa gana. En cualquier corte la fecha está al menos en una clave. Con las dos escritas, la copia de la que volvió a avisar se quita; si esa tercera escritura falla, la quita el siguiente guardado.
-- **Límite:** las 30 son las propias; las de México no cuentan. Con 30 la pantalla dice por qué no cabe otra. «Deshacer» respeta el mismo límite.
-- **Versión anterior con más de 30 fechas:** lee solo las primeras 30 y, al guardar, escribe solo esas. Por eso las propias se escriben primero: las que quedarían fuera son de México. Una tercera clave, `maca-special-dates-overflow-v1`, anota cuáles de México que avisan quedaron después del lugar 30, y se escribe antes que la de avisos. Al volver a esta versión, una de México que falta en las dos claves y está en esa nota sigue encendida, porque la versión anterior nunca la vio (r2-4).
-- **Clave dañada:** si no se puede leer la de avisos, las de México que apagó siguen apagadas. Sus fechas propias encendidas de esa clave se pierden; nada en el teléfono permite recuperarlas.
+- **Lo ya guardado:** sin clave nueva se lee la copia como siempre. Una fecha de México que no está fue quitada antes; vuelve apagada.
+- **Límite:** las 30 son las propias; las de México no cuentan. Con 30 la pantalla dice por qué no cabe otra. «Deshacer» respeta el mismo límite: con un solo lugar, el segundo «Deshacer» dice que no volvió.
+- **Clave dañada:** si la clave nueva no se puede leer, se lee la copia como si no hubiera clave nueva. Si la copia está dañada, manda la clave nueva.
 
 ### Qué pasa con un aviso mientras «Deshacer» está abierto
 
@@ -81,12 +84,12 @@ Las dos revisaron `7072592` desde un contexto limpio. Primera: 0 Blocker, 2 Majo
 | «Agregar precio» tiraba el borrador descartado | Corregido. Solo un cambio real lo reemplaza. |
 | «Deshacer» de «Descartar cambios» al cambiar de pestaña (m7) | Se decidió que cambiar de pestaña es salir, como en fechas y avisos. El bloqueo lo conserva. |
 | «próxima» nombraba una fecha cuyo aviso ya pasó | Corregido. Es la que avisará primero. |
-| Límite de 30, también en «Deshacer» (m1, m2) | Corregido, ver «Dos claves». |
-| Copia de una fecha encendida en la clave de apagadas (m3) | Corregido, ver «Dos claves». |
+| Límite de 30, también en «Deshacer» (m1, m2) | Corregido, ver «Una clave nueva y la copia para la versión anterior». |
+| Copia de una fecha encendida en la clave de apagadas (m3) | Corregido, ver «Una clave nueva y la copia para la versión anterior». |
 | Mensaje de la pantalla nueva borrado y error genérico (m4) | Corregido, ver la tabla anterior. |
 | Cotización o pedido con una clienta borrada (m5) | Corregido en el teléfono. El Worker sigue sin validar `clientId` de una cotización; queda fuera de este change. |
 | El precio quitado volvía a otra línea (m6) | Corregido. La línea y el lugar salen de la misma lista. |
-| Clave de avisos dañada encendía fechas apagadas (m8) | Corregido, ver «Dos claves». |
+| Clave de avisos dañada encendía fechas apagadas (m8) | Corregido, ver «Una clave nueva y la copia para la versión anterior». |
 | Dos fechas con el mismo nombre suenan igual en TalkBack | Corregido. El interruptor dice también el día. |
 
 **Preguntas**
@@ -99,9 +102,24 @@ Las dos revisaron `7072592` desde un contexto limpio. Primera: 0 Blocker, 2 Majo
 - Si un ramo nuevo rechazado se vuelve a guardar, se envía como edición y el servidor contesta `unknown_record`. El aviso vuelve y nada se pierde. Viene de antes y se arregla en el motor de guardado, no aquí.
 - Si se quita el aviso de una ficha que otro registro usa, la ficha queda en el teléfono sin llegar a la cuenta hasta que se vuelva a guardar.
 
+### Correcciones de la tercera revisión
+
+Orquestador revisó `7959e9d`: 0 Blocker, 3 Major y 4 Minor. Las tres Major venían de repartir las fechas en tres claves; se resolvieron con una sola clave nueva, sin agregar otra. Las pruebas nuevas de fechas fallan 4 veces con el código de `7959e9d`.
+
+| Hallazgo | Respuesta |
+|---|---|
+| Fecha cambiada: con 30 propias, «Navidad del taller» (20 de diciembre) volvía como «Navidad», el 25 | Corregido. Lo que no cabía en la copia vuelve de la clave nueva con su nombre, día e interruptor. |
+| Aviso revivido: la versión anterior restauró Navidad, la florista la quitó y al volver aparecía encendida | Corregido. Si la copia muestra que restauró y la fecha no está, vuelve apagada. |
+| Aviso perdido: un corte después de la tercera clave apagaba Día de la Mujer | Corregido. Una sola escritura guarda todo; la copia cortada se reconoce y se reescribe al abrir. |
+| «Deshacer» dos veces con un solo lugar aceptaba el segundo en falso | Corregido. El segundo dice «No volvió …: ya tienes 30 fechas tuyas.» |
+| Agenda sin tope de título | Corregido. El día de Agenda ya mide 51 px y no crece; el tope es obligatorio en el componente y una prueba revisa cada título con filtro. |
+| F-16 describía mal cuándo aparece «Borrar»; F-14 decía «dato» | Corregido en el registro y en 10 Flujos. |
+| La galería decía «fusionada» y que las cuatro acciones tenían «Deshacer» | Corregido: «programada», y «Restaurar fechas de México» desaparece. |
+| `test-catalog-tabs.mjs` esperaba 42 px | Corregido a 36.4 px, el tope de 1.3. |
+
 ### Para #222: cerrar la cuenta no borra las fechas
 
-Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y la credencial, pero no `maca-special-dates-v1` ni `maca-special-dates-off-v1`. «Borrar lo de este navegador» (`forgetLocalData`) tampoco. Los nombres de las fechas propias pueden ser personales y el aviso dice que «se borró lo guardado en él». La limpieza vive en [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222), rama `sdd/issue-222-device-retention`: debe vaciar las tres claves, el estado en memoria y los recordatorios `maca-fechas-`. La primera clave ya se quedaba antes de este change.
+Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y la credencial, pero no `maca-special-dates-v1` ni `maca-special-dates-v2`. «Borrar lo de este navegador» (`forgetLocalData`) tampoco. Los nombres de las fechas propias pueden ser personales y el aviso dice que «se borró lo guardado en él». La limpieza vive en [#222](https://github.com/IgnacioBarEsp/maca-cotizador/issues/222), rama `sdd/issue-222-device-retention`: debe vaciar las dos claves, el estado en memoria y los recordatorios `maca-fechas-`. La primera clave ya se quedaba antes de este change.
 
 ## Risks / Trade-offs
 
@@ -116,18 +134,18 @@ Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y 
 
 ## Evidencia local
 
-Verificación del 11 de diciembre de 2026 en `sdd/issue-256-settings-undo` y, tras la segunda revisión, en `nube/256-settings-undo`, con datos ficticios. El recorrido P-07 en Edge es anterior a las correcciones de la ronda 2 y se repite antes del PR.
+Verificación del 11 de diciembre de 2026 en `sdd/issue-256-settings-undo` y, tras la segunda revisión, en `nube/256-settings-undo`, con datos ficticios. El recorrido P-07 en Edge es anterior a las correcciones de las rondas 2 y 3 y se repite antes del PR.
 
 | Validación | Resultado |
 |---|---|
 | TypeScript | PASS. App, Shared y Worker sin errores. |
-| Vitest | PASS. App 747 de 747 en 61 archivos, con `flowContract.test.ts` en verde tras fusionar `main` con P-06. Shared 125 PASS. Worker 155 PASS antes de la ronda 2; este change no toca el Worker. |
+| Vitest | PASS. App 777 de 777 en 61 archivos tras la ronda 3 y la fusión con `main` en `7ca944e`, con `flowContract.test.ts` en verde. Shared 125 PASS. Pruebas de scripts 9 PASS. Worker 155 PASS antes de la ronda 2; este change no toca el Worker. |
 | Recorrido P-07 en Edge | PASS. `test-settings-undo.mjs`, 20 pasos en cada tamaño: 360 × 800 al 100 %, 320 × 640 al 200 % y 360 × 800 al 200 %. Cero errores de consola, ninguna palabra ni cifra partida, ningún texto sobre el margen. |
 | Qué se simuló en el texto al 200 % | Edge no tiene el `fontScale` de Android. `scaleEveryText` multiplica los tamaños en `rem` y también los escritos en px, y respeta los topes. Precios se midió además al 115, 130 y 145 % y con precios de miles. No se midió en un teléfono. La evidencia anterior solo escalaba `rem` y no medía Precios ni Tu cuenta. |
 | Dos avisos de una ficha | PASS en Vitest y Edge: quitar uno, los dos, salir, bloquear, cambiar de cuenta, volver a guardar y otro rechazo con «Deshacer» abierto. |
 | Cierre de la app | PASS simulado. Los registros se guardan en IndexedDB y la página se recarga con «Deshacer» abierto: la ficha y sus avisos siguen. No se cerró la app en un teléfono. |
 | Toques medidos | F-14: 4 (antes 5). F-12: 3 hasta «Calcular porcentaje»; cambiar un precio y guardarlo, 4 desde Ajustes. F-16: 2. |
-| Fechas anteriores y vuelta atrás | PASS. Con las correcciones de la ronda 2, el código de `main` en `b1174c2` leyó 37 fechas escritas por esta versión (30 propias y siete de México, una apagada), vio 30, guardó un cambio, y la vuelta conservó las 37: las seis de México encendidas siguen encendidas, la apagada sigue apagada y el cambio de `main` se queda. |
+| Fechas anteriores y vuelta atrás | PASS. Con la clave única de la ronda 3, el código de `main` en `b1174c2` leyó 37 fechas escritas por esta versión (30 propias y siete de México, «Navidad del taller» el 20 de diciembre y una apagada), vio 30, cambió el nombre de una propia y guardó. La vuelta conservó las 37: las de México con su nombre, día e interruptor, y el nombre nuevo de `main`. |
 | Otros recorridos en Edge | PASS. Los 18 recorridos restantes de `product/app/scripts`. |
 | Barra de estado, TalkBack, teclado y avisos reales en Android | SKIP. No se midieron en un teléfono; van al lote del S21. |
-| Revisión adversarial | Dos, en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda, sobre esas correcciones: 0 Blocker, 0 Major y 5 Minor, corregidos en `4866a62` y `7959e9d` con pruebas que fallaban antes. No hay una tercera lectura. |
+| Revisión adversarial | Tres, en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda: 0 Blocker, 0 Major y 5 Minor, corregidos en `4866a62` y `7959e9d`. Tercera, de Orquestador sobre `7959e9d`: 0 Blocker, 3 Major y 4 Minor, corregidos en `fc9b2bc` y `344fd31`. Cada corrección tiene una prueba que fallaba antes; las del corte de escritura cortan cada paso. |

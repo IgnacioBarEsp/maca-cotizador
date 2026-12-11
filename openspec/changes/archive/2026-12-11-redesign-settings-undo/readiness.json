@@ -46,7 +46,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 747 pruebas en 61 archivos con flowContract en verde, Shared 125; TypeScript sin errores; recorrido P-07 en Edge antes de la ronda 2.",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 777 pruebas en 61 archivos con flowContract en verde tras fusionar main 7ca944e, Shared 125, scripts 9; TypeScript sin errores; recorrido P-07 en Edge antes de las rondas 2 y 3, lo repite Orquestador antes del PR.",
       "justification": null,
       "profileCondition": null
     },
@@ -176,7 +176,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
-      "justification": "Dos lecturas en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda, sobre las correcciones: 0 Blocker, 0 Major, 5 Minor, corregidos en 4866a62 y 7959e9d con pruebas que fallaban antes. Esas correcciones no tienen una tercera lectura.",
+      "justification": "Tres lecturas en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda: 0 Blocker, 0 Major, 5 Minor, corregidos en 4866a62 y 7959e9d. Tercera, de Orquestador sobre 7959e9d: 0 Blocker, 3 Major y 4 Minor, corregidos en fc9b2bc y 344fd31; las fechas pasan a una sola clave nueva y cada caso corta la escritura en cada paso. Todas con pruebas que fallaban antes.",
       "profileCondition": null
     },
     {
@@ -200,12 +200,12 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/redesign-settings-undo/design.md#para-222-cerrar-la-cuenta-no-borra-las-fechas",
-      "justification": "Las fechas son nombres y días, sin datos de clientas; los nombres propios pueden ser personales y quedan solo en el teléfono. #222 debe limpiar las tres claves al cerrar la cuenta. Evidencia con datos ficticios.",
+      "justification": "Las fechas son nombres y días, sin datos de clientas; los nombres propios pueden ser personales y quedan solo en el teléfono. #222 debe limpiar las dos claves de fechas al cerrar la cuenta. Evidencia con datos ficticios.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el PR. La versión anterior lee la misma clave de fechas; las apagadas y las de México que pasan de 30 quedan en claves aparte que no toca.",
+    "strategy": "Revertir el PR. La versión anterior lee la misma clave de fechas, maca-special-dates-v1, que esta versión mantiene como copia; todas las fechas, con las apagadas y las que pasan de 30, quedan en maca-special-dates-v2, que no toca. Vuelta ensayada con main b1174c2: 37 → 30 → 37.",
     "status": "verified",
     "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
     "justification": "Copia de main en b1174c2, con P-06: el código anterior leyó lo escrito por esta versión, guardó, y la vuelta conservó todas las fechas y su estado. El ajuste de precios ya no se borra al quitar su aviso, así que no hay ficha que reponer."
