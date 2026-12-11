@@ -113,11 +113,12 @@ export function DeviceScreen({ api, active = true, onDone, onOpenQuote, onOpenPr
             {failed.map(({ key, entries, erased, opIds, about }) => {
               const entry = entries[0]!;
               const action = failedNoticeAction(entries, erased);
+              const notice = failedGroupNotice(entries);
               return undoLine(key) ?? (
               <View key={key} style={styles.entry}>
-                <Body>{failedGroupNotice(entries)}</Body>
+                <Body>{notice}</Body>
                 {rejectedOrderCapture(entry) ? <Body muted>Revisa esta captura en Pedidos.</Body>
-                  : paymentsToReview.has(entry.op.opId) ? <Body muted>Revisa este pago en Pedidos.</Body>
+                  : paymentsToReview.has(entry.op.opId) ? (notice.includes('en Pedidos.') ? null : <Body muted>Revisa este pago en Pedidos.</Body>)
                   : action.datum !== '' ? <Text style={type.small}>{action.datum}</Text> : null}
                 <ActionRows>
                   {entries.some(({ op }) => changesPricing(op.entity, op.fields)) && <ActionRow label="Revisar en Precios y descuentos" onPress={onOpenPrices} />}
