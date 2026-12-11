@@ -8,7 +8,7 @@ Lo marcado como **Extra** viene de las revisiones y no es parte del #254. Hazlo 
 
 ## Antes de empezar (no cuenta en los 30 minutos)
 
-1. Instala el APK de prueba (app de QA, por ejemplo `com.residencia.maca.…qa`). Anota de qué commit o rama salió. Si no trae P-06, el paso 9 queda en SKIP.
+1. Instala el APK de prueba (app de QA, por ejemplo `com.residencia.maca.…qa`). Anota de qué commit o rama salió. Si no trae P-06, el paso 8 queda en SKIP.
 2. Anota la versión de Android del S21 (Ajustes › Acerca del teléfono › Información de software).
 3. Solo datos inventados: clienta «Ana Prueba», teléfono 55 0000 0000, montos de $100 a $500. Nada de clientas ni precios reales de MACA.
 4. En WhatsApp, ten a la mano el chat contigo mismo («Tú» o «Enviarme mensaje»). Ahí van los envíos de prueba.
