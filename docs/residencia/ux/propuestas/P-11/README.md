@@ -186,7 +186,9 @@ Hoy la segunda escritura borra la primera sin aviso. La propuesta es escribir tu
 Tres límites mientras haya teléfonos con la versión anterior:
 - **Topes:** la app vieja valida el ajuste completo antes de guardar precios o reglas. Si la lista pasa de 10 turnos
   (contando los apagados), de 30 zonas o de 60 fechas, ese teléfono ya no puede guardar precios. La app nueva no deja
-  pasar esos topes.
+  pasar 30 zonas ni 60 fechas. Desde D-057 sí puede guardar más de 10 filas de turnos (hasta 30, contando las anteriores
+  escondidas que conservan pedidos), así que un teléfono con la versión anterior deja de poder guardar precios en cuanto
+  hay más de 10 filas, hasta que se actualiza.
 - **El pedido no guarda una copia del turno:** una llave nueva en `order` haría ese pedido ilegible en la app vieja.
   Por eso se conservan los turnos apagados en vez de copiar el horario al pedido.
 - **Festivos:** la app vieja no conoce las fechas sin envío y puede ofrecer turnos en un festivo. Como D-018 solo

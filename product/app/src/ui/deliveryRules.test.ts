@@ -144,3 +144,22 @@ describe('avisos de lo que se conserva (P-11)', () => {
     expect(rules.futureOrdersOnDate([order('a', 't', '2026-12-25'), order('b', 't', '2026-12-25', 'entregado')], '2026-12-25', '2026-12-11')).toBe(1);
   });
 });
+
+describe('re-revisión en la nube de #95: «Deshacer» de unas horas que trajeron de vuelta una fila anterior', () => {
+  const back = { replacementId: 'tarde', label: 'Tarde', was: '4:00 a 8:00 p. m.', now: '4:00 a 7:00 p. m.' };
+  // La fila de 4:00 a 7:00 ya tenía 12 pedidos, entregados hace meses: por ellos existía.
+  const old = Array.from({ length: 12 }, (_, index) => order(`viejo-${index}`, 'tarde', '2026-08-01', 'entregado'));
+
+  it('m-N1: no cuenta como recién tomados los pedidos que la fila ya tenía antes del cambio', async () => {
+    const { unreplaceOutcome } = await import('./deliveryRules');
+    // Nadie tomó el turno desde el cambio: vuelve a quedar escondida como estaba, sin aviso.
+    expect(unreplaceOutcome(old, { ...back, reused: true, before: 12 })).toEqual({ used: 12, text: null });
+    // Uno lo tomó desde el cambio: el aviso cuenta solo ese.
+    const taken = [...old, order('nuevo', 'tarde', '2026-12-20')];
+    expect(flat(unreplaceOutcome(taken, { ...back, reused: true, before: 12 })))
+      .toEqual({ used: 13, text: 'Tarde volvió a 4:00 a 8:00 p. m. El turno de 4:00 a 7:00 p. m. queda apagado: 1 pedido ya lo usa.' });
+    // Una fila nueva no tenía pedidos antes: todos los que la usan la tomaron desde el cambio, como hasta ahora.
+    expect(flat(unreplaceOutcome([order('a', 'tarde-2', '2026-12-20'), order('b', 'tarde-2', '2026-12-21')],
+      { ...back, replacementId: 'tarde-2', before: 0 }).text)).toBe('Tarde volvió a 4:00 a 8:00 p. m. El turno de 4:00 a 7:00 p. m. queda apagado: 2 pedidos ya lo usan.');
+  });
+});

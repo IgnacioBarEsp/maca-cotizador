@@ -148,9 +148,50 @@ async function phoneWithWork() {
 describe('P-13: the previous account\'s unsent work is kept, never erased', () => {
   it('says what would be lost by kind: orders with their folios, payments, clients and photos', async () => {
     const summary = await summarizeUnsent(await phoneWithWork());
-    expect(summary).toEqual({ orders: ['D7-0012', 'D7-0013'], payments: 1, clients: ['Clienta Ficticia'], quotes: 0, catalog: 0, photos: 1 });
+    expect(summary).toEqual({ orders: ['D7-0012', 'D7-0013'], payments: 1, clients: ['Clienta Ficticia'], quotes: 0, catalog: 0, photos: 1, recovered: 0 });
     expect(describeUnsent(summary)).toBe('2 pedidos, 1 pago, 1 clienta y 1 foto');
     expect(describeUnsent({ ...summary, orders: [], payments: 0, clients: [], photos: 0, catalog: 2 })).toBe('2 cambios de precios');
+    // D-056: what a restore took travels with its account and is named in its row, never shown to another account.
+    expect(describeUnsent({ ...summary, recovered: 3 })).toBe('2 pedidos, 1 pago, 1 clienta, 1 foto y 3 cosas perdidas al restaurar');
+  });
+
+  it('D-056: an account with nothing unsent still takes what a restore took from it aside, and only it gets it back', async () => {
+    const lost = JSON.stringify([
+      { entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida ficticia', phone: '5550000001' } },
+      { entity: 'order', id: 'pedido-borrado', deleted: true, fields: {} },
+    ]);
+    const store = new MemoryRecordStore();
+    await store.setMeta({ deviceId: DEVICE, deviceCode: 'D7', [UID_META]: ACCOUNT, [EMAIL_META]: EMAIL, [META.recovered]: lost, installId: 'instalacion-1' });
+    const deps = { clearCredential: async () => {}, saveCredential: async () => {}, newId: () => 'cambio-1', now: () => '2026-12-11T12:00:00.000Z' };
+    await switchAccount(store, {
+      park: false, enteringUid: OTHER_ACCOUNT, restore: false, credential: 'credencial-ficticia',
+      deviceMeta: { deviceId: 'otro-dispositivo', deviceCode: 'E2', [UID_META]: OTHER_ACCOUNT },
+    }, deps);
+    // The other account sees no name, phone nor order of hers: only the masked row with how much waits.
+    expect(await store.getMeta(META.recovered)).toBeNull();
+    const parked = await readParked(store);
+    expect(parked.map((entry) => entry.uid)).toEqual([ACCOUNT]);
+    expect(parked[0]!.recovered).toBe(lost);
+    expect(describeUnsent(parked[0]!.summary)).toBe('1 cosa perdida al restaurar');
+
+    await switchAccount(store, {
+      park: false, enteringUid: ACCOUNT, restore: true, credential: 'credencial-ficticia-2',
+      deviceMeta: { deviceId: DEVICE, deviceCode: 'D7', [UID_META]: ACCOUNT },
+    }, { ...deps, newId: () => 'cambio-2' });
+    expect(await store.getMeta(META.recovered)).toBe(lost);
+    expect(await readParked(store)).toEqual([]);
+  });
+
+  it('D-056: the same account linking again keeps what a restore took in place', async () => {
+    const lost = JSON.stringify([{ entity: 'client', id: 'clienta-perdida', deleted: false, fields: { name: 'Clienta perdida ficticia' } }]);
+    const store = new MemoryRecordStore();
+    await store.setMeta({ deviceId: DEVICE, deviceCode: 'D7', [UID_META]: ACCOUNT, [META.recovered]: lost });
+    await switchAccount(store, {
+      park: false, enteringUid: ACCOUNT, restore: false, credential: 'credencial-ficticia',
+      deviceMeta: { deviceId: 'dispositivo-nuevo', deviceCode: 'D8', [UID_META]: ACCOUNT },
+    }, { clearCredential: async () => {}, saveCredential: async () => {}, newId: () => 'cambio-1', now: () => '2026-12-11T12:00:00.000Z' });
+    expect(await store.getMeta(META.recovered)).toBe(lost);
+    expect(await readParked(store)).toEqual([]);
   });
 
   it('kept aside, the work survives the wipe of another account\'s first link', async () => {

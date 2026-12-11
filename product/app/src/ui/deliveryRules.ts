@@ -193,6 +193,20 @@ export function unreplaceKeptText(label: string, was: string, now: string, count
   return `${sentence(`${label} volvió a ${was}`)} ${sentence(`El turno de ${now} queda apagado: ${used}`)}`;
 }
 
+/**
+ * What «Deshacer» of new hours that orders keep leaves, counted at the tap: `used` decides whether the new row can go,
+ * and the line names only the orders that took the new hours since the change. A row that came back (`reused`) already
+ * had orders, the reason it was kept; `before` is how many, so they are not counted as just taken (re-review of #95, m-N1).
+ */
+export function unreplaceOutcome(
+  orders: readonly OrderRecord[],
+  back: { replacementId: string; label: string; was: string; now: string; reused?: boolean; before?: number },
+): { used: number; text: string | null } {
+  const used = ordersUsing(orders, back.replacementId);
+  const taken = Math.max(0, used - (back.before ?? 0));
+  return { used, text: taken > 0 ? unreplaceKeptText(back.label, back.was, back.now, taken) : null };
+}
+
 /** «El sábado deja de tener Sábado temprano. Sus 2 pedidos apartados lo conservan.» */
 export function lossText(day: number, label: string, orders: number): string {
   const kept = orders === 0 ? '' : orders === 1 ? ' Su pedido apartado lo conserva.' : ` Sus ${orders} pedidos apartados lo conservan.`;

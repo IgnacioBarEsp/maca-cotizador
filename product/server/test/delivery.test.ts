@@ -8,6 +8,8 @@ import {
   rebaseDeliveryConflicts,
   saveDeliveryOps,
 } from '../../shared/src/protocol/delivery-sync';
+import { SyncEngine } from '../../shared/src/protocol/index';
+import type { Conflict } from '../../shared/src/protocol/store';
 import { PROTOCOL_VERSION, type Operation, type PushResponse } from '../../shared/src/protocol/types';
 import { newClient, serverRecord, type TestClient } from './helpers';
 
@@ -167,5 +169,92 @@ describe('revisión en la nube de #95: reaplicar con la operación de cada escri
     // Cada guardado olvida las escrituras ya aceptadas; solo puede quedar la última hasta el siguiente guardado.
     const kept = JSON.parse((await client.store.getMeta(DELIVERY_OPS_META)) ?? '[]') as { opId: string | null }[];
     expect(kept.map(({ opId }) => opId)).toEqual([last!.opId]);
+  });
+});
+
+/**
+ * A phone whose store lists its conflicts in another order than they were written, as IndexedDB does (by `opId`, a
+ * random UUID in the app), and whose next opIds are taken from `ids` (re-review of #95, N1).
+ */
+async function deviceListing(order: (conflicts: Conflict[]) => Conflict[], ids: string[]): Promise<TestClient> {
+  const base = await newClient();
+  const list = base.store.listConflicts.bind(base.store);
+  base.store.listConflicts = async () => order(await list());
+  const engine = new SyncEngine(base.store, base.transport, { deviceId: base.link.deviceId, deviceCode: base.link.deviceCode },
+    () => ids.shift() ?? crypto.randomUUID());
+  const client: TestClient = { ...base, engine };
+  await client.engine.sync();
+  return client;
+}
+
+const byOpId = (conflicts: Conflict[]) => [...conflicts].sort((a, b) => a.opId.localeCompare(b.opId));
+const reversed = (conflicts: Conflict[]) => [...conflicts].reverse();
+
+describe('re-revisión en la nube de #95: reaplicar en el orden en que se guardó, liste como liste la tienda', () => {
+  it('N1: apagar, encender y volver a apagar el sábado deja el sábado apagado aunque la tienda liste los conflictos por opId, como IndexedDB', async () => {
+    const first = await device();
+    // UUID al azar en la app: aquí quedan de modo que «encender» sea el último por opId.
+    const second = await deviceListing(byOpId, [
+      '10000000-0000-4000-8000-000000000001', 'f0000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001',
+    ]);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2026-12-26' }], today);
+    await first.engine.sync();
+    await saveDeliveryOps(second, [{ kind: 'shift-day', id: 't2', day: 6, on: false }], today);
+    await saveDeliveryOps(second, [{ kind: 'shift-day', id: 't2', day: 6, on: true }], today);
+    await saveDeliveryOps(second, [{ kind: 'shift-day', id: 't2', day: 6, on: false }], today);
+    const { report } = await syncAndRebase(second);
+    expect(report.conflicts).toBe(3);
+    await first.engine.sync();
+    expect((await rulesOf(second)).shifts.find(({ id }) => id === 't2')?.weekdays).not.toContain(6);
+    expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')?.weekdays).not.toContain(6);
+    expect(await second.store.listConflicts()).toEqual([]);
+  });
+
+  it('N1: renombrar A a B y luego B a C con la tienda listando al revés deja C, sin pregunta falsa', async () => {
+    const first = await device();
+    const second = await deviceListing(reversed, []);
+    await saveDeliveryOps(first, [{ kind: 'date-add', date: '2026-12-31' }], today);
+    await first.engine.sync();
+    const t2 = (await rulesOf(second)).shifts.find(({ id }) => id === 't2')!;
+    const was = { label: t2.label, start: t2.start, end: t2.end };
+    const middle = { ...was, label: 'Tarde de entregas' };
+    const last = { ...was, label: 'Tarde larga' };
+    await saveDeliveryOps(second, [{ kind: 'shift-edit', id: 't2', to: middle, was }], today);
+    await saveDeliveryOps(second, [{ kind: 'shift-edit', id: 't2', to: last, was: middle }], today);
+    const { report, rebase } = await syncAndRebase(second);
+    expect(report.conflicts).toBe(2);
+    expect(rebase.questions).toBe(0);
+    await first.engine.sync();
+    expect((await rulesOf(second)).shifts.find(({ id }) => id === 't2')?.label).toBe('Tarde larga');
+    expect((await rulesOf(first)).shifts.find(({ id }) => id === 't2')?.label).toBe('Tarde larga');
+    expect(await readDeliveryQuestions(second.store)).toEqual([]);
+  });
+});
+
+describe('D-057: el Worker cuenta 10 turnos a la vista; las filas anteriores escondidas solo cuentan en el tope técnico', () => {
+  const row = (id: string, start: string, extra: Record<string, unknown> = {}) =>
+    ({ id, label: 'Turno ficticio', start, end: '23:00', weekdays: [1, 2, 3], ...extra });
+  const shown = (count: number) => Array.from({ length: count }, (_, index) => row(`v${index}`, `${String(index).padStart(2, '0')}:00`));
+  const hidden = (count: number) => Array.from({ length: count }, (_, index) =>
+    row(`h${index}`, '10:30', { weekdays: [], off: true, replacedBy: index === count - 1 ? 'v0' : `h${index + 1}` }));
+
+  async function pushShifts(client: TestClient, shifts: unknown[]) {
+    const current = (await readLocal(client))!;
+    const op: Operation = {
+      opId: crypto.randomUUID(), deviceId: client.link.deviceId, entity: 'setting', entityId: SETTING_ID, kind: 'update',
+      protocolVersion: PROTOCOL_VERSION, baseRevision: current.revision, fields: { shifts: JSON.stringify(shifts) },
+    };
+    const response = await client.transport.push({ protocolVersion: PROTOCOL_VERSION, epoch: client.link.epoch, ops: [op] });
+    await client.engine.sync();
+    return (response.body as PushResponse).results[0];
+  }
+
+  it('acepta 10 a la vista con filas anteriores escondidas, y rechaza 11 a la vista o más filas que el tope técnico', async () => {
+    const client = await device();
+    expect(await pushShifts(client, [...shown(10), ...hidden(5)])).toMatchObject({ status: 'applied' });
+    expect(await pushShifts(client, [...shown(11), ...hidden(1)])).toMatchObject({ status: 'invalid' });
+    expect(await pushShifts(client, [...shown(3), ...hidden(27)])).toMatchObject({ status: 'applied' });
+    expect(await pushShifts(client, [...shown(3), ...hidden(28)])).toMatchObject({ status: 'invalid' });
+    expect(readDeliveryRules((await readLocal(client))!.fields).shifts).toHaveLength(30);
   });
 });

@@ -115,10 +115,12 @@ describe('turnos, días sin envío y zonas (P-11, #95)', () => {
     expect(validateRecord('setting', { ...SEED_SETTINGS, shifts: JSON.stringify([{ ...tarde, start: '19:00', end: '16:00' }]) })).toBe('bad_fields:shifts:elemento');
   });
 
-  it('no deja pasar los topes que la app anterior valida: 10 turnos contando los apagados', () => {
+  it('no deja pasar 10 turnos a la vista, contando los apagados; cambiar horas con pedidos no suma uno a la vista (D-057)', () => {
     const many: DeliveryRules = { ...rules(), shifts: Array.from({ length: MAX_SHIFTS }, (_, index) => ({ ...tarde, id: `t${index}` })) };
     expect(() => planShiftAdd(many, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo')).toThrow('Caben 10 turnos');
-    expect(() => planShiftEdit(many, 't0', { label: 'Tarde', start: '16:00', end: '21:00' }, 1, newId)).toThrow('Ya hay 10 turnos');
+    // Antes de D-057 esto también se bloqueaba; ahora la fila anterior queda escondida y no cuenta en los 10.
+    const after = applyDeliveryOps(many, planShiftEdit(many, 't0', { label: 'Tarde', start: '16:00', end: '21:00' }, 1, newId).ops).rules;
+    expect(after.shifts.filter((shift) => !shift.replacedBy)).toHaveLength(MAX_SHIFTS);
   });
 
   it('el asistente no ofrece turnos apagados ni en fechas sin envío, y conserva el turno que el pedido ya tiene', () => {
@@ -248,9 +250,109 @@ describe('revisión en la nube de #95: el tope de 10 turnos contando los apagado
 
   it('M2: si no hay fila que quitar, el aviso no pide quitar una que ningún pedido use', () => {
     const many: DeliveryRules = { ...rules(), shifts: Array.from({ length: MAX_SHIFTS }, (_, index) => ({ ...tarde, id: `t${index}`, start: `1${index}:00`, end: '20:00' })) };
-    expect(() => planShiftEdit(many, 't0', { label: 'Tarde', start: '10:00', end: '21:00' }, 1, newId, 0)).toThrow(/^(?!.*Quita uno).*ninguno se puede quitar/);
     expect(() => planShiftAdd(many, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo', 0)).toThrow(/^(?!.*Quita uno).*ninguno se puede quitar/);
-    // Con una que sí se puede quitar, el aviso lo dice como antes.
-    expect(() => planShiftEdit(many, 't0', { label: 'Tarde', start: '10:00', end: '21:00' }, 1, newId, 1)).toThrow('Quita uno que ningún pedido use');
+    // Con una que sí se puede quitar, el aviso lo dice como antes. Cambiar horas ya no llega a este tope (D-057; ver su tope técnico abajo).
+    expect(() => planShiftAdd(many, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo', 1)).toThrow('Quita uno que ningún pedido use');
+  });
+});
+
+describe('D-057: las filas anteriores escondidas no cuentan en el tope de 10 turnos (2b.4)', () => {
+  // A chain of earlier rows of «Tarde», each hidden behind the next one, all off: kept only for their orders.
+  const hidden = (count: number, head = 'tarde'): DeliveryShift[] => Array.from({ length: count }, (_, index) => ({
+    id: `antes-${index}`, label: 'Tarde', start: '16:00', end: `${String(20 + (index % 3)).padStart(2, '0')}:${index % 2 ? '30' : '00'}`,
+    weekdays: [], off: true, lastWeekdays: [1, 2, 3, 4, 5, 6], replacedBy: index === count - 1 ? head : `antes-${index + 1}`,
+  }));
+  const visible = (count: number): DeliveryShift[] => Array.from({ length: count }, (_, index) => ({
+    ...tarde, id: index === 0 ? 'tarde' : `t${index}`, start: `${String(index).padStart(2, '0')}:00`, end: '23:00', weekdays: [1, 2, 3, 4, 5, 6],
+  }));
+  const withShifts = (shifts: DeliveryShift[]) => validateRecord('setting', { ...SEED_SETTINGS, shifts: JSON.stringify(shifts) });
+
+  it('ocho cambios de horario distintos en un turno con pedidos apartados no dejan a la tienda sin salida (re-revisión, resto de M2)', () => {
+    let current: DeliveryRules = readDeliveryRules(SEED_SETTINGS);
+    let id = 't2';
+    let error: string | null = null;
+    for (const end of ['18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00']) {
+      try {
+        const plan = planShiftEdit(current, id, { label: 'Turno 2', start: '15:00', end }, 3, newId, 0);
+        current = applyDeliveryOps(current, plan.ops).rules;
+        id = plan.replacementId ?? id;
+      } catch (caught) {
+        error = caught instanceof Error ? caught.message : String(caught);
+        break;
+      }
+    }
+    expect(error).toBeNull();
+    // 3 turnos a la vista y 8 filas anteriores escondidas, sin borrar ninguna: los recibos siguen leyendo su turno.
+    expect(current.shifts.filter((shift) => !shift.replacedBy)).toHaveLength(3);
+    expect(current.shifts).toHaveLength(11);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(current, today) })).toBeNull();
+  });
+
+  it('el Worker y la app validan 10 turnos a la vista y a lo más MAX_STORED_SHIFTS filas en total', async () => {
+    const { MAX_STORED_SHIFTS } = await import('../src/domain/delivery');
+    expect(MAX_STORED_SHIFTS).toBe(30);
+    expect(withShifts([...visible(MAX_SHIFTS), ...hidden(5)])).toBeNull();
+    expect(withShifts([...visible(MAX_SHIFTS + 1), ...hidden(2)])).toBe('bad_fields:shifts:lista');
+    expect(withShifts([...visible(3), ...hidden(MAX_STORED_SHIFTS - 3)])).toBeNull();
+    expect(withShifts([...visible(3), ...hidden(MAX_STORED_SHIFTS - 2)])).toBe('bad_fields:shifts:lista');
+  });
+
+  it('con 10 turnos a la vista se pueden cambiar horas con pedidos; agregar otro pide quitar uno y habla solo de los 10', () => {
+    const full: DeliveryRules = { ...rules(), shifts: [...visible(MAX_SHIFTS), ...hidden(4)] };
+    const plan = planShiftEdit(full, 'tarde', { label: 'Tarde', start: '00:00', end: '22:00' }, 2, () => 'tarde-nueva', 0);
+    const after = applyDeliveryOps(full, plan.ops);
+    expect(after.conflicts).toEqual([]);
+    expect(after.rules.shifts.filter((shift) => !shift.replacedBy)).toHaveLength(MAX_SHIFTS);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(after.rules, today) })).toBeNull();
+    for (const removable of [undefined, 1, 0]) {
+      let text = '';
+      try {
+        planShiftAdd(full, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo', removable);
+      } catch (caught) {
+        text = caught instanceof Error ? caught.message : '';
+      }
+      expect(text).toMatch(/10 turnos/);
+      expect(text).not.toMatch(/anteriores|guardados/);
+      expect(text.includes('Quita uno')).toBe(removable !== 0);
+    }
+    // 9 a la vista y 4 escondidas: cabe otro.
+    const nine: DeliveryRules = { ...rules(), shifts: [...visible(MAX_SHIFTS - 1), ...hidden(4)] };
+    const added = applyDeliveryOps(nine, [planShiftAdd(nine, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo')]);
+    expect(added.conflicts).toEqual([]);
+    expect(added.rules.shifts.filter((shift) => !shift.replacedBy)).toHaveLength(MAX_SHIFTS);
+    // Al reaplicar sobre una lista con 10 a la vista, el turno nuevo no cabe y se pregunta.
+    expect(applyDeliveryOps(full, [{ kind: 'shift-add', shift: { ...tarde, id: 'otro' }, index: 0 }]).conflicts).toMatchObject([{ kind: 'full', list: 'shifts' }]);
+  });
+
+  it('«Deshacer» unas horas con 10 turnos a la vista deja la fila que ya tiene pedidos escondida, sin pasar de 10', () => {
+    const full: DeliveryRules = { ...rules(), shifts: visible(MAX_SHIFTS) };
+    const plan = planShiftEdit(full, 'tarde', { label: 'Tarde', start: '00:00', end: '22:00' }, 2, () => 'tarde-nueva', 0);
+    const replaced = applyDeliveryOps(full, plan.ops).rules;
+    // Un pedido ya tomó las horas nuevas: la fila nueva se conserva para él.
+    const undone = applyDeliveryOps(replaced, [planShiftUnreplace('tarde', 'tarde-nueva', 1)]).rules;
+    expect(undone.shifts.filter((shift) => !shift.replacedBy)).toHaveLength(MAX_SHIFTS);
+    expect(undone.shifts.find(({ id }) => id === 'tarde')).toMatchObject({ start: '00:00', end: '23:00', weekdays: [1, 2, 3, 4, 5, 6] });
+    expect(undone.shifts.find(({ id }) => id === 'tarde-nueva')).toMatchObject({ off: true, weekdays: [], replacedBy: 'tarde' });
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(undone, today) })).toBeNull();
+    // Con espacio, «Deshacer» sigue como antes: la fila nueva queda apagada a la vista.
+    const roomy = applyDeliveryOps(rules(), planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 2, () => 'tarde-2').ops).rules;
+    expect(applyDeliveryOps(roomy, [planShiftUnreplace('tarde', 'tarde-2', 1)]).rules.shifts.find(({ id }) => id === 'tarde-2'))
+      .not.toHaveProperty('replacedBy');
+  });
+
+  it('al tope técnico el aviso es honesto: cuenta las anteriores guardadas y solo pide quitar una si se puede', async () => {
+    const { MAX_STORED_SHIFTS } = await import('../src/domain/delivery');
+    const stored: DeliveryRules = { ...rules(), shifts: [...visible(3), ...hidden(MAX_STORED_SHIFTS - 3)] };
+    const edit = (removable?: number) => () => planShiftEdit(stored, 'tarde', { label: 'Tarde', start: '00:00', end: '21:45' }, 2, newId, removable);
+    expect(edit(0)).toThrow(`Ya hay ${MAX_STORED_SHIFTS} turnos guardados, contando los anteriores que conservan sus pedidos, y ninguno se puede quitar. Por ahora no se pueden cambiar estas horas.`);
+    expect(edit(1)).toThrow(`Ya hay ${MAX_STORED_SHIFTS} turnos guardados, contando los anteriores que conservan sus pedidos. Quita uno que ningún pedido use para cambiar estas horas.`);
+    expect(() => planShiftAdd(stored, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo', 0)).toThrow(`Ya hay ${MAX_STORED_SHIFTS} turnos guardados`);
+    // Reaplicado en el otro teléfono: no cabe y se pregunta, sin escribir nada.
+    const replace = { kind: 'shift-replace' as const, id: 'tarde', replacement: { ...tarde, id: 'tarde-x', start: '00:00', end: '21:45' }, was: { label: 'Tarde', start: '00:00', end: '23:00' } };
+    expect(applyDeliveryOps(stored, [replace]).conflicts).toMatchObject([{ kind: 'full', list: 'shifts' }]);
+    // Volver a horas que una fila anterior ya tiene sigue funcionando en el tope: no agrega fila.
+    const back = planShiftEdit(stored, 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 2, newId, 0);
+    expect(back.reused).toBe(true);
+    expect(applyDeliveryOps(stored, back.ops).rules.shifts).toHaveLength(MAX_STORED_SHIFTS);
   });
 });

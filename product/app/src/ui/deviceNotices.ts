@@ -1,7 +1,7 @@
 import { opRecordKey, type Conflict, type FailedOp } from '../../../shared/src/protocol/store';
 import type { EntityName, Fields } from '../../../shared/src/protocol/types';
 import { describeProblem } from '../catalog/repository';
-import { futurePaymentDate, isRejectedOrder, isReversal, paymentAttempt, paymentReviews } from '../order/payments';
+import { futurePaymentDate, isRejectedOrder, isReversal, paymentAttempt, paymentReviews, reversalOutcome } from '../order/payments';
 import { rejectedOrderCapture } from '../order/repository';
 
 const entityNames: Record<EntityName, string> = {
@@ -126,9 +126,11 @@ export function failedChangeNotice(entry: FailedOp, now = new Date()): string {
     return `Pedido${description}. ${rejectedOrderReason(reason)} ${op.initialPayment ? 'El pedido y su pago siguen' : 'El pedido sigue'} en este teléfono.`;
   }
   const payment = op.entity === 'payment' ? op.fields : op.initialPayment?.fields;
-  // Revisión nube 262a (m3): a refused reversal took nothing away; the payment it meant to cancel still counts.
+  // Revisión nube 262a (m3, N3): a refused reversal took nothing away; what is left depends on why it was refused.
   if (op.entity === 'payment' && isReversal(op.fields)) {
-    return `${paymentSubject(op.fields, now)}. ${reason === 'id_in_use' ? 'Esta anulación ya quedó anotada.' : 'No se aplicó: el pago original sigue contando.'} Revísala en Pedidos.`;
+    const outcome = reversalOutcome(reason);
+    const why = reason === 'id_in_use' ? 'Esta anulación ya quedó anotada.' : `No se aplicó${outcome ? `: ${outcome}` : ''}.`;
+    return `${paymentSubject(op.fields, now)}. ${why} Revísala en Pedidos.`;
   }
   if ((op.entity === 'payment' && reason === 'id_in_use') || (op.initialPayment && reason === 'payment_id_in_use')) {
     return `${paymentSubject(payment!, now)}. Este pago ya quedó anotado. Revísalo en Pedidos.`;

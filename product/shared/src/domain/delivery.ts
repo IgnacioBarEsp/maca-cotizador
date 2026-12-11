@@ -8,7 +8,13 @@
  * Nothing here adds a first-level field to `setting` or `order`: an earlier app version would stop reading them.
  */
 
+/** Shifts shown in «Turnos», off ones included. Earlier rows hidden behind the shift that replaced them do not count (D-057). */
 export const MAX_SHIFTS = 10;
+/**
+ * Every stored row, hidden earlier rows included: only bounds the storage, nothing is removed to stay under it (D-057).
+ * 30 rows keep the `shifts` field under its 16 KB even with 64-character ids and 120-character names.
+ */
+export const MAX_STORED_SHIFTS = 30;
 export const MAX_ZONES = 30;
 export const MAX_NO_DELIVERY_DATES = 60;
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -104,6 +110,13 @@ const sameHours = (a: ShiftHours, b: ShiftHours): boolean => a.label === b.label
 const zoneValue = (zone: DeliveryZone): Omit<DeliveryZone, 'id'> => ({ name: zone.name, suggestedCents: zone.suggestedCents });
 const sameZone = (a: Omit<DeliveryZone, 'id'>, b: Omit<DeliveryZone, 'id'>): boolean => a.name === b.name && a.suggestedCents === b.suggestedCents;
 
+/** Rows shown in «Turnos»: every one except the earlier rows hidden behind the shift that replaced them. */
+export const shownShifts = <T extends Pick<DeliveryShift, 'replacedBy'>>(shifts: readonly T[]): T[] => shifts.filter((shift) => !shift.replacedBy);
+
+/** A new row fits: it counts in the 10 shown unless it comes back hidden, and always in the stored rows (D-057). */
+const rowFits = (shifts: readonly DeliveryShift[], row: Pick<DeliveryShift, 'replacedBy'>): boolean =>
+  shifts.length < MAX_STORED_SHIFTS && (Boolean(row.replacedBy) || shownShifts(shifts).length < MAX_SHIFTS);
+
 /** A shift that ends before it starts is an impossible datum; the only shift check that blocks. */
 export function shiftTimesValid(start: string, end: string): boolean {
   return LOCAL_TIME.test(start) && LOCAL_TIME.test(end) && start < end;
@@ -193,13 +206,13 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
   switch (op.kind) {
     case 'shift-add': {
       if (rules.shifts.some((shift) => shift.id === op.shift.id)) return null;
-      if (rules.shifts.length >= MAX_SHIFTS) return { kind: 'full', op, list: 'shifts' };
+      if (!rowFits(rules.shifts, op.shift)) return { kind: 'full', op, list: 'shifts' };
       insertAt(rules.shifts, op.index, copyShift(op.shift));
       return null;
     }
     case 'shift-restore': {
       if (rules.shifts.some((shift) => shift.id === op.shift.id)) return null;
-      if (rules.shifts.length >= MAX_SHIFTS) return { kind: 'full', op, list: 'shifts' };
+      if (!rowFits(rules.shifts, op.shift)) return { kind: 'full', op, list: 'shifts' };
       insertAt(rules.shifts, op.index, copyShift(op.shift));
       return null;
     }
@@ -233,7 +246,8 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
       const reuse = op.reuseId ? rules.shifts.find((entry) => entry.id === op.reuseId) : undefined;
       const reusable = reuse && reuse !== shift && reuse.off && reuse.label === label && reuse.start === mine.start
         && reuse.end === mine.end && currentShiftId(rules.shifts, reuse.id) === shift.id;
-      if (!reusable && rules.shifts.length >= MAX_SHIFTS) return { kind: 'full', op, list: 'shifts' };
+      // The old row goes hidden behind the new one: the shown count stays, only the stored rows grow (D-057).
+      if (!reusable && rules.shifts.length >= MAX_STORED_SHIFTS) return { kind: 'full', op, list: 'shifts' };
       const replacement: DeliveryShift = reusable ? reuse : { ...copyShift(op.replacement), label };
       replacement.weekdays = shift.off ? [] : [...shift.weekdays];
       if (shift.off) {
@@ -277,7 +291,10 @@ function applyOne(rules: DeliveryRules, op: DeliveryOp): DeliveryConflict | null
         replacement.weekdays = [];
         replacement.off = true;
       }
-      if (op.reused && !replacement.replacedBy) {
+      // Kept for an order with the 10 shown already: it goes hidden behind the shift, like a row that came back (D-057).
+      const hide = !op.reused && !replacement.replacedBy && rules.shifts.includes(replacement)
+        && shownShifts(rules.shifts).length > MAX_SHIFTS;
+      if ((op.reused || hide) && !replacement.replacedBy) {
         // An earlier row that had come back: it goes back behind the shift, hidden, and each one to its place.
         replacement.replacedBy = shift.id;
         rules.shifts.splice(rules.shifts.indexOf(shift), 1);
@@ -408,12 +425,20 @@ export interface ShiftEditPlan {
   reused: boolean;
 }
 
-/** The limit reached: it asks to remove a shift only when one can be removed (review of #95, M2). */
-function fullShiftsText(removable: number | undefined, then: string): string {
-  if (removable === 0) {
-    return `Ya hay ${MAX_SHIFTS} turnos guardados, contando los anteriores que conservan sus pedidos, y ninguno se puede quitar. Por ahora ${then}.`;
-  }
-  return '';
+/**
+ * The 10 shown reached: it speaks only of the shifts she sees, and asks to remove one only when one can be removed
+ * (review of #95, M2; D-057).
+ */
+function shownFullText(removable: number | undefined): string {
+  if (removable === 0) return `Ya hay ${MAX_SHIFTS} turnos y todos tienen pedidos, así que ninguno se puede quitar. Por ahora no cabe otro turno.`;
+  return `Caben ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use.`;
+}
+
+/** The stored rows reached (D-057): the honest count, earlier rows included, since those are what fills it. */
+function storedFullText(removable: number | undefined, then: string, action: string): string {
+  const stored = `Ya hay ${MAX_STORED_SHIFTS} turnos guardados, contando los anteriores que conservan sus pedidos`;
+  if (removable === 0) return `${stored}, y ninguno se puede quitar. Por ahora ${then}.`;
+  return `${stored}. Quita uno que ningún pedido use para ${action}.`;
 }
 
 /**
@@ -441,9 +466,9 @@ export function planShiftEdit(
     // Back to the name and hours an earlier row of this shift has: that row comes back and its orders keep them.
     const reuse = rules.shifts.find((entry) => entry.off && entry.id !== shift.id && sameHours(hoursOf(entry), next)
       && currentShiftId(rules.shifts, entry.id) === shift.id);
-    if (!reuse && rules.shifts.length >= MAX_SHIFTS) {
-      throw new Error(fullShiftsText(removable, 'no se pueden cambiar estas horas')
-        || `Ya hay ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use para cambiar estas horas.`);
+    // The shown count stays (the old row goes hidden); only the stored rows can be full (D-057).
+    if (!reuse && rules.shifts.length >= MAX_STORED_SHIFTS) {
+      throw new Error(storedFullText(removable, 'no se pueden cambiar estas horas', 'cambiar estas horas'));
     }
     const fresh = newId();
     const replacement: DeliveryShift = { id: fresh, ...next, weekdays: [...shift.weekdays] };
@@ -466,9 +491,8 @@ export function planShiftUnreplace(oldId: string, replacementId: string, usedByO
 
 /** A new shift that goes out on one day: «Agregar turno» at the end of the day's sheet. */
 export function planShiftAdd(rules: DeliveryRules, day: number, hours: ShiftHours, id: string, removable?: number): DeliveryOp {
-  if (rules.shifts.length >= MAX_SHIFTS) {
-    throw new Error(fullShiftsText(removable, 'no cabe otro turno') || `Caben ${MAX_SHIFTS} turnos, contando los apagados. Quita uno que ningún pedido use.`);
-  }
+  if (shownShifts(rules.shifts).length >= MAX_SHIFTS) throw new Error(shownFullText(removable));
+  if (rules.shifts.length >= MAX_STORED_SHIFTS) throw new Error(storedFullText(removable, 'no cabe otro turno', 'agregar otro'));
   if (!hours.label.trim()) throw new Error('Escribe el nombre del turno.');
   if (!shiftTimesValid(hours.start, hours.end)) throw new Error('El turno tiene que terminar después de empezar.');
   return { kind: 'shift-add', shift: { id, label: hours.label.trim(), start: hours.start, end: hours.end, weekdays: [day] }, index: rules.shifts.length };

@@ -22,6 +22,35 @@ describe('sesión del dispositivo, época y versión', () => {
     expect(await b.store.listRecords()).toEqual([]);
   });
 
+  it('una cuenta que sale del allowlist borra solo lo suyo: lo apartado de otras cuentas se conserva (D-054)', async () => {
+    const a = await newClient();
+    await a.engine.create('material', id('mat'), materialFields());
+    await a.engine.sync();
+    await a.store.setAside('{"parked":[{"uid":"otra-cuenta-ficticia","ops":[]}]}');
+    await env.DB.prepare('DELETE FROM allowlist WHERE uid = ?').bind(a.link.uid).run();
+    const report = await a.engine.sync();
+    expect(report.state).toBe('revoked');
+    expect(report.revoked).toBe('account');
+    expect(await a.store.listRecords()).toEqual([]);
+    expect(await a.store.getMeta('syncState')).toBe('revoked');
+    expect(await a.store.getAside()).toBe('{"parked":[{"uid":"otra-cuenta-ficticia","ops":[]}]}');
+  });
+
+  it('un dispositivo revocado borra también lo apartado (D-053)', async () => {
+    const a = await newClient();
+    const b = await newClient(a.link.uid);
+    await b.store.setAside('{"parked":[{"uid":"otra-cuenta-ficticia","ops":[]}]}');
+    await SELF.fetch(`${BASE_URL}/api/v1/devices/${b.link.deviceId}/revoke`, {
+      method: 'POST',
+      headers: { authorization: `Device ${a.link.credential}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ idToken: await signToken({ sub: a.link.uid }) }),
+    });
+    const report = await b.engine.sync();
+    expect(report.state).toBe('revoked');
+    expect(report.revoked).toBe('device');
+    expect(await b.store.getAside()).toBeNull();
+  });
+
   it('revocar exige una contraseña reciente', async () => {
     const a = await newClient();
     const b = await newClient(a.link.uid);

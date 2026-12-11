@@ -100,9 +100,11 @@ describe('pérdidas al sincronizar en la app', () => {
     // Revisión nube 262a (M1): cada fila trae con qué volver a capturarlo; la copia es la única que queda.
     expect(section?.rows[0]?.detail).toEqual([
       '«Ramo de prueba» para Clienta ficticia',
+      'Estado: Confirmado',
       'Entrega el 12 de diciembre, 12:15\u00a0p.\u00a0m.',
       'Envío a DOMICILIO_FICTICIO; recibe DESTINATARIO_FICTICIO',
-      'Total $20.00',
+      'Receta: Envoltura ficticia $15.00',
+      'Total $20.00, con envío de $5.00',
     ]);
     expect(section?.rows[1]?.detail).toEqual(['Del 11 de diciembre, en efectivo', 'Del pedido D1-0007 · Ramo de prueba']);
     // La acción borra la única copia, así que lo dice, y su «Deshacer» la conserva, como en P-07 (#256).

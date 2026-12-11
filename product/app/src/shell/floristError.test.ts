@@ -17,6 +17,9 @@ describe('mensajes de recuperación', () => {
     'Esa contraseña es de otra cuenta. No se borró nada.',
     'Ese correo es de otra cuenta. No se borró nada.',
     'Ese correo es de otra cuenta. No se cambió nada.',
+    // Q1 de la rerevisión 262b: con el correo guardado, la cuenta detrás ya no es la misma.
+    'Esa cuenta ya no es la que dejó esto aquí. No se cambió nada.',
+    'Esa cuenta ya no es la que dejó esto aquí. No se borró nada.',
   ])('dice tal cual que lo apartado es de otra cuenta (#262): %s', (message) => {
     expect(floristError(new Error(message))).toBe(message);
   });

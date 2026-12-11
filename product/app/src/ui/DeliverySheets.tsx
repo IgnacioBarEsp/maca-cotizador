@@ -130,7 +130,7 @@ export interface Done {
   /** The row the line goes under, as its focus key: `shift-…`, `day-…` or `date-…` (Orquestador: never out of view). */
   at: string;
   /** New hours that orders keep: «Deshacer» puts the list back, and counts then who already uses the new shift. */
-  unreplace?: { oldId: string; replacementId: string; label: string; was: string; now: string; reused?: boolean };
+  unreplace?: { oldId: string; replacementId: string; label: string; was: string; now: string; reused?: boolean; before?: number };
   /** A line that only tells, with no «Deshacer». */
   note?: boolean;
 }
@@ -284,7 +284,9 @@ export function ShiftSheet({ api, rules, orders, shift, newId, questions, onClos
       // «Deshacer» puts the list back as it was: the old shift on in its days, the new one out (Orquestador).
       onDone({ text: keptOrdersText(waiting, shift), undo: [], orders: true, at: `shift-${plan.replacementId}`,
         unreplace: { oldId: shift.id, replacementId: plan.replacementId, label: read.hours.label, was: hoursText(was.start, was.end),
-          now: hoursText(read.hours.start, read.hours.end), reused: plan.reused } });
+          now: hoursText(read.hours.start, read.hours.end), reused: plan.reused,
+          // The orders a row that came back already had: «Deshacer» does not count them as just taken (m-N1).
+          before: plan.reused ? ordersUsing(orders, plan.replacementId) : 0 } });
     } else {
       onDone({ text: `Guardé ${read.hours.label}.`, undo: [{ kind: 'shift-edit', id: shift.id, to: was, was: read.hours }], at: `shift-${shift.id}` });
     }

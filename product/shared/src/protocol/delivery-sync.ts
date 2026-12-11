@@ -96,6 +96,35 @@ function entryOf(saved: readonly SavedOps[], op: Operation): number {
   return saved.findIndex((entry) => entry.opId === null && entry.key === key);
 }
 
+/**
+ * The conflicts in the order their writes were saved: by the position of their entry, since `saveDeliveryOps` appends
+ * one entry per save. The store's own order is not that one: IndexedDB lists by `opId`, a random UUID, and SQLite
+ * promises no order (re-review of #95, N1). Conflicts with no entry go last, in the store's order.
+ */
+function inSavedOrder<T extends { op: Operation }>(saved: readonly SavedOps[], conflicts: readonly T[]): T[] {
+  const taken = new Set<number>();
+  const position = new Map<T, number>();
+  for (const conflict of conflicts) {
+    const byId = saved.findIndex((entry) => entry.opId === conflict.op.opId);
+    if (byId >= 0) {
+      taken.add(byId);
+      position.set(conflict, byId);
+    }
+  }
+  for (const conflict of conflicts) {
+    if (position.has(conflict)) continue;
+    const key = patchKey(conflict.op.fields);
+    const index = saved.findIndex((entry, at) => entry.opId === null && entry.key === key && !taken.has(at));
+    if (index < 0) continue;
+    taken.add(index);
+    position.set(conflict, index);
+  }
+  return conflicts
+    .map((conflict, at) => ({ conflict, at, place: position.get(conflict) ?? Number.POSITIVE_INFINITY }))
+    .sort((a, b) => a.place - b.place || a.at - b.at)
+    .map(({ conflict }) => conflict);
+}
+
 let refs = 0;
 const newRef = () => `${Date.now().toString(36)}-${(refs += 1).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -175,10 +204,13 @@ function rowSnapshot(fields: Fields, conflict: DeliveryConflict): DeliveryOp | n
  * other phone removed, becomes a question. Returns how many writes went out again.
  */
 export async function rebaseDeliveryConflicts(deps: DeliveryDeps, today: string): Promise<{ rebased: number; questions: number }> {
-  const conflicts = (await deps.store.listConflicts())
+  const stale = (await deps.store.listConflicts())
     .filter(({ op }) => op.entity === 'setting' && op.entityId === SETTING_ID && changesDeliveryRules(op.entity, op.fields));
-  if (conflicts.length === 0) return { rebased: 0, questions: 0 };
-  await writeSavedOps(deps.store, await keepWaiting(deps.store, await readSavedOps(deps.store)));
+  if (stale.length === 0) return { rebased: 0, questions: 0 };
+  const kept = await keepWaiting(deps.store, await readSavedOps(deps.store));
+  await writeSavedOps(deps.store, kept);
+  // Each write applied again lands on top of the one before: the last one saved has to be the last one applied.
+  const conflicts = inSavedOrder(kept, stale);
   const questions = await readDeliveryQuestions(deps.store);
   let rebased = 0;
   let asked = 0;

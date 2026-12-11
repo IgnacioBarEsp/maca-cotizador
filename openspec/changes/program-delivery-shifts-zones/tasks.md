@@ -21,8 +21,10 @@
 - [x] 2b.1 M1: guardar las operaciones por `opId` de cada escritura, para que dos escrituras con el mismo parche se reapliquen cada una.
 - [x] 2b.2 m1: olvidar las operaciones de escrituras que el Worker ya aceptó, y corregir E-072.
 - [x] 2b.3 M2: volver a horas que una fila anterior tenía la enciende sin agregar fila; el aviso de tope no pide quitar un turno que no existe.
-- [ ] 2b.4 M2, salida general: quitar o compactar turnos viejos con pedidos ya entregados, o una sección «Turnos anteriores». Cambia lo que muestra el recibo y espera a Ignacio.
-- [ ] 2b.5 Recorrido en Edge del aviso de tope y de la fila que vuelve (la nube no tiene navegador).
+- [x] 2b.4 M2, salida general: D-057, decidida por delegación. Las filas anteriores escondidas no cuentan en los 10 turnos a la vista y se guardan hasta 30, sin borrar ni compactar; el Worker valida lo mismo.
+- [ ] 2b.5 Recorrido en Edge del aviso de tope y de la fila que vuelve (la nube no tiene navegador). Incluye los dos avisos de D-057 y el «Deshacer» de m-N1.
+- [x] 2b.6 N1 de la re-revisión: reaplicar en el orden de guardado, aunque la tienda liste los conflictos en otro orden (IndexedDB por `opId`).
+- [x] 2b.7 m-N1 de la re-revisión: el «Deshacer» de una fila que volvió cuenta solo los pedidos tomados desde el cambio.
 
 ## 3. Evidencia
 

@@ -214,7 +214,17 @@ describe('#262 (m3): la línea de un pago por revisar', () => {
   });
 
   it('una anulación no se anuncia como un pago que no se sumó', () => {
-    expect(paymentReviewLine({ fields: { ...payment, amountCents: -35000, reverses: 'p1' } }, today))
+    expect(paymentReviewLine({ fields: { ...payment, amountCents: -35000, reverses: 'p1' }, reason: 'reversal_mismatch' }, today))
       .toBe('Esta anulación no se aplicó: el pago original sigue contando.');
+  });
+
+  it('re-revisión nube 262a (N3): solo dice que el pago original sigue contando cuando la cuenta lo tiene', () => {
+    const reversal = { ...payment, amountCents: -35000, reverses: 'p1' };
+    const line = (reason?: string) => paymentReviewLine({ fields: reversal, reason }, today);
+    expect(line('unknown_payment')).toBe('Esta anulación no se aplicó: tu cuenta no tiene el pago que anulaba.');
+    expect(line('gone')).toBe('Esta anulación no se aplicó: tu cuenta no tiene ese pedido.');
+    expect(line('unknown_order')).toBe('Esta anulación no se aplicó: tu cuenta no tiene ese pedido.');
+    expect(line()).toBe('Esta anulación no se aplicó. Revisa los pagos del pedido antes de anular otra vez.');
+    for (const reason of ['unknown_payment', 'gone', 'unknown_order', undefined]) expect(line(reason)).not.toMatch(/sigue contando/);
   });
 });

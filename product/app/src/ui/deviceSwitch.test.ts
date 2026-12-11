@@ -65,7 +65,7 @@ describe('#262 (Orquestador): a decision the screen did not ask for', () => {
     expect(screen).toContain("const keepReady = asker?.kind === 'parked' ? askingEntry !== undefined && ownerReady(askingEntry) : email.trim() !== '' && password !== '';");
     expect(screen).toMatch(/label=\{SWITCH_COPY\.keep\} disabled=\{api\.busy \|\| !keepReady\}\s*onPress=\{\(\) => void \(asker\?\.kind === 'parked' \? enterParked\(asker\.uid, true\) : link\(true\)\)\}/);
     expect(session).toContain('const signInParked = useCallback(async (uid: string, password: string, options: { keepUnsent?: boolean; email?: string } = {}) => {');
-    expect(session).toContain('return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid });');
+    expect(session).toContain('return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid, emailSaved: saved !== null });');
   });
 });
 
@@ -76,7 +76,8 @@ describe('#262 (Codex): erasing parked work', () => {
     expect(at('label: SWITCH_COPY.keepChoice')).toBeLessThan(at('label: SWITCH_COPY.eraseChoice'));
     expect(SWITCH_COPY.keepChoice).toBe('Conservar');
     // The session erases only when that password signs in as the owner of the work.
-    expect(session).toMatch(/if \(tokenUid\(idToken\) !== uid\) \{\s*throw new Error\(saved \? 'Esa contraseña es de otra cuenta\. No se borró nada\.' : 'Ese correo es de otra cuenta\. No se borró nada\.'\);/);
+    // With the e-mail saved, an account behind it that is not the owner is named as such (rerevisión 262b, Q1).
+    expect(session).toMatch(/if \(tokenUid\(idToken\) !== uid\) \{\s*throw new Error\(`\$\{saved \? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta\.'\} No se borró nada\.`\);/);
   });
 });
 
@@ -126,8 +127,8 @@ describe('#262 (revisión nube 262b): lo apartado sin correo y la decisión pedi
   });
 
   it('M1: la sesión comprueba que el correo escrito sea de la dueña antes de vincular o borrar', () => {
-    expect(session).toMatch(/if \(expectUid !== undefined && signedInUid !== expectUid\) throw new Error\('Ese correo es de otra cuenta\. No se cambió nada\.'\);/);
-    expect(session).toContain('return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid });');
+    expect(session).toMatch(/if \(expectUid !== undefined && signedInUid !== expectUid\) \{\s*throw new Error\(`\$\{emailSaved \? SAVED_ACCOUNT_CHANGED : 'Ese correo es de otra cuenta\.'\} No se cambió nada\.`\);/);
+    expect(session).toContain('return link(email, password, { keepUnsent: options.keepUnsent, expectUid: uid, emailSaved: saved !== null });');
   });
 
   it('m4: pedida desde lo apartado, la decisión no ofrece volver a la cuenta en la que ya está ni un formulario que no aparece', () => {

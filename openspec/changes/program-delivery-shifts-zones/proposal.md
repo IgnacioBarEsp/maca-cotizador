@@ -9,7 +9,7 @@
 - Cada cambio viaja como una operación pequeña sobre una fila. Ante `stale_revision`, la app la aplica sobre la lista nueva y reenvía sin preguntar; los dos cambios entran. Solo pregunta si el otro teléfono cambió el mismo dato a otro valor o quitó la fila. Sigue `replacedBy` hasta el turno vigente.
 - Cambiar las horas de un turno con pedidos futuros crea un turno nuevo en la misma posición y apaga el anterior, que conserva lo prometido. Un turno con pedidos solo se apaga; uno sin pedidos se quita y «Deshacer» lo devuelve con su id y en su lugar.
 - «Copiar a otros días» deja los días elegidos iguales al de origen: reemplaza sus turnos y nombra lo que se va (ronda 2b).
-- El día sin envío se cuenta desde los turnos y se escribe igual en `noDeliveryWeekdays`. Las fechas que ya pasaron se limpian al guardar. La app no deja pasar 10 turnos (contando los apagados), 30 zonas ni 60 fechas.
+- El día sin envío se cuenta desde los turnos y se escribe igual en `noDeliveryWeekdays`. Las fechas que ya pasaron se limpian al guardar. La app no deja pasar 10 turnos a la vista (contando los apagados), 30 zonas ni 60 fechas. Las filas anteriores escondidas que conservan pedidos no cuentan en los 10; se guardan hasta 30 filas en total, solo para acotar el almacenamiento (D-057).
 - El asistente del pedido no ofrece turnos apagados ni turnos en una fecha sin envío, y ordena los turnos por hora de inicio.
 
 ## Capabilities
