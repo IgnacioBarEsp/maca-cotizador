@@ -1,0 +1,62 @@
+## Context
+
+La landing es estática: `landings.js` escribe Redes al abrirla e inyecta `embed.js` de Instagram; el catálogo lo pinta
+`app.js` desde `ramos.json`. La app guarda todo en el teléfono; las fotos se leen del almacén o bajan del servidor.
+
+## Goals / Non-Goals
+
+Que una espera real muestre la forma de lo que viene y que un error se vea como error. No se cambian textos, diseño de
+las tarjetas ni cómo se guarda o sincroniza. No se toca el arranque de la app.
+
+## Decisions
+
+Elegido por delegación (agente en la nube). Galería: [L-03](../../../docs/residencia/ux/11-galeria.md#pantallas) para la
+landing y [P-14](../../../docs/residencia/ux/11-galeria.md#pantallas) para la app. Variantes descritas en texto: no hubo
+navegador para capturar a 360 × 800 desde la nube (ver «Pendientes»).
+
+1. **L-03 · B, esqueleto con la forma de la publicación.** A (la casa): texto «Cargando vista previa…»; es lo que hoy se
+   encima con el enlace de respaldo. C: esqueleto genérico de un solo bloque; no anticipa la forma y el salto al llegar es
+   mayor. B dibuja encabezado (avatar y dos renglones), foto 4:5 y dos renglones, y la vista previa espera invisible
+   debajo. Error: el esqueleto se quita y aparece «La vista previa no cargó» con «Ver el perfil en Instagram/Facebook».
+2. **Cuándo está lista una tarjeta.** Instagram manda `MEASURE` desde su iframe cuando lo mide; se toma ese mensaje,
+   comprobando el origen y que venga del iframe de esa tarjeta. Respaldo: el `load` del iframe más 800 ms (Facebook, al
+   `load`). El plazo de 12 s corre desde que la tarjeta entra en pantalla, para no marcar como error las de abajo que
+   cargan perezosas. Una respuesta tardía gana sobre el error.
+3. **300 ms antes de mostrar.** El esqueleto entra con un fundido que empieza a los 300 ms; si los datos llegan antes no
+   se ve nada (indicación de Orquestador).
+4. **Pulso de opacidad, no brillo que se desplace.** Con `prefers-reduced-motion` (landing) o menos movimiento del
+   teléfono o de Preferencias (app) queda quieto.
+5. **Lector de pantalla.** Los bloques son decorativos (`aria-hidden`). En Redes la cuadrícula lleva `aria-busy` y el
+   estado `#feed-status` dice «Cargando publicaciones…» y una sola vez «Mostrando N publicaciones.» al terminar. En el
+   catálogo, `aria-busy` hasta pintar. En la app la foto vive dentro de una tarjeta con nombre, así que no se anuncia.
+6. **P-14 · B, bloque de esqueleto en el marco de la foto.** A (la casa): el dibujo de respaldo mientras se lee, que
+   después cambia por la foto y parece otro ramo. C: spinner en el marco; es ruido en una cuadrícula de 20 tarjetas.
+   B: hasta 300 ms el marco queda en su color; después, un bloque sólido `color.skeleton` con pulso. El dibujo sale solo
+   cuando de verdad no hay foto.
+7. **Sin JavaScript** el esqueleto del catálogo se oculta (`<noscript>`), para no prometer una carga que no llegará.
+
+Regla de 08 que roza: 2 («sin cajas ni fondos»). El bloque es temporal y ocupa exactamente el lugar de la foto; no queda
+a la vista con datos. `[Local]`.
+
+## Risks / Trade-offs
+
+- La altura de la vista previa de Instagram depende de la publicación (foto 1:1, 4:5 o reel). El esqueleto reserva una
+  foto 4:5 más encabezado y pie; puede quedar un salto pequeño al llegar. Facebook reserva exactamente 585 px.
+- Si Meta cambia el mensaje `MEASURE`, la tarjeta pasa a «lista» por `load` + 800 ms.
+
+## Pendientes
+
+- Capturas a 360 × 800 de L-03 (cargando, lista, error) y P-14, y medir en un teléfono cuánto tarda una foto en leerse
+  del almacén y en bajar del servidor. Desde la nube no hubo navegador ni teléfono.
+- Crítica externa (Gemini, Codex o kimi): no disponible desde la nube.
+- Issue de seguimiento: no se abrió (la tarea pedía no tocar issues); Orquestador lo abre y pone su número en
+  `readiness.json`.
+
+## Migration Plan
+
+Nada que migrar. Para volver, revertir los commits de la rama y, en la landing, republicar el paquete anterior.
+
+## Evidencia local
+
+Ver [E-068](../../../docs/residencia/evidence/E-068-skeleton-loading-l03-p14.md): tipos y 711 pruebas de la app, 12 de 12
+estados de Redes con jsdom, paquete de la landing igual que en `main` y OpenSpec válido. Capturas y lector, en SKIP.
