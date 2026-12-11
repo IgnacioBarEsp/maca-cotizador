@@ -67,10 +67,10 @@ def componer(paquete: Path, variante: str) -> Image.Image:
         marca = logo(440, TINTA)
         poner(lienzo, marca, 600 - marca.width // 2, 34)
         trio(lienzo, ramo("evy", 350), ramo("frida", 385), ramo("scarlett", 350), 618, 300, (0.28, 18, 10))
-    else:  # C: dorado sobre tinta, con los tres ramos saliendo del pie
+    else:  # C: dorado sobre tinta; «favorito» y no «scarlett», cuya tarjeta trae letras ilegibles
         lienzo = fondo((80, 115, 147), (38, 62, 84))
         marca = logo(500)
-        trio(lienzo, ramo("evy", 400), ramo("frida", 432), ramo("scarlett", 400), 690, 305, (0.45, 22, 12))
+        trio(lienzo, ramo("evy", 400), ramo("frida", 432), ramo("favorito", 400), 690, 305, (0.45, 22, 12))
         poner(lienzo, marca, 600 - marca.width // 2, 30)
     return lienzo
 
