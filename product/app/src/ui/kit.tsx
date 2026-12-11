@@ -71,7 +71,7 @@ interface TapProps {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
-  accessibilityRole?: 'button' | 'tab' | 'link' | 'radio';
+  accessibilityRole?: 'button' | 'tab' | 'link' | 'radio' | 'checkbox';
   disabled?: boolean;
   selected?: boolean;
   expanded?: boolean;

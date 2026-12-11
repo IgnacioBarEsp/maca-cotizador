@@ -25,6 +25,7 @@ export function AjustesScreen({
   onConsumePreparedPromo,
   onOpenQuote,
   onOpenPage,
+  onOpenOrders,
   active = true,
 }: {
   api: SessionApi;
@@ -34,6 +35,8 @@ export function AjustesScreen({
   onConsumePreparedPromo?: () => void;
   onOpenQuote: (quote: QuoteRecord) => void;
   onOpenPage?: (page: SettingsPage | null) => void;
+  /** «Ver pedidos» after a delivery rule changed with orders waiting (P-11). */
+  onOpenOrders?: () => void;
   active?: boolean;
 }) {
   const [open, setOpen] = useState<SettingsPage | null>(initialOpen ?? (preparedPromo ? 'precios' : null));
@@ -53,7 +56,7 @@ export function AjustesScreen({
 
   const keepMounted = open === 'precios' || pricesDirty;
   if (!keepMounted) {
-    if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} />;
+    if (open === 'reglas') return <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />;
     if (open === 'preferencias') return <PreferencesScreen api={api} onDone={close} />;
     if (open === 'cuenta') return <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />;
     if (open === 'ayuda') return <HelpScreen api={api} onDone={close} />;
@@ -106,7 +109,7 @@ export function AjustesScreen({
   );
 
   if (keepMounted) {
-    const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} />
+    const sub = open === 'reglas' ? <QuoteRulesScreen api={api} onDone={close} onOpenOrders={onOpenOrders} />
       : open === 'preferencias' ? <PreferencesScreen api={api} onDone={close} />
       : open === 'cuenta' ? <DeviceScreen api={api} active={active} onDone={close} onOpenQuote={onOpenQuote} onOpenPrices={() => selectPage('precios')} />
       : open === 'ayuda' ? <HelpScreen api={api} onDone={close} />

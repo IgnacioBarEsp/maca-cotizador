@@ -292,7 +292,8 @@ function Shell({ api }: { api: SessionApi }) {
             <BackScope active={!hideTabs && pricesVisible && api.phase === 'lista'}>
               <AjustesScreen key={settingsScope} api={api} status={status} onOpenQuote={openQuote}
                 preparedPromo={preparedPromo} onConsumePreparedPromo={() => setPreparedPromo(null)}
-                active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPricesScope(page === 'precios' ? settingsScope : null)} />
+                active={!hideTabs && pricesVisible} onOpenPage={(page) => setKeepPricesScope(page === 'precios' ? settingsScope : null)}
+                onOpenOrders={() => { setOpenOrderId(null); setOrderNotice(null); setTab('pedidos'); }} />
             </BackScope>
           </View>}
         </BackScope>

@@ -25,6 +25,38 @@ import { color } from '../../src/ui/theme';
 import { createLastPullStore } from '../../src/shell/syncRefresh';
 import { maskEmail, switchWarning } from '../../src/shell/accountLink';
 import type { RecoveredEntry } from '../../src/sync/recovered';
+import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
+import { localDate } from '../../../shared/src/domain/quote';
+
+// «Días y horas de envío» and «Zonas de envío» (P-11, F-18): ?turnos seeds the shifts, dates and zones of the prototype,
+// with orders waiting in «Tarde» and «Sábado temprano» and none in «Domingo», so the walkthrough measures a day left
+// without shifts and a shift turned off with orders. Fictitious data only (D-031).
+const TODAY = localDate(new Date());
+const nextDay = (weekday: number, weeksLater = 0) => {
+  const date = new Date(`${TODAY}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + ((weekday - date.getUTCDay() + 7) % 7 || 7) + weeksLater * 7);
+  return date.toISOString().slice(0, 10);
+};
+const DELIVERY_SEED: Fields = {
+  shifts: JSON.stringify([
+    { id: 'manana', label: 'Mañana', start: '11:00', end: '14:00', weekdays: [2, 3, 4, 5, 6] },
+    { id: 'manana-lunes', label: 'Mañana de lunes', start: '12:00', end: '14:00', weekdays: [1] },
+    { id: 'tarde', label: 'Tarde', start: '16:00', end: '19:00', weekdays: [1, 2, 3, 4, 5, 6] },
+    { id: 'noche', label: 'Noche', start: '19:00', end: '21:00', weekdays: [2, 3, 4, 5] },
+    { id: 'sabado-temprano', label: 'Sábado temprano', start: '09:00', end: '11:00', weekdays: [6] },
+    { id: 'domingo', label: 'Domingo', start: '11:00', end: '13:00', weekdays: [0] },
+  ]),
+  noDeliveryWeekdays: JSON.stringify([]),
+  noDeliveryDates: JSON.stringify([`${TODAY.slice(0, 4)}-12-25` >= TODAY ? `${TODAY.slice(0, 4)}-12-25` : `${Number(TODAY.slice(0, 4)) + 1}-12-25`,
+    `${Number(TODAY.slice(0, 4)) + 1}-01-01`]),
+  zones: JSON.stringify([
+    { id: 'zona-centro', name: 'Zona Centro', suggestedCents: 9000 },
+    { id: 'zona-norte', name: 'Zona Norte', suggestedCents: 15000 },
+    { id: 'zona-poniente', name: 'Zona Poniente', suggestedCents: 18000 },
+    { id: 'zona-sur', name: 'Zona Sur', suggestedCents: 25000 },
+  ]),
+};
+const deliveryFlag = new URL(location.href).searchParams.has('turnos');
 
 // «Tu cuenta y este teléfono» (#262): ?recuperado fills «Se perdió al restaurar tu cuenta», ?apartado the work of another
 // account kept aside, and ?cambio makes «Entrar con mi cuenta» open the decision another account gets, as the app's
@@ -79,7 +111,7 @@ async function seed() {
   if (keepsRecords && (await store.listRecords()).length) {
     return { catalog: await loadCatalog(store), quoteData: await loadQuotes(store), orderData: { ...readOrders([]), orders: [] as OrderRecord[] } };
   }
-  const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}) };
+  const fields: Fields = { ...SEED_SETTINGS, ...(flags.has('legacy-v3') ? LEGACY_PRICING_V3 : {}), ...(deliveryFlag ? DELIVERY_SEED : {}) };
   if (flags.has('long')) {
     const count = Number(flags.get('long'));
     const [base] = JSON.parse(String(fields.factors));
@@ -139,13 +171,20 @@ async function seed() {
     if (promoQuote) await saveDraft(deps, { ...selectQuoteReference(draft, 'fiesta-promo'), id: promoQuote.id, clientId, title: 'Cotización de prueba' });
   }
   const orderQuote = await saveDraft(deps, { ...draft, title: 'Cotización de otro pedido' });
-  const order = (id: string, folio: string, description: string): OrderRecord => ({
+  const order = (id: string, folio: string, description: string, shiftId: string | null = null, deliveryDate = '2026-11-30'): OrderRecord => ({
     id, folio, quoteId: orderQuote.id, clientId: null, modelId: null, origin: 'propio', description, itemsCents: 52000, shippingCents: 0,
-    totalCents: 52000, state: 'confirmado', stateHistory: [], modality: 'recoleccion', deliveryDate: '2026-11-30', shiftId: null,
+    totalCents: 52000, state: 'confirmado', stateHistory: [], modality: shiftId ? 'envio' : 'recoleccion', deliveryDate, shiftId,
     deliveryTime: null, createdAt: deps.now(), createdBy: deps.author, pending: false, practice: false, lines: draft.lines,
     fields: {}, folioReview: false,
   });
-  const orderData = { ...readOrders([]), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado')] };
+  const delivery = deliveryFlag ? [
+    order('tarde-1', 'D1-0003', 'Pedido ficticio de la tarde', 'tarde', nextDay(3)),
+    order('tarde-2', 'D1-0004', 'Pedido ficticio de la tarde', 'tarde', nextDay(5)),
+    order('tarde-3', 'D1-0005', 'Pedido ficticio de la tarde', 'tarde', nextDay(5, 1)),
+    order('sabado-1', 'D1-0006', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6)),
+    order('sabado-2', 'D1-0007', 'Pedido ficticio del sábado', 'sabado-temprano', nextDay(6, 1)),
+  ] : [];
+  const orderData = { ...readOrders(await store.listRecords()), orders: [order('other-order', 'D1-0001', 'Otro pedido'), order('target-order', 'D1-0002', 'Pedido seleccionado'), ...delivery] };
   return { catalog, quoteData: await loadQuotes(store), orderData };
 }
 
@@ -193,6 +232,37 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   const [dataScope, setDataScope] = useState('taller-ficticio-A');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(0);
+  const [deliveryQuestions, setDeliveryQuestions] = useState<DeliveryQuestion[]>([]);
+  // The delivery rules and their questions are read from the store, as the app's session does after each write.
+  const refreshDelivery = async () => {
+    const records = await store.listRecords();
+    setData((current) => current && { ...current, orderData: { ...readOrders(records), orders: current.orderData.orders } });
+    setDeliveryQuestions(await readDeliveryQuestions(store));
+  };
+  // The other phone wrote the same shift first: its record wins and this phone's waiting write comes back as a conflict,
+  // as the server answers `stale_revision`. The app applies its operations again and only asks about the same datum.
+  browser.deliveryFromOtherPhone = async (id: string, start: string, end: string) => {
+    const existing = (await store.getRecord('setting', SETTING_ID))!;
+    const shifts = JSON.parse(String(existing.fields.shifts)) as { id: string; start: string; end: string }[];
+    const remote = { ...existing, revision: existing.revision + 1, seq: existing.seq + 1,
+      fields: { ...existing.fields, shifts: JSON.stringify(shifts.map((shift) => shift.id === id ? { ...shift, start, end } : shift)) } };
+    const waiting = (await store.listPending()).filter(({ op }) => op.entity === 'setting');
+    if (waiting.length === 0) {
+      await store.applyPullPage([remote], {});
+    } else {
+      const removeOpIds = waiting.map(({ op }) => op.opId);
+      await store.applyPushResults({ records: [remote], removeOpIds, failed: [],
+        conflicts: waiting.map(({ op }) => ({ opId: op.opId, op, current: remote })) });
+      await rebaseDeliveryConflicts(deps, TODAY);
+    }
+    await refreshDelivery();
+    return { questions: (await readDeliveryQuestions(store)).length };
+  };
+  browser.deliveryFixture = async () => {
+    const existing = (await store.getRecord('setting', SETTING_ID))!;
+    return { shifts: JSON.parse(String(existing.fields.shifts)), zones: JSON.parse(String(existing.fields.zones)),
+      noDeliveryDates: JSON.parse(String(existing.fields.noDeliveryDates)), questions: (await readDeliveryQuestions(store)).length };
+  };
   const [recovered, setRecovered] = useState<RecoveredEntry[]>(screenFlags.has('recuperado') ? RECOVERED : []);
   const [parked, setParked] = useState<Parked[]>(screenFlags.has('apartado') ? PARKED : []);
   const [switchPrompt, setSwitchPrompt] = useState<typeof SWITCH_PROMPT | null>(null);
@@ -253,7 +323,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
   if (!fonts || !data) return null;
   const api = {
     busy: false, report: null, web: null,
-    ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true,
+    ...data, phase, session: { ...session, dataScope }, message, setMessage, pending, ordersEnabled: true, deliveryQuestions,
     preferences: { vibration: false, sounds: true, reminders: true, motion: 'reducido' },
     specialDates, specialDateReminderStatus: 'ready', specialDatesSupported: !new URL(location.href).searchParams.has('web'),
     toggleSpecialDates: (enabled: boolean) => dateStore.save((current) => ({ ...current, enabled })),
@@ -317,10 +387,12 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
         const catalog = await loadCatalog(store);
         const quoteData = await loadQuotes(store);
         setData((current) => current && { ...current, catalog, quoteData });
+        await refreshDelivery();
         setPending(1);
         return result;
       } catch (error) {
-        setMessage(String(error));
+        // As the app's session: the error's own words, without «Error:».
+        setMessage(error instanceof Error ? error.message : String(error));
         return null;
       }
     },

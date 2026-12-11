@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { AppState, Platform } from 'react-native';
 import { erasingNotices, LocalWriteScopeError, META, SyncEngine, type SyncReport } from '../../../shared/src/protocol/engine';
 import { floristError } from './floristError';
-import { rebaseDeliveryConflicts } from '../../../shared/src/protocol/delivery-sync';
+import { readDeliveryQuestions, rebaseDeliveryConflicts, type DeliveryQuestion } from '../../../shared/src/protocol/delivery-sync';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import type { Fields } from '../../../shared/src/protocol/types';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
@@ -116,17 +116,20 @@ async function readSessionSnapshot(session: Session) {
   // Work of other accounts kept aside on this phone (P-13). Whoever holds the phone has not proved it is that account,
   // so the screen gets only how much waits and a masked e-mail: no folios, names nor full address (#262, Codex).
   const recovered = await readRecovered(store);
+  // P-11 (#95): what the other phone left on the same shift or zone, for its sheet to ask.
+  const deliveryQuestions = await readDeliveryQuestions(store);
   const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({
     uid, account: maskEmail(email), canSignIn: email !== null, parkedAt, unsent: describeUnsent(summary),
   }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered, deliveryQuestions,
     erasingFailed: erasingNotices({ records, pending: outbox, failed, conflicts }),
   };
 }
 
 const NOTHING_ERASED: ReadonlyMap<string, Fields> = new Map();
+const NO_QUESTIONS: DeliveryQuestion[] = [];
 
 export function useSession() {
   const [phase, setPhase] = useState<Phase>('cargando');
@@ -760,6 +763,8 @@ export function useSession() {
     catalog: snapshot?.catalog ?? null,
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,
+    /** P-11: questions between two phones about a shift or a zone; each sheet answers its own. */
+    deliveryQuestions: snapshot?.deliveryQuestions ?? NO_QUESTIONS,
     ordersEnabled: snapshot?.ordersEnabled ?? false,
     /** Time of the last sync with the account; a quiet poll moves it without redrawing the screens (#233). */
     lastPull,

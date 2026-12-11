@@ -37,6 +37,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-15 Reglas, Preferencias y Ayuda | Ajustes | Reglas, Preferencias, Ayuda | 1 · 5 | Preferencias guardadas |
 | F-16 Recuperar lo que no se guardó | Pedidos | Pedidos, Tu cuenta, aviso de pedido que ya no existe | 2 (código) | Nada queda a medias |
 | F-17 Guardar una cotización como ramo nuevo | Cotizar | Lista para enviar | 2 (código) | Ramo nuevo en el Catálogo |
+| F-18 Turnos, días sin envío y zonas | Ajustes | Ajustes → Reglas → Días y horas de envío o Zonas de envío | 6 · 16 (código) | Cada día dice qué turnos salen |
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
 
@@ -128,16 +129,18 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
 
+**F-18 Turnos, días sin envío y zonas.** P-11, [#95](https://github.com/IgnacioBarEsp/maca-cotizador/issues/95), B′ con las rondas 2 y 2b. Reglas tiene dos filas nuevas: «Días y horas de envío» y «Zonas de envío». La semana va primero y cada día nombra sus turnos o dice «Sin envío». Un día se cambia solo en su hoja: un interruptor por turno, «Agregar turno» y «Copiar a otros días», que deja los días elegidos iguales al de origen y nombra antes del toque lo que cada uno deja de tener. La hoja del turno cambia nombre y horas. Si hay pedidos apartados, las horas nuevas crean un turno nuevo y esos pedidos conservan las que se les prometieron. «Apagar turno» siempre se puede; «Quitar turno» solo aparece si ningún pedido lo usa. Las fechas sin envío y las zonas se quitan con «Deshacer» en su línea. Si el otro teléfono cambió el mismo turno o la misma zona, queda una pregunta bajo su fila: «Conservar la otra» o «Usar la mía». Cuesta 6 toques en el caso usual y 16 en el largo, contados en el código.
+
 ## Acciones que borran o mueven dinero
 
 Una acción entra aquí si su etiqueta empieza con uno de los verbos de `GUARDED_VERBS`, en `product/app/src/flows/contract.ts`: Borrar, Quitar, Eliminar, Anular, Descartar, Restaurar, Salir sin guardar, Cancelar pedido, Cancelar cotización, Liquidar, Pagó todo, Guardar pago, Guardar venta, Confirmar pedido y Olvidé mi clave. Una acción con otro verbo se agrega a esa lista en el mismo change.
 
-El registro declara 38. Cada una tiene una vuelta atrás:
+El registro declara 45. Cada una tiene una vuelta atrás:
 
 | Vuelta atrás | Cuántas | Ejemplos |
 |---|---|---|
-| Confirmar en su lugar | 17 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
-| «Deshacer» | 8 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso» y «Borrar …» de Tu cuenta |
+| Confirmar en su lugar | 20 | «Anular pago», «Cancelar pedido», «Borrar este ramo», «Descartar captura» |
+| «Deshacer» | 12 | Quitar una flor de la cotización, quitar un precio, «Descartar cambios» de Precios, «Quitar fecha», «Quitar aviso», «Borrar …» de Tu cuenta, y «Quitar turno», «Quitar zona» y «Quitar» de una fecha sin envío (F-18) |
 | Sin guardar hasta otra acción | 8 | «Liquidar restante», «Pagó todo» y los «Quitar» de la ficha del ramo |
 | Inversa a la vista | 5 | − y +; «Deshacer la carga»; «Guardar pago», que se anula; y «Guardar venta» y «Confirmar pedido» del asistente, que se anulan o se cancelan en el detalle |
 | **Sin vuelta atrás** | 0 | — |
