@@ -113,5 +113,6 @@ describe('pérdidas al sincronizar en la app', () => {
     expect(screen).toContain('lost.rows.map((row) => undoLine(row.key) ??');
     expect(screen).toContain('write: () => api.dismissRecovered(row.entity, row.id)');
     expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('readRecovered(store)');
+    expect(readFileSync(join(__dirname, '../shell/useSession.ts'), 'utf8')).toContain('dismissRecovered(current.store, entity, id), { background: true, failure: NOTICE_FAILED }');
   });
 });

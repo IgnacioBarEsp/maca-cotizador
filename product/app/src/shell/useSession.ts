@@ -682,7 +682,9 @@ export function useSession() {
     lockNote,
     busy,
     recovered: snapshot?.recovered ?? [],
-    dismissRecovered: (entity: EntityName, id: string) => run((current) => dismissRecovered(current.store, entity, id)),
+    // Written when «Tu cuenta» closes, like the other notices there (P-07): it leaves the next screen's message alone.
+    dismissRecovered: (entity: EntityName, id: string) =>
+      run((current) => dismissRecovered(current.store, entity, id), { background: true, failure: NOTICE_FAILED }),
     setMessage,
     submitPassphrase,
     forgetPassphrase,
