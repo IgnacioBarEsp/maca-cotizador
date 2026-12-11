@@ -182,6 +182,12 @@ export function keptOrdersText(count: number, shift: Pick<DeliveryShift, 'label'
     : sentence(`${count} pedidos ya apartados en ${shift.label} conservan ${hoursText(shift.start, shift.end)}`);
 }
 
+/** «Deshacer» of new hours when an order already took the new shift: it stays, turned off, for that order. */
+export function unreplaceKeptText(label: string, was: string, now: string, count: number): string {
+  const used = count === 1 ? '1 pedido ya lo usa' : `${count} pedidos ya lo usan`;
+  return `${sentence(`${label} volvió a ${was}`)} ${sentence(`El turno de ${now} queda apagado: ${used}`)}`;
+}
+
 /** «El sábado deja de tener Sábado temprano. Sus 2 pedidos apartados lo conservan.» */
 export function lossText(day: number, label: string, orders: number): string {
   const kept = orders === 0 ? '' : orders === 1 ? ' Su pedido apartado lo conserva.' : ` Sus ${orders} pedidos apartados lo conservan.`;
@@ -224,17 +230,29 @@ export function questionText(conflict: DeliveryConflict): { text: string; theirs
       mine: zone ? 'Volver a ponerla' : 'Volver a ponerlo',
     };
   }
+  // Both values, so she chooses without opening anything (Orquestador, P-11 review).
   if (zone) {
     const theirs = conflict.theirs as Omit<DeliveryZone, 'id'>;
-    return { text: `En el otro teléfono dejaron ${conflict.label} como ${theirs.name}, ${pricingMoney(theirs.suggestedCents)}.`, theirs: 'Conservar la otra', mine: 'Usar la mía' };
+    const mine = conflict.mine as Omit<DeliveryZone, 'id'>;
+    const zoneText = (zone: Omit<DeliveryZone, 'id'>, same: boolean) => same ? pricingMoney(zone.suggestedCents) : `${zone.name}, ${pricingMoney(zone.suggestedCents)}`;
+    const same = theirs.name === conflict.label && mine.name === conflict.label;
+    return {
+      text: `En el otro teléfono dejaron ${conflict.label} ${same ? 'en' : 'como'} ${zoneText(theirs, same)}. Tú pusiste ${zoneText(mine, same)}.`,
+      theirs: 'Conservar la otra', mine: 'Usar la mía',
+    };
   }
   const theirs = conflict.theirs as ShiftHours;
+  const mine = conflict.mine as ShiftHours;
   const named = theirs.label === conflict.label ? conflict.label : `${conflict.label} como ${theirs.label}`;
-  return { text: sentence(`En el otro teléfono dejaron ${named} en ${hoursText(theirs.start, theirs.end)}`), theirs: 'Conservar la otra', mine: 'Usar la mía' };
+  const mineNamed = mine.label === theirs.label ? hoursText(mine.start, mine.end) : `${mine.label} en ${hoursText(mine.start, mine.end)}`;
+  return {
+    text: `${sentence(`En el otro teléfono dejaron ${named} en ${hoursText(theirs.start, theirs.end)}`)} ${sentence(`Tú pusiste ${mineNamed}`)}`,
+    theirs: 'Conservar la otra', mine: 'Usar la mía',
+  };
 }
 
 /** A day whose last shift was turned off: the case the walkthrough measures. */
-export const dayWithoutShiftsText = (day: number): string => `El ${dayName(day)} queda sin envío. Ese día solo se recoge en el taller.`;
+export const dayWithoutShiftsText = (day: number): string => `El ${dayName(day)} queda sin envío. Ese día solo se recoge en tienda.`;
 
 /** How many waiting orders use a shift, in the shift's sheet. */
 export function waitingText(count: number): string {

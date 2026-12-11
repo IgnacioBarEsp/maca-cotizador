@@ -127,6 +127,12 @@ export interface Done {
   undo: readonly DeliveryOp[];
   /** The orders that keep what they were promised: the line offers «Ver pedidos». */
   orders?: boolean;
+  /** The row the line goes under, as its focus key: `shift-…`, `day-…` or `date-…` (Orquestador: never out of view). */
+  at: string;
+  /** New hours that orders keep: «Deshacer» puts the list back, and counts then who already uses the new shift. */
+  unreplace?: { oldId: string; replacementId: string; label: string; was: string; now: string };
+  /** A line that only tells, with no «Deshacer». */
+  note?: boolean;
 }
 
 /**
@@ -184,7 +190,7 @@ export function DaySheet({ api, rules, orders, day, newId, onClose, onDone }: {
     async function equalize() {
       const days = [...chosen];
       if (await writes.save(plan.ops)) {
-        onDone({ text: equalizedText(day, days), undo: plan.undo });
+        onDone({ text: equalizedText(day, days), undo: plan.undo, at: `day-${day}` });
         onClose();
       }
     }
@@ -275,10 +281,12 @@ export function ShiftSheet({ api, rules, orders, shift, newId, questions, onClos
     if (!await writes.save(plan.ops)) return;
     const was = { label: shift.label, start: shift.start, end: shift.end };
     if (plan.replacementId) {
-      // «Deshacer» gives the new shift the old hours back; the waiting orders never left the old one.
-      onDone({ text: keptOrdersText(waiting, shift), undo: [{ kind: 'shift-edit', id: plan.replacementId, to: was, was: read.hours }], orders: true });
+      // «Deshacer» puts the list back as it was: the old shift on in its days, the new one out (Orquestador).
+      onDone({ text: keptOrdersText(waiting, shift), undo: [], orders: true, at: `shift-${plan.replacementId}`,
+        unreplace: { oldId: shift.id, replacementId: plan.replacementId, label: read.hours.label, was: hoursText(was.start, was.end),
+          now: hoursText(read.hours.start, read.hours.end) } });
     } else {
-      onDone({ text: `Guardé ${read.hours.label}.`, undo: [{ kind: 'shift-edit', id: shift.id, to: was, was: read.hours }] });
+      onDone({ text: `Guardé ${read.hours.label}.`, undo: [{ kind: 'shift-edit', id: shift.id, to: was, was: read.hours }], at: `shift-${shift.id}` });
     }
     onClose();
   }
@@ -286,9 +294,9 @@ export function ShiftSheet({ api, rules, orders, shift, newId, questions, onClos
   async function turn(on: boolean) {
     if (!await writes.save([{ kind: on ? 'shift-on' : 'shift-off', id: shift.id }])) return;
     if (!on) {
-      onDone({ text: offOrdersText(shift.label, waiting), undo: [{ kind: 'shift-on', id: shift.id }], orders: waiting > 0 });
+      onDone({ text: offOrdersText(shift.label, waiting), undo: [{ kind: 'shift-on', id: shift.id }], orders: waiting > 0, at: `shift-${shift.id}` });
     } else {
-      onDone({ text: `Encendiste ${shift.label}.`, undo: [{ kind: 'shift-off', id: shift.id }] });
+      onDone({ text: `Encendiste ${shift.label}.`, undo: [{ kind: 'shift-off', id: shift.id }], at: `shift-${shift.id}` });
     }
     onClose();
   }
