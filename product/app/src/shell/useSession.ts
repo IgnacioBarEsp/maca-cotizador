@@ -25,10 +25,12 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
+import type { EntityName } from '../../../shared/src/protocol/types';
 import {
   countUnsent, EMAIL_META, parkedMeta, parkUnsent, planLink, readLocalLink, readParked, restoreParked, summarizeUnsent, switchWarning, tokenEmail,
   tokenUid, UID_META, type ParkedWork, type UnsentSummary,
 } from './accountLink';
+import { dismissRecovered, readRecovered, recoveredMeta } from '../sync/recovered';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
@@ -91,10 +93,11 @@ async function readSessionSnapshot(session: Session) {
     store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
   ]);
   // Work of other accounts kept aside on this phone (P-13): only what the account screen shows.
+  const recovered = await readRecovered(store);
   const parked = (await readParked(store)).map(({ uid, email, parkedAt, summary }) => ({ uid, email, parkedAt, summary }));
   return {
     session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
-    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked,
+    rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts, parked, recovered,
   };
 }
 
@@ -504,7 +507,10 @@ export function useSession() {
             const aside = plan.kind === 'first-link' && plan.park ? await parkUnsent(current.store, new Date().toISOString()) : null;
             const others = (await readParked(current.store)).filter((entry) => entry.uid !== signedInUid && entry.uid !== aside?.uid);
             const keep: ParkedWork[] = aside ? [...others, aside] : others;
+            // What a server restore took from the account belongs to the business, not to one account (M3).
+            const lostInRestore = await recoveredMeta(current.store);
             await current.store.wipe();
+            await current.store.setMeta(lostInRestore);
             // The parked work is written right after the wipe, and this account's leaves the list only once restored.
             await current.store.setMeta(parkedMeta(waiting ? [...keep, waiting] : keep));
             dataScope = Crypto.randomUUID();
@@ -633,6 +639,8 @@ export function useSession() {
     busy,
     switchPrompt,
     parked: snapshot?.parked ?? [],
+    recovered: snapshot?.recovered ?? [],
+    dismissRecovered: (entity: EntityName, id: string) => run((current) => dismissRecovered(current.store, entity, id)),
     discardParked,
     setMessage,
     submitPassphrase,

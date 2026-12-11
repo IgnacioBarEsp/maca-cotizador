@@ -1,5 +1,5 @@
 // Pérdidas al sincronizar, lado de la app (revisión 2026-12-11, rama nube/sync-perdidas).
-// Estas pruebas describen lo que la florista debería poder ver y recuperar; FALLAN en main hasta corregir cada caso.
+// Estas pruebas describen lo que la florista debería poder ver y recuperar. M1, M2 y M3 se corrigieron en #262.
 // Datos ficticios; ningún dato real de MACA.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +26,7 @@ function op(entity: Operation['entity'], entityId: string, kind: Operation['kind
 const failed = (operation: Operation, reason: string): FailedOp => ({ op: operation, record: null, reason, localSeq: 1 });
 const anticipo = { id: 'pay-1', fields: { orderId: 'o1', amountCents: 500, method: 'efectivo', effectiveDate: '2026-12-11', createdBy: 'ficticia', createdAt: '2026-12-11T04:00:00Z' } };
 
-describe('pérdidas al sincronizar en la app (deben fallar hasta corregir)', () => {
+describe('pérdidas al sincronizar en la app', () => {
   it('B1: un pedido nuevo rechazado como invalid (quote_not_accepted) queda en «Pedidos por revisar»', () => {
     // order/repository.ts:121 solo reconoce reason === 'gone'; con quote_not_accepted la captura queda en la lista de
     // fallidos sin pantalla que la muestre y «Quitar aviso» la borra.
