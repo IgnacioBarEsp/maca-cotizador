@@ -39,6 +39,13 @@ describe('cambiar de pestaña no pierde lo escrito (#264)', () => {
     expect(screen).toMatch(/label: 'Descartar la carga', danger: true, onPress: \(\) => \{[\s\S]*?onDone\(''\);\s*target\?\.\(\);/);
   });
 
+  it('«‹ Catálogo» dentro de la carga desde Excel también pregunta si hay avance, y sale sin preguntar si no lo hay', () => {
+    const screen = source('ImportScreen.tsx');
+    const back = screen.slice(screen.indexOf('const back = () => {'), screen.indexOf('useBack(back,'));
+    expect(back).toMatch(/if \(progressRef\.current\) \{\s*leaveTo\.current = null;\s*setLeaving\(true\);\s*return;\s*\}/);
+    expect(back.indexOf('if (progressRef.current)')).toBeLessThan(back.indexOf("onDone('')"));
+  });
+
   it('decide entre salir, quedarse quieta mientras guarda o preguntar', async () => {
     const { tabLeave } = await import('./tabLeave');
     expect(tabLeave(false, false)).toBe('salir');
