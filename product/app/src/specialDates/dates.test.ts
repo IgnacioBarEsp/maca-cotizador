@@ -10,7 +10,8 @@ import {
   readSpecialDay,
   resolveOccurrenceDate,
   SPECIAL_DATES_KEY,
-  SPECIAL_DATES_OFF_KEY,
+  SPECIAL_DATES_STATE_KEY,
+  saveSpecialDateBack,
   sortUpcomingSpecialDates,
   undoableSpecialDates,
   withDateOff,
@@ -98,7 +99,7 @@ describe('catálogo y programación de fechas especiales (#135)', () => {
     expect(store.getSnapshot()).toEqual({ enabled: true, dates: [...DEFAULT_SPECIAL_DATES, own] });
     writeFails = false;
     await turnOff();
-    expect(phone.saved(SPECIAL_DATES_KEY)).toEqual({ enabled: false, dates: [own, ...DEFAULT_SPECIAL_DATES] });
+    expect(phone.saved(SPECIAL_DATES_KEY)).toMatchObject({ enabled: false, dates: [own, ...DEFAULT_SPECIAL_DATES] });
   });
 
   it('programa avisos 7 días antes a las 09:00 CST y nunca borra avisos de pedidos al apagar o cambiar', async () => {
@@ -208,20 +209,22 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
         await phone.write(key, json);
       } });
       const result = broken.save((state) => withDateOff(state, own.id, off));
-      if (off || cut === 1) await expect(result).rejects.toThrow('Escritura interrumpida');
-      else await result.catch(() => undefined);
+      // The first write is the one that keeps the change; the copy for the version before P-07 can wait for the next save.
+      if (cut === 1) await expect(result).rejects.toThrow('Escritura interrumpida');
+      else await result;
       const reopened = createSpecialDatesStore(phone);
       await reopened.load();
       expect(reopened.getSnapshot().dates.filter(({ id }) => id === own.id)).toHaveLength(1);
-      expect(find(reopened.getSnapshot(), own.id)).toMatchObject({ name: own.name, month: 5, day: 15, custom: true });
+      expect(find(reopened.getSnapshot(), own.id)).toEqual({ ...own, ...(cut === 1 ? !off : off) ? { off: true } : {} });
     }
   });
 
-  it('una clave de apagadas dañada no toca las que avisan', async () => {
-    const phone = memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: [own] }), [SPECIAL_DATES_OFF_KEY]: '{roto' });
+  it('una clave nueva dañada deja leer la copia', async () => {
+    const phone = memory({ [SPECIAL_DATES_KEY]: JSON.stringify({ enabled: true, dates: [own] }), [SPECIAL_DATES_STATE_KEY]: '{roto' });
     const store = createSpecialDatesStore(phone);
     await store.load();
     expect(find(store.getSnapshot(), own.id)).toEqual(own);
+    expect(store.getSnapshot().enabled).toBe(true);
   });
 
   it('treinta fechas guardadas siguen completas con las de México aparte, y no cabe otra', async () => {
@@ -361,5 +364,137 @@ describe('interruptor de cada fecha y fechas ya guardadas (#256)', () => {
     await back.load();
     expect(find(back.getSnapshot(), 'navidad')?.off).toBe(true);
     expect(find(back.getSnapshot(), 'san-valentin')?.off).toBeFalsy();
+  });
+});
+
+describe('una sola clave nueva y la copia para la versión anterior (r3)', () => {
+  const own = { id: 'propia', name: 'Aniversario del taller', month: 5, day: 15, custom: true };
+  const thirty = Array.from({ length: 30 }, (_, index) => ({ ...own, id: `propia-${index}` }));
+  const find = (state: { dates: readonly { id: string; off?: boolean }[] }, id: string) => state.dates.find((entry) => entry.id === id);
+  const mexicanOn = (state: { dates: readonly { id: string; off?: boolean }[] }) =>
+    DEFAULT_SPECIAL_DATES.filter(({ id }) => find(state, id) && !find(state, id)!.off).map(({ id }) => id);
+  type Dates = { id: string; name: string; month: number; day: number; custom?: boolean }[];
+
+  async function setup() {
+    const phone = memory();
+    await createSpecialDatesStore(phone).save((state) => ({ ...state, enabled: true, dates: [...state.dates, ...thirty] }));
+    return phone;
+  }
+  /** A save that is cut at write number `cut` (0: none, 1: the new key, 2: the copy). */
+  async function saveCut(phone: ReturnType<typeof memory>, cut: number, update: Parameters<ReturnType<typeof createSpecialDatesStore>['save']>[0]) {
+    let step = 0;
+    const store = createSpecialDatesStore({ read: phone.read, write: async (key, json) => {
+      step += 1;
+      if (step === cut) throw new Error('Escritura interrumpida');
+      await phone.write(key, json);
+    } });
+    await store.save(update).catch(() => undefined);
+  }
+  /** The version before P-07, with its own rules: it reads the first 30 dates of the copy and writes them back. */
+  async function oldVersion(phone: ReturnType<typeof memory>, edit: (dates: Dates) => Dates) {
+    const old = phone.saved(SPECIAL_DATES_KEY) as { enabled: boolean; dates: Dates };
+    await phone.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: old.enabled, dates: edit(old.dates.slice(0, 30)).slice(0, 30) }));
+  }
+  // «Restaurar fechas de México» of that version: the seven first, then hers, cut at 30.
+  const restore = (dates: Dates) => [...DEFAULT_SPECIAL_DATES, ...dates.filter((entry) => entry.custom)].slice(0, 30);
+  async function open(phone: ReturnType<typeof memory>) {
+    const store = createSpecialDatesStore(phone);
+    await store.load();
+    return store.getSnapshot();
+  }
+
+  it('la copia lleva primero las propias y nunca más de 30; la clave nueva, todas', async () => {
+    const phone = await setup();
+    expect(phone.saved(SPECIAL_DATES_KEY).dates.map(({ id }: { id: string }) => id)).toEqual(thirty.map(({ id }) => id));
+    expect(phone.saved(SPECIAL_DATES_STATE_KEY).dates).toHaveLength(37);
+  });
+
+  it.each([0, 1, 2])('una fecha de México cambiada que no cupo vuelve con su nombre y su día (corte %i)', async (cut) => {
+    const phone = await setup();
+    await saveCut(phone, cut, (state) => withSpecialDate(state, { id: 'navidad', name: 'Navidad del taller', month: 12, day: 20 }));
+    await oldVersion(phone, (dates) => dates.map((entry, index) => index === 0 ? { ...entry, name: 'Cumpleaños ficticio' } : entry));
+    const back = await open(phone);
+    expect(find(back, 'navidad')).toEqual(cut === 1 ? DEFAULT_SPECIAL_DATES.find(({ id }) => id === 'navidad') : { id: 'navidad', name: 'Navidad del taller', month: 12, day: 20 });
+    expect(find(back, 'propia-0')).toMatchObject({ name: 'Cumpleaños ficticio' });
+    expect(back.dates.filter(({ id }) => id.startsWith('propia-'))).toHaveLength(30);
+    expect(mexicanOn(back)).toHaveLength(7);
+  });
+
+  it.each([0, 1, 2])('una de México que la versión anterior restauró y luego quitó sigue apagada (corte %i)', async (cut) => {
+    const phone = await setup();
+    await saveCut(phone, cut, (state) => withDateOff(state, 'navidad', true));
+    await oldVersion(phone, (dates) => restore(dates).filter(({ id }) => id !== 'navidad'));
+    const back = await open(phone);
+    expect(find(back, 'navidad')?.off).toBe(true);
+    expect(mexicanOn(back)).toHaveLength(6);
+    // What that version received and lost when restoring is gone, as she left it there.
+    expect(back.dates.filter(({ id }) => id.startsWith('propia-'))).toHaveLength(23);
+  });
+
+  it.each([0, 1, 2])('una de México que la versión anterior restauró vuelve encendida (corte %i)', async (cut) => {
+    const phone = await setup();
+    await saveCut(phone, cut, (state) => withDateOff(state, 'navidad', true));
+    await oldVersion(phone, restore);
+    const back = await open(phone);
+    expect(find(back, 'navidad')?.off).toBeFalsy();
+    expect(mexicanOn(back)).toHaveLength(7);
+  });
+
+  it.each([0, 1, 2])('una escritura cortada no apaga Día de la Mujer al reabrir, ni después con la versión anterior (corte %i)', async (cut) => {
+    const phone = await setup();
+    await saveCut(phone, cut, (state) => withDateOff(state, 'propia-0', true));
+    const reopened = await open(phone);
+    expect(find(reopened, 'dia-mujer')?.off).toBeFalsy();
+    expect(find(reopened, 'propia-0')?.off).toBe(cut === 1 ? undefined : true);
+    await oldVersion(phone, (dates) => dates.map((entry) => entry.id === 'propia-1' ? { ...entry, day: 16 } : entry));
+    const back = await open(phone);
+    expect(find(back, 'dia-mujer')?.off).toBeFalsy();
+    expect(find(back, 'propia-1')).toMatchObject({ day: 16 });
+    expect(mexicanOn(back)).toHaveLength(7);
+  });
+
+  it('límite: si la copia no se escribió y la versión anterior la edita antes de reabrir, solo el último cambio se pierde', async () => {
+    const phone = memory();
+    const twentyNine = thirty.slice(0, 29);
+    await createSpecialDatesStore(phone).save((state) => ({ ...state, enabled: true, dates: [...state.dates, ...twentyNine] }));
+    // The cut save adds one of hers; that version works on the previous copy, never sees it, and changes another.
+    await saveCut(phone, 2, (state) => withSpecialDate(state, { ...own, id: 'ultima' }));
+    await oldVersion(phone, (dates) => dates.map((entry) => entry.id === 'propia-1' ? { ...entry, day: 16 } : entry));
+    const back = await open(phone);
+    expect(find(back, 'ultima')).toBeUndefined();
+    expect(back.dates.filter(({ custom }) => custom)).toHaveLength(29);
+    expect(find(back, 'propia-1')).toMatchObject({ day: 16 });
+  });
+
+  it('apagar y encender una fecha y luego quitarla en la versión anterior no la revive', async () => {
+    const phone = memory();
+    const store = createSpecialDatesStore(phone);
+    await store.save((state) => withDateOff(withSpecialDate(state, own), own.id, true));
+    await store.save((state) => withDateOff(state, 'navidad', true));
+    await store.save((state) => withDateOff(state, 'navidad', false));
+    // The version before P-07 removes Navidad: what it writes is the copy from two saves ago, without its number.
+    await oldVersion(phone, (dates) => dates.filter(({ id }) => id !== 'navidad'));
+    expect(find(await open(phone), 'navidad')?.off).toBe(true);
+  });
+
+  it('una propia que la versión anterior quitó no vuelve, y una que agregó se queda', async () => {
+    const phone = memory();
+    await createSpecialDatesStore(phone).save((state) => ({ ...withSpecialDate(state, own), enabled: true }));
+    await oldVersion(phone, (dates) => [...dates.filter(({ id }) => id !== own.id), { id: 'nueva', name: 'Fiesta ficticia', month: 7, day: 1, custom: true }]);
+    const back = await open(phone);
+    expect(find(back, own.id)).toBeUndefined();
+    expect(find(back, 'nueva')).toEqual({ id: 'nueva', name: 'Fiesta ficticia', month: 7, day: 1, custom: true });
+  });
+
+  it('dos «Deshacer» con un solo lugar: vuelve el primero y el segundo dice que no', async () => {
+    const own29 = Array.from({ length: 29 }, (_, index) => ({ ...own, id: `propia-${index}` }));
+    const store = createSpecialDatesStore(memory());
+    await store.save((state) => ({ ...state, dates: [...state.dates, ...own29] }));
+    const [first, second] = await Promise.all([
+      saveSpecialDateBack(store.save, { ...own, id: 'quitada-a' }),
+      saveSpecialDateBack(store.save, { ...own, id: 'quitada-b' }),
+    ]);
+    expect([first, second]).toEqual([true, false]);
+    expect(find(store.getSnapshot(), 'quitada-b')).toBeUndefined();
   });
 });

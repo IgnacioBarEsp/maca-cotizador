@@ -17,19 +17,16 @@ export interface SpecialDatesState {
   dates: readonly SpecialDate[];
 }
 
-/** The dates that send a reminder, in the form every version reads. */
+/**
+ * The copy for a version before P-07: the dates that send a reminder, at most 30, in the form that version reads and
+ * writes. This version writes it after its own key and reads it only to see what that version changed (r3).
+ */
 export const SPECIAL_DATES_KEY = 'maca-special-dates-v1';
 /**
- * The dates turned off, in a key of their own. A version before P-07 neither reads nor writes it: there the date simply
- * is not in the list, so it sends nothing, and it is still here when the new version opens again.
+ * Every date with its name, day and switch, in one write, together with the copy written to the first key. A version
+ * before P-07 neither reads nor writes it. Whatever clears the phone's dates (#222) clears both keys.
  */
-export const SPECIAL_DATES_OFF_KEY = 'maca-special-dates-off-v1';
-/**
- * The Mexican dates that send a reminder and were written past the 30th place of the first key. A version before P-07
- * reads only 30 and writes back what it read, so they leave that key without her touching them; this one brings them back
- * on (r2-4). Whatever clears the phone's dates (#222) clears this key too.
- */
-export const SPECIAL_DATES_OVERFLOW_KEY = 'maca-special-dates-overflow-v1';
+export const SPECIAL_DATES_STATE_KEY = 'maca-special-dates-v2';
 export const MAX_SPECIAL_DATES = 30;
 
 const MONTHS_ES = [
@@ -144,6 +141,23 @@ export function withSpecialDateBack(state: SpecialDatesState, date: SpecialDate)
   return state.dates.some((entry) => entry.id === date.id) || !canAddSpecialDate(state) ? state : { ...state, dates: [...state.dates, date] };
 }
 
+/**
+ * «Deshacer» through the store: true only when the date is in the list once saved. Two taps with room for one bring back
+ * the first, and the second says no instead of taking its line away as if it had come back (r3).
+ */
+export async function saveSpecialDateBack(
+  save: (update: (current: SpecialDatesState) => SpecialDatesState) => Promise<void>,
+  date: SpecialDate,
+): Promise<boolean> {
+  let back = false;
+  await save((current) => {
+    const next = withSpecialDateBack(current, date);
+    back = next.dates.some(({ id }) => id === date.id);
+    return next;
+  });
+  return back;
+}
+
 export function promoDraftLabel(dateName: string): string {
   const clean = dateName.trim().replace(/\s+/g, ' ');
   if (!clean) return 'Promoción';
@@ -176,24 +190,6 @@ function sanitizeDates(raw: readonly unknown[]): SpecialDate[] {
   return valid;
 }
 
-/**
- * Joins both keys. A date that sends a reminder wins over its copy in the other key, so a write cut in the middle never
- * loses a date. A Mexican date in neither was removed by a version before P-07: it comes back turned off, so the florist
- * can turn it on again and gets no reminder she had taken away, unless it was past the 30th place, where that version never
- * saw it: then it stays on. If the key of the reminders is damaged, what she turned off stays off.
- */
-function joinDates(active: unknown, off: unknown, overflow: unknown = []): SpecialDate[] {
-  const turnedOff = sanitizeDates(Array.isArray(off) ? off : []);
-  const past = new Set(Array.isArray(overflow) ? overflow.filter((id): id is string => typeof id === 'string') : []);
-  const unseen = (entries: SpecialDate[]) => DEFAULT_SPECIAL_DATES.filter(({ id }) => past.has(id)
-    && !entries.some((entry) => entry.id === id) && !turnedOff.some((entry) => entry.id === id));
-  const read = Array.isArray(active) ? sanitizeDates(active) : null;
-  const on = read ? [...read, ...unseen(read)] : DEFAULT_SPECIAL_DATES.filter(({ id }) => !turnedOff.some((entry) => entry.id === id));
-  const known = new Set(on.map(({ id }) => id));
-  const rest = sanitizeDates([...turnedOff, ...DEFAULT_SPECIAL_DATES]).filter(({ id }) => !known.has(id));
-  return [...on, ...rest.map((entry) => ({ ...entry, off: true }))];
-}
-
 function parseSaved(raw: string | null): unknown {
   if (raw === null) return null;
   try {
@@ -204,15 +200,100 @@ function parseSaved(raw: string | null): unknown {
   }
 }
 
-const saved = (entries: readonly SpecialDate[]) => entries.map(({ off: _, ...entry }) => entry);
+/** What a version before P-07 left in the first key, or null when the key is missing or damaged. */
+function readCopy(raw: string | null): SpecialDatesState | null {
+  const parsed = parseSaved(raw) as Partial<SpecialDatesState> | null;
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.dates)) return null;
+  return { enabled: parsed.enabled === true, dates: sanitizeDates(parsed.dates) };
+}
+
+/** Every Mexican date is in the list: one that is missing comes back turned off. */
+function withEveryMexican(dates: readonly SpecialDate[]): SpecialDate[] {
+  const missing = DEFAULT_SPECIAL_DATES.filter(({ id }) => !dates.some((entry) => entry.id === id));
+  return [...dates, ...missing.map((entry) => ({ ...entry, off: true }))];
+}
+
+/** A Mexican date is never marked as hers, and only a date that is off says so. */
+const tidy = ({ id, name, month, day, custom, off }: SpecialDate): SpecialDate => ({
+  id, name, month, day,
+  ...(custom && !mexicanDate(id) ? { custom: true } : {}),
+  ...(off ? { off: true } : {}),
+});
+
+/** Only this key keeps a date with its switch off, and keeps more than the 30 the first key can hold. */
+interface SavedState {
+  version: 2;
+  enabled: boolean;
+  dates: SpecialDate[];
+  /** Exactly what was written to the first key with this state. It carries a number that no other version writes. */
+  copy: string;
+  /** What the first key held before, in case writing the copy was cut. */
+  previous: string | null;
+  /** The number of the copy. */
+  stamp: number;
+}
+
+function readState(raw: string | null): SavedState | null {
+  const parsed = parseSaved(raw) as Partial<SavedState> | null;
+  if (!parsed || typeof parsed !== 'object' || parsed.version !== 2 || !Array.isArray(parsed.dates)
+    || typeof parsed.copy !== 'string' || (parsed.previous != null && typeof parsed.previous !== 'string')) return null;
+  const off = new Set(parsed.dates.filter((entry) => entry && typeof entry === 'object' && (entry as SpecialDate).off === true)
+    .map((entry) => (entry as SpecialDate).id));
+  return {
+    version: 2,
+    enabled: parsed.enabled === true,
+    dates: sanitizeDates(parsed.dates).map((entry) => off.has(entry.id) ? { ...entry, off: true } : entry),
+    copy: parsed.copy,
+    previous: parsed.previous ?? null,
+    stamp: Number.isInteger(parsed.stamp) ? parsed.stamp! : 0,
+  };
+}
+
+/** The copy for a version before P-07: her own dates first, so the 30 it reads keep all of them it can. */
+function copyBody(state: SpecialDatesState): { enabled: boolean; dates: SpecialDate[] } {
+  const on = state.dates.filter((entry) => !entry.off);
+  const dates = sanitizeDates([...on.filter(({ id }) => !mexicanDate(id)), ...on.filter(({ id }) => mexicanDate(id))])
+    .slice(0, MAX_SPECIAL_DATES);
+  return { enabled: Boolean(state.enabled), dates };
+}
+
+/**
+ * A version before P-07 changed the copy. What it received counts as it left it: a date it no longer has was removed
+ * there, and a Mexican one comes back off. What it added or brought back sends a reminder. What never fitted in the copy
+ * comes back from this key with its name, day and switch. One limit: a Mexican date that sent a reminder and did not fit
+ * can only reach that version through «Restaurar fechas de México». If the copy shows that version restored them and the
+ * date is not there, she removed it afterwards, so it comes back off; with no such sign it comes back as it was. Another
+ * limit: if writing the copy was cut and that version changes the previous copy before this one opens again, what the cut
+ * save put in the copy reads as taken away there. Opening this version first writes the copy and closes that gap.
+ */
+function joinChanged(state: SavedState, changed: SpecialDatesState): SpecialDatesState {
+  const given = new Set((readCopy(state.copy)?.dates ?? []).map(({ id }) => id));
+  const restored = changed.dates.some(({ id }) => mexicanDate(id) && !given.has(id));
+  const dates: SpecialDate[] = changed.dates.map(tidy);
+  for (const entry of state.dates) {
+    if (dates.some(({ id }) => id === entry.id)) continue;
+    if (given.has(entry.id) || (restored && mexicanDate(entry.id) && !entry.off)) {
+      if (mexicanDate(entry.id)) dates.push({ ...entry, off: true });
+    } else {
+      dates.push(entry);
+    }
+  }
+  return { enabled: changed.enabled, dates: withEveryMexican(dates) };
+}
+
+/** A phone with no state of this version: every date in the first key sends a reminder, and a Mexican one missing was removed. */
+function fromCopy(copy: SpecialDatesState | null): SpecialDatesState {
+  return copy ? { enabled: copy.enabled, dates: withEveryMexican(copy.dates.map(tidy)) } : DEFAULT_SPECIAL_DATES_STATE;
+}
 
 export function createSpecialDatesStore(storage: {
   read(key: string): Promise<string | null>;
   write(key: string, json: string): Promise<void>;
 }) {
   let snapshot = DEFAULT_SPECIAL_DATES_STATE;
-  let offSaved: string | null = null;
-  let overflowSaved: string | null = null;
+  /** What the first key holds, as far as this store knows, and the number of the last copy. */
+  let copySaved: string | null = null;
+  let stamp = 0;
   let loading: Promise<boolean> | undefined;
   let loaded = false;
   let writes: Promise<unknown> = Promise.resolve();
@@ -223,16 +304,33 @@ export function createSpecialDatesStore(storage: {
     for (const notify of listeners) notify();
   }
 
+  async function writeCopy(copy: string) {
+    await storage.write(SPECIAL_DATES_KEY, copy).then(() => { copySaved = copy; }, () => undefined);
+  }
+
   function load(): Promise<boolean> {
     if (loaded) return Promise.resolve(true);
     loading ??= (async () => {
-      const [raw, rawOff, rawOverflow] = [await storage.read(SPECIAL_DATES_KEY), await storage.read(SPECIAL_DATES_OFF_KEY),
-        await storage.read(SPECIAL_DATES_OVERFLOW_KEY)];
-      const parsed = parseSaved(raw) as Partial<SpecialDatesState> | null;
+      const rawState = await storage.read(SPECIAL_DATES_STATE_KEY);
+      const rawCopy = await storage.read(SPECIAL_DATES_KEY);
+      const state = readState(rawState);
+      const copy = readCopy(rawCopy);
       loaded = true;
-      offSaved = rawOff;
-      overflowSaved = rawOverflow;
-      publish({ enabled: parsed?.enabled === true, dates: joinDates(parsed?.dates, parseSaved(rawOff), parseSaved(rawOverflow)) });
+      copySaved = rawCopy;
+      stamp = state?.stamp ?? 0;
+      if (!state) {
+        publish(fromCopy(copy));
+      } else if (rawCopy === state.copy || !copy) {
+        // The copy this version wrote, or one that is missing or damaged: this key decides.
+        publish({ enabled: state.enabled, dates: withEveryMexican(state.dates) });
+      } else if (rawCopy === state.previous) {
+        // Writing the copy was cut. This key decides, and the copy is written now, before a version before P-07 reads it.
+        publish({ enabled: state.enabled, dates: withEveryMexican(state.dates) });
+        await writeCopy(state.copy);
+      } else {
+        // The copy carries a number that only this version writes, so a version before P-07 changed it.
+        publish(joinChanged(state, copy));
+      }
       return true;
     })().catch(() => false).finally(() => { loading = undefined; });
     return loading;
@@ -242,31 +340,20 @@ export function createSpecialDatesStore(storage: {
     const write = writes.then(async () => {
       if (!(await load())) throw new Error('No pude leer las fechas guardadas.');
       const next = update(snapshot);
-      const on = next.dates.filter((entry) => !entry.off);
-      const wasOff = new Set(snapshot.dates.filter((entry) => entry.off).map(({ id }) => id));
-      // The dates turned off go first, and one that is coming back on stays there until the next save: if the second
-      // write is cut, every date is still in one of the two keys.
-      const off = JSON.stringify(saved([...next.dates.filter((entry) => entry.off), ...on.filter(({ id }) => wasOff.has(id))]));
-      if (off !== (offSaved ?? '[]')) {
-        await storage.write(SPECIAL_DATES_OFF_KEY, off);
-        offSaved = off;
-      }
-      // Her own dates go first: a version before P-07 reads only the first 30, and a Mexican one always comes back.
-      const ordered = saved(sanitizeDates([...on.filter(({ id }) => !mexicanDate(id)), ...on.filter(({ id }) => mexicanDate(id))]));
-      // What that version will not read is noted before it is written, so a cut write never turns a Mexican date off.
-      const overflow = JSON.stringify(ordered.slice(MAX_SPECIAL_DATES).map(({ id }) => id).filter((id) => mexicanDate(id)));
-      if (overflow !== (overflowSaved ?? '[]')) {
-        await storage.write(SPECIAL_DATES_OVERFLOW_KEY, overflow);
-        overflowSaved = overflow;
-      }
-      await storage.write(SPECIAL_DATES_KEY, JSON.stringify({ enabled: Boolean(next.enabled), dates: ordered }));
-      publish({ enabled: Boolean(next.enabled), dates: joinDates(on, next.dates.filter((entry) => entry.off)) });
-      // Both writes are done, so the copy of a date that came back on is no longer needed. If this one fails, the next
-      // save takes it away.
-      const settled = JSON.stringify(saved(next.dates.filter((entry) => entry.off)));
-      if (settled !== off) {
-        await storage.write(SPECIAL_DATES_OFF_KEY, settled).then(() => { offSaved = settled; }, () => undefined);
-      }
+      const clean: SpecialDatesState = { enabled: Boolean(next.enabled), dates: withEveryMexican(next.dates.map(tidy)) };
+      const body = copyBody(clean);
+      // The same copy keeps its number; a new one takes the next, so no copy of this version repeats an earlier one.
+      const same = JSON.stringify({ ...body, p07: stamp });
+      const nextStamp = same === copySaved ? stamp : stamp + 1;
+      const copy = JSON.stringify({ ...body, p07: nextStamp });
+      const state: SavedState = { version: 2, enabled: clean.enabled, dates: [...clean.dates], copy, previous: copySaved, stamp: nextStamp };
+      // One write keeps every date. If it fails, nothing changed.
+      await storage.write(SPECIAL_DATES_STATE_KEY, JSON.stringify(state));
+      stamp = nextStamp;
+      publish(clean);
+      // The copy for a version before P-07. If this write is cut, the first key still holds the previous copy, which
+      // the key above names: it decides, and the copy is written the next time the app opens.
+      if (copy !== copySaved) await writeCopy(copy);
     });
     writes = write.catch(() => undefined);
     return write;

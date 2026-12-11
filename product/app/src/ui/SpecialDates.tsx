@@ -23,6 +23,8 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
   // Her own dates taken away in this visit; each leaves «Deshacer» in its line until she leaves Ajustes.
   const [removed, setRemoved] = useState<SpecialDate[]>([]);
   const [failed, setFailed] = useState(false);
+  // A «Deshacer» that found the list full again: the date did not come back, and the line says so.
+  const [noRoom, setNoRoom] = useState('');
   const { control, focus } = useControlFocus();
   // With large text the name takes the room of the line and its margins, so no word breaks.
   const large = useTextScale() >= LARGE_TEXT;
@@ -36,6 +38,7 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
 
   async function write(action: () => Promise<void>): Promise<boolean> {
     setFailed(false);
+    setNoRoom('');
     try {
       await action();
       return true;
@@ -63,7 +66,14 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
   }
 
   async function bringBack(entry: SpecialDate) {
-    if (!await write(() => api.bringBackSpecialDate(entry))) return;
+    let back = false;
+    if (!await write(async () => { back = await api.bringBackSpecialDate(entry); })) return;
+    // Another «Deshacer» filled the list first: this date did not come back, and no other has room either.
+    if (!back) {
+      setRemoved([]);
+      setNoRoom(entry.name);
+      return;
+    }
     // The date that fills the list leaves no room for the others she took away.
     const full = !canAddSpecialDate(withSpecialDateBack(state, entry));
     setRemoved((entries) => full ? [] : entries.filter(({ id }) => id !== entry.id));
@@ -105,6 +115,7 @@ export function SpecialDates({ api, active }: { api: SessionApi; active: boolean
           onPress={() => setExpanded((current) => !current)} />
       )}
       {failed && <Notice tone="error">No pude guardar el cambio. Vuelve a intentarlo.</Notice>}
+      {noRoom !== '' && <Notice>No volvió {noRoom}: ya tienes {MAX_SPECIAL_DATES} fechas tuyas.</Notice>}
       {!canAddSpecialDate(state) ? <Text style={styles.small}>Ya tienes {MAX_SPECIAL_DATES} fechas tuyas. Quita una para agregar otra.</Text> : (
         <Tap wide instant style={styles.add} accessibilityLabel="Agregar fecha especial" onPress={() => setEditing('new')}>
           <Icon name="plus" size={18} tint={color.ink} />

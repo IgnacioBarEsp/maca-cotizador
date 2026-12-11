@@ -18,7 +18,7 @@ import { orderNotificationPlatform, specialDateNotificationPlatform } from '../p
 import { phonePreferences } from '../platform/preferences';
 import type { DevicePreferences } from '../platform/preferences-store';
 import { phoneSpecialDates } from '../platform/specialDates';
-import { withDateOff, withoutSpecialDate, withSpecialDate, withSpecialDateBack, type SpecialDate } from '../specialDates/dates';
+import { saveSpecialDateBack, withDateOff, withoutSpecialDate, withSpecialDate, type SpecialDate } from '../specialDates/dates';
 import { createSpecialDateReminderController, planSpecialDateReminders } from '../specialDates/notifications';
 import { forgetLocalData, openPlatformStore, passphraseExists, usesPassphrase, verifyPassphrase } from '../platform/store';
 import { cleanShareCache } from '../platform/share';
@@ -534,7 +534,7 @@ export function useSession() {
   const removeSpecialDate = useCallback((id: string) =>
     updateSpecialDates((current) => withoutSpecialDate(current, id)), [updateSpecialDates]);
   const bringBackSpecialDate = useCallback((date: SpecialDate) =>
-    updateSpecialDates((current) => withSpecialDateBack(current, date)), [updateSpecialDates]);
+    saveSpecialDateBack(updateSpecialDates, date), [updateSpecialDates]);
 
   return {
     phase,
