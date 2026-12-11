@@ -18,7 +18,7 @@ import { BackBar, BackCopy, ConfirmWindow, displayTitle, EditableUnderline, edit
 import { KIND_NAMES, unitPriceCents, unitWord, type Kind, type Unit } from './labels';
 import { TITLE_MAX_SCALE } from './textScale';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
-import { rememberImage, useImage } from './useImage';
+import { rememberImage, useImageSource } from './useImage';
 
 type Panel = null | 'photo' | 'name' | 'price' | 'units' | 'season' | 'buy' | 'unit' | 'kind';
 type Buy = 'pieza' | 'paquete';
@@ -194,7 +194,7 @@ export function InsumoScreen({ api, material, initialName = '', onDone, onGuardC
     return () => onGuardChange?.(null);
   }, [onGuardChange, requestTabLeave]);
 
-  const storedPhotoUri = useImage(api, photoKey);
+  const { uri: storedPhotoUri, pending: storedPhotoPending } = useImageSource(api, photoKey);
   const photoUri = pendingPhoto && pendingPhoto.key === photoKey ? pendingPhoto.uri : storedPhotoUri;
   const photoRejected = Boolean(photoKey && !(pendingPhoto && pendingPhoto.key === photoKey) && api.rejectedPhotoKeys?.has(photoKey));
 
@@ -396,6 +396,7 @@ export function InsumoScreen({ api, material, initialName = '', onDone, onGuardC
           <PhotoPicker
             ref={control('photoButton')}
             uri={photoUri}
+            pending={!photoUri && storedPhotoPending}
             fallback={{ material: kind }}
             height={172}
             open={panel === 'photo'}

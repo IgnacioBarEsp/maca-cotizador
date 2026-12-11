@@ -1,0 +1,42 @@
+## ADDED Requirements
+
+### Requirement: Publicaciones con esqueleto mientras Meta responde
+Cada tarjeta de Redes SHALL mostrar un esqueleto con la forma de la publicación, y no texto de respaldo, mientras la vista previa de Instagram o Facebook carga, y SHALL mostrar la vista previa cuando esta avise que está lista.
+
+#### Scenario: Meta tarda unos segundos
+- **WHEN** la visitante abre Redes y la vista previa tarda más de 300 ms
+- **THEN** ve el esqueleto en el lugar de la vista previa, sin el enlace de respaldo encimado, y la vista previa aparece con un fundido al estar lista
+
+#### Scenario: Meta falla o no responde
+- **WHEN** `embed.js` no carga o la tarjeta lleva 12 s en pantalla, con la pestaña a la vista, sin respuesta
+- **THEN** el esqueleto se quita y la tarjeta dice que la vista previa no cargó, en el mismo espacio reservado
+
+#### Scenario: Una sola salida por tarjeta
+- **WHEN** la tarjeta carga, muestra la vista previa (aunque esté vacía) o falla
+- **THEN** su única salida, el botón «Abrir en Instagram» o «Abrir en Facebook» que lleva a esa publicación, sigue visible, el aviso de error remite a él sin repetirlo y la altura reservada no cambia
+
+#### Scenario: Tarjetas que la visitante no ha alcanzado
+- **WHEN** las tarjetas a la vista ya cargaron o fallaron y una de abajo todavía no se ve
+- **THEN** la cuadrícula deja de estar ocupada y el lector oye una vez cuántas publicaciones hay, o que las vistas previas no cargaron si todas fallaron
+
+#### Scenario: Teclado mientras espera
+- **WHEN** la vista previa todavía no está lista o falló
+- **THEN** su iframe queda fuera del recorrido del teclado
+
+### Requirement: Catálogo con esqueleto hasta pintar los ramos
+La cuadrícula del catálogo SHALL mostrar tarjetas de esqueleto, marcadas como ocupadas para el lector, hasta que se pintan los ramos, y SHALL ocultarlas cuando no hay JavaScript.
+
+#### Scenario: Los ramos tardan
+- **WHEN** `ramos.json` tarda más de 300 ms
+- **THEN** la visitante ve tarjetas vacías con la forma de las del catálogo y después los ramos en su lugar
+
+#### Scenario: Los modelos 3D tardan o no responden
+- **WHEN** `ramos.json` llega y `modelos3d.json` tarda o no responde en 8 s
+- **THEN** los ramos se pintan sin esperarlo, y el catálogo usa el respaldo si `ramos.json` no responde en 8 s
+
+### Requirement: Esqueletos sin destello y con menos movimiento
+Los esqueletos de la landing SHALL aparecer solo después de 300 ms de espera y SHALL quedar quietos cuando la visitante pidió menos movimiento.
+
+#### Scenario: Menos movimiento
+- **WHEN** el sistema pide `prefers-reduced-motion: reduce`
+- **THEN** el esqueleto aparece sin pulso ni fundido
