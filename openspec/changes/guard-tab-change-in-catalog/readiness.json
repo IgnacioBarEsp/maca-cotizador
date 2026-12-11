@@ -89,9 +89,9 @@
     {
       "id": "issue-link",
       "kind": "manual",
-      "status": "failed",
+      "status": "verified",
       "ref": "openspec/changes/guard-tab-change-in-catalog/proposal.md",
-      "justification": "FAIL de entorno: el gate de propuesta no pudo leer el issue #264 (la sesión no tiene GraphQL) y el issue no lleva el bloque de metadatos DoR.",
+      "justification": "Issue #264 enriquecido, con su bloque de readiness y en el Project.",
       "profileCondition": null
     },
     {
@@ -129,7 +129,7 @@
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "passed",
+      "status": "verified",
       "ref": "docs/residencia/evidence/E-066-tab-change-guard-archive.md",
       "justification": "Teclado y foco en Edge. Lector de pantalla y S21 quedan para el lote de APK (#254), como anota E-066.",
       "profileCondition": null
