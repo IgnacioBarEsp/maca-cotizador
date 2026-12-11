@@ -9,7 +9,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_EXCEL_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const photo = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp');
 const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-excel-recovery-'));
 
@@ -61,7 +61,7 @@ try {
           const scripted = window.__macaNextFile;
           if (scripted !== undefined && scripted !== null) {
             window.__macaNextFile = null;
-            if (scripted.mode === 'cancel') return;
+            if (scripted.mode === 'cancel') { queueMicrotask(() => { el.oncancel?.(new Event('cancel')); }); return; }
             const dispatchFile = (item) => {
               const fakeFile = {
                 name: item.name,
@@ -90,196 +90,130 @@ try {
   const capture = async (name) => {
     if (captureDir) await page.screenshot({ path: join(captureDir, name + '.png') });
   };
+  const setFile = (name, size, body) => page.evaluate(([n, z, b]) => {
+    window.__macaNextFile = { name: n, size: z, text: async () => b };
+  }, [name, size, body]);
+  const loadButton = (label) => button(label);
+  // P-04 (#245): «Cargar desde Excel» opens the picker itself; a cancelled picker opens the same screen empty.
+  const openEmpty = async () => {
+    await page.evaluate(() => { window.__macaNextFile = { mode: 'cancel' }; });
+    await button('Cargar desde Excel').click();
+    await text('Cargar desde Excel').waitFor();
+    await button('Elegir archivo CSV').waitFor();
+  };
   if (captureDir) await mkdir(captureDir, { recursive: true });
   await page.goto(url + '/?photo');
 
   await page.getByRole('tab', { name: 'Catálogo', exact: true }).click();
+
+  // 1. El archivo elegido llega con su plan; «Cambiar» y cancelar el selector conserva el plan.
+  await setFile('base-ficticia.csv', 120, 'nombre,tipo,unidad,precio_paquete\nClavel blanco,flor,tallo,120');
   await button('Cargar desde Excel').click();
-  await text('Cargar desde Excel').waitFor();
-
-  // 1. Cargar un CSV válido y luego cancelar el selector conserva el archivo previo.
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'base-ficticia.csv',
-      size: 120,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nClavel blanco,flor,tallo,120',
-    };
-  });
-  await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: base-ficticia.csv').waitFor();
-  assert.equal(await button('Revisar el plan').isDisabled(), false);
-
+  await text('base-ficticia.csv').waitFor();
+  assert.equal(await loadButton('Cargar 1 flor o insumo').isDisabled(), false);
   await page.evaluate(() => { window.__macaNextFile = { mode: 'cancel' }; });
-  await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: base-ficticia.csv').waitFor();
-  assert.equal(await button('Revisar el plan').isDisabled(), false);
+  await button('Cambiar base-ficticia.csv').click();
+  await page.waitForTimeout(60);
+  await text('base-ficticia.csv').waitFor();
+  assert.equal(await loadButton('Cargar 1 flor o insumo').isDisabled(), false);
 
-  // 2. Reemplazo > 2 MB limpia el archivo anterior e impide continuar con la lista previa.
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'gigante.csv',
-      size: 2 * 1024 * 1024 + 50,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nNo debe leerse,flor,tallo,10',
-    };
-  });
-  await button('Elegir archivo CSV').click();
+  // 2. Reemplazo > 2 MB limpia el plan anterior e impide cargar la lista previa.
+  await setFile('gigante.csv', 2 * 1024 * 1024 + 50, 'nombre,tipo,unidad,precio_paquete\nNo debe leerse,flor,tallo,10');
+  await button('Cambiar base-ficticia.csv').click();
   await text('El archivo pasa de 2 MB. Divídelo en tandas.').waitFor();
-  assert.equal(await page.getByText('Archivo elegido: base-ficticia.csv').count(), 0);
-  assert.equal(await page.getByRole('textbox', { name: 'Tu lista' }).inputValue(), '');
-  assert.equal(await button('Revisar el plan').isDisabled(), true);
+  assert.equal(await page.getByText('base-ficticia.csv').count(), 0);
+  assert.equal(await loadButton('Cargar 1 flor o insumo').count(), 0);
 
-  // 3. Cargar otro válido, luego fallo de lectura limpia la fuente previa.
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'valido-temporal.csv',
-      size: 120,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nGerbera prueba,flor,tallo,80',
-    };
-  });
+  // 3. Otro válido y luego un fallo de lectura limpia la fuente previa.
+  await setFile('valido-temporal.csv', 120, 'nombre,tipo,unidad,precio_paquete\nGerbera prueba,flor,tallo,80');
   await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: valido-temporal.csv').waitFor();
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'roto.csv',
-      size: 120,
-      text: async () => { throw new Error('IO error'); },
-    };
-  });
-  await button('Elegir archivo CSV').click();
+  await text('valido-temporal.csv').waitFor();
+  await page.evaluate(() => { window.__macaNextFile = { name: 'roto.csv', size: 120, text: async () => { throw new Error('IO error'); } }; });
+  await button('Cambiar valido-temporal.csv').click();
   await text('No pude leer el archivo. Elígelo otra vez o pega tus celdas.').waitFor();
-  assert.equal(await page.getByText('Archivo elegido: valido-temporal.csv').count(), 0);
-  assert.equal(await button('Revisar el plan').isDisabled(), true);
+  assert.equal(await page.getByText('valido-temporal.csv').count(), 0);
+  assert.equal(await loadButton('Cargar 1 flor o insumo').count(), 0);
 
-  // 3b. Tamaño desconocido (size === null) también limpia la fuente previa y muestra aviso.
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'previo-ok.csv',
-      size: 120,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nAstromelia base,flor,tallo,70',
-    };
-  });
+  // 3b. Tamaño desconocido (size === null) también limpia la fuente previa y avisa.
+  await setFile('previo-ok.csv', 120, 'nombre,tipo,unidad,precio_paquete\nAstromelia base,flor,tallo,70');
   await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: previo-ok.csv').waitFor();
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'sin-tamano.csv',
-      size: null,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nNo debe leerse,flor,tallo,10',
-    };
-  });
-  await button('Elegir archivo CSV').click();
+  await text('previo-ok.csv').waitFor();
+  await setFile('sin-tamano.csv', null, 'nombre,tipo,unidad,precio_paquete\nNo debe leerse,flor,tallo,10');
+  await button('Cambiar previo-ok.csv').click();
   await text('No pude comprobar cuánto pesa el archivo. Prueba con otro o pega tus celdas.').waitFor();
-  assert.equal(await page.getByText('Archivo elegido: previo-ok.csv').count(), 0);
-  assert.equal(await button('Revisar el plan').isDisabled(), true);
+  assert.equal(await page.getByText('previo-ok.csv').count(), 0);
+  assert.equal(await loadButton('Cargar 1 flor o insumo').count(), 0);
 
-  // 3c. Selector abierto con onchange tardío queda descartado al abrir un segundo selector; regreso del Paso 2 + cancelación conserva source/review.
+  // 3c. Un selector viejo que responde tarde se descarta al abrir otro.
   await page.evaluate(() => {
     window.__macaNextFile = {
-      mode: 'deferred',
-      hook: '__fireFirstPicker',
-      file: {
-        name: 'selector-viejo.csv',
-        size: 120,
-        text: async () => 'nombre,tipo,unidad,precio_paquete\nViejo selector,flor,tallo,45',
-      },
+      mode: 'deferred', hook: '__fireFirstPicker',
+      file: { name: 'selector-viejo.csv', size: 120, text: async () => 'nombre,tipo,unidad,precio_paquete\nViejo selector,flor,tallo,45' },
     };
   });
   await button('Elegir archivo CSV').click();
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'selector-vigente.csv',
-      size: 120,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nClavel vigente,flor,tallo,90',
-    };
-  });
+  await setFile('selector-vigente.csv', 120, 'nombre,tipo,unidad,precio_paquete\nClavel vigente,flor,tallo,90');
   await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: selector-vigente.csv').waitFor();
+  await text('selector-vigente.csv').waitFor();
   await page.evaluate(() => window.__fireFirstPicker());
   await page.waitForTimeout(60);
-  await text('Archivo elegido: selector-vigente.csv').waitFor();
-  assert.equal(await page.getByText('Archivo elegido: selector-viejo.csv').count(), 0);
-
-  await button('Revisar el plan').click();
   await text('selector-vigente.csv').waitFor();
-  await button('Regresar a Elegir archivo').click();
-  await page.evaluate(() => { window.__macaNextFile = { mode: 'cancel' }; });
-  await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: selector-vigente.csv').waitFor();
-  await button('Revisar el plan').click();
-  await text('Se leyeron 1 filas: 1 listas para cargar y 0 por corregir.').waitFor();
-  await button('Regresar a Elegir archivo').click();
+  assert.equal(await page.getByText('selector-viejo.csv').count(), 0);
+  await text('Clavel vigente').waitFor();
 
-  // 4. Lectura demorada: bloquea «Revisar el plan» mientras lee; regresar durante lectura y pegar celdas descartan lecturas tardías.
+  // 4. Lectura demorada: regresar a Catálogo y pegar celdas descartan la lectura tardía.
   await page.evaluate(() => {
     let release;
     window.__resolveSlowNav = (v) => release(v);
-    window.__macaNextFile = {
-      name: 'lento-regreso.csv',
-      size: 120,
-      text: () => new Promise((r) => { release = r; }),
-    };
+    window.__macaNextFile = { name: 'lento-regreso.csv', size: 120, text: () => new Promise((r) => { release = r; }) };
   });
-  await button('Elegir archivo CSV').click();
+  await button('Cambiar selector-vigente.csv').click();
   await text('Leyendo el archivo…').waitFor();
   await button('Regresar a Catálogo').click();
   await button('Cargar desde Excel').waitFor();
   await page.evaluate(() => window.__resolveSlowNav('nombre,tipo,unidad,precio_paquete\nFantasma regreso,flor,tallo,99'));
   await page.waitForTimeout(50);
-  await button('Cargar desde Excel').click();
-  await text('Cargar desde Excel').waitFor();
-  assert.equal(await page.getByText('Archivo elegido: lento-regreso.csv').count(), 0);
+  await openEmpty();
+  assert.equal(await page.getByText('lento-regreso.csv').count(), 0);
 
   await page.evaluate(() => {
     let release;
     window.__resolveSlow = (v) => release(v);
-    window.__macaNextFile = {
-      name: 'lento.csv',
-      size: 120,
-      text: () => new Promise((r) => { release = r; }),
-    };
+    window.__macaNextFile = { name: 'lento.csv', size: 120, text: () => new Promise((r) => { release = r; }) };
   });
   await button('Elegir archivo CSV').click();
   await text('Leyendo el archivo…').waitFor();
-  assert.equal(await button('Revisar el plan').isDisabled(), true);
-
+  await button('Pegar celdas').click();
   const invalidPasted = 'nombre,tipo,unidad,precio_paquete,unidades_por_paquete\nRosa tardía,flor,tallo,mal,1';
   await page.getByRole('textbox', { name: 'Tu lista' }).fill(invalidPasted);
   await page.evaluate(() => window.__resolveSlow('nombre,tipo,unidad,precio_paquete\nTardio fantasma,flor,tallo,99'));
   await page.waitForTimeout(60);
-  assert.equal(await page.getByText('Archivo elegido: lento.csv').count(), 0);
+  assert.equal(await page.getByText('lento.csv').count(), 0);
   assert.equal(await page.getByRole('textbox', { name: 'Tu lista' }).inputValue(), invalidPasted);
 
-  // Pegado con 0 filas válidas muestra «Corrige el archivo en Excel» con identidad «Lista pegada».
-  await button('Revisar el plan').click();
+  // Lo pegado con 0 filas válidas muestra «Corrige el archivo en Excel» con «Lista pegada».
+  await button('Revisar la lista').click();
   await text('Corrige el archivo en Excel').waitFor();
   await text('Lista pegada').waitFor();
   await text('0 de 1 fila lista para cargar').waitFor();
-  assert.equal(await button('Continuar a la carga').count(), 0);
+  assert.equal(await page.getByRole('button', { name: /^Cargar \d/ }).count(), 0);
   await button('Elegir archivo o pegar celdas').click();
 
-  // 5. Archivo legible con 0 filas válidas (precios-borrador.csv) -> pantalla aprobada en 360x800 y 320x560.
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'precios-borrador.csv',
-      size: 240,
-      text: async () => [
-        'nombre,tipo,unidad,precio_paquete,unidades_por_paquete',
-        'Girasol grande,flor,tallo,abc,12',
-        'Listón satinado,insumo,pieza,90,0',
-        ',flor,tallo,50,1',
-      ].join('\n'),
-    };
-  });
+  // 5. Archivo legible con 0 filas válidas -> pantalla aprobada a 360 × 800 y 320 × 560, sin paso intermedio.
+  await setFile('precios-borrador.csv', 240, [
+    'nombre,tipo,unidad,precio_paquete,unidades_por_paquete',
+    'Girasol grande,flor,tallo,abc,12',
+    'Listón satinado,insumo,pieza,90,0',
+    ',flor,tallo,50,1',
+  ].join('\n'));
   await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: precios-borrador.csv').waitFor();
-  await button('Revisar el plan').click();
   await text('Corrige el archivo en Excel').waitFor();
   await text('precios-borrador.csv').waitFor();
   await text('0 de 3 filas listas para cargar').waitFor();
   await text('Fila 2 · Girasol grande').waitFor();
   await text('Fila 3 · Listón satinado').waitFor();
   await text('Fila 4').waitFor();
-  assert.equal(await button('Continuar a la carga').count(), 0);
+  assert.equal(await page.getByRole('button', { name: /^Cargar \d/ }).count(), 0);
   const recoverBtn = button('Elegir archivo o pegar celdas');
   assert((await recoverBtn.boundingBox())?.height >= 48);
   await capture('excel-corrige-archivo');
@@ -293,49 +227,34 @@ try {
   await capture('excel-corrige-archivo-320');
 
   await recoverBtn.click();
-  await text('Elegir archivo').waitFor();
+  await button('Elegir archivo CSV').waitFor();
   await page.setViewportSize({ width: 360, height: 800 });
 
-  // 5b. Fallo al leer paquete JSON limpia la lista CSV anterior (no deja lista vieja confirmable).
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'previo-csv.csv',
-      size: 120,
-      text: async () => 'nombre,tipo,unidad,precio_paquete\nTulipán previo,flor,tallo,110',
-    };
-  });
-  await button('Elegir archivo CSV').click();
-  await text('Archivo elegido: previo-csv.csv').waitFor();
-  await page.evaluate(() => {
-    window.__macaNextFile = {
-      name: 'paquete-roto.json',
-      size: 200,
-      text: async () => { throw new Error('JSON read fail'); },
-    };
-  });
+  // 5b. Fallo al leer el paquete JSON no deja una lista vieja confirmable.
+  await page.evaluate(() => { window.__macaNextFile = { name: 'paquete-roto.json', size: 200, text: async () => { throw new Error('JSON read fail'); } }; });
   await button('Elegir archivo del catálogo completo').click();
   await text('No pude leer el archivo. Elígelo otra vez.').waitFor();
-  assert.equal(await page.getByText('Archivo elegido: previo-csv.csv').count(), 0);
-  assert.equal(await page.getByRole('textbox', { name: 'Tu lista' }).inputValue(), '');
-  assert.equal(await button('Revisar el plan').isDisabled(), true);
+  assert.equal(await page.getByRole('button', { name: /^Cargar \d/ }).count(), 0);
 
-  // 6. Lista mixta (1 válida + 1 por corregir) conserva su flujo e importa la válida.
+  // 6. Lista mixta (1 válida + 1 por corregir) pegada: se revisa y solo se escribe al cargar.
   assert.equal(await page.evaluate(() => window.__macaImportWrites), 0, 'Las lecturas canceladas, rechazadas o tardías no deben llamar al escritor del catálogo.');
+  await button('Pegar celdas').click();
   await page.getByRole('textbox', { name: 'Tu lista' }).fill([
     'nombre,tipo,unidad,precio_paquete',
     'Follaje mixto ficticio,follaje,tallo,145',
     'Sin precio,flor,tallo,xyz',
   ].join('\n'));
-  await button('Revisar el plan').click();
+  await button('Revisar la lista').click();
   await text('Lista pegada').waitFor();
-  await text('Se leyeron 2 filas: 1 listas para cargar y 1 por corregir.').waitFor();
-  await button('Continuar a la carga').click();
-  await button('Cargar ahora').click();
-  await text('Se cargó 1 flor o insumo. 1 fila quedó por corregir.').waitFor();
+  await text('listos para cargar · 1 fila por corregir').or(text('lista para cargar · 1 fila por corregir')).first().waitFor();
+  assert.equal(await page.evaluate(() => window.__macaImportWrites), 0, 'Revisar no escribe.');
+  await button('Cargar 1 flor o insumo').click();
+  await text('Cargaste 1 de tu lista pegada').waitFor();
+  await text('Sin precio quedó fuera: precio «xyz» no válido.').waitFor();
   assert.equal(await page.evaluate(() => window.__macaImportWrites), 1, 'La lista mixta solo se escribe al confirmar.');
 
-  // 7. Flujo del paquete JSON completo sigue funcionando en web.
-  await button('Cargar desde Excel').click();
+  // 7. El paquete JSON completo sigue funcionando en web, desde la pantalla vacía.
+  await openEmpty();
   await page.evaluate(() => {
     window.__macaNextFile = {
       name: 'catalogo-ficticio.json',
@@ -353,10 +272,11 @@ try {
   });
   await button('Elegir archivo del catálogo completo').click();
   await text('«catalogo-ficticio.json» trae 1 flores e insumos y 0 ramos (0 con foto).').waitFor();
+  await button('Cargar 1 flor o insumo y 0 ramos').waitFor();
   assert.equal(await page.evaluate(() => window.__macaImportWrites), 1, 'La vista previa JSON permanece de solo lectura.');
 
   assert.deepEqual(errors, []);
-  console.log('PASS Carga desde Excel en Edge (#179): cancelación conserva fuente, >2MB/ilegible limpian previa, lectura tardía descartada, «Corrige el archivo en Excel» aprobado en 360x800 y 320x560, lista mixta y paquete JSON intactos.');
+  console.log('PASS Carga desde Excel en Edge (#179, P-04 #245): selector directo, cancelación conserva el plan, >2MB/ilegible limpian previa, lectura tardía descartada, «Corrige el archivo en Excel» en 360x800 y 320x560, lista mixta pegada y paquete JSON intactos.');
 } catch (error) {
   console.error('BODY:', await page?.locator('body').innerText().catch(() => ''));
   console.error('ERRORS:', errors);

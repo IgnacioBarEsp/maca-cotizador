@@ -10,6 +10,7 @@ import {
   ValidationError,
   deactivateMaterial,
   importMaterials,
+  importMaterialsWithIds,
   loadCatalog,
   materialInputOf,
   modelInputOf,
@@ -20,6 +21,7 @@ import {
   saveMaterial,
   saveModel,
   setActive,
+  undoImport,
   type CatalogDeps,
   type MaterialInput,
 } from './repository';
@@ -249,6 +251,61 @@ describe('catálogo de la app', () => {
     const { materials } = await loadCatalog(d.store);
     expect(materials.map((entry) => entry.name)).toEqual(['Gerbera ficticia', 'Tarjeta ficticia', 'Tarjeta ficticia']);
     expect(materials.every((entry) => entry.createdBy === 'uid-ficticio')).toBe(true);
+  });
+
+  it('«Deshacer» de una carga quita solo lo que sigue igual y no usa ningún ramo; lo demás se queda activo (#245, M1)', async () => {
+    const d = deps();
+    const { id: before } = await saveMaterial(d, null, material({ name: 'Clavel de antes' }));
+    const pasted = 'nombre,tipo,unidad,precio_paquete\nGerbera ficticia,flor,tallo,180\nListón ficticio,insumo,metro,12\nRosa ficticia,flor,tallo,300\nLirio ficticio,flor,tallo,400\n';
+    const { created, failure } = await importMaterialsWithIds(d, importCatalog(pasted, []).drafts);
+    expect(failure).toBeNull();
+    expect(created).toHaveLength(4);
+    const [gerbera, liston, rosa, lirio] = created.map((entry) => entry.id);
+    // In a bouquet after the load.
+    await saveModel(d, null, { name: 'Ramo ficticio', description: '', photoKey: null, recipe: [line(gerbera!)], variants: [], active: true });
+    // Edited after the load: price and photo the florist wrote.
+    await saveMaterial(d, rosa!, material({ name: 'Rosa ficticia', packagePriceCents: 32000, unitsPerPackage: 1 }));
+    await setActive(d, 'material', lirio!, false);
+    await d.engine.remove('material', liston!);
+    const result = await undoImport(d, [...created, { id: 'ya-no-existe', fields: {} }]);
+    expect(result).toEqual({ removed: 0, kept: ['Gerbera ficticia', 'Rosa ficticia', 'Lirio ficticio'] });
+    const { materials } = await loadCatalog(d.store);
+    // Nothing is deactivated: what stays is visible, so loading the sheet again never hides a twin behind it.
+    expect(materials.map((entry) => [entry.name, entry.active, entry.packagePriceCents])).toEqual([
+      ['Clavel de antes', true, 25000], ['Gerbera ficticia', true, 18000], ['Lirio ficticio', false, 40000], ['Rosa ficticia', true, 32000],
+    ]);
+    expect(materials.some((entry) => entry.id === before)).toBe(true);
+  });
+
+  it('«Deshacer» quita lo intacto, y cargar la misma hoja otra vez lo devuelve igual (#245, M1)', async () => {
+    const d = deps();
+    const pasted = 'nombre,tipo,unidad,precio_paquete\nGerbera ficticia,flor,tallo,180\nRosa ficticia,flor,tallo,300\n';
+    const first = await importMaterialsWithIds(d, importCatalog(pasted, []).drafts);
+    await saveMaterial(d, first.created[1]!.id, material({ name: 'Rosa ficticia', packagePriceCents: 30000, unitsPerPackage: 1, photoKey: 'foto-ficticia' }));
+    expect(await undoImport(d, first.created)).toEqual({ removed: 1, kept: ['Rosa ficticia'] });
+    const after = await loadCatalog(d.store);
+    expect(after.materials.map((entry) => [entry.name, entry.photoKey])).toEqual([['Rosa ficticia', 'foto-ficticia']]);
+    const again = await importMaterialsWithIds(d, importCatalog('nombre,tipo,unidad,precio_paquete\nGerbera ficticia,flor,tallo,180\n', after.materials.map((entry) => entry.name)).drafts);
+    expect((await loadCatalog(d.store)).materials.find((entry) => entry.id === again.created[0]!.id)?.packagePriceCents).toBe(18000);
+  });
+
+  it('una carga que se detiene a media hoja entrega lo que entró, para marcarlo y deshacerlo (#245, Minor 1)', async () => {
+    const d = deps();
+    const drafts = importCatalog('nombre,tipo,unidad,precio_paquete\nGerbera ficticia,flor,tallo,180\nRosa ficticia,flor,tallo,300\n', []).drafts;
+    const broken = [drafts[0]!, { ...drafts[1]!, kind: 'no-es-un-tipo' }];
+    const { created, failure } = await importMaterialsWithIds(d, broken);
+    expect(created.map((entry) => entry.fields.name)).toEqual(['Gerbera ficticia']);
+    expect(failure?.message).toContain('Se importaron 1 antes de ella.');
+    await expect(importMaterials(d, broken)).rejects.toThrow('no se pudo importar');
+    expect(await undoImport(d, created)).toEqual({ removed: 1, kept: [] });
+  });
+
+  it('«Guardar» de un ramo devuelve el ramo tal como quedó guardado, para cotizarlo (#245, Minor 3)', async () => {
+    const d = deps();
+    const { id: rosa } = await saveMaterial(d, null, material());
+    const saved = await saveModel(d, null, { name: '  Ramo ficticio  ', description: '  Para probar  ', photoKey: null, recipe: [line(rosa)], variants: [], active: true });
+    expect(saved.model).toMatchObject({ id: saved.id, name: 'Ramo ficticio', description: 'Para probar', active: true, createdBy: 'uid-ficticio' });
+    expect(saved.model.recipe.map((entry) => entry.materialId)).toEqual([rosa]);
   });
 
   it('edita los factores y exige exactamente un factor base', async () => {

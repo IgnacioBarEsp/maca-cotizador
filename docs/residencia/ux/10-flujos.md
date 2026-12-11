@@ -28,7 +28,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 | F-09 Armar, entregar y comprobante | Pedidos | Detalle → Comprobante | 4 · 8 | Entregado |
 | F-09b Cancelar un pedido | Pedidos | Detalle → Pedidos | 3 · 5 | Cancelado |
 | F-10 Clientas | Clientes | Clientes → Ficha | 4 · 15 | Ficha al día |
-| F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 8 · 21 | Ramo o insumo guardado |
+| F-11 Catálogo | Catálogo | Catálogo → Cargar desde Excel, Ficha del insumo o Ficha del ramo | 3 · 9 | Lo cargado marcado «Nuevo», o ramo o insumo guardado |
 | F-11b Cotizar desde la ficha del ramo | Catálogo | Catálogo → Ficha del ramo → Ajustar la cotización | 3 | Borrador de cotización |
 | F-12 Precios y Calcular porcentaje | Ajustes | Ajustes → Precios y descuentos → Calcular porcentaje | 3 | Precios guardados |
 | F-13 Primer uso y clave | Arranque | Bienvenida → Cotizar | 3 | Dentro de la app |
@@ -40,7 +40,7 @@ Antes de diseñar una pantalla, ubícala aquí ([08](08-protocolo-de-diseno.md),
 
 Faltan tres flujos de las historias de usuario: F-03 (cotizar desde cero o desde la foto), F-04 (por presupuesto) y el pedido de la plataforma. Hoy dicen «Muy pronto» y no tienen pantalla.
 
-La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7). Con P-03 (#241), ajustar la cotización (F-02) se mide en 6 toques en el caso usual y 15 en el largo, antes 10.
+La medición histórica de una venta completa por WhatsApp fue de **25 toques** y 1 dato escrito, sin contar la clienta nueva. Con P-01 se estiman **23 toques** hasta repetir el recorrido completo. El cálculo suma cotizar (10), apartar (6), cobrar el resto (3, antes 5) y armar y entregar (4). El caso largo de cobro incluye anular un pago y se estima en 6 toques (antes 7). Con P-03 (#241), ajustar la cotización (F-02) se mide en 6 toques en el caso usual y 15 en el largo, antes 10. Con P-04 (#245), cargar un Excel y ver lo que entró (F-11) se mide en 3 toques y el caso largo, que suma agregar a mano la fila que quedó fuera y cotizar un ramo desde su ficha, en 9; antes 8 · 21 sin casos descritos.
 
 ## Pasos por flujo
 
@@ -108,9 +108,9 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-10 Clientas.** En Clientes se busca, se abre o se usa «Agregar clienta». En la ficha, nombre, canal, teléfono y nota se editan en su lugar. Si el teléfono ya está en otra ficha, aparece «Usar esa ficha». «Cotizar» lleva a F-01.
 
-**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». La carga tiene tres pasos: elegir el archivo, revisar el plan y «Cargar ahora». La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo». Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
+**F-11 Catálogo.** Hay Ramos e Insumos, con «+» y «Cargar desde Excel». «Cargar desde Excel» abre el selector del sistema y llega a una sola pantalla con el plan: cuántas flores e insumos entran, las filas por corregir con su nombre y «Así se van a cargar», con un único botón en el pie («Cargar 11 flores e insumos»). Si se cancela el selector, la misma pantalla ofrece elegir otro archivo, el catálogo completo o pegar las celdas. Al cargar, Catálogo pasa a Insumos con lo nuevo primero y marcado «Nuevo», «Deshacer» sobre lo nuevo y «Agregar» en cada fila que quedó fuera, que abre la ficha del insumo con el nombre puesto. «Nuevo» y «Deshacer» duran hasta salir de Catálogo o la siguiente carga. La ficha del insumo pide nombre, precio, compra y cuántos trae. La ficha del ramo tiene foto, receta y tamaños, y se guarda con «Guardar ramo», que solo aparece con cambios. Al salir con cambios, la app pregunta «Descartar cambios» o «Seguir editando».
 
-**F-11b Cotizar desde la ficha del ramo.** «Cotizar este ramo» abre el editor y sigue como F-01.
+**F-11b Cotizar desde la ficha del ramo.** «Cotizar este ramo ›» vive junto al nombre y el precio, con «te cuesta». Con cambios dice «Guardar y cotizar ›»: guarda el ramo y abre el editor, que sigue como F-01.
 
 **F-12 Precios y Calcular porcentaje.** El camino es Ajustes › «Precios y descuentos». Ahí un precio se edita, se quita con «Deshacer» o se agrega con «Calcular porcentaje». Todo se guarda con «Guardar precios». «Descartar cambios» no pide confirmar.
 
@@ -170,6 +170,6 @@ Orden: primero los que dejan a la florista perdida o con un dato mal, y luego po
 4. **F-06, apartar.** La auditoría encontró que se podía confirmar con el día de hoy precargado. P-02 conserva 6 toques para el caso usual y exige escribir la fecha.
 5. **F-02, el precio.** Los precios de la florista se esconden en una fila con otro nombre, y quitar una flor obliga a bajar hasta el final. P-03 deja los precios de la regla a la vista bajo el precio final y «Quitar» en cada línea, con 6 toques en el caso usual y 15 en el largo.
 
-Los siguientes por toques son F-11 (21) y F-10 (15).
+Los siguientes por toques eran F-11 (21) y F-10 (15). P-04 (#245) lleva F-11 a 3 · 9: la carga es una pantalla con una decisión y el resultado se ve marcado en el catálogo.
 
 **Por dónde empezar el rediseño:** por el detalle del pedido (1 y 2). Tres de los cinco flujos pasan por esa pantalla, y la venta completa la cruza tres veces. Ya tiene su prueba en frío fallida en #204 (E-037). Se rediseña por delegación, con su número en la [galería](11-galeria.md) para que Ignacio lo cambie cuando quiera (#127, #141, #227).

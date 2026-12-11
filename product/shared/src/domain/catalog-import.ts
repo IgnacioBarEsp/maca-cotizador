@@ -117,7 +117,7 @@ function parseRow(get: (column: string) => string): { draft: Omit<MaterialDraft,
   const unit = normalizeName(get('unidad'));
   if (!(RECIPE_UNITS as readonly string[]).includes(unit)) return { reason: `unidad «${get('unidad')}» no válida; usa ${RECIPE_UNITS.join(', ')}` };
   const price = parseMoney(get('precio_paquete'));
-  if (price === null) return { reason: `precio «${get('precio_paquete')}» no válido` };
+  if (price === null) return { reason: get('precio_paquete').trim() === '' ? 'falta el precio' : `precio «${get('precio_paquete')}» no válido` };
   const unitsText = get('unidades_por_paquete').trim();
   const units = unitsText === '' ? 1 : /^\d{1,6}$/.test(unitsText) ? Number(unitsText) : NaN;
   if (!Number.isInteger(units) || units < 1 || units > 100_000) return { reason: `unidades por paquete «${unitsText}» no válidas` };

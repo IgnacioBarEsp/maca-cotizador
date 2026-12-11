@@ -10,7 +10,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_CATALOG_CAPTURE_DIR;
-const demoDir = resolve(import.meta.dirname, '../../../landing/assets/fotos');
+const demoDir = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos');
 const demoFiles = [
   'demo-rosas-pastel.webp',
   'demo-girasoles.webp',

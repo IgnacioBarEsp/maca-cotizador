@@ -20,6 +20,11 @@ describe('importación del catálogo (CA-CAT-07)', () => {
     expect(result.drafts.length + result.invalid.length).toBe(result.rows);
   });
 
+  it('una fila sin precio dice «falta el precio» (P-04, #245)', () => {
+    const result = importCatalog('nombre,tipo,unidad,precio_paquete\nGerbera ficticia,flor,tallo,\nClavel ficticio,flor,tallo,  \n');
+    expect(result.invalid).toEqual([{ line: 2, reason: 'falta el precio' }, { line: 3, reason: 'falta el precio' }]);
+  });
+
   it('normaliza tipo, precio, sinónimos, factor y celdas entre comillas', () => {
     const [rose, foliage, card, , paper] = importCatalog(fixture).drafts;
     expect(rose).toMatchObject({ name: 'Rosa ficticia', packagePriceCents: 25000, unitsPerPackage: 10, seasonPriceCents: 32000, applyFactor: true, synonyms: ['rosa roja', 'rosa'] });

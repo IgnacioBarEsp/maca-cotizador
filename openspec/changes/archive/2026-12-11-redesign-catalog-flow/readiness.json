@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 245,
+  "change": "redesign-catalog-flow",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "openspec validate redesign-catalog-flow --strict: válido; OpenSpec local en modo estricto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, TLDR, línea base, diseño, delta, tareas, revisión de residencia, E-053 y galería P-04.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-053, la galería, 10 Flujos y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local · README del repositorio → residencia → protocolo 08, flujos 10 y galería 11 con la fila P-04.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local · El diseño distingue lo medido de lo pendiente; E-053 separa PASS, FAIL ajeno, SKIP y Minor aceptados y los recorridos usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local · App con 636 pruebas en 56 archivos, contrato de flujos incluido; Shared 116; TypeScript sin errores; test-catalog-flow (8 de 8), test-excel-import-recovery, test-bouquet-sheet, test-catalog-tabs y test-price-flow en Edge.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md · Revisión visual de P-04 A a 360 × 800 y 320 × 640 frente a la estructura A, los tokens y los patrones de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local · Edge a 360 × 800 y 320 × 640 con texto al 200 %, sin desplazamiento lateral; solo se corta un nombre de archivo más ancho que la línea.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles de App y Shared respecto de main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local · Barrido local del diff contra main por firmas de credenciales y claves privadas, sin coincidencias. Capturas e informes fuente fuera de Git.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-flow/proposal.md",
+      "justification": "Gate de propuesta sin FAIL para #245.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-flow/proposal.md",
+      "justification": "Interfaz, lógica cliente de la carga y su deshacer, un mensaje del dominio de importación y documentación. Formato del CSV, esquema y Worker vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local",
+      "justification": "El protocolo 08, la galería 11, el mapa 10 y el delta conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-flow/design.md",
+      "justification": "Ajustes respecto de la maqueta A y alcance de «Deshacer» documentados; el recorrido test-quote-entry desfasado por #208 queda anotado.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md",
+      "justification": "La estructura A se cotejó con las capturas de implementación tomadas tras las correcciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md",
+      "justification": "Edge verificó nombres hablados por fila, región viva del aviso, objetivos de 48 px y el regreso del selector. El lector de pantalla real queda en SKIP para el lote de APK, según E-037 y E-039.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local",
+      "justification": "test-excel-import-recovery cubre cancelar, archivo de más de 2 MB, ilegible, lectura tardía y lista sin filas válidas; una prueba unitaria cubre la carga detenida a medias. La carga escribe en local, sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md",
+      "justification": "Contexto limpio, código y diseño: 0 Blocker, 1 Major, 8 Minor, 2 Question. M1 y Minor 1 a 5 corregidos en be6b5af; Minor 6 a 8 aceptados con su razón.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR; el catálogo y los ramos guardados no cambian de forma y la carga de tres pasos vuelve.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-catalog-flow/design.md#evidencia-local",
+    "justification": "Copia aislada de 1213419 con 629 pruebas en 56 archivos. El cambio no añade campos guardados."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-053-catalog-flow-p04-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

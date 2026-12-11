@@ -1,6 +1,9 @@
 // «Catálogo» (alternativa B, ronda 4, #120): pestañas accesibles «Ramos» e «Insumos» arriba, buscador compartido,
 // cuadrícula fotográfica de columnas parejas en ambos lados con desplazamiento vertical independiente, «+» directo
 // para el lado activo, «Cargar desde Excel» y disponibilidad al final, y dos puntos indicadores al pie.
+// P-04 A (#245): «Cargar desde Excel» abre el selector del sistema; lo que entra vuelve primero en Insumos, marcado
+// «Nuevo», con «Deshacer» y «Agregar» para cada fila que quedó fuera. Ambos viven hasta salir de Catálogo o la
+// siguiente carga.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   FlatList, Platform, ScrollView, StyleSheet, Text, View,
@@ -8,13 +11,14 @@ import {
 } from 'react-native';
 import { searchMaterials } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
-import type { MaterialRecord, ModelRecord } from '../catalog/repository';
+import { undoImport, type MaterialRecord, type ModelRecord } from '../catalog/repository';
 import { playSound } from '../platform/sounds';
 import type { SessionApi } from '../shell/useSession';
 import { Icon, bouquetFor } from './art';
-import { ImportScreen } from './ImportScreen';
+import { loadHeadline, newFirst, skippedLine, undoNotice } from './catalogLoad';
+import { ImportScreen, pickSheetFile, releaseOnReturn, type ImportStart, type SheetLoad } from './ImportScreen';
 import { InsumoScreen } from './InsumoScreen';
-import { Empty, Photo, SearchBox, Tap, Toggle, scalableSize, useReducedMotion } from './kit';
+import { Empty, Photo, SearchBox, Tap, TextAction, Toggle, scalableSize, useReducedMotion } from './kit';
 import { basePriceOf, recipeSummary, unitWord } from './labels';
 import { RamoScreen } from './RamoScreen';
 import { cappedSize, LARGE_TEXT, useTextScale } from './textScale';
@@ -23,7 +27,8 @@ import { useImage } from './useImage';
 
 export type CatalogTab = 'ramos' | 'insumos';
 const HIDDEN_SIDE_DELAY_MS = 400;
-type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null } | { kind: 'importar' };
+type View_ = null | { kind: 'ramo'; model: ModelRecord | null } | { kind: 'insumo'; material: MaterialRecord | null; name?: string }
+  | { kind: 'importar'; start: ImportStart };
 
 const TABS: readonly { id: CatalogTab; label: string; addLabel: string }[] = [
   { id: 'ramos', label: 'Ramos', addLabel: 'Agregar un ramo' },
@@ -83,6 +88,13 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const [query, setQuery] = useState('');
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState('');
+  // The last sheet load: its new supplies go first marked «Nuevo», with «Deshacer» and the rows that stayed out. It
+  // lives while Catálogo is open (leaving the tab unmounts it) and the next load replaces it (P-04, #245).
+  const [lastLoad, setLastLoad] = useState<SheetLoad | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const picking = useRef(false);
+  const pickerRelease = useRef<(() => void) | null>(null);
+  const addingSkipped = useRef<number | null>(null);
   const [pagerWidth, setPagerWidth] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
   // Opening Catálogo prepares only the visible side's photos; the hidden side's grid mounts a moment later, or as soon
@@ -116,6 +128,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     if (scrollTimer.current) clearTimeout(scrollTimer.current);
     if (programmaticTimer.current) clearTimeout(programmaticTimer.current);
     if (restoreTimer.current) clearTimeout(restoreTimer.current);
+    pickerRelease.current?.();
   }, []);
 
   useEffect(() => {
@@ -175,9 +188,58 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
 
   if (!catalog) return null;
 
-  const finish = (text: string) => {
+  const finish = (text: string, load?: SheetLoad) => {
+    const skippedLineAdded = addingSkipped.current;
+    addingSkipped.current = null;
+    if (load) {
+      // The load shows itself in Insumos, first and marked, so the text notice would only repeat it; a load stopped
+      // half way says why above what entered (review Minor 1).
+      setLastLoad(load);
+      setNotice(load.stopped ?? '');
+      setOpen(null);
+      scrollOffsets.current.insumos = 0;
+      setTab('insumos');
+      setBothSides(true);
+      return;
+    }
+    // A row that stayed out and was then saved by hand leaves the list of what stayed out.
+    if (skippedLineAdded !== null && text !== '') {
+      setLastLoad((current) => current && { ...current, skipped: current.skipped.filter((entry) => entry.line !== skippedLineAdded) });
+    }
     setNotice(text);
     setOpen(null);
+  };
+
+  // The picker opens inside the tap (a browser blocks it otherwise) and the plan arrives already read. A cancelled
+  // picker opens the same screen empty, where the florist can choose again, load the whole catalog or paste cells.
+  const openImport = () => {
+    if (picking.current) return;
+    picking.current = true;
+    // A picker closed without any event never settles the promise: coming back to the page frees the button (Minor 2).
+    pickerRelease.current?.();
+    pickerRelease.current = releaseOnReturn(() => { picking.current = false; });
+    pickSheetFile()
+      .then((file) => openSheet({ kind: 'importar', start: file ? { kind: 'file', file } : { kind: 'empty' } }))
+      .catch(() => openSheet({ kind: 'importar', start: { kind: 'empty', error: 'No pude leer el archivo. Elígelo otra vez o pega tus celdas.' } }))
+      .finally(() => {
+        picking.current = false;
+        pickerRelease.current?.();
+        pickerRelease.current = null;
+      });
+  };
+
+  const undoLoad = async () => {
+    if (!lastLoad || undoing) return;
+    setUndoing(true);
+    try {
+      const result = await api.change((deps) => undoImport(deps, lastLoad.created));
+      if (result) {
+        setLastLoad(null);
+        setNotice(undoNotice(result.removed, result.kept));
+      }
+    } finally {
+      setUndoing(false);
+    }
   };
 
   const selectTab = (next: CatalogTab, focusTab = false) => {
@@ -253,7 +315,10 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
   const ramos = searchMaterials(models.filter((model) => showHidden || model.active).map((model) => ({ ...model, synonyms: [] })), query)
     .map((entry) => models.find((model) => model.id === entry.id))
     .filter((model): model is ModelRecord => model !== undefined);
-  const insumos = searchMaterials(materials.filter((material) => showHidden || material.active), query);
+  const liveIds = new Set(materials.map((material) => material.id));
+  const newIds = (lastLoad?.created ?? []).map((entry) => entry.id).filter((id) => liveIds.has(id));
+  const newSet = new Set(newIds);
+  const insumos = newFirst(searchMaterials(materials.filter((material) => showHidden || material.active), query), newIds);
 
   const activeMeta = TABS[activeIndex]!;
   const trimmedQuery = query.trim();
@@ -265,7 +330,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
         instant
         style={styles.toolRow}
         accessibilityLabel="Cargar desde Excel"
-        onPress={() => openSheet({ kind: 'importar' })}
+        onPress={openImport}
       >
         <Text style={styles.excelText}>Cargar desde Excel</Text>
         <Icon name="chevron" size={16} tint={color.blue} />
@@ -283,12 +348,41 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
     <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>
   ) : null);
 
+  // Over what entered: how many and from where, «Deshacer» beside it, and each row that stayed out with «Agregar».
+  // With large text the action goes right under its line, so the line keeps the width (rule 4).
+  const stacked = fontScale >= LARGE_TEXT;
+  const loadFor = (side: CatalogTab) => {
+    if (side !== 'insumos' || side !== tab || !lastLoad || (newIds.length === 0 && lastLoad.skipped.length === 0)) return noticeFor(side);
+    return (
+      <View style={styles.load}>
+        {noticeFor(side)}
+        {newIds.length > 0 && (
+          <View style={[styles.loadRow, stacked && styles.loadRowStacked]}>
+            <Text style={[styles.loadText, stacked && styles.loadTextStacked]} accessibilityLiveRegion="polite">{loadHeadline(newIds.length, lastLoad.sourceLabel)}</Text>
+            <TextAction label={undoing ? 'Deshaciendo…' : 'Deshacer'} disabled={undoing}
+              accessibilityLabel={`Deshacer la carga de ${lastLoad.sourceLabel}`} onPress={() => void undoLoad()} />
+          </View>
+        )}
+        {lastLoad.skipped.map((entry) => (
+          <View key={entry.line} style={[styles.loadRow, stacked && styles.loadRowStacked]}>
+            <Text style={[styles.skippedText, stacked && styles.loadTextStacked]}>{skippedLine(entry)}</Text>
+            <TextAction label="Agregar" accessibilityLabel={entry.name ? `Agregar ${entry.name}` : `Agregar la fila ${entry.line}`}
+              onPress={() => {
+                addingSkipped.current = entry.line;
+                openSheet({ kind: 'insumo', material: null, name: entry.name ?? '' });
+              }} />
+          </View>
+        ))}
+      </View>
+    );
+  };
+
   const subScreen = open?.kind === 'ramo'
     ? <RamoScreen key={open.model?.id ?? 'nuevo'} api={api} model={open.model} onDone={finish} onQuote={onQuote} onGuardChange={onGuardChange} />
     : open?.kind === 'insumo'
-      ? <InsumoScreen api={api} material={open.material} onDone={finish} />
+      ? <InsumoScreen api={api} material={open.material} initialName={open.name} onDone={finish} />
       : open?.kind === 'importar'
-        ? <ImportScreen api={api} onDone={finish} />
+        ? <ImportScreen api={api} start={open.start} onDone={finish} />
         : null;
 
   return (
@@ -449,6 +543,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                       <InsumoCard
                         api={api}
                         material={item}
+                        fresh={newSet.has(item.id)}
                         width={cardWidth}
                         onPress={() => openSheet({ kind: 'insumo', material: item })}
                       />
@@ -459,7 +554,7 @@ export function CatalogScreen({ api, onQuote, onGuardChange }: {
                       ? <Text style={styles.empty}>Sin coincidencias en Insumos.</Text>
                       : <Empty title="Tu catálogo está vacío" art="cream" />
                   }
-                  ListHeaderComponent={noticeFor('insumos')}
+                  ListHeaderComponent={loadFor('insumos')}
                   ListFooterComponent={renderTools}
                 />
               )}
@@ -502,19 +597,20 @@ export function CatalogRamoCard({ api, model, price, detail, onPress, width }: {
   );
 }
 
-function InsumoCard({ api, material, onPress, width }: {
-  api: SessionApi; material: MaterialRecord; onPress: () => void; width: number;
+function InsumoCard({ api, material, onPress, width, fresh = false }: {
+  api: SessionApi; material: MaterialRecord; onPress: () => void; width: number; fresh?: boolean;
 }) {
   const uri = useImage(api, material.photoKey);
   const photoHeight = Math.round(width * 1.1);
   const hasPrice = hasPackagePrice(material);
   const detail = insumoDetail(material);
-  const spoken = `${material.name}${hasPrice ? `, ${formatMoney(material.packagePriceCents)}` : ', Falta precio'}${!material.active ? ', No disponible' : ''}`;
+  const spoken = `${material.name}${fresh ? ', Nuevo' : ''}${hasPrice ? `, ${formatMoney(material.packagePriceCents)}` : ', Falta precio'}${!material.active ? ', No disponible' : ''}`;
   return (
     <Tap onPress={onPress} accessibilityLabel={spoken} style={styles.card}>
       <Photo uri={uri} fallback={{ material: material.kind }} height={photoHeight} style={styles.cardPhoto} />
       <Text style={styles.cardName}>{material.name}</Text>
       <Text style={styles.cardNote}>
+        {fresh && <Text style={styles.cardNew}>{'Nuevo · '}</Text>}
         {hasPrice ? (
           <>
             <Text style={styles.cardPrice}>{formatMoney(material.packagePriceCents)}</Text>
@@ -562,6 +658,15 @@ const styles = StyleSheet.create({
   cardNote: { marginTop: 2, fontFamily: fontAssets.sans, fontSize: scalableSize(12), lineHeight: scalableSize(17), color: color.muted },
   cardPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(16), lineHeight: scalableSize(20), color: color.ink },
   cardWarning: { fontFamily: fontAssets.sansSemibold, color: color.danger },
+  cardNew: { fontFamily: fontAssets.sans, color: color.ink },
+  load: { marginBottom: space.sm, gap: space.xs },
+  // The action stays beside its line, at the right; with large text the line keeps the width and the action goes
+  // right under it, still next to what it moves (rule 4).
+  loadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  loadRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
+  loadText: { flex: 1, minWidth: 0, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.ink },
+  loadTextStacked: { flex: 0, alignSelf: 'stretch' },
+  skippedText: { flex: 1, minWidth: 0, fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.text },
   empty: { marginVertical: space.xl, fontFamily: fontAssets.sans, fontSize: scalableSize(14), lineHeight: scalableSize(20), color: color.muted },
   tools: { marginTop: space.lg, borderTopWidth: 1, borderTopColor: color.line },
   toolRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TARGET, gap: space.sm },

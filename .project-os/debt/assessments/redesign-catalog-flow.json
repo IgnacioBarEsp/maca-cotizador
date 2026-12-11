@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-catalog-flow",
+  "date": "2026-12-10",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Catálogo P-04 A (#245): carga desde Excel en una pantalla, lo nuevo marcado con «Deshacer» y cotizar desde la ficha del ramo. El Major y los Minor 1 a 5 de la revisión adversarial se corrigieron en be6b5af. Minor 6 y 7 son decisiones de diseño y el 8 es un riesgo que ya tenía «Borrar»; aceptados en E-053, no son deuda técnica de este cambio. Se corrigió la ruta de la foto en test-quote-entry.mjs; ese recorrido sigue desfasado en main por el título que #208 quitó, ajeno a P-04. TalkBack y el S21 siguen en SKIP para el lote de APK, como en E-037 y E-039."
+}

@@ -117,8 +117,11 @@ function SizedInput({ textStyle, invalid, inputRef, bare = false, value, placeho
   );
 }
 
-export function InsumoScreen({ api, material, onDone }: { api: SessionApi; material: MaterialRecord | null; onDone: (notice: string) => void }) {
-  const [name, setName] = useState(material?.name ?? '');
+export function InsumoScreen({ api, material, initialName = '', onDone }: {
+  api: SessionApi; material: MaterialRecord | null; initialName?: string; onDone: (notice: string) => void;
+}) {
+  // «Agregar» on a row a sheet load left out opens a new supply with that row's name already written (#245).
+  const [name, setName] = useState(material?.name ?? initialName);
   const [kind, setKind] = useState<Kind>((material?.kind as Kind) ?? 'flor');
   const [unit, setUnit] = useState<Unit>((material?.recipeUnit as Unit) ?? 'tallo');
   const [byPackage, setByPackage] = useState<Buy>((material?.unitsPerPackage ?? 1) > 1 ? 'paquete' : 'pieza');
@@ -136,7 +139,7 @@ export function InsumoScreen({ api, material, onDone }: { api: SessionApi; mater
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [base] = useState(() => (material ? materialInputOf(material) : undefined));
   const [attempted, setAttempted] = useState(false);
-  const [panel, setPanel] = useState<Panel>(null);
+  const [panel, setPanel] = useState<Panel>(material === null && initialName !== '' ? 'price' : null);
   const [allUnits, setAllUnits] = useState(false);
   const [more, setMore] = useState(false);
   const [leaving, setLeaving] = useState(false);
