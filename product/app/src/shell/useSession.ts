@@ -27,6 +27,7 @@ import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
+import { createLastPullStore, syncChangedView } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -102,6 +103,9 @@ export function useSession() {
   const preferences = useSyncExternalStore(phonePreferences.subscribe, phonePreferences.getSnapshot, phonePreferences.getSnapshot);
   const specialDates = useSyncExternalStore(phoneSpecialDates.subscribe, phoneSpecialDates.getSnapshot, phoneSpecialDates.getSnapshot);
   const [report, setReport] = useState<SyncReport | null>(null);
+  // The report the screens show, read by the poll to tell a quiet pass from one that changed something (#233).
+  const shownReport = useRef<SyncReport | null>(null);
+  const [lastPull] = useState(createLastPullStore);
   const [web, setWeb] = useState<WebInfo | null>(null);
   const [message, setMessage] = useState('');
   const [lockNote, setLockNote] = useState('');
@@ -160,8 +164,10 @@ export function useSession() {
 
   const refresh = useCallback(async (current: Session) => {
     const loaded = await readSessionSnapshot(current);
-    if (sessionRef.current === current) setSnapshot(loaded);
-  }, []);
+    if (sessionRef.current !== current) return;
+    setSnapshot(loaded);
+    lastPull.set(loaded.lastPullAt);
+  }, [lastPull]);
 
   const adopt = useCallback(
     async (next: Session, previous = sessionRef.current): Promise<boolean> => {
@@ -172,13 +178,16 @@ export function useSession() {
       const loaded = await readSessionSnapshot(next);
       if (sessionRef.current !== previous) return false;
       sessionRef.current = next;
+      // The first sync of a new identity always redraws.
+      shownReport.current = null;
       // Publish the new identity and its data together, including when the store object stays the same.
       setSnapshot(loaded);
+      lastPull.set(loaded.lastPullAt);
       void refreshReminders(next);
       void refreshSpecialDateReminders();
       return true;
     },
-    [refreshReminders, refreshSpecialDateReminders],
+    [refreshReminders, refreshSpecialDateReminders, lastPull],
   );
 
   const open = useCallback(
@@ -311,13 +320,19 @@ export function useSession() {
   }, [phase, requestUnlock]);
 
   const run = useCallback(
-    async (work: (current: Session) => Promise<void>, { background = false, dataScope }: { background?: boolean; dataScope?: string } = {}): Promise<boolean> => {
+    async (
+      work: (current: Session) => Promise<void>,
+      { background = false, dataScope, redraw }: { background?: boolean; dataScope?: string; redraw?: () => boolean } = {},
+    ): Promise<boolean> => {
       const current = sessionRef.current;
       if (dataScope !== undefined && dataScope !== current?.dataScope) throw new LocalWriteScopeError();
       if (!current) return false;
       // A background sync keeps the last message, so an error of the florist's own save stays visible.
       if (!background) setMessage('');
-      const result = await runSessionAction(() => work(current), () => refresh(current));
+      // `redraw` lets a quiet poll skip reading every record again and redrawing the screens (#233).
+      const result = await runSessionAction(() => work(current), async () => {
+        if (!redraw || redraw()) await refresh(current);
+      });
       if (dataScope !== undefined && dataScope !== sessionRef.current?.dataScope) throw new LocalWriteScopeError();
       if (!result.ok) {
         if (result.error instanceof LocalWriteScopeError) {
@@ -338,13 +353,27 @@ export function useSession() {
     // Concurrent triggers (timer, foreground, a fresh change) share one run.
     if (syncing.current) return;
     syncing.current = true;
+    // A pass that fails or stops early redraws as before; only a complete pass with nothing new keeps the screens.
+    let quiet = false;
     try {
       await run(async (current) => {
+        const ordersBefore = await current.engine.ordersEnabled();
         const result = await current.engine.sync();
         if (sessionRef.current !== current) return;
-        if (result.state === 'synced') void refreshReminders(current);
         // Photos travel apart from the records: after the records sync, the queued photos are uploaded.
-        if (current.images && result.state === 'synced') await uploadQueued(current.store, current.images);
+        const photos = current.images && result.state === 'synced' ? await uploadQueued(current.store, current.images) : null;
+        const ordersAfter = await current.engine.ordersEnabled();
+        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
+        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
+        if (!syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
+          // Nothing new (#233): no reading every record, no redraw, no new reminder plan. Only the time moves.
+          const lastPullAt = await current.store.getMeta(META.lastPullAt);
+          if (sessionRef.current === current) lastPull.set(lastPullAt);
+          quiet = true;
+          return;
+        }
+        if (result.state === 'synced') void refreshReminders(current);
+        shownReport.current = result;
         setReport(result);
         if (result.state === 'revoked') {
           // The engine already wiped the local data; the credential goes too.
@@ -356,13 +385,11 @@ export function useSession() {
           setMessage('Este teléfono se desconectó de tu cuenta y se borró lo guardado en él.');
           return;
         }
-        if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
-        if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
-      }, { background: true });
+      }, { background: true, redraw: () => !quiet });
     } finally {
       syncing.current = false;
     }
-  }, [run, adopt, refreshReminders]);
+  }, [run, adopt, refreshReminders, lastPull]);
 
   const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const syncSoon = useCallback(() => {
@@ -562,7 +589,8 @@ export function useSession() {
     quoteData: snapshot?.quoteData ?? null,
     orderData: snapshot?.orderData ?? null,
     ordersEnabled: snapshot?.ordersEnabled ?? false,
-    lastPullAt: snapshot?.lastPullAt ?? null,
+    /** Time of the last sync with the account; a quiet poll moves it without redrawing the screens (#233). */
+    lastPull,
     reminderStatus,
     preferences,
     remindersSupported: orderNotificationPlatform.supported,

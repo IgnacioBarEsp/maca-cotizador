@@ -1,0 +1,56 @@
+import type { SyncReport } from '../../../shared/src/protocol/engine';
+
+/** What one sync pass did, as the 12 s poll sees it (#233). */
+export interface SyncPass {
+  report: SyncReport;
+  /** The report the screens show now; null before the first sync of the session. */
+  shown: SyncReport | null;
+  ordersBefore: boolean;
+  ordersAfter: boolean;
+  photos: { uploaded: number; rejected: number } | null;
+}
+
+/**
+ * Whether a sync pass changed what the screens show. Only then are the records read again and the screens redrawn:
+ * with 150 orders a full read and redraw took about 200 ms every 12 s. Sends, downloads, conflicts, failures, records
+ * gone, a new epoch, a change of orders permission, an uploaded or rejected photo, a new sync state or a new count of
+ * pending changes all count as a change.
+ */
+export function syncChangedView({ report, shown, ordersBefore, ordersAfter, photos }: SyncPass): boolean {
+  return report.pushed > 0
+    || report.pulled > 0
+    || report.conflicts > 0
+    || report.failed > 0
+    || report.gone > 0
+    || report.epochChanged
+    || ordersBefore !== ordersAfter
+    || (photos !== null && (photos.uploaded > 0 || photos.rejected > 0))
+    || shown === null
+    || shown.state !== report.state
+    || shown.pending !== report.pending;
+}
+
+/**
+ * The time of the last sync with the account, kept apart from the session snapshot: a quiet poll moves it without
+ * redrawing every screen, and only the line that shows it subscribes.
+ */
+export function createLastPullStore() {
+  let value: string | null = null;
+  const listeners = new Set<() => void>();
+  return {
+    get: (): string | null => value,
+    set(next: string | null) {
+      if (next === value) return;
+      value = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
+export type LastPullStore = ReturnType<typeof createLastPullStore>;
