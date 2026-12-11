@@ -10,7 +10,7 @@ const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const captureDir = process.env.MACA_QUOTE_ENTRY_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const photo = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp');
 const temp = await realpath(tmpdir());
 const folder = await mkdtemp(join(temp, 'maca-quote-entry-'));
 
@@ -165,7 +165,7 @@ try {
 
   // 1. Reposo en Cotizar A sin barra de marca (360x800 y 320x560).
   await page.goto(url + '/?photo');
-  await text('¿Qué vamos a cotizar hoy?').waitFor();
+  await text('¿Qué cotizamos hoy?').waitFor();
   assert.equal(await page.getByLabel(/MACA D'tallitos florales/).count(), 0, 'Cotizar no debe montar BrandBar');
   await waitLoadedPhotos();
   const sizesDefault = await imgSizesByLabel();
@@ -202,7 +202,7 @@ try {
 
   await page.setViewportSize({ width: 320, height: 560 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-  const dateState320 = await text(' · Por responder · 03/12').boundingBox();
+  const dateState320 = await text(' · Por responder · 3 de diciembre').boundingBox();
   const price320 = await page.getByText('$520.00', { exact: true }).first().boundingBox();
   assert(dateState320 && price320, 'Estado/fecha y precio deben tener geometría visible');
   assert(dateState320.width >= 100 && dateState320.x + dateState320.width <= 320, 'Estado y fecha deben permanecer completos dentro de 320 px');
@@ -228,7 +228,7 @@ try {
   await page.goto(url + '/?photo&long-price');
   await waitLoadedPhotos();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= 320), true);
-  const longMeta320 = await text(' · Por responder · 03/12').boundingBox();
+  const longMeta320 = await text(' · Por responder · 3 de diciembre').boundingBox();
   const longPrice320 = await page.getByText('$9,999,999,999.99', { exact: true }).first().boundingBox();
   assert(longMeta320 && longPrice320, 'Estado/fecha y precio largo deben ser visibles a 320 px');
   assert(longMeta320.width >= 100 && longMeta320.x + longMeta320.width <= 320, 'Estado y fecha completos con precio largo a 320 px');
@@ -270,7 +270,7 @@ try {
   assert.equal(await historySearch.inputValue(), '');
   await text('Cotización ya aceptada').waitFor();
   await button('Regresar a Cotizar').click();
-  await text('¿Qué vamos a cotizar hoy?').waitFor();
+  await text('¿Qué cotizamos hoy?').waitFor();
 
   // 3. Pedidos y Catálogo abren directo en su contenido sin BrandBar.
   await tab('Pedidos').click();

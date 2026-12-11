@@ -11,7 +11,7 @@ import { test } from 'node:test';
 const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captures = process.env.MACA_PRICE_CAPTURE_DIR;
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const photo = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp');
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
 
 async function customizeNotifications(project) {

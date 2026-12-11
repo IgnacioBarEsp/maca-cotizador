@@ -11,7 +11,7 @@ const edge = process.env.MACA_EDGE_BINARY ?? 'C:/Program Files (x86)/Microsoft/E
 const playwright = process.env.MACA_PLAYWRIGHT_MODULE;
 const captures = process.env.MACA_CLIENT_CAPTURE_DIR;
 const { chromium } = await import(playwright ? pathToFileURL(resolve(playwright)).href : 'playwright');
-const photo = resolve(import.meta.dirname, '../../../landing/assets/fotos/demo-rosas-pastel.webp');
+const photo = resolve(import.meta.dirname, '../../../docs/residencia/landing-archivo/assets/fotos/demo-rosas-pastel.webp');
 
 // The leaked data and the version without an underline exist only in the sandbox bundle.
 async function customizeClientAudit(project) {
@@ -19,8 +19,7 @@ async function customizeClientAudit(project) {
   const original = await readFile(path, 'utf8');
   const list = '<View style={styles.list}>';
   const profile = '<View>\n      {name}';
-  const underline = 'borderBottomColor: color.clientEditable,';
-  assert.ok(original.includes(list) && original.includes(profile) && original.includes(underline));
+  assert.ok(original.includes(list) && original.includes(profile));
   const helper = [
     'function workshopLabel(values: { total: number; balance: number; reference: string; situation: string }) {',
     "  return '$' + (values.total / 100) + ' Saldo $' + (values.balance / 100) + ' ' + values.reference + ' ' + values.situation;",
@@ -34,9 +33,15 @@ async function customizeClientAudit(project) {
     '}',
   ].join('\n');
   const example = original.replace(list, list + '\n      <FixtureLeak />')
-    .replace(profile, '<View>\n      <FixtureLeak />\n      {name}')
-    .replace(underline, "borderBottomColor: new URLSearchParams(location.search).has('solo-lapiz') ? 'transparent' : color.clientEditable,");
+    .replace(profile, '<View>\n      <FixtureLeak />\n      {name}');
   await writeFile(path, example + '\n' + helper + '\n');
+  // The house underline of a value edited in place lives in the kit and is drawn with text-decoration (A-07, #208).
+  const kitPath = join(project, 'src/ui/kit.tsx');
+  const kit = await readFile(kitPath, 'utf8');
+  const underline = "textDecorationLine: 'underline', textDecorationColor: color.clientEditable,";
+  assert.ok(kit.includes(underline));
+  await writeFile(kitPath, kit.replace(underline,
+    "textDecorationLine: new URLSearchParams(location.search).has('solo-lapiz') ? 'none' : 'underline', textDecorationColor: color.clientEditable,"));
   const backPath = join(project, 'src/ui/back.tsx');
   const back = await readFile(backPath, 'utf8');
   assert.ok(back.includes("BackHandler.addEventListener('hardwareBackPress',"));
@@ -94,7 +99,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
     const canalWhatsApp = button('Editar canal, Te contacta por WhatsApp');
     const fieldBox = (label) => page.getByRole('textbox', { name: label, exact: true });
     const pencil = (within) => within.locator('svg:has(path[d^="M4 16l-1 5"])');
-    const bow = (within) => within.locator('svg:has(path[d^="M 32,30 C 19,12"])');
+    const bow = (within) => within.locator('svg:has(path[d^="M 29.6,24.2 Q 32,22.8"])');
     const channelWindow = page.getByTestId('client-channel-window');
     const openClients = async (reading = '') => {
       await page.goto(url + reading);
@@ -181,7 +186,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       for (const [example, control] of [['Te contacta por', 'Te contacta por'], ['Teléfono', 'Editar teléfono'], ['Nota', 'Agregar nota']]) {
         const placeholder = button(control);
         assert.equal(await placeholder.isEnabled(), false);
-        assert.ok(await placeholder.getByText(example, { exact: true }).evaluate((node) => parseFloat(getComputedStyle(node).borderBottomWidth) > 0));
+        assert.ok(await placeholder.getByText(example, { exact: true }).evaluate((node) => getComputedStyle(node).textDecorationLine === 'underline'));
         await target(placeholder);
         const position = (await placeholder.boundingBox()).y;
         assert.ok(position > y);
@@ -208,7 +213,8 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       assert.equal(await ribbon, '62.5%');
       assert.equal(await button('Editar ficha').count(), 0);
       for (const locator of [clientsBack, name, note, canalWhatsApp, button('Editar teléfono, 55 5000 0001'), button('Escribir'), button('Llamar'), newQuote]) await target(locator);
-      assert.ok(await note.getByText('Prefiere peonías blancas').evaluate((node) => getComputedStyle(node).borderBottomColor === 'rgb(125, 138, 150)'));
+      assert.ok(await note.getByText('Prefiere peonías blancas').evaluate((node) => getComputedStyle(node).textDecorationLine === 'underline'
+        && getComputedStyle(node).textDecorationColor === 'rgb(125, 138, 150)'));
       const order = button('Peonías de papel, 30 de noviembre, Pedido');
       const quote = button('Tulipanes de muestra, 2 de noviembre, Cotización');
       for (const row of [order, quote]) await target(row);
@@ -236,11 +242,12 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await assertNoForm();
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).font), serif);
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
-      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).borderBottomColor), 'rgb(46, 74, 99)');
-      const writing = await nameBox.boundingBox();
+      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).borderBottomColor), 'rgb(125, 138, 150)');
+      // Since #208 the field is as tall as its text plus the 3 px to the line; the row around it is what stays put.
+      const writing = await nameBox.locator('..').boundingBox();
       assert.equal(writing.y, resting.y);
       assert.equal(writing.height, resting.height);
-      await target(nameBox);
+      await target(nameBox.locator('..'));
       await capture('edge-ficha-nombre-en-edicion');
       const before = await clientState();
       await nameBox.fill(' ');
@@ -441,8 +448,11 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
           assert.equal(await icon.count(), 1);
           assert.equal(await icon.getAttribute('width'), '14');
           assert.equal(await icon.locator('path').first().getAttribute('stroke'), '#2E4A63');
-          const border = await control.getByText(label, { exact: true }).evaluate((node) => getComputedStyle(node).borderBottomColor);
-          assert.equal(border, underlined ? 'rgb(125, 138, 150)' : 'rgba(0, 0, 0, 0)');
+          const line = await control.getByText(label, { exact: true }).evaluate((node) => {
+            const style = getComputedStyle(node);
+            return [style.textDecorationLine, style.textDecorationColor];
+          });
+          assert.deepEqual(line, [underlined ? 'underline' : 'none', 'rgb(125, 138, 150)']);
         }
         await capture(underlined ? 'edge-ficha-d12-subrayado-lapiz' : 'edge-ficha-d12-solo-lapiz');
       }

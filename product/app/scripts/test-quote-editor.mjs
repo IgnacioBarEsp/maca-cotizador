@@ -291,7 +291,7 @@ test('Editor de cotización en Edge a 360 × 800', { timeout: 180_000 }, async (
       await sale.scrollIntoViewIfNeeded();
       await capture('edge-clienta');
       await sale.click();
-      const saleBack = button('Regresar a Pedidos');
+      const saleBack = button('Regresar a Cotización');
       await saleBack.waitFor();
       const before = await page.evaluate(() => globalThis.editorState());
       await saleBack.click();
