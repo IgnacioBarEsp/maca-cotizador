@@ -25,6 +25,7 @@ import { clearCredential, readCredential, saveCredential } from '../platform/vau
 import { HttpTransport, UnlinkedTransport } from '../sync/http-transport';
 import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
+import { planLink, readLocalLink, UID_META } from './accountLink';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
 
@@ -33,7 +34,6 @@ const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?
 const FIREBASE_API_KEY = process.env.EXPO_PUBLIC_FIREBASE_API_KEY ?? '';
 const LOCAL_IDENTITY = { deviceId: 'local', deviceCode: 'L0' };
 export const LOCAL_AUTHOR = 'local';
-const UID_META = 'uid';
 const updateReminders = createReminderController(orderNotificationPlatform);
 const updateSpecialDateReminders = createSpecialDateReminderController(specialDateNotificationPlatform);
 const LOCK_AFTER_MS = 5 * 60 * 1000;
@@ -63,12 +63,11 @@ export interface WebInfo {
 }
 
 async function startSession(store: RecordStore, dataScope = Crypto.randomUUID()): Promise<Session> {
-  const deviceId = await store.getMeta('deviceId');
-  const deviceCode = await store.getMeta('deviceCode');
-  const credential = await readCredential(store);
+  const local = await readLocalLink(store, readCredential);
   const newId = () => Crypto.randomUUID();
-  if (deviceId && deviceCode && credential) {
-    let deviceCredential = credential;
+  if (local.kind === 'linked') {
+    const { deviceId, deviceCode } = local;
+    let deviceCredential = local.credential;
     const transport = new HttpTransport(API_BASE, () => deviceCredential);
     const author = (await store.getMeta(UID_META)) ?? LOCAL_AUTHOR;
     const engine = new SyncEngine(store, transport, { deviceId, deviceCode }, newId);
@@ -449,10 +448,19 @@ export function useSession() {
             installId = Crypto.randomUUID();
             await current.store.setMeta({ installId });
           }
+          const plan = planLink({
+            deviceId,
+            syncState: await current.store.getMeta(META.syncState),
+            canRenew: Boolean(current.renewCredential),
+            storedUid: await current.store.getMeta(UID_META),
+            signedInUid: null,
+            unsent: 0,
+            discardUnsent: false,
+          });
           // Renew on the same engine so neither a sync with the old credential nor a new queue can race it.
-          if (deviceId && current.renewCredential && (await current.store.getMeta(META.syncState)) === 'needs_password') {
+          if (plan.kind === 'renew' && current.renewCredential) {
             await current.renewCredential(async () => {
-              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: deviceId, installId });
+              const linked = await linkDevice(API_BASE, idToken, { relinkDeviceId: plan.deviceId, installId });
               if (sessionRef.current !== current) throw new LocalWriteScopeError();
               current.engine.assertWritable();
               await saveCredential(current.store, linked.credential);
