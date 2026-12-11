@@ -688,12 +688,12 @@ function FinalPrice({ draft, amount, invalid, busy, onChangeAmount }: {
 }
 
 /** «Presupuesto $500.00 · te pasas $280.00»: what the client has, and how far the price goes over it (#48, P-09). */
-// At 200 % it wraps between words only: a no-break space keeps each amount with its words (Orquestador, #48).
+// At 200 % «Presupuesto» and its amount do not fit in one line of 320 dp, so it wraps at any space; an amount has none (#48).
 function BudgetLine({ budgetCents, finalPriceCents }: { budgetCents: number; finalPriceCents: number | null }) {
   const over = finalPriceCents === null ? 0 : finalPriceCents - budgetCents;
   return (
     <Text style={[type.body, styles.gain]} testID="quote-budget" accessibilityLiveRegion="polite">
-      {'Presupuesto\u00a0' + formatMoney(budgetCents)}{over > 0 && <Text style={styles.over}>{' · te pasas\u00a0' + formatMoney(over)}</Text>}
+      {'Presupuesto ' + formatMoney(budgetCents)}{over > 0 && <Text style={styles.over}>{' · te pasas ' + formatMoney(over)}</Text>}
     </Text>
   );
 }
