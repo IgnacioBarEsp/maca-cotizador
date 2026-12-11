@@ -1,3 +1,4 @@
+import { localDate } from '../../../shared/src/domain/quote';
 import type { SyncReport } from '../../../shared/src/protocol/engine';
 
 /** What one sync pass did, as the 12 s poll sees it (#233). */
@@ -28,6 +29,15 @@ export function syncChangedView({ report, shown, ordersBefore, ordersAfter, phot
     || shown === null
     || shown.state !== report.state
     || shown.pending !== report.pending;
+}
+
+/**
+ * Whether the order reminders must be planned again although the poll brought nothing new: they cover today and
+ * tomorrow in the shop's time zone, so after midnight the orders of the new tomorrow need their notice (#233).
+ * `plannedDay` is the shop day of the last plan, null before the first.
+ */
+export function reminderDayChanged(plannedDay: string | null, now: Date): boolean {
+  return plannedDay !== localDate(now);
 }
 
 /**

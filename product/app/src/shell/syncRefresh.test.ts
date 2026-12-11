@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SyncReport } from '../../../shared/src/protocol/engine';
-import { createLastPullStore, syncChangedView, type SyncPass } from './syncRefresh';
+import { createLastPullStore, reminderDayChanged, syncChangedView, type SyncPass } from './syncRefresh';
 
 const quiet: SyncReport = { state: 'synced', pushed: 0, conflicts: 0, gone: 0, failed: 0, pulled: 0, pending: 0, epochChanged: false };
 const pass = (report: Partial<SyncReport> = {}, rest: Partial<Omit<SyncPass, 'report'>> = {}): SyncPass => ({
@@ -125,5 +125,14 @@ describe('con el motor real y un servidor ficticio', async () => {
     server.capabilities = [];
     expect((await poll()).changed).toBe(true);
     expect((await poll()).changed).toBe(false);
+  });
+});
+
+describe('día de los recordatorios', () => {
+  it('pide replanear solo cuando cambia el día de la tienda o nunca se planeó', () => {
+    // 23:59 and 00:01 in the shop (UTC-6).
+    expect(reminderDayChanged('2026-12-11', new Date('2026-12-12T05:59:00Z'))).toBe(false);
+    expect(reminderDayChanged('2026-12-11', new Date('2026-12-12T06:01:00Z'))).toBe(true);
+    expect(reminderDayChanged(null, new Date('2026-12-12T05:59:00Z'))).toBe(true);
   });
 });

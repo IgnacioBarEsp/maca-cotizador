@@ -27,7 +27,8 @@ import { linkDevice, signInWithPassword } from '../sync/identity';
 import { acquireSingleTabLock, isIos, isStandalone, registerServiceWorker, requestPersistence } from '../web/web-platform';
 import { runSessionAction } from './session-action';
 import { LEGACY_REMINDERS_META, saveSessionPreferences } from './sessionPreferences';
-import { createLastPullStore, syncChangedView } from './syncRefresh';
+import { localDate } from '../../../shared/src/domain/quote';
+import { createLastPullStore, reminderDayChanged, syncChangedView } from './syncRefresh';
 
 // On the web the Worker serves the app, so the API is on the same origin.
 const API_BASE = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_API_URL ?? '');
@@ -112,6 +113,8 @@ export function useSession() {
   const [busy, setBusy] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const reminderVersion = useRef(0);
+  // Shop day of the last order reminder plan: a quiet poll plans again when the day changes (#233).
+  const reminderDay = useRef<string | null>(null);
   const specialDateReminderVersion = useRef(0);
   const requestReminderPermission = useRef(false);
   const requestSpecialDatePermission = useRef(false);
@@ -155,6 +158,8 @@ export function useSession() {
       const presented = book ? planReminders(book.orders, book.shifts, now, true) : [];
       const status = await updateReminders(enabled, future, request, presented);
       if (sessionRef.current === current && reminderVersion.current === version) {
+        // A failed plan leaves the day unset, so the next poll tries again.
+        reminderDay.current = status === 'error' ? null : localDate(now);
         setReminderStatus(status);
       }
     } catch {
@@ -366,9 +371,12 @@ export function useSession() {
         if (result.state === 'needs_password') setMessage('Escribe otra vez tu contraseña en «Tu cuenta y este teléfono». Lo pendiente se conserva.');
         if (result.state === 'update_required') setMessage('Hay una versión nueva de MACA: actualiza la app para seguir guardando en tu cuenta.');
         if (!syncChangedView({ report: result, shown: shownReport.current, ordersBefore, ordersAfter, photos })) {
-          // Nothing new (#233): no reading every record, no redraw, no new reminder plan. Only the time moves.
+          // Nothing new (#233): no reading every record and no redraw. Only the time moves, and the reminders are
+          // planned again once the shop day changes, because they cover today and tomorrow.
           const lastPullAt = await current.store.getMeta(META.lastPullAt);
-          if (sessionRef.current === current) lastPull.set(lastPullAt);
+          if (sessionRef.current !== current) return;
+          lastPull.set(lastPullAt);
+          if (result.state === 'synced' && reminderDayChanged(reminderDay.current, new Date())) void refreshReminders(current);
           quiet = true;
           return;
         }
