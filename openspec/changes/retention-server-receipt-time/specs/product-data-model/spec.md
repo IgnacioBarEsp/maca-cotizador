@@ -9,9 +9,9 @@ Every day, before the backup, the Worker SHALL clear these fields with the perio
 - the reference images of a quote rejected or cancelled longer ago than `retentionRecipientDays`, of a quote sent or drafted longer ago than `retentionOpenQuoteDays`, of an accepted quote whose order is anonymized, and of an accepted quote with no live order accepted longer ago than `retentionRecipientDays`;
 - a client created longer ago than `retentionClientMonths` whose merge group, the main client and every client merged into it, has no open order and no order or quote created, sent or delivered within that period.
 
-Each period SHALL run from the later of the record's date, as the phone wrote it, and the instant the server received that date, kept in the `received` column of `records` and never sent to devices; the activity that keeps a client's group busy SHALL be measured the same way. A date that is new or changed SHALL take the instant of that write, an unchanged date SHALL keep its instant, and a change to other fields SHALL NOT move it. A record written before the server kept these instants SHALL use its date, as before. The record SHALL keep the phone's dates.
+Each period SHALL run from the later of the record's date, as the phone wrote it, and the instant the server received that date, kept in the `received` column of `records` and never sent to devices; the activity that keeps a client's group busy SHALL be measured the same way. A date that is new or changed SHALL take the instant of that write, and so SHALL a date whose transition is entered again (deliver, cancel, send, accept or close) even when the phone repeats it; an unchanged date SHALL keep its instant, and a change to other fields SHALL NOT move it. A record last written before the server kept these instants SHALL use its date, as before. A record written afterwards whose date has no instant, or an instant kept for another date, SHALL count from its last write in `change_log`, and SHALL NOT be cleared while that time cannot be read. A date the phone wrote that cannot be read as a date SHALL NOT expire, as before. The record SHALL keep the phone's dates.
 
-Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL delete the reference images from KV, never a catalog photo. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit or that budget leaves records for the next run. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
+Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL check, in the same write that clears a client, that her merge group is still not busy. It SHALL delete the reference images from KV only after the write that clears their record applied, never a catalog photo, and an image whose deletion fails SHALL stay pending for the next run. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit or that budget leaves records for the next run. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
 
 #### Scenario: A delivered order passes its retention period
 - **WHEN** an order was delivered longer ago than the recipient retention period
@@ -58,3 +58,24 @@ Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, 
 #### Scenario: Data written before the change
 - **WHEN** a record has no receipt instants because it was written before the change
 - **THEN** its periods run from its dates, as before, and an edit that does not change a date adds no instant.
+
+#### Scenario: A second delivery with the same date
+- **WHEN** an order delivered 40 days ago is corrected to «En camino» and delivered again today with the same date to a new receiver
+- **THEN** that night's retention leaves the new receiver and the recipient.
+
+#### Scenario: Activity that arrives during the cleanup
+- **WHEN** a quote for an inactive client arrives after the retention read her as a candidate and before it clears her
+- **THEN** the retention skips her.
+
+#### Scenario: The photo of a quote that changed during the cleanup
+- **WHEN** a quote read as expired changes before the retention writes it
+- **THEN** its reference image stays in KV
+- **AND** when KV fails to delete the image of a record that was cleared, the image stays pending and the next run deletes it.
+
+#### Scenario: Data written while the change was reverted
+- **WHEN** a reverted Worker writes, after migration 0004, a client with a slow clock or a second delivery with a new date
+- **THEN** the retention counts their periods from that write in `change_log` and leaves their personal fields.
+
+#### Scenario: A date that cannot be read
+- **WHEN** a client's creation date cannot be read as a date
+- **THEN** the retention does not clear her, as before.

@@ -6,9 +6,10 @@ Issue de origen [#268](https://github.com/IgnacioBarEsp/maca-cotizador/issues/26
 
 ## What Changes
 
-- **Esquema (`product/server/migrations/0004_record_received.sql`):** `records` gana la columna `received` (texto, nulo). Solo agrega.
+- **Esquema (`product/server/migrations/0004_record_received.sql`):** `records` gana la columna `received` (texto, nulo) y `meta` guarda el último `seq` anterior al cambio. Solo agrega.
 - **Sincronización (`product/server/src/sync.ts`):** cada escritura aceptada de una clienta, cotización o pedido guarda en `received` la hora del servidor de cada fecha de retención nueva o cambiada; las que no cambian conservan su hora, y una fecha que se quita pierde la suya. Aplica a altas, ediciones, la venta en tienda (cotización nueva o borrador) y el pedido con pago inicial. `received` no viaja a los teléfonos.
-- **Retención (`product/server/src/retention.ts`):** cada plazo, también el de la actividad que mantiene ocupada a una clienta, cuenta desde la más reciente entre la fecha del teléfono y su hora de llegada. Sin hora de llegada, cuenta desde la fecha del teléfono, como hoy.
+- **Retención (`product/server/src/retention.ts`):** cada plazo, también el de la actividad que mantiene ocupada a una clienta, cuenta desde la más reciente entre la fecha del teléfono y su hora de llegada. Sin hora de llegada, cuenta desde la fecha del teléfono, como hoy, salvo lo que escribió un Worker revertido, que cuenta desde su escritura en `change_log`. La clienta se revisa sin actividad en la misma escritura, y las fotos se borran de KV después de anonimizar, con reintento.
+- **Respaldo (`product/server/src/backup-format.ts`) y guía 06:** reaplicar un borrado deja `received` nulo; tras un Time Travel anterior a 0004 se aplican las migraciones antes de seguir.
 - **Documentación:** la sección 6 de `10-data-model.md` dice desde cuándo corre cada plazo; evidencia E-063.
 
 ## Capabilities
@@ -24,8 +25,8 @@ Ninguna.
 ## Impact
 
 Superficies:
-- backend: el Worker (`sync.ts` y `retention.ts`);
-- datos: una columna nueva en `records` de D1, que también entra en los respaldos;
+- backend: el Worker (`sync.ts`, `retention.ts` y `backup-format.ts`);
+- datos: una columna nueva en `records` de D1 y dos claves en `meta`, que también entran en los respaldos;
 - documentación.
 
 No cambian el protocolo de sincronización, la app, las dependencias ni la configuración de wrangler. Para retroceder, se revierte el código y se conserva la migración 0004: la columna queda sin uso y los respaldos que ya la traen se siguen restaurando.

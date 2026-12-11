@@ -21,7 +21,7 @@ import { isPricingMode } from '../../shared/src/domain/workshop-pricing';
 import type { QueryBudget } from './db-budget';
 import type { DeviceContext, Env } from './env';
 import { HttpError } from './http';
-import { receivedInstants } from './retention';
+import { lastWriteAfterTracking, receivedInstants } from './retention';
 
 const ENTITIES: readonly EntityName[] = ['setting', 'material', 'model', 'client', 'quote', 'order', 'payment'];
 /** A pull page holds at most this many bytes of record fields, besides PULL_PAGE_LIMIT records (10-data-model §8). */
@@ -58,6 +58,8 @@ interface RecordRow {
   fields: string;
   /** Server instants of the retention dates (#268); never sent to devices. Absent in pull pages. */
   received?: string | null;
+  /** Server instant of the last write when it came after migration 0004 (#268); only rows read by readRow. */
+  received_fallback?: string | null;
 }
 
 interface Plan {
@@ -315,7 +317,7 @@ async function planOperation(
           ).bind(
             JSON.stringify(merged),
             // Against the stored fields, not the quote rebuilt by acceptedBeforeUnsend: a repeated send date is new here.
-            receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso),
+            receivedInstants(op.entity, parseFields(current), merged, current.received, nowIso, current.received_fallback ?? null),
             op.opId, device.code, op.entity, op.entityId, current.revision,
           ),
           guard(),
@@ -466,7 +468,7 @@ async function prepareOrder(
       quoteWrites.push(env.DB.prepare(
         `UPDATE records SET fields = CASE WHEN revision = ? AND deleted_at IS NULL THEN ? END, received = ?,
          revision = revision + 1, last_op_id = ?, updated_by = ?, seq = last_insert_rowid() WHERE entity = 'quote' AND id = ?`,
-      ).bind(quoteRevision, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso), op.opId, device.code, quoteId));
+      ).bind(quoteRevision, JSON.stringify(accepted), receivedInstants('quote', before, accepted, quote.received, nowIso, quote.received_fallback ?? null), op.opId, device.code, quoteId));
     } else {
       quoteWrites.push(env.DB.prepare(
         `INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received)
@@ -726,7 +728,8 @@ async function isApplied(env: Env, opId: string): Promise<boolean> {
 
 async function readRow(env: Env, entity: EntityName, id: string): Promise<RecordRow | null> {
   return env.DB.prepare(
-    'SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received FROM records WHERE entity = ? AND id = ?',
+    `SELECT entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields, received,
+       ${lastWriteAfterTracking('records')} AS received_fallback FROM records WHERE entity = ? AND id = ?`,
   )
     .bind(entity, id)
     .first<RecordRow>();

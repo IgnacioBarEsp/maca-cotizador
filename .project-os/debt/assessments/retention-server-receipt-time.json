@@ -7,5 +7,5 @@
   "candidates": [],
   "exceptions": [],
   "resolves": [],
-  "notes": "#268 (H3 de la segunda revisión de #222): la retención cuenta desde la fecha del teléfono o la hora en que llegó al servidor, la más tardía. La migración 0004 solo agrega una columna nula. La revisión adversarial (Claude nube, contexto limpio) dio 0 Blocker y un Major de reversa, corregido antes del cierre (E-063). Dos Minor aceptados quedan en el diseño: despublicar con P-06 vuelve a fechar sentAt y una fecha ilegible deja de proteger. No hay deuda nueva; la revisión de otro asiento y el despliegue los hace Orquestador."
+  "notes": "#268 (H3 de la segunda revisión de #222): la retención cuenta desde la fecha del teléfono o la hora en que llegó al servidor, la más tardía. La migración 0004 solo agrega una columna nula y una fila de meta. Revisión adversarial de Claude nube (0 Blocker, 1 Major corregido) y de Orquestador sobre dab4bc6 (0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación; E-063). Queda aceptado en el diseño que despublicar con P-06 vuelve a fechar sentAt, del lado de conservar. No hay deuda nueva; el despliegue lo hace Orquestador."
 }

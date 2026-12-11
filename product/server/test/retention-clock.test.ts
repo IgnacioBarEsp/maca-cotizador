@@ -5,6 +5,7 @@ import type { WorkflowStep } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
 import { runRetention } from '../src/backup';
+import { PENDING_IMAGES_KEY, readPeriods, retentionCutoffs, retentionPage } from '../src/retention';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { pullBody, push } from '../src/sync';
@@ -21,9 +22,15 @@ async function fieldsOf(entity: string, entityId: string): Promise<Fields> {
   return JSON.parse((await serverRecord(entity, entityId))?.fields ?? '{}') as Fields;
 }
 
-async function receivedOf(entity: string, entityId: string): Promise<Record<string, string> | null> {
-  const row = await env.DB.prepare('SELECT received FROM records WHERE entity = ? AND id = ?').bind(entity, entityId).first<{ received: string | null }>();
-  return row?.received ? (JSON.parse(row.received) as Record<string, string>) : null;
+/** Field -> server instant of each retention date; null marks a date kept from before #268, without an instant. */
+async function receivedOf(entity: string, entityId: string): Promise<Record<string, string | null> | null> {
+  const row = await env.DB.prepare('SELECT received, fields FROM records WHERE entity = ? AND id = ?').bind(entity, entityId).first<{ received: string | null; fields: string }>();
+  if (!row?.received) return null;
+  const fields = JSON.parse(row.fields) as Fields;
+  const entries = JSON.parse(row.received) as Record<string, { v: string; at?: string }>;
+  // Every entry belongs to the date the record holds now.
+  for (const [field, entry] of Object.entries(entries)) expect(entry.v).toBe(fields[field]);
+  return Object.fromEntries(Object.entries(entries).map(([field, entry]) => [field, entry.at ?? null]));
 }
 
 /** Sends one op as the server would receive it at `at` (server time), not at the phone's date. */
@@ -47,6 +54,8 @@ async function legacy(entity: string, entityId: string, fields: Fields): Promise
     env.DB.prepare(
       "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES (?, ?, 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
     ).bind(entity, entityId, JSON.stringify(fields)),
+    // Written before #268: migration 0004 ran after it.
+    env.DB.prepare("UPDATE meta SET value = (SELECT CAST(MAX(seq) AS TEXT) FROM change_log) WHERE key = 'received_since_seq'"),
   ]);
 }
 
@@ -176,7 +185,8 @@ describe('retención con la hora del servidor (#268)', () => {
     await legacy('client', 'cl-268-antigua-vencida', client(device, ago(760, now)));
     await legacy('client', 'cl-268-antigua-viva', client(device, ago(700, now)));
     expect((await send(device, 'client', 'cl-268-antigua-vencida', 'update', { channel: 'instagram' }, now, 1))?.status).toBe('applied');
-    expect(await receivedOf('client', 'cl-268-antigua-vencida')).toBeNull();
+    // The edit marks the date as kept from before #268, without an instant: its period does not move.
+    expect(await receivedOf('client', 'cl-268-antigua-vencida')).toEqual({ createdAt: null });
 
     await runRetention(env, step);
 
@@ -249,5 +259,170 @@ describe('retención con la hora del servidor (#268)', () => {
     expect((await send(device, 'client', 'cl-268-borrada', 'create', client(device, ago(1, now)), now))?.status).toBe('applied');
     expect((await send(device, 'client', 'cl-268-borrada', 'delete', {}, now, 1))?.status).toBe('applied');
     expect(await receivedOf('client', 'cl-268-borrada')).toBeNull();
+  });
+  it('segunda entrega el mismo día: corregir a «En camino» y volver a entregar con la misma fecha renueva la hora', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const by = device.link.uid;
+    await legacy('order', 'p-268-reentrega', onTheWay(by, ago(45, now)));
+    // First delivery, received 40 days ago: past the 30 days on its own.
+    expect((await send(device, 'order', 'p-268-reentrega', 'update', delivery(device, ago(40, now), ago(40, now)), now - 40 * DAY, 1))?.status).toBe('applied');
+    const first = await fieldsOf('order', 'p-268-reentrega');
+    const history = JSON.parse(String(first.stateHistory)) as unknown[];
+    const back = { state: 'en_camino', stateHistory: JSON.stringify([...history, { from: 'entregado', to: 'en_camino', at: new Date(now - HOUR).toISOString(), by, reason: 'Se capturó en otro pedido' }]) };
+    expect((await send(device, 'order', 'p-268-reentrega', 'update', back, now - HOUR, 2))?.status).toBe('applied');
+    // Today the phone delivers again with the same date, to a new receiver.
+    const again = JSON.parse(String((await fieldsOf('order', 'p-268-reentrega')).stateHistory)) as unknown[];
+    const event = { deliveredAt: ago(40, now), deliveryCapturedAt: new Date(now).toISOString(), deliveryCapturedBy: by, receiverName: 'Receptora Nueva Ficticia', receiverRelation: 'Vecina' };
+    const redelivery = {
+      state: 'entregado', ...event,
+      deliveryHistory: JSON.stringify([...(JSON.parse(String(first.deliveryHistory)) as unknown[]), event]),
+      stateHistory: JSON.stringify([...again, { from: 'en_camino', to: 'entregado', at: new Date(now).toISOString(), by }]),
+    };
+    expect((await send(device, 'order', 'p-268-reentrega', 'update', redelivery, now, 3))?.status).toBe('applied');
+    expect(await receivedOf('order', 'p-268-reentrega')).toMatchObject({ deliveredAt: new Date(now).toISOString() });
+
+    await runRetention(env, step);
+
+    const fields = await fieldsOf('order', 'p-268-reentrega');
+    expect(fields).not.toHaveProperty('anonymizedAt');
+    expect(fields).toMatchObject({ receiverName: 'Receptora Nueva Ficticia', recipientName: 'Destinataria Ficticia Reloj' });
+  });
+
+  it('una cotización que llega mientras corre la limpieza conserva a su clienta: se revisa en la misma escritura', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-carrera', client(device, ago(800, now)));
+    const cut = retentionCutoffs((await readPeriods(env))!, new Date(now));
+    let raced = false;
+    const db = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === 'batch') {
+          return async (statements: D1PreparedStatement[]) => {
+            if (!raced) {
+              raced = true;
+              // The quote arrives after the client was read as a candidate and before it is cleared.
+              const quote = quoteFields(device, 1000, { createdAt: new Date(now).toISOString(), clientId: 'cl-268-carrera' });
+              expect((await send(device, 'quote', 'q-268-carrera', 'create', quote, now))?.status).toBe('applied');
+            }
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+
+    const page = await retentionPage({ ...env, DB: db } as Env, 'client', cut, 0, new Date(now).toISOString());
+
+    expect(raced).toBe(true);
+    expect(page).toMatchObject({ anonymized: 0, skipped: 1 });
+    expect(await fieldsOf('client', 'cl-268-carrera')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+  });
+
+  it('la foto de una cotización que cambió durante la limpieza no se borra; una falla de KV se reintenta en la siguiente', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const [live, expired] = [imageKey(), imageKey()];
+    for (const key of [live, expired]) await env.KV.put(`img:${key}`, 'foto ficticia');
+    const draft = (key: string) => quoteFields(device, 1000, { createdAt: ago(120, now), imageKeys: JSON.stringify([key]) });
+    await legacy('quote', 'q-268-viva', draft(live));
+    const cut = retentionCutoffs((await readPeriods(env))!, new Date(now));
+    let edited = false;
+    const racing = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === 'batch') {
+          return async (statements: D1PreparedStatement[]) => {
+            if (!edited) {
+              edited = true;
+              // A device edit lands between the read and the write: the write aborts and the quote stays alive.
+              await target.prepare("UPDATE records SET revision = revision + 1 WHERE entity = 'quote' AND id = 'q-268-viva'").run();
+            }
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const first = await retentionPage({ ...env, DB: racing } as Env, 'quote', cut, 0, new Date(now).toISOString());
+    expect(first).toMatchObject({ anonymized: 0, skipped: 1, deleted: 0 });
+    expect(await env.KV.get(`img:${live}`)).toBe('foto ficticia');
+    expect(await fieldsOf('quote', 'q-268-viva')).toMatchObject({ imageKeys: JSON.stringify([live]) });
+
+    // The next one is cleared, but KV fails: the image stays on the pending list, never orphaned.
+    await env.DB.prepare("UPDATE records SET deleted_at = '2026-12-11T00:00:00Z' WHERE entity = 'quote' AND id = 'q-268-viva'").run();
+    await legacy('quote', 'q-268-vencida-kv', draft(expired));
+    const failingKv = new Proxy(env.KV, {
+      get(target, prop) {
+        if (prop === 'delete') return async () => { throw new Error('kv_caido'); };
+        const value = Reflect.get(target, prop) as unknown;
+        return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+      },
+    });
+    const failed = await retentionPage({ ...env, KV: failingKv } as Env, 'quote', cut, 0, new Date(now).toISOString());
+    expect(failed).toMatchObject({ anonymized: 1, outOfBudget: true });
+    expect(await fieldsOf('quote', 'q-268-vencida-kv')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await env.KV.get(`img:${expired}`)).toBe('foto ficticia');
+    const pending = async () => (await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>())?.value;
+    expect(JSON.parse((await pending()) ?? '[]')).toEqual([expired]);
+
+    await runRetention(env, step);
+
+    expect(await env.KV.get(`img:${expired}`)).toBeNull();
+    expect(JSON.parse((await pending()) ?? '[]')).toEqual([]);
+  });
+
+  it('reversa y vuelta a publicar: lo que entró con el código viejo cuenta desde su escritura en change_log', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    // And it redelivers today, with a slow clock, an order the new code had delivered 40 days ago: a stale entry.
+    await legacy('order', 'p-268-reversa', onTheWay(device.link.uid, ago(50, now)));
+    expect((await send(device, 'order', 'p-268-reversa', 'update', delivery(device, ago(40, now), ago(40, now)), now - 40 * DAY, 1))?.status).toBe('applied');
+    const stale = await receivedOf('order', 'p-268-reversa');
+    // During a revert the old Worker writes a client with a slow clock: no received entry, logged today.
+    const oldCode = async (statements: D1PreparedStatement[]) => env.DB.batch(statements);
+    await oldCode([
+      env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES ('client', 'cl-268-reversa', 'create', 'D0', ?)").bind(new Date(now).toISOString()),
+      env.DB.prepare(
+        "INSERT INTO records (entity, id, revision, last_op_id, updated_by, seq, created_seq, deleted_at, fields) VALUES ('client', 'cl-268-reversa', 1, NULL, 'D0', last_insert_rowid(), last_insert_rowid(), NULL, ?)",
+      ).bind(JSON.stringify(client(device, ago(800, now)))),
+    ]);
+    const written = new Date(now - HOUR).toISOString();
+    const delivered = await fieldsOf('order', 'p-268-reversa');
+    const by = device.link.uid;
+    const event = { deliveredAt: ago(35, now), deliveryCapturedAt: written, deliveryCapturedBy: by, receiverName: 'Receptora Reversa Ficticia', receiverRelation: 'Vecina' };
+    const redelivered = {
+      ...delivered, ...event,
+      deliveryHistory: JSON.stringify([...(JSON.parse(String(delivered.deliveryHistory)) as unknown[]), event]),
+      stateHistory: JSON.stringify([...(JSON.parse(String(delivered.stateHistory)) as unknown[]),
+        { from: 'entregado', to: 'en_camino', at: written, by, reason: 'Se capturó en otro pedido' }, { from: 'en_camino', to: 'entregado', at: written, by }]),
+    };
+    await oldCode([
+      env.DB.prepare("INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES ('order', 'p-268-reversa', 'update', 'D0', ?)").bind(written),
+      env.DB.prepare(
+        "UPDATE records SET fields = ?, revision = revision + 1, seq = last_insert_rowid() WHERE entity = 'order' AND id = 'p-268-reversa'",
+      ).bind(JSON.stringify(redelivered)),
+    ]);
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('client', 'cl-268-reversa')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+    expect(await fieldsOf('order', 'p-268-reversa')).toMatchObject({ receiverName: 'Receptora Reversa Ficticia' });
+    // Once the new code is back, an edit fixes the entry at the time of that old write, so the period does not move again.
+    expect((await send(device, 'order', 'p-268-reversa', 'update', { notes: 'Sin espinas' }, now, 3))?.status).toBe('applied');
+    expect(await receivedOf('order', 'p-268-reversa')).toEqual({ createdAt: stale?.createdAt ?? null, deliveredAt: written });
+  });
+
+  it('una fecha ilegible del teléfono no se vence, como antes de #268', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-ilegible', client(device, 'fecha-ilegible'));
+    await env.DB.prepare("UPDATE records SET received = ? WHERE entity = 'client' AND id = 'cl-268-ilegible'")
+      .bind(JSON.stringify({ createdAt: { v: 'fecha-ilegible', at: ago(800, now) } })).run();
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('client', 'cl-268-ilegible')).not.toHaveProperty('anonymizedAt');
   });
 });

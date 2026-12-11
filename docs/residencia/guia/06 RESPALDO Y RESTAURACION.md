@@ -67,7 +67,13 @@ Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma ba
    node node_modules/wrangler/bin/wrangler.js d1 time-travel restore DB --timestamp <instante ISO> --config wrangler.deploy.jsonc
    ```
 
-2. Descargar el registro de borrados y armar el SQL posterior:
+2. Si el instante es anterior a la migración `0004_record_received` (#268), aplicar las migraciones antes de seguir y antes de abrir la app. Sin la columna `received`, el SQL del paso 4 y el Worker fallan:
+
+   ```powershell
+   node node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --remote --config wrangler.deploy.jsonc
+   ```
+
+3. Descargar el registro de borrados y armar el SQL posterior:
 
    ```powershell
    node scripts/respaldo.mjs descargar --config wrangler.deploy.jsonc --carpeta C:\ruta\borrados
@@ -77,7 +83,7 @@ Sirve para deshacer una migración o un error masivo de hoy. Regresa la misma ba
    node scripts/respaldo.mjs tras-time-travel --carpeta C:\ruta\borrados --salida C:\ruta\tras-time-travel.sql
    ```
 
-3. Ejecutarlo:
+4. Ejecutarlo:
 
    ```powershell
    node node_modules/wrangler/bin/wrangler.js d1 execute DB --remote --file C:\ruta\tras-time-travel.sql --config wrangler.deploy.jsonc

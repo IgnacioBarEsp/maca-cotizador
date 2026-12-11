@@ -7,7 +7,10 @@ import type { EntityName, Fields } from '../../shared/src/protocol/types';
 import type { Env } from './env';
 
 export const RETENTION_STATUS_KEY = 'retencion/estado';
-/** Records per Workflow step: 2 reads plus 4 statements per record stay under the 50 queries of Workers Free. */
+/**
+ * Records per Workflow step: 3 reads, 5 statements per record (the client check or the pending images) and 2 for the
+ * images stay under the 50 queries of Workers Free: 3 + 8 × 5 + 2 = 45.
+ */
 export const RETENTION_PAGE = 8;
 /** Pages per kind and day; whatever is left waits for the next run. */
 export const RETENTION_MAX_PAGES = 40;
@@ -36,9 +39,9 @@ export interface RetentionPage {
   skipped: number;
   lastRowid: number;
   full: boolean;
-  /** Images deleted from KV in this page. */
+  /** Image deletions attempted in KV in this page; they count against the budget of the run. */
   deleted: number;
-  /** The page stopped early because the image budget of the run ran out; the rest waits for the next run. */
+  /** The image budget of the run ran out, or a KV deletion failed: records or images wait for the next run. */
   outOfBudget: boolean;
 }
 
@@ -67,46 +70,94 @@ export const RETENTION_DATE_FIELDS: Partial<Record<EntityName, readonly string[]
 };
 
 /**
- * The `received` value of a record after a write accepted at `nowIso`: a date that is new or changed gets that
- * instant, an unchanged one keeps the instant it already had, and a removed one loses it. A date the record already
- * held before #268 (no instant) does not get one when another field changes, so an edit never stretches a period.
+ * The transition that stamps each date. Entering it again (a second delivery after «En camino», a new send after
+ * P-06 took the quote back) is a new arrival even when the phone repeats the same date, so its instant is renewed.
  */
-export function receivedInstants(entity: EntityName, before: Fields | null, after: Fields, previous: string | null | undefined, nowIso: string): string | null {
+const STAMPED_BY: Readonly<Record<string, readonly [string, readonly string[]]>> = {
+  'order.deliveredAt': ['state', ['entregado']],
+  'order.cancelledAt': ['state', ['cancelado']],
+  'quote.sentAt': ['status', ['enviada']],
+  'quote.acceptedAt': ['status', ['aceptada']],
+  'quote.closedAt': ['status', ['rechazada', 'cancelada']],
+};
+
+/** Meta key with MAX(change_log.seq) when migration 0004 ran: records last written at or before it are legacy. */
+export const RECEIVED_SINCE_SEQ = 'received_since_seq';
+
+/**
+ * One date in `received`: the phone's value it belongs to (`v`) and the server instant it arrived (`at`). An entry
+ * whose `v` no longer matches the record was left behind by code that does not keep the column (a reverted
+ * Worker), so it no longer counts. An entry without `at` marks a date that predates #268: it keeps today's rule.
+ */
+interface ReceivedEntry {
+  v: string;
+  at?: string;
+}
+
+/**
+ * The `received` value of a record after a write accepted at `nowIso`. A date that is new, changed or stamped again
+ * by its transition gets that instant; an unchanged one keeps its entry. When the entry is missing or no longer
+ * matches, the date arrived through code that did not keep the column: `fallbackAt` is the server instant of the
+ * record's last write when that write came after migration 0004 (a reverted Worker), and null for a record last
+ * written before it, whose date keeps today's rule. So an ordinary edit never stretches a period.
+ */
+export function receivedInstants(
+  entity: EntityName, before: Fields | null, after: Fields, previous: string | null | undefined, nowIso: string, fallbackAt: string | null = null,
+): string | null {
   const fields = RETENTION_DATE_FIELDS[entity];
   if (!fields) return null;
   const known = parseReceived(previous);
-  const next: Record<string, string> = {};
+  const next: Record<string, ReceivedEntry> = {};
   for (const field of fields) {
     const value = after[field];
-    if (value === undefined || value === null) continue;
-    if (before && before[field] === value) {
-      if (known[field]) next[field] = known[field];
-    } else {
-      next[field] = nowIso;
-    }
+    if (typeof value !== 'string') continue;
+    const stamp = STAMPED_BY[`${entity}.${field}`];
+    const stampedAgain = stamp !== undefined && before !== null && before[stamp[0]] !== after[stamp[0]] && stamp[1].includes(String(after[stamp[0]]));
+    const entry = known[field];
+    if (!before || before[field] !== value || stampedAgain) next[field] = { v: value, at: nowIso };
+    else if (entry && entry.v === value) next[field] = entry;
+    else next[field] = fallbackAt ? { v: value, at: fallbackAt } : { v: value };
   }
   return Object.keys(next).length ? JSON.stringify(next) : null;
 }
 
-function parseReceived(value: string | null | undefined): Record<string, string> {
+function parseReceived(value: string | null | undefined): Record<string, ReceivedEntry> {
   if (!value) return {};
   try {
     const parsed = JSON.parse(value) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
-    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+    const entries: Record<string, ReceivedEntry> = {};
+    for (const [field, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const { v, at } = entry as { v?: unknown; at?: unknown };
+      if (typeof v === 'string') entries[field] = typeof at === 'string' ? { v, at } : { v };
+    }
+    return entries;
   } catch {
     return {};
   }
 }
 
+/** SQL, for a records row alias: the server instant of its last write when that write came after migration 0004. */
+export function lastWriteAfterTracking(row: string): string {
+  return `CASE WHEN ${row}.seq > (SELECT CAST(value AS INTEGER) FROM meta WHERE key = '${RECEIVED_SINCE_SEQ}')
+    THEN (SELECT at FROM change_log WHERE change_log.seq = ${row}.seq) END`;
+}
+
 /**
  * SQL for the day a retention date counts from: the later of the phone's date and the instant the server received
- * it, as a julianday. A row without that instant (written before #268) uses the phone's date, as before.
+ * it, as a julianday. Without a matching entry, a record written after migration 0004 by code that did not keep the
+ * column counts from its last write in change_log, and if that time could not be read it is not cleared at all; a
+ * record last written before 0004 uses the phone's date, as before #268. An unreadable phone date gives NULL, which
+ * never expires, as before #268.
  */
 function since(row: string, field: string): string {
   const phone = `julianday(json_extract(${row}.fields, '$.${field}'))`;
-  const server = `julianday(json_extract(${row}.received, '$.${field}'))`;
-  return `MAX(COALESCE(${phone}, ${server}), COALESCE(${server}, ${phone}))`;
+  const matches = `json_extract(${row}.received, '$.${field}.v') = json_extract(${row}.fields, '$.${field}')`;
+  const server = `CASE WHEN ${matches} THEN julianday(json_extract(${row}.received, '$.${field}.at'))
+    WHEN ${row}.seq > (SELECT CAST(value AS INTEGER) FROM meta WHERE key = '${RECEIVED_SINCE_SEQ}')
+    THEN COALESCE(julianday((SELECT at FROM change_log WHERE change_log.seq = ${row}.seq)), julianday('now')) END`;
+  return `MAX(${phone}, COALESCE(${server}, ${phone}))`;
 }
 
 /** The periods of setting/global, or null when they are missing or out of the dictionary range. */
@@ -178,9 +229,13 @@ async function quoteCandidates(env: Env, cut: RetentionCutoffs, after: number): 
  * cleared under the same rule. Counting recent quotes is more conservative than «sin compras». The group check runs in
  * SQL, so a page holds only clients to clear: active ones never fill the pages and hide inactive ones behind them.
  */
-async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<Candidate[]> {
-  const { results } = await env.DB.prepare(
-    `WITH RECURSIVE
+/**
+ * The merge groups of clients (each member with its root) and the roots that are busy: an open order, or an order or
+ * quote created, sent or delivered after the cutoff bound at that parameter number. Shared by the candidate query and
+ * the check inside the anonymizing write, so a quote that arrives while the cleanup runs keeps its client.
+ */
+function clientGroupsSql(cutParam: number): string {
+  return `WITH RECURSIVE
        hop(start, node, depth) AS (
          SELECT alias_id, target_id, 1 FROM client_alias
          UNION ALL
@@ -192,10 +247,21 @@ async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number):
          LEFT JOIN group_root ON group_root.member = json_extract(work.fields, '$.clientId')
          WHERE work.entity IN ('order', 'quote') AND work.deleted_at IS NULL AND json_extract(work.fields, '$.clientId') IS NOT NULL
            AND ((work.entity = 'order' AND json_extract(work.fields, '$.state') NOT IN ('entregado', 'cancelado'))
-             OR ${since('work', 'createdAt')} >= julianday(?1)
-             OR ${since('work', 'sentAt')} >= julianday(?1)
-             OR ${since('work', 'deliveredAt')} >= julianday(?1))
-       )
+             OR ${since('work', 'createdAt')} >= julianday(?${cutParam})
+             OR ${since('work', 'sentAt')} >= julianday(?${cutParam})
+             OR ${since('work', 'deliveredAt')} >= julianday(?${cutParam}))
+       )`;
+}
+
+/**
+ * Clients created before the period whose merge group has no open order and no order or quote created, sent or
+ * delivered within it. The group is the main client and every client merged into it, so a merged-away duplicate is
+ * cleared under the same rule. Counting recent quotes is more conservative than «sin compras». The group check runs in
+ * SQL, so a page holds only clients to clear: active ones never fill the pages and hide inactive ones behind them.
+ */
+async function clientCandidates(env: Env, cut: RetentionCutoffs, after: number): Promise<Candidate[]> {
+  const { results } = await env.DB.prepare(
+    `${clientGroupsSql(1)}
      SELECT client.rowid AS rowid__, client.id, client.revision, client.fields FROM records AS client
      LEFT JOIN group_root ON group_root.member = client.id
      WHERE client.entity = 'client' AND client.deleted_at IS NULL AND json_extract(client.fields, '$.anonymizedAt') IS NULL
@@ -228,61 +294,133 @@ async function protectedKeys(env: Env, keys: string[]): Promise<Set<string>> {
   return new Set(results.flatMap(({ photo, shared }) => [photo, shared].filter((key): key is string => typeof key === 'string')));
 }
 
-/** One record in its own batch: the guard aborts it when the record changed after it was read. */
-async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candidate, at: string): Promise<boolean> {
-  const fields = anonymizeFields(entity, JSON.parse(candidate.fields) as Fields, at);
+/** Meta key with the images of anonymized records still to delete from KV: content keys, never personal data. */
+export const PENDING_IMAGES_KEY = 'retencion_imagenes_pendientes';
+
+async function pendingImages(env: Env): Promise<string[]> {
+  const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>();
+  if (!row) return [];
   try {
-    await env.DB.batch([
-      env.DB.prepare(
-        'UPDATE records SET fields = ?, revision = revision + 1, last_op_id = NULL, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
-      ).bind(JSON.stringify(fields), RETENTION_ACTOR, entity, candidate.id, candidate.revision),
-      env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0'),
-      env.DB.prepare('INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, ?, ?, ?)').bind(entity, candidate.id, 'update', RETENTION_ACTOR, at),
-      // Must directly follow the change_log insert so that last_insert_rowid() is that row's seq.
-      env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, candidate.id),
-    ]);
+    const keys = JSON.parse(row.value) as unknown;
+    return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string' && /^[0-9a-f]{32}$/.test(key)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One record in its own batch: the guard aborts it when the record changed after it was read. A client is cleared
+ * only if, inside this same write, its merge group is still not busy, so an order or quote that arrived while the
+ * cleanup ran keeps it. The images of the record join the pending list in the same write, so they are deleted from
+ * KV only once the record no longer points to them, and a failed deletion is retried by the next run.
+ */
+async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candidate, at: string, cut: RetentionCutoffs, images: readonly string[]): Promise<boolean> {
+  const fields = anonymizeFields(entity, JSON.parse(candidate.fields) as Fields, at);
+  const statements = entity === 'client' ? [env.DB.prepare(
+    `${clientGroupsSql(1)}
+     INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE COALESCE((SELECT root FROM group_root WHERE member = ?2), ?2) IN (SELECT root FROM busy)`,
+  ).bind(cut.client, candidate.id)] : [];
+  statements.push(
+    env.DB.prepare(
+      'UPDATE records SET fields = ?, revision = revision + 1, last_op_id = NULL, updated_by = ? WHERE entity = ? AND id = ? AND revision = ? AND deleted_at IS NULL',
+    ).bind(JSON.stringify(fields), RETENTION_ACTOR, entity, candidate.id, candidate.revision),
+    env.DB.prepare('INSERT INTO abort_guard (must_not_be_null) SELECT NULL WHERE changes() = 0'),
+    env.DB.prepare('INSERT INTO change_log (entity, entity_id, kind, actor, at) VALUES (?, ?, ?, ?, ?)').bind(entity, candidate.id, 'update', RETENTION_ACTOR, at),
+    // Must directly follow the change_log insert so that last_insert_rowid() is that row's seq.
+    env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, candidate.id),
+  );
+  if (images.length) {
+    statements.push(env.DB.prepare(
+      `INSERT INTO meta (key, value) VALUES (?1, ?2)
+       ON CONFLICT (key) DO UPDATE SET value = (
+         SELECT json_group_array(value) FROM (SELECT value FROM json_each(meta.value) UNION SELECT value FROM json_each(excluded.value)))`,
+    ).bind(PENDING_IMAGES_KEY, JSON.stringify(images)));
+  }
+  try {
+    await env.DB.batch(statements);
     return true;
   } catch (error) {
-    // Changed meanwhile, by a device or a restore: the guard aborted the batch and the next run reads it again. Any
-    // other failure (a D1 limit, a transient error) stops the run, so the status says «error» instead of «ok».
+    // Changed meanwhile, by a device or a restore, or the client became busy: the guard aborted the batch and the
+    // next run reads it again. Any other failure (a D1 limit, a transient error) stops the run, so the status says
+    // «error» instead of «ok».
     if (String(error).includes('abort_guard')) return false;
     throw error;
   }
 }
 
 /**
- * One page of one kind: reads candidates after a rowid, purges their images, then anonymizes each one. A record is
- * anonymized only when all its images fit in the image budget of the run; the ones that do not wait for the next run.
+ * Deletes from KV the pending images, within the image budget of the run, and takes off the list the ones deleted and
+ * the ones that became a catalog or shared photo meanwhile. A deletion that fails stays on the list for the next run.
+ */
+async function drainImages(env: Env, keys: readonly string[], budget: number): Promise<{ deleted: number; left: number }> {
+  if (keys.length === 0) return { deleted: 0, left: 0 };
+  const keep = await protectedKeys(env, [...keys]);
+  const done: string[] = keys.filter((key) => keep.has(key));
+  let deleted = 0;
+  for (const key of keys) {
+    if (keep.has(key) || deleted >= budget) continue;
+    deleted += 1;
+    try {
+      await env.KV.delete(`img:${key}`);
+    } catch {
+      break;
+    }
+    done.push(key);
+  }
+  if (done.length) {
+    await env.DB.prepare(
+      'UPDATE meta SET value = (SELECT json_group_array(value) FROM json_each(meta.value) WHERE value NOT IN (SELECT value FROM json_each(?1))) WHERE key = ?2',
+    ).bind(JSON.stringify(done), PENDING_IMAGES_KEY).run();
+  }
+  return { deleted, left: keys.length - done.length };
+}
+
+/**
+ * One page of one kind: reads candidates after a rowid, anonymizes each one, then deletes from KV the images that no
+ * record points to any more. A record is anonymized only when its images fit in the image budget of the run, after
+ * the images still pending from an earlier run; the ones that do not fit wait for the next run.
  */
 export async function retentionPage(
   env: Env, kind: RetentionKind, cut: RetentionCutoffs, after: number, at: string, imageBudget = RETENTION_MAX_IMAGE_DELETES,
 ): Promise<RetentionPage> {
+  const pending = await pendingImages(env);
   const page = kind === 'client' ? await clientCandidates(env, cut, after)
     : kind === 'order' ? await orderCandidates(env, cut, after) : await quoteCandidates(env, cut, after);
   const imagesOf = new Map(page.map((candidate) => [candidate, imageKeysOf(JSON.parse(candidate.fields) as Fields)]));
   const keep = await protectedKeys(env, [...imagesOf.values()].flat());
-  const purge = new Set<string>();
+  const queued = new Set(pending);
+  const room = Math.max(0, imageBudget - pending.length);
+  const added = new Set<string>();
   const chosen: Candidate[] = [];
   let outOfBudget = false;
   for (const candidate of page) {
-    const fresh = (imagesOf.get(candidate) ?? []).filter((key) => !keep.has(key) && !purge.has(key));
-    if (purge.size + new Set(fresh).size > imageBudget) {
+    const fresh = new Set((imagesOf.get(candidate) ?? []).filter((key) => !keep.has(key) && !queued.has(key) && !added.has(key)));
+    if (added.size + fresh.size > room) {
       outOfBudget = true;
       break;
     }
-    for (const key of fresh) purge.add(key);
+    for (const key of fresh) added.add(key);
     chosen.push(candidate);
   }
-  // Images first: if the record batch fails afterwards, the record points to a missing image, the safe side.
-  for (const key of purge) await env.KV.delete(`img:${key}`);
   let anonymized = 0;
-  for (const candidate of chosen) if (await anonymizeRecord(env, kind, candidate, at)) anonymized += 1;
+  const toDrain = new Set(pending);
+  for (const candidate of chosen) {
+    const images = [...new Set((imagesOf.get(candidate) ?? []).filter((key) => !keep.has(key)))];
+    if (await anonymizeRecord(env, kind, candidate, at, cut, images)) {
+      anonymized += 1;
+      for (const key of images) toDrain.add(key);
+    }
+  }
+  const drained = await drainImages(env, [...toDrain], imageBudget);
+  // Images still pending (no budget left, or KV failed) wait for the next run, which reads them first.
+  const stopped = outOfBudget;
+  if (drained.left > 0) outOfBudget = true;
   return {
     anonymized,
     skipped: chosen.length - anonymized,
-    lastRowid: (outOfBudget ? chosen : page).at(-1)?.rowid__ ?? after,
-    full: !outOfBudget && page.length === RETENTION_PAGE,
-    deleted: purge.size,
+    lastRowid: (stopped ? chosen : page).at(-1)?.rowid__ ?? after,
+    full: !stopped && page.length === RETENTION_PAGE,
+    deleted: drained.deleted,
     outOfBudget,
   };
 }

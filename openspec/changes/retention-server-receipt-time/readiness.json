@@ -46,14 +46,14 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 174 de 174.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 179 de 179.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha imposible que julianday no lee, registro sin hora de llegada y borrado que deja received en nulo, probados o razonados en la revisión.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha ilegible que no vence, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), falla de KV que queda pendiente y escritura abortada que no borra la foto.",
       "justification": null,
       "profileCondition": null
     },
@@ -81,21 +81,21 @@
     {
       "id": "migration-rollback-test",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Reversa del código conservando 0004: la línea base sin el código nuevo y con 0004 pasa los casos de datos de antes; la retención vuelve a la fecha del teléfono.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Reversa: se revierte el código y se conserva 0004. Vuelta a publicar: lo escrito por el código anterior cuenta desde su escritura en change_log (prueba de reversa); la restauración agrega received_since_seq si falta.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "data-integrity-test",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Las fechas del teléfono se conservan; received se mantiene en altas, ediciones, venta en tienda y pedido con pago inicial; anonimizar no lo toca.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Las fechas del teléfono se conservan; received guarda la fecha a la que pertenece cada hora y se renueva al volver a entregar, cancelar, enviar, aceptar o cerrar; borrar, fusionar y reaplicar borrados lo dejan nulo.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · received se calcula de la misma lectura que protege la guarda por revisión; la venta en tienda aborta con revisión vieja; la suite de atomicidad y presupuesto sigue en verde.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Una cotización que llega durante la limpieza salva a su clienta (guardia en la misma escritura); una cotización que cambia antes de su escritura conserva su foto; KV caído se reintenta en la siguiente corrida.",
       "justification": null,
       "profileCondition": null
     }
@@ -170,7 +170,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
-      "justification": "respaldo.test.mjs 7 de 7; la columna viaja por SELECT * y la reversa conserva 0004 para no romper la restauración.",
+      "justification": "respaldo.test.mjs 7 de 7 y backup.test.ts: restaurar y Time Travel dejan received nulo en lo borrado. La guía 06 aplica las migraciones tras un Time Travel anterior a 0004.",
       "profileCondition": null
     },
     {
@@ -186,15 +186,15 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/retention-server-receipt-time/design.md",
-      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido, 4 Minor y 1 pregunta corregidos o aceptados. Revisión de otro asiento pendiente antes de fusionar.",
+      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el código de product/server/src y la prueba, y conservar migrations/0004_record_received.sql.",
+    "strategy": "Revertir el código de product/server/src, las pruebas y el paso de la guía 06, y conservar migrations/0004_record_received.sql.",
     "status": "verified",
     "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
-    "justification": "La migración solo agrega una columna nula; sin el código la retención vuelve a contar desde la fecha del teléfono y los respaldos con received se siguen restaurando."
+    "justification": "La migración solo agrega una columna nula y una fila de meta; sin el código la retención vuelve a contar desde la fecha del teléfono. Si se vuelve a publicar, lo escrito en medio cuenta desde su escritura en change_log."
   },
   "adversarialReview": {
     "status": "passed",

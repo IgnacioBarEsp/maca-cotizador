@@ -16,4 +16,14 @@
 - [x] 3.2 Revisión adversarial en contexto limpio: hallazgos clasificados en E-063.
 - [x] 3.3 `openspec:validate`, `project-os:check` y `sdd:ready:archive -- --change retention-server-receipt-time --run-local`, con sus resultados reales en E-063.
 
+## 4. Revisión de Orquestador sobre `dab4bc6` (0 Blocker, 4 Major, 2 Minor)
+
+- [x] 4.1 Segunda entrega, cancelación, envío, aceptación o cierre renuevan la hora aunque la fecha se repita (D2).
+- [x] 4.2 La clienta se revisa sin actividad en la misma escritura que la anonimiza (D8).
+- [x] 4.3 Las fotos se borran de KV después de anonimizar y solo si la escritura se aplicó; una falla queda pendiente para la siguiente corrida (D9).
+- [x] 4.4 Lo que escribe un Worker revertido cuenta desde su escritura en `change_log`, y el diseño corrige la garantía de la vuelta a publicar (D7).
+- [x] 4.5 Menores: reaplicar borrados de un respaldo deja `received` nulo; una fecha ilegible no vence, como antes (D3).
+- [x] 4.6 Guía 06: tras un Time Travel anterior a 0004, aplicar las migraciones antes del SQL posterior y de abrir la app.
+- [x] 4.7 Una prueba por hallazgo y una mutación que la hace fallar; suite completa, `tsc`, gates y E-063 actualizados.
+
 El archivo de OpenSpec, el PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.

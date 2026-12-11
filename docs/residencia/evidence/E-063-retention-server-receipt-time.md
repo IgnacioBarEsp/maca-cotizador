@@ -26,7 +26,7 @@ Dos mutaciones hacen fallar las pruebas: dar siempre la hora actual a cada fecha
 |---|---|---|
 | `npm ci` en la raíz, `product/server` y `product/shared` | PASS | Salida 0. |
 | Línea base del servidor en `b1174c2` | PASS | `tsc --noEmit` sin errores; Vitest 18 archivos, 164 pruebas. |
-| Servidor con el cambio | PASS | `tsc --noEmit` sin errores; Vitest 19 archivos, 174 pruebas (164 más 10 nuevas). |
+| Servidor con el cambio, tras la revisión de Orquestador | PASS | `tsc --noEmit` sin errores; Vitest 19 archivos, 179 pruebas (164 más 15 nuevas). La primera entrega (`dab4bc6`) pasaba 174. |
 | Restauración (`node --test scripts/respaldo.test.mjs`) | PASS | 7 de 7. |
 | Aviso de workerd «code had hung» | WARN, clasificado | Aparece igual en la línea base, sin fallar ninguna prueba; ya clasificado en [E-054](E-054-security-hardening.md). |
 | App y shared | SKIP | El cambio no toca `product/app` ni `product/shared`; no se corrieron. |
@@ -44,9 +44,25 @@ Claude (nube), en un contexto limpio, sobre `954c48a`: 0 Blocker, 1 Major, 4 Min
 |---|---|
 | Major: revertir el commit completo borraba la migración 0004 y la restauración del runbook 06 fallaría con respaldos que ya traen `received` | Corregido: la reversa conserva 0004 y revierte solo el código ([diseño](../../../openspec/changes/retention-server-receipt-time/design.md#migration-plan)); la migración lo dice. |
 | Minor: tras «No la mandé», una aceptación sin conexión que llega después toma una hora nueva para `sentAt` | Aceptado: se equivoca del lado de conservar y es raro; queda en el diseño. |
-| Minor: una fecha con forma válida pero imposible, que `julianday` no lee, antes no vencía nunca; ahora vence por su hora de llegada | Aceptado: es lo correcto y no cambia los datos existentes. |
+| Minor: una fecha con forma válida pero imposible, que `julianday` no lee, antes no vencía nunca; ahora vence por su hora de llegada | Aceptado en la primera entrega; Orquestador pidió conservar el comportamiento anterior y se corrigió (ver abajo). |
 | Minor: faltaban casos de cancelado, «No la mandé», pull y borrado | Corregido: tres pruebas nuevas. |
-| Minor: un borrado dejaba `received` en la lápida | Corregido: borrar y fusionar lo dejan en nulo. La reaplicación de borrados al restaurar no lo toca; solo guarda instantes. |
-| Pregunta: tras revertir y volver a desplegar, las fechas cambiadas en medio conservan una hora vieja | Documentado: nunca adelanta un borrado porque el plazo usa la más reciente. |
+| Minor: un borrado dejaba `received` en la lápida | Corregido: borrar y fusionar lo dejan en nulo; tras la revisión de Orquestador, también la reaplicación de borrados al restaurar. |
+| Pregunta: tras revertir y volver a desplegar, las fechas cambiadas en medio conservan una hora vieja | Documentado en la primera entrega como inofensivo; Orquestador mostró que sí adelanta un borrado y se corrigió (ver abajo). |
 
-Lo que resistió: todas las escrituras de `records` mantienen `received`; no viaja a los teléfonos; una edición no puede alargar un plazo porque las fechas de retención no cambian sin su transición; el SQL maneja los nulos; el número de consultas por operación y por página no cambia. La revisión independiente de otro asiento (Codex) queda pendiente antes de fusionar.
+Lo que resistió: todas las escrituras de `records` mantienen `received`; no viaja a los teléfonos; una edición no puede alargar un plazo porque las fechas de retención no cambian sin su transición; el SQL maneja los nulos; el número de consultas por operación no cambia.
+
+### Segunda revisión: Orquestador sobre `dab4bc6`
+
+Otro asiento, en otro contexto: 0 Blocker, 4 Major y 2 Minor, más un paso de la guía 06. Todos se corrigieron en la misma rama, cada uno con una prueba nueva en `retention-clock.test.ts` y una mutación que la hace fallar (6 mutaciones, 6 detectadas).
+
+| Hallazgo | Cierre | Mutación que la prueba detecta |
+|---|---|---|
+| Major: corregir a «En camino» y volver a entregar con la misma fecha conservaba la hora vieja y borraba a la nueva receptora | Corregido: entrar otra vez a entregar, cancelar, enviar, aceptar o cerrar renueva la hora aunque la fecha se repita (D2). | No renovar al entrar a la transición. |
+| Major: una cotización que llega mientras corre la limpieza no salvaba a su clienta | Corregido: el mismo lote que la anonimiza vuelve a calcular su grupo y su actividad, y un guardia lo aborta si está ocupada (D8). | Quitar ese guardia. |
+| Major: la foto de una cotización viva se borraba de KV antes de saber si la escritura se aplicaba | Corregido: se anonimiza primero; las llaves entran en el mismo lote a una lista pendiente en `meta` y se borran de KV después. Si KV falla, quedan pendientes y la siguiente corrida las borra (D9). | Borrar antes de anonimizar; sacar de la lista una llave cuyo borrado falló. |
+| Major: tras una reversa y una vuelta a publicar, lo que entró con el código viejo quedaba sin hora o con una vieja y podía borrarse ese día | Corregido: `received` guarda también la fecha a la que pertenece cada hora; sin entrada válida, un registro escrito después de 0004 cuenta desde su escritura en `change_log`, y si esa hora no se lee no se borra (D7). Se corrigió la garantía del plan de migración. | Ignorar `change_log`. |
+| Minor: reaplicar los borrados de un respaldo dejaba `received` | Corregido en `backup-format.ts`; `backup.test.ts` lo comprueba tras restaurar y tras Time Travel. | — |
+| Minor: una fecha ilegible empezaba a vencer | Corregido: `MAX(teléfono, COALESCE(servidor, teléfono))` da nulo y el registro no vence, como antes (D3). | Volver a la fórmula anterior. |
+| Guía 06: un Time Travel a un instante anterior a 0004 deja la base sin la columna | Corregido: la guía aplica las migraciones antes del SQL posterior y de abrir la app. | — |
+
+Una página de la retención sigue dentro de las 50 consultas de Workers Free (45 en el peor caso); la prueba de presupuesto de `retention.test.ts` pasa.
