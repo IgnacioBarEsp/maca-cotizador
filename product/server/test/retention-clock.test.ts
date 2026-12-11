@@ -4,8 +4,9 @@ import { env } from 'cloudflare:test';
 import type { WorkflowStep } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, type Fields, type Operation } from '../../shared/src/protocol/types';
-import { runRetention } from '../src/backup';
-import { PENDING_IMAGES_KEY, readPeriods, retentionCutoffs, retentionPage } from '../src/retention';
+import { runBackup, runRetention } from '../src/backup';
+import { decodePayload, decryptChunk, importPrivateKey, manifestKey, parseManifest, type ChunkPayload } from '../src/backup-format';
+import { PENDING_IMAGES_KEY, RETENTION_STATUS_KEY, readPeriods, retentionCutoffs, retentionPage } from '../src/retention';
 import { countingDb, QueryBudget } from '../src/db-budget';
 import type { Env } from '../src/env';
 import { pullBody, push } from '../src/sync';
@@ -365,7 +366,7 @@ describe('retención con la hora del servidor (#268)', () => {
     expect(await fieldsOf('quote', 'q-268-vencida-kv')).toMatchObject({ anonymizedAt: expect.any(String) });
     expect(await env.KV.get(`img:${expired}`)).toBe('foto ficticia');
     const pending = async () => (await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>())?.value;
-    expect(JSON.parse((await pending()) ?? '[]')).toEqual([expired]);
+    expect((JSON.parse((await pending()) ?? '[]') as string[]).map((entry) => entry.slice(0, 32))).toEqual([expired]);
 
     await runRetention(env, step);
 
@@ -531,5 +532,212 @@ describe('retención con la hora del servidor (#268)', () => {
     expect(await receivedOf('client', 'cl-268-sin-hora')).toEqual({ createdAt: new Date(now).toISOString() });
     expect((await send(device, 'client', 'cl-268-sin-hora', 'update', { channel: 'whatsapp' }, now + DAY, 2))?.status).toBe('applied');
     expect(await receivedOf('client', 'cl-268-sin-hora')).toEqual({ createdAt: new Date(now).toISOString() });
+  });
+});
+
+/** Lets every call through, except the methods named in `overrides`. */
+function intercept<T extends object>(target: T, overrides: Record<string, (...args: never[]) => unknown>): T {
+  return new Proxy(target, {
+    get(object, prop) {
+      if (typeof prop === 'string' && prop in overrides) return overrides[prop];
+      const value = Reflect.get(object, prop) as unknown;
+      return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(object) : value;
+    },
+  });
+}
+
+const failingKv = () => intercept(env.KV, { delete: async () => { throw new Error('kv_caido'); } });
+const pendingKeys = async (): Promise<string[]> => {
+  const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>();
+  return (JSON.parse(row?.value ?? '[]') as string[]).map((entry) => entry.slice(0, 32));
+};
+const retentionStatus = async () => JSON.parse((await env.KV.get(RETENTION_STATUS_KEY)) ?? '{}') as Record<string, unknown>;
+
+// Second adversarial review by Codex (CX-268R2) on 5c65a41. Each case failed on that commit.
+describe('retención: segunda revisión de Codex (#268)', () => {
+  it('una foto que un borrador nuevo reutiliza no se borra aunque se anonimice la cotización vencida que la tenía', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const shared = imageKey();
+    await env.KV.put(`img:${shared}`, 'foto ficticia');
+    await legacy('quote', 'q-268-foto-vencida', quoteFields(device, 1000, { createdAt: ago(120, now), imageKeys: JSON.stringify([shared]) }));
+    const cut = retentionCutoffs((await readPeriods(env))!, new Date(now));
+    let synced = false;
+    const db = intercept(env.DB, {
+      batch: async (statements: D1PreparedStatement[]) => {
+        const result = await env.DB.batch(statements);
+        if (!synced) {
+          synced = true;
+          // After the expired quote is anonymized and before its images are checked, a new draft arrives with the same photo.
+          const draft = quoteFields(device, 1000, { createdAt: new Date(now).toISOString(), imageKeys: JSON.stringify([shared]) });
+          expect((await send(device, 'quote', 'q-268-foto-nueva', 'create', draft, now))?.status).toBe('applied');
+        }
+        return result;
+      },
+    });
+
+    const page = await retentionPage({ ...env, DB: db } as Env, 'quote', cut, 0, new Date(now).toISOString());
+
+    expect(synced).toBe(true);
+    expect(page).toMatchObject({ anonymized: 1 });
+    expect(await fieldsOf('quote', 'q-268-foto-vencida')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await env.KV.get(`img:${shared}`)).toBe('foto ficticia');
+    expect((await fieldsOf('quote', 'q-268-foto-nueva')).imageKeys).toBe(JSON.stringify([shared]));
+    expect(await pendingKeys()).toEqual([]);
+  });
+
+  it('dos cotizaciones vencidas con la misma foto se anonimizan en la misma página y la foto se borra', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const shared = imageKey();
+    await env.KV.put(`img:${shared}`, 'foto ficticia');
+    for (const quoteId of ['q-268-par-1', 'q-268-par-2']) {
+      await legacy('quote', quoteId, quoteFields(device, 1000, { createdAt: ago(120, now), imageKeys: JSON.stringify([shared]) }));
+    }
+
+    await runRetention(env, step);
+
+    for (const quoteId of ['q-268-par-1', 'q-268-par-2']) expect(await fieldsOf('quote', quoteId)).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await env.KV.get(`img:${shared}`)).toBeNull();
+  });
+
+  it('una corrida retira solo sus avisos de foto pendiente: lo que otra anotó mientras tanto se reintenta', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const key = imageKey();
+    await env.KV.put(`img:${key}`, 'foto ficticia');
+    const draft = () => quoteFields(device, 1000, { createdAt: ago(120, now), imageKeys: JSON.stringify([key]) });
+    await legacy('quote', 'q-268-corrida-a', draft());
+    const cut = retentionCutoffs((await readPeriods(env))!, new Date(now));
+    let paused = false;
+    const kvA = intercept(env.KV, {
+      delete: async (name: string) => {
+        await env.KV.delete(name);
+        if (paused) return;
+        paused = true;
+        // Run A deleted the image and pauses before taking it off the list. The phone uploads it again, run B
+        // anonymizes another quote that holds it, and KV fails for B.
+        await env.KV.put(`img:${key}`, 'foto ficticia');
+        await legacy('quote', 'q-268-corrida-b', draft());
+        expect(await retentionPage({ ...env, KV: failingKv() } as Env, 'quote', cut, 0, new Date(now).toISOString())).toMatchObject({ anonymized: 1, outOfBudget: true });
+      },
+    });
+
+    await retentionPage({ ...env, KV: kvA } as Env, 'quote', cut, 0, new Date(now).toISOString());
+
+    expect(paused).toBe(true);
+    expect(await fieldsOf('quote', 'q-268-corrida-b')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await env.KV.get(`img:${key}`)).toBe('foto ficticia');
+    // Run B's annotation is still there, so the next run deletes the image.
+    expect(await pendingKeys()).toEqual([key]);
+
+    await runRetention(env, step);
+
+    expect(await env.KV.get(`img:${key}`)).toBeNull();
+    expect(await pendingKeys()).toEqual([]);
+  });
+
+  it('una anonimización entre la copia de records y la de meta deja la foto en la copia: en el registro o en la lista pendiente', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const key = imageKey();
+    await env.KV.put(`img:${key}`, 'foto ficticia');
+    await legacy('quote', 'q-268-respaldo', quoteFields(device, 1000, { createdAt: ago(120, now), imageKeys: JSON.stringify([key]) }));
+    const cut = retentionCutoffs((await readPeriods(env))!, new Date(now));
+    let between = false;
+    // The retention of this run is not the one that races: another run anonymizes between the two reads, and KV fails.
+    const racing = {
+      do: async (name: string, callback: () => Promise<unknown>) => {
+        if (name === 'retencion-inicio') return null;
+        const result = await callback();
+        if (!between && (name === 'meta-0' || name === 'records-0')) {
+          between = true;
+          expect(await retentionPage({ ...env, KV: failingKv() } as Env, 'quote', cut, 0, new Date(now).toISOString())).toMatchObject({ anonymized: 1 });
+        }
+        return result;
+      },
+    } as unknown as WorkflowStep;
+
+    expect(await runBackup(env, racing, '2026-12-11')).toBe('ok');
+
+    expect(between).toBe(true);
+    const manifest = parseManifest((await env.KV.get(manifestKey('2026-12-11'))) ?? '');
+    const privateKey = await importPrivateKey(env.TEST_BACKUP_PRIVATE_JWK);
+    const payloads: ChunkPayload[] = [];
+    for (const table of manifest.tables) {
+      for (const chunk of table.chunks) {
+        payloads.push(decodePayload(await decryptChunk(privateKey, chunk.key, new Uint8Array((await env.KV.get(chunk.key, 'arrayBuffer')) ?? new ArrayBuffer(0)))));
+      }
+    }
+    const rows = (table: string) => payloads.filter((payload) => payload.table === table).flatMap((payload) => payload.rows);
+    const quote = rows('records').find((row) => row.entity === 'quote' && row.id === 'q-268-respaldo');
+    const referenced = String(JSON.parse(String(quote?.fields ?? '{}')).imageKeys ?? '').includes(key);
+    const pendingRow = rows('meta').find((row) => row.key === PENDING_IMAGES_KEY);
+    const pending = (JSON.parse(String(pendingRow?.value ?? '[]')) as string[]).some((entry) => entry.startsWith(key));
+    expect(await env.KV.get(`img:${key}`)).toBe('foto ficticia');
+    expect(referenced || pending).toBe(true);
+  });
+
+  it('una fecha legada que SQLite mueve de día cuenta desde la hora del servidor: ni se borra antes ni se queda para siempre', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    // Written by the old Worker before 0004. SQLite reads 31 February as 3 March and hour 24 as the next day.
+    await legacy('client', 'cl-268-31-feb', client(device, '2023-02-31T10:00:00Z'), ago(5, now));
+    await legacy('client', 'cl-268-hora-24', client(device, '2099-12-11T24:30:00Z'), ago(800, now));
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('client', 'cl-268-31-feb')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+    expect(await fieldsOf('client', 'cl-268-hora-24')).toMatchObject({ anonymizedAt: expect.any(String) });
+    // An edit fixes the entry at the record's last write, never at today's.
+    expect((await send(device, 'client', 'cl-268-31-feb', 'update', { channel: 'instagram' }, now, 1))?.status).toBe('applied');
+    expect(await receivedOf('client', 'cl-268-31-feb')).toEqual({ createdAt: ago(5, now) });
+  });
+
+  it('un título que parece una fecha que no existe se acepta: solo se revisan los campos que son instantes', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    const draft = quoteFields(device, 1000, { createdAt: new Date(now).toISOString(), title: '2026-02-31T10:00:00Z' });
+    expect((await send(device, 'quote', 'q-268-titulo', 'create', draft, now))?.status).toBe('applied');
+    expect((await send(device, 'quote', 'q-268-titulo-fecha', 'create', { ...draft, createdAt: '2026-02-31T10:00:00Z' }, now))).toMatchObject({ status: 'invalid' });
+  });
+
+  it('si una corrida salta un registro vencido porque cambió a medio camino, el estado dice incompleto y la siguiente lo borra', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-saltada', client(device, ago(800, now)));
+    let changed = false;
+    const db = intercept(env.DB, {
+      batch: async (statements: D1PreparedStatement[]) => {
+        if (!changed) {
+          changed = true;
+          await env.DB.prepare("UPDATE records SET revision = revision + 1 WHERE entity = 'client' AND id = 'cl-268-saltada'").run();
+        }
+        return env.DB.batch(statements);
+      },
+    });
+
+    await runRetention({ ...env, DB: db } as Env, step);
+
+    expect(changed).toBe(true);
+    expect(await fieldsOf('client', 'cl-268-saltada')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+    expect(await retentionStatus()).toMatchObject({ estado: 'incompleto', clientas: 0 });
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('client', 'cl-268-saltada')).toMatchObject({ anonymizedAt: expect.any(String) });
+    expect(await retentionStatus()).toMatchObject({ estado: 'ok', clientas: 1 });
+  });
+
+  it('sin el marcador de 0004 la retención se pausa y lo dice, en vez de borrar por la fecha del teléfono', async () => {
+    const device = await newClient();
+    const now = Date.now();
+    await legacy('client', 'cl-268-sin-marcador', client(device, ago(800, now)));
+    await env.DB.prepare("DELETE FROM meta WHERE key = 'received_since_seq'").run();
+
+    await runRetention(env, step);
+
+    expect(await fieldsOf('client', 'cl-268-sin-marcador')).toMatchObject({ name: 'Clienta Ficticia Reloj' });
+    expect(await retentionStatus()).toEqual({ estado: 'sin_marcador', en: expect.any(String) });
   });
 });

@@ -1,7 +1,7 @@
 // Daily retention (D-019, D-029, D-044; 10-data-model §6; ADR 5.5). It runs as steps of the backup Workflow, before
 // the backup, and writes each anonymization as a server change: a new revision, a change_log entry and a new seq, so
 // devices receive it on their next pull. Nothing personal leaves this module: the status holds counts only.
-import { anonymizeFields } from '../../shared/src/domain/dictionary';
+import { anonymizeFields, IMAGE_KEY_FIELDS } from '../../shared/src/domain/dictionary';
 import { SETTING_ID } from '../../shared/src/domain/seed';
 import type { EntityName, Fields } from '../../shared/src/protocol/types';
 import type { Env } from './env';
@@ -48,6 +48,8 @@ export interface RetentionPage {
 export type RetentionStatus =
   | { estado: 'ok' | 'incompleto'; en: string; clientas: number; pedidos: number; cotizaciones: number }
   | { estado: 'sin_plazos'; en: string }
+  /** Migration 0004 is there without its tracking mark (an older 0004, or a restore by an older restorer): paused. */
+  | { estado: 'sin_marcador'; en: string }
   | { estado: 'error'; en: string };
 
 interface Candidate {
@@ -134,9 +136,14 @@ export function receivedInstants(
   return Object.keys(next).length ? JSON.stringify(next) : null;
 }
 
-/** Whether SQLite and the Worker can read the value as a time; an unreadable date never counts on its own. */
+/**
+ * Whether the value is a real instant: it reads as a time and writes back the same. A date that does not exist is not
+ * one, whether the reader refuses it (hour 25) or moves it to another day (31 February, hour 24), so it never counts on
+ * its own. The SQL of `since` applies the same test.
+ */
 function readable(value: string): boolean {
-  return Number.isFinite(Date.parse(value));
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 19) === value.slice(0, 19);
 }
 
 function parseReceived(value: string | null | undefined): Record<string, ReceivedEntry> {
@@ -175,12 +182,15 @@ export function lastWrite(row: string): string {
  * it, as a julianday. Without a matching entry, a record written after migration 0004 by code that did not keep the
  * column counts from its last write in change_log, and if that time could not be read it is not cleared at all; a
  * record last written before 0004 uses the phone's date, as before #268. A phone date that cannot be read counts
- * from the server's instant, or from the record's last write when there is none, so it expires once; with neither it
+ * (or does not exist, like 31 February, which SQLite would move to March) counts from the server's instant, or from
+ * the record's last write when there is none, so it expires once; with neither it
  * gives NULL, which never expires. A missing date is NULL and never counts.
  */
 function since(row: string, field: string): string {
   const value = `json_extract(${row}.fields, '$.${field}')`;
-  const phone = `julianday(${value})`;
+  // SQLite reads 31 February as 3 March and hour 24 as the next day: a date counts only if, through its julianday, it
+  // writes back the same.
+  const phone = `CASE WHEN strftime('%Y-%m-%dT%H:%M:%S', julianday(${value})) = substr(${value}, 1, 19) THEN julianday(${value}) END`;
   const matches = `json_extract(${row}.received, '$.${field}.v') = ${value}`;
   const server = `CASE WHEN ${matches} THEN julianday(json_extract(${row}.received, '$.${field}.at'))
     WHEN ${row}.seq > (SELECT CAST(value AS INTEGER) FROM meta WHERE key = '${RECEIVED_SINCE_SEQ}')
@@ -308,30 +318,47 @@ function imageKeysOf(fields: Fields): string[] {
   }
 }
 
-/** Keys used as a catalog photo or as the shared photo of a quote: never purged, even if a reference lists them. */
-async function protectedKeys(env: Env, keys: string[]): Promise<Set<string>> {
+/**
+ * Keys that a live record still holds in any image field (IMAGE_KEY_FIELDS): a catalog photo, the shared photo of a
+ * quote, or the images of another quote or order, such as a new draft that reuses a photo. They are never purged.
+ * `except` names records about to be anonymized, whose own image lists do not protect their keys.
+ */
+async function protectedKeys(env: Env, keys: string[], except: readonly number[] = []): Promise<Set<string>> {
   if (keys.length === 0) return new Set();
+  const single = IMAGE_KEY_FIELDS.single.map((field) => `SELECT json_extract(fields, '$.${field}') AS key FROM records WHERE deleted_at IS NULL`);
+  const lists = IMAGE_KEY_FIELDS.list.map((field) => `SELECT item.value AS key FROM records,
+       json_each(CASE WHEN json_valid(json_extract(records.fields, '$.${field}')) THEN json_extract(records.fields, '$.${field}') ELSE '[]' END) AS item
+     WHERE records.deleted_at IS NULL AND records.rowid NOT IN (SELECT value FROM json_each(?2))`);
   const { results } = await env.DB.prepare(
-    `SELECT json_extract(fields, '$.photoKey') AS photo, json_extract(fields, '$.sharePhotoKey') AS shared FROM records
-     WHERE deleted_at IS NULL
-       AND (json_extract(fields, '$.photoKey') IN (SELECT value FROM json_each(?1))
-         OR json_extract(fields, '$.sharePhotoKey') IN (SELECT value FROM json_each(?1)))`,
-  ).bind(JSON.stringify(keys)).all<{ photo: string | null; shared: string | null }>();
-  return new Set(results.flatMap(({ photo, shared }) => [photo, shared].filter((key): key is string => typeof key === 'string')));
+    `SELECT DISTINCT key FROM (${[...single, ...lists].join(' UNION ALL ')}) WHERE key IN (SELECT value FROM json_each(?1))`,
+  ).bind(JSON.stringify(keys), JSON.stringify(except)).all<{ key: unknown }>();
+  return new Set(results.map(({ key }) => key).filter((key): key is string => typeof key === 'string'));
 }
 
-/** Meta key with the images of anonymized records still to delete from KV: content keys, never personal data. */
+/**
+ * Meta key with the images of anonymized records still to delete from KV: content keys, never personal data. Each
+ * entry is one annotation, `<key>.<annotation id>`, so a run takes off the list only the annotations it read, never
+ * one that another run added for the same key meanwhile (#268). A bare `<key>` is an annotation from before that.
+ */
 export const PENDING_IMAGES_KEY = 'retencion_imagenes_pendientes';
+const PENDING_ENTRY = /^[0-9a-f]{32}(?:\.[0-9a-f]{32})?$/;
+const keyOfEntry = (entry: string): string => entry.slice(0, 32);
 
 async function pendingImages(env: Env): Promise<string[]> {
   const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(PENDING_IMAGES_KEY).first<{ value: string }>();
   if (!row) return [];
   try {
-    const keys = JSON.parse(row.value) as unknown;
-    return Array.isArray(keys) ? keys.filter((key): key is string => typeof key === 'string' && /^[0-9a-f]{32}$/.test(key)) : [];
+    const entries = JSON.parse(row.value) as unknown;
+    return Array.isArray(entries) ? entries.filter((entry): entry is string => typeof entry === 'string' && PENDING_ENTRY.test(entry)) : [];
   } catch {
     return [];
   }
+}
+
+/** Whether migration 0004 left its tracking mark; without it the retention cannot tell old data from new and pauses. */
+export async function hasTrackingMark(env: Env): Promise<boolean> {
+  const row = await env.DB.prepare('SELECT value FROM meta WHERE key = ?').bind(RECEIVED_SINCE_SEQ).first<{ value: string }>();
+  return row !== null && /^\d+$/.test(row.value);
 }
 
 /**
@@ -340,7 +367,7 @@ async function pendingImages(env: Env): Promise<string[]> {
  * cleanup ran keeps it. The images of the record join the pending list in the same write, so they are deleted from
  * KV only once the record no longer points to them, and a failed deletion is retried by the next run.
  */
-async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candidate, at: string, cut: RetentionCutoffs, images: readonly string[]): Promise<boolean> {
+async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candidate, at: string, cut: RetentionCutoffs, images: readonly string[]): Promise<string[] | null> {
   const before = JSON.parse(candidate.fields) as Fields;
   const fields = anonymizeFields(entity, before, at);
   // Anonymizing is not activity (#268): each date keeps the time it already counted from, so the new seq of this write
@@ -359,50 +386,62 @@ async function anonymizeRecord(env: Env, entity: RetentionKind, candidate: Candi
     // Must directly follow the change_log insert so that last_insert_rowid() is that row's seq.
     env.DB.prepare('UPDATE records SET seq = last_insert_rowid() WHERE entity = ? AND id = ?').bind(entity, candidate.id),
   );
-  if (images.length) {
+  const annotation = crypto.randomUUID().replaceAll('-', '');
+  const entries = images.map((key) => `${key}.${annotation}`);
+  if (entries.length) {
     statements.push(env.DB.prepare(
       `INSERT INTO meta (key, value) VALUES (?1, ?2)
        ON CONFLICT (key) DO UPDATE SET value = (
          SELECT json_group_array(value) FROM (SELECT value FROM json_each(meta.value) UNION SELECT value FROM json_each(excluded.value)))`,
-    ).bind(PENDING_IMAGES_KEY, JSON.stringify(images)));
+    ).bind(PENDING_IMAGES_KEY, JSON.stringify(entries)));
   }
   try {
     await env.DB.batch(statements);
-    return true;
+    return entries;
   } catch (error) {
     // Changed meanwhile, by a device or a restore, or the client became busy: the guard aborted the batch and the
     // next run reads it again. Any other failure (a D1 limit, a transient error) stops the run, so the status says
     // «error» instead of «ok».
-    if (String(error).includes('abort_guard')) return false;
+    if (String(error).includes('abort_guard')) return null;
     throw error;
   }
 }
 
 /**
- * Deletes from KV the pending images, within the image budget of the run, and takes off the list the ones deleted and
- * the ones that became a catalog or shared photo meanwhile. A deletion that fails stays on the list for the next run.
+ * Deletes from KV the pending images, within the image budget of the run, and takes off the list the annotations it
+ * read for each image deleted or that a live record holds again. A deletion that fails stays on the list for the next
+ * run, and so does any annotation another run added meanwhile.
  */
-async function drainImages(env: Env, keys: readonly string[], budget: number): Promise<{ deleted: number; left: number }> {
-  if (keys.length === 0) return { deleted: 0, left: 0 };
-  const keep = await protectedKeys(env, [...keys]);
-  const done: string[] = keys.filter((key) => keep.has(key));
+async function drainImages(env: Env, entries: readonly string[], budget: number): Promise<{ deleted: number; left: number }> {
+  if (entries.length === 0) return { deleted: 0, left: 0 };
+  const byKey = new Map<string, string[]>();
+  for (const entry of entries) byKey.set(keyOfEntry(entry), [...(byKey.get(keyOfEntry(entry)) ?? []), entry]);
+  const keys = [...byKey.keys()];
+  const keep = await protectedKeys(env, keys);
+  const done: string[] = keys.filter((key) => keep.has(key)).flatMap((key) => byKey.get(key) ?? []);
   let deleted = 0;
+  let left = 0;
   for (const key of keys) {
-    if (keep.has(key) || deleted >= budget) continue;
+    if (keep.has(key)) continue;
+    if (deleted >= budget) {
+      left += 1;
+      continue;
+    }
     deleted += 1;
     try {
       await env.KV.delete(`img:${key}`);
     } catch {
+      left += 1 + keys.slice(keys.indexOf(key) + 1).filter((rest) => !keep.has(rest)).length;
       break;
     }
-    done.push(key);
+    done.push(...(byKey.get(key) ?? []));
   }
   if (done.length) {
     await env.DB.prepare(
       'UPDATE meta SET value = (SELECT json_group_array(value) FROM json_each(meta.value) WHERE value NOT IN (SELECT value FROM json_each(?1))) WHERE key = ?2',
     ).bind(JSON.stringify(done), PENDING_IMAGES_KEY).run();
   }
-  return { deleted, left: keys.length - done.length };
+  return { deleted, left };
 }
 
 /**
@@ -417,9 +456,9 @@ export async function retentionPage(
   const page = kind === 'client' ? await clientCandidates(env, cut, after)
     : kind === 'order' ? await orderCandidates(env, cut, after) : await quoteCandidates(env, cut, after);
   const imagesOf = new Map(page.map((candidate) => [candidate, imageKeysOf(JSON.parse(candidate.fields) as Fields)]));
-  const keep = await protectedKeys(env, [...imagesOf.values()].flat());
-  const queued = new Set(pending);
-  const room = Math.max(0, imageBudget - pending.length);
+  const keep = await protectedKeys(env, [...imagesOf.values()].flat(), page.map((candidate) => candidate.rowid__));
+  const queued = new Set(pending.map(keyOfEntry));
+  const room = Math.max(0, imageBudget - queued.size);
   const added = new Set<string>();
   const chosen: Candidate[] = [];
   let outOfBudget = false;
@@ -436,9 +475,10 @@ export async function retentionPage(
   const toDrain = new Set(pending);
   for (const candidate of chosen) {
     const images = [...new Set((imagesOf.get(candidate) ?? []).filter((key) => !keep.has(key)))];
-    if (await anonymizeRecord(env, kind, candidate, at, cut, images)) {
+    const entries = await anonymizeRecord(env, kind, candidate, at, cut, images);
+    if (entries) {
       anonymized += 1;
-      for (const key of images) toDrain.add(key);
+      for (const entry of entries) toDrain.add(entry);
     }
   }
   const drained = await drainImages(env, [...toDrain], imageBudget);

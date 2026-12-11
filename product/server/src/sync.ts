@@ -224,7 +224,7 @@ async function planOperation(
   switch (op.kind) {
     case 'create': {
       if (current) return current.deleted_at ? gone(op, current) : invalid(op, 'id_in_use', current);
-      const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(null, op.fields);
+      const createProblem = validateRecord(op.entity, op.fields) ?? newImpossibleInstant(op.entity, null, op.fields);
       if (createProblem) return invalid(op, op.entity === 'order' && createProblem === 'bad_fields:folio:folio' ? 'bad_folio' : createProblem, null);
       if ((op.entity === 'quote' || op.entity === 'client' || op.entity === 'order') && op.fields.createdBy !== device.uid) {
         return invalid(op, 'bad_fields:createdBy:autor', null);
@@ -301,7 +301,7 @@ async function planOperation(
         if (event) merged.deliveryHistory = JSON.stringify([...deliveriesOf(before), event]);
       }
       // The server validates the resulting record, not only the patch (10-data-model §1).
-      const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(before, op.fields);
+      const mergedProblem = validateRecord(op.entity, merged) ?? newImpossibleInstant(op.entity, before, op.fields);
       if (mergedProblem) return invalid(op, mergedProblem, current);
       if (op.entity === 'quote') {
         const problem = validateQuoteUpdate(before, merged, Date.parse(nowIso));
@@ -459,7 +459,7 @@ async function prepareOrder(
       return invalid(op, 'bad_quote_origin', null);
     }
     const counterProblem = validateRecord('quote', accepted)
-      ?? newImpossibleInstant(before, accepted)
+      ?? newImpossibleInstant('quote', before, accepted)
       ?? auditDateProblem(accepted, now, 'createdAt')
       ?? (before
         ? (changedImmutableField('quote', before, accepted) ? 'immutable_quote' : validateQuoteUpdate(before, accepted, now))
@@ -570,7 +570,7 @@ function auditDateProblem(fields: Fields, now: number, ...names: string[]): stri
 }
 
 function paymentProblem(fields: Fields, uid: string, nowIso: string): string | null {
-  const problem = validateRecord('payment', fields) ?? newImpossibleInstant(null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
+  const problem = validateRecord('payment', fields) ?? newImpossibleInstant('payment', null, fields) ?? auditDateProblem(fields, Date.parse(nowIso), 'createdAt');
   if (problem) return problem;
   if (fields.createdBy !== uid) return 'bad_fields:createdBy:autor';
   return String(fields.effectiveDate) > localDate(new Date(nowIso)) ? 'bad_fields:effectiveDate:futuro' : null;

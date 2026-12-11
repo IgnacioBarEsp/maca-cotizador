@@ -43,6 +43,12 @@ export const PERSONAL_FIELDS: Partial<Record<EntityName, readonly string[]>> = {
   order: ['address', 'addressRefs', 'recipientName', 'recipientPhone', 'cardMessage', 'receiverName', 'receiverRelation', 'imageKeys'],
 };
 
+/**
+ * Every field that holds image keys of KV (#268): a single key, or a JSON list of keys. The retention deletes an image
+ * only when no live record holds its key in any of them, so a new draft that reuses a photo keeps it.
+ */
+export const IMAGE_KEY_FIELDS = { single: ['photoKey', 'sharePhotoKey'], list: ['imageKeys'] } as const;
+
 /** True when a patch writes a personal field with a value: refused on an anonymized record. */
 export function writesPersonalField(entity: EntityName, patch: Fields): boolean {
   return (PERSONAL_FIELDS[entity] ?? []).some((key) => patch[key] !== undefined && patch[key] !== null);
@@ -132,12 +138,15 @@ export function isRealInstant(value: unknown): boolean {
 }
 
 /**
- * The first top-level field that a create or an update writes with an instant that does not exist (hour 25, minute 61,
- * month 13, 31 February), as `bad_fields:<field>:instante`. A value the record already had is not checked again, so a
+ * The first instant field of the entity that a create or an update writes with an instant that does not exist (hour
+ * 25, minute 61, month 13, 31 February), as `bad_fields:<field>:instante`. Only fields whose rule is an instant are
+ * checked, so a title that looks like a date is still text. A value the record already had is not checked again, so a
  * phone that edits an old record with such a date keeps syncing (#268).
  */
-export function newImpossibleInstant(before: Fields | null, fields: Fields): string | null {
+export function newImpossibleInstant(entity: EntityName, before: Fields | null, fields: Fields): string | null {
+  const rules = RULES[entity] ?? {};
   for (const [field, value] of Object.entries(fields)) {
+    if (!Object.hasOwn(rules, field) || rules[field]?.check !== instant) continue;
     if (typeof value === 'string' && ISO_INSTANT.test(value) && !isRealInstant(value) && (before?.[field] ?? null) !== value) {
       return `bad_fields:${field}:instante`;
     }

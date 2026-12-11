@@ -33,4 +33,14 @@
 - [x] 5.3 Fechas que no existen: el servidor las rechaza al escribirlas, una vieja no traba la sincronización y lo guardado cuenta desde la hora del servidor (D3, D11).
 - [x] 5.4 Cuatro mutaciones que las pruebas detectan; suite del servidor y de shared, `tsc` y gates en verde (E-063).
 
+## 6. Segunda revisión de Codex sobre `5c65a41` (0 Blocker, 5 Major, 2 Minor)
+
+- [x] 6.1 Una foto que otro registro vivo tiene en cualquier campo de imagen no se borra; una sola lista compartida (D12).
+- [x] 6.2 Cada corrida retira solo sus anotaciones de fotos pendientes, y el respaldo copia `meta` después de `records` (D13).
+- [x] 6.3 Una fecha legada que SQLite mueve de día cuenta desde la hora del servidor o la última escritura (D3).
+- [x] 6.4 Solo se validan como instantes los campos que lo son; un título con forma de fecha entra (D11).
+- [x] 6.5 Una corrida que salta un registro dice `incompleto`; sin el marcador de 0004 la retención se pausa y dice `sin_marcador` (D14).
+- [x] 6.6 Riesgos aceptados de un Worker anterior y de la 0004 sin marcador, con la regla en la guía 06 y en la de despliegue.
+- [x] 6.7 Siete pruebas que fallan en `5c65a41` y pasan ahora, más una de regresión; suites, `tsc` y gates en verde (E-063).
+
 El archivo de OpenSpec, el PR, el CI y el despliegue no forman parte de este trabajo en la nube: quedan para Orquestador.

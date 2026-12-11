@@ -25,7 +25,8 @@ Runbook del respaldo cifrado de la app (D-036, [ADR, sección 5.5](../08-archite
   - borra la dirección, el destinatario, la tarjeta, quien recibió y las imágenes de un pedido entregado o cancelado hace más de `retentionRecipientDays` (30);
   - borra las imágenes de referencia de una cotización rechazada, cancelada, enviada sin respuesta (90 días) o en borrador (90 días).
 - **Qué conserva:** folio, fechas, montos, receta, origen y estado, con `anonymizedAt`. Los teléfonos reciben el cambio al sincronizar; una clienta anonimizada ya no aparece en la lista.
-- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó; `incompleto`, con las mismas cuentas, si el límite de páginas o el de 300 imágenes borradas por día dejó trabajo para la siguiente corrida; `sin_plazos` o `error`, sin contenido. Si la retención falla, el respaldo del día sigue.
+- **Estado:** `retencion/estado` dice `ok` con cuántas clientas, pedidos y cotizaciones anonimizó; `incompleto`, con las mismas cuentas, si el límite de páginas, el de 300 imágenes borradas por día o un registro que cambió a medio camino dejó trabajo para la siguiente corrida; `sin_plazos`, `sin_marcador` o `error`, sin contenido. `sin_marcador` quiere decir que falta `received_since_seq` en `meta` (una 0004 vieja o una restauración con un restaurador anterior): la retención no borra nada hasta corregirlo. Si la retención falla, el respaldo del día sigue.
+- **Regla (#268):** no se regresa a un Worker anterior a #268 ni se restaura con un restaurador anterior; un error se corrige publicando un Worker nuevo. Con un Worker anterior, una receptora entregada de nuevo podría borrarse antes de su plazo.
 - **Gate:** no se cargan datos personales reales hasta que MACA confirme los plazos (D-019). Los de fábrica son los propuestos.
 
 ## Preparar el respaldo (una vez, al desplegar en las cuentas de MACA, #65)

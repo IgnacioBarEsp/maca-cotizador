@@ -100,9 +100,11 @@ describe('instantes que no existen (#268)', () => {
   });
 
   it('newImpossibleInstant revisa solo lo que se escribe nuevo, así que un registro viejo con esa fecha se sigue editando', () => {
-    expect(newImpossibleInstant(null, { createdAt: '2026-02-31T10:00:00Z', name: 'Clienta ficticia' })).toBe('bad_fields:createdAt:instante');
-    expect(newImpossibleInstant({ sentAt: '2026-12-01T10:00:00Z' }, { sentAt: '2026-12-11T25:00:00Z' })).toBe('bad_fields:sentAt:instante');
-    expect(newImpossibleInstant({ sentAt: '2026-12-11T25:00:00Z' }, { sentAt: '2026-12-11T25:00:00Z', notes: 'x' })).toBeNull();
-    expect(newImpossibleInstant(null, { createdAt: '2026-12-11T08:00:00Z', validUntil: '2026-12-18' })).toBeNull();
+    expect(newImpossibleInstant('client', null, { createdAt: '2026-02-31T10:00:00Z', name: 'Clienta ficticia' })).toBe('bad_fields:createdAt:instante');
+    expect(newImpossibleInstant('quote', { sentAt: '2026-12-01T10:00:00Z' }, { sentAt: '2026-12-11T25:00:00Z' })).toBe('bad_fields:sentAt:instante');
+    expect(newImpossibleInstant('quote', { sentAt: '2026-12-11T25:00:00Z' }, { sentAt: '2026-12-11T25:00:00Z', notes: 'x' })).toBeNull();
+    expect(newImpossibleInstant('quote', null, { createdAt: '2026-12-11T08:00:00Z', validUntil: '2026-12-18' })).toBeNull();
+    // Only instant fields: a title that looks like a date is text (#268, Codex).
+    expect(newImpossibleInstant('quote', null, { title: '2026-02-31T10:00:00Z' })).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ Every day, before the backup, the Worker SHALL clear these fields with the perio
 
 Each period SHALL run from the later of the record's date, as the phone wrote it, and the instant the server received that date, kept in the `received` column of `records` and never sent to devices; the activity that keeps a client's group busy SHALL be measured the same way. A date that is new or changed SHALL take the instant of that write, and so SHALL a date whose transition is entered again (deliver, cancel, send, accept or close) even when the phone repeats it; an unchanged date SHALL keep its instant, and a change to other fields SHALL NOT move it. A record last written before the server kept these instants SHALL use its date, as before. A record written afterwards whose date has no instant, or an instant kept for another date, SHALL count from its last write in `change_log`, and SHALL NOT be cleared while that time cannot be read. A date the phone wrote that cannot be read as a date SHALL count from the server's instant for it or, without one, from the record's last write in `change_log`, so it expires once; without either it SHALL NOT expire. The retention's own write SHALL NOT move these instants: anonymizing is not activity, and a date with no reliable time counts once from that write. A device SHALL NOT write an instant that does not exist on the calendar or the clock; a value the record already had SHALL still be accepted, so an old record keeps syncing. The record SHALL keep the phone's dates.
 
-Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL check, in the same write that clears a client, that her merge group is still not busy. It SHALL delete the reference images from KV only after the write that clears their record applied, never a catalog photo, and an image whose deletion fails SHALL stay pending for the next run. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit or that budget leaves records for the next run. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
+Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, recipe, origin and state. The Worker SHALL write each change as a server change with a new revision, a `change_log` entry and a new `seq`, so devices receive it on their next pull. It SHALL check, in the same write that clears a client, that her merge group is still not busy. It SHALL delete the reference images from KV only after the write that clears their record applied, never an image that a live record still holds in any image field, and an image whose deletion fails SHALL stay pending for the next run; a run SHALL take off the pending list only the annotations it read. The backup SHALL copy `meta` after `records`. The Worker SHALL refuse a device update that writes a personal field on an anonymized record, and a counter sale over an anonymized draft. Each run SHALL delete at most 300 images from KV, and `retencion/estado` SHALL say `incompleto` when the page limit, that budget or a record that changed during the run leaves work for the next run, and `sin_marcador`, clearing nothing, when the tracking mark of migration 0004 is missing. A second run SHALL change nothing. A retention failure SHALL NOT stop the backup. No real personal data SHALL be loaded before MACA confirms the retention periods.
 
 #### Scenario: A delivered order passes its retention period
 - **WHEN** an order was delivered longer ago than the recipient retention period
@@ -89,4 +89,22 @@ Each anonymized record SHALL get `anonymizedAt` and keep folio, dates, amounts, 
 #### Scenario: A date that does not exist
 - **WHEN** a device creates or edits a record, or appends a payment, with an instant such as hour 25, minute 61, month 13 or 31 February
 - **THEN** the server refuses it as `bad_fields:<field>:instante`
-- **AND** an edit to another field of an old record that already holds such a date is applied.
+- **AND** an edit to another field of an old record that already holds such a date is applied
+- **AND** a text field whose value only looks like such an instant, like a title, is accepted.
+
+#### Scenario: A stored date that SQLite moves to another day
+- **WHEN** a client written before the change has a creation date like 31 February or hour 24, which SQLite reads as another day
+- **THEN** the retention counts her period from the server's instant or her last write, not from the moved day.
+
+#### Scenario: A photo that a live record still holds
+- **WHEN** the retention clears a quote and, before its images are deleted, a new draft arrives with the same image key
+- **THEN** the image stays in KV
+- **AND** when another run annotates the same image again while one run is deleting it, that annotation stays pending and the next run deletes the image.
+
+#### Scenario: Migration 0004 without its mark
+- **WHEN** the tracking mark of migration 0004 is missing
+- **THEN** the retention clears nothing and its status says `sin_marcador`, while the backup goes on.
+
+#### Scenario: A record skipped during the run
+- **WHEN** a record past its period changes between the read and the write of the retention
+- **THEN** the status of that run says `incompleto` and the next run clears it.

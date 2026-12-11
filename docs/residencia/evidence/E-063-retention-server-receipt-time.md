@@ -91,3 +91,27 @@ Orquestador había pedido en la segunda revisión que una fecha ilegible no venc
 | Aviso de workerd «code had hung» | WARN, clasificado | El mismo de [E-054](E-054-security-hardening.md), sin fallar pruebas. |
 
 Queda abierto: un registro de un Worker revertido cuya hora en `change_log` no se lee sigue sin vencer hasta que el código nuevo lo escriba una vez.
+
+### Cuarta revisión: Codex (CX-268R2) sobre `5c65a41`
+
+Otro asiento, en otro contexto: **solicitar cambios**, 0 Blocker, 5 Major y 2 Minor. Orquestador pidió corregir tres Major y los dos Minor con código, y dejar dos Major como riesgo aceptado. Cada prueba nueva está en `retention-clock.test.ts` y **falla sobre `5c65a41`** (7 de 7); con el arreglo pasan.
+
+| Hallazgo | Cierre | Prueba |
+|---|---|---|
+| Major: se borraba una foto que un borrador nuevo reutilizaba en `imageKeys`; solo se revisaban `photoKey` y `sharePhotoKey` | Corregido: una lista compartida, `IMAGE_KEY_FIELDS`, y la revisión de fotos incluye las listas de todos los registros vivos (D12). | «una foto que un borrador nuevo reutiliza…»; regresión: dos vencidas con la misma foto se anonimizan y la foto se borra. |
+| Major: una corrida retiraba de la lista pendiente una llave que otra había vuelto a anotar; el respaldo leía `meta` antes que `records` | Corregido: anotaciones `<llave>.<id>`, cada corrida retira solo las suyas; el respaldo copia `meta` al final (D13). | «una corrida retira solo sus avisos…»; «una anonimización entre la copia de records y la de meta…». |
+| Major: una fecha legada que SQLite mueve de día (`2023-02-31`, hora 24) se borraba antes o nunca | Corregido: una fecha vale solo si al pasarla a `julianday` y escribirla de nuevo queda igual, en SQL y en el Worker; si no, cuenta desde la hora del servidor o la última escritura (D3). | «una fecha legada que SQLite mueve de día…». |
+| Major: un Worker anterior a #268 sobre la base nueva | Riesgo aceptado: producción nace con este Worker; regla en la guía 06 y en `ACTIVAR_DESPLIEGUE_Y_RELEASES.md`. | — |
+| Major: 0004 aplicada sin `received_since_seq` | Riesgo aceptado con la misma regla; además la retención se pausa con `sin_marcador` (D14). | «sin el marcador de 0004 la retención se pausa…». |
+| Minor: un título con forma de fecha imposible se rechazaba | Corregido: solo se validan los campos cuya regla es un instante (D11). | «un título que parece una fecha…», más un caso en `dictionary.test.ts`. |
+| Minor: una corrida que saltaba un registro decía `ok` | Corregido: dice `incompleto` (D14). | «si una corrida salta un registro vencido…». |
+
+Mutaciones detectadas: no excluir las listas de los candidatos al elegir la página (3 pruebas fallan) y aceptar cualquier fecha que `Date.parse` lea (1 falla).
+
+| Comprobación (cuarta revisión) | Veredicto | Evidencia observada |
+|---|---|---|
+| Servidor | PASS | `tsc --noEmit` sin errores; Vitest 19 archivos, 192 pruebas (184 más 8); `respaldo.test.mjs` 7 de 7. |
+| Shared | PASS | `tsc --noEmit` sin errores; Vitest 12 archivos, 118 pruebas. |
+| Pruebas nuevas sobre `5c65a41` | PASS (fallan como se espera) | 7 de 7 fallan con el código anterior. |
+| App | SKIP | No usa las funciones cambiadas. |
+| Guía de producción `07 PRODUCCION Y TRASPASO.md` | SKIP | Solo existe en la rama `nube/234-produccion`, fuera de `main` y de esta rama; la regla queda en la guía 06 y en la de despliegue. |

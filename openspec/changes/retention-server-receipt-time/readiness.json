@@ -46,14 +46,14 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 184 de 184.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · El protocolo no cambia: received no viaja en el pull (prueba con pullBody) ni en las respuestas del push; Vitest del servidor 192 de 192.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha que no existe rechazada al escribirla y la guardada antes que vence una vez, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), anonimizar sin mover la hora, falla de KV que queda pendiente y escritura abortada que no borra la foto.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Fecha que no existe rechazada al escribirla y la guardada antes que vence una vez, registro sin hora de llegada, Worker revertido sin entrada (cuenta desde change_log), anonimizar sin mover la hora, falla de KV que queda pendiente y escritura abortada que no borra la foto. Cuarta revisión: foto reutilizada por un borrador nuevo, anotación pendiente de otra corrida, fecha que SQLite mueve de día, registro saltado que deja incompleto y 0004 sin marcador que pausa.",
       "justification": null,
       "profileCondition": null
     },
@@ -95,7 +95,7 @@
     {
       "id": "concurrency-or-retry-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Una cotización que llega durante la limpieza salva a su clienta (guardia en la misma escritura); una cotización que cambia antes de su escritura conserva su foto; KV caído se reintenta en la siguiente corrida.",
+      "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md · Una cotización que llega durante la limpieza salva a su clienta (guardia en la misma escritura); una cotización que cambia antes de su escritura conserva su foto; KV caído se reintenta en la siguiente corrida. Dos corridas a la vez retiran solo sus anotaciones; el respaldo copia meta después de records.",
       "justification": null,
       "profileCondition": null
     }
@@ -186,15 +186,15 @@
       "kind": "manual",
       "status": "verified",
       "ref": "openspec/changes/retention-server-receipt-time/design.md",
-      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación. Claude (nube) sobre 5faeb26: 0 Blocker, 1 Major y 2 Minor, corregidos con prueba y mutación.",
+      "justification": "Claude (nube) en contexto limpio: 0 Blocker, 1 Major corregido. Orquestador, otro asiento, sobre dab4bc6: 0 Blocker, 4 Major y 2 Minor, todos corregidos con prueba y mutación. Claude (nube) sobre 5faeb26: 0 Blocker, 1 Major y 2 Minor, corregidos con prueba y mutación. Codex (CX-268R2) sobre 5c65a41: 0 Blocker, 5 Major y 2 Minor; 3 Major y 2 Minor corregidos con prueba que falla antes, 2 Major como riesgo aceptado con regla en las guías.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el código de product/server/src, las pruebas y el paso de la guía 06, y conservar migrations/0004_record_received.sql.",
+    "strategy": "Corregir hacia adelante publicando un Worker nuevo; no regresar a un Worker anterior a #268 ni restaurar con un restaurador anterior; conservar migrations/0004_record_received.sql.",
     "status": "verified",
     "evidence": "docs/residencia/evidence/E-063-retention-server-receipt-time.md",
-    "justification": "La migración solo agrega una columna nula y una fila de meta; sin el código la retención vuelve a contar desde la fecha del teléfono. Si se vuelve a publicar, lo escrito en medio cuenta desde su escritura en change_log."
+    "justification": "La migración solo agrega una columna nula y una fila de meta. Un Worker anterior podría borrar antes una receptora entregada de nuevo (riesgo aceptado de Codex); sin el marcador la retención se pausa."
   },
   "adversarialReview": {
     "status": "passed",
