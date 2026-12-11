@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyDeliveryOps,
+  deliveryFields,
+  insistOn,
+  MAX_SHIFTS,
+  noDeliveryWeekdays,
+  planDateAdd,
+  planEqualizeDays,
+  planShiftAdd,
+  planShiftEdit,
+  planShiftRemove,
+  planZoneRemove,
+  readDeliveryRules,
+  shiftOverlaps,
+  shiftsForDate,
+  type DeliveryRules,
+  type DeliveryShift,
+} from '../src/domain/delivery';
+import { validateRecord } from '../src/domain/dictionary';
+import { SEED_SETTINGS } from '../src/domain/seed';
+
+// Fictitious shifts: «Mañana» Tuesday to Saturday, «Tarde» Monday to Saturday, Sunday without delivery.
+const manana: DeliveryShift = { id: 'manana', label: 'Mañana', start: '11:30', end: '14:30', weekdays: [2, 3, 4, 5, 6] };
+const tarde: DeliveryShift = { id: 'tarde', label: 'Tarde', start: '16:00', end: '19:00', weekdays: [1, 2, 3, 4, 5, 6] };
+const rules = (): DeliveryRules => ({
+  shifts: [{ ...manana, weekdays: [...manana.weekdays] }, { ...tarde, weekdays: [...tarde.weekdays] }],
+  zones: [{ id: 'sur', name: 'Zona Sur', suggestedCents: 8000 }],
+  noDeliveryDates: ['2026-12-25'],
+});
+const today = '2026-12-11';
+let ids = 0;
+const newId = () => `nuevo-${(ids += 1)}`;
+
+describe('turnos, días sin envío y zonas (P-11, #95)', () => {
+  it('cuenta el día sin envío desde los turnos y lo escribe igual en noDeliveryWeekdays', () => {
+    expect(noDeliveryWeekdays(rules().shifts)).toEqual([0]);
+    const closed = applyDeliveryOps(rules(), [{ kind: 'shift-day', id: 'tarde', day: 1, on: false }]).rules;
+    expect(noDeliveryWeekdays(closed.shifts)).toEqual([0, 1]);
+    const fields = deliveryFields(closed, today);
+    expect(JSON.parse(fields.noDeliveryWeekdays!)).toEqual([0, 1]);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...fields })).toBeNull();
+  });
+
+  it('limpia al guardar las fechas sin envío que ya pasaron', () => {
+    const fields = deliveryFields({ ...rules(), noDeliveryDates: ['2026-12-01', '2026-12-25', '2026-12-12'] }, today);
+    expect(JSON.parse(fields.noDeliveryDates!)).toEqual(['2026-12-12', '2026-12-25']);
+    expect(() => planDateAdd(rules(), '2026-12-10', today)).toThrow('ya pasó');
+  });
+
+  it('cambiar el nombre o las horas sin pedidos futuros edita el turno en su lugar', () => {
+    const plan = planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 0, newId);
+    expect(plan.replacementId).toBeNull();
+    const after = applyDeliveryOps(rules(), plan.ops).rules;
+    expect(after.shifts[1]).toEqual({ ...tarde, end: '20:00' });
+  });
+
+  it('nuevas horas con pedidos futuros crean un turno nuevo en su lugar y apagan el anterior, que conserva lo prometido', () => {
+    const plan = planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 4, () => 'tarde-2');
+    expect(plan).toMatchObject({ keptOrders: 4, replacementId: 'tarde-2' });
+    const after = applyDeliveryOps(rules(), plan.ops).rules;
+    expect(after.shifts.map(({ id }) => id)).toEqual(['manana', 'tarde-2', 'tarde']);
+    expect(after.shifts[1]).toMatchObject({ id: 'tarde-2', start: '16:00', end: '20:00', weekdays: [1, 2, 3, 4, 5, 6] });
+    expect(after.shifts[2]).toEqual({ ...tarde, weekdays: [], off: true, replacedBy: 'tarde-2', lastWeekdays: [1, 2, 3, 4, 5, 6] });
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(after, today) })).toBeNull();
+  });
+
+  it('un turno con pedidos solo se apaga y vuelve con sus días; uno sin pedidos se quita y «Deshacer» lo devuelve en su lugar', () => {
+    const off = planShiftRemove(rules(), 'manana', 2);
+    expect(off.op).toEqual({ kind: 'shift-off', id: 'manana' });
+    const apagado = applyDeliveryOps(rules(), [off.op]).rules;
+    expect(apagado.shifts[0]).toMatchObject({ off: true, weekdays: [], lastWeekdays: [2, 3, 4, 5, 6] });
+    expect(applyDeliveryOps(apagado, [off.undo]).rules.shifts[0]).toEqual(manana);
+
+    const removal = planShiftRemove(rules(), 'manana', 0);
+    const quitado = applyDeliveryOps(rules(), [removal.op]).rules;
+    expect(quitado.shifts.map(({ id }) => id)).toEqual(['tarde']);
+    expect(applyDeliveryOps(quitado, [removal.undo]).rules).toEqual(rules());
+  });
+
+  it('«Igualar» deja los días elegidos iguales al de origen: reemplaza sus turnos y nombra lo que se va', () => {
+    const base = applyDeliveryOps(rules(), [planShiftAdd(rules(), 6, { label: 'Sábado temprano', start: '09:00', end: '11:00' }, 'sabado')]).rules;
+    const plan = planEqualizeDays(base, 2, [3, 4, 5, 6]);
+    expect(plan.losses).toEqual([{ day: 6, shiftId: 'sabado', label: 'Sábado temprano' }]);
+    const after = applyDeliveryOps(base, plan.ops).rules;
+    const names = (day: number) => after.shifts.filter((shift) => shift.weekdays.includes(day)).map(({ id }) => id).sort();
+    for (const day of [3, 4, 5, 6]) expect(names(day)).toEqual(names(2));
+    // The shift still exists, so its orders keep it; «Deshacer» puts every day back.
+    expect(after.shifts.find(({ id }) => id === 'sabado')).toMatchObject({ weekdays: [] });
+    expect(applyDeliveryOps(after, plan.undo).rules).toEqual(base);
+  });
+
+  it('avisa los cruces de un día sin bloquearlos, y bloquea un turno que termina antes de empezar', () => {
+    const lunes = applyDeliveryOps(rules(), [planShiftAdd(rules(), 1, { label: 'Mañana de lunes', start: '12:00', end: '17:00' }, 'lunes')]).rules;
+    expect(shiftOverlaps(lunes.shifts, 1)).toMatchObject([{ first: { id: 'lunes' }, second: { id: 'tarde' }, from: '16:00', until: '17:00' }]);
+    expect(() => planShiftAdd(rules(), 1, { label: 'Al revés', start: '18:00', end: '17:00' }, 'x')).toThrow('terminar después');
+    expect(validateRecord('setting', { ...SEED_SETTINGS, shifts: JSON.stringify([{ ...tarde, start: '19:00', end: '16:00' }]) })).toBe('bad_fields:shifts:elemento');
+  });
+
+  it('no deja pasar los topes que la app anterior valida: 10 turnos contando los apagados', () => {
+    const many: DeliveryRules = { ...rules(), shifts: Array.from({ length: MAX_SHIFTS }, (_, index) => ({ ...tarde, id: `t${index}` })) };
+    expect(() => planShiftAdd(many, 0, { label: 'Domingo', start: '10:00', end: '12:00' }, 'domingo')).toThrow('Caben 10 turnos');
+    expect(() => planShiftEdit(many, 't0', { label: 'Tarde', start: '16:00', end: '21:00' }, 1, newId)).toThrow('Ya hay 10 turnos');
+  });
+
+  it('el asistente no ofrece turnos apagados ni en fechas sin envío, y conserva el turno que el pedido ya tiene', () => {
+    const replaced = applyDeliveryOps(rules(), planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 1, () => 'tarde-2').ops).rules;
+    expect(shiftsForDate(replaced, '2026-12-14').map(({ id }) => id)).toEqual(['tarde-2']);
+    expect(shiftsForDate(replaced, '2026-12-14', 'tarde').map(({ id }) => id)).toEqual(['tarde-2', 'tarde']);
+    expect(shiftsForDate(replaced, '2026-12-25')).toEqual([]);
+    expect(shiftsForDate(replaced, '2026-12-13')).toEqual([]);
+  });
+
+  it('quitar una zona se deshace con la misma fila en su lugar', () => {
+    const removal = planZoneRemove(rules(), 'sur');
+    const after = applyDeliveryOps(rules(), [removal.op]).rules;
+    expect(after.zones).toEqual([]);
+    expect(applyDeliveryOps(after, [removal.undo]).rules.zones).toEqual(rules().zones);
+  });
+
+  it('lee el ajuste sembrado como válido y sin turnos apagados', () => {
+    const seed = readDeliveryRules(SEED_SETTINGS);
+    expect(seed.shifts.every((shift) => !shift.off)).toBe(true);
+    expect(validateRecord('setting', { ...SEED_SETTINGS, ...deliveryFields(seed, today) })).toBeNull();
+  });
+});
+
+describe('dos teléfonos: la misma operación sobre la lista nueva (P-11 ronda 2)', () => {
+  const editTarde = () => planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '16:00', end: '20:00' }, 0, newId).ops;
+
+  it('cambios en filas distintas, o en el mismo turno en días distintos, entran los dos sin preguntar', () => {
+    const theirs = applyDeliveryOps(rules(), [{ kind: 'date-add', date: '2027-01-01' }, { kind: 'shift-day', id: 'tarde', day: 1, on: false }]).rules;
+    const mine = applyDeliveryOps(theirs, [...editTarde(), { kind: 'shift-day', id: 'tarde', day: 2, on: false }]);
+    expect(mine.conflicts).toEqual([]);
+    expect(mine.rules.noDeliveryDates).toEqual(['2026-12-25', '2027-01-01']);
+    expect(mine.rules.shifts[1]).toMatchObject({ end: '20:00', weekdays: [3, 4, 5, 6] });
+  });
+
+  it('si los dos hicieron lo mismo no cambia nada, y si el otro cambió el nombre entran el nombre y las horas', () => {
+    const same = applyDeliveryOps(applyDeliveryOps(rules(), editTarde()).rules, editTarde());
+    expect(same.conflicts).toEqual([]);
+    const renamed = applyDeliveryOps(rules(), [{ kind: 'shift-edit', id: 'tarde', to: { label: 'Tarde larga', start: '16:00', end: '19:00' }, was: { label: 'Tarde', start: '16:00', end: '19:00' } }]).rules;
+    const merged = applyDeliveryOps(renamed, editTarde());
+    expect(merged.conflicts).toEqual([]);
+    expect(merged.rules.shifts[1]).toMatchObject({ label: 'Tarde larga', end: '20:00' });
+  });
+
+  it('los dos cambiaron las horas con valores distintos: queda la otra y se pregunta; «Usar la mía» la escribe encima', () => {
+    const theirs = applyDeliveryOps(rules(), [{ kind: 'shift-edit', id: 'tarde', to: { label: 'Tarde', start: '16:00', end: '21:00' }, was: { label: 'Tarde', start: '16:00', end: '19:00' } }]).rules;
+    const result = applyDeliveryOps(theirs, editTarde());
+    expect(result.rules).toEqual(theirs);
+    expect(result.conflicts).toMatchObject([{ kind: 'changed', id: 'tarde', theirs: { end: '21:00' }, mine: { end: '20:00' } }]);
+    const insisted = insistOn(result.conflicts[0]!);
+    expect(applyDeliveryOps(theirs, [insisted!]).rules.shifts[1]).toMatchObject({ end: '20:00' });
+  });
+
+  it('el otro cambió las horas y creó un turno nuevo: la operación sigue replacedBy y cae en el vigente', () => {
+    const theirs = applyDeliveryOps(rules(), planShiftEdit(rules(), 'tarde', { label: 'Tarde', start: '15:00', end: '19:00' }, 3, () => 'tarde-2').ops).rules;
+    const mine = applyDeliveryOps(theirs, [{ kind: 'shift-day', id: 'tarde', day: 1, on: false }, { kind: 'shift-edit', id: 'tarde', to: { label: 'Tarde de semana', start: '16:00', end: '19:00' }, was: { label: 'Tarde', start: '16:00', end: '19:00' } }]);
+    expect(mine.conflicts).toEqual([]);
+    expect(mine.rules.shifts.find(({ id }) => id === 'tarde-2')).toMatchObject({ label: 'Tarde de semana', start: '15:00', weekdays: [2, 3, 4, 5, 6] });
+    expect(mine.rules.shifts.find(({ id }) => id === 'tarde')).toMatchObject({ off: true, weekdays: [] });
+  });
+
+  it('el otro quitó el turno: la operación no lo inventa y lo pregunta', () => {
+    const theirs = applyDeliveryOps(rules(), [{ kind: 'shift-remove', id: 'tarde' }]).rules;
+    const mine = applyDeliveryOps(theirs, editTarde());
+    expect(mine.rules).toEqual(theirs);
+    expect(mine.conflicts).toMatchObject([{ kind: 'removed', id: 'tarde', label: 'Tarde' }]);
+  });
+});
+
+describe('diccionario: el turno apagado que la app anterior sigue leyendo', () => {
+  const withShifts = (shifts: unknown[]) => validateRecord('setting', { ...SEED_SETTINGS, shifts: JSON.stringify(shifts) });
+
+  it('acepta off, replacedBy y lastWeekdays dentro de la fila, sin campos nuevos de primer nivel', () => {
+    expect(withShifts([{ ...tarde, weekdays: [], off: true, replacedBy: 'tarde-2', lastWeekdays: [1, 2] }, { ...tarde, id: 'tarde-2' }])).toBeNull();
+  });
+
+  it('rechaza un turno apagado que todavía tiene días, uno que se reemplaza a sí mismo y tipos inválidos', () => {
+    expect(withShifts([{ ...tarde, off: true }])).toBe('bad_fields:shifts:elemento');
+    expect(withShifts([{ ...tarde, replacedBy: 'tarde' }])).toBe('bad_fields:shifts:elemento');
+    expect(withShifts([{ ...tarde, off: 'sí' }])).toBe('bad_fields:shifts:elemento');
+    expect(withShifts([{ ...tarde, lastWeekdays: [7] }])).toBe('bad_fields:shifts:elemento');
+    expect(withShifts([{ ...tarde, start: '16:00', end: '16:00' }])).toBe('bad_fields:shifts:elemento');
+  });
+});
