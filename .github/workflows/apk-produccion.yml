@@ -142,6 +142,7 @@ jobs:
         env:
           EXPO_PUBLIC_FIREBASE_API_KEY: ${{ secrets.PROD_EXPO_PUBLIC_FIREBASE_API_KEY }}
           EXPO_PUBLIC_API_URL: ${{ secrets.PROD_EXPO_PUBLIC_API_URL }}
+          APP_VARIANT: produccion
         run: |
           npm ci
           npx --no-install expo prebuild --platform android --no-install
@@ -184,6 +185,11 @@ jobs:
           out="$RUNNER_TEMP/maca-unsigned/MACA-produccion-unsigned.apk"
           cp product/app/android/app/build/outputs/apk/release/app-release-unsigned.apk "$out"
           node product/app/scripts/check-16kb-alignment.mjs "$out"
+          package=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump packagename "$out")
+          if [[ "$package" != "com.residencia.maca" ]]; then
+            echo "::error::El APK salió con el paquete $package; se esperaba com.residencia.maca."
+            exit 1
+          fi
           unzip -Z1 "$out" >"$RUNNER_TEMP/maca-unsigned/entries"
           grep -q '^lib/arm64-v8a/.*\.so$' "$RUNNER_TEMP/maca-unsigned/entries"
           if grep -E '^lib/[^/]+/.*\.so$' "$RUNNER_TEMP/maca-unsigned/entries" | grep -v '^lib/arm64-v8a/' > /dev/null; then
