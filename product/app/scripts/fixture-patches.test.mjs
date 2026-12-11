@@ -8,10 +8,6 @@ import { join, relative } from 'node:path';
 import { test } from 'node:test';
 
 const app = join(import.meta.dirname, '..');
-// Replaces already dead on main, kept visible here until their walkthrough is fixed. Nothing else may join this list.
-// test-list-filters.mjs looks for «  now: …» with two spaces; the fixture writes «store, newId, now: …» on one line
-// since #249 (e357d5de), so its clock never ticks. Its owner decides whether it should.
-const KNOWN_DEAD = new Set(["scripts/test-list-filters.mjs:  now: () => '2026-11-30T00:00:00Z',"]);
 
 // The string literal that starts at `at`, without its quotes, or null when it is not a plain literal (a template with
 // ${}, a regular expression, a variable).
@@ -81,7 +77,6 @@ test('cada texto que un recorrido reemplaza sigue en el código (P-11, Orquestad
       if (code.some((file) => file.includes(text))) continue;
       // A later replace may change text an earlier one put in: then the text is written once more in the walkthrough.
       if (source.split(text).length > 2) continue;
-      if (KNOWN_DEAD.has(`${relative(app, path)}:${text}`)) continue;
       missing.push(`${relative(app, path)}:${line}: ${JSON.stringify(text.slice(0, 80))}`);
     }
   }
