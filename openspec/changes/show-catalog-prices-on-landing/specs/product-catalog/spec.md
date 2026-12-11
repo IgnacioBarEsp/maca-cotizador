@@ -27,6 +27,14 @@ A bouquet SHALL have a switch that publishes its base sale price on the public l
 - **WHEN** the season is in force and every flower of a published bouquet has a season price
 - **THEN** the public list shows the figure at season prices
 
+#### Scenario: Season from the fixed floral calendar
+- **WHEN** today falls within 7 days before a date of the fixed floral calendar shared by the app and the server, or on that date
+- **THEN** the season is in force for the public list, whatever special dates a florist edited on her phone for reminders
+
+#### Scenario: Touching season windows
+- **WHEN** two calendar dates are close enough that their season windows touch or overlap
+- **THEN** every day from the start of the first window to the last date is in season, with no normal-price day between them
+
 #### Scenario: Unsafe calculation
 - **WHEN** a published bouquet misses a supply, overflows, has no base factor, gives zero, or a flower lacks a season price while the season is in force
 - **THEN** the public list leaves that bouquet out and keeps the others

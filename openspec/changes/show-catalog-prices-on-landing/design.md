@@ -19,7 +19,8 @@ Modelo mental de las floristas, en 3 líneas (fuentes: #118, su comentario del 3
 - **La misma cuenta que la app.** Una sola función en `product/shared/src/domain/landing-prices.ts`, `publicBasePrice(model, materials, factors, { variantId, temporada })`, devuelve los centavos de la referencia del factor base (`isBase`) o un motivo para no publicar. La usan la ficha del ramo (hoy `bouquetPriceForSize`, `RamoScreen.tsx:112-121`, y el cálculo en línea de `basePriceCents`, `RamoScreen.tsx:261-263`) y el Worker. Una prueba arma un catálogo ficticio y compara, ramo por ramo y tamaño por tamaño, los centavos del camino de la app (`modelCost` de `catalog/repository.ts`) con los del Worker **antes de redondear**: tienen que ser idénticos al centavo.
 - **«Desde».** Siempre «Desde $850». La cotización final cambia por flores, ajustes y tamaño, y un precio sin «desde» se lee como promesa. Si el ramo tiene tamaños, se toma el menor entre el base y sus tamaños; los nombres de los tamaños no se publican.
 - **Redondeo.** Después de esa comparación, hacia arriba a la decena de pesos, sin centavos: 84,732 centavos → «Desde $850». Una cifra con centavos delata que es un cálculo y deja ver el costo a quien adivine el factor. La decena es supuesto: [pregunta para MACA](#preguntas-para-maca).
-- **Temporada.** Hoy no existe un «temporada vigente» global: `useSeasonPrices` es de cada cotización (`catalog.ts:87`, `:95`). Se propone que la temporada esté vigente desde 7 días antes hasta el día de cada fecha de `setting.specialDates` (`dictionary.ts:241`), en hora de Ciudad de México; la ventana la confirma MACA. Vigente, se publica el precio con precios de temporada (`recipeLines(..., true)`). El cron detecta solo cuándo empieza y cuándo termina.
+- **Temporada.** Hoy no existe un «temporada vigente» global: `useSeasonPrices` es de cada cotización (`catalog.ts:87`, `:95`). `setting.specialDates` existe en el diccionario (`dictionary.ts:241`), pero ninguna pantalla lo llena y nace vacío (`seed.ts:28`); las fechas que ellas editan para los recordatorios viven solo en cada teléfono (`product/app/src/platform/specialDates.ts`, `localStorage`), y el Worker no las ve. Por eso la temporada usa un **calendario fijo de las fechas florales de México en `product/shared`** (`floral-calendar.ts`), el mismo que hoy trae de fábrica la app (`DEFAULT_SPECIAL_DATES`, `product/app/src/specialDates/dates.ts:27-35`: San Valentín, Día de la Mujer, Flores Amarillas, Día de las Madres, Graduaciones, Día de Muertos y Navidad). La app pasa a importar esa lista para sus valores de fábrica, pero los recordatorios siguen siendo independientes: lo que una florista edite en su teléfono no cambia la temporada de la página. Cambiar el calendario requiere una versión nueva.
+- **Ventana.** Se propone, para que MACA la confirme, que cada fecha abra temporada desde 7 días antes hasta el mismo día, en hora de Ciudad de México. La temporada vigente es la **unión** de todas las ventanas: si dos ventanas se tocan o se enciman, no queda ningún día normal entre ellas. Se revisan las ocurrencias del año en curso y del siguiente, para que una ventana que cruza el 1 de enero no se pierda. Vigente, se publica el precio con precios de temporada (`recipeLines(..., true)`); el cron detecta solo cuándo empieza y cuándo termina.
 - **Cálculo inseguro, sin precio.** Ese ramo sale sin precio si falta un insumo, la cuenta se desborda, no hay factor base, el resultado es 0 o negativo, o, en temporada, una flor o surtido de la receta no tiene precio de temporada (`recipeLines` caería al precio normal, `catalog.ts:95`, y publicaría de menos). Los demás ramos siguen.
 - **Envío.** No se suma. Junto a la cifra, en la tarjeta y en el detalle: «El envío va aparte». Las zonas y sus costos ya viven en «Zamora y Jacona».
 - **WhatsApp.** El mensaje sigue igual, sin precio (`app.js`, «Hola, me interesa el ramo …»). Una prueba falla si el mensaje lleva `$` o una cifra.
@@ -196,7 +197,7 @@ Lista cerrada. La función y el Worker solo aceptan, y la prueba de esquema solo
 
 1. ¿Quieren mostrar precios en la página? `ramos.json` hoy promete lo contrario. Sin su sí, el interruptor no se programa.
 2. ¿Redondeo a la decena ($850) o a $50?
-3. Temporada: ¿cuántos días antes de cada fecha especial suben las flores? Se propone 7. ¿Prefieren mostrar el precio de temporada u ocultar los precios esos días?
+3. Temporada: ¿son estas las fechas en que suben las flores (las 7 de fábrica de la app), y cuántos días antes suben? Se propone 7. ¿Prefieren mostrar el precio de temporada u ocultar los precios esos días?
 4. ¿Quieren escribir precios fijos para algunos ramos, o basta con el cálculo?
 
 ## Riesgos
@@ -207,6 +208,7 @@ Lista cerrada. La función y el Worker solo aceptan, y la prueba de esquema solo
 - Un precio fijo olvidado queda bajo cuando suben los insumos: aviso en la ficha si es menor que el precio de venta base.
 - En `guardado`, la florista puede creer que la página ya cambió: la vista previa dice la fecha de la última actualización.
 - KV compartido entre Worker y Pages exige la misma cuenta de Cloudflare (#234).
+- El calendario floral está en el código: si MACA agrega o quita una fecha, hace falta una versión nueva del Worker y de la app.
 
 ## Dependencias
 

@@ -15,10 +15,11 @@
 ## 2. Cambio (después de 1.5, 1.6, 1.8, 1.9 y 1.11)
 
 - [ ] 2.1 `landing-prices.ts` en `shared`: `publicBasePrice` (factor base, menor tamaño, temporada, motivos de «inseguro»), redondeo y proyección; `RamoScreen.tsx` la usa en lugar de `bouquetPriceForSize` y del cálculo en línea.
+- [ ] 2.1b `floral-calendar.ts` en `shared` con las 7 fechas de fábrica; `DEFAULT_SPECIAL_DATES` de la app la importa; pruebas de la ventana: unión sin huecos entre ventanas que se tocan o se enciman, cruce de año y recordatorios editados que no cambian la temporada.
 - [ ] 2.2 Prueba de igualdad: catálogo ficticio, centavos de la app (`modelCost`) y del Worker idénticos antes de redondear, en cada ramo y tamaño, con y sin temporada.
 - [ ] 2.3 Pruebas de privacidad: esquema cerrado `{version, entorno, generado, comprobado, ramos: {slug: {desde}}}` y centinela en costos, factores, receta, insumos, tamaños, ids internos, notas y `createdBy` (CA-NOT-01).
 - [ ] 2.4 Diccionario: `landingSlug` y `landingPrice` opcionales en `model`, con pruebas de registros viejos sin ellos.
-- [ ] 2.5 Worker: cron `*/5`, marca pendiente derivada de `MAX(seq)` frente a `seqPublicado`, temporada desde `specialDates`, `comprobado` cada 12 h, `LANDING_PRICES=off`, `ENTORNO` y escritura solo si cambia; prueba de que `sync.ts` no cambia y de que una falla del recálculo no toca la sincronización.
+- [ ] 2.5 Worker: cron `*/5`, marca pendiente derivada de `MAX(seq)` frente a `seqPublicado`, temporada desde el calendario floral fijo de `shared`, `comprobado` cada 12 h, `LANDING_PRICES=off`, `ENTORNO` y escritura solo si cambia; prueba de que `sync.ts` no cambia y de que una falla del recálculo no toca la sincronización.
 - [ ] 2.6 Pages: `functions/precios.json.js` con KV `LANDING_PUBLIC`, caché de 60 s, respuesta vacía ante cualquier error y ante `entorno` distinto de `produccion`.
 - [ ] 2.7 Landing: `app.js` pide `/precios.json` con `no-store`, ignora `comprobado` de más de 3 días y listas que no sean de producción, pinta L-04 con «El envío va aparte» y vuelve a pedir al regresar a la pestaña después de 5 min; prueba de que el mensaje de WhatsApp no lleva cifra.
 - [ ] 2.8 App: interruptor apagado de fábrica, hoja de confirmación del ramo (sin ligar por nombre), vista previa y aviso de ramo ya ligado en `RamoScreen.tsx` (P-16).
