@@ -2,8 +2,8 @@
   "schemaVersion": "1.0.0",
   "change": "redesign-settings-undo",
   "issue": 256,
-  "reviewedOn": "2026-12-10",
-  "evidenceRef": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+  "reviewedOn": "2026-12-11",
+  "evidenceRef": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
   "reviews": [
     {
       "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
@@ -39,8 +39,8 @@
     },
     {
       "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
-      "status": "reviewed-no-change",
-      "rationale": "El hito de Ajustes P-07 (#256) se agrega al archivar, con su evidencia.",
+      "status": "updated",
+      "rationale": "Se agrega el hito de Ajustes P-07 (#256) con su evidencia, E-059.",
       "canonicalSources": [
         "docs/residencia/04-history.md"
       ]

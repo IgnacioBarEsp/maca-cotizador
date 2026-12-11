@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "flow": "redesign-settings-undo",
+  "date": "2026-12-11",
+  "kind": "feature",
+  "result": "clean",
+  "candidates": [],
+  "exceptions": [],
+  "resolves": [],
+  "notes": "Ajustes P-07 «C en Ajustes» (#256): «Deshacer» en las cuatro acciones que borraban, fechas especiales al final de Ajustes y precios y reglas que nunca se borran al quitar su aviso. Los 2 Major de la primera revisión y los 5 Minor de la segunda se corrigieron con pruebas que fallaban antes. La limpieza de las tres claves de fechas al cerrar la cuenta vive en #222; la barra de estado, TalkBack y un aviso real siguen en SKIP, en #254. El recorrido P-07 en Edge se repite antes del PR."
+}

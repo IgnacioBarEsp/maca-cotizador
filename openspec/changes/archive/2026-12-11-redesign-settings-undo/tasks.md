@@ -8,7 +8,7 @@
 - [x] 1.4 Dar «Deshacer» a «Descartar cambios» y al precio quitado, en su lugar.
 - [x] 1.5 Decir el efecto real de cada aviso de Tu cuenta y escribirlo solo al salir de la pantalla.
 - [x] 1.6 Pintar oscuros los íconos de la barra de estado.
-- [ ] 1.7 Aplicar al registro de flujos, 10 Flujos y la galería las ediciones de P-07, después de P-06 (#253).
+- [x] 1.7 Aplicar al registro de flujos, 10 Flujos y la galería las ediciones de P-07, después de P-06 (#253).
 
 ## 2. Evidencia
 
@@ -17,5 +17,5 @@
 - [x] 2.3 Ejecutar OpenSpec estricto: válido.
 - [x] 2.4 Completar la revisión adversarial de código y diseño desde un contexto limpio y corregir sus Major.
 - [x] 2.4.1 Probar cada combinación de «Deshacer» con dos avisos de la misma ficha, y medir Precios con todo el texto al 200 %.
-- [ ] 2.5 Medir en el teléfono la barra de estado, TalkBack, el teclado sobre la hoja y un aviso real.
-- [ ] 2.6 Ejecutar el gate de archivo.
+- [x] 2.5 Llevar al lote propio lo que esta PC no puede probar. La barra de estado, TalkBack, el teclado sobre la hoja y un aviso real quedan en **SKIP**, sin medir, en [#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254).
+- [x] 2.6 Ejecutar el gate de archivo.

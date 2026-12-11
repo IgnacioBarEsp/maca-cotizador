@@ -1,6 +1,6 @@
 ## Context
 
-P-07 rediseña F-12, F-14 y «Quitar aviso» de F-16 en [10 Flujos](../../../docs/residencia/ux/10-flujos.md). La línea base está en [brownfield-baseline.md](brownfield-baseline.md). La variante «C en Ajustes» se eligió por delegación: conserva el lugar que Ignacio aprobó en [#135](https://github.com/IgnacioBarEsp/maca-cotizador/issues/135) («Ajustes A»), el interruptor por fecha de C y el «Deshacer» en su lugar de A.
+P-07 rediseña F-12, F-14 y «Quitar aviso» de F-16 en [10 Flujos](../../../../docs/residencia/ux/10-flujos.md). La línea base está en [brownfield-baseline.md](brownfield-baseline.md). La variante «C en Ajustes» se eligió por delegación: conserva el lugar que Ignacio aprobó en [#135](https://github.com/IgnacioBarEsp/maca-cotizador/issues/135) («Ajustes A»), el interruptor por fecha de C y el «Deshacer» en su lugar de A.
 
 ## Goals / Non-Goals
 
@@ -62,7 +62,7 @@ Precios y reglas son un solo ajuste que siempre existe. `discardErases` nunca lo
 
 | Revisión visual | Respuesta |
 |---|---|
-| Elegido por delegación | [P-07](../../../docs/residencia/ux/11-galeria.md#pantallas) «C en Ajustes», con los ajustes de la ronda 2. gemma-4-26b local revisó 13 capturas. |
+| Elegido por delegación | [P-07](../../../../docs/residencia/ux/11-galeria.md#pantallas) «C en Ajustes», con los ajustes de la ronda 2. gemma-4-26b local revisó 13 capturas. |
 | Huecos y distancia | La lista crece hacia abajo; cada «Deshacer» queda donde estaba lo que se quitó. |
 | Alcance de los patrones | Hoja corta de dos datos y un botón de contorno; interruptor con nombre en sans, el de Preferencias. |
 | Símbolos | Un solo dorado, el moño. El interruptor siempre es «te avisa». Rojo solo en «Borrar …». |
@@ -112,22 +112,22 @@ Cuando la cuenta desconecta el teléfono, `useSession.ts` borra los registros y 
 
 ## Dependencia con P-06
 
-[#253](https://github.com/IgnacioBarEsp/maca-cotizador/issues/253) edita `registry.ts`, 10 Flujos, la galería y el contrato de diseño. Este change no los toca. Hasta aplicar el parche que los actualiza, `flowContract.test.ts` falla con seis acciones sin declarar o que ya no existen. El parche se aplica al integrar, antes del PR.
+[#253](https://github.com/IgnacioBarEsp/maca-cotizador/issues/253) ya está en `main`. Al fusionarlo, este change puso al día `registry.ts`, 10 Flujos y la galería, y `flowContract.test.ts` pasa.
 
 ## Evidencia local
 
-Verificación del 11 de diciembre de 2026 en `sdd/issue-256-settings-undo`, después de las correcciones, con datos ficticios.
+Verificación del 11 de diciembre de 2026 en `sdd/issue-256-settings-undo` y, tras la segunda revisión, en `nube/256-settings-undo`, con datos ficticios. El recorrido P-07 en Edge es anterior a las correcciones de la ronda 2 y se repite antes del PR.
 
 | Validación | Resultado |
 |---|---|
 | TypeScript | PASS. App, Shared y Worker sin errores. |
-| Vitest | App: 716 PASS y 1 FAIL, `flowContract.test.ts`, por el registro pendiente. En una copia con P-06 (`45d5a33`) integrado y el parche aplicado: 733 de 733 en 61 archivos. Shared 124 PASS. Worker 155 PASS, con un aviso de workerd por una petición cancelada; este change no toca el Worker. |
+| Vitest | PASS. App 747 de 747 en 61 archivos, con `flowContract.test.ts` en verde tras fusionar `main` con P-06. Shared 125 PASS. Worker 155 PASS antes de la ronda 2; este change no toca el Worker. |
 | Recorrido P-07 en Edge | PASS. `test-settings-undo.mjs`, 20 pasos en cada tamaño: 360 × 800 al 100 %, 320 × 640 al 200 % y 360 × 800 al 200 %. Cero errores de consola, ninguna palabra ni cifra partida, ningún texto sobre el margen. |
 | Qué se simuló en el texto al 200 % | Edge no tiene el `fontScale` de Android. `scaleEveryText` multiplica los tamaños en `rem` y también los escritos en px, y respeta los topes. Precios se midió además al 115, 130 y 145 % y con precios de miles. No se midió en un teléfono. La evidencia anterior solo escalaba `rem` y no medía Precios ni Tu cuenta. |
 | Dos avisos de una ficha | PASS en Vitest y Edge: quitar uno, los dos, salir, bloquear, cambiar de cuenta, volver a guardar y otro rechazo con «Deshacer» abierto. |
 | Cierre de la app | PASS simulado. Los registros se guardan en IndexedDB y la página se recarga con «Deshacer» abierto: la ficha y sus avisos siguen. No se cerró la app en un teléfono. |
 | Toques medidos | F-14: 4 (antes 5). F-12: 3 hasta «Calcular porcentaje»; cambiar un precio y guardarlo, 4 desde Ajustes. F-16: 2. |
-| Fechas anteriores y vuelta atrás | PASS. El código de `main` leyó 30 fechas propias escritas por esta versión, guardó, y la vuelta conservó las 37. |
+| Fechas anteriores y vuelta atrás | PASS. Con las correcciones de la ronda 2, el código de `main` en `b1174c2` leyó 37 fechas escritas por esta versión (30 propias y siete de México, una apagada), vio 30, guardó un cambio, y la vuelta conservó las 37: las seis de México encendidas siguen encendidas, la apagada sigue apagada y el cambio de `main` se queda. |
 | Otros recorridos en Edge | PASS. Los 18 recorridos restantes de `product/app/scripts`. |
 | Barra de estado, TalkBack, teclado y avisos reales en Android | SKIP. No se midieron en un teléfono; van al lote del S21. |
-| Revisión adversarial | Dos, en contexto limpio: 0 Blocker y 2 Major, corregidos. Falta que otra silla confirme las correcciones. |
+| Revisión adversarial | Dos, en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda, sobre esas correcciones: 0 Blocker, 0 Major y 5 Minor, corregidos en `4866a62` y `7959e9d` con pruebas que fallaban antes. No hay una tercera lectura. |

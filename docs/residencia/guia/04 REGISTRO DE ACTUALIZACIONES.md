@@ -2,6 +2,10 @@
 
 Esta vista resume hitos actuales. La cronología completa y las pruebas viven en [Historia verificable](../04-history.md) y [evidence](../evidence/README.md).
 
+## 11 de diciembre de 2026: Ajustes, con vuelta atrás en cada cambio
+
+- **Ajustes P-07 (#256).** Quitar una fecha, descartar los cambios de Precios, borrar una ficha rechazada y quitar un aviso ya no se pierden de un toque: cada uno ofrece «Deshacer» en la línea que cambió. Las fechas especiales viven al final de Ajustes, con un interruptor por fecha, y llegar a ellas baja de 5 a 4 toques. Quitar el aviso de un precio o una regla ya no los borra, y los títulos grandes dejan de crecer pasado el 130 % en todas las pantallas. Falta probar la barra de estado, TalkBack y un aviso real en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante C se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-059](../evidence/E-059-settings-undo-p07-archive.md).
+
 ## 11 de diciembre de 2026: la tesis deja de contradecirse
 
 - **Corte adversarial (#258).** El objetivo 6 queda «Parcial», porque faltan los avisos de las demás reglas de compra y la agenda de la semana. El [capítulo V](../tesis/capitulo-5-desarrollo.md) coincide con el VI en respaldo y retención, y suma los rediseños del 10 de diciembre y el sitio público. El objetivo 7 también queda «Parcial»: faltan dos recorridos manuales sin conexión y entre equipos. Las [conclusiones](../tesis/conclusiones.md) responden las preguntas de investigación. Siguen las 19 marcas de lo que falta medir o entregar. Las dos revisiones están en [E-061](../evidence/E-061-thesis-final-cut-review.md).

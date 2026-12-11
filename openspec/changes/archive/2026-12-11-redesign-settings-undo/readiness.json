@@ -24,36 +24,36 @@
     },
     {
       "id": "relative-link-check",
-      "status": "pending",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-059, la galería, 10 Flujos y el registro de actualizaciones.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "findability-two-hop-check",
-      "status": "pending",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · README del repositorio → residencia → flujos 10 y galería 11 con la fila P-07.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "neutrality-check",
-      "status": "pending",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · El diseño separa lo medido, lo simulado y lo pendiente; E-059 separa PASS, SKIP y lo que falta repetir en Edge, con datos ficticios.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "component-or-interaction-tests",
-      "status": "pending",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 716 PASS y 1 FAIL en flowContract hasta aplicar el registro pendiente; Shared 124; Worker 155; TypeScript sin errores.",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · App 747 pruebas en 61 archivos con flowContract en verde, Shared 125; TypeScript sin errores; recorrido P-07 en Edge antes de la ronda 2.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "accessibility-check",
-      "status": "pending",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · Edge: foco en «Deshacer», objetivos de 48 px y 200 % en web. Falta TalkBack y Android al 200 %.",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md · Edge: foco en «Deshacer», objetivos de 48 px y texto al 200 % en web; títulos con tope de 130 %. TalkBack y el 200 % en Android quedan en SKIP en #254.",
       "justification": null,
       "profileCondition": null
     },
@@ -95,7 +95,7 @@
     {
       "id": "migration-rollback-test",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · El código de main leyó las fechas escritas por esta versión, guardó, y la vuelta conservó las ocho.",
+      "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local · El código de main leyó 37 fechas escritas por esta versión, vio 30, guardó, y la vuelta conservó las 37: las seis de México encendidas siguen encendidas y la apagada, apagada.",
       "justification": null,
       "profileCondition": null
     },
@@ -134,9 +134,9 @@
     {
       "id": "qualitative-review-for-clarity-and-current-ownership",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-      "justification": null,
+      "justification": "10 Flujos, la galería 11 y el delta de product-experience conservan sus funciones; el registro declara 38 acciones con su vuelta atrás.",
       "profileCondition": null
     },
     {
@@ -150,47 +150,71 @@
     {
       "id": "ground-truth-comparison",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+      "justification": "La maqueta «C en Ajustes» de la ronda 2 se cotejó con las capturas de implementación a 360 × 800 y 320 × 640.",
       "profileCondition": null
     },
     {
       "id": "keyboard-and-assistive-technology-review",
       "kind": "manual",
-      "status": "pending",
-      "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-      "justification": null,
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+      "justification": "Edge verificó foco, nombres hablados y objetivos de 48 px. TalkBack y el teclado sobre la hoja en el teléfono quedan en SKIP, sin medir, en #254.",
       "profileCondition": null
     },
     {
       "id": "loading-empty-error-and-constrained-connectivity-states",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
       "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-      "justification": null,
+      "justification": "Escritura cortada en cada paso, clave dañada, 30 fechas propias, lista llena con «Deshacer» abierto, dos avisos de una ficha, bloqueo, cambio de cuenta y app cerrada. Las fechas se guardan en el teléfono, sin red.",
       "profileCondition": null
     },
     {
       "id": "adversarial-review",
       "kind": "manual",
-      "status": "pending",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+      "justification": "Dos lecturas en contexto limpio. Primera: 0 Blocker y 2 Major, corregidos. Segunda, sobre las correcciones: 0 Blocker, 0 Major, 5 Minor, corregidos en 4866a62 y 7959e9d con pruebas que fallaban antes. Esas correcciones no tienen una tercera lectura.",
+      "profileCondition": null
+    },
+    {
+      "id": "data-owner-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/proposal.md",
+      "justification": "Ignacio delegó la elección de variante; «C en Ajustes» se eligió por delegación (#256) y está en la galería. Este change no carga datos reales.",
+      "profileCondition": null
+    },
+    {
+      "id": "backup-or-restore-rehearsal",
+      "kind": "manual",
+      "status": "verified",
       "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-      "justification": null,
+      "justification": "Las fechas viven solo en el teléfono y no se sincronizan. Ensayo de ida y vuelta con la versión anterior y escritura cortada en cada paso, sin perder fechas.",
+      "profileCondition": null
+    },
+    {
+      "id": "privacy-and-retention-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-settings-undo/design.md#para-222-cerrar-la-cuenta-no-borra-las-fechas",
+      "justification": "Las fechas son nombres y días, sin datos de clientas; los nombres propios pueden ser personales y quedan solo en el teléfono. #222 debe limpiar las tres claves al cerrar la cuenta. Evidencia con datos ficticios.",
       "profileCondition": null
     }
   ],
   "rollback": {
-    "strategy": "Revertir el PR. La versión anterior lee la misma clave de fechas; las apagadas quedan en una clave aparte que no toca.",
-    "status": "pending",
+    "strategy": "Revertir el PR. La versión anterior lee la misma clave de fechas; las apagadas y las de México que pasan de 30 quedan en claves aparte que no toca.",
+    "status": "verified",
     "evidence": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-    "justification": null
+    "justification": "Copia de main en b1174c2, con P-06: el código anterior leyó lo escrito por esta versión, guardó, y la vuelta conservó todas las fechas y su estado. El ajuste de precios ya no se borra al quitar su aviso, así que no hay ficha que reponer."
   },
   "adversarialReview": {
-    "status": "pending",
-    "ref": "openspec/changes/redesign-settings-undo/design.md#evidencia-local",
-    "blockers": null,
-    "majors": null
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-059-settings-undo-p07-archive.md",
+    "blockers": 0,
+    "majors": 0
   },
   "exceptions": []
 }

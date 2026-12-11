@@ -64,6 +64,7 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-054 — Endurecimiento tras la auditoría X-02](E-054-security-hardening.md) — #247: topes y límite de tasa del Worker, visor 3D propio, CSP sin CDN, paquete sin archivos internos, revisión adversarial y riesgo aceptado de la cuota diaria.
 - [E-056 — Clientas P-05 B](E-056-clients-flow-p05-archive.md) — #250: buscar encuentra o crea, ficha solo con «Guardar clienta», ninguna ventana sobre el bloqueo, dos revisiones adversariales y Minor aceptados.
 - [E-057 — Cotizar y Enviar P-06 A](E-057-quote-flow-p06-archive.md) — #253: «Enviar» y el siguiente paso en un solo botón, «Por responder» sin afirmar el envío, «No la mandé», rollback ensayado, tres revisiones adversariales y Minor aceptados.
+- [E-059 — Ajustes P-07 «C en Ajustes»](E-059-settings-undo-p07-archive.md) — #256: «Deshacer» en las cuatro acciones que borraban, precios y reglas que nunca se borran, tope en todos los títulos, rollback ensayado con la versión anterior y dos revisiones adversariales.
 - [E-061 — Corte adversarial de la tesis y su revisión](E-061-thesis-final-cut-review.md) — #258: dos revisiones independientes, 0 Majors abiertos, capítulos coherentes entre sí y 19 marcas pendientes que esperan la medición, a Ignacio y a MACA.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

@@ -1,6 +1,6 @@
 ## Why
 
-[10 Flujos](../../../docs/residencia/ux/10-flujos.md) y [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) señalan cuatro acciones que borran sin vuelta atrás: «Quitar fecha», «Restaurar fechas de México», «Descartar cambios» de Precios y «Quitar aviso». [#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256) lleva P-07 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) con la variante «C en Ajustes», elegida por delegación.
+[10 Flujos](../../../../docs/residencia/ux/10-flujos.md) y [#141](https://github.com/IgnacioBarEsp/maca-cotizador/issues/141) señalan cuatro acciones que borran sin vuelta atrás: «Quitar fecha», «Restaurar fechas de México», «Descartar cambios» de Precios y «Quitar aviso». [#256](https://github.com/IgnacioBarEsp/maca-cotizador/issues/256) lleva P-07 al plan de rediseño [#127](https://github.com/IgnacioBarEsp/maca-cotizador/issues/127) con la variante «C en Ajustes», elegida por delegación.
 
 ## What Changes
 
