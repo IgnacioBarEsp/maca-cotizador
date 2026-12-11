@@ -9,7 +9,7 @@ import { floristError } from './floristError';
 import type { RecordStore } from '../../../shared/src/protocol/store';
 import { pendingImages, rejectedPhotos, uploadQueued, type ImageTransport } from '../catalog/images';
 import { readCatalog, type CatalogDeps } from '../catalog/repository';
-import { readOrders } from '../order/repository';
+import { readOrders, STORE_SALE_META } from '../order/repository';
 import { createReminderController, planReminders, type ReminderStatus } from '../order/notifications';
 import { readQuotes } from '../quote/repository';
 import { lockSupported, unlock } from '../platform/lock';
@@ -82,12 +82,12 @@ async function startSession(store: RecordStore, dataScope = Crypto.randomUUID())
 
 async function readSessionSnapshot(session: Session) {
   const { store, engine } = session;
-  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts] = await Promise.all([
+  const [records, rejectedPhotoKeys, lastPullAt, ordersEnabled, outbox, photos, failed, conflicts, storeSales] = await Promise.all([
     store.listRecords(), rejectedPhotos(store), store.getMeta(META.lastPullAt), engine.ordersEnabled(),
-    store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(),
+    store.listPending(), pendingImages(store), store.listFailed(), store.listConflicts(), store.getMeta(STORE_SALE_META),
   ]);
   return {
-    session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records),
+    session, catalog: readCatalog(records), quoteData: readQuotes(records), orderData: readOrders(records, outbox, storeSales),
     rejectedPhotoKeys, lastPullAt, ordersEnabled, pending: outbox.length + photos, failed, conflicts,
   };
 }

@@ -1364,11 +1364,50 @@
       vt.ready.catch(() => {});
     }
 
+    let ramasLoad;
+    let ramasIntentos = 0; // Si un archivo no llega, se reintenta al volver a Atardecer, hasta tres veces.
+    function loadSunsetBranches() {
+      if (ramasLoad || ramasIntentos >= 3 || document.documentElement.dataset.ramas === "casa") return;
+      ramasIntentos += 1;
+      const sources = [
+        ["vendor/gsap/gsap.min.js?v=3.15.1", "gsap"],
+        ["vendor/gsap/DrawSVGPlugin.min.js?v=3.15.1", "DrawSVGPlugin"],
+        ["vendor/gsap/MorphSVGPlugin.min.js?v=3.15.1", "MorphSVGPlugin"],
+        ["ramas-tarde.js?v=20261210lz", "MacaRamas"],
+      ];
+      ramasLoad = Promise.all(sources.map(([src, global]) => {
+        if (window[global]) return true;
+        return new Promise((resolve) => {
+          const script = document.createElement("script");
+          script.async = false; // Descarga en paralelo, ejecución en el orden de las dependencias.
+          script.src = src;
+          const finish = () => {
+            const loaded = Boolean(window[global]);
+            if (!loaded) script.remove();
+            resolve(loaded);
+          };
+          script.onload = finish;
+          script.onerror = finish;
+          document.head.append(script);
+        });
+      })).then((loaded) => {
+        if (!loaded.every(Boolean)) ramasLoad = null;
+      });
+    }
+
+    // Producción (10 dic): las ramas se descargan y se arman en un rato libre, unos segundos después de cargar, para que el
+    // primer paso a Atardecer no se trabe armándolas; no se hace con «Ahorro de datos».
+    if (!(navigator.connection && navigator.connection.saveData)) {
+      const precargar = () => window.setTimeout(() => (window.requestIdleCallback || ((fn) => window.setTimeout(fn, 0)))(loadSunsetBranches, { timeout: 4000 }), 6000);
+      if (document.readyState === "complete") precargar(); else window.addEventListener("load", precargar, { once: true });
+    }
+
     function applyAtmosphereAttr(next, durationMs, phase = "") {
       window.clearTimeout(durationResetTimer);
       const previous = currentAtmosphere;
       const previousPhase = currentPhase;
       currentAtmosphere = ATMOSPHERES.includes(next) ? next : "dia";
+      if (currentAtmosphere === "atardecer") loadSunsetBranches();
       currentPhase = phase === "madrugada" && currentAtmosphere === "noche" ? "madrugada" : "";
       const effectiveMs = prefersReducedMotion() ? 160 : durationMs;
       const changed = previous !== currentAtmosphere || previousPhase !== currentPhase;
@@ -1462,6 +1501,9 @@
     };
     addEventListener("scroll", scheduleTardeMix, { passive: true });
     macaRuntime.on("body:attr", ({ changed }) => {
+      if (changed.has("data-atmosphere") && document.body.dataset.atmosphere === "atardecer") {
+        loadSunsetBranches();
+      }
       if (changed.has("data-active-view") || changed.has("data-section") || changed.has("data-chroma")) {
         flushTardeMix();
         syncThemeColor();

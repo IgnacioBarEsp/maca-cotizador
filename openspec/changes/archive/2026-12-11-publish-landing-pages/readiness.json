@@ -1,0 +1,257 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 230,
+  "change": "publish-landing-pages",
+  "surfaces": [
+    "documentation",
+    "ui",
+    "infra-deploy"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md: 19 PASS, 0 FAIL (10 dic 2026).",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "openspec/changes/publish-landing-pages/residency-state-review.json",
+      "justification": "Seis guías revisadas; 03 y 04 actualizadas. npm run residency:state:check -- --change publish-landing-pages: PASS (10 dic 2026).",
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Comprobador de solo lectura sobre E-049, 03, 04, tasks.md y landing/README.md: 0 enlaces rotos de este change. landing/README.md conserva un enlace previo (#148) a landing/capturas/, carpeta local ignorada por Git.",
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/README.md",
+      "justification": "evidence/README.md enlaza E-049 y la guía 04 enlaza E-049; README.md enlaza landing/README.md, que tiene la guía de dominio y Search Console.",
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "npm run residency:state:check: 15 carpetas privadas ignoradas y sin archivos rastreados. Capturas y sondas quedan en la carpeta privada; E-049 no nombra correos ni secretos.",
+      "profileCondition": null
+    },
+    {
+      "id": "constructor-tests",
+      "status": "passed",
+      "evidence": "npm run project-os:check: sync IN_SYNC y opsx-check sin FAIL; debt:check PASS, plan product-roadmap 4/5.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "sync-check",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "npm run project-os:sync aplicó solo el estado; después project-os:sync:check: create=0, update=0, delete=0, state estable.",
+      "profileCondition": null
+    },
+    {
+      "id": "capability-matrix-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "La matriz de capacidades no cambia; el change no toca espejos ni arneses.",
+      "profileCondition": null
+    },
+    {
+      "id": "doctor-json-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "npm run project-os:doctor:json: veredicto PASS, 13 PASS, 0 FAIL, 3 WARN y 13 SKIP. WARN: árbol con cambios del change, plan de deuda pausado y sincronización GitHub fuera del doctor.",
+      "profileCondition": null
+    },
+    {
+      "id": "second-run-idempotence",
+      "status": "passed",
+      "evidence": ".project-constructor/state.json",
+      "justification": "Dos corridas seguidas de project-os:sync:check sin cambios planeados y state estable.",
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Sondas Playwright en producción (CX-L01f): 3D con texturas en móvil emulado, Tab al visor con contorno, clic sin contorno, texto al 200 % y salto de audio con Range; node landing/qa-rango-audio.mjs y qa-paquete.mjs PASS.",
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "CX-L01a y CX-L01f: foco visible del visor, texto al 200 % sin desborde a 360 px, movimiento reducido y nombres en el árbol accesible. Lector real en SKIP y Tab rápido en WARN, anotados como límites en E-049.",
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Tabla «Revisión visual» en E-049; producción idéntica byte a byte a la rama; sin cambios visuales frente a #195 salvo foco y texto ampliado.",
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "320, 360, 412 y 1440 px en CX-L01a; 360 × 800 móvil emulado y texto al 200 % en CX-L01f.",
+      "profileCondition": null
+    },
+    {
+      "id": "configuration-validation",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "La cabecera Content-Security-Policy servida coincide con landing/_headers; CSP, HSTS y nosniff presentes; 404, robots, sitemap y MIME verificados.",
+      "profileCondition": null
+    },
+    {
+      "id": "deployment-dry-run-or-preview",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Cada despliegue tiene URL inmutable; de01f4fe se verificó en su URL y en la de producción antes de cerrar.",
+      "profileCondition": null
+    },
+    {
+      "id": "health-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Portada 200, CSS y JS 200 e idénticos a la rama, GLB móvil 200 model/gltf-binary y audio 206.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-command-check",
+      "status": "passed",
+      "evidence": "Ensayo 10 dic: npx wrangler pages deploy con el paquete de 19ee3b6 (034c566d) y regreso al vigente (84ddfbcc), verificado por la cabecera CSP en producción; 52 s.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "https://github.com/IgnacioBarEsp/maca-cotizador/issues/230",
+      "justification": "El orquestador informó gate de propuesta: 13 PASS, 0 FAIL (10 dic 2026); no se repitió.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Claude en la nube: código 1 Blocker y 3 Major corregidos en 55f3cb9; CSP 1 Major corregido en 9832e80; Minors corregidos o aceptados (iOS 15 muestra la foto). Diseño y accesibilidad: CX-L01a y CX-L01f.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/publish-landing-pages/tasks.md",
+      "justification": "Superficies documentation, ui e infra-deploy cubiertas por las tareas 1.3 a 3.1.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/publish-landing-pages/residency-state-review.json",
+      "justification": "Seis guías revisadas; la landing es dueña de sus archivos y Pages solo los sirve.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Incidente de ramos blancos por connect-src sin blob: (19ee3b6) y Range resuelto con una Function de Pages, registrados en E-049.",
+      "profileCondition": null
+    },
+    {
+      "id": "review-of-declared-degradations",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Degradación declarada: Safari de iOS 15 muestra la foto en lugar del 3D (Minor aceptado). El GLB se descarga completo.",
+      "profileCondition": null
+    },
+    {
+      "id": "recovery-rehearsal-for-one-transaction",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Ensayo de recuperación: se publicó el paquete anterior (034c566d), producción sirvió su CSP en 27 s y se volvió al vigente (84ddfbcc).",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Producción idéntica byte a byte a landing/ de la rama; frente a #195 solo cambian foco y texto ampliado.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Teclado y foco verificados en Edge; lector real en SKIP, anotado como límite en E-049.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "404, 3G lenta (CX-L01a), carga del 3D con texturas y salto de audio con red limitada a 40 kB/s.",
+      "profileCondition": null
+    },
+    {
+      "id": "budget-and-license-approval",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "USD 0: Pages y Functions dentro del plan gratuito, sin activar servicios de pago; supuestos de cuota en E-049.",
+      "profileCondition": null
+    },
+    {
+      "id": "environment-smoke",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Producción de01f4fe: portada, recursos, CSP, 3D móvil y audio verificados con 0 errores de consola.",
+      "profileCondition": null
+    },
+    {
+      "id": "rollback-or-failover-rehearsal",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+      "justification": "Ensayo de recuperación: se publicó el paquete anterior (034c566d), producción sirvió su CSP en 27 s y se volvió al vigente (84ddfbcc).",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Republicar el paquete del commit anterior con npx wrangler pages deploy (o promover un despliegue anterior en el panel de Pages) y revertir el PR.",
+    "status": "verified",
+    "evidence": "docs/residencia/evidence/E-049-landing-publicada.md",
+    "justification": "Ensayado el 10 dic: 034c566d (anterior) y regreso a 84ddfbcc, verificado en producción por la cabecera CSP."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-049-landing-publicada.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

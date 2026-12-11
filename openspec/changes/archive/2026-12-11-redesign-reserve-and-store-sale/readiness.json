@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "1.0.0",
+  "issue": 238,
+  "change": "redesign-reserve-and-store-sale",
+  "surfaces": [
+    "documentation",
+    "ui"
+  ],
+  "validations": [
+    {
+      "id": "openspec-strict",
+      "status": "passed",
+      "evidence": "OpenSpec 1.6.0 local, 19 de 19 en modo estricto.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "critical-document-presence",
+      "status": "passed",
+      "evidence": "Propuesta, diseño, delta, tareas, TLDR, línea base, revisión de residencia y galería P-02.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "relative-link-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local · Destinos y anclas relativos comprobados en los Markdown del cambio, E-050, la galería y el registro de actualizaciones.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "findability-two-hop-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local · README del repositorio → residencia → protocolo 08, flujos 10 y galería 11.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "neutrality-check",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local · El diseño distingue lo observado de lo pendiente, E-050 separa PASS, SKIP y Minor aceptados y los recorridos usan datos ficticios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "component-or-interaction-tests",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local · App con 622 pruebas en 56 archivos y 9 de scripts, TypeScript, recorridos de conversión, detalle y comprobante en Edge tras la revisión independiente 2, y prueba de compatibilidad contra el Worker local sin cambios.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "accessibility-check",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "visual-check-when-configured",
+      "status": "passed",
+      "evidence": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md · Revisión visual de P-02 A a 360 × 800 y 320 × 560 frente a la estructura A, los tokens y los patrones de 08.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "responsive-check-when-configured",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local · Edge a 360 × 800 y 320 × 560 con los dos flujos completos y sin desbordamiento horizontal.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "dependency-signal-review",
+      "status": "passed",
+      "evidence": "Sin cambios en package.json ni en los lockfiles de App y Shared respecto de main.",
+      "justification": null,
+      "profileCondition": null
+    },
+    {
+      "id": "secret-scan",
+      "status": "passed",
+      "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local · Barrido local de los archivos del cambio para firmas de credenciales y claves privadas, sin coincidencias. Las capturas y los informes fuente quedan fuera de Git.",
+      "justification": null,
+      "profileCondition": null
+    }
+  ],
+  "evidence": [
+    {
+      "id": "issue-link",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/proposal.md",
+      "justification": "DoR de #238 con 13 PASS y 0 FAIL.",
+      "profileCondition": null
+    },
+    {
+      "id": "product-surface-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/proposal.md",
+      "justification": "Interfaz, lógica cliente y documentación. Contrato de datos y Worker vigentes.",
+      "profileCondition": null
+    },
+    {
+      "id": "qualitative-review-for-clarity-and-current-ownership",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "El protocolo 08, la galería 11, el mapa 10 y el delta conservan sus funciones.",
+      "profileCondition": null
+    },
+    {
+      "id": "recorded-drift-decisions",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md",
+      "justification": "Se documenta el límite de la transacción y la recuperación con el contrato vigente.",
+      "profileCondition": null
+    },
+    {
+      "id": "ground-truth-comparison",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "La estructura A se cotejó con las capturas de implementación a los dos tamaños.",
+      "profileCondition": null
+    },
+    {
+      "id": "keyboard-and-assistive-technology-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md",
+      "justification": "Edge verificó tabulación, foco, Enter, Espacio, Escape, flechas en «Forma de pago», nombres y roles. El lector de pantalla real queda en SKIP para el lote de APK, según E-037 y E-039.",
+      "profileCondition": null
+    },
+    {
+      "id": "loading-empty-error-and-constrained-connectivity-states",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+      "justification": "Edge verificó fecha vacía, guardado en curso, fallo y reintento; la venta usual guardó sin red.",
+      "profileCondition": null
+    },
+    {
+      "id": "adversarial-review",
+      "kind": "manual",
+      "status": "verified",
+      "ref": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md",
+      "justification": "Código CX-P02r (1 Blocker, 2 Major) corregido en 21def00; triaje de diseño Gemma-P02d con su hallazgo propio corregido; revisión independiente 2 (0 Blocker, 1 Major) con MA-1 corregido en a6d1e44. MI-3 y MI-4 quedan como Minor aceptados porque piden una ronda de diseño de P-02.",
+      "profileCondition": null
+    }
+  ],
+  "rollback": {
+    "strategy": "Revertir el PR y comprobar la lectura de los pedidos y pagos existentes.",
+    "status": "verified",
+    "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
+    "justification": "Copia aislada de f418875 con 607 pruebas en 56 archivos. El protocolo y el Worker coinciden con la base; la lectura de pedidos solo añade la consulta de la cola local."
+  },
+  "adversarialReview": {
+    "status": "passed",
+    "ref": "docs/residencia/evidence/E-050-reserve-and-store-sale-p02-archive.md",
+    "blockers": 0,
+    "majors": 0
+  },
+  "exceptions": []
+}

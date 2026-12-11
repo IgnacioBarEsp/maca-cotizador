@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const origin = 'http://127.0.0.1:8090';
+const origin = new URL(process.env.MACA_QA_ORIGIN || 'http://127.0.0.1:8090').origin;
 const output = process.env.MACA_QA_OUTPUT || 'capturas/rendimiento-nosotras-sonido-codex';
 const port = process.env.MACA_QA_PORT || '9230';
 const targets = await fetch(`http://127.0.0.1:${port}/json/list`).then(response => response.json());
@@ -577,7 +577,7 @@ async function check3D() {
       const model = document.querySelector('${slot} model-viewer');
       return model?.loaded && document.querySelector('${wrap}').classList.contains('is-ready') && model.getAttribute('src');
     })()`, 25000);
-    assert.match(src, /\/lyla\.glb$/);
+    assert.equal(new URL(src, origin).pathname, '/assets/3d-web-v2/lyla.glb');
     assert.deepEqual(await evaluate('[...qaScan]'), ['is-down','is-up']);
     await delay(470);
   }

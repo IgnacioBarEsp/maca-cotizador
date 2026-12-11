@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "change": "publish-landing-pages",
+  "issue": 230,
+  "reviewedOn": "2026-12-10",
+  "evidenceRef": "docs/residencia/evidence/E-049-landing-publicada.md",
+  "reviews": [
+    {
+      "guide": "docs/residencia/guia/00 EMPIEZA AQUI.md",
+      "status": "reviewed-no-change",
+      "rationale": "El punto de entrada no cambia; la landing publicada se registra en 04 y en E-049.",
+      "canonicalSources": [
+        "docs/residencia/04-history.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/01 PLAN DEL PROYECTO.md",
+      "status": "reviewed-no-change",
+      "rationale": "Alcance, fases y horas no cambian; publicar la landing ya estaba previsto y usa el plan gratuito de Pages.",
+      "canonicalSources": [
+        "docs/residencia/05-backlog-and-hours.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/02 PREGUNTAS PARA MACA.md",
+      "status": "reviewed-no-change",
+      "rationale": "Publicar no abre preguntas nuevas para MACA; el dominio propio y Search Console son pasos de Ignacio.",
+      "canonicalSources": [
+        "docs/residencia/03-decisions.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/03 PLAN DE ACCION.md",
+      "status": "updated",
+      "rationale": "La frase que dejaba la publicación pendiente en #142 ahora dice que la landing se publicó el 10 de diciembre (#230, E-049).",
+      "canonicalSources": [
+        "docs/residencia/01-promise-registry.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/04 REGISTRO DE ACTUALIZACIONES.md",
+      "status": "updated",
+      "rationale": "Se agrega el hito del 10 de diciembre: la landing publicada en Cloudflare Pages (#230).",
+      "canonicalSources": [
+        "docs/residencia/04-history.md",
+        "docs/residencia/evidence/README.md"
+      ]
+    },
+    {
+      "guide": "docs/residencia/guia/05 AUDITORIA DE ALCANCE Y TITULACION.md",
+      "status": "reviewed-no-change",
+      "rationale": "La hipótesis y el título no cambian con la publicación de la landing.",
+      "canonicalSources": [
+        "docs/residencia/tesis/README.md"
+      ]
+    }
+  ]
+}

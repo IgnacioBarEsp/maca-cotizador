@@ -26,6 +26,7 @@ import { AjustesScreen } from '../ui/AjustesScreen';
 import { QuoteFlow } from '../ui/QuoteFlow';
 import { BouquetPicker, QuoteHistoryScreen } from '../ui/QuoteLists';
 import { OrderWizard } from '../ui/OrderWizard';
+import { StoreSale } from '../ui/StoreSale';
 import { OrdersScreen } from '../ui/OrdersScreen';
 import { OrderDetail } from '../ui/OrderDetail';
 import { color, fontAssets, space, type } from '../ui/theme';
@@ -218,12 +219,14 @@ function Shell({ api }: { api: SessionApi }) {
       api.setMessage('No pude calcular este ramo. Revisa sus flores e insumos.');
     }
   };
-  const finishOrder = (order: OrderRecord) => {
+  const [orderNotice, setOrderNotice] = useState<{ id: string; text: string } | null>(null);
+  const finishOrder = (order: OrderRecord, notice?: string) => {
     setConversion(null);
     setCounterPicker(false);
     setPickingBouquet(null);
     setHistory(false);
     setQuote(null);
+    setOrderNotice(notice ? { id: order.id, text: notice } : null);
     setOpenOrderId(order.id);
     setTab('pedidos');
   };
@@ -299,9 +302,10 @@ function Shell({ api }: { api: SessionApi }) {
       </View>}
       {openOrderId ? (openOrder ? (
         <OrderDetail key={openOrder.id} api={api} order={openOrder} recovered={Boolean(conflict)}
+          savedNotice={orderNotice?.id === openOrder.id ? orderNotice.text : undefined}
           backLabel={quote ? 'Cotización aceptada' : history ? 'Tus cotizaciones' : tabLabel}
-          onBack={() => setOpenOrderId(null)}
-          onAgenda={() => { setOpenOrderId(null); setQuote(null); setHistory(false); setPickingBouquet(null); setTab('pedidos'); }} />
+          onBack={() => { setOpenOrderId(null); setOrderNotice(null); }}
+          onAgenda={() => { setOpenOrderId(null); setOrderNotice(null); setQuote(null); setHistory(false); setPickingBouquet(null); setTab('pedidos'); }} />
       ) : (
         <View style={styles.body}>
           <TabBack enabled={api.phase === 'lista'} onBack={() => setOpenOrderId(null)} />
@@ -311,7 +315,11 @@ function Shell({ api }: { api: SessionApi }) {
           </Screen>
         </View>
       )) : conversion ? (
-        <OrderWizard api={api} {...conversion} onBack={() => setConversion(null)} onSaved={finishOrder} />
+        conversion.source.kind === 'counter'
+          ? <StoreSale api={api} orderId={conversion.orderId} source={conversion.source} backLabel={counterPicker ? 'Ramos' : 'Cotización'}
+              onBack={() => setConversion(null)} onFinished={finishOrder} />
+          : <OrderWizard api={api} orderId={conversion.orderId} source={conversion.source}
+              onBack={() => setConversion(null)} onSaved={(order) => finishOrder(order, 'Pedido apartado.')} />
       ) : counterPicker ? (
         <BouquetPicker api={api} title="Venta en tienda" backLabel="Pedidos" onBack={() => setCounterPicker(false)} onPick={(model) => {
           if (!api.catalog) return;
