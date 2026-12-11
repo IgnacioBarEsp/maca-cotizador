@@ -22,6 +22,7 @@ import { planSpecialDateReminders } from '../../src/specialDates/notifications';
 import { IndexedDbRecordStore } from '../../src/storage/indexeddb-store';
 import { UnlinkedTransport } from '../../src/sync/http-transport';
 import { color } from '../../src/ui/theme';
+import { createLastPullStore } from '../../src/shell/syncRefresh';
 
 const transport = new UnlinkedTransport();
 // With ?guardado the records live in the browser's own store, the one of the web app, so a reload is a closed app.
@@ -162,6 +163,7 @@ async function readNotices() {
 
 let initial: ReturnType<typeof seed> | null = null;
 let seededNotices: ReturnType<typeof seedNotices> | null = null;
+const lastPull = createLastPullStore();
 const session = { store, images: transport, linkedCode: null };
 
 export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionApi }> }) {
@@ -232,6 +234,7 @@ export function SettingsFixture({ Gate }: { Gate: ComponentType<{ api: SessionAp
     // True only when the date is in the list once saved, as in the app (r3).
     bringBackSpecialDate: (date: SpecialDate) => saveSpecialDateBack((update) => dateStore.save(update), date),
     erasingFailed: new Map(),
+    lastPull,
     failed: [], conflicts: [], remindersAvailable: true, reminderStatus: 'ready',
     requestUnlock: async () => setPhase('lista'), dismissConflict: async () => true,
     change: async (action: (deps: CatalogDeps) => Promise<unknown>) => {
