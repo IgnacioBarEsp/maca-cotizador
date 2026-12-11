@@ -62,5 +62,6 @@ No se guardan aquí capturas con datos de clientes, costos, teléfonos, recetas 
 - [E-053 — Catálogo P-04 A](E-053-catalog-flow-p04-archive.md) — #245: carga desde Excel en una pantalla, lo nuevo marcado con «Deshacer», cotizar desde la ficha, revisión adversarial y Minor aceptados.
 - [E-055 — Recorridos y spec de entrada a cotizar](E-055-quote-entry-checks-archive.md) — #249: siete recorridos de Edge al día, fecha de un pago pendiente con la forma de la casa, campos de la ficha de la clienta como fallo conocido de #250 y revisión adversarial.
 - [E-054 — Endurecimiento tras la auditoría X-02](E-054-security-hardening.md) — #247: topes y límite de tasa del Worker, visor 3D propio, CSP sin CDN, paquete sin archivos internos, revisión adversarial y riesgo aceptado de la cuota diaria.
+- [E-056 — Clientas P-05 B](E-056-clients-flow-p05-archive.md) — #250: buscar encuentra o crea, ficha solo con «Guardar clienta», ninguna ventana sobre el bloqueo, dos revisiones adversariales y Minor aceptados.
 
 La primera evidencia del cambio de preparación #79 se añadirá antes de su cierre, junto con el resultado de los gates SDD, la conciliación del Project y el PR correspondiente.

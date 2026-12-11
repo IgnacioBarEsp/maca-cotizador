@@ -12,6 +12,7 @@ import { LocalWriteScopeError } from '../../../shared/src/protocol/engine';
 import type { LocalRecord, RecordStore } from '../../../shared/src/protocol/store';
 import { normalizePhone, type Fields, type FieldValue } from '../../../shared/src/protocol/types';
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
+import { completePhone, looksLikePhone, visibleText } from './phone';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
 
 interface QuoteValues {
@@ -679,17 +680,17 @@ export async function saveQuoteAsModel(deps: CatalogDeps, quote: Pick<QuoteValue
 }
 
 export function searchClients(clients: ClientRecord[], query: string): ClientRecord[] {
-  const name = normalizeName(query);
+  const name = normalizeName(visibleText(query));
   if (!name) return clients;
-  const phone = /^[+\d().\s-]+$/.test(name) ? name.replace(/\D/g, '') : '';
+  const phone = looksLikePhone(name) ? name.replace(/\D/g, '') : '';
   const phoneDigits = /^521\d{10}$/.test(phone) ? normalizePhone(phone).slice(1) : phone;
   return clients.filter((client) => normalizeName(client.name).includes(name) || (phoneDigits !== '' && client.phone?.includes(phoneDigits)));
 }
 
 export function newClientName(clients: readonly ClientRecord[], query: string): string | null {
-  const name = query.trim();
+  const name = visibleText(query);
   const normalized = normalizeName(name);
-  return name && name.length <= SHORT_TEXT_MAX && !/^[+\d().\s-]+$/.test(name)
+  return name && name.length <= SHORT_TEXT_MAX && !looksLikePhone(name)
     && !clients.some((client) => normalizeName(client.name) === normalized) ? name : null;
 }
 
@@ -760,6 +761,7 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
     const conflict = snapshot && conflictWith(snapshot, currentFields);
     if (conflict) return conflict;
     if (patch.phone) {
+      if (!completePhone(input.phone)) throw new ValidationError('bad_fields:phone:telefono', 'Revisa el número de teléfono.');
       const duplicate = (await deps.store.listRecords()).find((record) =>
         !record.deleted && record.entity === 'client' && record.id !== id && !record.fields.mergedInto
         && typeof record.fields.phone === 'string' && normalizePhone(record.fields.phone) === patch.phone);
@@ -788,7 +790,7 @@ export function saveClient(deps: CatalogDeps, id: string | null, input: ClientIn
 }
 
 function clientFields(input: ClientInput): Fields {
-  const phone = input.phone.trim();
+  const phone = visibleText(input.phone);
   return {
     name: input.name.trim(),
     phone: phone ? normalizePhone(phone) : null,

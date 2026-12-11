@@ -2,7 +2,7 @@
 // icons always with text, accessible names on every control, and motion that respects «reducir movimiento».
 import { Children, createContext, forwardRef, useContext, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import {
-  AccessibilityInfo, ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch,
+  AccessibilityInfo, ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Switch,
   Text, TextInput, View, useWindowDimensions, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Animated, { cubicBezier, Easing, LayoutAnimationConfig, ReduceMotion, useAnimatedStyle, useReducedMotion as useInitialReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -12,9 +12,10 @@ import { phonePreferences } from '../platform/preferences';
 import { Bouquet, BrandFlowers, Icon, MaterialArt, type BouquetKind, type IconName } from './art';
 import { canAnimatePress, noticeAppearance, noticeEntrance, noticeExit, prefersReducedMotion } from './motion';
 import type { SaveStatus } from './saveStatus';
+import { Modal } from './sheet';
 import { underlineLines, type UnderlineLine } from './underline';
 import { BUTTON_HEIGHT, TARGET, color, fontAssets, motion, radius, shadow, space, textInputTarget, type } from './theme';
-import { cappedSize, ONE_LINE_MAX_SCALE } from './textScale';
+import { cappedSize, ONE_LINE_MAX_SCALE, pixelsOf, useTextScale } from './textScale';
 
 export const MIN_TARGET = TARGET;
 const WORDMARK = require('../../assets/brand/maca-wordmark.png') as number;
@@ -897,7 +898,8 @@ export function EditableUnderline({ children, style, accessibilityRole, onLayout
   children: ReactNode; style: StyleProp<TextStyle>; accessibilityRole?: 'header';
   onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
 }) {
-  const lineHeight = StyleSheet.flatten(style)?.lineHeight ?? 19;
+  // On the web a scalable line is written in rem; the pencil needs it in pixels.
+  const lineHeight = pixelsOf(StyleSheet.flatten(style)?.lineHeight ?? 19, useTextScale());
   const native = Platform.OS !== 'web';
   const [lines, setLines] = useState<readonly UnderlineLine[]>([]);
   return (
@@ -1087,9 +1089,9 @@ export function SearchBox({ value, onChangeText, placeholder, accessibilityLabel
   autoFocus?: boolean; focusFrame?: boolean; compact?: boolean;
 }) {
   const [focused, setFocused] = useState(false);
-  const frame = focusFrame && Platform.OS === 'web';
+  const frame = (focusFrame || plain) && Platform.OS === 'web';
   return (
-    <View style={[plain ? styles.plainSearch : styles.search, compact && styles.searchCompact, frame && focused && styles.searchFocused]}>
+    <View style={[plain ? styles.plainSearch : styles.search, compact && styles.searchCompact, frame && focused && (plain ? styles.plainSearchFocused : styles.searchFocused)]}>
       <Icon name="search" size={18} tint={color.muted} />
       <TextInput autoFocus={autoFocus} accessibilityLabel={accessibilityLabel} value={value} onChangeText={onChangeText} placeholder={placeholder}
         placeholderTextColor={color.muted} autoCapitalize="none" autoCorrect={false} inputMode="search" enterKeyHint="search"
@@ -1240,6 +1242,8 @@ export const styles = StyleSheet.create({
   searchFocused: { borderColor: color.blue, borderWidth: 2 },
   searchInput: { ...textInputTarget, flex: 1, fontFamily: fontAssets.sans, fontSize: 16, color: color.ink },
   searchCompactInput: { minWidth: 0, fontSize: scalableSize(15), lineHeight: scalableSize(20), paddingVertical: 0 },
-  plainSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },
-  plainSearchInput: { fontSize: 13.5 },
+  plainSearch: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: 1 },
+  // P-05 (#250): the line of the search turns to ink while it is written, instead of the browser's black box.
+  plainSearchFocused: { borderBottomWidth: 2, borderBottomColor: color.ink, paddingBottom: 0 },
+  plainSearchInput: { minWidth: 0, fontSize: scalableSize(13.5) },
 });

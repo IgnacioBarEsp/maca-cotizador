@@ -2,9 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 
 const platform = vi.hoisted(() => ({ OS: 'web' }));
 vi.mock('react-native', () => ({ Platform: platform, useWindowDimensions: () => ({ fontScale: 1 }) }));
-import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, readRootScale } from './textScale';
+import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, pixelsOf, readRootScale } from './textScale';
 
 describe('escala de texto compartida (#190)', () => {
+  it('convierte a píxeles el renglón de un texto escalable, con su tope (#250)', () => {
+    expect(pixelsOf(19, 2)).toBe(19);
+    expect(pixelsOf('1.5rem', 2)).toBe(48);
+    expect(pixelsOf('min(2rem, 48px)', 1)).toBe(32);
+    expect(pixelsOf('min(2rem, 48px)', 2)).toBe(48);
+  });
+
   it('en la web, el tope sigue al rem hasta el máximo en px; en Android lo aplica maxFontSizeMultiplier', () => {
     platform.OS = 'web';
     expect(cappedSize(32, ONE_LINE_MAX_SCALE)).toBe('min(2rem, 38.4px)');

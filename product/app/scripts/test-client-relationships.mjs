@@ -116,14 +116,6 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       const box = await locator.boundingBox();
       assert.ok(box && box.width >= 48 && box.height >= 48, JSON.stringify(box));
     }
-    // A known defect stays visible: it prints KNOWN-FAIL with the measure, and fails the run once the app meets 48 px,
-    // so that its issue puts target(field) back here.
-    async function knownSmallTarget(locator, field, issue) {
-      const box = await locator.boundingBox();
-      assert.ok(box && box.width >= 48, JSON.stringify(box));
-      assert.ok(box.height < 48, `${field} ya mide ${box.height} px: cambia knownSmallTarget por target y cierra ese punto de ${issue}`);
-      console.log(`KNOWN-FAIL ${field}: el campo al escribir mide ${box.height} px de alto y debe medir al menos 48 (${issue}, P-05)`);
-    }
     async function focus(label) {
       const field = fieldBox(label);
       await field.waitFor();
@@ -188,22 +180,14 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await search.fill('');
       const before = await clientState();
       await button('Agregar clienta').click();
+      // P-05 (#250): «+» opens a short sheet; closing it writes nothing.
       const blank = await focus('Nombre');
       assert.equal(await blank.inputValue(), '');
-      let y = (await blank.boundingBox()).y;
-      for (const [example, control] of [['Te contacta por', 'Te contacta por'], ['Teléfono', 'Editar teléfono'], ['Nota', 'Agregar nota']]) {
-        const placeholder = button(control);
-        assert.equal(await placeholder.isEnabled(), false);
-        assert.ok(await placeholder.getByText(example, { exact: true }).evaluate((node) => getComputedStyle(node).textDecorationLine === 'underline'));
-        await target(placeholder);
-        const position = (await placeholder.boundingBox()).y;
-        assert.ok(position > y);
-        y = position;
-      }
+      for (const control of [blank, fieldBox('Teléfono'), button('Cancelar')]) await target(control);
+      assert.equal(await button('Guardar clienta').isDisabled(), true);
       await assertNoForm();
-      assert.equal(await pencil(page).count(), 4);
       await capture('edge-ficha-d12-nueva-vacia');
-      await clientsBack.click();
+      await button('Cancelar').click();
       await lia.waitFor();
       assert.deepEqual(await clientState(), before);
     });
@@ -250,12 +234,12 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await assertNoForm();
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).font), serif);
       assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).outlineStyle), 'none');
-      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node).borderBottomColor), 'rgb(125, 138, 150)');
-      // Since #208 the field is as tall as its text plus the 3 px to the line; the row around it stays put (A-07).
+      // P-05 (#250): the field is the whole 48 px target and the line under the text is a sibling; the row stays put (A-07).
+      assert.equal(await nameBox.evaluate((node) => getComputedStyle(node.nextElementSibling).borderBottomColor), 'rgb(125, 138, 150)');
       const writing = await nameBox.locator('..').boundingBox();
       assert.equal(writing.y, resting.y);
       assert.equal(writing.height, resting.height);
-      await knownSmallTarget(nameBox, 'Nombre', '#250');
+      await target(nameBox);
       await capture('edge-ficha-nombre-en-edicion');
       const before = await clientState();
       await nameBox.fill(' ');
@@ -272,7 +256,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await name.waitFor();
       await pencil(note).click();
       const noteBox = await focus('Nota');
-      await knownSmallTarget(noteBox, 'Nota', '#250');
+      await target(noteBox);
       await assertNoForm();
       await noteBox.fill('Peonías los viernes');
       await noteBox.press('Tab');
@@ -346,7 +330,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       const before = await clientState();
       await pencil(button('Editar teléfono')).click();
       const phone = await focus('Teléfono');
-      await knownSmallTarget(phone, 'Teléfono', '#250');
+      await target(phone);
       assert.equal(await phone.getAttribute('inputmode'), 'tel');
       await phone.fill('12');
       await phone.press('Enter');
@@ -414,7 +398,7 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await button('Editar canal, Te contacta por Facebook').waitFor();
     });
 
-    await suite.test('el + de Clientes crea una ficha en el lugar solo al confirmar el nombre', async () => {
+    await suite.test('el + de Clientes crea la ficha solo con «Guardar clienta» y lo demás se completa en su lugar', async () => {
       await openClients();
       const before = await clientState();
       await button('Agregar clienta').click();
@@ -422,6 +406,9 @@ test('Clientes en Edge a 360 × 800', { timeout: 180_000 }, async (suite) => {
       await input.fill('Alma Ficticia Nueva');
       assert.deepEqual(await clientState(), before);
       await input.press('Enter');
+      await focus('Teléfono');
+      assert.deepEqual(await clientState(), before);
+      await button('Guardar clienta').click();
       await button('Editar nombre, Alma Ficticia Nueva').waitFor();
       await button('Editar teléfono').waitFor();
       await button('Agregar nota').waitFor();
