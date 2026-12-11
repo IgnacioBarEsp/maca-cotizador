@@ -338,6 +338,8 @@ export function allowlistSql(uid) {
     remove: `DELETE FROM allowlist WHERE uid = '${uid}'`,
     check: `SELECT COUNT(*) AS n FROM allowlist WHERE uid = '${uid}'`,
     devices: `SELECT COUNT(*) AS n FROM devices WHERE uid = '${uid}' AND revoked_at IS NULL`,
+    // Mismo formato que auth.ts (toISOString). No se borran filas de devices: el código es la autoría (D-014).
+    revoke: `UPDATE devices SET revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE uid = '${uid}' AND revoked_at IS NULL`,
   };
 }
 
@@ -518,16 +520,24 @@ export async function main(argv, { env = process.env, print = console.log, run =
     return 0;
   }
   const devices = countFromJson(query(sql.devices, 'dispositivos'));
-  print(`La cuenta tiene ${devices} dispositivo(s) activo(s). Al darla de baja, esos dispositivos borran sus datos locales, incluido lo no sincronizado.`);
+  print(`La cuenta tiene ${devices} dispositivo(s) activo(s). Al darla de baja se revocan, y borran sus datos locales, incluido lo no sincronizado.`);
   if (!execute || parsed['dispositivos-sincronizados'] !== 'si') {
     print('No se ejecutó. Sincroniza antes cada dispositivo de la cuenta y repite con --ejecutar si --dispositivos-sincronizados si.');
-    print(`Comando: ${shown(sql.remove)}`);
+    print(`Comandos: ${shown(sql.remove)}`);
+    print(`          ${shown(sql.revoke)}`);
     return 0;
   }
+  // Guía 07, sección 7: quitarla del allowlist y revocar sus dispositivos, para que no vuelvan a entrar si la
+  // cuenta se da de alta otra vez.
   succeed(run([...base, '--yes', '--command', sql.remove]), 'baja');
+  succeed(run([...base, '--yes', '--command', sql.revoke]), 'revocacion');
   const n = countFromJson(query(sql.check, 'comprobacion'));
-  print(n === 0 ? 'PASS baja: la cuenta ya no está en el allowlist.' : `FAIL baja: la cuenta sigue en el allowlist (${n}).`);
-  return n === 0 ? 0 : 1;
+  const active = countFromJson(query(sql.devices, 'dispositivos'));
+  if (n !== 0) print(`FAIL baja: la cuenta sigue en el allowlist (${n}).`);
+  if (active !== 0) print(`FAIL baja: quedan ${active} dispositivo(s) sin revocar.`);
+  if (n !== 0 || active !== 0) return 1;
+  print(`PASS baja: la cuenta ya no está en el allowlist y sus ${devices} dispositivo(s) quedaron revocados.`);
+  return 0;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -442,6 +442,7 @@ describe('cuentas autorizadas', () => {
     assert.equal(sql.remove, `DELETE FROM allowlist WHERE uid = '${uid}'`);
     assert.equal(sql.check, `SELECT COUNT(*) AS n FROM allowlist WHERE uid = '${uid}'`);
     assert.match(sql.devices, /revoked_at IS NULL/);
+    assert.match(sql.revoke, /^UPDATE devices SET revoked_at = strftime\('%Y-%m-%dT%H:%M:%fZ', 'now'\) WHERE uid = '.*' AND revoked_at IS NULL$/);
   });
 
   it('rechaza uids con comillas, espacios, vacíos o largos', () => {
@@ -499,21 +500,27 @@ describe('cuentas autorizadas', () => {
     assert.ok(calls.every((args) => args.includes('--json')), 'sin --dispositivos-sincronizados no borra');
   });
 
-  it('baja con las dos confirmaciones borra y comprueba que no quedó', async () => {
+  it('baja con las dos confirmaciones borra, revoca dispositivos y comprueba ambas cosas', async () => {
     let removed = false;
+    let revoked = false;
     const run = (args) => {
-      if (args.at(-1).startsWith('DELETE')) {
-        removed = true;
-        return { status: 0, stdout: '' };
-      }
-      return d1(removed ? 0 : 1, 0)(args);
+      const statement = args.at(-1);
+      if (statement.startsWith('DELETE')) removed = true;
+      if (statement.startsWith('UPDATE devices')) revoked = true;
+      if (!args.includes('--json')) return { status: 0, stdout: '' };
+      return d1(removed ? 0 : 1, revoked ? 0 : 2)(args);
     };
     const args = ['baja-cuenta', '--config', config, '--uid', uid, '--ejecutar', 'si', '--dispositivos-sincronizados', 'si'];
-    assert.equal(await main(args, { print: silent, run }), 0);
-    assert.equal(removed, true);
     const out = capture();
-    assert.equal(await main(args, { print: out.print, run: d1(0) }), 0);
-    assert.match(out.text(), /no está en el allowlist/);
+    assert.equal(await main(args, { print: out.print, run }), 0);
+    assert.equal(removed, true);
+    assert.equal(revoked, true);
+    assert.match(out.text(), /PASS baja: .* sus 2 dispositivo\(s\) quedaron revocados/);
+    // Si el DELETE o la revocación no quedaron, falla.
+    assert.equal(await main(args, { print: silent, run: d1(1, 1) }), 1);
+    const absent = capture();
+    assert.equal(await main(args, { print: absent.print, run: d1(0) }), 0);
+    assert.match(absent.text(), /no está en el allowlist/);
   });
 
   // Prueba local de punta a punta: Wrangler contra una D1 local en una carpeta temporal, sin red ni cuenta.
