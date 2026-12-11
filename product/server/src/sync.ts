@@ -643,13 +643,22 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
  * phone accepted from a revision that was `enviada` (nothing of its own was queued before), the only change since then left
  * a `borrador`, which is «No la mandé», and the acceptance carries what sending wrote. Returns the quote as that phone saw
  * it; anything else is a conflict.
+ *
+ * #262 (n1): «No la mandé» by mistake and «Ya la mandé» right after leave the quote `enviada` again, two revisions later,
+ * with exactly what sending wrote, the original date included. A frozen field cannot change while it is `enviada`, «No la
+ * mandé» clears only what sending wrote, and «Ya la mandé» repeats only that; a new «Enviar» writes the date of its own tap.
+ * So the same date, validity and shared snapshot mean the client still has this quote, and her answer stands.
  */
 function acceptedBeforeUnsend(op: Operation, current: RecordRow, draft: Fields, now: number): Fields | null {
   const { fields } = op;
-  if (op.entity !== 'quote' || op.prevOpId != null || current.revision !== (op.baseRevision ?? 0) + 1) return null;
-  if (draft.status !== 'borrador' || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
+  if (op.entity !== 'quote' || op.prevOpId != null || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
   const repeated: readonly string[] = WRITTEN_BY_SEND;
   if (fields.sentAt == null || Object.keys(fields).some((key) => key !== 'status' && key !== 'acceptedAt' && !repeated.includes(key))) return null;
+  const base = op.baseRevision ?? 0;
+  if (current.revision === base + 2 && draft.status === 'enviada') {
+    return repeated.every((key) => (fields[key] ?? null) === (draft[key] ?? null)) ? draft : null;
+  }
+  if (current.revision !== base + 1 || draft.status !== 'borrador') return null;
   const sent: Fields = { ...draft, status: 'enviada' };
   for (const key of repeated) if (fields[key] !== undefined) sent[key] = fields[key];
   return validateRecord('quote', sent) ?? validateQuoteUpdate(draft, sent, now) ? null : sent;

@@ -14,6 +14,7 @@ import { normalizePhone, type Fields, type FieldValue } from '../../../shared/sr
 import { ValidationError, loadCatalog, saveModel, type CatalogDeps, type ModelRecord } from '../catalog/repository';
 import { completePhone, looksLikePhone, visibleText } from './phone';
 import { addClientReadGap, clientReadGaps } from './unreadableClients';
+import { unwatchUnsent, watchUnsent } from './unsentWatch';
 
 interface QuoteValues {
   entry: QuoteEntry;
@@ -650,6 +651,9 @@ export async function transitionQuote(
       throw new Error(changed);
     }
   });
+  // #262 (n2): after «No la mandé» this phone watches the quote, to tell if the partner's answer brings it back accepted.
+  if (status === 'borrador' && quote.status === 'enviada') await watchUnsent(deps.store, id);
+  if (restore) await unwatchUnsent(deps.store, id);
   return candidate;
 }
 
