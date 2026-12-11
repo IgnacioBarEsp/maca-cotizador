@@ -1,3 +1,7 @@
+// «Cargar desde Excel» (P-04 A, #245): Catálogo abre el selector del sistema y esta pantalla llega ya con el plan. Una sola
+// decisión: la cifra de lo que entra, lo que queda por corregir y «Así se van a cargar», con el único botón en el pie.
+// Sin archivo (se canceló el selector o se cambió) ofrece elegir otro, el catálogo completo o pegar las celdas; lo
+// pegado se revisa con «Revisar la lista», para que el plan no cambie mientras se escribe.
 import * as Crypto from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
@@ -6,36 +10,71 @@ import { PACKAGE_MAX_BYTES, planCatalogPackage, rejectedPlan, TOO_LARGE, type Ca
 import { normalizeName } from '../../../shared/src/domain/catalog';
 import { formatMoney, keepTogether } from '../catalog/format';
 import { importCatalogPackage } from '../catalog/package';
-import { importMaterials } from '../catalog/repository';
+import { importMaterialsWithIds } from '../catalog/repository';
 import { pickNativeSheet, type PickedSheetFile } from '../platform/import-files';
 import type { SessionApi } from '../shell/useSession';
-import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, Title, useBack } from './kit';
-import { GoldRibbon } from './OrderKit';
-import { pricingMoney } from './pricingPreview';
-import { color, fontAssets, space } from './theme';
+import { ActionRow, ActionRows, BackBar, Body, Button, Field, Heading, Notice, Screen, TextAction, Title, scalableSize, useBack } from './kit';
+import { unitWord } from './labels';
+import { cappedSize, LARGE_TEXT } from './textScale';
+import { color, fontAssets, space, type } from './theme';
 
 const SHEET_MAX_BYTES = 2 * 1024 * 1024;
-export const IMPORT_STEPS = ['Elegir archivo', 'Revisar el plan', 'Cargar'] as const;
-type Step = 1 | 2 | 3;
+const SHEET_ACCEPT = '.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values';
+const PACKAGE_ACCEPT = '.json,application/json';
 
 export type SheetSource =
   | { kind: 'none' }
   | { kind: 'file'; name: string; text: string }
   | { kind: 'paste'; text: string };
 
-type Review =
-  | { kind: 'lista'; sourceLabel: string; rowNames: Map<number, string>; result: ImportResult }
-  | { kind: 'catalogo'; name: string; plan: CatalogPlan };
+/** What entered in one sheet load: Catálogo marks it «Nuevo», offers «Deshacer» and names each row that stayed out. */
+export interface SheetLoad {
+  ids: string[];
+  sourceLabel: string;
+  skipped: { line: number; name: string | null; reason: string }[];
+}
 
-export function importStep(step: Step, direction: 'back' | 'next', canLoad: boolean): Step | null {
-  if (direction === 'back') return step === 3 ? 2 : step === 2 ? 1 : null;
-  return step === 1 ? 2 : step === 2 && canLoad ? 3 : step;
+/** How the screen opens: with the file the florist just picked, or empty after a cancelled picker. */
+export type ImportStart = { kind: 'file'; file: PickedSheetFile } | { kind: 'empty'; error?: string };
+
+type ListPlan = { kind: 'lista'; sourceLabel: string; rowNames: Map<number, string>; result: ImportResult };
+type Review = ListPlan | { kind: 'catalogo'; name: string; plan: CatalogPlan };
+
+/**
+ * Opens the system picker from the tap itself (a browser only opens it inside a gesture). Resolves with the file, or
+ * null when the florist cancels; a browser without the cancel event simply never resolves, and nothing changes.
+ */
+export function pickSheetFile(wholeCatalog = false): Promise<PickedSheetFile | null> {
+  if (Platform.OS !== 'web') return wholeCatalog ? Promise.resolve(null) : pickNativeSheet();
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = wholeCatalog ? PACKAGE_ACCEPT : SHEET_ACCEPT;
+    input.onchange = () => {
+      const file = input.files?.[0];
+      resolve(file ? { name: file.name, size: file.size, text: () => file.text() } : null);
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
 }
 
 export function sheetImportNotice(created: number, invalid: number): string {
   const count = created === 1 ? 'Se cargó 1 flor o insumo.' : `Se cargaron ${created} flores e insumos.`;
   if (invalid === 0) return count;
   return count + (invalid === 1 ? ' 1 fila quedó por corregir.' : ` ${invalid} filas quedaron por corregir.`);
+}
+
+/** «11 flores e insumos», «1 flor o insumo»: the figure of the plan and the label of its only button. */
+export function materialsCount(count: number): string {
+  return count === 1 ? '1 flor o insumo' : `${count} flores e insumos`;
+}
+
+/** The line under the figure: what is ready and what stays out, in one line. */
+export function planSummary(ready: number, invalid: number): string {
+  const head = ready === 1 ? 'lista para cargar' : 'listos para cargar';
+  if (invalid === 0) return head;
+  return `${head} · ${invalid === 1 ? '1 fila por corregir' : `${invalid} filas por corregir`}`;
 }
 
 export function sourceLabelFor(source: SheetSource): string {
@@ -62,171 +101,134 @@ export function rowNamesFromSheet(text: string): Map<number, string> {
   return names;
 }
 
-function formatErrorReason(reason: string): string {
+export function formatErrorReason(reason: string): string {
   const trimmed = reason.trim();
   if (!trimmed) return '';
   const capitalized = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
   return capitalized.endsWith('.') ? capitalized : `${capitalized}.`;
 }
 
-export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice: string) => void }) {
-  const [step, setStep] = useState<Step>(1);
+/** «Fila 7: falta el precio.»: the row and its reason, in the florist's words, under the row's name. */
+export function rowProblem(line: number, reason: string): string {
+  const text = formatErrorReason(reason);
+  return `Fila ${line}: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
+/** «$450.00 × 25 tallos», «$70.00 por tallo»: how one row will be read, beside its name. */
+export function draftPriceLine(draft: { packagePriceCents: number; unitsPerPackage: number; recipeUnit: string; applyFactor: boolean }): string {
+  const amount = formatMoney(draft.packagePriceCents);
+  const per = draft.unitsPerPackage === 1 ? `por ${draft.recipeUnit}` : `× ${draft.unitsPerPackage} ${unitWord(draft.recipeUnit, draft.unitsPerPackage)}`;
+  return `${amount} ${per}${draft.applyFactor ? '' : ' · a su precio'}`;
+}
+
+/** The plan of a sheet or pasted list, or null while there is nothing to read. */
+export function planSheet(source: SheetSource, existingNames: string[]): ListPlan | null {
+  if (source.kind === 'none' || source.text.trim() === '') return null;
+  return {
+    kind: 'lista',
+    sourceLabel: sourceLabelFor(source),
+    rowNames: rowNamesFromSheet(source.text),
+    result: importCatalog(source.text, existingNames),
+  };
+}
+
+/** A readable list with no row ready, or a list the import cannot read at all: «Corrige el archivo en Excel». */
+export function needsExcelFix(result: ImportResult): boolean {
+  return Boolean(result.fatal) || (result.drafts.length === 0 && result.rows > 0);
+}
+
+export function ImportScreen({ api, start, onDone }: {
+  api: SessionApi; start: ImportStart; onDone: (notice: string, load?: SheetLoad) => void;
+}) {
   const [source, setSource] = useState<SheetSource>({ kind: 'none' });
-  const [reading, setReading] = useState(false);
-  const [fileError, setFileError] = useState('');
-  const [review, setReview] = useState<Review | null>(null);
+  const [pasting, setPasting] = useState(false);
+  const [pasteText, setPasteText] = useState('');
+  const [reading, setReading] = useState(start.kind === 'file');
+  const [fileError, setFileError] = useState(start.kind === 'empty' ? start.error ?? '' : '');
+  const [packageReview, setPackageReview] = useState<Review | null>(null);
   const [importing, setImporting] = useState(false);
   const [failed, setFailed] = useState(false);
   const writing = useRef(false);
   const mounted = useRef(true);
-  const pickerToken = useRef(0);
-  const fileRequest = useRef(0);
-  const sourceVersion = useRef(0);
+  const request = useRef(0);
   const web = Platform.OS === 'web';
   const materials = (api.catalog?.materials ?? []).map((material) => material.name);
   const models = (api.catalog?.models ?? []).map((model) => model.name);
-  const text = source.kind === 'none' ? '' : source.text;
+
+  const review: Review | null = pasting ? null : packageReview ?? planSheet(source, materials);
   const canLoad = review?.kind === 'lista' ? !review.result.fatal && review.result.drafts.length > 0
     : review?.kind === 'catalogo' && !review.plan.fatal && review.plan.materials.length + review.plan.bouquets.length > 0;
-  const zeroValidRows = review?.kind === 'lista' && !review.result.fatal && review.result.drafts.length === 0 && review.result.rows > 0;
-  const fatalListReview = review?.kind === 'lista' && Boolean(review.result.fatal);
-  const isRecovery = step === 2 && (zeroValidRows || fatalListReview) && review?.kind === 'lista';
-  const ribbon = <GoldRibbon progress={step / IMPORT_STEPS.length} />;
+  const isRecovery = review?.kind === 'lista' && needsExcelFix(review.result);
 
   useEffect(() => {
     mounted.current = true;
+    if (start.kind === 'file') void readFile(start.file, false);
     return () => {
       mounted.current = false;
-      pickerToken.current += 1;
-      fileRequest.current += 1;
+      request.current += 1;
     };
   }, []);
 
-  const cancelPendingPickerAndRead = () => {
-    pickerToken.current += 1;
-    fileRequest.current += 1;
+  const clear = () => {
+    request.current += 1;
+    setSource({ kind: 'none' });
+    setPackageReview(null);
+    setFileError('');
+    setFailed(false);
     setReading(false);
-  };
-
-  const returnToInput = () => {
-    if (writing.current) return;
-    cancelPendingPickerAndRead();
+    setPasting(false);
     api.setMessage('');
-    setStep(1);
   };
 
   const back = () => {
     if (writing.current) return;
-    cancelPendingPickerAndRead();
+    request.current += 1;
     api.setMessage('');
-    const previous = importStep(step, 'back', false);
-    if (previous === null) onDone('');
-    else setStep(previous);
+    onDone('');
   };
   useBack(back, api.phase === 'lista');
 
-  const showReview = (next: Review) => {
-    setReview(next);
+  async function readFile(file: PickedSheetFile, wholeCatalog: boolean) {
+    const mine = ++request.current;
+    const current = () => mounted.current && request.current === mine;
+    setSource({ kind: 'none' });
+    setPackageReview(null);
+    setFileError('');
     setFailed(false);
-    setStep(importStep(1, 'next', false)!);
-  };
-
-  async function readSheet(file: PickedSheetFile, opened: number, request: number, version: number) {
-    const isCurrent = () => mounted.current && pickerToken.current === opened && fileRequest.current === request && sourceVersion.current === version;
+    setPasting(false);
+    setReading(true);
     try {
-      if (file.size === null || file.size > SHEET_MAX_BYTES) {
-        if (isCurrent()) {
-          setSource({ kind: 'none' });
-          setReview(null);
-          setFileError(file.size === null
-            ? 'No pude comprobar cuánto pesa el archivo. Prueba con otro o pega tus celdas.'
-            : 'El archivo pasa de 2 MB. Divídelo en tandas.');
-        }
+      const limit = wholeCatalog ? PACKAGE_MAX_BYTES : SHEET_MAX_BYTES;
+      if (file.size === null || file.size > limit) {
+        if (!current()) return;
+        if (wholeCatalog) setPackageReview({ kind: 'catalogo', name: file.name, plan: rejectedPlan(TOO_LARGE) });
+        else setFileError(file.size === null
+          ? 'No pude comprobar cuánto pesa el archivo. Prueba con otro o pega tus celdas.'
+          : 'El archivo pasa de 2 MB. Divídelo en tandas.');
         return;
       }
       const content = await file.text();
-      if (!isCurrent()) return;
-      setSource({ kind: 'file', name: file.name, text: content });
+      if (!current()) return;
+      if (wholeCatalog) setPackageReview({ kind: 'catalogo', name: file.name, plan: planCatalogPackage(content, materials, models) });
+      else setSource({ kind: 'file', name: file.name, text: content });
     } catch {
-      if (isCurrent()) {
-        setSource({ kind: 'none' });
-        setReview(null);
-        setFileError('No pude leer el archivo. Elígelo otra vez o pega tus celdas.');
-      }
+      if (current()) setFileError(wholeCatalog ? 'No pude leer el archivo. Elígelo otra vez.' : 'No pude leer el archivo. Elígelo otra vez o pega tus celdas.');
     } finally {
-      if (isCurrent()) {
-        setReading(false);
-      }
+      if (current()) setReading(false);
     }
   }
 
-  function pickFile(wholeCatalog: boolean) {
-    const opened = ++pickerToken.current;
-    fileRequest.current += 1;
-    setReading(false);
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = wholeCatalog ? '.json,application/json' : '.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values';
-    input.onchange = async () => {
-      if (!mounted.current || pickerToken.current !== opened) return;
-      const file = input.files?.[0];
-      if (!file) return;
-      const request = ++fileRequest.current;
-      const version = ++sourceVersion.current;
-      const isCurrent = () => mounted.current && pickerToken.current === opened && fileRequest.current === request && sourceVersion.current === version;
-      setSource({ kind: 'none' });
-      setReview(null);
-      setFileError('');
-      setReading(true);
-      if (!wholeCatalog) {
-        await readSheet(file, opened, request, version);
-        return;
-      }
-      try {
-        if (file.size === null || file.size > PACKAGE_MAX_BYTES) {
-          if (isCurrent()) {
-            setReading(false);
-            showReview({ kind: 'catalogo', name: file.name, plan: rejectedPlan(TOO_LARGE) });
-          }
-          return;
-        }
-        const content = await file.text();
-        if (isCurrent()) {
-          setReading(false);
-          showReview({ kind: 'catalogo', name: file.name, plan: planCatalogPackage(content, materials, models) });
-        }
-      } catch {
-        if (isCurrent()) {
-          setReading(false);
-          setFileError('No pude leer el archivo. Elígelo otra vez.');
-        }
-      }
-    };
-    input.click();
-  }
-
-  async function chooseSheet() {
-    if (web) return pickFile(false);
-    const opened = ++pickerToken.current;
-    fileRequest.current += 1;
-    setReading(false);
+  // Choosing another file keeps the current plan until a new file arrives: a cancelled picker changes nothing.
+  async function choose(wholeCatalog: boolean) {
+    if (writing.current) return;
+    const mine = ++request.current;
     try {
-      const file = await pickNativeSheet();
-      if (!mounted.current || pickerToken.current !== opened || !file) return;
-      const request = ++fileRequest.current;
-      const version = ++sourceVersion.current;
-      setSource({ kind: 'none' });
-      setReview(null);
-      setFileError('');
-      setReading(true);
-      await readSheet(file, opened, request, version);
+      const file = await pickSheetFile(wholeCatalog);
+      if (!mounted.current || request.current !== mine || !file) return;
+      await readFile(file, wholeCatalog);
     } catch {
-      if (mounted.current && pickerToken.current === opened) {
-        fileRequest.current += 1;
-        sourceVersion.current += 1;
-        setSource({ kind: 'none' });
-        setReview(null);
-        setReading(false);
+      if (mounted.current && request.current === mine) {
+        clear();
         setFileError('No pude leer el archivo. Elígelo otra vez o pega tus celdas.');
       }
     }
@@ -244,9 +246,15 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
           return;
         }
       } else {
-        const created = await api.change((deps) => importMaterials(deps, review.result.drafts));
-        if (created !== null) {
-          onDone(sheetImportNotice(created, review.result.invalid.length));
+        const ids = await api.change((deps) => importMaterialsWithIds(deps, review.result.drafts));
+        if (ids !== null) {
+          onDone(sheetImportNotice(ids.length, review.result.invalid.length), {
+            ids,
+            sourceLabel: review.sourceLabel,
+            skipped: review.result.invalid.map((problem) => ({
+              line: problem.line, name: review.rowNames.get(problem.line) ?? null, reason: formatErrorReason(problem.reason),
+            })),
+          });
           return;
         }
       }
@@ -259,96 +267,100 @@ export function ImportScreen({ api, onDone }: { api: SessionApi; onDone: (notice
     }
   }
 
-  const recoveryFooter = isRecovery ? (
-    <View style={styles.recoveryFooter}>
-      <Button compact variant="quiet" style={styles.recoverButton} label="Elegir archivo o pegar celdas" onPress={returnToInput} />
+  const loadLabel = review?.kind === 'catalogo'
+    ? `Cargar ${materialsCount(review.plan.materials.length)} y ${review.plan.bouquets.length === 1 ? '1 ramo' : `${review.plan.bouquets.length} ramos`}`
+    : review?.kind === 'lista' ? `Cargar ${materialsCount(review.result.drafts.length)}` : '';
+
+  const reviewPaste = () => {
+    if (pasteText.trim() === '') return;
+    request.current += 1;
+    setReading(false);
+    setFileError('');
+    setPackageReview(null);
+    setSource({ kind: 'paste', text: pasteText });
+    setPasting(false);
+  };
+
+  // One action per state, at the foot: load the plan, review what was pasted, or go back to choosing when the file
+  // cannot load at all.
+  const footer = pasting ? (
+    <View style={styles.footer}>
+      <Button variant="outline" wrapLabel label="Revisar la lista" onPress={reviewPaste} disabled={pasteText.trim() === ''} />
+    </View>
+  ) : isRecovery ? (
+    <View style={styles.footer}>
+      <Button variant="outline" wrapLabel label="Elegir archivo o pegar celdas" onPress={clear} />
+    </View>
+  ) : canLoad && !failed ? (
+    <View style={styles.footer}>
+      <Button variant="outline" wrapLabel label={importing ? 'Cargando…' : loadLabel} onPress={() => void confirm()} disabled={importing} />
     </View>
   ) : undefined;
 
+  const sourceLabel = pasting ? '' : review?.kind === 'catalogo' ? review.name : sourceLabelFor(source);
+
   return (
-    <View style={{ flex: 1, backgroundColor: color.cream }}>
-      <BackBar label={step === 1 ? 'Catálogo' : step === 2 ? IMPORT_STEPS[0] : IMPORT_STEPS[1]} onPress={back} />
-      <Screen scrollKey={step} footer={recoveryFooter} contentStyle={isRecovery ? styles.recoveryContent : undefined}>
-        {isRecovery && review?.kind === 'lista' ? (
-          <>
-            {ribbon}
-            <Title>Corrige el archivo en Excel</Title>
-            {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-            <View style={styles.sourceRow}>
-              <Text style={styles.sourceName}>{review.sourceLabel}</Text>
-            </View>
-            {fatalListReview ? (
-              <Notice tone="error">{review.result.fatal}</Notice>
-            ) : (
-              <View style={styles.errorList}>
-                <Text style={styles.diagnosisCount}>{`0 de ${review.result.rows} ${review.result.rows === 1 ? 'fila lista' : 'filas listas'} para cargar`}</Text>
-                {review.result.invalid.map((problem) => {
-                  const rowName = review.rowNames.get(problem.line);
-                  return (
-                    <View key={problem.line} style={styles.errorItem}>
-                      <Text style={styles.errorTitle}>{`Fila ${problem.line}${rowName ? ' · ' + rowName : ''}`}</Text>
-                      <Text style={styles.errorReason}>{formatErrorReason(problem.reason)}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </>
-        ) : (
-          <>
-            <Title>Cargar desde Excel</Title>
-            <Body muted>Paso {step} de {IMPORT_STEPS.length}</Body>
-            {ribbon}
-            <Heading>{IMPORT_STEPS[step - 1]}</Heading>
-            {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
-            {step === 1 && <>
-              <ActionRows>
-                <ActionRow label="Elegir archivo CSV" icon="file" onPress={() => void chooseSheet()} />
-                {web && <ActionRow label="Elegir archivo del catálogo completo" icon="file" tone="blue" onPress={() => pickFile(true)} />}
-              </ActionRows>
-              {reading && <Body muted>Leyendo el archivo…</Body>}
-              {fileError !== '' && <Notice tone="error">{fileError}</Notice>}
-              {source.kind === 'file' && <Body>Archivo elegido: {source.name}</Body>}
-              <Body muted>Copia las celdas de tu hoja con sus títulos. Los cuatro primeros son obligatorios: {IMPORT_COLUMNS.join(', ')}.</Body>
-              <Field plain label="Tu lista" value={text} onChangeText={(value) => {
-                  cancelPendingPickerAndRead();
-                  sourceVersion.current += 1;
-                  setReview(null);
-                  setFileError('');
-                  setSource(value === '' ? { kind: 'none' } : { kind: 'paste', text: value });
-                }} multiline autoCapitalize="none" />
-              <Button
-                label="Revisar el plan"
-                onPress={() => {
-                  if (reading || source.kind === 'none' || source.text.trim() === '') return;
-                  cancelPendingPickerAndRead();
-                  showReview({
-                    kind: 'lista',
-                    sourceLabel: sourceLabelFor(source),
-                    rowNames: rowNamesFromSheet(source.text),
-                    result: importCatalog(source.text, materials),
-                  });
-                }}
-                disabled={reading || text.trim() === ''}
-              />
-            </>}
-            {step === 2 && review && <>
-              {review.kind === 'catalogo'
-                ? <PackageReview name={review.name} plan={review.plan} />
-                : <ListReview sourceLabel={review.sourceLabel} result={review.result} />}
-              <Button label="Continuar a la carga" onPress={() => setStep(importStep(step, 'next', canLoad)!)} disabled={!canLoad || failed} />
-            </>}
-            {step === 3 && review && <>
-              <Body>{review.kind === 'catalogo'
-                ? `Se agregarán ${review.plan.materials.length} flores e insumos y ${review.plan.bouquets.length} ramos.`
-                : `Se agregarán ${review.result.drafts.length} flores e insumos.`}</Body>
-              {failed && <Notice tone="error">Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez.</Notice>}
-              {failed && <ActionRows><ActionRow label="Volver a Catálogo" onPress={() => { api.setMessage(''); onDone(''); }} /></ActionRows>}
-              {!failed && <Button label={importing ? 'Cargando' : 'Cargar ahora'} onPress={() => void confirm()} disabled={importing} />}
-            </>}
-          </>
+    <View style={styles.flex}>
+      <BackBar label="Catálogo" onPress={back} />
+      <Screen scrollKey={isRecovery ? 'corregir' : 'plan'} footer={footer} contentStyle={styles.content}>
+        <Title>{isRecovery ? 'Corrige el archivo en Excel' : 'Cargar desde Excel'}</Title>
+        {api.message !== '' && <Notice tone="error">{api.message}</Notice>}
+
+        {sourceLabel !== '' && (
+          <View style={styles.sourceRow}>
+            <Text style={styles.sourceName}>{sourceLabel}</Text>
+            <TextAction label="Cambiar" disabled={importing} accessibilityLabel={`Cambiar ${sourceLabel}`}
+              onPress={() => (source.kind === 'paste' && review?.kind !== 'catalogo' ? setPasting(true) : void choose(review?.kind === 'catalogo'))} />
+          </View>
         )}
+        {reading && <Body muted>Leyendo el archivo…</Body>}
+        {fileError !== '' && <Notice tone="error">{fileError}</Notice>}
+
+        {review === null && !pasting && (
+          <ActionRows>
+            <ActionRow label="Elegir archivo CSV" icon="file" onPress={() => void choose(false)} />
+            {web && <ActionRow label="Elegir archivo del catálogo completo" icon="file" tone="blue" onPress={() => void choose(true)} />}
+            <ActionRow label="Pegar celdas" tone="blue" onPress={() => { clear(); setPasting(true); }} />
+          </ActionRows>
+        )}
+
+        {pasting && <>
+          <View style={styles.sourceRow}>
+            <Text style={styles.sourceName}>Lista pegada</Text>
+            <TextAction label="Elegir archivo" disabled={importing} onPress={() => void choose(false)} />
+          </View>
+          <Body muted>Copia las celdas de tu hoja con sus títulos. Los cuatro primeros son obligatorios: {IMPORT_COLUMNS.join(', ')}.</Body>
+          <Field plain label="Tu lista" value={pasteText} multiline autoCapitalize="none" onChangeText={setPasteText} />
+        </>}
+
+        {review?.kind === 'catalogo' && <PackageReview name={review.name} plan={review.plan} />}
+        {review?.kind === 'lista' && (isRecovery
+          ? <Recovery review={review} />
+          : <ListReview rowNames={review.rowNames} result={review.result} />)}
+
+        {failed && <>
+          <Notice tone="error">Revisa en Catálogo qué se alcanzó a guardar antes de cargar otra vez.</Notice>
+          <ActionRows><ActionRow label="Volver a Catálogo" onPress={() => { api.setMessage(''); onDone(''); }} /></ActionRows>
+        </>}
       </Screen>
+    </View>
+  );
+}
+
+function Recovery({ review }: { review: ListPlan }) {
+  if (review.result.fatal) return <Notice tone="error">{review.result.fatal}</Notice>;
+  return (
+    <View style={styles.errorList}>
+      <Text style={styles.diagnosisCount}>{`0 de ${review.result.rows} ${review.result.rows === 1 ? 'fila lista' : 'filas listas'} para cargar`}</Text>
+      {review.result.invalid.map((problem) => {
+        const rowName = review.rowNames.get(problem.line);
+        return (
+          <View key={problem.line} style={styles.errorItem}>
+            <Text style={styles.errorTitle}>{`Fila ${problem.line}${rowName ? ' · ' + rowName : ''}`}</Text>
+            <Text style={styles.errorReason}>{formatErrorReason(problem.reason)}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -363,42 +375,70 @@ function PackageReview({ name, plan }: { name: string; plan: CatalogPlan }) {
   </>;
 }
 
-function ListReview({ sourceLabel, result }: { sourceLabel: string; result: ImportResult }) {
+function ListReview({ rowNames, result }: { rowNames: Map<number, string>; result: ImportResult }) {
   if (result.fatal) return <Notice tone="error">{result.fatal}</Notice>;
   return <>
-    <View style={styles.sourceRow}>
-      <Text style={styles.sourceName}>{sourceLabel}</Text>
+    <View style={styles.figure}>
+      <Text maxFontSizeMultiplier={LARGE_TEXT} style={styles.figureText} accessibilityRole="header">{materialsCount(result.drafts.length)}</Text>
+      <Text style={styles.small}>{planSummary(result.drafts.length, result.invalid.length)}</Text>
     </View>
-    <Body>Se leyeron {result.rows} filas: {result.drafts.length} listas para cargar y {result.invalid.length} por corregir.</Body>
-    {result.invalid.length > 0 && <>
-      <Heading>Filas por corregir</Heading>
-      {result.invalid.map((problem) => <Body key={problem.line}>{keepTogether(`Fila ${problem.line} de tu hoja: ${problem.reason}.`)}</Body>)}
-    </>}
-    {result.duplicates.length > 0 && <>
-      <Heading>Nombres repetidos</Heading>
-      <Body muted>Las filas repetidas se cargarán. Revísalas antes de continuar.</Body>
-      {result.duplicates.map((duplicate) => <Body key={duplicate.line}>
-        {keepTogether(`«${duplicate.name}» ${duplicate.firstLine === null ? 'ya está en tu catálogo' : `repite la fila ${duplicate.firstLine} de tu hoja`}.`)}
-      </Body>)}
-    </>}
-    {result.drafts.length > 0 && <>
-      <Heading>Así se van a cargar</Heading>
-      {result.drafts.map((draft) => <Body key={draft.line}>
-        {keepTogether(`${draft.name} · ${pricingMoney(draft.packagePriceCents)} por ${draft.unitsPerPackage === 1 ? draft.recipeUnit : draft.unitsPerPackage}${draft.applyFactor ? '' : ' · se cobra a su precio'}`)}
-      </Body>)}
-    </>}
+    {result.invalid.length > 0 && (
+      <View style={styles.section}>
+        <Text style={styles.small}>Por corregir</Text>
+        {result.invalid.map((problem) => (
+          <View key={problem.line} style={styles.problem}>
+            <Text style={styles.rowName}>{rowNames.get(problem.line) ?? `Fila ${problem.line}`}</Text>
+            <Text style={styles.problemReason}>{keepTogether(rowProblem(problem.line, problem.reason))}</Text>
+          </View>
+        ))}
+      </View>
+    )}
+    {result.duplicates.length > 0 && (
+      <View style={styles.section}>
+        <Heading>Nombres repetidos</Heading>
+        <Body muted>Las filas repetidas se cargarán. Revísalas antes de continuar.</Body>
+        {result.duplicates.map((duplicate) => <Body key={duplicate.line}>
+          {keepTogether(`«${duplicate.name}» ${duplicate.firstLine === null ? 'ya está en tu catálogo' : `repite la fila ${duplicate.firstLine} de tu hoja`}.`)}
+        </Body>)}
+      </View>
+    )}
+    {result.drafts.length > 0 && (
+      <View style={styles.section}>
+        <Text style={styles.small}>Así se van a cargar</Text>
+        <View>
+          {result.drafts.map((draft, index) => (
+            <View key={draft.line} style={[styles.draftRow, index > 0 && result.drafts.length >= 4 && styles.draftDivider]}>
+              <Text style={styles.draftName}>{draft.name}</Text>
+              <Text style={styles.draftPrice}>{keepTogether(draftPriceLine(draft))}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    )}
   </>;
 }
 
 const styles = StyleSheet.create({
-  recoveryContent: { paddingBottom: space.xxl },
-  sourceRow: { borderBottomWidth: 1, borderBottomColor: color.line, paddingBottom: space.xs },
-  sourceName: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 22, color: color.ink },
+  flex: { flex: 1, backgroundColor: color.cream },
+  content: { paddingBottom: space.xxl },
+  sourceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
+  sourceName: { flexShrink: 1, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.text },
+  figure: { gap: 2 },
+  // The figure grows at most to 1.5× with large text, like the Catálogo title, so the plan still fits under it (#190).
+  figureText: { ...type.bigPrice, fontSize: cappedSize(type.bigPrice.fontSize, LARGE_TEXT), lineHeight: cappedSize(type.bigPrice.lineHeight, LARGE_TEXT) },
+  small: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
+  section: { gap: space.xs },
+  problem: { gap: 2 },
+  rowName: { fontFamily: fontAssets.serif, fontSize: scalableSize(18), lineHeight: scalableSize(24), color: color.ink },
+  problemReason: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.danger },
+  draftRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space.md, paddingVertical: space.sm },
+  draftDivider: { borderTopWidth: 1, borderTopColor: color.line },
+  draftName: { flexShrink: 1, fontFamily: fontAssets.sans, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.text },
+  draftPrice: { fontFamily: fontAssets.serif, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.ink },
   diagnosisCount: { fontFamily: fontAssets.sansSemibold, fontSize: 16, lineHeight: 22, color: color.danger },
   errorList: { borderLeftWidth: 3, borderLeftColor: color.danger, paddingLeft: space.md, gap: space.md },
   errorItem: { gap: 2 },
   errorTitle: { fontFamily: fontAssets.sansSemibold, fontSize: 15, lineHeight: 21, color: color.ink },
   errorReason: { fontFamily: fontAssets.sans, fontSize: 14, lineHeight: 20, color: color.text },
-  recoveryFooter: { paddingHorizontal: space.lg, paddingTop: space.sm, paddingBottom: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
-  recoverButton: { borderWidth: 1, borderColor: color.blue, backgroundColor: color.paper },
+  footer: { paddingHorizontal: space.xl, paddingTop: space.sm, paddingBottom: space.md, backgroundColor: color.cream, borderTopWidth: 1, borderTopColor: color.line },
 });

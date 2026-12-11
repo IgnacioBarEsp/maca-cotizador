@@ -1,0 +1,17 @@
+# Tareas de redesign-catalog-flow (#245)
+
+## 1. Implementación
+
+- [x] 1.1 Registrar la línea base, el delta de `product-catalog` y el diseño P-04 A con los ajustes de la ronda 2.
+- [x] 1.2 Llevar la carga desde Excel a una pantalla con selector directo, plan y un botón al pie; lo pegado se revisa con «Revisar la lista».
+- [x] 1.3 Mostrar lo cargado primero y marcado «Nuevo», con «Deshacer» y «Agregar» en cada fila que quedó fuera.
+- [x] 1.4 Poner «Cotizar este ramo ›» junto al precio y «Guardar y cotizar ›» con cambios.
+- [x] 1.5 Actualizar el registro de flujos, 10 Flujos, la galería y el contrato de diseño.
+
+## 2. Evidencia
+
+- [x] 2.1 Ejecutar Vitest y TypeScript: App 633 de 633 en 56 archivos, Shared 116 de 116, sin errores de tipos.
+- [x] 2.2 Ejecutar en Edge el recorrido P-04 a 360 × 800 y 320 × 640 con texto al 200 %: 3 · 9 toques, cero errores de consola; y los recorridos de Excel, ficha del ramo y pestañas.
+- [x] 2.3 Ejecutar OpenSpec estricto: válido.
+- [ ] 2.4 Completar la revisión adversarial de código y diseño desde un contexto limpio.
+- [ ] 2.5 Ensayar el rollback y ejecutar el gate de archivo.

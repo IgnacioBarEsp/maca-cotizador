@@ -16,7 +16,7 @@ import type { SessionApi } from '../shell/useSession';
 import { bouquetFor, Icon } from './art';
 import {
   BackBar, Body, Button, ConfirmWindow, EditableUnderline, editableInputLine, Notice, PhotoPicker, RecipeAddRow, RecipeRow, Row, Screen, SearchBox, Stepper, Tap, TextAction, Toggle,
-  useBack, styles as kit,
+  scalableSize, useBack, styles as kit,
 } from './kit';
 import { KIND_GROUPS, baseFactor, priceLine, referenceName, unitWord } from './labels';
 import { color, fontAssets, space, TARGET, textInputTarget, type } from './theme';
@@ -374,7 +374,9 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
     }
   };
 
-  const save = async () => {
+  // «Guardar y cotizar» (P-04, #245) saves exactly like «Guardar ramo» and then opens the quote of what was saved, so
+  // quoting from the sheet never disappears while there are changes.
+  const save = async (then: 'done' | 'quote' = 'done') => {
     if (writing.current || pickingPhoto) return;
     if (name.trim() === '') {
       setProblem('Escribe el nombre del ramo.');
@@ -442,6 +444,12 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
       );
       if (!result) return;
       onDone(result.duplicates.length > 0 ? `Se guardó «${name.trim()}». Ojo: ya había otro ramo con ese nombre.` : `Se guardó «${name.trim()}».`);
+      if (then === 'quote' && active) {
+        onQuote({
+          id: result.id, name: name.trim(), description: description.trim() === '' ? null : description, photoKey, recipe,
+          variants: variantList, active, createdBy: liveModel?.createdBy ?? '', createdAt: liveModel?.createdAt ?? '',
+        });
+      }
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'No se pudo guardar el ramo.');
     } finally {
@@ -509,6 +517,10 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
   const linePanelKey = typeof panel === 'object' && panel?.kind === 'line' ? panel.key : null;
   const visibleLines = longRecipe && !showAllLines ? lines.slice(0, VISIBLE_LINES_COLLAPSED) : lines;
   const canQuoteClean = Boolean(liveModel?.active && !dirty);
+  // «Cotizar este ramo ›» lives beside the name and price; with changes it saves first. A bouquet that is not offered
+  // has nothing to quote, and its sheet says so where «Ofrecer» lives.
+  const quoteLabel = canQuoteClean ? 'Cotizar este ramo' : 'Guardar y cotizar';
+  const showQuote = canQuoteClean || (active && dirty);
 
   return (
     <View style={styles.flex}>
@@ -529,9 +541,9 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
         onClose={() => { setLeaving(false); focus('back'); }} />
       <Screen
         contentStyle={styles.content}
-        footer={<View style={styles.footer}>{canQuoteClean
-          ? <Button variant="quiet" label="Cotizar este ramo" onPress={startQuote} disabled={saving || pickingPhoto} />
-          : <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />}</View>}
+        footer={dirty ? <View style={styles.footer}>
+          <Button variant="quiet" label={saving ? 'Guardando…' : 'Guardar ramo'} onPress={() => void save()} disabled={saving || pickingPhoto} />
+        </View> : undefined}
       >
         <View style={styles.gapXs}>
           <PhotoPicker
@@ -599,6 +611,16 @@ export function RamoScreen({ api, model, onDone, onQuote, onGuardChange }: {
           >
             {basePriceCents !== null ? formatMoney(basePriceCents) : '—'}
           </Text>
+          {showQuote && (
+            <View style={styles.quoteRow}>
+              <Tap instant disabled={saving || pickingPhoto} accessibilityLabel={canQuoteClean ? 'Cotizar este ramo' : 'Guardar y cotizar este ramo'}
+                onPress={() => (canQuoteClean ? startQuote() : void save('quote'))} style={styles.quoteTap}>
+                <Text style={styles.quoteText}>{quoteLabel}</Text>
+                <Icon name="chevron" size={16} tint={color.blue} />
+              </Tap>
+              {basePreview?.ok && <Text style={styles.cost}>{`te cuesta ${formatMoney(basePreview.totals.costCents)}`}</Text>}
+            </View>
+          )}
         </View>
 
         {model !== null && !liveModel && (
@@ -913,6 +935,10 @@ const styles = StyleSheet.create({
   nameText: { ...type.display },
   nameInput: { ...type.display, ...textInputTarget, ...editableInputLine, flex: 1, minWidth: 0, padding: 0 },
   titlePrice: { ...type.display, fontVariant: ['tabular-nums'] },
+  quoteRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: space.md },
+  quoteTap: { minHeight: TARGET, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  quoteText: { fontFamily: fontAssets.sansSemibold, fontSize: scalableSize(15), lineHeight: scalableSize(22), color: color.blue },
+  cost: { fontFamily: fontAssets.sans, fontSize: scalableSize(13), lineHeight: scalableSize(19), color: color.muted },
   recipe: { borderTopWidth: 1, borderColor: color.line },
   linePanel: { paddingVertical: space.sm, gap: space.sm },
   search: { gap: space.xs },

@@ -384,16 +384,45 @@ export async function removeModel(deps: CatalogDeps, id: string): Promise<void> 
  * validated again with its author before it reaches the outbox. Returns how many were created.
  */
 export async function importMaterials(deps: CatalogDeps, drafts: MaterialDraft[]): Promise<number> {
+  return (await importMaterialsWithIds(deps, drafts)).length;
+}
+
+/** The same import, returning the ids it created in order, so Catálogo can mark them «Nuevo» and undo the load (#245). */
+export async function importMaterialsWithIds(deps: CatalogDeps, drafts: MaterialDraft[]): Promise<string[]> {
   const createdAt = deps.now();
-  let created = 0;
+  const ids: string[] = [];
   for (const draft of drafts) {
     const fields = { createdBy: deps.author, createdAt, ...draftFields(draft) };
     const problem = validateRecord('material', fields);
-    if (problem) throw new ValidationError(problem, `La fila ${draft.line} no se pudo importar: ${describeProblem(problem)} Se importaron ${created} antes de ella.`);
-    await deps.engine.create('material', deps.newId(), fields);
-    created += 1;
+    if (problem) throw new ValidationError(problem, `La fila ${draft.line} no se pudo importar: ${describeProblem(problem)} Se importaron ${ids.length} antes de ella.`);
+    const id = deps.newId();
+    await deps.engine.create('material', id, fields);
+    ids.push(id);
   }
-  return created;
+  return ids;
+}
+
+/**
+ * «Deshacer» of one sheet load (#245): removes what that load created. A material a bouquet already uses is only
+ * deactivated, like any material in use; one already removed elsewhere is skipped. Returns the names kept as unavailable.
+ */
+export async function undoImport(deps: CatalogDeps, ids: string[]): Promise<{ removed: number; deactivated: string[] }> {
+  const { materials, models } = await loadCatalog(deps.store);
+  const byId = new Map(materials.map((material) => [material.id, material]));
+  let removed = 0;
+  const deactivated: string[] = [];
+  for (const id of ids) {
+    const material = byId.get(id);
+    if (!material) continue;
+    if (modelsUsingMaterial(models, id).length > 0) {
+      if (material.active) await setActive(deps, 'material', id, false);
+      deactivated.push(material.name);
+    } else {
+      await deps.engine.remove('material', id);
+      removed += 1;
+    }
+  }
+  return { removed, deactivated };
 }
 
 export async function saveFactors(
