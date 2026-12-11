@@ -35,9 +35,38 @@ async function customize(project) {
   const acceptedB = await saveDraft(deps, { ...draft, clientId, title: 'Ramo ficticio para recoger' });
   await transitionQuote(deps, acceptedB.id, 'enviada');
   await transitionQuote(deps, acceptedB.id, 'aceptada');
+  const acceptedC = await saveDraft(deps, { ...draft, clientId, title: 'Ramo ficticio que cambia a recoger' });
+  await transitionQuote(deps, acceptedC.id, 'enviada');
+  await transitionQuote(deps, acceptedC.id, 'aceptada');
   browser.readStoredOrders = async () => readOrders(await store.listRecords());
+  // Interrupts the first local write that moves an order to the given state, as a crash between transitions would.
+  const saveLocal = store.saveLocalMutation.bind(store);
+  store.saveLocalMutation = async (...args: Parameters<typeof saveLocal>) => {
+    if (browser.failStateWrite && args[1].fields.state === browser.failStateWrite) {
+      browser.failStateWrite = null;
+      throw new Error('Interrupción de prueba');
+    }
+    return saveLocal(...args);
+  };
   return { catalog, quoteData: await loadQuotes(store), orderData };`,
   );
+  // A fresh Gate is the restarted interface: new screen state and new IDs over the same stored records.
+  patched = patched.replace(
+    '  const [pending, setPending] = useState(0);',
+    `  const [pending, setPending] = useState(0);
+  const [generation, setGeneration] = useState(0);
+  browser.remountFixture = () => setGeneration((value) => value + 1);`,
+  ).replace('<Gate api={api} />', '<Gate key={generation} api={api} />');
+  // After a failed write the screen reads the stored orders again, as the real session refresh does.
+  patched = patched.replace(
+    `        setMessage(String(error));
+        return null;`,
+    `        setMessage(String(error));
+        const failedOrders = readOrders(await store.listRecords());
+        setData((current) => current && { ...current, orderData: failedOrders });
+        return null;`,
+  );
+  assert(patched.includes('browser.remountFixture') && patched.includes('<Gate key={generation}') && patched.includes('failedOrders'));
   patched = patched.replace(
     '        const result = await action(deps);',
     `        if (browser.delayFixtureWrite) {
@@ -146,23 +175,58 @@ try {
     assert(await confirm.isDisabled());
     assert.equal((await stored()).orders.length, 0);
     await capture('apartar-vacio');
-    await date.fill('2025-12-18');
+    await date.fill('2027-12-18');
     await date.blur();
     await scaleText();
-    assert.equal(await date.inputValue(), '18 de diciembre de 2025');
+    assert.equal(await date.inputValue(), '18 de diciembre de 2027');
     await assertUnclipped(date);
     await assertUnclipped(button('Regresar a Cotización aceptada'));
     await capture('apartar-texto-200', date);
+    // The longest amount word keeps the 20 px side margin with the text at 200 %.
+    const noAdvance = text('Sin anticipo');
+    await noAdvance.scrollIntoViewIfNeeded();
+    const noAdvanceRect = await noAdvance.boundingBox();
+    assert.ok(noAdvanceRect && noAdvanceRect.x >= 20 && noAdvanceRect.x + noAdvanceRect.width <= width - 20,
+      'Sin anticipo fuera del margen: ' + JSON.stringify(noAdvanceRect));
+    await assertUnclipped(noAdvance);
     await restoreText();
     await date.fill('2026-02-31');
     await date.blur();
     await text('Escribe la fecha como 8 de diciembre.').waitFor();
     assert(await confirm.isDisabled());
+    const pastNotice = text('Elige una fecha de entrega de hoy en adelante.');
+    // Yesterday and a same-year date far behind are both refused; the text keeps its year after leaving the field twice.
+    for (const [typed, shown] of [['29 de noviembre', '29 de noviembre'], ['2026-01-08', '8 de enero de 2026']]) {
+      await date.fill(typed);
+      for (let leave = 0; leave < 2; leave += 1) {
+        await date.focus();
+        await date.blur();
+        assert.equal(await date.inputValue(), shown);
+      }
+      await pastNotice.waitFor();
+      assert(await confirm.isDisabled());
+    }
     await write(date, '30 de noviembre');
+    await date.blur();
+    assert.equal(await pastNotice.count(), 0);
     await tap(button(/^Anticipo:/));
     await write(box('Importe recibido'), '150');
     await tap(radio('Efectivo'));
     assert.equal(await date.inputValue(), '30 de noviembre');
+    assert(await confirm.isEnabled());
+    // The screen stays open past midnight: confirming reads the shop's day again and refuses what became yesterday.
+    await page.clock.setFixedTime(new Date('2026-12-01T06:30:00Z'));
+    await confirm.click();
+    await pastNotice.waitFor();
+    assert(await confirm.isDisabled());
+    assert.equal((await stored()).orders.length, 0);
+    // A date without a year after the day changed: text, stored value and agenda agree after two exits.
+    await date.fill('8 de enero');
+    for (let leave = 0; leave < 2; leave += 1) {
+      await date.focus();
+      await date.blur();
+      assert.equal(await date.inputValue(), '8 de enero de 2027');
+    }
     assert(await confirm.isEnabled());
     await tap(confirm);
     await text('Pedido apartado.').waitFor();
@@ -170,6 +234,10 @@ try {
     counts[size] = { apartar: taps };
     assert.equal(taps, 6);
     await capture('apartar-detalle');
+    const reservedPickup = (await stored()).orders.find(({ description }) => description === 'Ramo ficticio para recoger');
+    assert.equal(reservedPickup.deliveryDate, '2027-01-08');
+    await text(/8 de enero de 2027/).first().waitFor();
+    await page.clock.setFixedTime(new Date('2026-11-30T18:00:00Z'));
 
     await button('Regresar a Pedidos').click();
     await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
@@ -233,6 +301,40 @@ try {
     assert.equal(pickup.fields.address, null);
     assert.ok(reserved.payments.some((p) => p.orderId === shipping.id && p.amountCents === 15000 && p.method === 'transferencia'));
 
+    // Delivery started at home and changed to pickup: the home data entered before the change is not saved.
+    await button('Regresar a Pedidos').click();
+    await page.getByRole('tab', { name: 'Cotizar', exact: true }).click();
+    await openQuote('Ramo ficticio que cambia a recoger');
+    await button('Convertir en pedido').click();
+    await date.fill('30 de noviembre');
+    await button(/^Entrega:/).click();
+    await radio('A domicilio').click();
+    await button(/^Turno:/).click();
+    await radio(/Turno 2/).click();
+    await button(/^Dirección:/).click();
+    await box('Domicilio de entrega').fill('Domicilio descartado');
+    await box('Costo del envío').fill('35');
+    await box('Teléfono de quien recibe').fill('9999999999');
+    await button(/^Tarjeta:/).click();
+    await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
+    await box('Mensaje de la tarjeta').fill('Texto descartado');
+    await button(/^Entrega:/).click();
+    await radio('Recoger en tienda').click();
+    assert.equal(await button(/^Dirección:/).count(), 0);
+    assert.equal(await button(/^Turno:/).count(), 0);
+    await button(/^Tarjeta:/).click();
+    await page.getByRole('switch', { name: 'Incluir tarjeta', exact: true }).click();
+    await capture('apartar-domicilio-a-recoger');
+    await confirm.click();
+    await text('Pedido apartado.').waitFor();
+    const changed = (await stored()).orders.find(({ description }) => description === 'Ramo ficticio que cambia a recoger');
+    assert.equal(changed.modality, 'recoleccion');
+    assert.equal(changed.shippingCents, 0);
+    assert.equal(changed.shiftId, null);
+    assert.equal(changed.fields.address, null);
+    assert.equal(changed.fields.recipientPhone, null);
+    assert.equal(changed.fields.cardMessage, null);
+
     await button('Regresar a Pedidos').click();
     const saleLabel = 'Registrar venta pagada y entregada';
     const saleButton = button(saleLabel);
@@ -277,8 +379,23 @@ try {
     taps = 0;
     await openSale();
     await tap(button('Forma de pago: Efectivo'));
+    // Arrows move focus and choice inside the radio group, as in the filter menus.
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Efectivo');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await radio('Transferencia').getAttribute('aria-checked'), 'true');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Transferencia');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await radio('Tarjeta').getAttribute('aria-checked'), 'true');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await radio('Efectivo').getAttribute('aria-checked'), 'true');
     await tap(radio('Transferencia'));
+    // Only one optional section stays open: opening the note closes the payment methods.
+    await button('Forma de pago: Transferencia').click();
+    await radio('Transferencia').waitFor();
     await tap(button('Agregar nombre o nota de pago'));
+    assert.equal(await radio('Transferencia').count(), 0);
+    assert.equal(await button('Forma de pago: Transferencia').getAttribute('aria-expanded'), 'false');
     await write(box('Nombre de quien recibe'), 'Lía ficticia');
     await write(box('Nota del pago'), 'Venta de prueba');
     const back = button('Regresar a Ramos');
@@ -330,6 +447,63 @@ try {
     assert.equal(corrected.state, 'listo');
     assert.equal(corrected.stateHistory.at(-1).reason, 'Corrección de prueba');
     assert.equal(reversed.payments.filter(({ orderId }) => orderId === transferSale.id).reduce((sum, p) => sum + p.amountCents, 0), 0);
+
+    // B1: a sale interrupted between transitions is offered again after the interface restarts, without its old IDs.
+    const restart = async () => {
+      await page.evaluate(() => globalThis.remountFixture());
+      await page.getByRole('tab', { name: 'Pedidos', exact: true }).click();
+      await button('Venta en tienda').waitFor();
+    };
+    const counterOrders = async () => (await stored()).orders.filter(({ origin }) => origin === 'mostrador');
+    const interruptSale = async () => {
+      await page.evaluate(() => { globalThis.failStateWrite = 'listo'; });
+      await openSale();
+      await saleButton.click();
+      await text(/Interrupción de prueba/).waitFor();
+      await button('Continuar la venta anterior').waitFor();
+      const unfinished = (await counterOrders()).filter(({ state }) => state === 'en_produccion');
+      assert.equal(unfinished.length, 1);
+      return unfinished[0];
+    };
+    await restart();
+    const before = (await counterOrders()).length;
+    const firstCut = await interruptSale();
+    await restart();
+    await openSale();
+    const resume = button('Continuar la venta anterior');
+    await resume.waitFor();
+    await text(firstCut.folio + ' · Armando').waitFor();
+    assert.equal(await text('Ya entregado').count(), 0);
+    assert.equal(await saleButton.count(), 0);
+    await target(resume);
+    await target(button('Venta nueva'));
+    await assertNoOverflow();
+    await capture('venta-continuar', resume);
+    await resume.click();
+    await text('Venta registrada. Pagada y entregada.').waitFor();
+    await heading('Entregado').waitFor();
+    let afterCut = await stored();
+    assert.equal(afterCut.orders.filter(({ origin }) => origin === 'mostrador').length, before + 1);
+    assert.equal(afterCut.orders.find(({ id }) => id === firstCut.id).state, 'entregado');
+    assert.equal(afterCut.payments.filter(({ orderId }) => orderId === firstCut.id).length, 1);
+
+    await button('Regresar a Pedidos').click();
+    const secondCut = await interruptSale();
+    await restart();
+    await openSale();
+    await button('Venta nueva').click();
+    await saleButton.click();
+    await text('Venta registrada. Pagada y entregada.').waitFor();
+    afterCut = await stored();
+    const counter = afterCut.orders.filter(({ origin }) => origin === 'mostrador');
+    assert.equal(counter.length, before + 3);
+    assert.equal(counter.find(({ id }) => id === secondCut.id).state, 'en_produccion');
+    const fresh = counter.find(({ id }) => id !== secondCut.id && id !== firstCut.id && afterCut.payments.some((p) => p.orderId === id)
+      && !reversed.orders.some((old) => old.id === id));
+    assert.equal(fresh.state, 'entregado');
+    for (const order of [firstCut, secondCut, fresh]) {
+      assert.equal(afterCut.payments.filter(({ orderId }) => orderId === order.id).length, 1);
+    }
     await assertNoOverflow();
     assert.deepEqual(errors, [], size + ': errores en Edge');
     await page.close();

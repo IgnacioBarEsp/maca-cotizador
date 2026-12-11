@@ -121,6 +121,19 @@ export function parseShopDate(text: string, now: Date): string | null {
   return candidates.sort((a, b) => distance(a) - distance(b))[0] ?? null;
 }
 
+/**
+ * The text a date field shows for a stored «YYYY-MM-DD». It omits the year only when reading that text back gives the
+ * same date, so leaving the field again never moves the date to another year. Anything that is not a valid date stays as
+ * written.
+ */
+export function shopDateText(value: string, now: Date): string {
+  if (!value || parseShopDate(value, now) !== value) return value;
+  const short = formatShopDate(value, now);
+  if (parseShopDate(short, now) === value) return short;
+  const day = short.replace(/ de \d{4}$/, '');
+  return `${day} de ${value.slice(0, 4)}`;
+}
+
 function validCalendar(iso: string): string | null {
   const date = new Date(iso + 'T12:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso ? iso : null;

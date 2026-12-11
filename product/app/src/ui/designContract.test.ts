@@ -25,7 +25,7 @@ const hasBouquetSheetInPlaceContract = (text: string) =>
 
 const orderScreens = {
   'OrderWizard.tsx': ['<ShopDateWrite', '<OrderWrite', '<PaperRow'],
-  'StoreSale.tsx': ['<OrderWrite', '<PaperRow', 'type.bigPrice'],
+  'StoreSale.tsx': ['<OrderWrite', '<OrderPaymentMethods', 'type.bigPrice'],
   'OrderDetail.tsx': ['<Photo', '<RecipeRow', '<OrderDisclosure', 'type.bigPrice'],
   'OrdersScreen.tsx': ['<TitleFilter', '<SearchBox', 'styles.day'],
   'OrderPayments.tsx': ['<OrderWrite', '<PaperRow', '<OrderDisclosure'],
@@ -1039,6 +1039,12 @@ describe('contrato visual', () => {
     expect(usesOriginalOrderPieces(screen + '<Chips options={["a", "b", "c", "d"]} />', pieces)).toBe(false);
     expect(usesOriginalOrderPieces(screen + '<Field label="Dato" /><Field label="Otro dato" />', pieces)).toBe(false);
     expect(usesOriginalOrderPieces(screen.replaceAll(pieces[0]!, '<View'), pieces)).toBe(false);
+  });
+
+  it('la forma de pago compartida sigue dibujando cada opción con PaperRow', () => {
+    const methods = source('OrderKit.tsx').split('export function OrderPaymentMethods')[1]?.split('\nexport function ')[0] ?? '';
+    expect(methods).toContain('<PaperRow');
+    expect(methods).toContain('accessibilityRole="radiogroup"');
   });
 
   it('los protagonistas numéricos conservan la serif y el dibujo queda estático con movimiento reducido', () => {

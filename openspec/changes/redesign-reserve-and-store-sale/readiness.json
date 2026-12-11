@@ -45,7 +45,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "App con 616 pruebas en 56 archivos, TypeScript, Edge y prueba de compatibilidad contra el Worker local sin cambios.",
+      "evidence": "App con 620 pruebas en 56 archivos, TypeScript, Edge con las correcciones de la revisión independiente y prueba de compatibilidad contra el Worker local sin cambios.",
       "justification": null,
       "profileCondition": null
     },
@@ -141,7 +141,7 @@
     "strategy": "Revertir el PR y comprobar la lectura de los pedidos y pagos existentes.",
     "status": "verified",
     "evidence": "openspec/changes/redesign-reserve-and-store-sale/design.md#evidencia-local",
-    "justification": "Copia aislada de f418875 con 607 pruebas en 56 archivos. La lectura de pedidos y pagos, el protocolo y el Worker coinciden con la base."
+    "justification": "Copia aislada de f418875 con 607 pruebas en 56 archivos. El protocolo y el Worker coinciden con la base; la lectura de pedidos solo añade la consulta de la cola local."
   },
   "adversarialReview": {
     "status": "pending",

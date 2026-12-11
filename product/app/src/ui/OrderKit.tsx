@@ -3,7 +3,7 @@ import { AccessibilityInfo, Platform, StyleSheet, Text, TextInput, View, type Te
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { PAYMENT_METHODS, type PaymentMethod } from '../../../shared/src/domain/order';
-import { formatShopDate, parseShopDate } from '../catalog/format';
+import { parseShopDate, shopDateText } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
 import { Icon } from './art';
 import { Body, Eyebrow, Tap, useReducedMotion } from './kit';
@@ -158,11 +158,7 @@ export function OrderWrite({ label, emphasis, suffix, plainLabel, inkControl, on
 export function ShopDateWrite({ value, onDate, now, onBlur, ...props }: Omit<ComponentProps<typeof OrderWrite>, 'value' | 'onChangeText'> & {
   value: string; onDate: (value: string) => void; now: Date;
 }) {
-  const display = () => {
-    if (!value || parseShopDate(value, now) !== value) return value;
-    const short = formatShopDate(value, now);
-    return parseShopDate(short, now) === value ? short : `${short} de ${value.slice(0, 4)}`;
-  };
+  const display = () => shopDateText(value, now);
   const [text, setText] = useState(display);
   useEffect(() => {
     if (parseShopDate(text, now) !== value && text !== value) setText(display());

@@ -102,7 +102,7 @@ export function OrderDepositFields({ deposit, onDeposit, total, advance, method,
 export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   api: SessionApi; source: Extract<OrderSource, { kind: 'quote' }>; orderId: string; onBack: () => void; onSaved: (order: OrderRecord) => void;
 }) {
-  const [today] = useState(() => new Date());
+  const [today, setToday] = useState(() => new Date());
   const [initialInput] = useState(() => ({ ...defaultDelivery(today), deliveryDate: '' }));
   const stackedText = useWindowDimensions().fontScale >= LARGE_TEXT;
   const [input, setInput] = useState<DeliveryInput>(initialInput);
@@ -140,7 +140,7 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
   const client = api.quoteData?.clients.find((entry) => entry.id === quote?.clientId);
 
   const validDate = isValidCalendarDate(input.deliveryDate);
-  const pastDate = validDate && input.deliveryDate < localDate(new Date());
+  const pastDate = validDate && input.deliveryDate < localDate(today);
   const day = validDate ? new Date(input.deliveryDate + 'T12:00:00Z').getUTCDay() : -1;
   const availableShifts = day >= 0 ? (api.orderData?.shifts ?? []).filter(({ weekdays }) => weekdays.includes(day)) : [];
   const selectedShift = availableShifts.find(({ id }) => id === input.shiftId);
@@ -196,7 +196,10 @@ export function OrderWizard({ api, source, orderId, onBack, onSaved }: {
 
   const save = async () => {
     if (saving.current || !api.ordersEnabled || !canConfirm) return;
-    const effectiveDate = localDate(new Date());
+    // The screen may stay open across midnight: the shop's day is read again at the moment she confirms.
+    const current = new Date();
+    const effectiveDate = localDate(current);
+    if (effectiveDate !== localDate(today)) setToday(current);
     if (input.deliveryDate < effectiveDate) {
       api.setMessage('');
       setDateBlurred(true);

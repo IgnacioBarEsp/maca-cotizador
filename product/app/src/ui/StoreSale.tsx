@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { NOTE_MAX, SHORT_TEXT_MAX } from '../../../shared/src/domain/dictionary';
 import { orderLabel, type PaymentMethod } from '../../../shared/src/domain/order';
 import { ORDERS_PAUSED } from '../../../shared/src/protocol/engine';
-import { formatMoney } from '../catalog/format';
+import { formatMoney, formatShopDateTime } from '../catalog/format';
 import { PAYMENT_NAMES } from '../order/payments';
 import type { OrderRecord, OrderSource } from '../order/repository';
 import { canRegisterStoreSale, continueStoreSale, recoverableStoreSales, registerStoreSale } from '../order/storeSale';
@@ -92,6 +92,7 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
       {candidates.length > 0 ? <>
         {candidates.map(({ order, payment }) => <View key={order.id}>
           <Body>{order.folio} · {orderLabel(order.state, order.modality)}</Body>
+          <Body muted>{formatShopDateTime(order.createdAt, new Date())}</Body>
           {payment && <Body muted>{formatMoney(payment.amountCents)} · {PAYMENT_NAMES[payment.method]}</Body>}
           <ActionRow label={busy ? 'Guardando…' : 'Continuar la venta anterior'}
             accessibilityLabel={busy ? 'Guardando…' : candidates.length > 1 ? 'Continuar la venta anterior · ' + order.folio : undefined}
@@ -103,8 +104,8 @@ export function StoreSale({ api, source, orderId, backLabel, onBack, onFinished 
         }} />}
       </> : <>
         <View>
-        <Body muted>Total</Body>
-        <Text style={type.bigPrice}>{total === null ? 'Sin precio' : formatMoney(total)}</Text>
+          <Body muted>Total</Body>
+          <Text style={type.bigPrice}>{total === null ? 'Sin precio' : formatMoney(total)}</Text>
         </View>
         <View style={styles.row}>
           <Body>Pago recibido</Body>

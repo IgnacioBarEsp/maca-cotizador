@@ -10,7 +10,7 @@ import { convertOrder, defaultDelivery, quoteOrder, readOrders } from './reposit
 import { paymentReviews, paymentSummary, reversePayment } from './payments';
 import { agendaOrders } from './agenda';
 import { moveOrder } from './state';
-import { registerStoreSale } from './storeSale';
+import { continueStoreSale, recoverableStoreSales, registerStoreSale } from './storeSale';
 
 const now = '2026-11-29T05:59:00.000Z';
 const lines: QuoteDraft['lines'] = [{ type: 'ajuste', label: 'Envoltura ficticia', amountCents: 500, applyFactor: false }];
@@ -102,6 +102,67 @@ describe('durable order conversion', () => {
       folio: saved.orders[0]!.folio, state: 'entregado', fields: { deliveredAt: now, deliveryCapturedAt: resumedAt },
     });
     expect(readOrders(await restored.store.listRecords()).payments).toEqual(saved.payments);
+  });
+
+  it('offers the unfinished sale after reopening without its old IDs, continues it once and still allows a new sale', async () => {
+    const { first, deps, reopen } = await fixture(fakeTransport(() => null));
+    const input = { method: 'efectivo', name: '', note: '' } as const;
+    const save = first.saveLocalMutation.bind(first);
+    vi.spyOn(first, 'saveLocalMutation').mockImplementation(async (...args) => {
+      if (args[1].fields.state === 'listo') throw new Error('Interrupción de prueba');
+      return save(...args);
+    });
+    await expect(registerStoreSale(deps, 'venta-original', source, input)).rejects.toThrow('Interrupción de prueba');
+    first.close();
+
+    // The screen opens again with fresh IDs, as Root does on each entry: nothing carries the old order ID.
+    const restored = await reopen();
+    const freshSource = { ...source, id: 'quote-otra-entrada' } as const;
+    let book = readOrders(await restored.store.listRecords(), await restored.store.listPending());
+    const offered = recoverableStoreSales(freshSource.draft, book.orders, book.payments);
+    expect(offered.map(({ order }) => [order.id, order.state])).toEqual([['venta-original', 'en_produccion']]);
+    expect(recoverableStoreSales({ ...draft, title: 'Otro ramo ficticio' }, book.orders, book.payments)).toEqual([]);
+
+    const continued = await continueStoreSale(restored, offered[0]!.order);
+    book = readOrders(await restored.store.listRecords());
+    expect(continued).toMatchObject({ id: 'venta-original', state: 'entregado' });
+    expect(book.orders).toHaveLength(1);
+    expect(book.payments).toHaveLength(1);
+    expect(recoverableStoreSales(freshSource.draft, book.orders, book.payments)).toEqual([]);
+    expect(await continueStoreSale(restored, continued)).toMatchObject({ id: 'venta-original', state: 'entregado' });
+    expect(readOrders(await restored.store.listRecords()).payments).toHaveLength(1);
+
+    // «Venta nueva» is a second physical sale of the same bouquet: it gets its own order, folio and payment.
+    const second = await registerStoreSale(restored, 'venta-nueva', freshSource, input);
+    book = readOrders(await restored.store.listRecords());
+    expect(second).toMatchObject({ id: 'venta-nueva', state: 'entregado' });
+    expect(second.folio).not.toBe(continued.folio);
+    expect(book.orders).toHaveLength(2);
+    expect(book.payments.map(({ orderId }) => orderId).sort()).toEqual(['venta-nueva', 'venta-original']);
+  });
+
+  it('keeps an order pending while its transitions wait in the queue after the creation was confirmed', async () => {
+    const transport = fakeTransport((op) => {
+      if (op.kind !== 'create') throw new NetworkError();
+      const payment = op.initialPayment;
+      const related = payment ? [{ ...remote(op), entity: 'payment' as const, id: payment.id, fields: payment.fields }] : undefined;
+      return { opId: op.opId, status: 'applied', record: remote(op), related };
+    });
+    const { deps, reopen, first } = await fixture(transport);
+    await registerStoreSale(deps, 'venta-cola', source, { method: 'efectivo', name: '', note: '' });
+    await deps.engine.sync();
+    const queue = await deps.store.listPending();
+    expect(queue.map(({ op }) => op.kind)).toEqual(['update', 'update', 'update']);
+    const records = await deps.store.listRecords();
+    expect(records.find(({ entity, id }) => entity === 'order' && id === 'venta-cola')?.seq).toBeGreaterThan(0);
+    expect(readOrders(records, queue).orders).toMatchObject([{ id: 'venta-cola', state: 'entregado', pending: true }]);
+    // Without the queue the confirmed sequence alone would hide the pending delivery: the regression of M2.
+    expect(readOrders(records).orders[0]!.pending).toBe(false);
+    first.close();
+
+    const restored = await reopen();
+    const reopened = readOrders(await restored.store.listRecords(), await restored.store.listPending());
+    expect(reopened.orders).toMatchObject([{ id: 'venta-cola', pending: true }]);
   });
 
   it.each([null, 0, -500, 3.5])('does not enqueue a sale without a valid payable price (%s)', async (finalPriceCents) => {
