@@ -1459,8 +1459,12 @@ html[data-teclado] :is(.showcase-model-slot, .dialog-3d-slot) model-viewer:focus
   inset: -4px -6px;
 }
 
+/* Cada dato va en su renglón o separado por aire: sin puntos que queden sueltos al partir la línea (#259). */
 .footer-notice {
-  margin: 0;
+  margin: 4px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 28px;
   font-size: 1rem;
   color: var(--color-text);
 }

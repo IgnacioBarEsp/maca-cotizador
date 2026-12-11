@@ -975,7 +975,7 @@
 
   async function loadRawRamos() {
     try {
-      const response = await fetch("ramos.json?v=20261210k38");
+      const response = await fetch("ramos.json?v=20261211l02");
       if (!response.ok) return FALLBACK_RAMOS;
       const data = await response.json();
       // Un ramo con "habilitado": false no sale en el catálogo ni en «Gíralo en 3D» (Ignacio, 10 dic).
@@ -1126,6 +1126,7 @@
         span.textContent = `(${counts[key]})`;
       }
     });
+    document.querySelectorAll("[data-total-ramos]").forEach((el) => { el.textContent = String(catalog.length); });
   }
 
   let imageObserver = null;
@@ -3195,6 +3196,7 @@
 
   window.MacaApp = {
     WHATSAPP_NUMBER,
+    totalRamos: () => catalog.length,
     playSound,
     scrollSoundsEnabled: () => soundEnabled,
     playScrollCue,

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { canShareQuote, closeQuoteActions, confirmQuoteStatus, QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval } from './actions';
+import { cancelQuoteAction, canShareQuote, quoteAnswers, QUOTE_LINE_UNDO_MS, quoteTitleForClient, removeQuoteLine, restoreQuoteLine, trackRemoval, untrackRemoval } from './actions';
 import type { QuoteSnapshotLine } from '../../../shared/src/domain/quote';
 
 describe('acciones sobre cotizaciones enviadas', () => {
-  it.each(Object.keys(closeQuoteActions) as (keyof typeof closeQuoteActions)[])('solo permite confirmar %s sobre una enviada', (status) => {
-    expect(confirmQuoteStatus(null, 'enviada')).toBeNull();
-    expect(confirmQuoteStatus(status, 'enviada')).toBe(status);
-    expect(confirmQuoteStatus(status, 'aceptada')).toBeNull();
-    expect(closeQuoteActions[status].confirm).not.toBe(closeQuoteActions[status].label);
+  it('la respuesta de la clienta se deshace y solo cancelar pregunta (P-06)', () => {
+    expect(Object.keys(quoteAnswers)).toEqual(['aceptada', 'rechazada']);
+    for (const answer of Object.values(quoteAnswers)) expect(answer).not.toHaveProperty('question');
+    expect(cancelQuoteAction.question).toContain('Ya no podrás');
+    expect(cancelQuoteAction.confirm).not.toBe(cancelQuoteAction.label);
   });
 
   it('puede reenviar durante el último día local, y deja de compartir a medianoche', () => {

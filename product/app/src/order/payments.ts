@@ -95,6 +95,8 @@ export interface PaymentReviewEntry {
   recoveredOrderId: string | null;
   recoveredPayment: RecoveredPaymentInfo | null;
   collisionPending: boolean;
+  /** The deposit of an order that waits in «Pedidos por revisar»: settling it never removes that capture. */
+  rejectedOrder?: { folio: string; description: string };
 }
 
 export type ReconcileResult =
@@ -127,12 +129,26 @@ function isPaymentCollision(entity: EntityName, reason?: string): boolean {
   return (entity === 'payment' && reason === 'id_in_use') || (entity === 'order' && reason === 'payment_id_in_use');
 }
 
+/**
+ * An order this phone saved and the account never took: its quote was deleted or the partner answered it otherwise, or
+ * the server found a problem. The order stays whole for «Recuperar en una cotización» (F-16), instead of leaving only a
+ * loose payment or nothing. An order the account has, or whose payment is the one in question, is not lost.
+ */
+export function isRejectedOrder({ op, reason, record }: FailedOp): boolean {
+  return op.entity === 'order' && op.kind === 'create' && (reason === 'gone' || !record)
+    && reason !== 'payment_id_in_use' && reason !== 'missing_order_payment' && !validateRecord('order', op.fields);
+}
+
 export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], payments: readonly Payment[] = []): PaymentReviewEntry[] {
   return [
-    ...failed.flatMap(({ op, reason, record }): PaymentReviewEntry[] => {
-      if (op.initialPayment && (reason !== 'gone' || op.entity !== 'order')) {
+    ...failed.flatMap((entry): PaymentReviewEntry[] => {
+      const { op, reason, record } = entry;
+      if (op.initialPayment) {
         const paymentId = op.initialPayment.id;
         const recoveredPayment = resolveRecoveredPayment(record, [paymentId, op.opId], payments);
+        const rejected = isRejectedOrder(entry);
+        // Once it is in an order, or that write has its own review, only the capture is left.
+        if (rejected && (recoveredPayment || failed.some((other) => other.op.entity === 'payment' && other.op.entityId === op.opId))) return [];
         return [{
           opId: op.opId,
           paymentId,
@@ -142,6 +158,7 @@ export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], p
           recoveredOrderId: recoveredPayment?.orderId ?? null,
           recoveredPayment,
           collisionPending: isPaymentCollision(op.entity, reason) && !recoveredPayment,
+          ...(rejected && { rejectedOrder: { folio: String(op.fields.folio ?? ''), description: String(op.fields.description ?? '') } }),
         }];
       }
       if (op.entity === 'payment' && (reason === 'gone' || reason === 'unknown_order' || reason === 'id_in_use')) {
@@ -177,7 +194,8 @@ export function paymentReviews(failed: FailedOp[], conflicts: Conflict[] = [], p
   ];
 }
 
-async function clearReviewEntry(deps: CatalogDeps, trace: 'failed' | 'conflict', opId: string) {
+async function clearReviewEntry(deps: CatalogDeps, { trace, opId, rejectedOrder }: PaymentReviewEntry) {
+  if (rejectedOrder) return;
   if (trace === 'failed') await deps.engine.discardFailed(opId);
   else await deps.store.clearConflict(opId);
 }
@@ -193,10 +211,10 @@ function inflightFor(engine: object): Map<string, Promise<ReconcileResult>> {
   return map;
 }
 
-async function clearIfOrderPresent(deps: CatalogDeps, trace: 'failed' | 'conflict', opId: string, originalOrderId: string) {
+async function clearIfOrderPresent(deps: CatalogDeps, review: PaymentReviewEntry, originalOrderId: string) {
   const originalOrder = await deps.store.getRecord('order', originalOrderId);
   if (originalOrder && !originalOrder.deleted) {
-    await clearReviewEntry(deps, trace, opId);
+    await clearReviewEntry(deps, review);
   }
 }
 
@@ -209,9 +227,9 @@ export function reconcilePayment(
   if (pending) return pending;
 
   const work = (async (): Promise<ReconcileResult> => {
-    const { opId, paymentId, fields, trace, recoveredPayment, collisionPending } = review;
+    const { opId, paymentId, fields, recoveredPayment, collisionPending } = review;
     if (recoveredPayment) {
-      await clearIfOrderPresent(deps, trace, opId, recoveredPayment.orderId);
+      await clearIfOrderPresent(deps, review, recoveredPayment.orderId);
       return { status: 'already_recorded', ...recoveredPayment };
     }
     const candidateIds = paymentId === opId ? [paymentId] : [paymentId, opId];
@@ -239,10 +257,10 @@ export function reconcilePayment(
         amountCents: Number(outcome.record.fields.amountCents),
         effectiveDate: String(outcome.record.fields.effectiveDate),
       };
-      await clearIfOrderPresent(deps, trace, opId, canonical.orderId);
+      await clearIfOrderPresent(deps, review, canonical.orderId);
       return { status: 'already_recorded', ...canonical };
     }
-    await clearReviewEntry(deps, trace, opId);
+    await clearReviewEntry(deps, review);
     return { status: 'saved', orderId };
   })();
 
