@@ -1,5 +1,5 @@
 // Pérdidas al sincronizar, lado del Worker (revisión 2026-12-11, rama nube/sync-perdidas).
-// Describe el comportamiento deseado y FALLA en main hasta corregirlo. Datos ficticios.
+// Describe el comportamiento deseado; en nube/sync-perdidas-arreglo pasa. Datos ficticios.
 import { describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind } from '../../shared/src/protocol/types';
 import { clientFields, newClient, quoteFields, type TestClient } from './helpers';
@@ -15,7 +15,7 @@ async function pushOne(client: TestClient, entity: EntityName, entityId: string,
   return response.body.results[0];
 }
 
-describe('pérdidas al sincronizar en el Worker (deben fallar hasta corregir)', () => {
+describe('pérdidas al sincronizar en el Worker', () => {
   it('m5: no acepta una cotización cuya clienta ya fue borrada', async () => {
     // sync.ts no valida quote.clientId: el servidor guarda una cotización que apunta a una ficha borrada y el teléfono la
     // muestra sin clienta. Hallazgo m5 de la revisión de P-07.
