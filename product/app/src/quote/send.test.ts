@@ -37,9 +37,16 @@ describe('enviar un borrador (P-06)', () => {
 
   it('si la app pasó a segundo plano y la hoja no abrió, regresa lo que se había escrito', async () => {
     const { stop: _stop, ...phone } = sheet({ problem: 'No abrió.' }, true);
-    const undo = vi.fn();
+    const undo = vi.fn(async () => quote);
     expect((await sendDraft({ ...phone, write: async () => quote, undo })).quote).toBeNull();
     expect(undo).toHaveBeenCalledExactlyOnceWith(quote);
+  });
+
+  it('si tampoco se pudo deshacer, dice que quedó por responder para poder corregirla', async () => {
+    for (const undo of [async () => null, async () => { throw new Error('sin espacio'); }]) {
+      const { stop: _stop, ...phone } = sheet({ problem: 'No abrió.' }, true);
+      expect(await sendDraft({ ...phone, write: async () => quote, undo })).toEqual({ result: { problem: 'No abrió.' }, quote });
+    }
   });
 
   it('si no se pudo escribir con la hoja abierta, lo intenta al volver', async () => {

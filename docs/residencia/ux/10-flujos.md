@@ -70,8 +70,8 @@ Cada fila dice la pantalla, la acción, dónde ocurre y qué queda. Debajo de ca
 
 **F-05 Enviar y dar seguimiento.** En la tarjeta, el botón es siempre el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Después se vuelve desde «Pendientes» o «Ver todas las cotizaciones», con el título como filtro:
 - «Enviar» pasa a «Por responder» al volver de la hoja de compartir. Android no dice si la mandó o cerró la hoja, así que la app tampoco lo afirma. Solo si la hoja no abrió, o si el navegador avisa que se cerró, sigue «Lista para enviar»;
-- «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta antes de anotarla;
-- «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció;
+- «Ya la mandé» la anota cuando salió por otro medio, con su sonido; justo después de «No la mandé» pregunta y la deja como estaba, sin cambiar su fecha ni su vigencia;
+- «No la mandé» la regresa a borrador mientras nadie conteste, sin temporizador: junto al resultado al enviar y, después, como fila de texto; también si ya venció. Si los precios cambiaron, queda «Por revisar» y el botón es «Ajustar la cotización»;
 - «Ya aceptó» y «No le interesó» ofrecen «Deshacer»; la respuesta se guarda al salir, al seguir o al pasar la app a segundo plano;
 - «Cancelar cotización» pide confirmar en su lugar;
 - «Hacer otra versión» crea un borrador y es el botón principal cuando ya venció.
@@ -124,7 +124,7 @@ El caso usual desde el detalle es armar, marcar listo, abrir la hoja y confirmar
 
 **F-15 Reglas, Preferencias y Ayuda.** Son filas de Ajustes que llevan a su pantalla y vuelven con ‹ Atrás.
 
-**F-16 Recuperar lo que no se guardó.** Lo que el servidor rechaza se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada aviso se revisa o se quita con «Quitar aviso», sin confirmar. Un pedido que ya no existe muestra un aviso y «Volver».
+**F-16 Recuperar lo que no se guardó.** Un pedido que la cuenta no tomó, porque se borró o cambió su cotización o por otro rechazo, sigue completo en el teléfono, y su anticipo sale en «Pagos por revisar» para anotarlo en el nuevo. Se recupera desde Pedidos, con «Recuperar en una cotización», o se descarta con «Sí, descartar». En Tu cuenta, cada aviso se revisa o se quita con «Quitar aviso», sin confirmar. Un pedido que ya no existe muestra un aviso y «Volver».
 
 **F-17 Guardar como ramo nuevo.** Está en la tarjeta lista para enviar y lleva la receta ajustada al Catálogo. Cuesta 2 toques: «Guardar como ramo nuevo», con el nombre ya escrito, y «Guardar».
 

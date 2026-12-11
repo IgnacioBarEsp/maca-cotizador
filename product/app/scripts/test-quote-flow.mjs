@@ -376,15 +376,22 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       assert.equal(await page.evaluate(() => globalThis.sheets.length), 1);
     });
 
-    await suite.test('tras «No la mandé», volver a anotarla pide decirlo', async () => {
-      await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
+    await suite.test('tras «No la mandé», volver a anotarla pide decirlo y la deja como estaba, también vencida', async () => {
+      await page.clock.setSystemTime(new Date('2026-12-10T18:00:00Z'));
       await sent();
-      await settle();
+      const before = await last();
+      await button('Regresar a Cotizar').click();
+      await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await button('Ver todas las cotizaciones').click();
+      await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
+      await heading('Vencida').waitFor();
       await button('No la mandé').click();
       await heading('Lista para enviar').waitFor();
+      await text('Quedó lista para enviar, con vigencia nueva.').waitFor();
       await settle();
       await button('Ya la mandé').click();
-      await text('¿Sí la mandaste? Contará desde hoy.').waitFor();
+      await text('¿Sí la mandaste? Quedará como estaba.').waitFor();
       await button('Sí, la mandé').scrollIntoViewIfNeeded();
       for (const name of ['Sí, la mandé', 'No, volver']) await target(button(name));
       await noSideScroll();
@@ -394,8 +401,55 @@ test('F-01 y F-05 Cotizar y Enviar (P-06) en Edge', { timeout: 300_000 }, async 
       assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Ya la mandé');
       await button('Ya la mandé').click();
       await button('Sí, la mandé').click();
+      await heading('Vencida').waitFor();
+      assert.deepEqual(await last(), before);
+      await button('No la mandé').waitFor();
+    });
+
+    await suite.test('si los precios cambiaron, el botón tras «No la mandé» lleva a revisarlos y no a enviar', async () => {
+      for (const expired of [true, false]) {
+        await page.clock.setSystemTime(new Date('2026-12-10T18:00:00Z'));
+        await sent();
+        await button('Regresar a Cotizar').click();
+        await page.evaluate(() => globalThis.raiseFlowerPrice());
+        if (expired) await page.clock.setSystemTime(new Date('2026-12-14T18:00:00Z'));
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await button('Ver todas las cotizaciones').click();
+        await page.getByRole('button', { name: /^Ramo de rosas de muestra, Lía Ficticia/ }).click();
+        await heading(expired ? 'Vencida' : 'Por responder').waitFor();
+        assert.equal(await text('Hay un precio para revisar en tu cotización.').count(), 0);
+        await settle();
+        await button('No la mandé').click();
+        await heading('Por revisar').waitFor();
+        await text('Hay un precio para revisar en tu cotización.').waitFor();
+        assert.equal(await button('Enviar').count(), 0);
+        await target(button('Ajustar la cotización'));
+        await noSideScroll();
+        await scrollTo(false);
+        if (expired) await capture('15-por-revisar');
+        await settle();
+        await button('Ajustar la cotización').click();
+        // The editor shows the same notice and its decision; sending with the old price is still hers to choose.
+        await button('Usar los precios de hoy').waitFor();
+        await text('Hay un precio para revisar en tu cotización.').waitFor();
+        await button('Ver tarjeta').click();
+        await heading('Lista para enviar').waitFor();
+        await ready('Enviar');
+      }
+    });
+
+    await suite.test('un toque pasada la medianoche, con la tarjeta aún de ayer, queda con la fecha de la tarjeta', async () => {
+      await page.clock.setSystemTime(new Date('2026-12-11T05:59:50Z'));
+      await openCard();
+      const validity = await page.getByText(/^Válida hasta el/).first().innerText();
+      // Ten seconds later the date changed and the 30 s clock of the screen has not ticked yet.
+      await page.clock.setSystemTime(new Date('2026-12-11T06:00:02Z'));
+      await button('Enviar').click();
+      await sheet(true);
       await heading('Por responder').waitFor();
-      assert.equal((await last()).validUntil, '2026-12-17');
+      assert.equal((await last()).validUntil, '2026-12-13');
+      assert.equal(await page.getByText(/^Válida hasta el/).first().innerText(), validity);
+      await page.clock.setSystemTime(new Date());
     });
 
     await suite.test('un doble toque en «Ya la mandé» no la regresa a borrador', async () => {

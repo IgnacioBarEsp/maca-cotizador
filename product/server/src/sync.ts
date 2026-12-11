@@ -261,6 +261,7 @@ async function planOperation(
       if (!current) return invalid(op, 'unknown_record', null);
       if (current.deleted_at) return gone(op, current);
       const pricing = changesPricing(op.entity, op.fields);
+      let before = parseFields(current);
       // Applied IDs have already been reconciled. An unapplied old edit is offered for review.
       if (pricing && (op.protocolVersion === 1 || op.protocolVersion === 2)) return conflict(op, current, 'legacy_pricing');
       if (pricing && (op.protocolVersion !== PROTOCOL_VERSION || typeof op.fields.factors !== 'string' || !isPricingMode(op.fields.pricingMode))) {
@@ -272,9 +273,12 @@ async function planOperation(
         }
         // Accepted when the device saw the current revision, or when it chains on its own last accepted op.
         const chained = op.prevOpId != null && current.last_op_id === op.prevOpId && current.updated_by === device.code;
-        if (current.revision !== op.baseRevision && !chained) return conflict(op, current, 'stale_revision');
+        if (current.revision !== op.baseRevision && !chained) {
+          const answered = acceptedBeforeUnsend(op, current, before, Date.parse(nowIso));
+          if (!answered) return conflict(op, current, 'stale_revision');
+          before = answered;
+        }
       }
-      const before = parseFields(current);
       const immutable = changedImmutableField(op.entity, before, op.fields);
       if (immutable) return invalid(op, `immutable_field:${immutable}`, current);
       // The retention cleared it: no device may write a personal datum back (D-019, #97).
@@ -631,6 +635,24 @@ function validateQuoteUpdate(before: Fields, merged: Fields, now: number): strin
   const closedChange = ['acceptedAt', 'closedAt'].find((field) => before[field] != null && before[field] !== merged[field]);
   if (closedChange) return `immutable_field:${closedChange}`;
   return quoteShareSnapshot(merged, previous) ?? quoteDates(merged, previous, now);
+}
+
+/**
+ * One phone accepted the quote without internet and the other tapped «No la mandé» meanwhile (P-06): the client did
+ * answer, so the answer stands, with the order and the payment queued behind it. It is proven, not guessed: the
+ * phone accepted from a revision that was `enviada` (nothing of its own was queued before), the only change since then left
+ * a `borrador`, which is «No la mandé», and the acceptance carries what sending wrote. Returns the quote as that phone saw
+ * it; anything else is a conflict.
+ */
+function acceptedBeforeUnsend(op: Operation, current: RecordRow, draft: Fields, now: number): Fields | null {
+  const { fields } = op;
+  if (op.entity !== 'quote' || op.prevOpId != null || current.revision !== (op.baseRevision ?? 0) + 1) return null;
+  if (draft.status !== 'borrador' || draft.entry === 'mostrador' || fields.status !== 'aceptada') return null;
+  const repeated: readonly string[] = WRITTEN_BY_SEND;
+  if (fields.sentAt == null || Object.keys(fields).some((key) => key !== 'status' && key !== 'acceptedAt' && !repeated.includes(key))) return null;
+  const sent: Fields = { ...draft, status: 'enviada' };
+  for (const key of repeated) if (fields[key] !== undefined) sent[key] = fields[key];
+  return validateRecord('quote', sent) ?? validateQuoteUpdate(draft, sent, now) ? null : sent;
 }
 
 function quoteShareSnapshot(fields: Fields, previous?: QuoteStatus): string | null {

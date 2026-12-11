@@ -33,7 +33,12 @@ En ningún camino se sabe si el mensaje salió, y la app no lo afirma. En Androi
 | Transición real `enviada` → `borrador` en el dominio y el Worker, limitada a limpiar `WRITTEN_BY_SEND` | La corrección debe llegar también a la otra cuenta. El servidor rechaza cualquier otro cambio en esa operación. |
 | «Ya la mandé» como acción de texto bajo «Enviar» | Cubre lo que salió por otro medio sin competir con el botón. Sustituye al «Ya aceptó» que la maqueta ponía en el borrador. |
 | El sonido y la vibración del logro, solo con «Ya la mandé» | Al volver de la hoja no se sabe si salió: celebrarlo lo afirmaría. «Ya la mandé» es palabra de la florista y conserva el momento que Ignacio eligió por oído (#116), «marcada como enviada». «Ya aceptó» sigue vibrando sin sonido, porque la canasta de «Apartar el pedido» suena un paso después. |
-| Tras «No la mandé», «Ya la mandé» pregunta en su lugar «¿Sí la mandaste? Contará desde hoy.» | Las dos filas se sustituyen bajo el dedo. Un reloj solo cubre el doble toque rápido; la pregunta cubre cualquiera, porque el segundo toque cae en ella y no escribe. Deshacer no alcanza: la fecha y la vigencia anteriores ya se limpiaron. Solo pregunta en esa visita; al abrir el borrador después, «Ya la mandé» actúa en un toque. |
+| Tras «No la mandé», «Ya la mandé» pregunta en su lugar «¿Sí la mandaste? Quedará como estaba.» | Las dos filas se sustituyen bajo el dedo. Un reloj solo cubre el doble toque rápido; la pregunta cubre cualquiera, porque el segundo toque cae en ella y no escribe. Por eso no es un «Deshacer» de un toque, aunque deshace: devuelve la cotización idéntica, con la fecha, la vigencia, el anticipo y la foto que tiene la clienta. Antes la fechaba hoy, y la app decía otra vigencia que la tarjeta enviada. Solo pregunta en esa visita; al abrir el borrador después, «Ya la mandé» actúa en un toque y la fecha hoy. |
+| Con precios distintos a los de hoy, «No la mandé» lleva a «Por revisar» | La vista previa no pasa por el editor, donde vive el aviso: la tarjeta salía con precios y «antes $X» viejos y vigencia nueva. El botón es «Ajustar la cotización», con el mismo aviso debajo. Ella decide allí, con «Usar los precios de hoy» o sin cambiar nada. No hay «Enviar» con otro nombre: un toque repetido en «No la mandé» no debe abrir la hoja. Cuesta 2 toques más, solo en ese caso. |
+| Aceptar repite lo que escribió el envío, y vale sobre un «No la mandé» ajeno | Un teléfono sin conexión acepta y aparta con anticipo; el otro la regresa a borrador. La clienta sí contestó, así que esa respuesta pesa más que «no la mandé». El servidor no adivina: el regreso debe ser el único cambio desde la revisión que vio el teléfono. Si además se editó, se envió otra vez, se rechazó o se canceló, hay conflicto. No se añade una pregunta a «No la mandé»: el daño se quita en su origen y el gesto es reversible (regla 9). |
+| Un pedido que la cuenta no tomó se conserva completo | Con `quote_not_accepted` quedaba el pago suelto, y sin anticipo, solo un aviso genérico; resolverlo borraba la dirección, la fecha y el mensaje. Ya pasaba en `main` si la socia rechazaba o cancelaba la cotización. Ahora usa la recuperación de F-16 que existía solo para la cotización borrada, con el motivo. Vale para cualquier motivo `invalid` al crear el pedido: es la misma condición. El anticipo sale además en «Pagos por revisar», con el folio de su pedido, para anotarlo en el nuevo. Anotarlo no quita la captura, y «Ya lo revisé por separado» no aparece ahí porque la borraría; descartar el pedido con el anticipo pendiente nombra su importe. |
+| El alta del pedido no espera a que se confirme la aceptación | Esperar solo sirve si el alta también se detiene cuando la aceptación queda en conflicto. Entonces un pedido pagado seguiría en la agenda de un teléfono sin llegar nunca a la cuenta, con un aviso genérico en Ajustes. Es más claro que pase enseguida a «Pedidos por revisar». Lo estudia [#262](https://github.com/IgnacioBarEsp/maca-cotizador/issues/262), con los demás rechazos. |
+| Un toque pasada la medianoche vale con la fecha de la tarjeta | El reloj de la pantalla se actualiza cada 30 segundos. Si la tarjeta aún dice la vigencia de ayer, esa es la que recibe la clienta. |
 | Tras «Ya la mandé», «No la mandé» va en su fila y no junto al resultado | El dedo queda sobre texto sin acción. Ella acaba de afirmarlo, así que la corrección no necesita estar al lado. |
 | «Ya aceptó» y «No le interesó» con «Deshacer» y escritura diferida | Son respuestas habituales: deshacer pesa menos que confirmar. `aceptada` es terminal y sostiene el pedido, así que el modelo no retrocede; la respuesta espera en la pantalla y se escribe al salir, al seguir o al pasar a segundo plano. |
 | «Cancelar cotización» conserva su pregunta | Es definitiva y poco frecuente. |
@@ -63,7 +68,7 @@ Reglas que se rompen: ninguna intencional.
 
 ## Revisión adversarial
 
-Dos lecturas en contexto limpio, de código y diseño. La primera, sobre `314a9be`: 1 Blocker, 1 Major, 9 Minor y 2 Question; se corrigieron en `b31ffd4`. La segunda, sobre esa corrección: 0 Blocker, 0 Major, 4 Minor y 1 Question. Las correcciones de la segunda son posteriores a ella; las respaldan sus pruebas, que fallan con la pantalla anterior, no una tercera lectura.
+Dos lecturas en contexto limpio, de código y diseño. La primera, sobre `314a9be`: 1 Blocker, 1 Major, 9 Minor y 2 Question; se corrigieron en `b31ffd4`. La segunda, sobre esa corrección: 0 Blocker, 0 Major, 4 Minor y 1 Question. Las correcciones de la segunda son posteriores a ella y las respaldan sus pruebas. Una tercera lectura, también sobre `b31ffd4`, encontró dos Major más; están abajo.
 
 - **Minor 1, corregido.** Un doble toque en «No la mandé» la volvía a anotar, y a una vencida le daba vigencia nueva. Ahora el segundo toque cae en una pregunta o en texto. Se probó con 60 a 700 ms entre toques y con cuatro toques seguidos.
 - **Minor 2, aceptado.** Si la app elegida recibe solo la imagen, faltan el saludo y un texto que se pueda copiar. La imagen ya trae todos los datos y no es una pérdida frente a `main`. «Copiar texto» sería una acción visible nueva y pide su propio change.
@@ -71,11 +76,25 @@ Dos lecturas en contexto limpio, de código y diseño. La primera, sobre `314a9b
 - **Minor 4, corregido.** El delta ya dice el texto real: «El texto quedó copiado; pégalo en el chat».
 - **Question, resuelta.** Volver de la hoja ya no suena ni vibra; el logro queda en «Ya la mandé».
 
+### Tercera lectura
+
+Sobre `b31ffd4`, sin ejecutar pruebas: 2 Major, 4 Minor y 2 Question. Cada punto se reprodujo con una prueba que fallaba antes de corregirlo.
+
+- **Major 1, corregido.** El pedido pagado que se quedaba fuera cuando el otro teléfono tocaba «No la mandé». El pago no se borraba, pero el pedido sí. La misma pérdida existía en `main` al rechazar o cancelar.
+- **Major 2, corregido.** Enviar otra vez con precios de antes y sin aviso.
+- **Minor 1, 2 y 3, corregidos.** «Ya la mandé» por error cambiaba lo que tiene la clienta; si no se podía deshacer el envío, faltaba «No la mandé»; y un toque tras la medianoche dejaba salir el mensaje con la cotización en borrador. Si la socia cambia el borrador en ese momento, sigue en borrador, a propósito, con un aviso que lo dice.
+- **Minor 5, ya resuelto** en `b1d76a3`: ningún regreso de la hoja suena. Si Android tarda más de 1.5 s en abrir la hoja de texto, la cotización queda «Por responder» antes, sin otro efecto.
+- **Question 1.** Escribir durante una sincronización es seguro: el motor lo pone en fila.
+- **Question 2.** «No la mandé» no necesita historial propio: `change_log` guarda quién y cuándo, y para la florista es otra vez un borrador.
+
 ## Risks / Trade-offs
 
 - **Orden de publicación.** `deploy-qa.yml` publica el Worker y la web en un solo paso, y su rollback regresa los dos. Solo el APK va aparte, y va después: un Worker anterior rechaza «No la mandé» con `bad_state_transition`, el teléfono lo muestra como aviso por revisar y retiene lo posterior de esa cotización.
 - **Hoja cerrada en Android.** Queda «Por responder» hasta que ella toque «No la mandé». Es el costo de no adivinar; antes, la que sí se mandó quedaba como no enviada.
-- **Tocar «No la mandé» por error.** «Ya la mandé» pregunta y la regresa a «Por responder», con fecha de hoy.
+- **Tocar «No la mandé» por error.** «Ya la mandé» pregunta y la deja como estaba. Al salir de la tarjeta se pierde esa vuelta exacta: después, «Ya la mandé» la fecha hoy.
+- **La socia cambia el borrador mientras sale el mensaje.** Queda en borrador con sus cambios y el aviso dice «Esta cotización cambió mientras la enviabas. Revísala y envíala otra vez.». Marcarla enviada congelaría un precio que la clienta no recibió.
+- **Sincronización en curso al enviar.** La escritura espera su turno detrás de ella, así que no se mezclan. Si Android cerrara la app justo en esa espera, la cotización seguiría en borrador.
+- **App anterior en un teléfono.** Su aceptación no repite lo del envío: hay conflicto y, en esa versión, el pedido no se recupera completo. Los dos teléfonos deben actualizarse juntos.
 - **Sin hoja de compartir en el navegador.** Copiar el texto ya la deja «Por responder» antes de pegarlo. Se acepta: el aviso dice qué falta y «No la mandé» lo corrige.
 - **Respuesta sin escribir.** Si el teléfono se apaga antes de pasar a segundo plano, la respuesta se pierde y la cotización sigue «Por responder». Después de escribirse ya no hay «Deshacer».
 - **Respuesta guardada sin aviso.** Apagar la pantalla guarda la respuesta y quita «Deshacer». Es la decisión de no perderla; «Hacer otra versión» es la salida.
@@ -87,11 +106,11 @@ Verificación del 10 de diciembre de 2026 en la rama `sdd/issue-253-quote-flow`,
 
 | Validación | Resultado |
 |---|---|
-| Vitest y TypeScript | PASS. App 691 de 691 en 61 archivos, contrato de flujos y de diseño incluidos; Shared 116 de 116; Worker 157 de 157 y 7 de respaldo, con el aviso de `workerd` ya clasificado en E-054. TypeScript sin errores en los tres. |
-| Recorrido P-06 en Edge | PASS. `test-quote-flow.mjs`, 19 de 19 pasos a 360 × 800 y a 320 × 640 con el texto al 200 %. Cero errores y avisos de consola. |
+| Vitest y TypeScript | PASS. App 701 de 701 en 61 archivos, contrato de flujos y de diseño incluidos; Shared 116 de 116; Worker 164 de 164 y 7 de respaldo, con el aviso de `workerd` ya clasificado en E-054. TypeScript sin errores en los tres. |
+| Recorrido P-06 en Edge | PASS. `test-quote-flow.mjs`, 21 de 21 pasos a 360 × 800 y a 320 × 640 con el texto al 200 %. Cero errores y avisos de consola. |
 | Toques medidos | F-01, 9 (antes 10). F-05, 3 · 10 (antes 3 · 11). Cuando la clienta contesta, 3 de Cotizar a «Apartar el pedido». |
 | Varios toques en el mismo lugar | PASS. «No la mandé» con 120 a 700 ms entre toques, recién enviada, abierta después y vencida: queda en borrador, sin fecha ni vigencia. «Ya la mandé» con 60 a 700 ms: queda por responder. Tres casos fallan con la pantalla anterior. |
-| Código de compartir de Android en Edge | PASS, simulado. `test-quote-share-android.mjs`, 5 de 5: `share.native.ts` real y una hoja que contesta `CANCELED`. Queda «Por responder», se escribe con la hoja abierta, la imagen no se borra, un error al abrir la deja lista y el regreso no suena ni vibra. No reemplaza al teléfono. |
+| Código de compartir de Android en Edge | PASS, simulado. `test-quote-share-android.mjs`, 6 de 6: `share.native.ts` real y una hoja que contesta `CANCELED`. Queda «Por responder», se escribe con la hoja abierta, la imagen no se borra, un error al abrir la deja lista y el regreso no suena ni vibra. No reemplaza al teléfono. |
 | Otros recorridos en Edge | PASS. Los otros 18: cotización (`test-quote-editor`, `test-quote-entry`, `test-quote-preview`, `test-price-flow`), pedidos (`test-order-conversion`, `test-order-detail`, `test-order-receipt`, `test-payment-recovery`), clientas (`test-clients-flow`, `test-client-relationships`, `test-list-filters`) y los demás de `product/app/scripts/`. |
 | Teléfono | SKIP. La hoja real con WhatsApp, cerrarla, la app cerrada por Android, el sonido, TalkBack y el texto al 200 % no se midieron. Pasan al lote de pruebas en el S21, [#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254). |
 | Revisión adversarial | PASS. Dos lecturas, resumidas arriba y en [E-057](../../../../docs/residencia/evidence/E-057-quote-flow-p06-archive.md). |

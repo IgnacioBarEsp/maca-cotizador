@@ -12,7 +12,7 @@ import { shareFeedback, type PreparedQuoteImage, type ShareProblem } from '../pl
 import { cancelQuoteAction, canShareQuote, quoteAnswers, sentAfterAllAction, STEP_SETTLE_MS, type QuoteAnswer } from '../quote/actions';
 import { sendDraft } from '../quote/send';
 import { useQuoteClock } from '../quote/useQuoteClock';
-import { anotherVersion, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
+import { anotherVersion, draftPricesChanged, draftStaleLines, saveQuoteAsModel, transitionQuote, type QuoteRecord } from '../quote/repository';
 import { buildQuoteText, buildSharedQuote, cardPhotoKey, type SharedQuote } from '../quote/share';
 import type { SessionApi } from '../shell/useSession';
 import { BackBar, Body, Button, Notice, Row, Screen, scalableSize, Tap, TextAction, Title, useBack } from './kit';
@@ -20,6 +20,7 @@ import { Icon } from './art';
 import { webWriteStyle } from './OrderKit';
 import { cappedSize, LARGE_TEXT, ONE_LINE_MAX_SCALE, useTextScale } from './textScale';
 import { color, fontAssets, radius, space, TARGET, type } from './theme';
+import { quoteStaleNotice } from './pricingPreview';
 import { useImageSource } from './useImage';
 
 interface Props {
@@ -65,8 +66,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const [busy, setBusy] = useState(false);
   // Right after sending, «No la mandé» sits under the button. Later it is a quiet row, for as long as nobody answered (P-06).
   const [sentNote, setSentNote] = useState<{ text: string; undo: boolean } | null>(null);
-  // After «No la mandé», its opposite takes its place under the finger: in this visit it asks before dating the quote again (P-06).
-  const [unsent, setUnsent] = useState(false);
+  // After «No la mandé», its opposite takes its place under the finger: in this visit it asks first, and it only undoes that
+  // correction, so a mistake does not change the date, the validity, the deposit or the photo that the client has (P-06).
+  const [unsent, setUnsent] = useState<QuoteRecord | null>(null);
   const [askingSent, setAskingSent] = useState(false);
   const askSentButton = useRef<View>(null);
   const sentAction = useRef<View>(null);
@@ -159,6 +161,16 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   const shared = useMemo(() => finalPriceCents !== null && validUntil
     ? buildSharedQuote({ title, finalPriceCents, validUntil }, { description: sharedDescription, depositPercent, promo })
     : null, [title, finalPriceCents, validUntil, sharedDescription, depositPercent, promo]);
+  // The editor shows this notice before «Ver tarjeta». A quote that was waiting for an answer and is a draft again skipped
+  // the editor, so with other prices today the next step is to look at them there and decide, not to send (P-06).
+  const wasWaiting = useRef(false);
+  if (waiting) wasWaiting.current = true;
+  const { catalog } = api;
+  const staleNotice = wasWaiting.current && catalog ? quoteStaleNotice(
+    draftPricesChanged(current, catalog.factors, catalog.pricing.mode),
+    draftStaleLines({ ...current, status: 'borrador' }, catalog.materials).length,
+  ) : null;
+  const toReview = draft && staleNotice !== null;
   const shareable = Boolean(current.clientId && shared && canShareQuote(current, now));
   const prepared = photoSettled && image && image.content === shared && image.layout === cardLayout && image.photo === cardPhoto
     ? image.result
@@ -247,11 +259,12 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   };
 
   // Sharing as an image never touches `shareImage`: that field is the client's consent for her reference image (D-022).
-  const changeStatus = async (status: QuoteStatus, { expected = current, at }: { expected?: QuoteRecord; at?: string } = {}) => {
+  const changeStatus = async (status: QuoteStatus, { expected = current, at, restore }: { expected?: QuoteRecord; at?: string; restore?: QuoteRecord } = {}) => {
     const updated = await api.change((deps) => transitionQuote(deps, current.id, status, {
       expected,
       at,
-      checkPreview: status === 'enviada' && shared ? (candidate) => {
+      restore,
+      checkPreview: status === 'enviada' && shared && !restore ? (candidate) => {
         const { title, finalPriceCents, validUntil, references } = candidate;
         const candidatePromo = activeQuotePromo({ references, finalPriceCents });
         const next = finalPriceCents !== null && validUntil ? buildSharedQuote(
@@ -317,7 +330,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
   }, []);
 
   const markSent = (text: string, undo: boolean) => {
-    setUnsent(false);
+    setUnsent(null);
     setSentNote({ text, undo });
   };
 
@@ -327,7 +340,9 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     if (!shareable || !shared || !prepared || !canShareQuote(current, new Date())) return;
     const text = buildQuoteText(shared);
     const share = () => 'share' in prepared ? prepared.share(text) : shareQuoteText(text);
-    const at = new Date().toISOString();
+    // Within seconds after midnight the card may still show yesterday's validity: the date that counts is the card's.
+    const tapped = new Date();
+    const at = (localDate(tapped) === localDate(now) ? tapped : now).toISOString();
     const { result, quote: written } = draft
       ? await sendDraft({
         share, onSheetOpen: onShareSheetOpen,
@@ -336,6 +351,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
       })
       : { result: await share(), quote: null };
     const message = shareFeedback(result);
+    if (written && (typeof result === 'object' || result === 'cancelled')) markSent(SENT_NOTE, true);
     if (typeof result === 'object') setFeedback({ tone: 'error', message });
     else if (result === 'cancelled') setFeedback({ tone: 'info', message: draft ? 'No se envió. Sigue lista.' : 'No se envió otra vez.' });
     else if (draft) {
@@ -353,12 +369,17 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     markSent(SENT_NOTE, false);
   });
 
+  const sentAfterAll = () => perform(async () => {
+    if (!unsent || !await changeStatus('enviada', { restore: unsent })) return;
+    markSent(SENT_NOTE, false);
+  });
+
   const unsend = () => perform(async () => {
     if (!await changeStatus('borrador')) return;
     restoreFallbackFocus.current = true;
     setSentNote(null);
-    setUnsent(true);
-    setFeedback({ tone: 'info', message: 'Quedó lista para enviar.' });
+    setUnsent(current);
+    if (staleNotice === null) setFeedback({ tone: 'info', message: expired ? 'Quedó lista para enviar, con vigencia nueva.' : 'Quedó lista para enviar.' });
   });
 
   const copyForEditing = () => perform(async () => {
@@ -367,7 +388,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     if (version) onVersion(version);
   });
 
-  const displayTitle = STATUS_TITLES[expired ? 'vencida' : status];
+  const displayTitle = toReview ? 'Por revisar' : STATUS_TITLES[expired ? 'vencida' : status];
   // «desde hoy» or «del 6 de diciembre»: how long it has waited, without saying that the message went out.
   const happened = waiting ? (current.sentAt ? `${expired ? 'de' : 'desde'}${onDay(current.sentAt, now)}`.replace(/^de el /, 'del ') : '')
     : status === 'aceptada' ? `aceptó${onDay(answer ? now.toISOString() : current.acceptedAt, now)}`
@@ -378,7 +399,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     <Button variant="secondary" style={styles.outlinePrimary} label={label} onPress={step(onPress)} disabled={disabled} />
   );
   const convert = () => perform(async () => { if (await writeAnswer()) onConvert(current.id); });
-  const primaryAction = draft ? (shareable ? nextStep(imageProblem ? 'Enviar texto' : 'Enviar', send, busy || !prepared) : null)
+  const primaryAction = draft ? (toReview ? nextStep('Ajustar la cotización', onBack) : shareable ? nextStep(imageProblem ? 'Enviar texto' : 'Enviar', send, busy || !prepared) : null)
     : waiting ? (expired ? nextStep('Hacer otra versión', copyForEditing) : nextStep(quoteAnswers.aceptada.label, () => give('aceptada')))
       : status !== 'aceptada' ? null
         : linkedOrder ? nextStep(`Ver pedido ${linkedOrder.folio}`, () => onOrder(linkedOrder.id))
@@ -434,7 +455,7 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
     });
   };
   if (draft) {
-    if (shareable && askingSent) addQuestion('confirm-sent', sentAfterAllAction, askSentButton, sentElsewhere, closeAskSent);
+    if (shareable && askingSent) addQuestion('confirm-sent', sentAfterAllAction, askSentButton, sentAfterAll, closeAskSent);
     else if (shareable) addRow('sent', sentAfterAllAction.label, unsent ? step(() => setAskingSent(true)) : sentElsewhere, { ref: sentAction });
     if (copyName === null) {
       addRow('save-model', 'Guardar como ramo nuevo', () => setCopyName(current.title), { ref: copyAction });
@@ -551,13 +572,14 @@ export function QuoteShareScreen({ api, quote, description, photoKey, backLabel,
           <View style={styles.card}><Title size="title">{title}</Title></View>
         )}
         {primaryAction}
+        {toReview && <Text accessibilityLiveRegion="polite" style={type.body}>{staleNotice}</Text>}
         {undo && (
           <View style={styles.undoLine}>
             <Text style={styles.undoText} accessibilityLiveRegion="polite">{undo.text}</Text>
             {undo.label && undo.onPress ? <TextAction label={undo.label} disabled={busy} onPress={undo.onPress} /> : null}
           </View>
         )}
-        {draft && imageProblem && (
+        {draft && imageProblem && !toReview && (
           <Text accessibilityLiveRegion="polite" style={styles.prepError}>No pude preparar la imagen.</Text>
         )}
         {feedback && <Notice animated tone={feedback.tone}>{feedback.message}</Notice>}

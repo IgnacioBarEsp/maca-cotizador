@@ -20,6 +20,12 @@ The product SHALL let the florist capture order details in a guided flow without
 - **AND** the detail opens with zero balance, and the sale is excluded from pending agenda results while remaining searchable.
 - **AND** quote acceptance, order, folio and outbox intent are one local transaction and one idempotent Worker conversion.
 
+#### Scenario: The account does not take an offline order
+- **WHEN** an offline order reaches the account after the partner rejected, cancelled or changed its quote, or the server refuses the order for another reason
+- **THEN** the phone keeps the complete order with its payment under «Pedidos por revisar», across restarts, says why, and offers «Recuperar en una cotización» or discarding it after a question
+- **AND** «Tu cuenta y este teléfono» names the bouquet and says whether a payment stays with it
+- **AND** its advance appears under «Pagos por revisar», naming that order, and recording it in another order keeps the capture; discarding the capture while the advance is unrecorded names its amount in the question.
+
 #### Scenario: Conversion batch fails and retries
 - **WHEN** one statement in the Worker conversion batch fails, or its response is lost and the same operation is retried
 - **THEN** the failed batch leaves no partial quote/order, `applied_ops`, `order_quote` or `folios` writes

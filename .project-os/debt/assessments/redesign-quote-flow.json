@@ -7,5 +7,5 @@
   "candidates": [],
   "exceptions": [],
   "resolves": [],
-  "notes": "Cotizar y Enviar P-06 A (#253): un solo botón con el siguiente paso, «Por responder» sin afirmar el envío y «No la mandé» hasta que contesten. El Blocker y el Major de la primera revisión se corrigieron en b31ffd4; de la segunda, el doble toque, el sonido y un texto de la spec. Sale expo-clipboard, sin uso. Lo aceptado en E-057 son decisiones de alcance y de diseño, no deuda técnica de este cambio. La hoja real de Android, el sonido, TalkBack y el 200 % en el S21 siguen en SKIP, en #254."
+  "notes": "Cotizar y Enviar P-06 A (#253): un solo botón con el siguiente paso, «Por responder» sin afirmar el envío y «No la mandé» hasta que contesten. El Blocker y el Major de la primera revisión se corrigieron en b31ffd4; de la segunda, el doble toque, el sonido y un texto de la spec; de la tercera, dos Major y tres Minor. Sale expo-clipboard, sin uso. Lo aceptado en E-057 son decisiones de alcance y de diseño, no deuda técnica de este cambio. La hoja real de Android, el sonido, TalkBack y el 200 % en el S21 siguen en SKIP, en #254."
 }

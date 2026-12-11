@@ -514,6 +514,43 @@ describe('cotizaciones y clientes de la app', () => {
     await expect(transitionQuote(deps, saved.id, 'borrador', { expected: accepted })).rejects.toThrow('ya no se puede cambiar de estado');
   });
 
+  it('la aceptación repite lo que escribió el envío, para que el servidor sepa qué contestó la clienta (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const sent = await transitionQuote(deps, saved.id, 'enviada');
+    await transitionQuote(deps, saved.id, 'aceptada', { expected: sent });
+    expect((await deps.store.listPending()).at(-1)?.op.fields).toEqual({
+      status: 'aceptada', acceptedAt: deps.now(), sentAt: sent.sentAt, validUntil: sent.validUntil,
+      shareDescription: sent.shareDescription, shareDepositPercent: sent.shareDepositPercent, sharePhotoKey: sent.sharePhotoKey,
+    });
+  });
+
+  it('un «No la mandé» por error se corrige sin reescribir la fecha, la vigencia, el anticipo ni la foto (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    const first = await transitionQuote(deps, saved.id, 'enviada', { at: '2026-12-01T18:00:00.000Z' });
+    await deps.store.applyPullPage([{
+      entity: 'setting', id: SETTING_ID, revision: 2, lastOpId: null, updatedBy: null, seq: 2, deleted: false,
+      fields: { ...SEED_SETTINGS, quoteValidDays: 9, depositPercent: 80 },
+    }], {});
+    const later = { ...deps, now: () => '2026-12-06T18:00:00.000Z' };
+    const unsent = await transitionQuote(later, saved.id, 'borrador', { expected: first });
+    expect(await transitionQuote(later, saved.id, 'enviada', { expected: unsent, restore: first })).toEqual(first);
+    expect((await loadQuotes(deps.store)).quotes.find(({ id }) => id === saved.id)).toEqual(first);
+
+    // What changed in between is not what the client has, so nothing is restored.
+    const again = await transitionQuote(later, saved.id, 'borrador', { expected: first });
+    const edited = await saveDraft(later, editDraft(draftFromRecord(again), { title: 'Ramo corregido' }));
+    await expect(transitionQuote(later, saved.id, 'enviada', { expected: edited, restore: first })).rejects.toThrow('Esta cotización cambió');
+  });
+
+  it('si la socia cambió el borrador mientras salía el mensaje, el aviso lo dice (P-06)', async () => {
+    const { deps, draft } = await fixture();
+    const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));
+    await saveDraft(deps, editDraft(draftFromRecord(saved), { title: 'Ramo corregido' }));
+    await expect(transitionQuote(deps, saved.id, 'enviada', { expected: saved })).rejects.toThrow('cambió mientras la enviabas');
+  });
+
   it('vencida, «No la mandé», corregida y enviada otra vez: la fecha, la vigencia y el orden son los del envío nuevo (P-06)', async () => {
     const { deps, draft } = await fixture();
     const saved = await saveDraft(deps, editDraft(draft, { clientId: await addClient(deps) }));

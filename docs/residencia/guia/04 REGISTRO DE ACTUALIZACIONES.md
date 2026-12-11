@@ -4,7 +4,7 @@ Esta vista resume hitos actuales. La cronología completa y las pruebas viven en
 
 ## 10 de diciembre de 2026: Cotizar y Enviar, rediseñados por su flujo
 
-- **Cotizar y Enviar P-06 (#253).** La tarjeta de la cotización tiene un solo botón y siempre es el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Android no avisa si el mensaje salió, así que la app ya no lo afirma: la cotización queda «Por responder» y «No la mandé» la regresa a borrador mientras nadie conteste. El caso usual baja de 10 a 9 toques y el seguimiento largo, de 11 a 10. Falta probar la hoja de compartir, el sonido y el lector de pantalla en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-057](../evidence/E-057-quote-flow-p06-archive.md).
+- **Cotizar y Enviar P-06 (#253).** La tarjeta de la cotización tiene un solo botón y siempre es el siguiente paso: «Enviar», «Ya aceptó» y «Apartar el pedido». Android no avisa si el mensaje salió, así que la app ya no lo afirma: la cotización queda «Por responder» y «No la mandé» la regresa a borrador mientras nadie conteste. Si un teléfono sin internet ya la había aceptado y apartado, el pedido y su anticipo no se pierden. El caso usual baja de 10 a 9 toques y el seguimiento largo, de 11 a 10. Falta probar la hoja de compartir, el sonido y el lector de pantalla en el teléfono ([#254](https://github.com/IgnacioBarEsp/maca-cotizador/issues/254)). La variante A se eligió por delegación y está en la [galería](../ux/11-galeria.md); la evidencia está en [E-057](../evidence/E-057-quote-flow-p06-archive.md).
 
 ## 10 de diciembre de 2026: Clientas, rediseñada por su flujo
 

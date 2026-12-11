@@ -46,7 +46,7 @@
     {
       "id": "component-or-interaction-tests",
       "status": "passed",
-      "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local · App 691 pruebas en 61 archivos, Worker 157 y Shared 116; TypeScript sin errores; recorridos de la app en Edge.",
+      "evidence": "openspec/changes/redesign-quote-flow/design.md#evidencia-local · App 701 pruebas en 61 archivos, Worker 164 y Shared 116; TypeScript sin errores; recorridos de la app en Edge.",
       "justification": null,
       "profileCondition": null
     },
@@ -88,21 +88,21 @@
     {
       "id": "contract-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · product/server/test/quote.test.ts: «enviada» → «borrador» limpia solo lo que escribió el envío y llega al segundo teléfono. Worker, 157 de 157.",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · product/server/test/quote.test.ts: «enviada» → «borrador» limpia solo lo que escribió el envío y llega al segundo teléfono; una aceptación sin conexión vale sobre ese borrador. Worker, 164 de 164.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "error-path-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · product/server/test/quote.test.ts: ocho operaciones que cuelan otro cambio se rechazan con su motivo y dejan el registro intacto; una revisión vieja recibe conflicto.",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · product/server/test/quote.test.ts: ocho operaciones que cuelan otro cambio se rechazan con su motivo y dejan el registro intacto; una revisión vieja recibe conflicto, y un pedido rechazado queda en el teléfono con su pago.",
       "justification": null,
       "profileCondition": null
     },
     {
       "id": "compatibility-tests",
       "status": "passed",
-      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · Ensayo con `3afb488`: la app y el Worker anteriores leen, editan y reenvían la cotización regresada; el Worker anterior rechaza «No la mandé» sin tocar el registro.",
+      "evidence": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md · Ensayo con `3afb488`: la app y el Worker anteriores leen, editan y reenvían la cotización regresada; el Worker anterior rechaza «No la mandé» sin tocar el registro y admite la aceptación que repite lo del envío.",
       "justification": null,
       "profileCondition": null
     },
@@ -176,7 +176,7 @@
       "kind": "manual",
       "status": "verified",
       "ref": "docs/residencia/evidence/E-057-quote-flow-p06-archive.md",
-      "justification": "Dos lecturas en contexto limpio, código y diseño. Primera: 1 Blocker, 1 Major, 9 Minor, 2 Question; corregidos en b31ffd4. Segunda: 0 Blocker, 0 Major, 4 Minor, 1 Question; corregidos el doble toque, el sonido y el texto de la spec, y aceptados los otros dos Minor con su razón.",
+      "justification": "Tres lecturas en contexto limpio. Primera: 1 Blocker, 1 Major, 9 Minor, 2 Question; corregidos en b31ffd4. Segunda: 0 Blocker, 0 Major, 4 Minor, 1 Question; corregidos el doble toque, el sonido y el texto de la spec, y aceptados los otros dos Minor con su razón. Tercera, de código y solo de lectura: 2 Major, 4 Minor, 2 Question; los Major y tres Minor corregidos con pruebas que fallaban antes, y el otro Minor ya estaba resuelto. Esas correcciones no tienen una cuarta lectura.",
       "profileCondition": null
     },
     {

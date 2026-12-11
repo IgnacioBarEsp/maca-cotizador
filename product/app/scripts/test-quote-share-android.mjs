@@ -156,6 +156,24 @@ test('Android contesta CANCELED aunque se elija WhatsApp (P-06) en Edge', { time
       assert.equal((await last()).status, 'borrador');
     });
 
+    await suite.test('la hoja falla después de anotarla y no se pudo deshacer: lo dice y ofrece «No la mandé»', async () => {
+      await openCard();
+      await button('Enviar').click();
+      await page.waitForFunction(() => globalThis.sheets.length === 1);
+      await covered(true);
+      await until('enviada');
+      await covered(false);
+      await page.evaluate(() => { globalThis.failNextQuoteEditorChange(); globalThis.failSheet(); });
+      await page.getByText('No pudimos compartir la imagen. Intenta de nuevo.', { exact: true }).waitFor();
+      await heading('Por responder').waitFor();
+      assert.equal((await last()).status, 'enviada');
+      await ready('No la mandé');
+      await settle();
+      await button('No la mandé').click();
+      await heading('Lista para enviar').waitFor();
+      assert.equal((await last()).status, 'borrador');
+    });
+
     assert.deepEqual([...new Set(problems)], []);
   } finally {
     await browser?.close();

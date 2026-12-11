@@ -15,9 +15,9 @@ export const cancelQuoteAction = {
   label: 'Cancelar cotización', question: '¿Cancelar esta cotización? Ya no podrás enviarla.', confirm: 'Sí, cancelar cotización',
 } as const;
 
-/** Asked only right after «No la mandé»: the sending date starts again, and an expired quote would be valid once more. */
+/** Asked only right after «No la mandé», which it undoes: the quote keeps the date and the validity that the client has. */
 export const sentAfterAllAction = {
-  label: 'Ya la mandé', question: '¿Sí la mandaste? Contará desde hoy.', confirm: 'Sí, la mandé',
+  label: 'Ya la mandé', question: '¿Sí la mandaste? Quedará como estaba.', confirm: 'Sí, la mandé',
 } as const;
 
 /** The main button changes its name in the same place, so a tap this soon after a change is the end of a double tap. */

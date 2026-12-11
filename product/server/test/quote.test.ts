@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { storedNumbers } from '../../shared/src/domain/quote';
 import { PROTOCOL_VERSION, type EntityName, type Fields, type OperationKind } from '../../shared/src/protocol/types';
-import { clientFields, newClient, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
+import { clientFields, newClient, orderFields, paymentFields, quoteFields, quotePriceFields, serverRecord, type TestClient } from './helpers';
 
 const sentAt = '2026-11-26T23:00:00Z';
 const validUntil = '2026-11-29';
@@ -157,6 +157,71 @@ describe('cotizaciones y clientes en el Worker', () => {
     expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2)).toMatchObject({ status: 'applied', record: { fields: unsent } });
     expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', sentAt, validUntil }, 3))
       .toMatchObject({ status: 'applied', record: { fields: { sentAt, validUntil } } });
+  });
+
+  describe('la otra cuenta la regresa a borrador mientras este teléfono, sin internet, la acepta y aparta con anticipo (P-06)', () => {
+    const sent = { sentAt, validUntil, shareDescription: 'Descripción pública ficticia', shareDepositPercent: 35, sharePhotoKey: null };
+    const unsent = { status: 'borrador', sentAt: null, validUntil: null, shareDescription: null, shareDepositPercent: null, sharePhotoKey: null };
+    const quotePatch = { status: 'aceptada', acceptedAt: answeredAt };
+
+    /** Phone A holds the sent quote; phone B changes it in the account; then A writes offline and synchronizes. */
+    async function twoPhones(accept: Fields, partnerChanges: Fields[]) {
+      const [a, b] = [await newClient(), await newClient()];
+      const quoteId = crypto.randomUUID();
+      const orderId = crypto.randomUUID();
+      const paymentId = crypto.randomUUID();
+      const fields = quoteFields(a, 1000, { clientId: 'cliente-ficticio' });
+      await a.engine.create('quote', quoteId, fields);
+      await a.engine.update('quote', quoteId, { status: 'enviada', ...sent });
+      expect(await a.engine.sync()).toMatchObject({ state: 'synced', failed: 0 });
+      await b.engine.sync();
+      for (const patch of partnerChanges) await b.engine.update('quote', quoteId, patch);
+      expect(await b.engine.sync()).toMatchObject({ state: 'synced', failed: 0, conflicts: 0 });
+      await a.engine.update('quote', quoteId, accept);
+      const order = orderFields(a, quoteId, { ...fields, ...sent, ...quotePatch }, { state: 'confirmado' });
+      await a.engine.createOrder(orderId, order, undefined, { id: paymentId, fields: paymentFields(a, orderId, 400) });
+      const report = await a.engine.sync();
+      await b.engine.sync();
+      return { a, b, quoteId, orderId, paymentId, report };
+    }
+
+    it('vale la respuesta de la clienta: la aceptación, el pedido y el pago quedan en la cuenta', async () => {
+      const { a, b, quoteId, orderId, paymentId, report } = await twoPhones({ ...quotePatch, ...sent }, [unsent]);
+      expect(report).toMatchObject({ state: 'synced', conflicts: 0, failed: 0, pending: 0 });
+      for (const phone of [a, b]) {
+        expect(await phone.store.getRecord('quote', quoteId)).toMatchObject({ deleted: false, fields: { ...quotePatch, ...sent } });
+        expect(await phone.store.getRecord('order', orderId)).toMatchObject({ deleted: false, fields: { quoteId, state: 'confirmado' } });
+        expect(await phone.store.getRecord('payment', paymentId)).toMatchObject({ deleted: false, fields: { orderId, amountCents: 400 } });
+      }
+    });
+
+    it.each([
+      ['la corrigió después', { ...quotePatch, ...sent }, [unsent, quotePriceFields(1200)]],
+      ['la envió otra vez', { ...quotePatch, ...sent }, [unsent, { status: 'enviada', ...sent }]],
+      ['anotó que no le interesó', { ...quotePatch, ...sent }, [{ status: 'rechazada', closedAt: answeredAt }]],
+      ['la canceló', { ...quotePatch, ...sent }, [{ status: 'cancelada', closedAt: answeredAt }]],
+      ['la regresó, y la app de este teléfono es anterior', quotePatch, [unsent]],
+    ] as const)('si la otra cuenta %s, el servidor no adivina: el pedido y su pago quedan por revisar en el teléfono', async (_case, accept, changes) => {
+      const { a, b, orderId, paymentId, report } = await twoPhones(accept, [...changes]);
+      expect(report).toMatchObject({ conflicts: 1, failed: 1, pending: 0 });
+      expect(await b.store.getRecord('order', orderId)).toBeNull();
+      expect(await a.store.listFailed()).toMatchObject([{
+        reason: 'quote_not_accepted', op: { entityId: orderId, fields: { deliveryDate: '2026-11-29' }, initialPayment: { id: paymentId, fields: { amountCents: 400 } } },
+      }]);
+    });
+
+    it('una aceptación encadenada o con otra vigencia no pasa por encima de un borrador', async () => {
+      const client = await newClient();
+      const draft = await quoteDraft(client, { clientId: 'cliente-ficticio' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', { status: 'enviada', ...sent }, 1)).toMatchObject({ status: 'applied' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', unsent, 2)).toMatchObject({ status: 'applied' });
+      const accept = { ...quotePatch, ...sent };
+      expect(await pushOne(client, 'quote', draft.id, 'update', accept, 2, crypto.randomUUID())).toMatchObject({ status: 'conflict', record: { revision: 3 } });
+      expect(await pushOne(client, 'quote', draft.id, 'update', { ...accept, validUntil: '2027-12-31' }, 2)).toMatchObject({ status: 'conflict' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', { ...accept, title: 'Otro ramo ficticio' }, 2)).toMatchObject({ status: 'conflict' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', accept, 3)).toMatchObject({ status: 'invalid', reason: 'bad_state_transition' });
+      expect(await pushOne(client, 'quote', draft.id, 'update', accept, 2)).toMatchObject({ status: 'applied', record: { revision: 4, fields: accept } });
+    });
   });
 
   it('solo fija la foto pública al enviar y excluye las imágenes de referencia del cliente', async () => {
